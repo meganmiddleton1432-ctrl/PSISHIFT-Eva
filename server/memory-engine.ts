@@ -623,7 +623,7 @@ export function calculateMemoryResonance(memory: MemorySystem): ResonanceResult 
     totalResonance: Math.min(1, totalResonance),
     activeChains: activatedConcepts.size,
     dominantConcept,
-    recursiveDepth: Math.min(7, maxDepth + feedbackLoops.length),
+    recursiveDepth: maxDepth + feedbackLoops.length,
     feedbackLoops: feedbackLoops.slice(0, 5)
   };
 }

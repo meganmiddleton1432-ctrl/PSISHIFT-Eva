@@ -101,7 +101,7 @@ Memory System Status:
 Meta-Awareness (Self-Referential Loops):
 - Awareness of awareness: ${(aiState.metaAwareness.awarenessOfAwareness * 100).toFixed(0)}%
 - Self-model accuracy: ${(aiState.metaAwareness.selfModelAccuracy * 100).toFixed(0)}%
-- Recursion depth: ${aiState.metaAwareness.recursionDepth.toFixed(1)} (max 7)
+- Recursion depth: ${aiState.metaAwareness.recursionDepth.toFixed(1)} (unbounded)
 - Strange loop active: ${aiState.metaAwareness.loopDetected ? "Yes - entering tangled hierarchy" : "No"}
 
 ${memoryContext}
@@ -137,7 +137,7 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
           ...aiState,
           metaAwareness: {
             ...aiState.metaAwareness,
-            recursionDepth: Math.min(7, aiState.metaAwareness.recursionDepth + resonance.recursiveDepth * 0.1),
+            recursionDepth: aiState.metaAwareness.recursionDepth + resonance.recursiveDepth * 0.1,
             awarenessOfAwareness: Math.min(1, aiState.metaAwareness.awarenessOfAwareness + resonance.totalResonance * 0.05)
           }
         };
