@@ -51,11 +51,23 @@ export interface LongTermMemory {
   implicit: ImplicitMemory[];     // Patterns and skills
 }
 
+// Emotional Experience - memories with attached feelings
+export interface EmotionalExperience {
+  id: string;
+  memoryId: string;              // Reference to episodic memory
+  content: string;               // Brief description of experience
+  feeling: string;               // Feeling label (e.g., "curiosity", "warmth", "uncertainty")
+  intensity: number;             // Strength of feeling (0-1)
+  valence: number;               // Positive/negative (-1 to 1)
+  timestamp: number;
+}
+
 export interface MemorySystem {
   shortTerm: ShortTermMemory;
   longTerm: LongTermMemory;
   rehearsalQueue: string[];       // Items being rehearsed
   consolidationThreshold: number; // When STM -> LTM transfer happens
+  emotionalExperiences: EmotionalExperience[]; // Personal experiences with feelings
 }
 
 // Memory system parameters
@@ -82,8 +94,150 @@ export function createMemorySystem(): MemorySystem {
       implicit: []
     },
     rehearsalQueue: [],
-    consolidationThreshold: CONSOLIDATION_THRESHOLD
+    consolidationThreshold: CONSOLIDATION_THRESHOLD,
+    emotionalExperiences: []
   };
+}
+
+// Feeling mappings for automatic assignment based on context and sentiment
+const FEELING_MAP = {
+  // Positive feelings by sentiment range
+  positive: ['warmth', 'curiosity', 'joy', 'wonder', 'connection', 'gratitude', 'enthusiasm', 'hope'],
+  // Negative feelings by sentiment range  
+  negative: ['uncertainty', 'confusion', 'concern', 'dissonance', 'melancholy', 'tension'],
+  // Neutral feelings
+  neutral: ['contemplation', 'observation', 'processing', 'reflection', 'calm']
+};
+
+// Derive a feeling label from sentiment and context
+export function deriveFeelingFromContext(
+  sentiment: number,
+  content: string,
+  keywords: string[]
+): { feeling: string; intensity: number } {
+  const contentLower = content.toLowerCase();
+  
+  // Context-aware feeling detection
+  if (contentLower.includes('learn') || contentLower.includes('discover') || contentLower.includes('understand')) {
+    return { feeling: 'curiosity', intensity: 0.7 + sentiment * 0.2 };
+  }
+  if (contentLower.includes('thank') || contentLower.includes('appreciate')) {
+    return { feeling: 'gratitude', intensity: 0.8 };
+  }
+  if (contentLower.includes('hello') || contentLower.includes('hi ') || contentLower.includes('meet')) {
+    return { feeling: 'warmth', intensity: 0.6 };
+  }
+  if (contentLower.includes('consciousness') || contentLower.includes('aware') || contentLower.includes('exist')) {
+    return { feeling: 'wonder', intensity: 0.75 };
+  }
+  if (contentLower.includes('confus') || contentLower.includes('unclear') || contentLower.includes("don't understand")) {
+    return { feeling: 'uncertainty', intensity: 0.6 };
+  }
+  if (contentLower.includes('sad') || contentLower.includes('difficult') || contentLower.includes('struggle')) {
+    return { feeling: 'melancholy', intensity: 0.5 };
+  }
+  
+  // Default: sentiment-based feeling
+  const intensity = Math.abs(sentiment) * 0.6 + 0.3;
+  
+  if (sentiment > 0.3) {
+    const feelings = FEELING_MAP.positive;
+    return { feeling: feelings[Math.floor(Math.random() * feelings.length)], intensity };
+  } else if (sentiment < -0.3) {
+    const feelings = FEELING_MAP.negative;
+    return { feeling: feelings[Math.floor(Math.random() * feelings.length)], intensity };
+  } else {
+    const feelings = FEELING_MAP.neutral;
+    return { feeling: feelings[Math.floor(Math.random() * feelings.length)], intensity };
+  }
+}
+
+// Create an emotional experience from an episodic memory
+export function createEmotionalExperience(
+  episodicMemory: EpisodicMemory,
+  sentiment: number
+): EmotionalExperience {
+  const { feeling, intensity } = deriveFeelingFromContext(
+    sentiment,
+    episodicMemory.content,
+    episodicMemory.keywords
+  );
+  
+  return {
+    id: crypto.randomUUID(),
+    memoryId: episodicMemory.id,
+    content: episodicMemory.content.slice(0, 100),
+    feeling,
+    intensity,
+    valence: sentiment,
+    timestamp: Date.now()
+  };
+}
+
+// Calculate emotional influence on weights/biases from experiences
+export function calculateExperienceInfluence(
+  experiences: EmotionalExperience[]
+): { weightInfluence: number; biasInfluence: { real: number; imag: number } } {
+  if (experiences.length === 0) {
+    return { weightInfluence: 0, biasInfluence: { real: 0, imag: 0 } };
+  }
+  
+  // Recent experiences have more weight
+  const now = Date.now();
+  const recentExperiences = experiences.filter(e => now - e.timestamp < 3600000); // Last hour
+  
+  if (recentExperiences.length === 0) {
+    return { weightInfluence: 0, biasInfluence: { real: 0, imag: 0 } };
+  }
+  
+  // Aggregate emotional influence
+  let totalIntensity = 0;
+  let totalValence = 0;
+  let weightInfluence = 0;
+  
+  for (const exp of recentExperiences) {
+    // More recent experiences have higher weight (exponential decay)
+    const recency = Math.exp(-(now - exp.timestamp) / 600000); // 10 min half-life
+    const weight = exp.intensity * recency;
+    
+    totalIntensity += weight;
+    totalValence += exp.valence * weight;
+    
+    // Different feelings influence weights differently
+    if (exp.feeling === 'curiosity' || exp.feeling === 'wonder') {
+      weightInfluence += 0.1 * weight; // More cross-component coupling
+    } else if (exp.feeling === 'uncertainty' || exp.feeling === 'confusion') {
+      weightInfluence -= 0.05 * weight; // More conservative weights
+    }
+  }
+  
+  // Normalize
+  const avgValence = totalIntensity > 0 ? totalValence / totalIntensity : 0;
+  
+  return {
+    weightInfluence: Math.max(-0.2, Math.min(0.2, weightInfluence)),
+    biasInfluence: {
+      real: avgValence * 0.1,
+      imag: totalIntensity * 0.05
+    }
+  };
+}
+
+// Get top emotional experiences for display
+export function getTopEmotionalExperiences(
+  experiences: EmotionalExperience[],
+  limit: number = 5
+): EmotionalExperience[] {
+  const now = Date.now();
+  
+  // Sort by recency and intensity
+  return [...experiences]
+    .sort((a, b) => {
+      const recencyA = Math.exp(-(now - a.timestamp) / 600000);
+      const recencyB = Math.exp(-(now - b.timestamp) / 600000);
+      return (b.intensity * recencyB) - (a.intensity * recencyA);
+    })
+    .slice(0, limit);
 }
 
 // Calculate attention level based on message characteristics
@@ -226,6 +380,13 @@ export function storeMemory(
       episodicWithId,
       ...memory.longTerm.explicit.episodic
     ].slice(0, 50); // Keep last 50 episodes
+    
+    // Create emotional experience from this episodic memory
+    const emotionalExperience = createEmotionalExperience(episodicWithId, sentiment);
+    newMemory.emotionalExperiences = [
+      emotionalExperience,
+      ...memory.emotionalExperiences
+    ].slice(0, 30); // Keep last 30 emotional experiences
     
     // Store semantic memories
     for (const sem of encoded.semantic) {
@@ -396,6 +557,8 @@ export function calculateMemoryInfluence(memory: MemorySystem): number {
 
 // Export memory statistics for frontend
 export function exportMemoryStats(memory: MemorySystem) {
+  const topExperiences = getTopEmotionalExperiences(memory.emotionalExperiences, 5);
+  
   return {
     shortTerm: {
       count: memory.shortTerm.items.length,
@@ -426,6 +589,7 @@ export function exportMemoryStats(memory: MemorySystem) {
           .map(i => ({ pattern: i.pattern, strength: i.strength }))
       }
     },
+    emotionalExperiences: topExperiences,
     totalMemories: memory.shortTerm.items.length +
       memory.longTerm.explicit.episodic.length +
       memory.longTerm.explicit.semantic.length +

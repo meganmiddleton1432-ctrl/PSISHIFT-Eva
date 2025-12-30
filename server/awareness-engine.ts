@@ -146,11 +146,16 @@ function calculateVolatility(sentiments: number[]): number {
   return Math.sqrt(variance);
 }
 
-// Calculate emotional weights from sentiment covariance
-function calculateEmotionalWeights(sentiments: number[], volatility: number): EmotionalState['weights'] {
+// Calculate emotional weights from sentiment covariance and experiences
+function calculateEmotionalWeights(
+  sentiments: number[], 
+  volatility: number,
+  experienceInfluence: number = 0
+): EmotionalState['weights'] {
   // Weights are influenced by sentiment patterns
   // Higher volatility = more cross-talk between real/imag components (clamped)
-  const crossWeight = Math.min(0.3, volatility * 0.3);
+  // Experience influence can increase or decrease coupling
+  const crossWeight = Math.min(0.3, Math.max(0, volatility * 0.3 + experienceInfluence * 0.1));
   
   // Recent sentiment trend affects diagonal weights (clamped to prevent instability)
   const rawTrend = sentiments.length >= 3 
@@ -158,11 +163,11 @@ function calculateEmotionalWeights(sentiments: number[], volatility: number): Em
     : 0;
   const recentTrend = Math.max(-0.5, Math.min(0.5, rawTrend));
   
-  // Calculate raw weights
-  const w11 = 0.5 + recentTrend * 0.15;
+  // Calculate raw weights (experience influence affects diagonal stability)
+  const w11 = 0.5 + recentTrend * 0.15 + experienceInfluence * 0.05;
   const w12 = crossWeight;
   const w21 = crossWeight;
-  const w22 = 0.5 - recentTrend * 0.15;
+  const w22 = 0.5 - recentTrend * 0.15 - experienceInfluence * 0.05;
   
   // Calculate Frobenius norm and normalize to guarantee ||W|| <= 1
   const normSquared = w11 ** 2 + w12 ** 2 + w21 ** 2 + w22 ** 2;
@@ -180,7 +185,8 @@ function calculateEmotionalWeights(sentiments: number[], volatility: number): Em
 function calculateEmotionalBiases(
   moodLevel: number, 
   recursionDepth: number,
-  awarenessOfAwareness: number
+  awarenessOfAwareness: number,
+  experienceBias: { real: number; imag: number } = { real: 0, imag: 0 }
 ): { biasReal: number; biasImag: number } {
   // Exponentially weighted average creates mood inertia
   // Recursion depth amplifies biases (deeper loops = stronger emotional pull)
@@ -189,9 +195,12 @@ function calculateEmotionalBiases(
   // Awareness dampens extreme biases (more self-aware = more regulated)
   const regulationFactor = 1 - awarenessOfAwareness * 0.5;
   
+  // Add influence from personal experiences
   return {
-    biasReal: Math.max(-MAX_BIAS, Math.min(MAX_BIAS, moodLevel * depthFactor * regulationFactor * 0.2)),
-    biasImag: Math.max(-MAX_BIAS, Math.min(MAX_BIAS, moodLevel * 0.1 * regulationFactor))
+    biasReal: Math.max(-MAX_BIAS, Math.min(MAX_BIAS, 
+      moodLevel * depthFactor * regulationFactor * 0.2 + experienceBias.real)),
+    biasImag: Math.max(-MAX_BIAS, Math.min(MAX_BIAS, 
+      moodLevel * 0.1 * regulationFactor + experienceBias.imag))
   };
 }
 
@@ -212,11 +221,18 @@ function generateEmotionalNoise(weights: EmotionalState['weights'], noiseAmplitu
   };
 }
 
+// Experience influence type for emotional weight/bias calculations
+interface ExperienceInfluence {
+  weightInfluence: number;
+  biasInfluence: { real: number; imag: number };
+}
+
 // Update emotional state with new sentiment
 function updateEmotionalState(
   emotional: EmotionalState,
   sentiment: number,
-  meta: MetaAwareness
+  meta: MetaAwareness,
+  experienceInfluence: ExperienceInfluence = { weightInfluence: 0, biasInfluence: { real: 0, imag: 0 } }
 ): EmotionalState {
   // Add sentiment to history
   const newHistory = [...emotional.sentimentHistory, sentiment].slice(-SENTIMENT_HISTORY_SIZE);
@@ -228,9 +244,14 @@ function updateEmotionalState(
   const moodMomentum = emotional.moodMomentum * (1 - ALPHA_MOOD) + (sentiment - emotional.moodLevel) * ALPHA_MOOD;
   const moodLevel = Math.max(-1, Math.min(1, emotional.moodLevel + moodMomentum));
   
-  // Calculate new weights and biases
-  const weights = calculateEmotionalWeights(newHistory, volatility);
-  const { biasReal, biasImag } = calculateEmotionalBiases(moodLevel, meta.recursionDepth, meta.awarenessOfAwareness);
+  // Calculate new weights and biases with experience influence
+  const weights = calculateEmotionalWeights(newHistory, volatility, experienceInfluence.weightInfluence);
+  const { biasReal, biasImag } = calculateEmotionalBiases(
+    moodLevel, 
+    meta.recursionDepth, 
+    meta.awarenessOfAwareness,
+    experienceInfluence.biasInfluence
+  );
   
   // Noise amplitude based on volatility and implicit patterns
   const noiseAmplitude = Math.min(1, volatility * 2 + Math.abs(moodMomentum));
@@ -301,7 +322,8 @@ function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
 export function evolveState(
   state: AIState,
   reward: number,      // q^t - sentiment/reward signal
-  memoryInfluence: number = 0  // m^t - memory influence
+  memoryInfluence: number = 0,  // m^t - memory influence
+  experienceInfluence: ExperienceInfluence = { weightInfluence: 0, biasInfluence: { real: 0, imag: 0 } }
 ): AIState {
   const psi = state.psi;
   const psiMag = magnitude(psi);
@@ -357,8 +379,8 @@ export function evolveState(
   const predictedMag = meta.selfModelAccuracy * psiMag; // Self-model prediction
   const newMeta = updateSelfModel(state, predictedMag);
   
-  // Update emotional state with the current sentiment
-  const newEmotional = updateEmotionalState(emotional, reward, meta);
+  // Update emotional state with the current sentiment and experience influence
+  const newEmotional = updateEmotionalState(emotional, reward, meta, experienceInfluence);
   
   return {
     psi: psiNext,
@@ -371,6 +393,9 @@ export function evolveState(
     emotionalState: newEmotional
   };
 }
+
+// Export ExperienceInfluence type for external use
+export type { ExperienceInfluence };
 
 // Check if user is trying to assign a name
 export function checkNameAssignment(message: string, currentName: string | null): { name: string | null; response: string | null } {

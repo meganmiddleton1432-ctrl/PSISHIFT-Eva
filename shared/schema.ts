@@ -42,6 +42,26 @@ export const emotionalStateSchema = z.object({
 
 export type EmotionalState = z.infer<typeof emotionalStateSchema>;
 
+// Emotional experiences - memories with attached feelings
+export const emotionalExperienceSchema = z.object({
+  id: z.string(),
+  memoryId: z.string(),
+  content: z.string(),
+  feeling: z.string(),
+  intensity: z.number(),
+  valence: z.number(),
+  timestamp: z.number(),
+});
+
+export type EmotionalExperience = z.infer<typeof emotionalExperienceSchema>;
+
+// Extended emotional state with experiences
+export const extendedEmotionalStateSchema = emotionalStateSchema.extend({
+  experiences: z.array(emotionalExperienceSchema).optional(),
+});
+
+export type ExtendedEmotionalState = z.infer<typeof extendedEmotionalStateSchema>;
+
 export const aiStateSchema = z.object({
   psiReal: z.number(),
   psiImag: z.number(),
@@ -118,6 +138,7 @@ export const memoryStatsSchema = z.object({
       }))
     })
   }),
+  emotionalExperiences: z.array(emotionalExperienceSchema).optional(),
   totalMemories: z.number()
 });
 
