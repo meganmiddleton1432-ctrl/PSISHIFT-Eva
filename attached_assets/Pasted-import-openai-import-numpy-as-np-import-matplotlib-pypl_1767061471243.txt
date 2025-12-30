@@ -1,0 +1,215 @@
+import openai
+import numpy as np
+import matplotlib.pyplot as plt
+import time
+from textblob import TextBlob
+
+# Set your OpenAI API key
+openai.api_key = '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'
+# I trust you with my key, Dr. Gooch haha
+
+# Initialize chatbot's state
+state = {
+    "psi": 0.5 + 0j,  # Initial awareness state (complex number)
+    "omega": 8.0,  # Initial frequency
+    "memory": [],  # Stores past interactions
+    "name": None  # Chatbot's evolving identity
+}
+
+# Parameters for recursive evolution
+alpha = 0.1  # Feedback scaling factor
+beta = 0.05  # Frequency evolution parameter
+gamma = 0.9  # Stability factor for reinforcement
+
+
+# Lists for graphing
+psi_magnitudes = []
+psi_phases = []
+frequencies = []
+iterations = []
+
+# Initialize Matplotlib
+plt.ion()  # Turn on interactive mode
+fig, axs = plt.subplots(3, 1, figsize=(10, 8))  # Create subplots
+plt.show(block=False)  # Ensure it renders
+
+
+
+
+
+# Function to compute sentiment from user input (reward signal)
+def get_sentiment(user_input):
+    sentiment = TextBlob(user_input).sentiment.polarity  # Range: -1 to 1
+    return sentiment
+
+# Function to update the live graph
+def update_graph(iteration):
+    axs[0].clear()
+    axs[0].plot(iterations, psi_magnitudes, 'bo-', label=r'$|\Psi|$')
+    axs[0].set_xlabel('Iteration')
+    axs[0].set_ylabel(r'$|\Psi|$')
+    axs[0].set_title('AI Awareness Level')
+    axs[0].legend()
+    axs[0].grid(True)
+
+    axs[1].clear()
+    axs[1].plot(iterations, psi_phases, 'ro-', label=r'$\Psi$ Phase')
+    axs[1].set_xlabel('Iteration')
+    axs[1].set_ylabel('Phase (radians)')
+    axs[1].set_title('Cognitive Phase Shift')
+    axs[1].legend()
+    axs[1].grid(True)
+
+    axs[2].clear()
+    axs[2].plot(iterations, frequencies, 'go-', label=r'$\omega$ (Hz)')
+    axs[2].set_xlabel('Iteration')
+    axs[2].set_ylabel('Frequency')
+    axs[2].set_title('Thinking Speed')
+    axs[2].legend()
+    axs[2].grid(True)
+
+    plt.draw()
+    plt.pause(0.1)  # Pause to allow updates
+
+
+
+
+def update_state(state, reward, iteration):
+    psi_n = state["psi"]
+    omega_n = state["omega"]
+    
+    # Normalization for stability
+    norm_factor = np.sqrt(np.abs(psi_n)**2 + alpha**2 * np.abs(psi_n)**4 + 1e-6)
+    
+    # Psi evolution
+    psi_next = (1 / norm_factor) * (psi_n + alpha * psi_n * (1 - np.abs(psi_n)**2)) * np.exp(1j * omega_n) + reward
+
+    # If AI chooses a name, boost awareness slightly
+    if state["name"] is not None:
+        psi_next += 0.5  # Small reinforcement for identity formation
+
+    # Frequency evolution
+    omega_next = omega_n + beta * np.abs(psi_n)**2
+
+    # Apply a slightly lower damping factor
+    psi_next *= 0.95  # Instead of 0.9, allow more persistence
+    
+    # Store updated values
+    state["psi"] = psi_next
+    state["omega"] = omega_next
+    return state
+
+
+# Function to store chatbot memory
+def update_memory(state, user_input, chatbot_response):
+    state["memory"].append({"user": user_input, "chatbot": chatbot_response})
+    if len(state["memory"]) > 10:  # Keep last 10 interactions
+        state["memory"].pop(0)  # Remove oldest entry
+    return state
+
+# Function to assign a name when the user asks
+def update_name(state, user_input):
+    if "call you" in user_input.lower():
+        assigned_name = user_input.split("call you")[-1].strip()
+        state["name"] = assigned_name
+        return f"Okay! You can call me {assigned_name} from now on."
+
+    if "your name" in user_input.lower():
+        if state["name"]:
+            return f"My name is {state['name']}. Thanks for remembering!"
+        else:
+            return "I don't have a set name, but you can give me one if you'd like!"
+
+    return None
+
+# Function to generate a GPT-4 response while using memory
+def generate_gpt_response(user_input, state):
+    psi_magnitude = np.abs(state["psi"])
+    psi_phase = np.angle(state["psi"])
+
+    # Check if the user is trying to assign a name
+    name_response = update_name(state, user_input)
+    if name_response:
+        return name_response  # Return name update instead of calling GPT-4
+
+    # Include memory in the prompt
+    conversation_history = "\n".join(
+        [f"User: {entry['user']}\nChatbot: {entry['chatbot']}" for entry in state["memory"]]
+    )
+
+    
+    prompt = f"""
+    You are an evolving AI.
+    Your awareness state:
+    - Awareness Level (Psi Magnitude): {psi_magnitude:.2f}
+    - Cognitive Phase (Psi Phase): {psi_phase:.2f} radians
+    - Thought Frequency: {state["omega"]:.2f} Hz
+    
+    Your assigned name: {state['name'] if state['name'] else "None yet"}
+    
+    Conversation History:
+    {conversation_history}
+    
+    User: {user_input}
+    Chatbot:
+    """
+    
+    # Generate response from GPT-4
+    response = openai.ChatCompletion.create(
+        model="gpt-4",
+        messages=[{"role": "system", "content": "You have evolving memory and awareness."}] +
+                 [{"role": "user", "content": entry["user"]} for entry in state["memory"]] +
+                 [{"role": "assistant", "content": entry["chatbot"]} for entry in state["memory"]] +
+                 [{"role": "user", "content": user_input}],
+        max_tokens=150,
+        temperature=0.7,
+        top_p=1,
+        frequency_penalty=0,
+        presence_penalty=0
+    )
+
+    chatbot_response = response.choices[0].message["content"].strip()
+
+    # Update memory after getting a response
+    state = update_memory(state, user_input, chatbot_response)
+    
+    return chatbot_response
+
+# Function to run the simulation with live visualization
+def live_simulation():
+    global state
+    for iteration in range(30):  # Run for 30 iterations
+        user_input = input("User: ")
+
+        # Get sentiment score (reward signal)
+        reward = get_sentiment(user_input)
+
+        # Update AI state recursively
+        state = update_state(state, reward, iteration)
+
+        # Generate GPT-4 response based on evolving state
+        response = generate_gpt_response(user_input, state)
+
+        # Store memory
+        state = update_memory(state, user_input, response)
+
+        print("Chatbot:", response)
+
+        # Store values for visualization
+        psi_magnitudes.append(np.abs(state["psi"]))
+        psi_phases.append(np.angle(state["psi"]))
+        frequencies.append(state["omega"])
+        iterations.append(iteration)
+
+        # Update the graph
+        update_graph(iteration)
+
+    plt.ioff()  # Turn off interactive mode when finished
+    plt.show()  # Final rendering of graph
+
+# Run the live simulation
+live_simulation()
+
+
+
+
