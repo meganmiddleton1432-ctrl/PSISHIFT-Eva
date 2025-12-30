@@ -26,6 +26,7 @@ export interface SemanticMemory extends MemoryItem {
   concept: string;       // Core concept/fact
   associations: string[]; // Related concepts
   confidence: number;    // How certain the knowledge is (0-1)
+  category?: string;     // Optional category (e.g., 'learned-knowledge', 'conversation')
 }
 
 export interface ImplicitMemory extends MemoryItem {
