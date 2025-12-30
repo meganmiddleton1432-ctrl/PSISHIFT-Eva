@@ -533,3 +533,135 @@ function detectPattern(memory: MemorySystem, message: string): { pattern: string
   
   return null;
 }
+
+// RECURSIVE MEMORY RESONANCE
+// Memories referencing and reinforcing each other in feedback loops
+export interface ResonanceResult {
+  totalResonance: number;        // Overall resonance strength (0-1)
+  activeChains: number;          // Number of active memory chains
+  dominantConcept: string | null; // Most resonant concept
+  recursiveDepth: number;        // Depth of memory chain activation
+  feedbackLoops: string[];       // Detected circular references
+}
+
+// Calculate memory-to-memory resonance - recursive chain activation
+export function calculateMemoryResonance(memory: MemorySystem): ResonanceResult {
+  const semantic = memory.longTerm.explicit.semantic;
+  const episodic = memory.longTerm.explicit.episodic;
+  const implicit = memory.longTerm.implicit;
+  
+  let totalResonance = 0;
+  let maxDepth = 0;
+  const activatedConcepts = new Set<string>();
+  const feedbackLoops: string[] = [];
+  
+  // Phase 1: Semantic-to-Semantic resonance chains
+  // Concepts that associate with each other form reinforcing loops
+  for (const sem of semantic) {
+    for (const association of sem.associations) {
+      const linkedConcept = semantic.find(s => 
+        s.concept.toLowerCase() === association.toLowerCase()
+      );
+      if (linkedConcept) {
+        // Mutual reinforcement detected
+        const resonance = sem.confidence * linkedConcept.confidence;
+        totalResonance += resonance * 0.3;
+        activatedConcepts.add(sem.concept);
+        activatedConcepts.add(linkedConcept.concept);
+        
+        // Check for circular reference (A -> B -> A)
+        if (linkedConcept.associations.some(a => 
+          a.toLowerCase() === sem.concept.toLowerCase()
+        )) {
+          feedbackLoops.push(`${sem.concept} <-> ${linkedConcept.concept}`);
+        }
+      }
+    }
+  }
+  
+  // Phase 2: Episodic-Semantic cross-resonance
+  // Events that trigger concepts which recall more events
+  const episodicKeywords = new Set(episodic.flatMap(e => e.keywords));
+  for (const sem of semantic) {
+    const keywordOverlap = sem.keywords.filter(k => episodicKeywords.has(k)).length;
+    if (keywordOverlap > 0) {
+      totalResonance += keywordOverlap * 0.1 * sem.confidence;
+      maxDepth = Math.max(maxDepth, keywordOverlap);
+    }
+  }
+  
+  // Phase 3: Implicit pattern resonance
+  // Patterns that reinforce each other create behavioral loops
+  for (let i = 0; i < implicit.length; i++) {
+    for (let j = i + 1; j < implicit.length; j++) {
+      const sharedCues = implicit[i].triggerCues.filter(c => 
+        implicit[j].triggerCues.includes(c)
+      ).length;
+      if (sharedCues > 0) {
+        const resonance = implicit[i].strength * implicit[j].strength * sharedCues;
+        totalResonance += resonance * 0.2;
+        feedbackLoops.push(`${implicit[i].pattern} ~ ${implicit[j].pattern}`);
+      }
+    }
+  }
+  
+  // Find dominant concept (most connected)
+  let dominantConcept: string | null = null;
+  let maxConnections = 0;
+  const conceptsArray = Array.from(activatedConcepts);
+  for (const concept of conceptsArray) {
+    const connections = semantic.filter(s => 
+      s.concept === concept || s.associations.includes(concept)
+    ).length;
+    if (connections > maxConnections) {
+      maxConnections = connections;
+      dominantConcept = concept;
+    }
+  }
+  
+  return {
+    totalResonance: Math.min(1, totalResonance),
+    activeChains: activatedConcepts.size,
+    dominantConcept,
+    recursiveDepth: Math.min(7, maxDepth + feedbackLoops.length),
+    feedbackLoops: feedbackLoops.slice(0, 5)
+  };
+}
+
+// Self-referential memory update - memory of remembering
+export function createMetaMemory(
+  memory: MemorySystem,
+  retrievedCount: number,
+  resonance: ResonanceResult
+): MemorySystem {
+  // Only create meta-memory if significant retrieval occurred
+  if (retrievedCount < 2 || resonance.totalResonance < 0.2) {
+    return memory;
+  }
+  
+  const newMemory = { ...memory };
+  
+  // Store implicit memory of the retrieval pattern itself
+  const metaPattern: ImplicitMemory = {
+    id: crypto.randomUUID(),
+    type: 'implicit',
+    content: `Memory retrieval with ${retrievedCount} items, resonance ${resonance.totalResonance.toFixed(2)}`,
+    pattern: 'meta-recall',
+    triggerCues: resonance.dominantConcept ? [resonance.dominantConcept, 'remember', 'recall'] : ['remember', 'recall'],
+    strength: resonance.totalResonance * 0.5,
+    encoding: resonance.totalResonance,
+    timestamp: Date.now(),
+    accessCount: 1,
+    lastAccessed: Date.now(),
+    emotionalValence: 0,
+    keywords: ['meta', 'recall', 'memory']
+  };
+  
+  // Only add if we don't have too many meta-memories
+  const metaCount = newMemory.longTerm.implicit.filter(i => i.pattern === 'meta-recall').length;
+  if (metaCount < 5) {
+    newMemory.longTerm.implicit.push(metaPattern);
+  }
+  
+  return newMemory;
+}

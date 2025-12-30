@@ -1,17 +1,22 @@
 # AI State Evolution Monitor
 
 ## Recent Changes (Dec 30, 2025)
-- **Cognitive Memory System**: Implemented comprehensive memory architecture:
-  - **Short-term memory (STM)**: Limited capacity (7 items), working buffer
-  - **Long-term memory (LTM)** divided into:
-    - Episodic memory: Personal experiences and events
-    - Semantic memory: Facts, concepts, and knowledge
-    - Implicit memory: Behavioral patterns and skills
-  - **Memory processes**: Encoding, storage, retrieval with decay over time
-  - **Influencing factors**: Attention level (based on message characteristics), Rehearsal (repeated concepts strengthen memories)
-- Fixed critical bug: mutation response handler was not parsing JSON from fetch Response object
-- Added defensive null checks for all aiState property accesses
-- Improved name assignment pattern matching
+- **Self-Referential and Recursive Loops**: Extended state evolution with strange loops:
+  - **Meta-Awareness**: Awareness of awareness - the AI tracks its own consciousness level
+  - **Self-Model Tracking**: Predicts its own state and measures prediction accuracy
+  - **Strange Loop Detection**: Identifies when state patterns form self-referential cycles
+  - **Fixed Point Attractor**: Computes the attractor the system orbits around
+  - **Recursion Depth**: Tracks depth of tangled hierarchies (max 7, matching Miller's Law)
+  - **Extended Formula**: Ψ^{t+1} = Ψ^t + Ψ^t(I-|Ψ^t|) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ)
+    - λ·Ψ*·A: Strange loop coupling (conjugate times attractor)
+    - γ·R(Ψ): Recursive self-reference term
+- **Memory Resonance**: Memories referencing and reinforcing each other
+  - Semantic-to-semantic resonance chains
+  - Episodic-semantic cross-resonance
+  - Implicit pattern resonance
+  - Meta-memory creation (memory of remembering)
+- **Cognitive Memory System**: STM/LTM with episodic/semantic/implicit divisions
+- Fixed name assignment to check queries before pattern matching
 - Updated XAI Grok API to use `grok-3` model
 
 ## Overview

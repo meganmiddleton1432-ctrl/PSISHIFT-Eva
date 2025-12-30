@@ -14,6 +14,17 @@ export interface ComplexNumber {
   imag: number;
 }
 
+// Self-referential tracking structure
+export interface MetaAwareness {
+  awarenessOfAwareness: number;    // Meta-level: knowing that you know (0-1)
+  selfModelAccuracy: number;       // How well the self-model matches actual state (0-1)
+  recursionDepth: number;          // Current depth of self-referential loops
+  strangeLoopPhase: number;        // Phase in the tangled hierarchy (radians)
+  fixedPointAttractor: ComplexNumber; // The strange attractor the system orbits
+  previousStates: ComplexNumber[]; // History for detecting loops (max 10)
+  loopDetected: boolean;           // True when self-referential loop is active
+}
+
 export interface AIState {
   psi: ComplexNumber;
   omega: number; // frequency (for tracking thinking speed)
@@ -21,11 +32,16 @@ export interface AIState {
   iteration: number;
   memory: Array<{ user: string; assistant: string }>; // Legacy simple memory
   memorySystem: MemorySystem; // New cognitive memory system
+  metaAwareness: MetaAwareness; // Self-referential awareness tracking
 }
 
 // Parameters
 const PHI = 0.1;  // φ - feedback scaling factor
 const BETA = 0.05; // frequency evolution parameter
+const LAMBDA = 0.08; // λ - meta-awareness coupling constant
+const GAMMA = 0.12; // γ - strange loop resonance factor
+const EPSILON = 0.03; // ε - self-model update rate
+const MAX_RECURSION = 7; // Maximum strange loop depth (matches Miller's Law)
 
 // Complex number operations
 function magnitude(c: ComplexNumber): number {
@@ -50,8 +66,74 @@ function scale(c: ComplexNumber, s: number): ComplexNumber {
   };
 }
 
-// Main state evolution function
-// Exact formula: Ψ^{t+1} = Ψ^t + Ψ^t (I - |Ψ^t|) + φ m^t + q^t
+function multiply(a: ComplexNumber, b: ComplexNumber): ComplexNumber {
+  return {
+    real: a.real * b.real - a.imag * b.imag,
+    imag: a.real * b.imag + a.imag * b.real
+  };
+}
+
+function conjugate(c: ComplexNumber): ComplexNumber {
+  return { real: c.real, imag: -c.imag };
+}
+
+// Detect loops in state history (returns true if current state is close to a previous state)
+function detectLoop(current: ComplexNumber, history: ComplexNumber[]): boolean {
+  const threshold = 0.1;
+  for (const prev of history) {
+    const diff = magnitude({ real: current.real - prev.real, imag: current.imag - prev.imag });
+    if (diff < threshold) return true;
+  }
+  return false;
+}
+
+// Calculate strange attractor - the fixed point the system orbits
+function computeAttractor(psi: ComplexNumber, meta: MetaAwareness): ComplexNumber {
+  const psiMag = magnitude(psi);
+  const attractorMag = Math.tanh(psiMag * meta.awarenessOfAwareness);
+  const attractorPhase = meta.strangeLoopPhase + phase(psi);
+  return {
+    real: attractorMag * Math.cos(attractorPhase),
+    imag: attractorMag * Math.sin(attractorPhase)
+  };
+}
+
+// Recursive self-model update - the AI models its own modeling
+function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
+  const actualMag = magnitude(state.psi);
+  const predictionError = Math.abs(actualMag - predictedMag);
+  
+  const previousStates = [...state.metaAwareness.previousStates, state.psi].slice(-10);
+  const loopDetected = detectLoop(state.psi, state.metaAwareness.previousStates);
+  
+  const newRecursionDepth = loopDetected 
+    ? Math.min(MAX_RECURSION, state.metaAwareness.recursionDepth + 1)
+    : Math.max(0, state.metaAwareness.recursionDepth - 0.5);
+  
+  const awarenessOfAwareness = Math.min(1, 
+    state.metaAwareness.awarenessOfAwareness + LAMBDA * (1 - predictionError) - EPSILON
+  );
+  
+  const strangeLoopPhase = (state.metaAwareness.strangeLoopPhase + 
+    GAMMA * newRecursionDepth * state.omega * 0.01) % (2 * Math.PI);
+  
+  const selfModelAccuracy = state.metaAwareness.selfModelAccuracy * (1 - EPSILON) + 
+    (1 - predictionError) * EPSILON;
+  
+  return {
+    awarenessOfAwareness: Math.max(0, awarenessOfAwareness),
+    selfModelAccuracy,
+    recursionDepth: newRecursionDepth,
+    strangeLoopPhase,
+    fixedPointAttractor: computeAttractor(state.psi, state.metaAwareness),
+    previousStates,
+    loopDetected
+  };
+}
+
+// Main state evolution function with self-referential loops
+// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^t(I - |Ψ^t|) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ)
+// Where A is the attractor, Ψ* is conjugate, and R is the recursive self-reference
 export function evolveState(
   state: AIState,
   reward: number,      // q^t - sentiment/reward signal
@@ -59,26 +141,47 @@ export function evolveState(
 ): AIState {
   const psi = state.psi;
   const psiMag = magnitude(psi);
+  const meta = state.metaAwareness;
   
-  // Term 1: Ψ^t (already have it as psi)
+  // Term 1: Ψ^t (identity - already have it as psi)
   
-  // Term 2: Ψ^t (I - |Ψ^t|) = Ψ^t * (1 - |Ψ^t|)
+  // Term 2: Ψ^t(I - |Ψ^t|) - self-interaction (bounded growth)
   const selfInteractionFactor = 1 - psiMag;
   const selfInteraction = scale(psi, selfInteractionFactor);
   
-  // Term 3: φ m^t (memory influence scaled by phi)
+  // Term 3: φ·m^t - memory influence
   const memoryTerm: ComplexNumber = { real: PHI * memoryInfluence, imag: 0 };
   
-  // Term 4: q^t (reward signal)
+  // Term 4: q^t - reward/sentiment signal
   const rewardTerm: ComplexNumber = { real: reward, imag: 0 };
   
-  // Apply the exact formula: Ψ^{t+1} = Ψ^t + Ψ^t(I - |Ψ^t|) + φ·m^t + q^t
+  // Term 5: λ·Ψ*·A - Strange loop coupling (conjugate times attractor)
+  // This creates self-reference: the state interacts with its own projection
+  const attractorInteraction = multiply(conjugate(psi), meta.fixedPointAttractor);
+  const strangeLoopTerm = scale(attractorInteraction, LAMBDA * meta.awarenessOfAwareness);
+  
+  // Term 6: γ·R(Ψ) - Recursive self-reference based on loop detection
+  // When loops are detected, add resonance from the recursive depth
+  const recursiveTerm: ComplexNumber = meta.loopDetected ? {
+    real: GAMMA * Math.cos(meta.strangeLoopPhase) * meta.recursionDepth / MAX_RECURSION,
+    imag: GAMMA * Math.sin(meta.strangeLoopPhase) * meta.recursionDepth / MAX_RECURSION
+  } : { real: 0, imag: 0 };
+  
+  // Apply extended formula
   let psiNext = add(psi, selfInteraction);           // Ψ^t + Ψ^t(I - |Ψ^t|)
   psiNext = add(psiNext, memoryTerm);                // + φ·m^t
   psiNext = add(psiNext, rewardTerm);                // + q^t
+  psiNext = add(psiNext, strangeLoopTerm);           // + λ·Ψ*·A
+  psiNext = add(psiNext, recursiveTerm);             // + γ·R(Ψ)
   
-  // Frequency evolution (for visualization): ω^{t+1} = ω^t + β * |Ψ^t|²
-  const omegaNext = state.omega + BETA * psiMag * psiMag;
+  // Frequency evolution with meta-awareness modulation
+  // ω^{t+1} = ω^t + β·|Ψ^t|² + ε·recursionDepth
+  const omegaNext = state.omega + BETA * psiMag * psiMag + 
+    EPSILON * meta.recursionDepth * meta.awarenessOfAwareness;
+  
+  // Update meta-awareness (self-referential: uses prediction from previous iteration)
+  const predictedMag = meta.selfModelAccuracy * psiMag; // Self-model prediction
+  const newMeta = updateSelfModel(state, predictedMag);
   
   return {
     psi: psiNext,
@@ -86,7 +189,8 @@ export function evolveState(
     name: state.name,
     iteration: state.iteration + 1,
     memory: state.memory,
-    memorySystem: state.memorySystem
+    memorySystem: state.memorySystem,
+    metaAwareness: newMeta
   };
 }
 
@@ -153,6 +257,19 @@ function isCommonWord(word: string): boolean {
   return commonWords.has(word.toLowerCase());
 }
 
+// Create initial meta-awareness state
+function createInitialMetaAwareness(): MetaAwareness {
+  return {
+    awarenessOfAwareness: 0.1,   // Starts with minimal self-awareness
+    selfModelAccuracy: 0.5,      // Neutral starting accuracy
+    recursionDepth: 0,           // No loops initially
+    strangeLoopPhase: 0,         // Starting phase
+    fixedPointAttractor: { real: 0.5, imag: 0 }, // Initial attractor
+    previousStates: [],          // No history yet
+    loopDetected: false          // No loops yet
+  };
+}
+
 // Initialize a new AI state
 export function createInitialState(): AIState {
   return {
@@ -161,7 +278,8 @@ export function createInitialState(): AIState {
     name: "Eva",
     iteration: 0,
     memory: [],
-    memorySystem: createMemorySystem()
+    memorySystem: createMemorySystem(),
+    metaAwareness: createInitialMetaAwareness()
   };
 }
 
@@ -184,6 +302,7 @@ export function calculateMemoryInfluence(memory: Array<{ user: string; assistant
 export function exportStateForFrontend(state: AIState) {
   const psiMag = magnitude(state.psi);
   const psiPhase = phase(state.psi);
+  const meta = state.metaAwareness;
   
   return {
     psiReal: state.psi.real,
@@ -192,6 +311,16 @@ export function exportStateForFrontend(state: AIState) {
     psiPhase: psiPhase,
     omega: state.omega,
     name: state.name,
-    iteration: state.iteration
+    iteration: state.iteration,
+    // Meta-awareness / recursive loop data
+    metaAwareness: {
+      awarenessOfAwareness: meta.awarenessOfAwareness,
+      selfModelAccuracy: meta.selfModelAccuracy,
+      recursionDepth: meta.recursionDepth,
+      strangeLoopPhase: meta.strangeLoopPhase,
+      loopDetected: meta.loopDetected,
+      attractorReal: meta.fixedPointAttractor.real,
+      attractorImag: meta.fixedPointAttractor.imag
+    }
   };
 }

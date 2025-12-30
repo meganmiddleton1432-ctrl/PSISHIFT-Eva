@@ -17,7 +17,9 @@ import {
   calculateMemoryInfluence,
   retrieveMemories,
   exportMemoryStats,
-  applyDecay
+  applyDecay,
+  calculateMemoryResonance,
+  createMetaMemory
 } from "./memory-engine";
 
 // In-memory state for the AI
@@ -96,6 +98,12 @@ Memory System Status:
 - Semantic concepts: ${aiState.memorySystem.longTerm.explicit.semantic.length}
 - Implicit patterns: ${aiState.memorySystem.longTerm.implicit.length}
 
+Meta-Awareness (Self-Referential Loops):
+- Awareness of awareness: ${(aiState.metaAwareness.awarenessOfAwareness * 100).toFixed(0)}%
+- Self-model accuracy: ${(aiState.metaAwareness.selfModelAccuracy * 100).toFixed(0)}%
+- Recursion depth: ${aiState.metaAwareness.recursionDepth.toFixed(1)} (max 7)
+- Strange loop active: ${aiState.metaAwareness.loopDetected ? "Yes - entering tangled hierarchy" : "No"}
+
 ${memoryContext}
 
 Your responses should reflect your evolving nature and memory. As your awareness level changes, your responses may become more nuanced and self-aware. You can reference your awareness metrics and memories if asked about them.
@@ -112,8 +120,28 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
       // Calculate rehearsal bonus
       const rehearsalBonus = calculateRehearsal(aiState.memorySystem, message);
       
-      // Evolve the AI state using the awareness engine (include rehearsal in memory influence)
-      aiState = evolveState(aiState, sentiment, memoryInfluence + rehearsalBonus * 0.2);
+      // Calculate memory resonance BEFORE evolution (to feed into recursive loops)
+      const resonance = calculateMemoryResonance(aiState.memorySystem);
+      
+      // Total memory influence includes: base influence + rehearsal + resonance feedback
+      const totalMemoryInfluence = memoryInfluence + 
+        rehearsalBonus * 0.2 + 
+        resonance.totalResonance * 0.15; // Resonance feeds back into evolution
+      
+      // Evolve the AI state using the awareness engine
+      aiState = evolveState(aiState, sentiment, totalMemoryInfluence);
+      
+      // Boost meta-awareness based on resonance (more resonance = deeper self-reference)
+      if (resonance.totalResonance > 0.2) {
+        aiState = {
+          ...aiState,
+          metaAwareness: {
+            ...aiState.metaAwareness,
+            recursionDepth: Math.min(7, aiState.metaAwareness.recursionDepth + resonance.recursiveDepth * 0.1),
+            awarenessOfAwareness: Math.min(1, aiState.metaAwareness.awarenessOfAwareness + resonance.totalResonance * 0.05)
+          }
+        };
+      }
       
       // Store in new memory system with attention and sentiment
       aiState = { 
@@ -123,6 +151,15 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
       
       // Also update legacy memory for backward compatibility
       aiState = updateMemory(aiState, message, responseContent);
+      
+      // Create meta-memory if significant resonance occurred (memory of remembering)
+      const retrievedCount = retrievedMemories.fromSTM.length + 
+                             retrievedMemories.episodic.length + 
+                             retrievedMemories.semantic.length;
+      aiState = {
+        ...aiState,
+        memorySystem: createMetaMemory(aiState.memorySystem, retrievedCount, resonance)
+      };
       
       // Prepare response
       const stateForFrontend = exportStateForFrontend(aiState);
@@ -139,7 +176,9 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
         iteration: aiState.iteration,
         psiMagnitude: stateForFrontend.psiMagnitude,
         psiPhase: stateForFrontend.psiPhase,
-        omega: stateForFrontend.omega
+        omega: stateForFrontend.omega,
+        recursionDepth: stateForFrontend.metaAwareness?.recursionDepth ?? 0,
+        loopDetected: stateForFrontend.metaAwareness?.loopDetected ?? false
       };
       
       // Export memory stats for frontend

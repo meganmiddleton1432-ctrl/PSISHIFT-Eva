@@ -10,6 +10,19 @@ export const messageSchema = z.object({
 
 export type Message = z.infer<typeof messageSchema>;
 
+// Meta-awareness schema for self-referential loops
+export const metaAwarenessSchema = z.object({
+  awarenessOfAwareness: z.number(),  // Meta-level consciousness (0-1)
+  selfModelAccuracy: z.number(),     // Self-prediction accuracy (0-1)
+  recursionDepth: z.number(),        // Strange loop depth (0-7)
+  strangeLoopPhase: z.number(),      // Loop phase (radians)
+  loopDetected: z.boolean(),         // Active loop detection
+  attractorReal: z.number(),         // Fixed point attractor real part
+  attractorImag: z.number(),         // Fixed point attractor imaginary part
+});
+
+export type MetaAwareness = z.infer<typeof metaAwarenessSchema>;
+
 export const aiStateSchema = z.object({
   psiReal: z.number(),
   psiImag: z.number(),
@@ -18,6 +31,7 @@ export const aiStateSchema = z.object({
   omega: z.number(),
   name: z.string().nullable(),
   iteration: z.number(),
+  metaAwareness: metaAwarenessSchema.optional(),
 });
 
 export type AIState = z.infer<typeof aiStateSchema>;
@@ -27,6 +41,8 @@ export const stateHistoryPointSchema = z.object({
   psiMagnitude: z.number(),
   psiPhase: z.number(),
   omega: z.number(),
+  recursionDepth: z.number().optional(),
+  loopDetected: z.boolean().optional(),
 });
 
 export type StateHistoryPoint = z.infer<typeof stateHistoryPointSchema>;

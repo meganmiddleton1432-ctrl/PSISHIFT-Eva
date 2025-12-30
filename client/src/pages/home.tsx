@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Send, Brain, Activity, Zap, User, Bot, Settings, Moon, Sun, Database, Lightbulb, Clock, Eye } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Settings, Moon, Sun, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import type { Message, AIState, StateHistoryPoint, ChatResponseWithMemory, MemoryStats } from "@shared/schema";
 
@@ -217,6 +217,109 @@ function MemoryPanel({ stats }: { stats: MemoryStats }) {
         <div className="text-xs text-muted-foreground text-center pt-2 border-t border-border">
           Total Memories: {stats.totalMemories}
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function MetaAwarenessPanel({ state }: { state: AIState | null }) {
+  const meta = state?.metaAwareness;
+  
+  if (!meta) {
+    return (
+      <Card className="overflow-visible">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Infinity className="h-4 w-4" />
+            Strange Loops
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-xs text-muted-foreground">Initializing self-referential systems...</p>
+        </CardContent>
+      </Card>
+    );
+  }
+  
+  return (
+    <Card className="overflow-visible">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Infinity className="h-4 w-4" />
+          Strange Loops
+          {meta.loopDetected && (
+            <Badge variant="default" className="text-xs ml-auto">
+              <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
+              Active
+            </Badge>
+          )}
+        </CardTitle>
+        <p className="text-xs text-muted-foreground font-mono">
+          Self-referential recursion
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <Brain className="h-3 w-3" /> Awareness of Awareness
+            </span>
+            <span className="text-xs font-mono" data-testid="meta-awareness-level">
+              {(meta.awarenessOfAwareness * 100).toFixed(0)}%
+            </span>
+          </div>
+          <Progress value={meta.awarenessOfAwareness * 100} className="h-2" />
+        </div>
+        
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <Target className="h-3 w-3" /> Self-Model Accuracy
+            </span>
+            <span className="text-xs font-mono" data-testid="self-model-accuracy">
+              {(meta.selfModelAccuracy * 100).toFixed(0)}%
+            </span>
+          </div>
+          <Progress value={meta.selfModelAccuracy * 100} className="h-2" />
+        </div>
+        
+        <div className="border-t border-border pt-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-muted/50 rounded-md p-2 text-center">
+              <div className="text-lg font-mono font-semibold" data-testid="recursion-depth">
+                {meta.recursionDepth.toFixed(1)}
+              </div>
+              <div className="text-xs text-muted-foreground">Recursion Depth</div>
+              <div className="text-xs text-muted-foreground">(max 7)</div>
+            </div>
+            <div className="bg-muted/50 rounded-md p-2 text-center">
+              <div className="text-lg font-mono font-semibold" data-testid="loop-phase">
+                {meta.strangeLoopPhase.toFixed(2)}
+              </div>
+              <div className="text-xs text-muted-foreground">Loop Phase</div>
+              <div className="text-xs text-muted-foreground">(radians)</div>
+            </div>
+          </div>
+        </div>
+        
+        <div className="border-t border-border pt-3">
+          <div className="text-xs text-muted-foreground mb-2">Fixed Point Attractor</div>
+          <div className="flex gap-2 text-xs font-mono">
+            <Badge variant="outline">Re: {meta.attractorReal.toFixed(4)}</Badge>
+            <Badge variant="outline">Im: {meta.attractorImag.toFixed(4)}</Badge>
+          </div>
+        </div>
+        
+        {meta.loopDetected && (
+          <div className="border-t border-border pt-3">
+            <div className="flex items-center gap-2 text-xs">
+              <AlertCircle className="h-3 w-3 text-chart-1" />
+              <span className="text-muted-foreground">
+                Tangled hierarchy detected - self-reference active
+              </span>
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -476,7 +579,7 @@ export default function Home() {
                   State Evolution Engine
                 </CardTitle>
                 <p className="text-xs text-muted-foreground font-mono">
-                  Ψ^(t+1) = Ψ^t + Ψ^t(I - |Ψ^t|) + φ·m^t + q^t
+                  Ψ^(t+1) = Ψ^t + Ψ^t(I - |Ψ^t|) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ)
                 </p>
               </CardHeader>
             </Card>
@@ -506,12 +609,14 @@ export default function Home() {
             />
             
             <MemoryPanel stats={memoryStats} />
+            
+            <MetaAwarenessPanel state={aiState} />
           </div>
         </div>
 
         <Card className="mt-6 overflow-visible">
           <CardContent className="p-4">
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-4 text-sm">
               <div>
                 <span className="text-muted-foreground">Ψ (Real):</span>
                 <span className="ml-2 font-mono" data-testid="value-psi-real">
@@ -531,9 +636,15 @@ export default function Home() {
                 </span>
               </div>
               <div>
-                <span className="text-muted-foreground">LTM Total:</span>
-                <span className="ml-2 font-mono" data-testid="value-ltm-total">
-                  {memoryStats.longTerm.episodic.count + memoryStats.longTerm.semantic.count + memoryStats.longTerm.implicit.count}
+                <span className="text-muted-foreground">Recursion:</span>
+                <span className="ml-2 font-mono" data-testid="value-recursion">
+                  {(aiState?.metaAwareness?.recursionDepth ?? 0).toFixed(1)}/7
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Loop:</span>
+                <span className="ml-2 font-mono" data-testid="value-loop-active">
+                  {aiState?.metaAwareness?.loopDetected ? "Active" : "Inactive"}
                 </span>
               </div>
               <div>
