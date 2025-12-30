@@ -149,22 +149,30 @@ function calculateVolatility(sentiments: number[]): number {
 // Calculate emotional weights from sentiment covariance
 function calculateEmotionalWeights(sentiments: number[], volatility: number): EmotionalState['weights'] {
   // Weights are influenced by sentiment patterns
-  // Higher volatility = more cross-talk between real/imag components
-  const crossWeight = volatility * 0.3;
+  // Higher volatility = more cross-talk between real/imag components (clamped)
+  const crossWeight = Math.min(0.3, volatility * 0.3);
   
-  // Recent sentiment trend affects diagonal weights
-  const recentTrend = sentiments.length >= 3 
+  // Recent sentiment trend affects diagonal weights (clamped to prevent instability)
+  const rawTrend = sentiments.length >= 3 
     ? (sentiments[sentiments.length - 1] - sentiments[0]) / sentiments.length 
     : 0;
+  const recentTrend = Math.max(-0.5, Math.min(0.5, rawTrend));
   
-  // Normalize weights to keep ||W|| <= 1
-  const normFactor = Math.max(1, Math.sqrt(2 * crossWeight ** 2 + 2 * (0.5 + recentTrend) ** 2));
+  // Calculate raw weights
+  const w11 = 0.5 + recentTrend * 0.15;
+  const w12 = crossWeight;
+  const w21 = crossWeight;
+  const w22 = 0.5 - recentTrend * 0.15;
+  
+  // Calculate Frobenius norm and normalize to guarantee ||W|| <= 1
+  const normSquared = w11 ** 2 + w12 ** 2 + w21 ** 2 + w22 ** 2;
+  const normFactor = Math.max(1, Math.sqrt(normSquared));
   
   return {
-    realToReal: (0.5 + recentTrend * 0.2) / normFactor,
-    realToImag: crossWeight / normFactor,
-    imagToReal: crossWeight / normFactor,
-    imagToImag: (0.5 - recentTrend * 0.2) / normFactor
+    realToReal: w11 / normFactor,
+    realToImag: w12 / normFactor,
+    imagToReal: w21 / normFactor,
+    imagToImag: w22 / normFactor
   };
 }
 
@@ -188,14 +196,14 @@ function calculateEmotionalBiases(
 }
 
 // Generate emotional noise term
-function generateEmotionalNoise(weights: EmotionalState['weights'], volatility: number): ComplexNumber {
+function generateEmotionalNoise(weights: EmotionalState['weights'], noiseAmplitude: number): ComplexNumber {
   // Sample independent Gaussian noise for real and imaginary parts
   const noiseReal = gaussianNoise();
   const noiseImag = gaussianNoise();
   
-  // Apply weight matrix to noise: W * η
-  // Noise amplitude scales with volatility
-  const amplitude = Math.min(0.3, volatility * 0.5);
+  // Apply weight matrix to noise: W * ξ
+  // Use the stored noiseAmplitude for consistency with UI display
+  const amplitude = Math.min(0.3, noiseAmplitude * 0.3);
   
   return {
     real: amplitude * (weights.realToReal * noiseReal + weights.realToImag * noiseImag),
@@ -325,7 +333,7 @@ export function evolveState(
   
   // Term 7: η·(Wₑ·ξ + bₑ) - Emotional noise with weights and biases
   // Stochastic perturbation from the emotional neural network
-  const emotionalNoise = generateEmotionalNoise(emotional.weights, emotional.volatility);
+  const emotionalNoise = generateEmotionalNoise(emotional.weights, emotional.noiseAmplitude);
   const emotionalBias: ComplexNumber = { real: emotional.biasReal, imag: emotional.biasImag };
   const emotionalTerm = scale(add(emotionalNoise, emotionalBias), ETA);
   

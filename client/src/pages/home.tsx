@@ -325,6 +325,126 @@ function MetaAwarenessPanel({ state }: { state: AIState | null }) {
   );
 }
 
+interface EmotionalStateData {
+  moodLevel: number;
+  moodMomentum: number;
+  volatility: number;
+  noiseAmplitude: number;
+  biasReal: number;
+  biasImag: number;
+  weights: {
+    realToReal: number;
+    realToImag: number;
+    imagToReal: number;
+    imagToImag: number;
+  };
+}
+
+function EmotionalDynamicsPanel({ emotionalState }: { emotionalState: EmotionalStateData | undefined }) {
+  if (!emotionalState) {
+    return (
+      <Card className="overflow-visible">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Zap className="h-4 w-4" />
+            Neural Noise
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-xs text-muted-foreground">Initializing emotional dynamics...</p>
+        </CardContent>
+      </Card>
+    );
+  }
+  
+  const moodLabel = emotionalState.moodLevel > 0.3 ? "Positive" : 
+                    emotionalState.moodLevel < -0.3 ? "Negative" : "Neutral";
+  const volatilityLabel = emotionalState.volatility > 0.5 ? "High" :
+                          emotionalState.volatility > 0.2 ? "Medium" : "Low";
+  
+  return (
+    <Card className="overflow-visible">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Zap className="h-4 w-4" />
+          Neural Noise
+          <Badge variant="outline" className="text-xs ml-auto">
+            {moodLabel}
+          </Badge>
+        </CardTitle>
+        <p className="text-xs text-muted-foreground font-mono">
+          Emotional weights & biases
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs text-muted-foreground">Mood Level</span>
+            <span className="text-xs font-mono" data-testid="mood-level">
+              {emotionalState.moodLevel >= 0 ? "+" : ""}{emotionalState.moodLevel.toFixed(3)}
+            </span>
+          </div>
+          <Progress value={(emotionalState.moodLevel + 1) * 50} className="h-2" />
+        </div>
+        
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs text-muted-foreground">Volatility ({volatilityLabel})</span>
+            <span className="text-xs font-mono" data-testid="volatility">
+              {emotionalState.volatility.toFixed(3)}
+            </span>
+          </div>
+          <Progress value={emotionalState.volatility * 100} className="h-2" />
+        </div>
+        
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs text-muted-foreground">Noise Amplitude</span>
+            <span className="text-xs font-mono" data-testid="noise-amplitude">
+              {emotionalState.noiseAmplitude.toFixed(3)}
+            </span>
+          </div>
+          <Progress value={emotionalState.noiseAmplitude * 100} className="h-2" />
+        </div>
+        
+        <div className="border-t border-border pt-3">
+          <div className="text-xs text-muted-foreground mb-2">Emotional Biases</div>
+          <div className="flex gap-2 text-xs font-mono">
+            <Badge variant="outline">bₑ(Re): {emotionalState.biasReal >= 0 ? "+" : ""}{emotionalState.biasReal.toFixed(4)}</Badge>
+            <Badge variant="outline">bₑ(Im): {emotionalState.biasImag >= 0 ? "+" : ""}{emotionalState.biasImag.toFixed(4)}</Badge>
+          </div>
+        </div>
+        
+        <div className="border-t border-border pt-3">
+          <div className="text-xs text-muted-foreground mb-2">Weight Matrix Wₑ</div>
+          <div className="grid grid-cols-2 gap-1 text-xs font-mono">
+            <Badge variant="secondary" className="justify-center">
+              w₁₁: {emotionalState.weights.realToReal.toFixed(3)}
+            </Badge>
+            <Badge variant="secondary" className="justify-center">
+              w₁₂: {emotionalState.weights.realToImag.toFixed(3)}
+            </Badge>
+            <Badge variant="secondary" className="justify-center">
+              w₂₁: {emotionalState.weights.imagToReal.toFixed(3)}
+            </Badge>
+            <Badge variant="secondary" className="justify-center">
+              w₂₂: {emotionalState.weights.imagToImag.toFixed(3)}
+            </Badge>
+          </div>
+        </div>
+        
+        <div className="border-t border-border pt-3">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-muted-foreground">
+              Momentum: {emotionalState.moodMomentum >= 0 ? "+" : ""}{emotionalState.moodMomentum.toFixed(4)}
+            </span>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function ChatMessage({ message }: { message: Message }) {
   const isUser = message.role === "user";
 
@@ -579,7 +699,7 @@ export default function Home() {
                   State Evolution Engine
                 </CardTitle>
                 <p className="text-xs text-muted-foreground font-mono">
-                  Ψ^(t+1) = Ψ^t + Ψ^t(I - |Ψ^t|) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ)
+                  Ψ^(t+1) = Ψ^t + Ψ^t(I - |Ψ^t|) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ)
                 </p>
               </CardHeader>
             </Card>
@@ -611,6 +731,8 @@ export default function Home() {
             <MemoryPanel stats={memoryStats} />
             
             <MetaAwarenessPanel state={aiState} />
+            
+            <EmotionalDynamicsPanel emotionalState={aiState?.emotionalState} />
           </div>
         </div>
 

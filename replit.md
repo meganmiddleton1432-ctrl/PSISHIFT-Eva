@@ -1,6 +1,13 @@
 # AI State Evolution Monitor
 
 ## Recent Changes (Dec 30, 2025)
+- **Emotional Neural Noise**: Added stochastic emotional weights and biases to state evolution:
+  - **Emotional Weights (Wₑ)**: 2x2 matrix derived from sentiment covariance
+  - **Emotional Biases (bₑ)**: Mood-driven directional shifts (clamped to ±0.3)
+  - **Gaussian Noise (ξ)**: Stochastic perturbation scaled by volatility
+  - **Mood Tracking**: Level, momentum, and volatility derived from sentiment history
+  - **Extended Formula**: Ψ^{t+1} = ... + η·(Wₑ·ξ + bₑ)
+  - **UI Panel**: New "Neural Noise" panel showing mood, volatility, weights, biases
 - **Web Learning System**: Eva can now learn from the internet:
   - **On-demand search**: Detects when user asks Eva to search/learn something
   - **Topic extraction**: Automatically queues conversation topics for exploration

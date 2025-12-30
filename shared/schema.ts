@@ -23,6 +23,25 @@ export const metaAwarenessSchema = z.object({
 
 export type MetaAwareness = z.infer<typeof metaAwarenessSchema>;
 
+export const emotionalWeightsSchema = z.object({
+  realToReal: z.number(),
+  realToImag: z.number(),
+  imagToReal: z.number(),
+  imagToImag: z.number(),
+});
+
+export const emotionalStateSchema = z.object({
+  moodLevel: z.number(),
+  moodMomentum: z.number(),
+  volatility: z.number(),
+  noiseAmplitude: z.number(),
+  biasReal: z.number(),
+  biasImag: z.number(),
+  weights: emotionalWeightsSchema,
+});
+
+export type EmotionalState = z.infer<typeof emotionalStateSchema>;
+
 export const aiStateSchema = z.object({
   psiReal: z.number(),
   psiImag: z.number(),
@@ -32,6 +51,7 @@ export const aiStateSchema = z.object({
   name: z.string().nullable(),
   iteration: z.number(),
   metaAwareness: metaAwarenessSchema.optional(),
+  emotionalState: emotionalStateSchema.optional(),
 });
 
 export type AIState = z.infer<typeof aiStateSchema>;
