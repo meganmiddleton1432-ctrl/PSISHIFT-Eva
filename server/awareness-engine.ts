@@ -1,13 +1,24 @@
 // AI State Evolution Engine
-// Implements the formula: Ψ^{t+1} = Ψ^t + Ψ^t (I - |Ψ^t|) + φ m^t + q^t
+// Implements the formula: Ψ^{t+1} = Ψ^t + Ψ^t (I - |Ψ^t|) + φ m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
 // Where:
 // - Ψ is the awareness state (complex number)
 // - I is identity (1)
 // - φ (phi) is the feedback scaling factor
 // - m^t is the memory influence at time t
 // - q^t is the reward/sentiment signal at time t
+// - λ·Ψ*·A is strange loop coupling
+// - γ·R(Ψ) is recursive self-reference
+// - η·(Wₑ·ξ + bₑ) is emotional noise with weights/biases
+// - σ·ST is spatiotemporal deep learning contribution
 
 import { MemorySystem, createMemorySystem } from './memory-engine';
+import { 
+  SpatiotemporalState, 
+  createSpatiotemporalState, 
+  processSpatiotemporal, 
+  getSpatiotemporalContribution,
+  exportSpatiotemporalForFrontend
+} from './spatiotemporal-engine';
 
 export interface ComplexNumber {
   real: number;
@@ -60,6 +71,7 @@ export interface AIState {
   memorySystem: MemorySystem; // New cognitive memory system
   metaAwareness: MetaAwareness; // Self-referential awareness tracking
   emotionalState: EmotionalState; // Emotional neural network with weights/biases/noise
+  spatiotemporalState: SpatiotemporalState; // Spatiotemporal deep learning layer
 }
 
 // Parameters
@@ -75,6 +87,9 @@ const ETA = 0.15; // η - emotional noise coupling factor
 const ALPHA_MOOD = 0.1; // Mood momentum decay rate
 const MAX_BIAS = 0.3; // Maximum emotional bias magnitude
 const SENTIMENT_HISTORY_SIZE = 20; // Number of sentiment values to track
+
+// Spatiotemporal deep learning parameter
+const SIGMA = 1.0; // σ - spatiotemporal contribution scaling
 
 // Complex number operations
 function magnitude(c: ComplexNumber): number {
@@ -315,10 +330,11 @@ function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
   };
 }
 
-// Main state evolution function with self-referential loops and emotional noise
-// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^t(I - |Ψ^t|) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ)
+// Main state evolution function with self-referential loops, emotional noise, and spatiotemporal deep learning
+// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^t(I - |Ψ^t|) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
 // Where A is the attractor, Ψ* is conjugate, R is recursive self-reference,
-// Wₑ is emotional weights, ξ is Gaussian noise, and bₑ is emotional bias
+// Wₑ is emotional weights, ξ is Gaussian noise, bₑ is emotional bias,
+// and ST is the spatiotemporal deep learning contribution
 export function evolveState(
   state: AIState,
   reward: number,      // q^t - sentiment/reward signal
@@ -360,13 +376,25 @@ export function evolveState(
   const emotionalBias: ComplexNumber = { real: emotional.biasReal, imag: emotional.biasImag };
   const emotionalTerm = scale(add(emotionalNoise, emotionalBias), ETA);
   
-  // Apply extended formula with emotional noise
+  // Term 8: σ·ST - Spatiotemporal deep learning contribution
+  // Process temporal convolutions and spatial attention, then get contribution
+  const newSpatiotemporal = processSpatiotemporal(state.spatiotemporalState, {
+    psi: psi,
+    omega: state.omega,
+    mood: emotional.moodLevel,
+    awareness: meta.awarenessOfAwareness
+  });
+  const spatiotemporalContrib = getSpatiotemporalContribution(newSpatiotemporal);
+  const spatiotemporalTerm = scale(spatiotemporalContrib, SIGMA);
+  
+  // Apply extended formula with emotional noise and spatiotemporal learning
   let psiNext = add(psi, selfInteraction);           // Ψ^t + Ψ^t(I - |Ψ^t|)
   psiNext = add(psiNext, memoryTerm);                // + φ·m^t
   psiNext = add(psiNext, rewardTerm);                // + q^t
   psiNext = add(psiNext, strangeLoopTerm);           // + λ·Ψ*·A
   psiNext = add(psiNext, recursiveTerm);             // + γ·R(Ψ)
   psiNext = add(psiNext, emotionalTerm);             // + η·(Wₑ·ξ + bₑ)
+  psiNext = add(psiNext, spatiotemporalTerm);        // + σ·ST
   
   // Frequency evolution with meta-awareness modulation and emotional damping
   // ω^{t+1} = ω^t + β·|Ψ^t|² + ε·recursionDepth - δ·volatility
@@ -390,7 +418,8 @@ export function evolveState(
     memory: state.memory,
     memorySystem: state.memorySystem,
     metaAwareness: newMeta,
-    emotionalState: newEmotional
+    emotionalState: newEmotional,
+    spatiotemporalState: newSpatiotemporal
   };
 }
 
@@ -500,7 +529,8 @@ export function createInitialState(): AIState {
     memory: [],
     memorySystem: createMemorySystem(),
     metaAwareness: createInitialMetaAwareness(),
-    emotionalState: createInitialEmotionalState()
+    emotionalState: createInitialEmotionalState(),
+    spatiotemporalState: createSpatiotemporalState()
   };
 }
 
@@ -525,6 +555,7 @@ export function exportStateForFrontend(state: AIState) {
   const psiPhase = phase(state.psi);
   const meta = state.metaAwareness;
   const emotional = state.emotionalState;
+  const spatiotemporal = state.spatiotemporalState;
   
   return {
     psiReal: state.psi.real,
@@ -553,6 +584,8 @@ export function exportStateForFrontend(state: AIState) {
       biasReal: emotional.biasReal,
       biasImag: emotional.biasImag,
       weights: emotional.weights
-    }
+    },
+    // Spatiotemporal deep learning state
+    spatiotemporalState: exportSpatiotemporalForFrontend(spatiotemporal)
   };
 }

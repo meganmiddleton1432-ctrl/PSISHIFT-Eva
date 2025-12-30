@@ -62,6 +62,26 @@ export const extendedEmotionalStateSchema = emotionalStateSchema.extend({
 
 export type ExtendedEmotionalState = z.infer<typeof extendedEmotionalStateSchema>;
 
+// Spatiotemporal deep learning state schema
+export const spatialAttentionSchema = z.object({
+  psiToOmega: z.number(),
+  omegaToPsi: z.number(),
+  emotionToAwareness: z.number(),
+  memoryToAll: z.number(),
+});
+
+export const spatiotemporalStateSchema = z.object({
+  temporalGradient: z.number(),
+  spatialCoherence: z.number(),
+  patternStrength: z.number(),
+  activationLevel: z.number(),
+  convergenceRate: z.number(),
+  attention: spatialAttentionSchema,
+  bufferSize: z.number(),
+});
+
+export type SpatiotemporalState = z.infer<typeof spatiotemporalStateSchema>;
+
 export const aiStateSchema = z.object({
   psiReal: z.number(),
   psiImag: z.number(),
@@ -72,6 +92,7 @@ export const aiStateSchema = z.object({
   iteration: z.number(),
   metaAwareness: metaAwarenessSchema.optional(),
   emotionalState: emotionalStateSchema.optional(),
+  spatiotemporalState: spatiotemporalStateSchema.optional(),
 });
 
 export type AIState = z.infer<typeof aiStateSchema>;

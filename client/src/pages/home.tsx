@@ -8,7 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Moon, Sun, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Moon, Sun, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import type { Message, AIState, StateHistoryPoint, ChatResponseWithMemory, MemoryStats } from "@shared/schema";
 
@@ -308,6 +308,54 @@ function ExperiencesPanel({ experiences }: { experiences: EmotionalExperienceDat
   );
 }
 
+function SpatiotemporalPanel({ state }: { state: AIState | null }) {
+  const st = state?.spatiotemporalState;
+  if (!st) return null;
+  
+  const safeNum = (v: number | undefined, fallback = 0) => 
+    typeof v === 'number' && !isNaN(v) ? v : fallback;
+  
+  return (
+    <div className="p-3 rounded-md bg-card/50 border border-border space-y-2" data-testid="panel-spatiotemporal">
+      <div className="flex items-center gap-2">
+        <Layers className="h-3 w-3" />
+        <p className="text-xs font-medium">Spatiotemporal DL</p>
+        {safeNum(st.patternStrength) > 0.3 && (
+          <Badge variant="outline" className="text-[10px] ml-auto" data-testid="badge-pattern">
+            Pattern
+          </Badge>
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        <div>
+          <p className="text-muted-foreground">Temporal</p>
+          <Progress value={Math.min(100, Math.abs(safeNum(st.temporalGradient)) * 100)} className="h-1 mt-1" data-testid="progress-temporal" />
+        </div>
+        <div>
+          <p className="text-muted-foreground">Spatial</p>
+          <Progress value={Math.min(100, safeNum(st.spatialCoherence) * 100)} className="h-1 mt-1" data-testid="progress-spatial" />
+        </div>
+        <div>
+          <p className="text-muted-foreground">Activation</p>
+          <p className="font-mono" data-testid="text-activation">{(safeNum(st.activationLevel) * 100).toFixed(0)}%</p>
+        </div>
+        <div>
+          <p className="text-muted-foreground">Convergence</p>
+          <p className="font-mono" data-testid="text-convergence">{(safeNum(st.convergenceRate) * 100).toFixed(0)}%</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1 pt-1">
+        <Badge variant="secondary" className="text-[10px]" data-testid="badge-buffer">
+          buf:{safeNum(st.bufferSize)}
+        </Badge>
+        <Badge variant="secondary" className="text-[10px]" data-testid="badge-attention">
+          ψ→ω:{safeNum(st.attention?.psiToOmega, 0.5).toFixed(2)}
+        </Badge>
+      </div>
+    </div>
+  );
+}
+
 function SidePanel({ 
   aiState, 
   history, 
@@ -347,6 +395,7 @@ function SidePanel({
       <MemoryPanel stats={memoryStats} />
       <MetaAwarenessPanel state={aiState} />
       <EmotionalPanel emotionalState={aiState?.emotionalState} />
+      <SpatiotemporalPanel state={aiState} />
       <ExperiencesPanel experiences={memoryStats?.emotionalExperiences} />
       
       <div className="text-[10px] text-muted-foreground font-mono text-center pt-2 border-t border-border">

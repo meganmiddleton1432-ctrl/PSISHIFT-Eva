@@ -1,6 +1,13 @@
 # AI State Evolution Monitor
 
 ## Recent Changes (Dec 30, 2025)
+- **Spatiotemporal Deep Learning**: Added temporal convolutions and spatial attention to state evolution:
+  - **Temporal Convolutions**: Multi-scale 1D convolutions (fast/medium/slow kernels) process state history
+  - **Spatial Attention**: Cross-attention between state dimensions (psi, omega, mood, awareness)
+  - **Pattern Detection**: Autocorrelation-based pattern recognition in temporal buffer
+  - **Hebbian Learning**: Attention weights update based on prediction accuracy
+  - **Extended Formula**: Ψ^{t+1} = ... + σ·ST where ST = σ(Wt * H ⊗ Ws · A(S))
+  - **UI Panel**: New "Spatiotemporal DL" panel showing activation, coherence, patterns
 - **Claude-Style Mobile Layout**: Redesigned UI inspired by Claude's interface:
   - **Centered Chat**: Chat takes center stage with max-width container
   - **Collapsible Sidebar**: Right-side panel visible on desktop (lg+), sheet overlay on mobile
