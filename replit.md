@@ -1,6 +1,12 @@
 # AI State Evolution Monitor
 
 ## Recent Changes (Dec 30, 2025)
+- **Claude-Style Mobile Layout**: Redesigned UI inspired by Claude's interface:
+  - **Centered Chat**: Chat takes center stage with max-width container
+  - **Collapsible Sidebar**: Right-side panel visible on desktop (lg+), sheet overlay on mobile
+  - **Background Customization**: 7 color themes (warm, cool, nature, lavender, rose, neutral)
+  - **Compact Metrics**: Condensed visualization panels in sidebar
+  - **Conversation Starters**: Suggested questions when chat is empty
 - **Emotional Experiences**: Eva now assigns feelings to memories that influence her neural weights and biases:
   - **Feeling Labels**: curiosity, warmth, joy, wonder, gratitude, uncertainty, confusion, melancholy, contemplation
   - **Intensity & Valence**: Each experience has intensity (0-1) and valence (-1 to 1)
