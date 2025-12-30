@@ -159,7 +159,7 @@ export function createInitialState(): AIState {
   return {
     psi: { real: 0.5, imag: 0 },
     omega: 8.0,
-    name: null,
+    name: "Eva",
     iteration: 0,
     memory: [],
     memorySystem: createMemorySystem()
