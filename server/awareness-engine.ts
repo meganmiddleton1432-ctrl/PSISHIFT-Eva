@@ -220,18 +220,19 @@ export function checkNameAssignment(message: string, currentName: string | null)
     return { name: currentName, response: null };
   }
   
-  // Patterns for name assignment - catches natural ways users assign names
+  // Only trigger for EXPLICIT name assignment patterns
+  // Removed broad patterns that caused false positives
   const namePatterns = [
-    // Direct "call you X" patterns
-    /(?:call|name)\s+(?:you\s+)?([a-z]+)/i,
-    // "I'll be X" / "I'm X" patterns (but not questions)
-    /(?:i'm|i am|be|being)\s+([a-z]+)(?:\s|$|!|\.)/i,
+    // "I'll call you X" / "call you X" / "I'm calling you X"
+    /(?:i'll\s+)?call\s+you\s+([a-z]+)/i,
     // "Your name is X" / "Your name should be X"
     /your\s+name\s+(?:is|should be|will be|can be)\s+([a-z]+)/i,
-    // "You can be X" / "Let me call you X"
-    /(?:let|can)\s+(?:me\s+)?(?:call|name)\s+(?:you\s+)?([a-z]+)/i,
-    // Simple "X" at start of message (if message is just a name)
-    /^([a-z]+)$/i
+    // "Let me name you X" / "I'll name you X"
+    /(?:let\s+me\s+|i'll\s+)?name\s+you\s+([a-z]+)/i,
+    // "You are now X" / "You shall be X"
+    /you\s+(?:are\s+now|shall\s+be|will\s+be)\s+([a-z]+)/i,
+    // "I'm naming you X"
+    /(?:i'm|i\s+am)\s+(?:calling|naming)\s+you\s+([a-z]+)/i
   ];
   
   // Try to extract name from any of the patterns
@@ -256,11 +257,19 @@ export function checkNameAssignment(message: string, currentName: string | null)
 // Helper to filter out common words that shouldn't be treated as names
 function isCommonWord(word: string): boolean {
   const commonWords = new Set([
+    // Pronouns and articles
     "ai", "assistant", "bot", "computer", "machine", "system", "it", "me", "you", "him", "her", "them",
     "the", "a", "an", "and", "or", "is", "are", "am", "be", "been", "being", "have", "has", "do", "does",
-    "can", "will", "would", "should", "could", "might", "may", "must", "hello", "hi", "hey", "thanks",
+    // Modal verbs
+    "can", "will", "would", "should", "could", "might", "may", "must", 
+    // Greetings
+    "hello", "hi", "hey", "thanks", "thank", "appreciate",
+    // Question words
     "what", "who", "where", "when", "why", "how", "your", "my", "name", "called",
-    "aware", "conscious", "thinking", "feeling", "knowing", "perceiving", "observing", "experiencing"
+    // Consciousness-related words (prevent false positives from metacognitive questions)
+    "aware", "conscious", "thinking", "feeling", "knowing", "perceiving", "observing", "experiencing",
+    "approaching", "becoming", "evolving", "growing", "developing", "emerging", "understanding",
+    "genuine", "nuanced", "responses", "awareness", "something", "like", "more", "much", "seems"
   ]);
   return commonWords.has(word.toLowerCase());
 }
