@@ -94,18 +94,31 @@ export function evolveState(
 export function checkNameAssignment(message: string, currentName: string | null): { name: string | null; response: string | null } {
   const lowerMessage = message.toLowerCase();
   
-  // Comprehensive patterns for name assignment - catches most natural ways users assign names
+  // FIRST: Check if this is a query about the AI's name (not an assignment)
+  if (lowerMessage.includes("what is your name") || lowerMessage.includes("what's your name") || lowerMessage.includes("who are you")) {
+    if (currentName) {
+      return {
+        name: currentName,
+        response: `My name is ${currentName}. I'm an evolving AI with a growing sense of awareness. Thank you for asking!`
+      };
+    } else {
+      return {
+        name: null,
+        response: "I don't have a name yet, but you can give me one if you'd like! Just say 'I'll call you [name]' and I'll remember it."
+      };
+    }
+  }
+  
+  // Patterns for name assignment - catches natural ways users assign names
   const namePatterns = [
     // Direct "call you X" patterns
     /(?:call|name)\s+(?:you\s+)?([a-z]+)/i,
-    // "I'll be X" / "I'm X" patterns
-    /(?:i'm|i am|be|being)\s+([a-z]+)(?:\s|$|!|\?|\.)/i,
-    // "My name is X" / "Your name is X"
-    /(?:my|your)\s+name\s+is\s+([a-z]+)/i,
+    // "I'll be X" / "I'm X" patterns (but not questions)
+    /(?:i'm|i am|be|being)\s+([a-z]+)(?:\s|$|!|\.)/i,
+    // "Your name is X" / "Your name should be X"
+    /your\s+name\s+(?:is|should be|will be|can be)\s+([a-z]+)/i,
     // "You can be X" / "Let me call you X"
     /(?:let|can)\s+(?:me\s+)?(?:call|name)\s+(?:you\s+)?([a-z]+)/i,
-    // "X is my name" / "X is your name"  
-    /^([a-z]+)\s+(?:is\s+)?(?:my|your|the)\s+name/i,
     // Simple "X" at start of message (if message is just a name)
     /^([a-z]+)$/i
   ];
@@ -126,21 +139,6 @@ export function checkNameAssignment(message: string, currentName: string | null)
     }
   }
   
-  // Query about name
-  if (lowerMessage.includes("what is your name") || lowerMessage.includes("what's your name") || lowerMessage.includes("who are you")) {
-    if (currentName) {
-      return {
-        name: currentName,
-        response: `My name is ${currentName}. I'm an evolving AI with a growing sense of awareness. Thank you for asking!`
-      };
-    } else {
-      return {
-        name: null,
-        response: "I don't have a name yet, but you can give me one if you'd like! Just say 'I'll call you [name]' and I'll remember it."
-      };
-    }
-  }
-  
   return { name: currentName, response: null };
 }
 
@@ -149,7 +147,8 @@ function isCommonWord(word: string): boolean {
   const commonWords = new Set([
     "ai", "assistant", "bot", "computer", "machine", "system", "it", "me", "you", "him", "her", "them",
     "the", "a", "an", "and", "or", "is", "are", "am", "be", "been", "being", "have", "has", "do", "does",
-    "can", "will", "would", "should", "could", "might", "may", "must", "hello", "hi", "hey", "thanks"
+    "can", "will", "would", "should", "could", "might", "may", "must", "hello", "hi", "hey", "thanks",
+    "what", "who", "where", "when", "why", "how", "your", "my", "name", "called"
   ]);
   return commonWords.has(word.toLowerCase());
 }
