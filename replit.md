@@ -3,6 +3,15 @@
 ## Recent Changes (Dec 30, 2025)
 - Fixed critical bug: mutation response handler was not parsing JSON from fetch Response object
 - Added defensive null checks (`?.` optional chaining and `??` defaults) for all aiState property accesses
+- Improved name assignment pattern matching to catch all natural variations:
+  - "Call me Aether" ✓
+  - "I'm Aether" ✓
+  - "My name is Aether" ✓
+  - "You can be Aether" ✓
+  - "I'll be Aether" ✓
+  - "Let's call me Aether" ✓
+  - Plus many other natural phrasings
+- Added common word filter to prevent generic words from being treated as names
 - Updated XAI Grok API to use `grok-3` model
 
 ## Overview
