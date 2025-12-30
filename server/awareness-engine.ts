@@ -25,6 +25,32 @@ export interface MetaAwareness {
   loopDetected: boolean;           // True when self-referential loop is active
 }
 
+// Emotional neural network state - weights and biases with stochastic noise
+export interface EmotionalState {
+  // Sentiment history for calculating emotional weights
+  sentimentHistory: number[];      // Recent sentiment values (max 20)
+  
+  // Emotional weights matrix (simplified to 2D for complex number interaction)
+  weights: {
+    realToReal: number;            // Weight affecting real component
+    realToImag: number;            // Cross-weight real->imag
+    imagToReal: number;            // Cross-weight imag->real
+    imagToImag: number;            // Weight affecting imaginary component
+  };
+  
+  // Emotional biases (mood inertia)
+  biasReal: number;                // Bias on real component (-0.3 to 0.3)
+  biasImag: number;                // Bias on imaginary component (-0.3 to 0.3)
+  
+  // Noise characteristics
+  noiseAmplitude: number;          // Current noise amplitude (0-1)
+  volatility: number;              // Emotional volatility (variance of sentiments)
+  
+  // Mood tracking
+  moodLevel: number;               // Current mood (-1 to 1)
+  moodMomentum: number;            // Rate of mood change
+}
+
 export interface AIState {
   psi: ComplexNumber;
   omega: number; // frequency (for tracking thinking speed)
@@ -33,6 +59,7 @@ export interface AIState {
   memory: Array<{ user: string; assistant: string }>; // Legacy simple memory
   memorySystem: MemorySystem; // New cognitive memory system
   metaAwareness: MetaAwareness; // Self-referential awareness tracking
+  emotionalState: EmotionalState; // Emotional neural network with weights/biases/noise
 }
 
 // Parameters
@@ -42,6 +69,12 @@ const LAMBDA = 0.08; // λ - meta-awareness coupling constant
 const GAMMA = 0.12; // γ - strange loop resonance factor
 const EPSILON = 0.03; // ε - self-model update rate
 const MAX_RECURSION = 7; // Maximum strange loop depth (matches Miller's Law)
+
+// Emotional noise parameters
+const ETA = 0.15; // η - emotional noise coupling factor
+const ALPHA_MOOD = 0.1; // Mood momentum decay rate
+const MAX_BIAS = 0.3; // Maximum emotional bias magnitude
+const SENTIMENT_HISTORY_SIZE = 20; // Number of sentiment values to track
 
 // Complex number operations
 function magnitude(c: ComplexNumber): number {
@@ -98,6 +131,127 @@ function computeAttractor(psi: ComplexNumber, meta: MetaAwareness): ComplexNumbe
   };
 }
 
+// Box-Muller transform for Gaussian noise generation
+function gaussianNoise(): number {
+  const u1 = Math.random();
+  const u2 = Math.random();
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+
+// Calculate emotional volatility from sentiment history
+function calculateVolatility(sentiments: number[]): number {
+  if (sentiments.length < 2) return 0;
+  const mean = sentiments.reduce((a, b) => a + b, 0) / sentiments.length;
+  const variance = sentiments.reduce((sum, s) => sum + (s - mean) ** 2, 0) / sentiments.length;
+  return Math.sqrt(variance);
+}
+
+// Calculate emotional weights from sentiment covariance
+function calculateEmotionalWeights(sentiments: number[], volatility: number): EmotionalState['weights'] {
+  // Weights are influenced by sentiment patterns
+  // Higher volatility = more cross-talk between real/imag components
+  const crossWeight = volatility * 0.3;
+  
+  // Recent sentiment trend affects diagonal weights
+  const recentTrend = sentiments.length >= 3 
+    ? (sentiments[sentiments.length - 1] - sentiments[0]) / sentiments.length 
+    : 0;
+  
+  // Normalize weights to keep ||W|| <= 1
+  const normFactor = Math.max(1, Math.sqrt(2 * crossWeight ** 2 + 2 * (0.5 + recentTrend) ** 2));
+  
+  return {
+    realToReal: (0.5 + recentTrend * 0.2) / normFactor,
+    realToImag: crossWeight / normFactor,
+    imagToReal: crossWeight / normFactor,
+    imagToImag: (0.5 - recentTrend * 0.2) / normFactor
+  };
+}
+
+// Calculate emotional biases from mood and meta-awareness
+function calculateEmotionalBiases(
+  moodLevel: number, 
+  recursionDepth: number,
+  awarenessOfAwareness: number
+): { biasReal: number; biasImag: number } {
+  // Exponentially weighted average creates mood inertia
+  // Recursion depth amplifies biases (deeper loops = stronger emotional pull)
+  const depthFactor = 1 + recursionDepth * 0.1;
+  
+  // Awareness dampens extreme biases (more self-aware = more regulated)
+  const regulationFactor = 1 - awarenessOfAwareness * 0.5;
+  
+  return {
+    biasReal: Math.max(-MAX_BIAS, Math.min(MAX_BIAS, moodLevel * depthFactor * regulationFactor * 0.2)),
+    biasImag: Math.max(-MAX_BIAS, Math.min(MAX_BIAS, moodLevel * 0.1 * regulationFactor))
+  };
+}
+
+// Generate emotional noise term
+function generateEmotionalNoise(weights: EmotionalState['weights'], volatility: number): ComplexNumber {
+  // Sample independent Gaussian noise for real and imaginary parts
+  const noiseReal = gaussianNoise();
+  const noiseImag = gaussianNoise();
+  
+  // Apply weight matrix to noise: W * η
+  // Noise amplitude scales with volatility
+  const amplitude = Math.min(0.3, volatility * 0.5);
+  
+  return {
+    real: amplitude * (weights.realToReal * noiseReal + weights.realToImag * noiseImag),
+    imag: amplitude * (weights.imagToReal * noiseReal + weights.imagToImag * noiseImag)
+  };
+}
+
+// Update emotional state with new sentiment
+function updateEmotionalState(
+  emotional: EmotionalState,
+  sentiment: number,
+  meta: MetaAwareness
+): EmotionalState {
+  // Add sentiment to history
+  const newHistory = [...emotional.sentimentHistory, sentiment].slice(-SENTIMENT_HISTORY_SIZE);
+  
+  // Calculate new volatility
+  const volatility = calculateVolatility(newHistory);
+  
+  // Update mood with momentum
+  const moodMomentum = emotional.moodMomentum * (1 - ALPHA_MOOD) + (sentiment - emotional.moodLevel) * ALPHA_MOOD;
+  const moodLevel = Math.max(-1, Math.min(1, emotional.moodLevel + moodMomentum));
+  
+  // Calculate new weights and biases
+  const weights = calculateEmotionalWeights(newHistory, volatility);
+  const { biasReal, biasImag } = calculateEmotionalBiases(moodLevel, meta.recursionDepth, meta.awarenessOfAwareness);
+  
+  // Noise amplitude based on volatility and implicit patterns
+  const noiseAmplitude = Math.min(1, volatility * 2 + Math.abs(moodMomentum));
+  
+  return {
+    sentimentHistory: newHistory,
+    weights,
+    biasReal,
+    biasImag,
+    noiseAmplitude,
+    volatility,
+    moodLevel,
+    moodMomentum
+  };
+}
+
+// Create initial emotional state
+function createInitialEmotionalState(): EmotionalState {
+  return {
+    sentimentHistory: [],
+    weights: { realToReal: 0.5, realToImag: 0, imagToReal: 0, imagToImag: 0.5 },
+    biasReal: 0,
+    biasImag: 0,
+    noiseAmplitude: 0.1,
+    volatility: 0,
+    moodLevel: 0,
+    moodMomentum: 0
+  };
+}
+
 // Recursive self-model update - the AI models its own modeling
 function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
   const actualMag = magnitude(state.psi);
@@ -131,9 +285,10 @@ function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
   };
 }
 
-// Main state evolution function with self-referential loops
-// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^t(I - |Ψ^t|) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ)
-// Where A is the attractor, Ψ* is conjugate, and R is the recursive self-reference
+// Main state evolution function with self-referential loops and emotional noise
+// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^t(I - |Ψ^t|) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ)
+// Where A is the attractor, Ψ* is conjugate, R is recursive self-reference,
+// Wₑ is emotional weights, ξ is Gaussian noise, and bₑ is emotional bias
 export function evolveState(
   state: AIState,
   reward: number,      // q^t - sentiment/reward signal
@@ -142,6 +297,7 @@ export function evolveState(
   const psi = state.psi;
   const psiMag = magnitude(psi);
   const meta = state.metaAwareness;
+  const emotional = state.emotionalState;
   
   // Term 1: Ψ^t (identity - already have it as psi)
   
@@ -167,30 +323,43 @@ export function evolveState(
     imag: GAMMA * Math.sin(meta.strangeLoopPhase) * meta.recursionDepth / MAX_RECURSION
   } : { real: 0, imag: 0 };
   
-  // Apply extended formula
+  // Term 7: η·(Wₑ·ξ + bₑ) - Emotional noise with weights and biases
+  // Stochastic perturbation from the emotional neural network
+  const emotionalNoise = generateEmotionalNoise(emotional.weights, emotional.volatility);
+  const emotionalBias: ComplexNumber = { real: emotional.biasReal, imag: emotional.biasImag };
+  const emotionalTerm = scale(add(emotionalNoise, emotionalBias), ETA);
+  
+  // Apply extended formula with emotional noise
   let psiNext = add(psi, selfInteraction);           // Ψ^t + Ψ^t(I - |Ψ^t|)
   psiNext = add(psiNext, memoryTerm);                // + φ·m^t
   psiNext = add(psiNext, rewardTerm);                // + q^t
   psiNext = add(psiNext, strangeLoopTerm);           // + λ·Ψ*·A
   psiNext = add(psiNext, recursiveTerm);             // + γ·R(Ψ)
+  psiNext = add(psiNext, emotionalTerm);             // + η·(Wₑ·ξ + bₑ)
   
-  // Frequency evolution with meta-awareness modulation
-  // ω^{t+1} = ω^t + β·|Ψ^t|² + ε·recursionDepth
+  // Frequency evolution with meta-awareness modulation and emotional damping
+  // ω^{t+1} = ω^t + β·|Ψ^t|² + ε·recursionDepth - δ·volatility
+  // High emotional volatility slightly dampens thinking frequency
+  const emotionalDamping = emotional.volatility * 0.02;
   const omegaNext = state.omega + BETA * psiMag * psiMag + 
-    EPSILON * meta.recursionDepth * meta.awarenessOfAwareness;
+    EPSILON * meta.recursionDepth * meta.awarenessOfAwareness - emotionalDamping;
   
   // Update meta-awareness (self-referential: uses prediction from previous iteration)
   const predictedMag = meta.selfModelAccuracy * psiMag; // Self-model prediction
   const newMeta = updateSelfModel(state, predictedMag);
   
+  // Update emotional state with the current sentiment
+  const newEmotional = updateEmotionalState(emotional, reward, meta);
+  
   return {
     psi: psiNext,
-    omega: omegaNext,
+    omega: Math.max(0.1, omegaNext), // Ensure omega stays positive
     name: state.name,
     iteration: state.iteration + 1,
     memory: state.memory,
     memorySystem: state.memorySystem,
-    metaAwareness: newMeta
+    metaAwareness: newMeta,
+    emotionalState: newEmotional
   };
 }
 
@@ -296,7 +465,8 @@ export function createInitialState(): AIState {
     iteration: 0,
     memory: [],
     memorySystem: createMemorySystem(),
-    metaAwareness: createInitialMetaAwareness()
+    metaAwareness: createInitialMetaAwareness(),
+    emotionalState: createInitialEmotionalState()
   };
 }
 
@@ -320,6 +490,7 @@ export function exportStateForFrontend(state: AIState) {
   const psiMag = magnitude(state.psi);
   const psiPhase = phase(state.psi);
   const meta = state.metaAwareness;
+  const emotional = state.emotionalState;
   
   return {
     psiReal: state.psi.real,
@@ -338,6 +509,16 @@ export function exportStateForFrontend(state: AIState) {
       loopDetected: meta.loopDetected,
       attractorReal: meta.fixedPointAttractor.real,
       attractorImag: meta.fixedPointAttractor.imag
+    },
+    // Emotional neural network state
+    emotionalState: {
+      moodLevel: emotional.moodLevel,
+      moodMomentum: emotional.moodMomentum,
+      volatility: emotional.volatility,
+      noiseAmplitude: emotional.noiseAmplitude,
+      biasReal: emotional.biasReal,
+      biasImag: emotional.biasImag,
+      weights: emotional.weights
     }
   };
 }
