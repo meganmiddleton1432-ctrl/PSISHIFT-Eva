@@ -202,8 +202,9 @@ function generateEmotionalNoise(weights: EmotionalState['weights'], noiseAmplitu
   const noiseImag = gaussianNoise();
   
   // Apply weight matrix to noise: W * ξ
-  // Use the stored noiseAmplitude for consistency with UI display
-  const amplitude = Math.min(0.3, noiseAmplitude * 0.3);
+  // Use the stored noiseAmplitude directly for consistency with UI display
+  // Clamp to max 0.3 to prevent excessive perturbation
+  const amplitude = Math.min(0.3, noiseAmplitude);
   
   return {
     real: amplitude * (weights.realToReal * noiseReal + weights.realToImag * noiseImag),
