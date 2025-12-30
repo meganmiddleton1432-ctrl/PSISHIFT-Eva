@@ -1,17 +1,17 @@
 # AI State Evolution Monitor
 
 ## Recent Changes (Dec 30, 2025)
+- **Cognitive Memory System**: Implemented comprehensive memory architecture:
+  - **Short-term memory (STM)**: Limited capacity (7 items), working buffer
+  - **Long-term memory (LTM)** divided into:
+    - Episodic memory: Personal experiences and events
+    - Semantic memory: Facts, concepts, and knowledge
+    - Implicit memory: Behavioral patterns and skills
+  - **Memory processes**: Encoding, storage, retrieval with decay over time
+  - **Influencing factors**: Attention level (based on message characteristics), Rehearsal (repeated concepts strengthen memories)
 - Fixed critical bug: mutation response handler was not parsing JSON from fetch Response object
-- Added defensive null checks (`?.` optional chaining and `??` defaults) for all aiState property accesses
-- Improved name assignment pattern matching to catch all natural variations:
-  - "Call me Aether" ✓
-  - "I'm Aether" ✓
-  - "My name is Aether" ✓
-  - "You can be Aether" ✓
-  - "I'll be Aether" ✓
-  - "Let's call me Aether" ✓
-  - Plus many other natural phrasings
-- Added common word filter to prevent generic words from being treated as names
+- Added defensive null checks for all aiState property accesses
+- Improved name assignment pattern matching
 - Updated XAI Grok API to use `grok-3` model
 
 ## Overview

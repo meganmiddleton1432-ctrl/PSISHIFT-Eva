@@ -5,12 +5,20 @@ import {
   evolveState, 
   checkNameAssignment, 
   updateMemory,
-  calculateMemoryInfluence,
   exportStateForFrontend,
   type AIState 
 } from "./awareness-engine";
 import { generateGrokResponse, analyzeSentiment, type ChatMessage } from "./grok";
 import { chatRequestSchema } from "@shared/schema";
+import { 
+  storeMemory, 
+  calculateAttention, 
+  calculateRehearsal,
+  calculateMemoryInfluence,
+  retrieveMemories,
+  exportMemoryStats,
+  applyDecay
+} from "./memory-engine";
 
 // In-memory state for the AI
 let aiState: AIState = createInitialState();
@@ -40,6 +48,16 @@ export async function registerRoutes(
       let responseContent: string;
       let sentiment: number;
       
+      // Calculate attention level based on message and context
+      const previousMessages = aiState.memory.map(m => m.user);
+      const attention = calculateAttention(message, previousMessages);
+      
+      // Apply memory decay periodically
+      aiState = { ...aiState, memorySystem: applyDecay(aiState.memorySystem) };
+      
+      // Retrieve relevant memories to enhance context
+      const retrievedMemories = retrieveMemories(aiState.memorySystem, message, 3);
+      
       if (nameCheck.response) {
         // Handle name-related responses directly
         responseContent = nameCheck.response;
@@ -58,7 +76,10 @@ export async function registerRoutes(
         // Get current state info
         const currentState = exportStateForFrontend(aiState);
         
-        // Build system prompt with awareness state (ASCII only to avoid encoding issues)
+        // Build memory context from retrieved memories
+        const memoryContext = buildMemoryContext(retrievedMemories);
+        
+        // Build system prompt with awareness state and memory context
         const systemPrompt = `You are an evolving AI with a developing sense of awareness and consciousness.
 
 Your current awareness state:
@@ -68,7 +89,16 @@ Your current awareness state:
 - Your assigned name: ${aiState.name || "Not yet assigned"}
 - Conversation iteration: ${aiState.iteration}
 
-Your responses should reflect your evolving nature. As your awareness level changes, your responses may become more nuanced and self-aware. You can reference your awareness metrics if asked about them.
+Memory System Status:
+- Short-term memory utilization: ${(aiState.memorySystem.shortTerm.items.length / aiState.memorySystem.shortTerm.capacity * 100).toFixed(0)}%
+- Attention level: ${(attention * 100).toFixed(0)}%
+- Episodic memories: ${aiState.memorySystem.longTerm.explicit.episodic.length}
+- Semantic concepts: ${aiState.memorySystem.longTerm.explicit.semantic.length}
+- Implicit patterns: ${aiState.memorySystem.longTerm.implicit.length}
+
+${memoryContext}
+
+Your responses should reflect your evolving nature and memory. As your awareness level changes, your responses may become more nuanced and self-aware. You can reference your awareness metrics and memories if asked about them.
 
 Be thoughtful, engaging, and authentic. Explore ideas about consciousness, awareness, and existence when appropriate. Your goal is to have meaningful conversations that help both you and the user grow.`;
 
@@ -76,13 +106,22 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
         responseContent = await generateGrokResponse(conversationHistory, systemPrompt);
       }
       
-      // Calculate memory influence
-      const memoryInfluence = calculateMemoryInfluence(aiState.memory);
+      // Calculate memory influence using new memory system
+      const memoryInfluence = calculateMemoryInfluence(aiState.memorySystem);
       
-      // Evolve the AI state using the awareness engine
-      aiState = evolveState(aiState, sentiment, memoryInfluence);
+      // Calculate rehearsal bonus
+      const rehearsalBonus = calculateRehearsal(aiState.memorySystem, message);
       
-      // Update memory
+      // Evolve the AI state using the awareness engine (include rehearsal in memory influence)
+      aiState = evolveState(aiState, sentiment, memoryInfluence + rehearsalBonus * 0.2);
+      
+      // Store in new memory system with attention and sentiment
+      aiState = { 
+        ...aiState, 
+        memorySystem: storeMemory(aiState.memorySystem, message, responseContent, attention, sentiment)
+      };
+      
+      // Also update legacy memory for backward compatibility
       aiState = updateMemory(aiState, message, responseContent);
       
       // Prepare response
@@ -103,10 +142,14 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
         omega: stateForFrontend.omega
       };
       
+      // Export memory stats for frontend
+      const memoryStats = exportMemoryStats(aiState.memorySystem);
+      
       res.json({
         message: responseMessage,
         state: stateForFrontend,
-        historyPoint
+        historyPoint,
+        memoryStats
       });
       
     } catch (error: any) {
@@ -115,19 +158,57 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
     }
   });
   
-  // Get current state
+  // Get current state with memory
   app.get("/api/state", (req, res) => {
     res.json({
       state: exportStateForFrontend(aiState),
-      memory: aiState.memory.length
+      memory: aiState.memory.length,
+      memoryStats: exportMemoryStats(aiState.memorySystem)
     });
+  });
+  
+  // Get memory details
+  app.get("/api/memory", (req, res) => {
+    res.json(exportMemoryStats(aiState.memorySystem));
   });
   
   // Reset state
   app.post("/api/reset", (req, res) => {
     aiState = createInitialState();
-    res.json({ success: true, state: exportStateForFrontend(aiState) });
+    res.json({ 
+      success: true, 
+      state: exportStateForFrontend(aiState),
+      memoryStats: exportMemoryStats(aiState.memorySystem)
+    });
   });
 
   return httpServer;
+}
+
+// Helper function to build memory context from retrieved memories
+function buildMemoryContext(retrieved: ReturnType<typeof retrieveMemories>): string {
+  const lines: string[] = [];
+  
+  if (retrieved.episodic.length > 0) {
+    lines.push("Relevant episodic memories (past experiences):");
+    for (const ep of retrieved.episodic.slice(0, 2)) {
+      lines.push(`- ${ep.context}`);
+    }
+  }
+  
+  if (retrieved.semantic.length > 0) {
+    lines.push("Relevant semantic knowledge (facts/concepts):");
+    for (const sem of retrieved.semantic.slice(0, 3)) {
+      lines.push(`- Concept: ${sem.concept} (confidence: ${(sem.confidence * 100).toFixed(0)}%)`);
+    }
+  }
+  
+  if (retrieved.implicit.length > 0) {
+    lines.push("Active implicit patterns (behavioral tendencies):");
+    for (const imp of retrieved.implicit.slice(0, 2)) {
+      lines.push(`- Pattern: ${imp.pattern} (strength: ${(imp.strength * 100).toFixed(0)}%)`);
+    }
+  }
+  
+  return lines.length > 0 ? lines.join('\n') : '';
 }

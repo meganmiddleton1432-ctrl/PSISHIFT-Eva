@@ -7,6 +7,8 @@
 // - m^t is the memory influence at time t
 // - q^t is the reward/sentiment signal at time t
 
+import { MemorySystem, createMemorySystem } from './memory-engine';
+
 export interface ComplexNumber {
   real: number;
   imag: number;
@@ -17,7 +19,8 @@ export interface AIState {
   omega: number; // frequency (for tracking thinking speed)
   name: string | null;
   iteration: number;
-  memory: Array<{ user: string; assistant: string }>;
+  memory: Array<{ user: string; assistant: string }>; // Legacy simple memory
+  memorySystem: MemorySystem; // New cognitive memory system
 }
 
 // Parameters
@@ -82,7 +85,8 @@ export function evolveState(
     omega: omegaNext,
     name: state.name,
     iteration: state.iteration + 1,
-    memory: state.memory
+    memory: state.memory,
+    memorySystem: state.memorySystem
   };
 }
 
@@ -157,7 +161,8 @@ export function createInitialState(): AIState {
     omega: 8.0,
     name: null,
     iteration: 0,
-    memory: []
+    memory: [],
+    memorySystem: createMemorySystem()
   };
 }
 

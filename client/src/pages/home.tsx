@@ -4,9 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Send, Brain, Activity, Zap, User, Bot, Settings, Moon, Sun } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { Send, Brain, Activity, Zap, User, Bot, Settings, Moon, Sun, Database, Lightbulb, Clock, Eye } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
-import type { Message, AIState, StateHistoryPoint, ChatResponse } from "@shared/schema";
+import type { Message, AIState, StateHistoryPoint, ChatResponseWithMemory, MemoryStats } from "@shared/schema";
 
 function ThemeToggle() {
   const [isDark, setIsDark] = useState(() => {
@@ -124,6 +125,103 @@ function SimpleChart({
   );
 }
 
+function MemoryPanel({ stats }: { stats: MemoryStats }) {
+  return (
+    <Card className="overflow-visible">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Database className="h-4 w-4" />
+          Memory System
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <Clock className="h-3 w-3" /> Short-Term Memory
+            </span>
+            <span className="text-xs font-mono">{stats.shortTerm.count}/{stats.shortTerm.capacity}</span>
+          </div>
+          <Progress value={stats.shortTerm.utilization * 100} className="h-2" />
+        </div>
+        
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <Eye className="h-3 w-3" /> Attention Level
+            </span>
+            <span className="text-xs font-mono">{(stats.shortTerm.attentionLevel * 100).toFixed(0)}%</span>
+          </div>
+          <Progress value={stats.shortTerm.attentionLevel * 100} className="h-2" />
+        </div>
+        
+        {stats.shortTerm.workingBuffer.length > 0 && (
+          <div>
+            <span className="text-xs text-muted-foreground">Working Buffer:</span>
+            <div className="flex flex-wrap gap-1 mt-1">
+              {stats.shortTerm.workingBuffer.map((word, i) => (
+                <Badge key={i} variant="secondary" className="text-xs">{word}</Badge>
+              ))}
+            </div>
+          </div>
+        )}
+        
+        <div className="border-t border-border pt-3 space-y-2">
+          <div className="text-xs font-medium">Long-Term Memory</div>
+          
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="bg-muted/50 rounded-md p-2">
+              <div className="text-lg font-semibold" data-testid="count-episodic">{stats.longTerm.episodic.count}</div>
+              <div className="text-xs text-muted-foreground">Episodic</div>
+            </div>
+            <div className="bg-muted/50 rounded-md p-2">
+              <div className="text-lg font-semibold" data-testid="count-semantic">{stats.longTerm.semantic.count}</div>
+              <div className="text-xs text-muted-foreground">Semantic</div>
+            </div>
+            <div className="bg-muted/50 rounded-md p-2">
+              <div className="text-lg font-semibold" data-testid="count-implicit">{stats.longTerm.implicit.count}</div>
+              <div className="text-xs text-muted-foreground">Implicit</div>
+            </div>
+          </div>
+          
+          {stats.longTerm.semantic.topConcepts.length > 0 && (
+            <div>
+              <div className="flex items-center gap-1 text-xs text-muted-foreground mb-1">
+                <Lightbulb className="h-3 w-3" /> Top Concepts
+              </div>
+              <div className="space-y-1">
+                {stats.longTerm.semantic.topConcepts.slice(0, 3).map((c, i) => (
+                  <div key={i} className="flex items-center justify-between text-xs">
+                    <span className="font-medium">{c.concept}</span>
+                    <span className="text-muted-foreground">{(c.confidence * 100).toFixed(0)}%</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          
+          {stats.longTerm.implicit.patterns.length > 0 && (
+            <div>
+              <div className="text-xs text-muted-foreground mb-1">Detected Patterns</div>
+              <div className="flex flex-wrap gap-1">
+                {stats.longTerm.implicit.patterns.map((p, i) => (
+                  <Badge key={i} variant="outline" className="text-xs">
+                    {p.pattern} ({(p.strength * 100).toFixed(0)}%)
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        
+        <div className="text-xs text-muted-foreground text-center pt-2 border-t border-border">
+          Total Memories: {stats.totalMemories}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function ChatMessage({ message }: { message: Message }) {
   const isUser = message.role === "user";
 
@@ -178,13 +276,22 @@ export default function Home() {
   const [history, setHistory] = useState<StateHistoryPoint[]>([
     { iteration: 0, psiMagnitude: 0.5, psiPhase: 0, omega: 8.0 },
   ]);
+  const [memoryStats, setMemoryStats] = useState<MemoryStats>({
+    shortTerm: { count: 0, capacity: 7, utilization: 0, attentionLevel: 0.5, workingBuffer: [] },
+    longTerm: {
+      episodic: { count: 0, recentTopics: [] },
+      semantic: { count: 0, topConcepts: [] },
+      implicit: { count: 0, patterns: [] }
+    },
+    totalMemories: 0
+  });
 
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
       const response = await apiRequest("POST", "/api/chat", { message });
-      return (await response.json()) as ChatResponse;
+      return (await response.json()) as ChatResponseWithMemory;
     },
     onSuccess: (data) => {
       if (data?.message) {
@@ -195,6 +302,9 @@ export default function Home() {
       }
       if (data?.historyPoint) {
         setHistory((prev) => [...prev, data.historyPoint]);
+      }
+      if (data?.memoryStats) {
+        setMemoryStats(data.memoryStats);
       }
     },
   });
@@ -394,12 +504,14 @@ export default function Home() {
               colorClass="bg-chart-3"
               testId="chart-frequency"
             />
+            
+            <MemoryPanel stats={memoryStats} />
           </div>
         </div>
 
         <Card className="mt-6 overflow-visible">
           <CardContent className="p-4">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
               <div>
                 <span className="text-muted-foreground">Ψ (Real):</span>
                 <span className="ml-2 font-mono" data-testid="value-psi-real">
@@ -413,9 +525,15 @@ export default function Home() {
                 </span>
               </div>
               <div>
-                <span className="text-muted-foreground">Memory Size:</span>
-                <span className="ml-2 font-mono" data-testid="value-memory-size">
-                  {messages.filter((m) => m.role === "user").length} / 10
+                <span className="text-muted-foreground">STM Usage:</span>
+                <span className="ml-2 font-mono" data-testid="value-stm-usage">
+                  {memoryStats.shortTerm.count}/{memoryStats.shortTerm.capacity}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">LTM Total:</span>
+                <span className="ml-2 font-mono" data-testid="value-ltm-total">
+                  {memoryStats.longTerm.episodic.count + memoryStats.longTerm.semantic.count + memoryStats.longTerm.implicit.count}
                 </span>
               </div>
               <div>

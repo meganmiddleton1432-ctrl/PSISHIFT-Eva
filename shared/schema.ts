@@ -52,3 +52,47 @@ export const conversationStateSchema = z.object({
 });
 
 export type ConversationState = z.infer<typeof conversationStateSchema>;
+
+// Memory system schemas for frontend
+export const memoryStatsSchema = z.object({
+  shortTerm: z.object({
+    count: z.number(),
+    capacity: z.number(),
+    utilization: z.number(),
+    attentionLevel: z.number(),
+    workingBuffer: z.array(z.string())
+  }),
+  longTerm: z.object({
+    episodic: z.object({
+      count: z.number(),
+      recentTopics: z.array(z.string())
+    }),
+    semantic: z.object({
+      count: z.number(),
+      topConcepts: z.array(z.object({
+        concept: z.string(),
+        confidence: z.number()
+      }))
+    }),
+    implicit: z.object({
+      count: z.number(),
+      patterns: z.array(z.object({
+        pattern: z.string(),
+        strength: z.number()
+      }))
+    })
+  }),
+  totalMemories: z.number()
+});
+
+export type MemoryStats = z.infer<typeof memoryStatsSchema>;
+
+// Extended chat response with memory
+export const chatResponseWithMemorySchema = z.object({
+  message: messageSchema,
+  state: aiStateSchema,
+  historyPoint: stateHistoryPointSchema,
+  memoryStats: memoryStatsSchema
+});
+
+export type ChatResponseWithMemory = z.infer<typeof chatResponseWithMemorySchema>;
