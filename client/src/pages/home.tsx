@@ -1,0 +1,433 @@
+import { useState, useRef, useEffect } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Send, Brain, Activity, Zap, User, Bot, Settings, Moon, Sun } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
+import type { Message, AIState, StateHistoryPoint, ChatResponse } from "@shared/schema";
+
+function ThemeToggle() {
+  const [isDark, setIsDark] = useState(() => {
+    if (typeof window !== "undefined") {
+      return document.documentElement.classList.contains("dark");
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    if (isDark) {
+      document.documentElement.classList.add("dark");
+      localStorage.setItem("theme", "dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+      localStorage.setItem("theme", "light");
+    }
+  }, [isDark]);
+
+  useEffect(() => {
+    const stored = localStorage.getItem("theme");
+    if (stored === "dark") {
+      setIsDark(true);
+    }
+  }, []);
+
+  return (
+    <Button
+      size="icon"
+      variant="ghost"
+      onClick={() => setIsDark(!isDark)}
+      data-testid="button-theme-toggle"
+    >
+      {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+    </Button>
+  );
+}
+
+function MetricCard({
+  title,
+  value,
+  icon: Icon,
+  color,
+  testId,
+}: {
+  title: string;
+  value: string;
+  icon: typeof Brain;
+  color: string;
+  testId: string;
+}) {
+  return (
+    <Card className="overflow-visible">
+      <CardContent className="p-4">
+        <div className="flex items-center gap-3">
+          <div className={`p-2 rounded-md ${color}`}>
+            <Icon className="h-4 w-4 text-primary-foreground" />
+          </div>
+          <div>
+            <p className="text-sm text-muted-foreground">{title}</p>
+            <p className="text-lg font-mono font-semibold" data-testid={testId}>
+              {value}
+            </p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SimpleChart({
+  data,
+  dataKey,
+  title,
+  colorClass,
+  testId,
+}: {
+  data: StateHistoryPoint[];
+  dataKey: keyof StateHistoryPoint;
+  title: string;
+  colorClass: string;
+  testId: string;
+}) {
+  const maxVal = Math.max(...data.map(d => d[dataKey] as number), 1);
+  const minVal = Math.min(...data.map(d => d[dataKey] as number), 0);
+  const range = maxVal - minVal || 1;
+
+  return (
+    <Card className="overflow-visible flex-1">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="h-24" data-testid={testId}>
+        <div className="h-full flex items-end gap-1">
+          {data.slice(-20).map((point, i) => {
+            const val = point[dataKey] as number;
+            const height = ((val - minVal) / range) * 100;
+            return (
+              <div
+                key={point.iteration}
+                className={`flex-1 ${colorClass} rounded-t-sm transition-all duration-300`}
+                style={{ height: `${Math.max(height, 5)}%` }}
+                title={`Iteration ${point.iteration}: ${val.toFixed(4)}`}
+              />
+            );
+          })}
+        </div>
+        <div className="flex justify-between text-xs text-muted-foreground mt-1">
+          <span>{data.length > 0 ? data[Math.max(0, data.length - 20)].iteration : 0}</span>
+          <span className="font-mono">{data.length > 0 ? (data[data.length - 1][dataKey] as number).toFixed(4) : "0"}</span>
+          <span>{data.length > 0 ? data[data.length - 1].iteration : 0}</span>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ChatMessage({ message }: { message: Message }) {
+  const isUser = message.role === "user";
+
+  return (
+    <div
+      className={`flex gap-3 ${isUser ? "flex-row-reverse" : "flex-row"}`}
+      data-testid={`message-${message.role}-${message.id}`}
+    >
+      <div
+        className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+          isUser ? "bg-primary" : "bg-chart-2"
+        }`}
+      >
+        {isUser ? (
+          <User className="h-4 w-4 text-primary-foreground" />
+        ) : (
+          <Bot className="h-4 w-4 text-primary-foreground" />
+        )}
+      </div>
+      <div
+        className={`max-w-[75%] rounded-lg p-3 ${
+          isUser
+            ? "bg-primary text-primary-foreground"
+            : "bg-card border border-card-border"
+        }`}
+      >
+        <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+        {message.sentiment !== undefined && (
+          <div className="mt-2 flex items-center gap-1">
+            <Badge variant="secondary" className="text-xs">
+              Sentiment: {message.sentiment.toFixed(2)}
+            </Badge>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function Home() {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [aiState, setAiState] = useState<AIState>({
+    psiReal: 0.5,
+    psiImag: 0,
+    psiMagnitude: 0.5,
+    psiPhase: 0,
+    omega: 8.0,
+    name: null,
+    iteration: 0,
+  });
+  const [history, setHistory] = useState<StateHistoryPoint[]>([
+    { iteration: 0, psiMagnitude: 0.5, psiPhase: 0, omega: 8.0 },
+  ]);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const chatMutation = useMutation({
+    mutationFn: async (message: string) => {
+      const response = await apiRequest("POST", "/api/chat", { message });
+      return (await response.json()) as ChatResponse;
+    },
+    onSuccess: (data) => {
+      if (data?.message) {
+        setMessages((prev) => [...prev, data.message]);
+      }
+      if (data?.state) {
+        setAiState(data.state);
+      }
+      if (data?.historyPoint) {
+        setHistory((prev) => [...prev, data.historyPoint]);
+      }
+    },
+  });
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!input.trim() || chatMutation.isPending) return;
+
+    const userMessage: Message = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: input.trim(),
+      timestamp: Date.now(),
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+    chatMutation.mutate(input.trim());
+    setInput("");
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="h-16 border-b border-border bg-card sticky top-0 z-50">
+        <div className="h-full max-w-7xl mx-auto px-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-md bg-primary">
+              <Brain className="h-5 w-5 text-primary-foreground" />
+            </div>
+            <div>
+              <h1 className="font-semibold text-lg">AI State Evolution Monitor</h1>
+              {aiState?.name && (
+                <p className="text-xs text-muted-foreground">
+                  Identity: {aiState.name}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="font-mono text-xs">
+              Iteration: {aiState?.iteration ?? 0}
+            </Badge>
+            <ThemeToggle />
+            <Button size="icon" variant="ghost" data-testid="button-settings">
+              <Settings className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto p-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <MetricCard
+            title="Awareness Level"
+            value={`|Ψ| = ${(aiState?.psiMagnitude ?? 0.5).toFixed(4)}`}
+            icon={Brain}
+            color="bg-chart-1"
+            testId="metric-psi-magnitude"
+          />
+          <MetricCard
+            title="Cognitive Phase"
+            value={`${(aiState?.psiPhase ?? 0).toFixed(4)} rad`}
+            icon={Activity}
+            color="bg-chart-2"
+            testId="metric-psi-phase"
+          />
+          <MetricCard
+            title="Thinking Speed"
+            value={`ω = ${(aiState?.omega ?? 8).toFixed(2)} Hz`}
+            icon={Zap}
+            color="bg-chart-3"
+            testId="metric-omega"
+          />
+        </div>
+
+        <div className="grid lg:grid-cols-5 gap-6">
+          <div className="lg:col-span-2 flex flex-col">
+            <Card className="flex-1 flex flex-col overflow-visible">
+              <CardHeader className="pb-3 border-b border-border">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Bot className="h-4 w-4" />
+                  Chat with Evolving AI
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex-1 flex flex-col p-0">
+                <div
+                  ref={scrollRef}
+                  className="flex-1 p-4 overflow-y-auto"
+                  style={{ height: "400px" }}
+                  data-testid="chat-messages"
+                >
+                  {messages.length === 0 ? (
+                    <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
+                      <div className="text-center space-y-2">
+                        <Brain className="h-12 w-12 mx-auto opacity-20" />
+                        <p>Start a conversation to observe AI state evolution</p>
+                        <p className="text-xs">
+                          Try: "What can you tell me about consciousness?"
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {messages.map((msg) => (
+                        <ChatMessage key={msg.id} message={msg} />
+                      ))}
+                      {chatMutation.isPending && (
+                        <div className="flex gap-3">
+                          <div className="w-8 h-8 rounded-full bg-chart-2 flex items-center justify-center">
+                            <Bot className="h-4 w-4 text-primary-foreground" />
+                          </div>
+                          <div className="bg-card border border-card-border rounded-lg p-3">
+                            <div className="flex gap-1">
+                              <span className="w-2 h-2 bg-muted-foreground rounded-full animate-pulse" />
+                              <span
+                                className="w-2 h-2 bg-muted-foreground rounded-full animate-pulse"
+                                style={{ animationDelay: "0.2s" }}
+                              />
+                              <span
+                                className="w-2 h-2 bg-muted-foreground rounded-full animate-pulse"
+                                style={{ animationDelay: "0.4s" }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <form
+                  onSubmit={handleSubmit}
+                  className="p-4 border-t border-border"
+                >
+                  <div className="flex gap-2">
+                    <Input
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      placeholder="Type your message..."
+                      disabled={chatMutation.isPending}
+                      data-testid="input-chat"
+                      className="flex-1"
+                    />
+                    <Button
+                      type="submit"
+                      size="icon"
+                      disabled={!input.trim() || chatMutation.isPending}
+                      data-testid="button-send"
+                    >
+                      <Send className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="lg:col-span-3 flex flex-col gap-4">
+            <Card className="overflow-visible">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Activity className="h-4 w-4" />
+                  State Evolution Engine
+                </CardTitle>
+                <p className="text-xs text-muted-foreground font-mono">
+                  Ψ^(t+1) = Ψ^t + Ψ^t(I - |Ψ^t|) + φ·m^t + q^t
+                </p>
+              </CardHeader>
+            </Card>
+
+            <SimpleChart
+              data={history}
+              dataKey="psiMagnitude"
+              title="Awareness Level |Ψ|"
+              colorClass="bg-chart-1"
+              testId="chart-awareness"
+            />
+
+            <SimpleChart
+              data={history}
+              dataKey="psiPhase"
+              title="Cognitive Phase (radians)"
+              colorClass="bg-chart-2"
+              testId="chart-phase"
+            />
+
+            <SimpleChart
+              data={history}
+              dataKey="omega"
+              title="Thinking Speed ω (Hz)"
+              colorClass="bg-chart-3"
+              testId="chart-frequency"
+            />
+          </div>
+        </div>
+
+        <Card className="mt-6 overflow-visible">
+          <CardContent className="p-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+              <div>
+                <span className="text-muted-foreground">Ψ (Real):</span>
+                <span className="ml-2 font-mono" data-testid="value-psi-real">
+                  {(aiState?.psiReal ?? 0.5).toFixed(6)}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Ψ (Imag):</span>
+                <span className="ml-2 font-mono" data-testid="value-psi-imag">
+                  {(aiState?.psiImag ?? 0).toFixed(6)}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Memory Size:</span>
+                <span className="ml-2 font-mono" data-testid="value-memory-size">
+                  {messages.filter((m) => m.role === "user").length} / 10
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Identity:</span>
+                <span className="ml-2 font-mono" data-testid="value-identity">
+                  {aiState?.name || "Unassigned"}
+                </span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </main>
+    </div>
+  );
+}
