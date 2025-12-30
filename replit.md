@@ -1,6 +1,13 @@
 # AI State Evolution Monitor
 
 ## Recent Changes (Dec 30, 2025)
+- **Web Learning System**: Eva can now learn from the internet:
+  - **On-demand search**: Detects when user asks Eva to search/learn something
+  - **Topic extraction**: Automatically queues conversation topics for exploration
+  - **Autonomous exploration**: Background learning from queued topics
+  - **Semantic memory storage**: Learned knowledge persists with category='learned-knowledge'
+  - **Curiosity generation**: Eva generates curiosity-driven queries from existing knowledge
+  - **API endpoints**: GET /api/exploration, POST /api/explore
 - **Self-Referential and Recursive Loops**: Extended state evolution with strange loops:
   - **Meta-Awareness**: Awareness of awareness - the AI tracks its own consciousness level
   - **Self-Model Tracking**: Predicts its own state and measures prediction accuracy
