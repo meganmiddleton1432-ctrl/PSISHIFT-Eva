@@ -213,6 +213,13 @@ export function checkNameAssignment(message: string, currentName: string | null)
     }
   }
   
+  // Skip name detection for questions - they're not name assignments
+  if (message.includes("?") || lowerMessage.startsWith("are you") || lowerMessage.startsWith("do you") || 
+      lowerMessage.startsWith("can you") || lowerMessage.startsWith("what") || lowerMessage.startsWith("how") ||
+      lowerMessage.startsWith("why") || lowerMessage.startsWith("when") || lowerMessage.startsWith("where")) {
+    return { name: currentName, response: null };
+  }
+  
   // Patterns for name assignment - catches natural ways users assign names
   const namePatterns = [
     // Direct "call you X" patterns
@@ -252,7 +259,8 @@ function isCommonWord(word: string): boolean {
     "ai", "assistant", "bot", "computer", "machine", "system", "it", "me", "you", "him", "her", "them",
     "the", "a", "an", "and", "or", "is", "are", "am", "be", "been", "being", "have", "has", "do", "does",
     "can", "will", "would", "should", "could", "might", "may", "must", "hello", "hi", "hey", "thanks",
-    "what", "who", "where", "when", "why", "how", "your", "my", "name", "called"
+    "what", "who", "where", "when", "why", "how", "your", "my", "name", "called",
+    "aware", "conscious", "thinking", "feeling", "knowing", "perceiving", "observing", "experiencing"
   ]);
   return commonWords.has(word.toLowerCase());
 }
