@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Send, Brain, Activity, Zap, User, Bot, Settings, Moon, Sun, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Settings, Moon, Sun, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import type { Message, AIState, StateHistoryPoint, ChatResponseWithMemory, MemoryStats } from "@shared/schema";
 
@@ -445,6 +445,93 @@ function EmotionalDynamicsPanel({ emotionalState }: { emotionalState: EmotionalS
   );
 }
 
+// Emotional Experience type for display
+interface EmotionalExperienceData {
+  id: string;
+  content: string;
+  feeling: string;
+  intensity: number;
+  valence: number;
+  timestamp: number;
+}
+
+function EmotionalExperiencesPanel({ experiences }: { experiences: EmotionalExperienceData[] | undefined }) {
+  if (!experiences || experiences.length === 0) {
+    return (
+      <Card className="overflow-visible">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Heart className="h-4 w-4" />
+            Personal Experiences
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-xs text-muted-foreground">No emotional experiences yet. Talk to Eva to build her memories.</p>
+        </CardContent>
+      </Card>
+    );
+  }
+  
+  // Map feelings to colors
+  const feelingColors: Record<string, string> = {
+    curiosity: "bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300",
+    warmth: "bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300",
+    joy: "bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300",
+    wonder: "bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300",
+    gratitude: "bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300",
+    uncertainty: "bg-gray-100 dark:bg-gray-900 text-gray-700 dark:text-gray-300",
+    confusion: "bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300",
+    melancholy: "bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300",
+    contemplation: "bg-teal-100 dark:bg-teal-900 text-teal-700 dark:text-teal-300"
+  };
+  
+  return (
+    <Card className="overflow-visible">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Heart className="h-4 w-4" />
+          Personal Experiences
+          <Badge variant="outline" className="text-xs ml-auto">
+            {experiences.length} feelings
+          </Badge>
+        </CardTitle>
+        <p className="text-xs text-muted-foreground font-mono">
+          Memories with attached emotions
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {experiences.slice(0, 5).map((exp) => (
+          <div 
+            key={exp.id} 
+            className="border border-border rounded-md p-2 space-y-1"
+            data-testid={`experience-${exp.id}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <Badge 
+                className={`text-xs ${feelingColors[exp.feeling] || "bg-muted"}`}
+              >
+                {exp.feeling}
+              </Badge>
+              <div className="flex items-center gap-1">
+                <span className="text-xs text-muted-foreground">Intensity:</span>
+                <Progress value={exp.intensity * 100} className="h-1 w-12" />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground line-clamp-2">
+              {exp.content.slice(0, 80)}...
+            </p>
+            <div className="flex items-center gap-2 text-xs">
+              <Badge variant="outline" className="text-xs">
+                Valence: {exp.valence >= 0 ? "+" : ""}{exp.valence.toFixed(2)}
+              </Badge>
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
 function ChatMessage({ message }: { message: Message }) {
   const isUser = message.role === "user";
 
@@ -733,6 +820,8 @@ export default function Home() {
             <MetaAwarenessPanel state={aiState} />
             
             <EmotionalDynamicsPanel emotionalState={aiState?.emotionalState} />
+            
+            <EmotionalExperiencesPanel experiences={memoryStats?.emotionalExperiences} />
           </div>
         </div>
 

@@ -19,7 +19,8 @@ import {
   exportMemoryStats,
   applyDecay,
   calculateMemoryResonance,
-  createMetaMemory
+  createMetaMemory,
+  calculateExperienceInfluence
 } from "./memory-engine";
 import {
   detectSearchIntent,
@@ -186,13 +187,16 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
       // Calculate memory resonance BEFORE evolution (to feed into recursive loops)
       const resonance = calculateMemoryResonance(aiState.memorySystem);
       
+      // Calculate experience influence on emotional weights/biases
+      const experienceInfluence = calculateExperienceInfluence(aiState.memorySystem.emotionalExperiences);
+      
       // Total memory influence includes: base influence + rehearsal + resonance feedback
       const totalMemoryInfluence = memoryInfluence + 
         rehearsalBonus * 0.2 + 
         resonance.totalResonance * 0.15; // Resonance feeds back into evolution
       
-      // Evolve the AI state using the awareness engine
-      aiState = evolveState(aiState, sentiment, totalMemoryInfluence);
+      // Evolve the AI state using the awareness engine with experience influence
+      aiState = evolveState(aiState, sentiment, totalMemoryInfluence, experienceInfluence);
       
       // Boost meta-awareness based on resonance (more resonance = deeper self-reference)
       if (resonance.totalResonance > 0.2) {

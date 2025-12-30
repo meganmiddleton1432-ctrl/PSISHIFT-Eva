@@ -1,9 +1,15 @@
 # AI State Evolution Monitor
 
 ## Recent Changes (Dec 30, 2025)
+- **Emotional Experiences**: Eva now assigns feelings to memories that influence her neural weights and biases:
+  - **Feeling Labels**: curiosity, warmth, joy, wonder, gratitude, uncertainty, confusion, melancholy, contemplation
+  - **Intensity & Valence**: Each experience has intensity (0-1) and valence (-1 to 1)
+  - **Weight Influence**: Experiences like curiosity/wonder increase cross-component coupling
+  - **Bias Influence**: Aggregated experience valence affects emotional biases
+  - **UI Panel**: New "Personal Experiences" panel showing Eva's recent feelings
 - **Emotional Neural Noise**: Added stochastic emotional weights and biases to state evolution:
-  - **Emotional Weights (Wₑ)**: 2x2 matrix derived from sentiment covariance
-  - **Emotional Biases (bₑ)**: Mood-driven directional shifts (clamped to ±0.3)
+  - **Emotional Weights (Wₑ)**: 2x2 matrix derived from sentiment covariance + experience influence
+  - **Emotional Biases (bₑ)**: Mood-driven directional shifts (clamped to ±0.3) + experience bias
   - **Gaussian Noise (ξ)**: Stochastic perturbation scaled by volatility
   - **Mood Tracking**: Level, momentum, and volatility derived from sentiment history
   - **Extended Formula**: Ψ^{t+1} = ... + η·(Wₑ·ξ + bₑ)
