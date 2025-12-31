@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { useToast } from "@/hooks/use-toast";
 import type { Message, AIState, StateHistoryPoint, ChatResponseWithMemory, MemoryStats } from "@shared/schema";
 
 const BACKGROUND_COLORS = [
@@ -412,6 +413,7 @@ interface UploadedFile {
 }
 
 export default function Home() {
+  const { toast } = useToast();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [aiState, setAiState] = useState<AIState | null>(null);
