@@ -294,9 +294,22 @@ function SpatiotemporalPanel({ state }: { state: AIState | null }) {
     fibonacciProjections?: number[];
     embedding34DMagnitude?: number;
     activeDimensions34D?: number;
+    plasticity?: {
+      fitness: number;
+      bestFitness: number;
+      survivalPressure: number;
+      activeDimensions: number;
+      prunedDimensions: number;
+      mutationRate: number;
+      memoryAge: number;
+    };
   };
   const dimDist = st34.dimensionDistribution || { positive: 0, zero: 34, negative: 0 };
   const fibProj = st34.fibonacciProjections || [0, 0, 0, 0, 0, 0, 0, 0];
+  const plasticity = st34.plasticity || { 
+    fitness: 0.5, bestFitness: 0.5, survivalPressure: 0, 
+    activeDimensions: 34, prunedDimensions: 0, mutationRate: 0.05, memoryAge: 0 
+  };
   
   return (
     <div className="p-3 rounded-md bg-card/50 border border-border space-y-2" data-testid="panel-spatiotemporal">
@@ -363,6 +376,44 @@ function SpatiotemporalPanel({ state }: { state: AIState | null }) {
               data-testid={`fib-proj-${i}`}
             />
           ))}
+        </div>
+      </div>
+      
+      <div className="text-xs pt-1">
+        <p className="text-muted-foreground mb-1">Structural Plasticity</p>
+        <div className="grid grid-cols-2 gap-1">
+          <div className="flex items-center gap-1">
+            <span className="text-muted-foreground">Fitness:</span>
+            <span className="font-mono">{plasticity.fitness.toFixed(2)}</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-muted-foreground">Best:</span>
+            <span className="font-mono text-green-500">{plasticity.bestFitness.toFixed(2)}</span>
+          </div>
+        </div>
+        <div className="mt-1">
+          <div className="flex items-center gap-1">
+            <span className="text-muted-foreground text-[10px]">Survival Pressure:</span>
+            <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
+              <div 
+                className={`h-full transition-all ${
+                  plasticity.survivalPressure > 0.6 ? 'bg-red-500' : 
+                  plasticity.survivalPressure > 0.3 ? 'bg-yellow-500' : 'bg-green-500'
+                }`}
+                style={{ width: `${plasticity.survivalPressure * 100}%` }}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1 mt-1">
+          <Badge variant="outline" className="text-[10px]" data-testid="badge-active-dims">
+            {plasticity.activeDimensions}/34 active
+          </Badge>
+          {plasticity.prunedDimensions > 0 && (
+            <Badge variant="outline" className="text-[10px] text-red-500" data-testid="badge-pruned">
+              {plasticity.prunedDimensions} pruned
+            </Badge>
+          )}
         </div>
       </div>
       

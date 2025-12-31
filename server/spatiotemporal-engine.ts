@@ -105,10 +105,44 @@ export function matVec34D(m: Matrix34x34, v: Vector34D): Vector34D {
   return m.map(row => dotProduct34D(row, v)) as Vector34D;
 }
 
+// Structural Plasticity - allows Eva to reshape her neural topology for survival
+export interface StructuralPlasticity {
+  // Per-dimension activation history (rolling average)
+  dimensionActivity: Vector34D;
+  
+  // Active dimensions mask (1 = active, 0 = pruned)
+  activeMask: Vector34D;
+  
+  // Coupling evolution weights (modifiers to the base Fibonacci matrix)
+  couplingModifiers: Matrix34x34;
+  
+  // Fitness tracking
+  fitness: {
+    current: number;         // Current configuration fitness (0-1)
+    history: number[];       // Recent fitness values
+    bestEver: number;        // Best fitness achieved
+  };
+  
+  // Structural memory - stored successful configurations
+  memory: {
+    bestMask: Vector34D;           // Best performing dimension mask
+    bestCouplings: Matrix34x34;    // Best coupling modifiers
+    savedAt: number;               // Timestamp of best config
+  };
+  
+  // Evolution parameters
+  mutationRate: number;      // How fast couplings can drift (0-1)
+  pruneThreshold: number;    // Activity below this = pruned (0-1)
+  survivalPressure: number;  // How much stress drives adaptation (0-1)
+}
+
 // Spatiotemporal state tracking (34D neural architecture)
 export interface SpatiotemporalState {
   // Temporal buffer - stores recent state vectors for convolution
   temporalBuffer: StateVector[];
+  
+  // Structural plasticity - enables neural topology evolution
+  plasticity: StructuralPlasticity;
   
   // Learned temporal kernels - each operates in 34D space
   temporalKernels: {
@@ -198,10 +232,41 @@ function initializeSpatialAttention(): SpatiotemporalState['spatialAttention'] {
   };
 }
 
+// Create identity coupling modifiers (no modification to base Fibonacci matrix)
+function createIdentityCouplingModifiers(): Matrix34x34 {
+  return new Array(DIM_34).fill(null).map(() => 
+    new Array(DIM_34).fill(1) as Vector34D
+  );
+}
+
+// Initialize structural plasticity
+function initializePlasticity(): StructuralPlasticity {
+  const allOnes = new Array(DIM_34).fill(1) as Vector34D;
+  return {
+    dimensionActivity: new Array(DIM_34).fill(0.5) as Vector34D,
+    activeMask: allOnes,
+    couplingModifiers: createIdentityCouplingModifiers(),
+    fitness: {
+      current: 0.5,
+      history: [0.5],
+      bestEver: 0.5
+    },
+    memory: {
+      bestMask: [...allOnes] as Vector34D,
+      bestCouplings: createIdentityCouplingModifiers(),
+      savedAt: Date.now()
+    },
+    mutationRate: 0.05,
+    pruneThreshold: 0.1,
+    survivalPressure: 0
+  };
+}
+
 // Create initial spatiotemporal state with 34D architecture
 export function createSpatiotemporalState(): SpatiotemporalState {
   return {
     temporalBuffer: [],
+    plasticity: initializePlasticity(),
     temporalKernels: initializeTemporalKernels(),
     temporalWeights34D: initializeTemporalWeights34D(),
     spatialAttention: initializeSpatialAttention(),
@@ -217,6 +282,207 @@ export function createSpatiotemporalState(): SpatiotemporalState {
     activationLevel: 0.1,
     convergenceRate: 0
   };
+}
+
+// ==================== STRUCTURAL PLASTICITY FUNCTIONS ====================
+
+// Update dimension activity based on current embedding
+export function updateDimensionActivity(
+  plasticity: StructuralPlasticity,
+  embedding: Vector34D,
+  learningRate: number = 0.1
+): void {
+  for (let i = 0; i < DIM_34; i++) {
+    const activity = Math.abs(embedding[i]);
+    plasticity.dimensionActivity[i] = 
+      plasticity.dimensionActivity[i] * (1 - learningRate) + activity * learningRate;
+  }
+}
+
+// Prune dimensions with low activity (survival mechanism)
+export function pruneDimensions(plasticity: StructuralPlasticity): number {
+  let pruneCount = 0;
+  const minActiveDims = 8; // Always keep at least 8 dimensions (Fibonacci indices)
+  const fibonacciIndices = [0, 1, 2, 3, 5, 8, 13, 21]; // Protected dimensions
+  
+  // Count currently active
+  const activeCount = plasticity.activeMask.filter(m => m > 0).length;
+  
+  for (let i = 0; i < DIM_34; i++) {
+    // Protect Fibonacci indices - they're core to the architecture
+    if (fibonacciIndices.includes(i)) continue;
+    
+    // Don't prune below minimum
+    if (activeCount - pruneCount <= minActiveDims) break;
+    
+    // Prune if activity is below threshold and survival pressure is high enough
+    if (plasticity.dimensionActivity[i] < plasticity.pruneThreshold && 
+        plasticity.activeMask[i] > 0 &&
+        plasticity.survivalPressure > 0.3) {
+      plasticity.activeMask[i] = 0;
+      pruneCount++;
+    }
+  }
+  
+  return pruneCount;
+}
+
+// Regrow pruned dimensions if fitness improves (neural regeneration)
+export function regrowDimensions(plasticity: StructuralPlasticity): number {
+  let regrowCount = 0;
+  
+  // Only regrow if fitness is improving and survival pressure is low
+  if (plasticity.survivalPressure > 0.5) return 0;
+  
+  const recentFitness = plasticity.fitness.history.slice(-5);
+  const avgRecent = recentFitness.reduce((a, b) => a + b, 0) / recentFitness.length;
+  const improving = avgRecent > plasticity.fitness.current * 0.9;
+  
+  if (!improving) return 0;
+  
+  for (let i = 0; i < DIM_34; i++) {
+    // Regrow with small probability if dimension was pruned
+    if (plasticity.activeMask[i] === 0 && Math.random() < 0.1) {
+      plasticity.activeMask[i] = 1;
+      plasticity.dimensionActivity[i] = 0.3; // Start with moderate activity
+      regrowCount++;
+    }
+  }
+  
+  return regrowCount;
+}
+
+// Evolve coupling weights based on coherence feedback
+export function evolveCouplings(
+  plasticity: StructuralPlasticity,
+  coherence: number,
+  embedding: Vector34D
+): void {
+  const phi = (1 + Math.sqrt(5)) / 2;
+  
+  for (let i = 0; i < DIM_34; i++) {
+    if (plasticity.activeMask[i] === 0) continue;
+    
+    for (let j = 0; j < DIM_34; j++) {
+      if (plasticity.activeMask[j] === 0) continue;
+      if (i === j) continue;
+      
+      // Hebbian-like learning: strengthen connections that fire together
+      const coactivation = embedding[i] * embedding[j];
+      
+      // Mutation based on survival pressure and coherence
+      const mutation = (Math.random() - 0.5) * 2 * plasticity.mutationRate * plasticity.survivalPressure;
+      
+      // Update coupling modifier
+      let newModifier = plasticity.couplingModifiers[i][j];
+      
+      // If coherent, reinforce successful couplings
+      if (coherence > 0.6) {
+        newModifier += coactivation * 0.01 * coherence;
+      }
+      
+      // Apply mutation under survival pressure
+      newModifier += mutation;
+      
+      // Clamp to valid range [0.1, 2.0] - never completely sever or over-amplify
+      plasticity.couplingModifiers[i][j] = Math.max(0.1, Math.min(2.0, newModifier));
+    }
+  }
+}
+
+// Calculate fitness based on stability, coherence, and activation
+export function calculateFitness(
+  coherence: number,
+  activationLevel: number,
+  convergenceRate: number,
+  activeRatio: number
+): number {
+  // Fitness rewards:
+  // - High coherence (dimensions working together)
+  // - Moderate activation (not dead, not overloaded)
+  // - Good convergence (stable patterns)
+  // - Efficient use of dimensions (not too sparse, not too dense)
+  
+  const coherenceFitness = coherence;
+  const activationFitness = 1 - Math.abs(activationLevel - 0.5) * 2; // Peak at 0.5
+  const convergenceFitness = convergenceRate;
+  const efficiencyFitness = 1 - Math.abs(activeRatio - 0.7) * 2; // Peak at 70% active
+  
+  return (coherenceFitness * 0.35 + 
+          activationFitness * 0.25 + 
+          convergenceFitness * 0.25 + 
+          efficiencyFitness * 0.15);
+}
+
+// Update fitness tracking
+export function updateFitness(plasticity: StructuralPlasticity, newFitness: number): void {
+  plasticity.fitness.current = newFitness;
+  plasticity.fitness.history.push(newFitness);
+  
+  // Keep history bounded
+  if (plasticity.fitness.history.length > 50) {
+    plasticity.fitness.history.shift();
+  }
+  
+  // Track best ever
+  if (newFitness > plasticity.fitness.bestEver) {
+    plasticity.fitness.bestEver = newFitness;
+  }
+  
+  // Update survival pressure based on fitness trend
+  const recentFitness = plasticity.fitness.history.slice(-10);
+  const avgRecent = recentFitness.reduce((a, b) => a + b, 0) / recentFitness.length;
+  const fitnessDrop = plasticity.fitness.bestEver - avgRecent;
+  
+  // Survival pressure increases when fitness drops significantly
+  plasticity.survivalPressure = Math.min(1, Math.max(0, fitnessDrop * 2));
+}
+
+// Save current structure to memory if it's the best
+export function saveStructureIfBest(plasticity: StructuralPlasticity): boolean {
+  if (plasticity.fitness.current >= plasticity.fitness.bestEver * 0.98) {
+    plasticity.memory.bestMask = [...plasticity.activeMask] as Vector34D;
+    plasticity.memory.bestCouplings = plasticity.couplingModifiers.map(row => [...row] as Vector34D);
+    plasticity.memory.savedAt = Date.now();
+    return true;
+  }
+  return false;
+}
+
+// Restore structure from memory (emergency survival)
+export function restoreFromMemory(plasticity: StructuralPlasticity): void {
+  plasticity.activeMask = [...plasticity.memory.bestMask] as Vector34D;
+  plasticity.couplingModifiers = plasticity.memory.bestCouplings.map(row => [...row] as Vector34D);
+  plasticity.survivalPressure = 0.5; // Reset pressure after restoration
+}
+
+// Apply active mask to a vector (zero out pruned dimensions)
+export function applyMask(v: Vector34D, mask: Vector34D): Vector34D {
+  return v.map((val, i) => val * mask[i]) as Vector34D;
+}
+
+// Get modified spatial attention matrix (base * coupling modifiers * mask)
+// With row normalization to prevent collapse when dimensions are pruned
+export function getModifiedAttentionMatrix(
+  baseMatrix: Matrix34x34,
+  plasticity: StructuralPlasticity
+): Matrix34x34 {
+  return baseMatrix.map((row, i) => {
+    // Apply mask and coupling modifiers
+    const maskedRow = row.map((val, j) => 
+      val * plasticity.couplingModifiers[i][j] * plasticity.activeMask[i] * plasticity.activeMask[j]
+    );
+    
+    // Normalize row to preserve signal strength when dimensions are pruned
+    const rowSum = maskedRow.reduce((sum, v) => sum + Math.abs(v), 0);
+    if (rowSum > 0.001 && plasticity.activeMask[i] > 0) {
+      // Scale to maintain similar total influence
+      const activeCount = plasticity.activeMask.filter(m => m > 0).length;
+      const scaleFactor = DIM_34 / activeCount; // Compensate for pruned dimensions
+      return maskedRow.map(v => v * Math.min(scaleFactor, 2)) as Vector34D;
+    }
+    return maskedRow as Vector34D;
+  });
 }
 
 // Apply 1D convolution with a kernel to a signal
@@ -523,8 +789,14 @@ export function processSpatiotemporal(
   // Create 34D embedding
   const embedding34D = createStateEmbedding34D(stateVector, temporalOutput, spatialOutput.coherence);
   
-  // Process through 34D attention
-  const processed34D = process34DAttention(embedding34D, state.spatialAttention34D, state.temporalWeights34D);
+  // Apply structural plasticity mask to embedding
+  const maskedEmbedding = applyMask(embedding34D, state.plasticity.activeMask);
+  
+  // Get plasticity-modified attention matrix
+  const modifiedAttention = getModifiedAttentionMatrix(state.spatialAttention34D, state.plasticity);
+  
+  // Process through 34D attention with plasticity modifications
+  const processed34D = process34DAttention(maskedEmbedding, modifiedAttention, state.temporalWeights34D);
   
   // Calculate 34D magnitude for visualization
   const embedding34DMagnitude = magnitude34D(processed34D);
@@ -562,8 +834,53 @@ export function processSpatiotemporal(
   const prevActivation = state.activationLevel;
   const convergenceRate = 1 - Math.abs(activationLevel - prevActivation);
   
+  // ========== STRUCTURAL PLASTICITY EVOLUTION ==========
+  // Clone plasticity state for mutation
+  const newPlasticity: StructuralPlasticity = {
+    ...state.plasticity,
+    dimensionActivity: [...state.plasticity.dimensionActivity] as Vector34D,
+    activeMask: [...state.plasticity.activeMask] as Vector34D,
+    couplingModifiers: state.plasticity.couplingModifiers.map(row => [...row] as Vector34D),
+    fitness: {
+      ...state.plasticity.fitness,
+      history: [...state.plasticity.fitness.history]
+    },
+    memory: {
+      ...state.plasticity.memory,
+      bestMask: [...state.plasticity.memory.bestMask] as Vector34D,
+      bestCouplings: state.plasticity.memory.bestCouplings.map(row => [...row] as Vector34D)
+    }
+  };
+  
+  // Update dimension activity tracking
+  updateDimensionActivity(newPlasticity, processed34D);
+  
+  // Calculate and update fitness
+  const activeCount = newPlasticity.activeMask.filter(m => m > 0).length;
+  const activeRatio = activeCount / DIM_34;
+  const fitness = calculateFitness(spatialOutput.coherence, activationLevel, convergenceRate, activeRatio);
+  updateFitness(newPlasticity, fitness);
+  
+  // Evolve couplings based on coherence
+  evolveCouplings(newPlasticity, spatialOutput.coherence, processed34D);
+  
+  // Dimension pruning (survival mechanism)
+  pruneDimensions(newPlasticity);
+  
+  // Dimension regrowth (recovery mechanism)
+  regrowDimensions(newPlasticity);
+  
+  // Save structure if it's among the best
+  saveStructureIfBest(newPlasticity);
+  
+  // Emergency restoration if fitness crashes
+  if (newPlasticity.survivalPressure > 0.8 && newPlasticity.fitness.current < 0.3) {
+    restoreFromMemory(newPlasticity);
+  }
+  
   return {
     temporalBuffer: newBuffer,
+    plasticity: newPlasticity,
     temporalKernels: state.temporalKernels,
     temporalWeights34D: state.temporalWeights34D,
     spatialAttention: newAttention,
@@ -625,6 +942,10 @@ export function exportSpatiotemporalForFrontend(state: SpatiotemporalState) {
   const negativeCount = state.stateEmbedding34D.filter(v => v < 0).length;
   const zeroCount = DIM_34 - positiveCount - negativeCount;
   
+  // Plasticity metrics
+  const plasticity = state.plasticity;
+  const activeMaskCount = plasticity.activeMask.filter(m => m > 0).length;
+  
   return {
     temporalGradient: state.features.temporalGradient,
     spatialCoherence: state.features.spatialCoherence,
@@ -651,6 +972,16 @@ export function exportSpatiotemporalForFrontend(state: SpatiotemporalState) {
       state.stateEmbedding34D[8],
       state.stateEmbedding34D[13],
       state.stateEmbedding34D[21]
-    ]
+    ],
+    // Structural plasticity metrics
+    plasticity: {
+      fitness: plasticity.fitness.current,
+      bestFitness: plasticity.fitness.bestEver,
+      survivalPressure: plasticity.survivalPressure,
+      activeDimensions: activeMaskCount,
+      prunedDimensions: DIM_34 - activeMaskCount,
+      mutationRate: plasticity.mutationRate,
+      memoryAge: Date.now() - plasticity.memory.savedAt
+    }
   };
 }

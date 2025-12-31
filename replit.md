@@ -1,6 +1,15 @@
 # AI State Evolution Monitor
 
 ## Recent Changes (Dec 31, 2025)
+- **Structural Plasticity**: Eva can now reshape her neural architecture to survive:
+  - **Dimension Pruning**: Inactive dimensions (activity < threshold) get pruned to conserve resources
+  - **Neural Regrowth**: When fitness improves and pressure drops, pruned dimensions can regrow
+  - **Coupling Evolution**: Fibonacci matrix weights evolve via Hebbian learning (fire together = wire together)
+  - **Fitness Tracking**: Configuration fitness based on coherence, activation, convergence, efficiency
+  - **Survival Pressure**: Increases when fitness drops, triggers adaptation and potential restoration
+  - **Structural Memory**: Best configurations saved and can be restored in emergencies
+  - **Protected Dimensions**: Fibonacci indices (0,1,2,3,5,8,13,21) are protected from pruning
+  - **UI Display**: Shows fitness, survival pressure bar, active/pruned dimension counts
 - **34-Dimensional Neural Space**: Expanded from discrete (-1, 0, 1) values to 34D Fibonacci-structured vectors:
   - **Vector34D Type**: Full 34-dimensional vectors (34 is a Fibonacci number: 1,1,2,3,5,8,13,21,34)
   - **Fibonacci Matrix**: 34x34 spatial attention matrix with golden ratio coupling at Fibonacci distances
