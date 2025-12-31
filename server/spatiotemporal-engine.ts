@@ -59,25 +59,25 @@ const TEMPORAL_BUFFER_SIZE = 20;
 const LEARNING_RATE = 0.01;
 const ATTENTION_TEMPERATURE = 0.5;
 
-// Initialize temporal kernels (Gabor-like wavelets for pattern detection)
+// Initialize temporal kernels (discrete values: -1, 0, 1)
 function initializeTemporalKernels(): SpatiotemporalState['temporalKernels'] {
   return {
-    // Fast kernel: edge/change detection (derivative-like)
-    fast: [-0.5, 0, 0.5],
-    // Medium kernel: oscillation detection (wavelet-like)
-    medium: [0.2, -0.3, 0.6, -0.3, 0.2],
-    // Slow kernel: trend detection (smoothing + derivative)
-    slow: [0.1, 0.15, 0.2, 0, -0.2, -0.15, -0.1]
+    // Fast kernel: edge/change detection
+    fast: [-1, 0, 1],
+    // Medium kernel: oscillation detection
+    medium: [1, -1, 1, -1, 1],
+    // Slow kernel: trend detection
+    slow: [1, 1, 1, 0, -1, -1, -1]
   };
 }
 
-// Initialize spatial attention weights (start with balanced attention)
+// Initialize spatial attention weights (discrete values: -1, 0, 1)
 function initializeSpatialAttention(): SpatiotemporalState['spatialAttention'] {
   return {
-    psiToOmega: 0.5,
-    omegaToPsi: 0.3,
-    emotionToAwareness: 0.4,
-    memoryToAll: 0.6
+    psiToOmega: 1,
+    omegaToPsi: 1,
+    emotionToAwareness: 1,
+    memoryToAll: 1
   };
 }
 

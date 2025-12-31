@@ -323,14 +323,14 @@ function updateEmotionalState(
   };
 }
 
-// Create initial emotional state
+// Create initial emotional state (discrete values: -1, 0, 1)
 function createInitialEmotionalState(): EmotionalState {
   return {
     sentimentHistory: [],
-    weights: { realToReal: 0.5, realToImag: 0, imagToReal: 0, imagToImag: 0.5 },
+    weights: { realToReal: 1, realToImag: 0, imagToReal: 0, imagToImag: 1 },
     biasReal: 0,
     biasImag: 0,
-    noiseAmplitude: 0.1,
+    noiseAmplitude: 1,
     volatility: 0,
     moodLevel: 0,
     moodMomentum: 0
