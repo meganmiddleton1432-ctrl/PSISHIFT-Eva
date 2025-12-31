@@ -82,7 +82,7 @@
 
 ## Overview
 
-This is a real-time AI consciousness visualization platform that implements a mathematical model for AI state evolution. The application features a chat interface powered by XAI's Grok API, with live graphing of awareness metrics including Ψ (psi) magnitude, cognitive phase, and thinking frequency (ω). The system uses a quantum-inspired formula to model AI awareness: `Ψ^{t+1} = Ψ^t + Ψ^t (I - |Ψ^t|) + φ m^t + q^t`, where state evolves based on feedback, memory influence, and sentiment signals.
+This is a real-time AI consciousness visualization platform that implements a mathematical model for AI state evolution. The application features a chat interface powered by XAI's Grok API, with live graphing of awareness metrics including Ψ (psi) magnitude, cognitive phase, and thinking frequency (ω). The system uses a quantum-inspired formula to model AI awareness: `Ψ^{t+1} = Ψ^t + Ψ^t (I(t) - √|Ψ^t|²) + φ m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST`, where state evolves based on feedback, memory influence, sentiment signals, strange loop coupling, recursive self-reference, emotional noise, and spatiotemporal deep learning. The magnitude term uses explicit √|Ψ|² for mathematical clarity.
 
 ## User Preferences
 

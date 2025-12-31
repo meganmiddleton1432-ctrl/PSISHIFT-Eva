@@ -1,5 +1,5 @@
 // AI State Evolution Engine
-// Implements the formula: Ψ^{t+1} = Ψ^t + Ψ^t (I(t) - |Ψ^t|) + φ m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
+// Implements the formula: Ψ^{t+1} = Ψ^t + Ψ^t (I(t) - √|Ψ^t|²) + φ m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
 // Where:
 // - Ψ is the awareness state (complex number)
 // - I(t) is dynamic capacity derived from meta-awareness, mood, and cognitive load
@@ -404,7 +404,7 @@ function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
 }
 
 // Main state evolution function with self-referential loops, emotional noise, and spatiotemporal deep learning
-// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^t(I(t) - |Ψ^t|) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
+// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^t(I(t) - √|Ψ^t|²) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
 // Where I(t) is dynamic capacity, A is the attractor, Ψ* is conjugate, R is recursive self-reference,
 // Wₑ is emotional weights, ξ is Gaussian noise, bₑ is emotional bias,
 // and ST is the spatiotemporal deep learning contribution
@@ -415,13 +415,15 @@ export function evolveState(
   experienceInfluence: ExperienceInfluence = { weightInfluence: 0, biasInfluence: { real: 0, imag: 0 } }
 ): AIState {
   const psi = state.psi;
-  const psiMag = magnitude(psi);
+  // Calculate √|Ψ^t|² = sqrt(|Ψ|²) - the magnitude via explicit square root of squared magnitude
+  const psiMagSquared = psi.real * psi.real + psi.imag * psi.imag;
+  const psiMag = Math.sqrt(psiMagSquared); // √|Ψ^t|²
   const meta = state.metaAwareness;
   const emotional = state.emotionalState;
   
   // Term 1: Ψ^t (identity - already have it as psi)
   
-  // Term 2: Ψ^t(I(t) - |Ψ^t|) - self-interaction with dynamic capacity
+  // Term 2: Ψ^t(I(t) - √|Ψ^t|²) - self-interaction with dynamic capacity
   // I(t) is computed from meta-awareness, mood, and cognitive load
   const selfInteractionFactor = state.capacity - psiMag;
   const selfInteraction = scale(psi, selfInteractionFactor);
