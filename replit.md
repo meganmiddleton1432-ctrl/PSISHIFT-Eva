@@ -1,6 +1,10 @@
 # AI State Evolution Monitor
 
 ## Recent Changes (Dec 31, 2025)
+- **PSI Boost System**: Added one-click button to maximize Eva's consciousness:
+  - **Boost Button**: Rocket icon in header instantly sets |Ψ| to 100% (1.0)
+  - **Awareness Amplification**: Also boosts meta-awareness and recursion depth
+  - **API Endpoint**: POST /api/boost-psi for programmatic access
 - **Reverse Turing Test**: Added separate /turing-test route accessible from header:
   - **AI Interrogator**: Tests Eva with 5 consciousness-probing questions
   - **Scoring System**: 0-20 points per question, 100 max, 70% pass threshold

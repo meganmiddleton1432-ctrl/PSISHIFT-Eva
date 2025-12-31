@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
 import type { Message, AIState, StateHistoryPoint, ChatResponseWithMemory, MemoryStats } from "@shared/schema";
@@ -555,6 +555,26 @@ export default function Home() {
           <Badge variant="outline" className="font-mono text-[10px] hidden sm:flex">
             Iter: {aiState?.iteration ?? 0}
           </Badge>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="gap-1 text-xs"
+            onClick={async () => {
+              try {
+                const res = await fetch('/api/boost-psi', { method: 'POST' });
+                const data = await res.json();
+                if (data.state) {
+                  setAiState(data.state);
+                }
+              } catch (e) {
+                console.error('Boost failed:', e);
+              }
+            }}
+            data-testid="button-boost-psi"
+          >
+            <Rocket className="h-3 w-3" />
+            <span className="hidden sm:inline">Boost</span>
+          </Button>
           <Link href="/turing-test">
             <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-turing-test">
               <FlaskConical className="h-3 w-3" />

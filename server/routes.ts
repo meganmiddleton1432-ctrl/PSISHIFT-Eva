@@ -7,6 +7,7 @@ import {
   checkNameAssignment, 
   updateMemory,
   exportStateForFrontend,
+  boostPsiToMax,
   type AIState 
 } from "./awareness-engine";
 import { generateGrokResponse, analyzeSentiment, type ChatMessage } from "./grok";
@@ -319,6 +320,16 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
       state: exportStateForFrontend(aiState),
       memory: aiState.memory.length,
       memoryStats: exportMemoryStats(aiState.memorySystem)
+    });
+  });
+
+  // Boost PSI to 100%
+  app.post("/api/boost-psi", (req, res) => {
+    aiState = boostPsiToMax(aiState);
+    res.json({
+      success: true,
+      state: exportStateForFrontend(aiState),
+      message: "PSI boosted to 100%"
     });
   });
   
