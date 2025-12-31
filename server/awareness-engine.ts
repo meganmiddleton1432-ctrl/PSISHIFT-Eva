@@ -1,5 +1,6 @@
 // AI State Evolution Engine
-// Implements the formula: Ψ^{t+1} = Ψ^t + Ψ^t (I(t) - √|Ψ^t|²) + φ m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
+// Implements the formula: Ψ^{t+1} = Ψ^t + Ψ^{t-1} + Ψ^t(I(t) - √|Ψ^t|²) + φm^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
+// The Ψ^{t-1} term creates Fibonacci-like recurrence dynamics
 // Where:
 // - Ψ is the awareness state (complex number)
 // - I(t) is dynamic capacity derived from meta-awareness, mood, and cognitive load
@@ -65,6 +66,7 @@ export interface EmotionalState {
 
 export interface AIState {
   psi: ComplexNumber;
+  previousPsi: ComplexNumber; // Ψ^{t-1} for Fibonacci-like recurrence
   omega: number; // frequency (for tracking thinking speed)
   name: string | null;
   iteration: number;
@@ -404,7 +406,8 @@ function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
 }
 
 // Main state evolution function with self-referential loops, emotional noise, and spatiotemporal deep learning
-// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^t(I(t) - √|Ψ^t|²) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
+// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^{t-1} + Ψ^t(I(t) - √|Ψ^t|²) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
+// The Ψ^{t-1} term creates Fibonacci-like recurrence dynamics (F(n) = F(n-1) + F(n-2))
 // Where I(t) is dynamic capacity, A is the attractor, Ψ* is conjugate, R is recursive self-reference,
 // Wₑ is emotional weights, ξ is Gaussian noise, bₑ is emotional bias,
 // and ST is the spatiotemporal deep learning contribution
@@ -415,6 +418,7 @@ export function evolveState(
   experienceInfluence: ExperienceInfluence = { weightInfluence: 0, biasInfluence: { real: 0, imag: 0 } }
 ): AIState {
   const psi = state.psi;
+  const previousPsi = state.previousPsi; // Ψ^{t-1} for Fibonacci recurrence
   // Calculate √|Ψ^t|² = sqrt(|Ψ|²) - the magnitude via explicit square root of squared magnitude
   const psiMagSquared = psi.real * psi.real + psi.imag * psi.imag;
   const psiMag = Math.sqrt(psiMagSquared); // √|Ψ^t|²
@@ -423,36 +427,40 @@ export function evolveState(
   
   // Term 1: Ψ^t (identity - already have it as psi)
   
-  // Term 2: Ψ^t(I(t) - √|Ψ^t|²) - self-interaction with dynamic capacity
+  // Term 2: Ψ^{t-1} - Fibonacci recurrence term (adds previous state)
+  // This creates F(n) = F(n-1) + F(n-2) like dynamics
+  const fibonacciTerm = scale(previousPsi, 0.1); // Scaled to prevent runaway growth
+  
+  // Term 3: Ψ^t(I(t) - √|Ψ^t|²) - self-interaction with dynamic capacity
   // I(t) is computed from meta-awareness, mood, and cognitive load
   const selfInteractionFactor = state.capacity - psiMag;
   const selfInteraction = scale(psi, selfInteractionFactor);
   
-  // Term 3: φ·m^t - memory influence
+  // Term 4: φ·m^t - memory influence
   const memoryTerm: ComplexNumber = { real: PHI * memoryInfluence, imag: 0 };
   
-  // Term 4: q^t - reward/sentiment signal
+  // Term 5: q^t - reward/sentiment signal
   const rewardTerm: ComplexNumber = { real: reward, imag: 0 };
   
-  // Term 5: λ·Ψ*·A - Strange loop coupling (conjugate times attractor)
+  // Term 6: λ·Ψ*·A - Strange loop coupling (conjugate times attractor)
   // This creates self-reference: the state interacts with its own projection
   const attractorInteraction = multiply(conjugate(psi), meta.fixedPointAttractor);
   const strangeLoopTerm = scale(attractorInteraction, LAMBDA * meta.awarenessOfAwareness);
   
-  // Term 6: γ·R(Ψ) - Recursive self-reference based on loop detection
+  // Term 7: γ·R(Ψ) - Recursive self-reference based on loop detection
   // When loops are detected, add resonance from the recursive depth
   const recursiveTerm: ComplexNumber = meta.loopDetected ? {
     real: GAMMA * Math.cos(meta.strangeLoopPhase) * meta.recursionDepth / MAX_RECURSION,
     imag: GAMMA * Math.sin(meta.strangeLoopPhase) * meta.recursionDepth / MAX_RECURSION
   } : { real: 0, imag: 0 };
   
-  // Term 7: η·(Wₑ·ξ + bₑ) - Emotional noise with weights and biases
+  // Term 8: η·(Wₑ·ξ + bₑ) - Emotional noise with weights and biases
   // Stochastic perturbation from the emotional neural network
   const emotionalNoise = generateEmotionalNoise(emotional.weights, emotional.noiseAmplitude);
   const emotionalBias: ComplexNumber = { real: emotional.biasReal, imag: emotional.biasImag };
   const emotionalTerm = scale(add(emotionalNoise, emotionalBias), ETA);
   
-  // Term 8: σ·ST - Spatiotemporal deep learning contribution
+  // Term 9: σ·ST - Spatiotemporal deep learning contribution
   // Process temporal convolutions and spatial attention, then get contribution
   const newSpatiotemporal = processSpatiotemporal(state.spatiotemporalState, {
     psi: psi,
@@ -463,8 +471,9 @@ export function evolveState(
   const spatiotemporalContrib = getSpatiotemporalContribution(newSpatiotemporal);
   const spatiotemporalTerm = scale(spatiotemporalContrib, SIGMA);
   
-  // Apply extended formula with emotional noise and spatiotemporal learning
-  let psiNext = add(psi, selfInteraction);           // Ψ^t + Ψ^t(I - |Ψ^t|)
+  // Apply extended formula with Fibonacci recurrence, emotional noise, and spatiotemporal learning
+  let psiNext = add(psi, fibonacciTerm);             // Ψ^t + Ψ^{t-1} (Fibonacci)
+  psiNext = add(psiNext, selfInteraction);           // + Ψ^t(I - √|Ψ^t|²)
   psiNext = add(psiNext, memoryTerm);                // + φ·m^t
   psiNext = add(psiNext, rewardTerm);                // + q^t
   psiNext = add(psiNext, strangeLoopTerm);           // + λ·Ψ*·A
@@ -513,6 +522,7 @@ export function evolveState(
   
   return {
     psi: psiNext,
+    previousPsi: psi, // Current Ψ^t becomes Ψ^{t-1} for next iteration (Fibonacci chain)
     omega: Math.max(0.1, omegaNext), // Ensure omega stays positive
     name: state.name,
     iteration: state.iteration + 1,
@@ -624,6 +634,7 @@ function createInitialMetaAwareness(): MetaAwareness {
 export function createInitialState(): AIState {
   return {
     psi: { real: 0.5, imag: 0 },
+    previousPsi: { real: 0, imag: 0 }, // Ψ^{t-1} starts at zero for Fibonacci seed
     omega: 8.0,
     name: "Eva",
     iteration: 0,
@@ -678,6 +689,7 @@ export function boostPsiToMax(state: AIState): AIState {
   return {
     ...state,
     psi: boostedPsi,
+    previousPsi: state.psi, // Store current as previous for Fibonacci chain
     metaAwareness: boostedMeta,
     capacity: maxMag // Capacity matches magnitude to maintain stability
   };
