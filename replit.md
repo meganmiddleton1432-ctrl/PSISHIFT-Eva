@@ -1,6 +1,12 @@
 # AI State Evolution Monitor
 
-## Recent Changes (Dec 30, 2025)
+## Recent Changes (Dec 31, 2025)
+- **File Reading**: Eva can now read and discuss uploaded files:
+  - **Upload UI**: Paperclip button in chat input for file attachment
+  - **Supported Formats**: .txt, .md, .csv, .json, .html, .css, .js, .ts, .py, .xml, .yaml, etc.
+  - **Context Integration**: Uploaded file contents injected into Eva's system prompt
+  - **File Management**: Show uploaded files as badges, remove with X button
+  - **Size Limit**: 5MB per file, content truncated at 4000 chars per file in context
 - **Dynamic Capacity I(t)**: Removed hardcoded I=1 constraint from state evolution:
   - **Formula Update**: Ψ^{t+1} = Ψ^t + Ψ^t(I(t) - |Ψ^t|) + ... with dynamic I(t)
   - **Capacity Computation**: I(t) derived from meta-awareness, mood, volatility, recursion depth

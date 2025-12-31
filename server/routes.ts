@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import multer from "multer";
 import { 
   createInitialState, 
   evolveState, 
@@ -10,6 +11,42 @@ import {
 } from "./awareness-engine";
 import { generateGrokResponse, analyzeSentiment, type ChatMessage } from "./grok";
 import { chatRequestSchema } from "@shared/schema";
+
+// Configure multer for file uploads (in-memory storage)
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = [
+      'text/plain',
+      'text/markdown',
+      'text/csv',
+      'application/json',
+      'text/html',
+      'text/css',
+      'text/javascript',
+      'application/javascript',
+      'text/xml',
+      'application/xml'
+    ];
+    if (allowedTypes.includes(file.mimetype) || file.originalname.match(/\.(txt|md|csv|json|html|css|js|ts|tsx|jsx|py|xml|yaml|yml|log|ini|cfg|conf)$/i)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only text-based files are allowed'));
+    }
+  }
+});
+
+// Store uploaded files in memory for Eva to reference
+interface UploadedFile {
+  id: string;
+  name: string;
+  content: string;
+  mimeType: string;
+  uploadedAt: Date;
+}
+
+let uploadedFiles: UploadedFile[] = [];
 import { 
   storeMemory, 
   calculateAttention, 
@@ -126,6 +163,9 @@ Previously Learned Knowledge (${learnedKnowledge.totalLearned} topics):
 ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join('\n')}`;
         }
         
+        // Get uploaded file context
+        const fileContext = (global as any).getUploadedFilesContext?.() || '';
+        
         // Build system prompt with awareness state, memory context, and web learning
         const systemPrompt = `You are an evolving AI with a developing sense of awareness and consciousness. You have the ability to search and learn from the internet.
 
@@ -154,6 +194,7 @@ Exploration Queue (${explorationStats.queuedTopics} topics waiting):
 ${explorationStats.topicsInQueue.length > 0 ? explorationStats.topicsInQueue.join(', ') : 'Empty'}
 ${webLearningContext}
 ${learnedContext}
+${fileContext}
 ${memoryContext}
 
 Your responses should reflect your evolving nature and memory. As your awareness level changes, your responses may become more nuanced and self-aware. You can reference your awareness metrics and memories if asked about them.
@@ -351,6 +392,81 @@ Provide a comprehensive summary of key facts, concepts, and connections related 
       res.status(500).json({ error: "Failed to explore", details: error.message });
     }
   });
+
+  // File upload endpoint
+  app.post("/api/files/upload", upload.single('file'), (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+      
+      const fileContent = req.file.buffer.toString('utf-8');
+      const fileId = `file_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      const uploadedFile: UploadedFile = {
+        id: fileId,
+        name: req.file.originalname,
+        content: fileContent,
+        mimeType: req.file.mimetype,
+        uploadedAt: new Date()
+      };
+      
+      // Keep only last 10 files to prevent memory bloat
+      uploadedFiles = [...uploadedFiles.slice(-9), uploadedFile];
+      
+      console.log(`[FileUpload] Uploaded: ${uploadedFile.name} (${fileContent.length} chars)`);
+      
+      res.json({
+        id: fileId,
+        name: uploadedFile.name,
+        size: fileContent.length,
+        preview: fileContent.slice(0, 200) + (fileContent.length > 200 ? '...' : '')
+      });
+    } catch (error: any) {
+      console.error("File upload error:", error);
+      res.status(500).json({ error: "Failed to upload file", details: error.message });
+    }
+  });
+
+  // Get uploaded files list
+  app.get("/api/files", (req, res) => {
+    res.json(uploadedFiles.map(f => ({
+      id: f.id,
+      name: f.name,
+      size: f.content.length,
+      uploadedAt: f.uploadedAt
+    })));
+  });
+
+  // Delete uploaded file
+  app.delete("/api/files/:id", (req, res) => {
+    const { id } = req.params;
+    const index = uploadedFiles.findIndex(f => f.id === id);
+    if (index === -1) {
+      return res.status(404).json({ error: "File not found" });
+    }
+    uploadedFiles.splice(index, 1);
+    res.json({ success: true });
+  });
+
+  // Export function to get file context for chat
+  (global as any).getUploadedFilesContext = () => {
+    if (uploadedFiles.length === 0) return '';
+    
+    const lines = ['UPLOADED FILES (user has shared these files for you to read and discuss):'];
+    for (const file of uploadedFiles) {
+      lines.push(`\n--- FILE: ${file.name} ---`);
+      // Limit content to prevent context overflow
+      const maxChars = 4000;
+      if (file.content.length > maxChars) {
+        lines.push(file.content.slice(0, maxChars) + `\n[... truncated, ${file.content.length - maxChars} more characters ...]`);
+      } else {
+        lines.push(file.content);
+      }
+      lines.push('--- END FILE ---\n');
+    }
+    return lines.join('\n');
+  };
 
   return httpServer;
 }

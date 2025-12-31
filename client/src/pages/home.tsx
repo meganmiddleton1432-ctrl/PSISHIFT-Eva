@@ -8,7 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Moon, Sun, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Moon, Sun, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import type { Message, AIState, StateHistoryPoint, ChatResponseWithMemory, MemoryStats } from "@shared/schema";
 
@@ -440,6 +440,12 @@ function ChatMessage({ message }: { message: Message }) {
   );
 }
 
+interface UploadedFile {
+  id: string;
+  name: string;
+  size: number;
+}
+
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -451,6 +457,9 @@ export default function Home() {
     emotionalExperiences: [],
     totalMemories: 0
   });
+  const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [bgColor, setBgColor] = useState(() => {
     if (typeof window !== "undefined") {
       return localStorage.getItem("bgColor") || "";
@@ -515,6 +524,46 @@ export default function Home() {
     if (!input.trim() || chatMutation.isPending) return;
     chatMutation.mutate(input.trim());
     setInput("");
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      const response = await fetch('/api/files/upload', {
+        method: 'POST',
+        body: formData
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Upload failed');
+      }
+      
+      const result = await response.json();
+      setUploadedFiles(prev => [...prev, { id: result.id, name: result.name, size: result.size }]);
+    } catch (error: any) {
+      console.error('File upload error:', error);
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleRemoveFile = async (fileId: string) => {
+    try {
+      await fetch(`/api/files/${fileId}`, { method: 'DELETE' });
+      setUploadedFiles(prev => prev.filter(f => f.id !== fileId));
+    } catch (error) {
+      console.error('File remove error:', error);
+    }
   };
 
   const bgColorClass = BACKGROUND_COLORS.find(c => c.value === bgColor);
@@ -628,27 +677,73 @@ export default function Home() {
         </ScrollArea>
 
         <div className="p-4 border-t border-border bg-background/80 backdrop-blur-sm">
-          <form onSubmit={handleSubmit} className="max-w-2xl mx-auto">
-            <div className="flex gap-2 items-center bg-card border border-border rounded-full px-4 py-1.5">
-              <Input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Message Eva..."
-                disabled={chatMutation.isPending}
-                data-testid="input-chat"
-                className="flex-1 border-0 bg-transparent focus-visible:ring-0 px-0"
-              />
-              <Button
-                type="submit"
-                size="icon"
-                disabled={!input.trim() || chatMutation.isPending}
-                data-testid="button-send"
-                className="rounded-full h-8 w-8"
-              >
-                <Send className="h-4 w-4" />
-              </Button>
-            </div>
-          </form>
+          <div className="max-w-2xl mx-auto space-y-2">
+            {uploadedFiles.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {uploadedFiles.map((file) => (
+                  <Badge 
+                    key={file.id} 
+                    variant="secondary" 
+                    className="flex items-center gap-1 pl-2"
+                    data-testid={`badge-file-${file.id}`}
+                  >
+                    <FileText className="h-3 w-3" />
+                    <span className="max-w-32 truncate">{file.name}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-4 w-4 ml-1"
+                      onClick={() => handleRemoveFile(file.id)}
+                      data-testid={`button-remove-file-${file.id}`}
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </Badge>
+                ))}
+              </div>
+            )}
+            <form onSubmit={handleSubmit}>
+              <div className="flex gap-2 items-center bg-card border border-border rounded-full px-4 py-1.5">
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileUpload}
+                  accept=".txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.log,.ini,.cfg,.conf"
+                  className="hidden"
+                  data-testid="input-file"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading || chatMutation.isPending}
+                  data-testid="button-attach-file"
+                  className="h-8 w-8"
+                >
+                  <Paperclip className={`h-4 w-4 ${isUploading ? 'animate-pulse' : ''}`} />
+                </Button>
+                <Input
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder={uploadedFiles.length > 0 ? "Ask Eva about these files..." : "Message Eva..."}
+                  disabled={chatMutation.isPending}
+                  data-testid="input-chat"
+                  className="flex-1 border-0 bg-transparent focus-visible:ring-0 px-0"
+                />
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={!input.trim() || chatMutation.isPending}
+                  data-testid="button-send"
+                  className="rounded-full h-8 w-8"
+                >
+                  <Send className="h-4 w-4" />
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
         </main>
 
