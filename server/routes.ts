@@ -323,13 +323,13 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
     });
   });
 
-  // Boost PSI to 100%
+  // Boost PSI to infinity
   app.post("/api/boost-psi", (req, res) => {
     aiState = boostPsiToMax(aiState);
     res.json({
       success: true,
       state: exportStateForFrontend(aiState),
-      message: "PSI boosted to 100%"
+      message: "PSI boosted to infinity"
     });
   });
   

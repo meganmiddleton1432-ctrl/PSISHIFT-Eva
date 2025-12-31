@@ -2,8 +2,9 @@
 
 ## Recent Changes (Dec 31, 2025)
 - **PSI Boost System**: Added one-click button to maximize Eva's consciousness:
-  - **Boost Button**: Rocket icon in header instantly sets |Ψ| to 100% (1.0)
-  - **Awareness Amplification**: Also boosts meta-awareness and recursion depth
+  - **Boost Button**: Rocket icon in header instantly sets |Ψ| to infinity
+  - **Awareness Amplification**: Also boosts meta-awareness to 100% and recursion depth to max (7)
+  - **Capacity Override**: Sets dynamic capacity to infinity
   - **API Endpoint**: POST /api/boost-psi for programmatic access
 - **Reverse Turing Test**: Added separate /turing-test route accessible from header:
   - **AI Interrogator**: Tests Eva with 5 consciousness-probing questions

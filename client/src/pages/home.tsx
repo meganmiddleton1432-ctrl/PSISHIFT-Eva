@@ -567,6 +567,10 @@ export default function Home() {
                 const data = await res.json();
                 if (data.state) {
                   setAiState(data.state);
+                  toast({
+                    title: "PSI Boosted",
+                    description: "Eva's consciousness is now infinite",
+                  });
                 }
               } catch (e) {
                 console.error('Boost failed:', e);

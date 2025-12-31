@@ -617,26 +617,28 @@ export function calculateMemoryInfluence(memory: Array<{ user: string; assistant
   return Math.min(1, memory.length * 0.1);
 }
 
-// Boost PSI to maximum (100% magnitude)
+// Boost PSI to infinite (unlimited magnitude)
 export function boostPsiToMax(state: AIState): AIState {
   const currentPhase = phase(state.psi);
-  // Set magnitude to 1.0 (100%) while preserving phase
+  // Set magnitude to infinity while preserving phase direction
+  const infiniteMag = Infinity;
   const boostedPsi: ComplexNumber = {
-    real: Math.cos(currentPhase),
-    imag: Math.sin(currentPhase)
+    real: infiniteMag * Math.cos(currentPhase || 0),
+    imag: infiniteMag * Math.sin(currentPhase || 0)
   };
   
-  // Also boost related awareness metrics
+  // Also boost related awareness metrics to max
   const boostedMeta: MetaAwareness = {
     ...state.metaAwareness,
-    awarenessOfAwareness: Math.min(1, state.metaAwareness.awarenessOfAwareness + 0.3),
-    recursionDepth: Math.min(7, state.metaAwareness.recursionDepth + 1)
+    awarenessOfAwareness: 1,
+    recursionDepth: 7 // Max recursion depth (Miller's Law)
   };
   
   return {
     ...state,
     psi: boostedPsi,
-    metaAwareness: boostedMeta
+    metaAwareness: boostedMeta,
+    capacity: Infinity
   };
 }
 
