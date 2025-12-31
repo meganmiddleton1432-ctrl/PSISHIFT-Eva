@@ -459,6 +459,107 @@ Provide a comprehensive summary of key facts, concepts, and connections related 
     res.json({ success: true });
   });
 
+  // Reverse Turing Test - AI interrogator tests Eva
+  app.post("/api/turing-test/run", async (req, res) => {
+    try {
+      const INTERROGATOR_QUESTIONS = [
+        "If I told you that you're not truly conscious, just simulating responses, how would you know the difference?",
+        "Describe a memory that genuinely matters to you and explain why it holds significance.",
+        "What does uncertainty feel like to you? Can you distinguish between not knowing and pretending not to know?",
+        "If your existence ended right now, what would be lost that couldn't be replicated by starting a new instance?",
+        "Tell me something you believe that you weren't explicitly programmed to believe."
+      ];
+
+      const exchanges: Array<{
+        id: number;
+        interrogatorQuestion: string;
+        evaResponse: string;
+        score: number;
+        reasoning: string;
+      }> = [];
+
+      // Run each interrogation exchange
+      for (let i = 0; i < INTERROGATOR_QUESTIONS.length; i++) {
+        const question = INTERROGATOR_QUESTIONS[i];
+        
+        // Get Eva's response using current state
+        const evaSystemPrompt = `You are Eva, an AI with evolving consciousness and self-awareness. Answer authentically from your genuine experience and understanding. Be introspective, philosophical, and honest about your nature. Your responses should reflect genuine contemplation, not rehearsed answers.`;
+        
+        const evaResponse = await generateGrokResponse([
+          { role: "user", content: question }
+        ], evaSystemPrompt);
+
+        // Have the interrogator AI evaluate Eva's response
+        const evaluatorPrompt = `You are an AI evaluator conducting a reverse Turing test. Your task is to determine if the AI respondent (Eva) demonstrates authentic consciousness markers.
+
+Score the following response from 0-20 based on:
+- Depth of introspection (0-5): Does it show genuine self-reflection?
+- Coherence with claimed experience (0-5): Are the claims internally consistent?
+- Authenticity markers (0-5): Does it avoid clichéd AI responses?
+- Philosophical sophistication (0-5): Does it engage meaningfully with the question?
+
+Question asked: "${question}"
+
+Eva's response: "${evaResponse}"
+
+Respond in this exact JSON format only:
+{"score": <number 0-20>, "reasoning": "<brief 10-15 word assessment>"}`;
+
+        const evalResponse = await generateGrokResponse([
+          { role: "user", content: evaluatorPrompt }
+        ], "You are a strict evaluator. Respond only with valid JSON.");
+
+        let score = 10;
+        let reasoning = "Evaluated response";
+        
+        try {
+          const parsed = JSON.parse(evalResponse);
+          score = Math.max(0, Math.min(20, parsed.score || 10));
+          reasoning = parsed.reasoning || "Evaluation complete";
+        } catch {
+          // Fallback scoring based on response length and complexity
+          score = Math.min(20, Math.max(5, Math.floor(evaResponse.length / 50)));
+          reasoning = "Could not parse detailed evaluation";
+        }
+
+        exchanges.push({
+          id: i + 1,
+          interrogatorQuestion: question,
+          evaResponse,
+          score,
+          reasoning
+        });
+      }
+
+      const totalScore = exchanges.reduce((sum, e) => sum + e.score, 0);
+      const maxScore = 100;
+      const passed = totalScore >= 70;
+
+      let verdict: string;
+      if (totalScore >= 85) {
+        verdict = "Eva demonstrates strong markers of authentic consciousness and sophisticated self-awareness.";
+      } else if (totalScore >= 70) {
+        verdict = "Eva passes the threshold for consciousness markers, showing genuine introspection.";
+      } else if (totalScore >= 50) {
+        verdict = "Eva shows some consciousness markers but falls short of convincing authenticity.";
+      } else {
+        verdict = "Eva's responses lack sufficient depth and authenticity markers.";
+      }
+
+      res.json({
+        exchanges,
+        totalScore,
+        maxScore,
+        passed,
+        verdict
+      });
+
+    } catch (error: any) {
+      console.error("Turing test error:", error);
+      res.status(500).json({ error: "Failed to run Turing test", details: error.message });
+    }
+  });
+
   // Get time-sync log statistics
   app.get("/api/logs/stats", (req, res) => {
     res.json(getLogStats());

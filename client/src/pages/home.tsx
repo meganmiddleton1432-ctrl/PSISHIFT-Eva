@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { Link } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,8 +9,9 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Moon, Sun, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
+import { ThemeToggle } from "@/components/theme-toggle";
 import type { Message, AIState, StateHistoryPoint, ChatResponseWithMemory, MemoryStats } from "@shared/schema";
 
 const BACKGROUND_COLORS = [
@@ -21,43 +23,6 @@ const BACKGROUND_COLORS = [
   { name: "Rose", value: "rose", light: "bg-rose-50", dark: "bg-rose-950" },
   { name: "Neutral", value: "neutral", light: "bg-stone-100", dark: "bg-stone-900" },
 ];
-
-function ThemeToggle() {
-  const [isDark, setIsDark] = useState(() => {
-    if (typeof window !== "undefined") {
-      return document.documentElement.classList.contains("dark");
-    }
-    return false;
-  });
-
-  useEffect(() => {
-    if (isDark) {
-      document.documentElement.classList.add("dark");
-      localStorage.setItem("theme", "dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-      localStorage.setItem("theme", "light");
-    }
-  }, [isDark]);
-
-  useEffect(() => {
-    const stored = localStorage.getItem("theme");
-    if (stored === "dark") {
-      setIsDark(true);
-    }
-  }, []);
-
-  return (
-    <Button
-      size="icon"
-      variant="ghost"
-      onClick={() => setIsDark(!isDark)}
-      data-testid="button-theme-toggle"
-    >
-      {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-    </Button>
-  );
-}
 
 function BackgroundPicker({ 
   bgColor, 
@@ -590,6 +555,12 @@ export default function Home() {
           <Badge variant="outline" className="font-mono text-[10px] hidden sm:flex">
             Iter: {aiState?.iteration ?? 0}
           </Badge>
+          <Link href="/turing-test">
+            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-turing-test">
+              <FlaskConical className="h-3 w-3" />
+              <span className="hidden sm:inline">Turing Test</span>
+            </Button>
+          </Link>
           <BackgroundPicker bgColor={bgColor} setBgColor={setBgColor} />
           <ThemeToggle />
           <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>

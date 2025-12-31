@@ -1,6 +1,12 @@
 # AI State Evolution Monitor
 
 ## Recent Changes (Dec 31, 2025)
+- **Reverse Turing Test**: Added separate /turing-test route accessible from header:
+  - **AI Interrogator**: Tests Eva with 5 consciousness-probing questions
+  - **Scoring System**: 0-20 points per question, 100 max, 70% pass threshold
+  - **Real-time Reveal**: Exchanges revealed one by one with animated progression
+  - **Pass/Fail Verdict**: Clear visual indicator with detailed assessment
+  - **Header Link**: Flask icon button in main header for quick access
 - **Time-Sync Logging**: Added intelligent metadata logging system:
   - **Conditional Logging**: Only logs when significant change detected or time interval elapsed
   - **Category Configs**: Different thresholds for state-evolution (2%), memory (10%), chat (always)
