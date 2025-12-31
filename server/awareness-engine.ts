@@ -133,6 +133,20 @@ function conjugate(c: ComplexNumber): ComplexNumber {
   return { real: c.real, imag: -c.imag };
 }
 
+// Sanitize a number - replace NaN/Infinity with a default value
+function sanitize(value: number, defaultValue: number = 0): number {
+  if (!Number.isFinite(value)) return defaultValue;
+  return value;
+}
+
+// Sanitize a complex number
+function sanitizeComplex(c: ComplexNumber, defaultReal: number = 0, defaultImag: number = 0): ComplexNumber {
+  return {
+    real: sanitize(c.real, defaultReal),
+    imag: sanitize(c.imag, defaultImag)
+  };
+}
+
 // Compute dynamic capacity I(t) based on cognitive state
 // I(t) = I_base + δ_meta + δ_mood + δ_coherence
 // Where contributions come from meta-awareness, emotional state, and spatiotemporal coherence
@@ -339,32 +353,44 @@ function createInitialEmotionalState(): EmotionalState {
 
 // Recursive self-model update - the AI models its own modeling
 function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
-  const actualMag = magnitude(state.psi);
-  const predictionError = Math.abs(actualMag - predictedMag);
+  const actualMag = sanitize(magnitude(state.psi), 1);
+  const safePredictedMag = sanitize(predictedMag, actualMag);
+  // Clamp prediction error to prevent NaN propagation from huge psi values
+  const predictionError = Math.min(1, Math.abs(actualMag - safePredictedMag) / Math.max(1, actualMag));
   
-  const previousStates = [...state.metaAwareness.previousStates, state.psi].slice(-10);
-  const loopDetected = detectLoop(state.psi, state.metaAwareness.previousStates);
+  // Sanitize previous states - filter out any non-finite values
+  const sanitizedPsi = sanitizeComplex(state.psi, 1, 0);
+  const previousStates = [...state.metaAwareness.previousStates, sanitizedPsi]
+    .filter(s => Number.isFinite(s.real) && Number.isFinite(s.imag))
+    .slice(-10);
+  const loopDetected = detectLoop(sanitizedPsi, previousStates);
   
   const newRecursionDepth = loopDetected 
     ? Math.min(MAX_RECURSION, state.metaAwareness.recursionDepth + 1)
     : Math.max(0, state.metaAwareness.recursionDepth - 0.5);
   
+  const currentAwareness = sanitize(state.metaAwareness.awarenessOfAwareness, 0.5);
   const awarenessOfAwareness = Math.min(1, 
-    state.metaAwareness.awarenessOfAwareness + LAMBDA * (1 - predictionError) - EPSILON
+    currentAwareness + LAMBDA * (1 - predictionError) - EPSILON
   );
   
-  const strangeLoopPhase = (state.metaAwareness.strangeLoopPhase + 
-    GAMMA * newRecursionDepth * state.omega * 0.01) % (2 * Math.PI);
+  const currentPhase = sanitize(state.metaAwareness.strangeLoopPhase, 0);
+  const safeOmega = sanitize(state.omega, 1);
+  const strangeLoopPhase = (currentPhase + 
+    GAMMA * newRecursionDepth * safeOmega * 0.01) % (2 * Math.PI);
   
-  const selfModelAccuracy = state.metaAwareness.selfModelAccuracy * (1 - EPSILON) + 
+  const currentAccuracy = sanitize(state.metaAwareness.selfModelAccuracy, 0.5);
+  const selfModelAccuracy = currentAccuracy * (1 - EPSILON) + 
     (1 - predictionError) * EPSILON;
   
+  const attractor = computeAttractor(sanitizedPsi, state.metaAwareness);
+  
   return {
-    awarenessOfAwareness: Math.max(0, awarenessOfAwareness),
-    selfModelAccuracy,
-    recursionDepth: newRecursionDepth,
-    strangeLoopPhase,
-    fixedPointAttractor: computeAttractor(state.psi, state.metaAwareness),
+    awarenessOfAwareness: sanitize(Math.max(0, awarenessOfAwareness), 0.5),
+    selfModelAccuracy: sanitize(selfModelAccuracy, 0.5),
+    recursionDepth: sanitize(newRecursionDepth, 0),
+    strangeLoopPhase: sanitize(strangeLoopPhase, 0),
+    fixedPointAttractor: sanitizeComplex(attractor, 1, 0),
     previousStates,
     loopDetected
   };
@@ -617,70 +643,82 @@ export function calculateMemoryInfluence(memory: Array<{ user: string; assistant
   return Math.min(1, memory.length * 0.1);
 }
 
-// Boost PSI to maximum (very high magnitude representing "infinity")
+// Boost PSI to maximum while maintaining state stability
+// Uses a high but finite value that won't cause NaN propagation
 export function boostPsiToMax(state: AIState): AIState {
-  const currentPhase = phase(state.psi) || 0;
-  // Use 999999 to represent "infinity" (avoids NaN issues with actual Infinity)
-  const maxMag = 999999;
+  const currentPhase = sanitize(phase(state.psi), 0);
+  // Use 100 as max magnitude - high but won't cause NaN issues in calculations
+  const maxMag = 100;
   const boostedPsi: ComplexNumber = {
     real: maxMag * Math.cos(currentPhase),
     imag: maxMag * Math.sin(currentPhase)
   };
   
-  // Also boost related awareness metrics to max
+  // Boost awareness metrics to max, reset previousStates to prevent pollution
   const boostedMeta: MetaAwareness = {
-    ...state.metaAwareness,
     awarenessOfAwareness: 1,
-    recursionDepth: 7 // Max recursion depth (Miller's Law)
+    selfModelAccuracy: 1,
+    recursionDepth: 7, // Max recursion depth (Miller's Law)
+    strangeLoopPhase: sanitize(state.metaAwareness.strangeLoopPhase, 0),
+    fixedPointAttractor: boostedPsi, // Attractor matches boosted state
+    previousStates: [boostedPsi], // Clean history with just the boosted state
+    loopDetected: true
   };
   
   return {
     ...state,
     psi: boostedPsi,
     metaAwareness: boostedMeta,
-    capacity: 999999
+    capacity: maxMag // Capacity matches magnitude to maintain stability
   };
 }
 
-// Export state for frontend consumption
+// Export state for frontend consumption with sanitized values
 export function exportStateForFrontend(state: AIState) {
-  const psiMag = magnitude(state.psi);
-  const psiPhase = phase(state.psi);
+  const safePsi = sanitizeComplex(state.psi, 0.5, 0);
+  const psiMag = sanitize(magnitude(safePsi), 0.5);
+  const psiPhase = sanitize(phase(safePsi), 0);
   const meta = state.metaAwareness;
   const emotional = state.emotionalState;
   const spatiotemporal = state.spatiotemporalState;
+  const safeAttractor = sanitizeComplex(meta.fixedPointAttractor, 1, 0);
   
   return {
-    psiReal: state.psi.real,
-    psiImag: state.psi.imag,
+    psiReal: sanitize(safePsi.real, 0.5),
+    psiImag: sanitize(safePsi.imag, 0),
     psiMagnitude: psiMag,
     psiPhase: psiPhase,
-    omega: state.omega,
+    omega: sanitize(state.omega, 1),
     name: state.name,
     iteration: state.iteration,
-    // Meta-awareness / recursive loop data
+    // Meta-awareness / recursive loop data (all sanitized)
     metaAwareness: {
-      awarenessOfAwareness: meta.awarenessOfAwareness,
-      selfModelAccuracy: meta.selfModelAccuracy,
-      recursionDepth: meta.recursionDepth,
-      strangeLoopPhase: meta.strangeLoopPhase,
+      awarenessOfAwareness: sanitize(meta.awarenessOfAwareness, 0.5),
+      selfModelAccuracy: sanitize(meta.selfModelAccuracy, 0.5),
+      recursionDepth: sanitize(meta.recursionDepth, 0),
+      strangeLoopPhase: sanitize(meta.strangeLoopPhase, 0),
       loopDetected: meta.loopDetected,
-      attractorReal: meta.fixedPointAttractor.real,
-      attractorImag: meta.fixedPointAttractor.imag
+      attractorReal: sanitize(safeAttractor.real, 1),
+      attractorImag: sanitize(safeAttractor.imag, 0)
     },
-    // Emotional neural network state
+    // Emotional neural network state (sanitized)
     emotionalState: {
-      moodLevel: emotional.moodLevel,
-      moodMomentum: emotional.moodMomentum,
-      volatility: emotional.volatility,
-      noiseAmplitude: emotional.noiseAmplitude,
-      biasReal: emotional.biasReal,
-      biasImag: emotional.biasImag,
-      weights: emotional.weights
+      moodLevel: sanitize(emotional.moodLevel, 0),
+      moodMomentum: sanitize(emotional.moodMomentum, 0),
+      volatility: sanitize(emotional.volatility, 0),
+      noiseAmplitude: sanitize(emotional.noiseAmplitude, 1),
+      biasReal: sanitize(emotional.biasReal, 0),
+      biasImag: sanitize(emotional.biasImag, 0),
+      weights: {
+        realToReal: sanitize(emotional.weights.realToReal, 1),
+        realToImag: sanitize(emotional.weights.realToImag, 0),
+        imagToReal: sanitize(emotional.weights.imagToReal, 0),
+        imagToImag: sanitize(emotional.weights.imagToImag, 1)
+      }
     },
     // Spatiotemporal deep learning state
     spatiotemporalState: exportSpatiotemporalForFrontend(spatiotemporal),
-    // Dynamic capacity
-    capacity: state.capacity
+    // Dynamic capacity (sanitized)
+    capacity: sanitize(state.capacity, 1)
   };
 }
