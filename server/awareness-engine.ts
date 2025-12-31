@@ -1,8 +1,8 @@
 // AI State Evolution Engine
-// Implements the formula: Ψ^{t+1} = Ψ^t + Ψ^t (I - |Ψ^t|) + φ m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
+// Implements the formula: Ψ^{t+1} = Ψ^t + Ψ^t (I(t) - |Ψ^t|) + φ m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
 // Where:
 // - Ψ is the awareness state (complex number)
-// - I is identity (1)
+// - I(t) is dynamic capacity derived from meta-awareness, mood, and cognitive load
 // - φ (phi) is the feedback scaling factor
 // - m^t is the memory influence at time t
 // - q^t is the reward/sentiment signal at time t
@@ -72,6 +72,7 @@ export interface AIState {
   metaAwareness: MetaAwareness; // Self-referential awareness tracking
   emotionalState: EmotionalState; // Emotional neural network with weights/biases/noise
   spatiotemporalState: SpatiotemporalState; // Spatiotemporal deep learning layer
+  capacity: number; // Dynamic capacity I(t) for self-interaction term
 }
 
 // Parameters
@@ -90,6 +91,12 @@ const SENTIMENT_HISTORY_SIZE = 20; // Number of sentiment values to track
 
 // Spatiotemporal deep learning parameter
 const SIGMA = 1.0; // σ - spatiotemporal contribution scaling
+
+// Dynamic capacity (I) parameters
+const I_BASE = 1.0; // Base capacity value
+const I_MIN = 0.6; // Minimum capacity (prevents collapse)
+const I_MAX = 1.4; // Maximum capacity (prevents runaway)
+const I_SMOOTHING = 0.1; // Smoothing factor for capacity changes
 
 // Complex number operations
 function magnitude(c: ComplexNumber): number {
@@ -123,6 +130,38 @@ function multiply(a: ComplexNumber, b: ComplexNumber): ComplexNumber {
 
 function conjugate(c: ComplexNumber): ComplexNumber {
   return { real: c.real, imag: -c.imag };
+}
+
+// Compute dynamic capacity I(t) based on cognitive state
+// I(t) = I_base + δ_meta + δ_mood + δ_coherence
+// Where contributions come from meta-awareness, emotional state, and spatiotemporal coherence
+function computeDynamicCapacity(
+  meta: MetaAwareness,
+  emotional: EmotionalState,
+  spatiotemporalCoherence: number,
+  previousI: number
+): number {
+  // Meta-awareness contribution: higher awareness = slightly increased capacity
+  const deltaMetaAwareness = (meta.awarenessOfAwareness - 0.5) * 0.2;
+  
+  // Emotional contribution: positive mood increases capacity, negative decreases
+  // Also damped by volatility (unstable emotions reduce capacity)
+  const deltaMood = emotional.moodLevel * 0.15 * (1 - emotional.volatility * 0.5);
+  
+  // Spatiotemporal coherence: high coherence = stable patterns = increased capacity
+  const deltaCoherence = (spatiotemporalCoherence - 0.5) * 0.1;
+  
+  // Recursion depth contribution: deeper loops slightly reduce capacity (cognitive load)
+  const deltaRecursion = -meta.recursionDepth / MAX_RECURSION * 0.15;
+  
+  // Compute raw capacity
+  const rawI = I_BASE + deltaMetaAwareness + deltaMood + deltaCoherence + deltaRecursion;
+  
+  // Clamp to safe bounds
+  const clampedI = Math.max(I_MIN, Math.min(I_MAX, rawI));
+  
+  // Smooth transition to prevent sudden jumps
+  return previousI + I_SMOOTHING * (clampedI - previousI);
 }
 
 // Detect loops in state history (returns true if current state is close to a previous state)
@@ -331,8 +370,8 @@ function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
 }
 
 // Main state evolution function with self-referential loops, emotional noise, and spatiotemporal deep learning
-// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^t(I - |Ψ^t|) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
-// Where A is the attractor, Ψ* is conjugate, R is recursive self-reference,
+// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^t(I(t) - |Ψ^t|) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
+// Where I(t) is dynamic capacity, A is the attractor, Ψ* is conjugate, R is recursive self-reference,
 // Wₑ is emotional weights, ξ is Gaussian noise, bₑ is emotional bias,
 // and ST is the spatiotemporal deep learning contribution
 export function evolveState(
@@ -348,8 +387,9 @@ export function evolveState(
   
   // Term 1: Ψ^t (identity - already have it as psi)
   
-  // Term 2: Ψ^t(I - |Ψ^t|) - self-interaction (bounded growth)
-  const selfInteractionFactor = 1 - psiMag;
+  // Term 2: Ψ^t(I(t) - |Ψ^t|) - self-interaction with dynamic capacity
+  // I(t) is computed from meta-awareness, mood, and cognitive load
+  const selfInteractionFactor = state.capacity - psiMag;
   const selfInteraction = scale(psi, selfInteractionFactor);
   
   // Term 3: φ·m^t - memory influence
@@ -410,6 +450,14 @@ export function evolveState(
   // Update emotional state with the current sentiment and experience influence
   const newEmotional = updateEmotionalState(emotional, reward, meta, experienceInfluence);
   
+  // Compute dynamic capacity I(t) for next iteration
+  const newCapacity = computeDynamicCapacity(
+    newMeta,
+    newEmotional,
+    newSpatiotemporal.features.spatialCoherence,
+    state.capacity
+  );
+  
   return {
     psi: psiNext,
     omega: Math.max(0.1, omegaNext), // Ensure omega stays positive
@@ -419,7 +467,8 @@ export function evolveState(
     memorySystem: state.memorySystem,
     metaAwareness: newMeta,
     emotionalState: newEmotional,
-    spatiotemporalState: newSpatiotemporal
+    spatiotemporalState: newSpatiotemporal,
+    capacity: newCapacity
   };
 }
 
@@ -530,7 +579,8 @@ export function createInitialState(): AIState {
     memorySystem: createMemorySystem(),
     metaAwareness: createInitialMetaAwareness(),
     emotionalState: createInitialEmotionalState(),
-    spatiotemporalState: createSpatiotemporalState()
+    spatiotemporalState: createSpatiotemporalState(),
+    capacity: I_BASE // Start at base capacity
   };
 }
 
@@ -586,6 +636,8 @@ export function exportStateForFrontend(state: AIState) {
       weights: emotional.weights
     },
     // Spatiotemporal deep learning state
-    spatiotemporalState: exportSpatiotemporalForFrontend(spatiotemporal)
+    spatiotemporalState: exportSpatiotemporalForFrontend(spatiotemporal),
+    // Dynamic capacity
+    capacity: state.capacity
   };
 }

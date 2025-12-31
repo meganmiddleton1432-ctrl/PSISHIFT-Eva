@@ -93,6 +93,7 @@ export const aiStateSchema = z.object({
   metaAwareness: metaAwarenessSchema.optional(),
   emotionalState: emotionalStateSchema.optional(),
   spatiotemporalState: spatiotemporalStateSchema.optional(),
+  capacity: z.number().optional(),
 });
 
 export type AIState = z.infer<typeof aiStateSchema>;

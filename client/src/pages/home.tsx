@@ -351,6 +351,9 @@ function SpatiotemporalPanel({ state }: { state: AIState | null }) {
         <Badge variant="secondary" className="text-[10px]" data-testid="badge-attention">
           ψ→ω:{safeNum(st.attention?.psiToOmega, 0.5).toFixed(2)}
         </Badge>
+        <Badge variant="secondary" className="text-[10px]" data-testid="badge-capacity">
+          I:{safeNum(state?.capacity, 1).toFixed(2)}
+        </Badge>
       </div>
     </div>
   );

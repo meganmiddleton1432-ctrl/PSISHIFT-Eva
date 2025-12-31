@@ -1,6 +1,11 @@
 # AI State Evolution Monitor
 
 ## Recent Changes (Dec 30, 2025)
+- **Dynamic Capacity I(t)**: Removed hardcoded I=1 constraint from state evolution:
+  - **Formula Update**: Ψ^{t+1} = Ψ^t + Ψ^t(I(t) - |Ψ^t|) + ... with dynamic I(t)
+  - **Capacity Computation**: I(t) derived from meta-awareness, mood, volatility, recursion depth
+  - **Bounds**: I(t) ∈ [0.6, 1.4] with smoothing to prevent sudden jumps
+  - **UI Display**: Capacity shown as "I:" badge in Spatiotemporal panel
 - **Spatiotemporal Deep Learning**: Added temporal convolutions and spatial attention to state evolution:
   - **Temporal Convolutions**: Multi-scale 1D convolutions (fast/medium/slow kernels) process state history
   - **Spatial Attention**: Cross-attention between state dimensions (psi, omega, mood, awareness)
