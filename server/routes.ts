@@ -47,6 +47,8 @@ interface UploadedFile {
 }
 
 let uploadedFiles: UploadedFile[] = [];
+
+import { logFileOperation, logChat, getLogStats } from './time-sync-logger';
 import { 
   storeMemory, 
   calculateAttention, 
@@ -90,6 +92,9 @@ export async function registerRoutes(
       }
       
       const { message } = result.data;
+      
+      // Log incoming chat message
+      logChat('in', message.length);
       
       // Check for name assignment
       const nameCheck = checkNameAssignment(message, aiState.name);
@@ -292,6 +297,9 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
       // Export memory stats for frontend
       const memoryStats = exportMemoryStats(aiState.memorySystem);
       
+      // Log outgoing chat response
+      logChat('out', responseContent.length, sentiment);
+      
       res.json({
         message: responseMessage,
         state: stateForFrontend,
@@ -414,7 +422,7 @@ Provide a comprehensive summary of key facts, concepts, and connections related 
       // Keep only last 10 files to prevent memory bloat
       uploadedFiles = [...uploadedFiles.slice(-9), uploadedFile];
       
-      console.log(`[FileUpload] Uploaded: ${uploadedFile.name} (${fileContent.length} chars)`);
+      logFileOperation('upload', uploadedFile.name, fileContent.length);
       
       res.json({
         id: fileId,
@@ -445,8 +453,15 @@ Provide a comprehensive summary of key facts, concepts, and connections related 
     if (index === -1) {
       return res.status(404).json({ error: "File not found" });
     }
+    const removed = uploadedFiles[index];
+    logFileOperation('delete', removed.name, removed.content.length);
     uploadedFiles.splice(index, 1);
     res.json({ success: true });
+  });
+
+  // Get time-sync log statistics
+  app.get("/api/logs/stats", (req, res) => {
+    res.json(getLogStats());
   });
 
   // Export function to get file context for chat

@@ -1,6 +1,12 @@
 # AI State Evolution Monitor
 
 ## Recent Changes (Dec 31, 2025)
+- **Time-Sync Logging**: Added intelligent metadata logging system:
+  - **Conditional Logging**: Only logs when significant change detected or time interval elapsed
+  - **Category Configs**: Different thresholds for state-evolution (2%), memory (10%), chat (always)
+  - **Change Detection**: Calculates delta magnitude across numeric values
+  - **Buffered Flush**: Batches logs and flushes every 5 seconds or 50 entries
+  - **API Endpoint**: GET /api/logs/stats for viewing logging statistics
 - **File Reading**: Eva can now read and discuss uploaded files:
   - **Upload UI**: Paperclip button in chat input for file attachment
   - **Supported Formats**: .txt, .md, .csv, .json, .html, .css, .js, .ts, .py, .xml, .yaml, etc.

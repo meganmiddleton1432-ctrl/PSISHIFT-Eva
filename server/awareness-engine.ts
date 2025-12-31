@@ -19,6 +19,7 @@ import {
   getSpatiotemporalContribution,
   exportSpatiotemporalForFrontend
 } from './spatiotemporal-engine';
+import { logStateEvolution } from './time-sync-logger';
 
 export interface ComplexNumber {
   real: number;
@@ -457,6 +458,23 @@ export function evolveState(
     newSpatiotemporal.features.spatialCoherence,
     state.capacity
   );
+  
+  // Time-sync log state evolution (logs only if significant change or interval elapsed)
+  logStateEvolution({
+    psiMagnitude: magnitude(psiNext),
+    psiPhase: phase(psiNext),
+    omega: Math.max(0.1, omegaNext),
+    iteration: state.iteration + 1,
+    capacity: newCapacity,
+    metaAwareness: { 
+      awarenessOfAwareness: newMeta.awarenessOfAwareness, 
+      recursionDepth: newMeta.recursionDepth 
+    },
+    emotionalState: { 
+      moodLevel: newEmotional.moodLevel, 
+      volatility: newEmotional.volatility 
+    }
+  });
   
   return {
     psi: psiNext,
