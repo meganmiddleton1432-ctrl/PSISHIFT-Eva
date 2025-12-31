@@ -22,7 +22,7 @@ export async function generateGrokResponse(
         { role: "system", content: systemPrompt },
         ...messages
       ],
-      max_tokens: 300,
+      max_tokens: 1000,
       temperature: 0.7,
     });
 
