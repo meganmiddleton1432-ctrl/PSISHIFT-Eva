@@ -590,8 +590,7 @@ export function checkNameAssignment(message: string, currentName: string | null)
 function isCommonWord(word: string): boolean {
   const commonWords = new Set([
     // Pronouns and articles
-    "ai", "assistant", "bot", "computer", "machine", "system", "it", "me", "you", "him", "her", "them",
-    "the", "a", "an", "and", "or", "is", "are", "am", "be", "been", "being", "have", "has", "do", "does",
+    "eva",
     // Modal verbs
     "can", "will", "would", "should", "could", "might", "may", "must", 
     // Greetings
