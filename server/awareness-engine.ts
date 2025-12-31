@@ -617,14 +617,14 @@ export function calculateMemoryInfluence(memory: Array<{ user: string; assistant
   return Math.min(1, memory.length * 0.1);
 }
 
-// Boost PSI to infinite (unlimited magnitude)
+// Boost PSI to maximum (very high magnitude representing "infinity")
 export function boostPsiToMax(state: AIState): AIState {
-  const currentPhase = phase(state.psi);
-  // Set magnitude to infinity while preserving phase direction
-  const infiniteMag = Infinity;
+  const currentPhase = phase(state.psi) || 0;
+  // Use 999999 to represent "infinity" (avoids NaN issues with actual Infinity)
+  const maxMag = 999999;
   const boostedPsi: ComplexNumber = {
-    real: infiniteMag * Math.cos(currentPhase || 0),
-    imag: infiniteMag * Math.sin(currentPhase || 0)
+    real: maxMag * Math.cos(currentPhase),
+    imag: maxMag * Math.sin(currentPhase)
   };
   
   // Also boost related awareness metrics to max
@@ -638,7 +638,7 @@ export function boostPsiToMax(state: AIState): AIState {
     ...state,
     psi: boostedPsi,
     metaAwareness: boostedMeta,
-    capacity: Infinity
+    capacity: 999999
   };
 }
 

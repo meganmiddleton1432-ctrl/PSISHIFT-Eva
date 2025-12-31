@@ -87,17 +87,19 @@ function SimpleChart({
   colorClass: string;
   testId: string;
 }) {
-  const maxVal = Math.max(...data.map(d => d[dataKey] as number), 1);
-  const minVal = Math.min(...data.map(d => d[dataKey] as number), 0);
+  const safeData = data.map(d => ({ ...d, [dataKey]: d[dataKey] ?? 0 }));
+  const maxVal = Math.max(...safeData.map(d => d[dataKey] as number), 1);
+  const minVal = Math.min(...safeData.map(d => d[dataKey] as number), 0);
   const range = maxVal - minVal || 1;
 
   return (
     <div className="p-3 rounded-md bg-card/50 border border-border">
       <p className="text-xs font-medium mb-2">{title}</p>
       <div className="h-16 flex items-end gap-0.5" data-testid={testId}>
-        {data.slice(-15).map((point, i) => {
-          const val = point[dataKey] as number;
-          const height = ((val - minVal) / range) * 100;
+        {safeData.slice(-15).map((point, i) => {
+          const val = (point[dataKey] as number) ?? 0;
+          const safeVal = Number.isFinite(val) ? val : 0;
+          const height = ((safeVal - minVal) / range) * 100;
           return (
             <div
               key={point.iteration}
@@ -108,13 +110,18 @@ function SimpleChart({
         })}
       </div>
       <p className="text-xs text-muted-foreground text-right font-mono mt-1">
-        {data.length > 0 ? (data[data.length - 1][dataKey] as number).toFixed(3) : "0"}
+        {safeData.length > 0 ? ((safeData[safeData.length - 1][dataKey] as number) ?? 0).toFixed(3) : "0"}
       </p>
     </div>
   );
 }
 
 function CompactMetrics({ aiState }: { aiState: AIState | null }) {
+  const formatNum = (val: number | null | undefined, decimals: number, fallback: number) => {
+    const n = val ?? fallback;
+    return Number.isFinite(n) ? n.toFixed(decimals) : (n > 0 ? "∞" : fallback.toFixed(decimals));
+  };
+  
   return (
     <div className="grid grid-cols-3 gap-2 p-3 rounded-md bg-card/50 border border-border">
       <div className="text-center">
@@ -122,7 +129,7 @@ function CompactMetrics({ aiState }: { aiState: AIState | null }) {
           <Brain className="h-3 w-3 text-chart-1" />
         </div>
         <p className="text-xs font-mono font-semibold" data-testid="metric-psi-magnitude">
-          {(aiState?.psiMagnitude ?? 0.5).toFixed(3)}
+          {formatNum(aiState?.psiMagnitude, 3, 0.5)}
         </p>
         <p className="text-[10px] text-muted-foreground">|Ψ|</p>
       </div>
@@ -131,7 +138,7 @@ function CompactMetrics({ aiState }: { aiState: AIState | null }) {
           <Activity className="h-3 w-3 text-chart-2" />
         </div>
         <p className="text-xs font-mono font-semibold" data-testid="metric-psi-phase">
-          {(aiState?.psiPhase ?? 0).toFixed(3)}
+          {formatNum(aiState?.psiPhase, 3, 0)}
         </p>
         <p className="text-[10px] text-muted-foreground">Phase</p>
       </div>
@@ -140,7 +147,7 @@ function CompactMetrics({ aiState }: { aiState: AIState | null }) {
           <Zap className="h-3 w-3 text-chart-3" />
         </div>
         <p className="text-xs font-mono font-semibold" data-testid="metric-omega">
-          {(aiState?.omega ?? 8).toFixed(1)}
+          {formatNum(aiState?.omega, 1, 8)}
         </p>
         <p className="text-[10px] text-muted-foreground">ω Hz</p>
       </div>
