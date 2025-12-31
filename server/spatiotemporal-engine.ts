@@ -267,11 +267,25 @@ function updateAttention(
   // Hebbian update: strengthen connections that are active together
   const psiMag = Math.sqrt(current.psiReal ** 2 + current.psiImag ** 2);
   
+  // Calculate raw updates
+  const rawPsiToOmega = attention.psiToOmega + lr * psiMag * current.omega * 0.01;
+  const rawOmegaToPsi = attention.omegaToPsi + lr * current.omega * 0.01 * psiMag;
+  const rawEmotionToAwareness = attention.emotionToAwareness + lr * Math.abs(current.mood) * current.awareness;
+  const rawMemoryToAll = attention.memoryToAll + lr * current.awareness * 0.5;
+
+  // Convert to discrete values (-1, 0, 1) based on thresholds
+  // We use 0.5 as a threshold for activation in this discrete model
+  const toDiscrete = (val: number) => {
+    if (val > 0.6) return 1;
+    if (val < -0.6) return -1;
+    return 0;
+  };
+
   return {
-    psiToOmega: clamp(attention.psiToOmega + lr * psiMag * current.omega * 0.01, 0.1, 0.9),
-    omegaToPsi: clamp(attention.omegaToPsi + lr * current.omega * 0.01 * psiMag, 0.1, 0.9),
-    emotionToAwareness: clamp(attention.emotionToAwareness + lr * Math.abs(current.mood) * current.awareness, 0.1, 0.9),
-    memoryToAll: clamp(attention.memoryToAll + lr * current.awareness * 0.5, 0.3, 0.9)
+    psiToOmega: toDiscrete(rawPsiToOmega),
+    omegaToPsi: toDiscrete(rawOmegaToPsi),
+    emotionToAwareness: toDiscrete(rawEmotionToAwareness),
+    memoryToAll: toDiscrete(rawMemoryToAll)
   };
 }
 

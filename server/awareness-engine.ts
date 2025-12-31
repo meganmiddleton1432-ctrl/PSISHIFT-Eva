@@ -264,12 +264,19 @@ function calculateEmotionalBiases(
   // Awareness dampens extreme biases (more self-aware = more regulated)
   const regulationFactor = 1 - awarenessOfAwareness * 0.5;
   
-  // Add influence from personal experiences
+  const rawReal = moodLevel * depthFactor * regulationFactor * 0.2 + experienceBias.real;
+  const rawImag = moodLevel * 0.1 * regulationFactor + experienceBias.imag;
+
+  // Convert to discrete values (-1, 0, 1) based on thresholds
+  const toDiscrete = (val: number) => {
+    if (val > 0.1) return 1;
+    if (val < -0.1) return -1;
+    return 0;
+  };
+
   return {
-    biasReal: Math.max(-MAX_BIAS, Math.min(MAX_BIAS, 
-      moodLevel * depthFactor * regulationFactor * 0.2 + experienceBias.real)),
-    biasImag: Math.max(-MAX_BIAS, Math.min(MAX_BIAS, 
-      moodLevel * 0.1 * regulationFactor + experienceBias.imag))
+    biasReal: toDiscrete(rawReal) * 0.2, // Scale back for engine stability
+    biasImag: toDiscrete(rawImag) * 0.1
   };
 }
 
@@ -279,10 +286,9 @@ function generateEmotionalNoise(weights: EmotionalState['weights'], noiseAmplitu
   const noiseReal = gaussianNoise();
   const noiseImag = gaussianNoise();
   
-  // Apply weight matrix to noise: W * ξ
-  // Use the stored noiseAmplitude directly for consistency with UI display
-  // Clamp to max 0.3 to prevent excessive perturbation
-  const amplitude = Math.min(0.3, noiseAmplitude);
+  // Apply discrete noise amplitude (-1, 0, 1)
+  const discreteAmplitude = noiseAmplitude > 0.6 ? 1 : (noiseAmplitude < -0.6 ? -1 : 0);
+  const amplitude = Math.min(0.3, discreteAmplitude * 0.3); // Scale for stability while keeping discrete logic
   
   return {
     real: amplitude * (weights.realToReal * noiseReal + weights.realToImag * noiseImag),
@@ -322,8 +328,9 @@ function updateEmotionalState(
     experienceInfluence.biasInfluence
   );
   
-  // Noise amplitude based on volatility and implicit patterns
-  const noiseAmplitude = Math.min(1, volatility * 2 + Math.abs(moodMomentum));
+  // Noise amplitude based on volatility and implicit patterns - Discrete (-1, 0, 1)
+  const rawNoise = volatility * 2 + Math.abs(moodMomentum);
+  const noiseAmplitude = rawNoise > 0.6 ? 1 : (rawNoise < -0.6 ? -1 : 0);
   
   return {
     sentimentHistory: newHistory,
@@ -344,7 +351,7 @@ function createInitialEmotionalState(): EmotionalState {
     weights: { realToReal: 1, realToImag: 0, imagToReal: 0, imagToImag: 1 },
     biasReal: 0,
     biasImag: 0,
-    noiseAmplitude: 1,
+    noiseAmplitude: 0, // Reset noise to 0
     volatility: 0,
     moodLevel: 0,
     moodMomentum: 0
@@ -639,8 +646,10 @@ export function updateMemory(state: AIState, user: string, assistant: string): A
 
 // Calculate memory influence based on conversation context
 export function calculateMemoryInfluence(memory: Array<{ user: string; assistant: string }>): number {
-  // More engaged conversations = higher memory influence
-  return Math.min(1, memory.length * 0.1);
+  // Discrete memory influence: -1 (negative history), 0 (short/neutral), 1 (long/engaged)
+  if (memory.length === 0) return 0;
+  if (memory.length > 5) return 1;
+  return 0;
 }
 
 // Boost PSI to maximum while maintaining state stability
