@@ -18,7 +18,16 @@ import {
   createSpatiotemporalState, 
   processSpatiotemporal, 
   getSpatiotemporalContribution,
-  exportSpatiotemporalForFrontend
+  exportSpatiotemporalForFrontend,
+  Vector34D,
+  DIM_34,
+  zeroVector34D,
+  fibonacciVector34D,
+  discretize34D,
+  magnitude34D,
+  dotProduct34D,
+  addVectors34D,
+  scaleVector34D
 } from './spatiotemporal-engine';
 import { logStateEvolution } from './time-sync-logger';
 
@@ -38,12 +47,12 @@ export interface MetaAwareness {
   loopDetected: boolean;           // True when self-referential loop is active
 }
 
-// Emotional neural network state - weights and biases with stochastic noise
+// Emotional neural network state - weights and biases with stochastic noise (34D architecture)
 export interface EmotionalState {
   // Sentiment history for calculating emotional weights
   sentimentHistory: number[];      // Recent sentiment values (max 20)
   
-  // Emotional weights matrix (simplified to 2D for complex number interaction)
+  // Legacy emotional weights matrix (2D for complex number interaction)
   weights: {
     realToReal: number;            // Weight affecting real component
     realToImag: number;            // Cross-weight real->imag
@@ -51,17 +60,29 @@ export interface EmotionalState {
     imagToImag: number;            // Weight affecting imaginary component
   };
   
-  // Emotional biases (mood inertia)
+  // 34D emotional weight vector (Fibonacci-structured)
+  weights34D: Vector34D;           // Full 34D weight vector for emotional processing
+  
+  // Legacy emotional biases (mood inertia)
   biasReal: number;                // Bias on real component (-0.3 to 0.3)
   biasImag: number;                // Bias on imaginary component (-0.3 to 0.3)
+  
+  // 34D emotional bias vector
+  bias34D: Vector34D;              // Full 34D bias vector
   
   // Noise characteristics
   noiseAmplitude: number;          // Current noise amplitude (0-1)
   volatility: number;              // Emotional volatility (variance of sentiments)
   
+  // 34D noise state
+  noise34D: Vector34D;             // Current 34D noise vector
+  
   // Mood tracking
   moodLevel: number;               // Current mood (-1 to 1)
   moodMomentum: number;            // Rate of mood change
+  
+  // 34D activation (emotional output)
+  activation34D: Vector34D;        // Result of 34D emotional processing
 }
 
 export interface AIState {
@@ -304,7 +325,7 @@ interface ExperienceInfluence {
   biasInfluence: { real: number; imag: number };
 }
 
-// Update emotional state with new sentiment
+// Update emotional state with new sentiment (34D architecture)
 function updateEmotionalState(
   emotional: EmotionalState,
   sentiment: number,
@@ -334,29 +355,79 @@ function updateEmotionalState(
   const rawNoise = volatility * 2 + Math.abs(moodMomentum);
   const noiseAmplitude = rawNoise > 0.6 ? 1 : (rawNoise < -0.6 ? -1 : 0);
   
+  // Update 34D weights based on sentiment and Fibonacci pattern
+  const sentimentScale = (sentiment + 1) / 2; // Normalize to 0-1
+  const weights34D = discretize34D(
+    addVectors34D(
+      emotional.weights34D,
+      scaleVector34D(fibonacciVector34D(Math.floor(sentimentScale * 10)), 0.1)
+    ),
+    0.5
+  );
+  
+  // Update 34D bias based on mood and recursion depth
+  const bias34D = discretize34D(
+    scaleVector34D(fibonacciVector34D(meta.recursionDepth), moodLevel * 0.2),
+    0.3
+  );
+  
+  // Generate new 34D noise
+  const noise34D = noiseAmplitude !== 0 ? generateNoise34D() : emotional.noise34D;
+  
+  // Calculate 34D activation
+  const activation34D = calculate34DActivation(weights34D, bias34D, noise34D);
+  
   return {
     sentimentHistory: newHistory,
     weights,
+    weights34D,
     biasReal,
     biasImag,
+    bias34D,
     noiseAmplitude,
     volatility,
+    noise34D,
     moodLevel,
-    moodMomentum
+    moodMomentum,
+    activation34D
   };
 }
 
-// Create initial emotional state (discrete values: -1, 0, 1)
+// Generate 34D Gaussian noise vector (discrete values -1, 0, 1)
+function generateNoise34D(): Vector34D {
+  return new Array(DIM_34).fill(0).map(() => {
+    const r = Math.random();
+    return r < 0.33 ? -1 : (r < 0.66 ? 0 : 1);
+  }) as Vector34D;
+}
+
+// Calculate 34D emotional activation from weights, bias, and noise
+function calculate34DActivation(weights: Vector34D, bias: Vector34D, noise: Vector34D): Vector34D {
+  // Activation = discretize(weights + bias + noise)
+  const raw = addVectors34D(addVectors34D(weights, bias), scaleVector34D(noise, 0.3));
+  return discretize34D(raw, 0.5);
+}
+
+// Create initial emotional state (discrete values: -1, 0, 1) with 34D architecture
 function createInitialEmotionalState(): EmotionalState {
+  const weights34D = discretize34D(fibonacciVector34D(0), 0.3);
+  const bias34D = zeroVector34D();
+  const noise34D = zeroVector34D();
+  const activation34D = calculate34DActivation(weights34D, bias34D, noise34D);
+  
   return {
     sentimentHistory: [],
     weights: { realToReal: 1, realToImag: 0, imagToReal: 0, imagToImag: 1 },
+    weights34D,
     biasReal: 0,
     biasImag: 0,
-    noiseAmplitude: 0, // Reset noise to 0
+    bias34D,
+    noiseAmplitude: 0,
     volatility: 0,
+    noise34D,
     moodLevel: 0,
-    moodMomentum: 0
+    moodMomentum: 0,
+    activation34D
   };
 }
 
@@ -736,6 +807,14 @@ export function exportStateForFrontend(state: AIState) {
         realToImag: sanitize(emotional.weights.realToImag, 0),
         imagToReal: sanitize(emotional.weights.imagToReal, 0),
         imagToImag: sanitize(emotional.weights.imagToImag, 1)
+      },
+      // 34D emotional architecture metrics
+      activation34DMagnitude: magnitude34D(emotional.activation34D),
+      activeDimensions34D: emotional.activation34D.filter(v => v !== 0).length,
+      dimensionDistribution34D: {
+        positive: emotional.activation34D.filter(v => v > 0).length,
+        zero: emotional.activation34D.filter(v => v === 0).length,
+        negative: emotional.activation34D.filter(v => v < 0).length
       }
     },
     // Spatiotemporal deep learning state

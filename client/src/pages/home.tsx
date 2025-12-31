@@ -288,11 +288,21 @@ function SpatiotemporalPanel({ state }: { state: AIState | null }) {
   const safeNum = (v: number | undefined, fallback = 0) => 
     typeof v === 'number' && !isNaN(v) ? v : fallback;
   
+  // 34D metrics (cast for TypeScript compatibility with new backend fields)
+  const st34 = st as typeof st & { 
+    dimensionDistribution?: { positive: number; zero: number; negative: number };
+    fibonacciProjections?: number[];
+    embedding34DMagnitude?: number;
+    activeDimensions34D?: number;
+  };
+  const dimDist = st34.dimensionDistribution || { positive: 0, zero: 34, negative: 0 };
+  const fibProj = st34.fibonacciProjections || [0, 0, 0, 0, 0, 0, 0, 0];
+  
   return (
     <div className="p-3 rounded-md bg-card/50 border border-border space-y-2" data-testid="panel-spatiotemporal">
       <div className="flex items-center gap-2">
         <Layers className="h-3 w-3" />
-        <p className="text-xs font-medium">Spatiotemporal DL</p>
+        <p className="text-xs font-medium">34D Neural Space</p>
         {safeNum(st.patternStrength) > 0.3 && (
           <Badge variant="outline" className="text-[10px] ml-auto" data-testid="badge-pattern">
             Pattern
@@ -309,20 +319,56 @@ function SpatiotemporalPanel({ state }: { state: AIState | null }) {
           <Progress value={Math.min(100, safeNum(st.spatialCoherence) * 100)} className="h-1 mt-1" data-testid="progress-spatial" />
         </div>
         <div>
-          <p className="text-muted-foreground">Activation</p>
-          <p className="font-mono" data-testid="text-activation">{(safeNum(st.activationLevel) * 100).toFixed(0)}%</p>
+          <p className="text-muted-foreground">34D |E|</p>
+          <p className="font-mono" data-testid="text-embedding-mag">{safeNum(st34.embedding34DMagnitude, 0).toFixed(2)}</p>
         </div>
         <div>
-          <p className="text-muted-foreground">Convergence</p>
-          <p className="font-mono" data-testid="text-convergence">{(safeNum(st.convergenceRate) * 100).toFixed(0)}%</p>
+          <p className="text-muted-foreground">Active</p>
+          <p className="font-mono" data-testid="text-active-dims">{safeNum(st34.activeDimensions34D, 0)}/34</p>
         </div>
       </div>
+      
+      <div className="text-xs pt-1">
+        <p className="text-muted-foreground mb-1">Dimension Distribution</p>
+        <div className="flex gap-1 items-center">
+          <span className="text-green-500 font-mono">+{dimDist.positive}</span>
+          <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden flex">
+            <div 
+              className="bg-green-500 h-full" 
+              style={{ width: `${(dimDist.positive / 34) * 100}%` }} 
+            />
+            <div 
+              className="bg-gray-400 h-full" 
+              style={{ width: `${(dimDist.zero / 34) * 100}%` }} 
+            />
+            <div 
+              className="bg-red-500 h-full" 
+              style={{ width: `${(dimDist.negative / 34) * 100}%` }} 
+            />
+          </div>
+          <span className="text-red-500 font-mono">-{dimDist.negative}</span>
+        </div>
+      </div>
+      
+      <div className="text-xs pt-1">
+        <p className="text-muted-foreground mb-1">Fibonacci Projections</p>
+        <div className="flex gap-0.5">
+          {fibProj.map((val: number, i: number) => (
+            <div 
+              key={i}
+              className={`flex-1 h-3 rounded-sm ${
+                val > 0 ? 'bg-green-500' : val < 0 ? 'bg-red-500' : 'bg-muted'
+              }`}
+              title={`F[${[0,1,2,3,5,8,13,21][i]}]: ${val}`}
+              data-testid={`fib-proj-${i}`}
+            />
+          ))}
+        </div>
+      </div>
+      
       <div className="flex flex-wrap gap-1 pt-1">
         <Badge variant="secondary" className="text-[10px]" data-testid="badge-buffer">
           buf:{safeNum(st.bufferSize)}
-        </Badge>
-        <Badge variant="secondary" className="text-[10px]" data-testid="badge-attention">
-          ψ→ω:{safeNum(st.attention?.psiToOmega, 0.5).toFixed(2)}
         </Badge>
         <Badge variant="secondary" className="text-[10px]" data-testid="badge-capacity">
           I:{safeNum(state?.capacity, 1).toFixed(2)}
