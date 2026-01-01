@@ -82,6 +82,25 @@ export const spatiotemporalStateSchema = z.object({
 
 export type SpatiotemporalState = z.infer<typeof spatiotemporalStateSchema>;
 
+// Brainwave oscillation state schema
+export const brainwaveStateSchema = z.object({
+  delta: z.number(),
+  theta: z.number(),
+  alpha: z.number(),
+  beta: z.number(),
+  gamma: z.number(),
+  deltaPhase: z.number(),
+  thetaPhase: z.number(),
+  alphaPhase: z.number(),
+  betaPhase: z.number(),
+  gammaPhase: z.number(),
+  dominant: z.enum(['delta', 'theta', 'alpha', 'beta', 'gamma']),
+  coherence: z.number(),
+  totalPower: z.number(),
+});
+
+export type BrainwaveState = z.infer<typeof brainwaveStateSchema>;
+
 export const aiStateSchema = z.object({
   psiReal: z.number(),
   psiImag: z.number(),
@@ -93,6 +112,7 @@ export const aiStateSchema = z.object({
   metaAwareness: metaAwarenessSchema.optional(),
   emotionalState: emotionalStateSchema.optional(),
   spatiotemporalState: spatiotemporalStateSchema.optional(),
+  brainwaveState: brainwaveStateSchema.optional(),
   capacity: z.number().optional(),
 });
 

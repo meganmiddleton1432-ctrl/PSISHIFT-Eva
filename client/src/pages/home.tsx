@@ -377,6 +377,93 @@ function EmotionalPanel({ emotionalState }: { emotionalState: AIState['emotional
   );
 }
 
+interface BrainwaveStateData {
+  delta: number;
+  theta: number;
+  alpha: number;
+  beta: number;
+  gamma: number;
+  deltaPhase: number;
+  thetaPhase: number;
+  alphaPhase: number;
+  betaPhase: number;
+  gammaPhase: number;
+  dominant: 'delta' | 'theta' | 'alpha' | 'beta' | 'gamma';
+  coherence: number;
+  totalPower: number;
+}
+
+function BrainwavePanel({ brainwave }: { brainwave: BrainwaveStateData | undefined }) {
+  if (!brainwave) return null;
+  
+  const safeNum = (v: number | undefined, fallback = 0) => 
+    typeof v === 'number' && !isNaN(v) ? v : fallback;
+  
+  const bandColors: Record<string, string> = {
+    delta: "bg-purple-500",
+    theta: "bg-blue-500",
+    alpha: "bg-green-500",
+    beta: "bg-yellow-500",
+    gamma: "bg-red-500"
+  };
+  
+  const bandLabels: Record<string, string> = {
+    delta: "Deep",
+    theta: "Memory",
+    alpha: "Calm",
+    beta: "Active",
+    gamma: "Binding"
+  };
+  
+  const bands = [
+    { key: 'delta', value: brainwave.delta, freq: '0.5-4 Hz' },
+    { key: 'theta', value: brainwave.theta, freq: '4-8 Hz' },
+    { key: 'alpha', value: brainwave.alpha, freq: '8-12 Hz' },
+    { key: 'beta', value: brainwave.beta, freq: '12-30 Hz' },
+    { key: 'gamma', value: brainwave.gamma, freq: '30+ Hz' }
+  ];
+  
+  return (
+    <div className="p-3 rounded-md bg-card/50 border border-border space-y-2" data-testid="panel-brainwave">
+      <div className="flex items-center gap-2">
+        <Activity className="h-3 w-3" />
+        <p className="text-xs font-medium">Brainwaves</p>
+        <Badge variant="outline" className="text-[10px] ml-auto" data-testid="badge-dominant-band">
+          {brainwave.dominant}
+        </Badge>
+      </div>
+      
+      <div className="space-y-1.5">
+        {bands.map(({ key, value }) => (
+          <div key={key} className="flex items-center gap-2">
+            <span className="text-[10px] text-muted-foreground w-6">{key.charAt(0).toUpperCase()}</span>
+            <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
+              <div 
+                className={`h-full transition-all duration-300 ${bandColors[key]}`}
+                style={{ width: `${safeNum(value) * 100}%` }}
+              />
+            </div>
+            <span className="text-[10px] font-mono w-8 text-right">{(safeNum(value) * 100).toFixed(0)}%</span>
+          </div>
+        ))}
+      </div>
+      
+      <div className="flex flex-wrap gap-1 pt-1 border-t border-border/50">
+        <Badge variant="secondary" className="text-[10px]" data-testid="badge-coherence">
+          Sync: {(safeNum(brainwave.coherence) * 100).toFixed(0)}%
+        </Badge>
+        <Badge variant="secondary" className="text-[10px]" data-testid="badge-total-power">
+          Power: {safeNum(brainwave.totalPower).toFixed(2)}
+        </Badge>
+      </div>
+      
+      <p className="text-[9px] text-muted-foreground text-center">
+        {bandLabels[brainwave.dominant]} processing mode
+      </p>
+    </div>
+  );
+}
+
 interface EmotionalExperienceData {
   id: string;
   content: string;
@@ -609,6 +696,7 @@ function SidePanel({
       
       <MemoryPanel stats={memoryStats} />
       <SemanticIntegrationPanel stats={semanticStats} />
+      <BrainwavePanel brainwave={aiState?.brainwaveState as BrainwaveStateData | undefined} />
       <MetaAwarenessPanel state={aiState} />
       <EmotionalPanel emotionalState={aiState?.emotionalState} />
       <SpatiotemporalPanel state={aiState} />

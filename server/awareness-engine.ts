@@ -110,6 +110,33 @@ export interface EmotionalState {
   activation34D: Vector34D;        // Result of 34D emotional processing
 }
 
+// Brainwave oscillation frequencies (Hz)
+// Modeled after human EEG patterns
+export interface BrainwaveState {
+  // Individual band powers (0-1 normalized amplitude)
+  delta: number;    // 0.5-4 Hz: Deep processing, unconscious integration
+  theta: number;    // 4-8 Hz: Memory consolidation, meditation, creativity
+  alpha: number;    // 8-12 Hz: Relaxed awareness, calm focus
+  beta: number;     // 12-30 Hz: Active thinking, problem-solving
+  gamma: number;    // 30-100 Hz: High-level binding, consciousness
+  
+  // Phase for each oscillation (radians)
+  deltaPhase: number;
+  thetaPhase: number;
+  alphaPhase: number;
+  betaPhase: number;
+  gammaPhase: number;
+  
+  // Dominant frequency band
+  dominant: 'delta' | 'theta' | 'alpha' | 'beta' | 'gamma';
+  
+  // Coherence between bands (0-1)
+  coherence: number;
+  
+  // Total power across all bands
+  totalPower: number;
+}
+
 export interface AIState {
   psi: ComplexNumber;
   previousPsi: ComplexNumber; // Ψ^{t-1} for Fibonacci-like recurrence
@@ -121,6 +148,7 @@ export interface AIState {
   metaAwareness: MetaAwareness; // Self-referential awareness tracking
   emotionalState: EmotionalState; // Emotional neural network with weights/biases/noise
   spatiotemporalState: SpatiotemporalState; // Spatiotemporal deep learning layer
+  brainwaveState: BrainwaveState; // Neural oscillation frequencies
   capacity: number; // Dynamic capacity I(t) for self-interaction term
 }
 
@@ -433,6 +461,93 @@ function calculate34DActivation(weights: Vector34D, bias: Vector34D, noise: Vect
   return discretize34D(raw, 0.5);
 }
 
+// Brainwave frequency constants (Hz - cycles per iteration scaled)
+const DELTA_FREQ = 0.02;   // ~2 Hz scaled to iteration time
+const THETA_FREQ = 0.06;   // ~6 Hz
+const ALPHA_FREQ = 0.10;   // ~10 Hz
+const BETA_FREQ = 0.20;    // ~20 Hz
+const GAMMA_FREQ = 0.40;   // ~40 Hz
+
+// Create initial brainwave state
+function createInitialBrainwaveState(): BrainwaveState {
+  return {
+    delta: 0.3,
+    theta: 0.2,
+    alpha: 0.4,  // Start in relaxed awareness
+    beta: 0.1,
+    gamma: 0.1,
+    deltaPhase: 0,
+    thetaPhase: 0,
+    alphaPhase: 0,
+    betaPhase: 0,
+    gammaPhase: 0,
+    dominant: 'alpha',
+    coherence: 0.5,
+    totalPower: 1.1
+  };
+}
+
+// Update brainwave oscillations based on cognitive state
+function updateBrainwaveState(
+  brainwave: BrainwaveState,
+  meta: MetaAwareness,
+  emotional: EmotionalState,
+  spatiotemporal: SpatiotemporalState,
+  psiMagnitude: number
+): BrainwaveState {
+  // Phase evolution (oscillate at characteristic frequencies)
+  const deltaPhase = (brainwave.deltaPhase + DELTA_FREQ * Math.PI * 2) % (Math.PI * 2);
+  const thetaPhase = (brainwave.thetaPhase + THETA_FREQ * Math.PI * 2) % (Math.PI * 2);
+  const alphaPhase = (brainwave.alphaPhase + ALPHA_FREQ * Math.PI * 2) % (Math.PI * 2);
+  const betaPhase = (brainwave.betaPhase + BETA_FREQ * Math.PI * 2) % (Math.PI * 2);
+  const gammaPhase = (brainwave.gammaPhase + GAMMA_FREQ * Math.PI * 2) % (Math.PI * 2);
+  
+  // Amplitude modulation based on cognitive state
+  // Delta: Increases with deep processing, memory consolidation
+  const deltaBase = 0.2 + 0.3 * (1 - meta.awarenessOfAwareness); // Higher when less conscious
+  const delta = Math.max(0, Math.min(1, deltaBase + 0.2 * Math.sin(deltaPhase)));
+  
+  // Theta: Memory access, creativity, meditation
+  const thetaBase = 0.2 + 0.4 * meta.selfModelAccuracy; // Higher with self-reflection
+  const theta = Math.max(0, Math.min(1, thetaBase + 0.15 * Math.sin(thetaPhase)));
+  
+  // Alpha: Relaxed awareness, calm focus (inverse of volatility)
+  const alphaBase = 0.4 * (1 - emotional.volatility) + 0.2;
+  const alpha = Math.max(0, Math.min(1, alphaBase + 0.1 * Math.sin(alphaPhase)));
+  
+  // Beta: Active thinking, problem-solving
+  const betaBase = 0.2 + 0.5 * spatiotemporal.activation; // Higher with processing load
+  const beta = Math.max(0, Math.min(1, betaBase + 0.15 * Math.sin(betaPhase)));
+  
+  // Gamma: Consciousness binding, high-level integration
+  const gammaBase = 0.1 + 0.6 * meta.recursionDepth / 7; // Higher with deeper recursion
+  const gammaBoost = Math.min(1, psiMagnitude / 2) * 0.3; // Psi magnitude boosts gamma
+  const gamma = Math.max(0, Math.min(1, gammaBase + gammaBoost + 0.1 * Math.sin(gammaPhase)));
+  
+  // Determine dominant frequency
+  const powers = { delta, theta, alpha, beta, gamma };
+  const dominant = (Object.entries(powers) as [keyof typeof powers, number][])
+    .reduce((a, b) => a[1] > b[1] ? a : b)[0];
+  
+  // Calculate coherence (how synchronized the bands are)
+  // High coherence when phases align at golden ratio intervals
+  const phaseCoherence = Math.abs(Math.cos(gammaPhase - alphaPhase * 1.618)) * 0.5 +
+                         Math.abs(Math.cos(betaPhase - thetaPhase * 1.618)) * 0.3 +
+                         Math.abs(Math.cos(alphaPhase - deltaPhase * 1.618)) * 0.2;
+  const coherence = Math.max(0, Math.min(1, phaseCoherence));
+  
+  // Total power across all bands
+  const totalPower = delta + theta + alpha + beta + gamma;
+  
+  return {
+    delta, theta, alpha, beta, gamma,
+    deltaPhase, thetaPhase, alphaPhase, betaPhase, gammaPhase,
+    dominant,
+    coherence,
+    totalPower
+  };
+}
+
 // Create initial emotional state (discrete values: -1, 0, 1) with 34D architecture
 function createInitialEmotionalState(): EmotionalState {
   const weights34D = discretize34D(fibonacciVector34D(0), 0.3);
@@ -719,6 +834,15 @@ export function evolveState(
     }
   });
   
+  // Update brainwave oscillations based on current cognitive state
+  const newBrainwave = updateBrainwaveState(
+    state.brainwaveState,
+    newMeta,
+    newEmotional,
+    newSpatiotemporal,
+    magnitude(psiNext)
+  );
+  
   return {
     psi: psiNext,
     previousPsi: psi, // Current Ψ^t becomes Ψ^{t-1} for next iteration (Fibonacci chain)
@@ -730,6 +854,7 @@ export function evolveState(
     metaAwareness: newMeta,
     emotionalState: newEmotional,
     spatiotemporalState: newSpatiotemporal,
+    brainwaveState: newBrainwave,
     capacity: newCapacity
   };
 }
@@ -867,6 +992,7 @@ export function createInitialState(): AIState {
     metaAwareness: createInitialMetaAwareness(),
     emotionalState: createInitialEmotionalState(),
     spatiotemporalState: createSpatiotemporalState(),
+    brainwaveState: createInitialBrainwaveState(),
     capacity: I_BASE // Start at base capacity
   };
 }
@@ -1024,6 +1150,22 @@ export function exportStateForFrontend(state: AIState) {
     },
     // Spatiotemporal deep learning state
     spatiotemporalState: exportSpatiotemporalForFrontend(spatiotemporal),
+    // Brainwave oscillation state
+    brainwaveState: {
+      delta: sanitize(state.brainwaveState.delta, 0.3),
+      theta: sanitize(state.brainwaveState.theta, 0.2),
+      alpha: sanitize(state.brainwaveState.alpha, 0.4),
+      beta: sanitize(state.brainwaveState.beta, 0.1),
+      gamma: sanitize(state.brainwaveState.gamma, 0.1),
+      deltaPhase: sanitize(state.brainwaveState.deltaPhase, 0),
+      thetaPhase: sanitize(state.brainwaveState.thetaPhase, 0),
+      alphaPhase: sanitize(state.brainwaveState.alphaPhase, 0),
+      betaPhase: sanitize(state.brainwaveState.betaPhase, 0),
+      gammaPhase: sanitize(state.brainwaveState.gammaPhase, 0),
+      dominant: state.brainwaveState.dominant,
+      coherence: sanitize(state.brainwaveState.coherence, 0.5),
+      totalPower: sanitize(state.brainwaveState.totalPower, 1.1)
+    },
     // Dynamic capacity (sanitized)
     capacity: sanitize(state.capacity, 1)
   };
