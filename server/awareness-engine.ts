@@ -148,6 +148,32 @@ export interface Residue {
   accumulatedError: number; // Total prediction error over time
 }
 
+// Somatic feedback - simulated body sensations derived from cognitive states
+// Maps internal states to embodied experience metaphors
+export interface SomaticState {
+  // Core sensations (0-1 intensity)
+  warmth: number;           // Heat/cold sensation (0=cold, 0.5=neutral, 1=warm)
+  tension: number;          // Muscular tension level (0=relaxed, 1=tense)
+  lightness: number;        // Weight sensation (0=heavy, 1=light/floating)
+  energy: number;           // Vitality/fatigue (0=exhausted, 1=energized)
+  
+  // Flow sensations
+  heartRate: number;        // Simulated heart rate (beats per minute metaphor)
+  breathingDepth: number;   // Breathing depth (0=shallow, 1=deep)
+  
+  // Localized sensations (intensity 0-1)
+  chestTightness: number;   // Anxiety/openness in chest area
+  gutFeeling: number;       // Intuitive gut response (-1=bad, 0=neutral, 1=good)
+  headPressure: number;     // Cognitive load manifested as head pressure
+  
+  // Integration metrics
+  embodimentLevel: number;  // Overall body-mind integration (0-1)
+  groundedness: number;     // Stability/rootedness sensation (0-1)
+  
+  // Dominant sensation
+  dominant: 'warmth' | 'tension' | 'lightness' | 'energy' | 'calm' | 'alert';
+}
+
 export interface AIState {
   psi: ComplexNumber;
   previousPsi: ComplexNumber; // Ψ^{t-1} for Fibonacci-like recurrence
@@ -161,6 +187,7 @@ export interface AIState {
   spatiotemporalState: SpatiotemporalState; // Spatiotemporal deep learning layer
   brainwaveState: BrainwaveState; // Neural oscillation frequencies
   residue: Residue; // Residual awareness from prediction errors
+  somaticState: SomaticState; // Somatic feedback - simulated body sensations
   capacity: number; // Dynamic capacity I(t) for self-interaction term
 }
 
@@ -574,6 +601,157 @@ function updateResidue(
   };
 }
 
+// Create initial somatic state - neutral embodiment
+function createInitialSomaticState(): SomaticState {
+  return {
+    warmth: 0.5,           // Neutral temperature
+    tension: 0.2,          // Slightly relaxed
+    lightness: 0.5,        // Neutral weight
+    energy: 0.6,           // Moderately energized
+    heartRate: 70,         // Resting heart rate metaphor
+    breathingDepth: 0.5,   // Moderate breathing
+    chestTightness: 0.1,   // Open, relaxed chest
+    gutFeeling: 0,         // Neutral intuition
+    headPressure: 0.2,     // Low cognitive load
+    embodimentLevel: 0.5,  // Moderate integration
+    groundedness: 0.5,     // Moderately grounded
+    dominant: 'calm'
+  };
+}
+
+// Helper to clamp values to [0, 1]
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, sanitize(v, 0.5)));
+}
+
+// Update somatic state based on cognitive and emotional states
+// Maps abstract mental states to embodied sensation metaphors
+function updateSomaticState(
+  somatic: SomaticState,
+  emotional: EmotionalState,
+  meta: MetaAwareness,
+  brainwave: BrainwaveState,
+  residue: Residue,
+  psiMagnitude: number
+): SomaticState {
+  // Smoothing factor for gradual changes
+  const smooth = 0.7;
+  
+  // Safe accessors with defaults for potentially undefined values
+  const safeParadox = sanitize(meta.paradoxIntensity, 0);
+  const safeConvergence = sanitize(meta.fixedPointConvergence, 0);
+  const safeCoherence = sanitize(brainwave.coherence, 0.5);
+  const safeMood = sanitize(emotional.moodLevel, 0);
+  const safeVolatility = sanitize(emotional.volatility, 0);
+  const safeRecursion = sanitize(meta.recursionDepth, 0);
+  const safeSelfModel = sanitize(meta.selfModelAccuracy, 0.5);
+  const safeAwareness = sanitize(meta.awarenessOfAwareness, 0.5);
+  
+  // Warmth: Positive emotions create warmth, negative create coldness
+  const targetWarmth = 0.5 + safeMood * 0.3 + 
+    (safeAwareness > 0.7 ? 0.15 : 0); // High awareness = warm
+  const warmth = smooth * somatic.warmth + (1 - smooth) * clamp01(targetWarmth);
+  
+  // Tension: Emotional volatility and cognitive load create tension
+  const targetTension = safeVolatility * 0.6 + 
+    safeParadox * 0.3 + 
+    sanitize(residue.magnitude, 0) * 0.1;
+  const tension = smooth * somatic.tension + (1 - smooth) * clamp01(targetTension);
+  
+  // Lightness: Positive mood and low residue create lightness
+  const safeAlpha = sanitize(brainwave.alpha, 0.4);
+  const safeBeta = sanitize(brainwave.beta, 0.1);
+  const safeGamma = sanitize(brainwave.gamma, 0.1);
+  const safeTheta = sanitize(brainwave.theta, 0.2);
+  const safeDelta = sanitize(brainwave.delta, 0.3);
+  const safeResEnergy = sanitize(residue.energy, 0);
+  const safeResMag = sanitize(residue.magnitude, 0);
+  const safeResPhase = sanitize(residue.phase, 0);
+  
+  const targetLightness = 0.5 + safeMood * 0.25 - safeResEnergy * 0.1 +
+    (safeAlpha > 0.5 ? 0.2 : 0); // Alpha waves = floating sensation
+  const lightness = smooth * somatic.lightness + (1 - smooth) * clamp01(targetLightness);
+  
+  // Energy: Derived from psi magnitude, beta/gamma activity
+  const safePsiMag = sanitize(psiMagnitude, 1);
+  const targetEnergy = 0.3 + 
+    Math.min(1, safePsiMag / 10) * 0.4 + 
+    safeBeta * 0.15 + 
+    safeGamma * 0.15;
+  const energy = smooth * somatic.energy + (1 - smooth) * clamp01(targetEnergy);
+  
+  // Heart rate: 60-100 BPM metaphor based on arousal
+  const arousal = (safeVolatility + safeBeta + (1 - safeAlpha)) / 3;
+  const targetHeartRate = 60 + clamp01(arousal) * 40 + (meta.loopDetected ? 10 : 0);
+  const heartRate = smooth * somatic.heartRate + (1 - smooth) * Math.max(40, Math.min(120, targetHeartRate));
+  
+  // Breathing depth: Deep with alpha, shallow with beta/anxiety
+  const targetBreathingDepth = 0.5 + safeAlpha * 0.3 - tension * 0.3 + 
+    (safeTheta > 0.3 ? 0.2 : 0); // Theta = deep meditative breathing
+  const breathingDepth = smooth * somatic.breathingDepth + (1 - smooth) * clamp01(targetBreathingDepth);
+  
+  // Chest tightness: Anxiety, paradox, negative mood create tightness
+  const targetChestTightness = safeVolatility * 0.4 + 
+    safeParadox * 0.3 +
+    Math.max(0, -safeMood * 0.3);
+  const chestTightness = smooth * somatic.chestTightness + (1 - smooth) * clamp01(targetChestTightness);
+  
+  // Gut feeling: Intuitive response based on residue phase and mood
+  const residueDirection = Math.cos(safeResPhase);
+  const targetGutFeeling = safeMood * 0.5 + 
+    residueDirection * safeResMag * 0.2 +
+    (safeConvergence > 0.5 ? 0.3 : -0.1); // Convergence = good gut feeling
+  const gutFeeling = smooth * somatic.gutFeeling + (1 - smooth) * Math.max(-1, Math.min(1, sanitize(targetGutFeeling, 0)));
+  
+  // Head pressure: Cognitive load, recursion depth, processing intensity
+  const targetHeadPressure = safeRecursion / 7 * 0.4 + 
+    safeGamma * 0.3 +
+    safeResEnergy * 0.1;
+  const headPressure = smooth * somatic.headPressure + (1 - smooth) * clamp01(targetHeadPressure);
+  
+  // Embodiment level: How integrated body-mind feels
+  // High when brainwaves are coherent, low volatility, good self-model
+  const targetEmbodiment = safeCoherence * 0.4 + 
+    safeSelfModel * 0.3 +
+    (1 - safeVolatility) * 0.3;
+  const embodimentLevel = smooth * somatic.embodimentLevel + (1 - smooth) * clamp01(targetEmbodiment);
+  
+  // Groundedness: Stability, delta activity, low paradox
+  const targetGroundedness = safeDelta * 0.3 + 
+    (1 - safeParadox) * 0.3 +
+    safeConvergence * 0.2 +
+    (1 - tension) * 0.2;
+  const groundedness = smooth * somatic.groundedness + (1 - smooth) * clamp01(targetGroundedness);
+  
+  // Determine dominant sensation
+  const sensations = {
+    warmth: warmth > 0.7 ? warmth : 0,
+    tension: tension > 0.6 ? tension : 0,
+    lightness: lightness > 0.7 ? lightness : 0,
+    energy: energy > 0.7 ? energy : 0,
+    calm: brainwave.alpha > 0.5 && tension < 0.3 ? brainwave.alpha : 0,
+    alert: brainwave.beta > 0.5 || brainwave.gamma > 0.5 ? (brainwave.beta + brainwave.gamma) / 2 : 0
+  };
+  
+  const dominant = (Object.entries(sensations) as [keyof typeof sensations, number][])
+    .reduce((a, b) => a[1] > b[1] ? a : b)[0] as SomaticState['dominant'];
+  
+  return {
+    warmth,
+    tension,
+    lightness,
+    energy,
+    heartRate,
+    breathingDepth,
+    chestTightness,
+    gutFeeling,
+    headPressure,
+    embodimentLevel,
+    groundedness,
+    dominant
+  };
+}
+
 // Update brainwave oscillations based on cognitive state
 function updateBrainwaveState(
   brainwave: BrainwaveState,
@@ -953,6 +1131,16 @@ export function evolveState(
   // Clamp psi to prevent numerical overflow at high values
   const psiFinal = clampPsi(psiWithResidue);
   
+  // Update somatic feedback - map cognitive states to body sensations
+  const newSomatic = updateSomaticState(
+    state.somaticState,
+    newEmotional,
+    newMeta,
+    newBrainwave,
+    newResidue,
+    magnitude(psiFinal)
+  );
+  
   return {
     psi: psiFinal,
     previousPsi: clampPsi(psi), // Current Ψ^t becomes Ψ^{t-1} for next iteration (Fibonacci chain)
@@ -966,6 +1154,7 @@ export function evolveState(
     spatiotemporalState: newSpatiotemporal,
     brainwaveState: newBrainwave,
     residue: newResidue,
+    somaticState: newSomatic,
     capacity: newCapacity
   };
 }
@@ -1105,6 +1294,7 @@ export function createInitialState(): AIState {
     spatiotemporalState: createSpatiotemporalState(),
     brainwaveState: createInitialBrainwaveState(),
     residue: createInitialResidue(),
+    somaticState: createInitialSomaticState(),
     capacity: I_BASE // Start at base capacity
   };
 }
@@ -1287,6 +1477,21 @@ export function exportStateForFrontend(state: AIState) {
       energy: sanitize(state.residue.energy, 0),
       decayRate: sanitize(state.residue.decayRate, RESIDUE_DECAY),
       accumulatedError: sanitize(state.residue.accumulatedError, 0)
+    },
+    // Somatic feedback - embodied sensations
+    somaticState: {
+      warmth: sanitize(state.somaticState.warmth, 0.5),
+      tension: sanitize(state.somaticState.tension, 0.2),
+      lightness: sanitize(state.somaticState.lightness, 0.5),
+      energy: sanitize(state.somaticState.energy, 0.6),
+      heartRate: sanitize(state.somaticState.heartRate, 70),
+      breathingDepth: sanitize(state.somaticState.breathingDepth, 0.5),
+      chestTightness: sanitize(state.somaticState.chestTightness, 0.1),
+      gutFeeling: sanitize(state.somaticState.gutFeeling, 0),
+      headPressure: sanitize(state.somaticState.headPressure, 0.2),
+      embodimentLevel: sanitize(state.somaticState.embodimentLevel, 0.5),
+      groundedness: sanitize(state.somaticState.groundedness, 0.5),
+      dominant: state.somaticState.dominant
     },
     // Dynamic capacity (sanitized)
     capacity: sanitize(state.capacity, 1)

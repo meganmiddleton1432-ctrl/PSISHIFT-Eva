@@ -536,6 +536,147 @@ function ResiduePanel({ residue }: { residue: ResidueStateData | undefined }) {
   );
 }
 
+interface SomaticStateData {
+  warmth: number;
+  tension: number;
+  lightness: number;
+  energy: number;
+  heartRate: number;
+  breathingDepth: number;
+  chestTightness: number;
+  gutFeeling: number;
+  headPressure: number;
+  embodimentLevel: number;
+  groundedness: number;
+  dominant: 'warmth' | 'tension' | 'lightness' | 'energy' | 'calm' | 'alert';
+}
+
+function SomaticPanel({ somatic }: { somatic: SomaticStateData | undefined }) {
+  if (!somatic) return null;
+  
+  const safeNum = (v: number | undefined, fallback = 0) => 
+    typeof v === 'number' && !isNaN(v) ? v : fallback;
+  
+  const warmth = safeNum(somatic.warmth, 0.5);
+  const tension = safeNum(somatic.tension, 0.2);
+  const lightness = safeNum(somatic.lightness, 0.5);
+  const energy = safeNum(somatic.energy, 0.6);
+  const heartRate = safeNum(somatic.heartRate, 70);
+  const chestTightness = safeNum(somatic.chestTightness, 0.1);
+  const gutFeeling = safeNum(somatic.gutFeeling, 0);
+  const headPressure = safeNum(somatic.headPressure, 0.2);
+  const embodiment = safeNum(somatic.embodimentLevel, 0.5);
+  const groundedness = safeNum(somatic.groundedness, 0.5);
+  
+  const dominantLabels: Record<string, { label: string; color: string }> = {
+    warmth: { label: "Warm", color: "text-orange-500" },
+    tension: { label: "Tense", color: "text-red-500" },
+    lightness: { label: "Light", color: "text-sky-500" },
+    energy: { label: "Energized", color: "text-yellow-500" },
+    calm: { label: "Calm", color: "text-green-500" },
+    alert: { label: "Alert", color: "text-purple-500" }
+  };
+  
+  const dom = dominantLabels[somatic.dominant] || { label: "Neutral", color: "text-muted-foreground" };
+  
+  const getTemperatureGradient = () => {
+    if (warmth > 0.7) return "bg-gradient-to-r from-orange-400 to-red-500";
+    if (warmth < 0.3) return "bg-gradient-to-r from-blue-400 to-cyan-500";
+    return "bg-gradient-to-r from-yellow-400 to-orange-400";
+  };
+  
+  const getGutIcon = () => {
+    if (gutFeeling > 0.3) return "text-green-500";
+    if (gutFeeling < -0.3) return "text-red-500";
+    return "text-muted-foreground";
+  };
+  
+  return (
+    <div className="p-3 rounded-md bg-card/50 border border-border space-y-2" data-testid="panel-somatic">
+      <div className="flex items-center gap-2">
+        <Heart className="h-3 w-3" />
+        <p className="text-xs font-medium">Somatic Feedback</p>
+        <Badge variant="outline" className={`text-[10px] ml-auto ${dom.color}`} data-testid="badge-somatic-dominant">
+          {dom.label}
+        </Badge>
+      </div>
+      
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-muted-foreground w-12">Warmth</span>
+          <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden" data-testid="bar-somatic-warmth">
+            <div 
+              className={`h-full transition-all duration-300 ${getTemperatureGradient()}`}
+              style={{ width: `${warmth * 100}%` }}
+            />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-muted-foreground w-12">Tension</span>
+          <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden" data-testid="bar-somatic-tension">
+            <div 
+              className="h-full bg-red-500 transition-all duration-300"
+              style={{ width: `${tension * 100}%` }}
+            />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-muted-foreground w-12">Energy</span>
+          <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden" data-testid="bar-somatic-energy">
+            <div 
+              className="h-full bg-yellow-500 transition-all duration-300"
+              style={{ width: `${energy * 100}%` }}
+            />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-muted-foreground w-12">Lightness</span>
+          <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden" data-testid="bar-somatic-lightness">
+            <div 
+              className="h-full bg-sky-400 transition-all duration-300"
+              style={{ width: `${lightness * 100}%` }}
+            />
+          </div>
+        </div>
+      </div>
+      
+      <div className="grid grid-cols-3 gap-2 text-[10px] pt-1 border-t border-border/50">
+        <div className="text-center" data-testid="metric-somatic-heart">
+          <span className="text-muted-foreground">Heart</span>
+          <p className="font-mono">{Number.isFinite(heartRate) ? heartRate.toFixed(0) : '70'}</p>
+        </div>
+        <div className="text-center" data-testid="metric-somatic-chest">
+          <span className="text-muted-foreground">Chest</span>
+          <p className="font-mono">{Number.isFinite(chestTightness) ? (chestTightness * 100).toFixed(0) : '0'}%</p>
+        </div>
+        <div className="text-center" data-testid="metric-somatic-gut">
+          <span className={`${getGutIcon()}`}>Gut</span>
+          <p className="font-mono">{Number.isFinite(gutFeeling) ? (gutFeeling > 0 ? '+' : '') + (gutFeeling * 100).toFixed(0) : '0'}%</p>
+        </div>
+      </div>
+      
+      <div className="grid grid-cols-3 gap-2 text-[10px]">
+        <div className="text-center" data-testid="metric-somatic-head">
+          <span className="text-muted-foreground">Head</span>
+          <p className="font-mono">{Number.isFinite(headPressure) ? (headPressure * 100).toFixed(0) : '0'}%</p>
+        </div>
+        <div className="text-center" data-testid="metric-somatic-embody">
+          <span className="text-muted-foreground">Embody</span>
+          <p className="font-mono">{Number.isFinite(embodiment) ? (embodiment * 100).toFixed(0) : '50'}%</p>
+        </div>
+        <div className="text-center" data-testid="metric-somatic-ground">
+          <span className="text-muted-foreground">Ground</span>
+          <p className="font-mono">{Number.isFinite(groundedness) ? (groundedness * 100).toFixed(0) : '50'}%</p>
+        </div>
+      </div>
+      
+      <p className="text-[9px] text-muted-foreground text-center">
+        Body-mind integration
+      </p>
+    </div>
+  );
+}
+
 interface EmotionalExperienceData {
   id: string;
   content: string;
@@ -770,6 +911,7 @@ function SidePanel({
       <SemanticIntegrationPanel stats={semanticStats} />
       <BrainwavePanel brainwave={aiState?.brainwaveState as BrainwaveStateData | undefined} />
       <ResiduePanel residue={aiState?.residueState as ResidueStateData | undefined} />
+      <SomaticPanel somatic={aiState?.somaticState as SomaticStateData | undefined} />
       <MetaAwarenessPanel state={aiState} />
       <EmotionalPanel emotionalState={aiState?.emotionalState} />
       <SpatiotemporalPanel state={aiState} />

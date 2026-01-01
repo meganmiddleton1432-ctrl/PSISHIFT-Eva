@@ -114,6 +114,24 @@ export const residueStateSchema = z.object({
 
 export type ResidueState = z.infer<typeof residueStateSchema>;
 
+// Somatic feedback state - embodied sensations derived from cognitive states
+export const somaticStateSchema = z.object({
+  warmth: z.number(),
+  tension: z.number(),
+  lightness: z.number(),
+  energy: z.number(),
+  heartRate: z.number(),
+  breathingDepth: z.number(),
+  chestTightness: z.number(),
+  gutFeeling: z.number(),
+  headPressure: z.number(),
+  embodimentLevel: z.number(),
+  groundedness: z.number(),
+  dominant: z.enum(['warmth', 'tension', 'lightness', 'energy', 'calm', 'alert']),
+});
+
+export type SomaticState = z.infer<typeof somaticStateSchema>;
+
 export const aiStateSchema = z.object({
   psiReal: z.number(),
   psiImag: z.number(),
@@ -127,6 +145,7 @@ export const aiStateSchema = z.object({
   spatiotemporalState: spatiotemporalStateSchema.optional(),
   brainwaveState: brainwaveStateSchema.optional(),
   residueState: residueStateSchema.optional(),
+  somaticState: somaticStateSchema.optional(),
   capacity: z.number().optional(),
 });
 
