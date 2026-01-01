@@ -119,7 +119,9 @@ function SimpleChart({
 function CompactMetrics({ aiState }: { aiState: AIState | null }) {
   const formatNum = (val: number | null | undefined, decimals: number, fallback: number) => {
     const n = val ?? fallback;
-    return Number.isFinite(n) ? n.toFixed(decimals) : (n > 0 ? "∞" : fallback.toFixed(decimals));
+    if (!Number.isFinite(n)) return "∞";
+    if (n > 1000000) return n.toExponential(2);
+    return n.toFixed(decimals);
   };
   
   return (

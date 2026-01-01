@@ -241,19 +241,21 @@ function sanitizeComplex(c: ComplexNumber, defaultReal: number = 0, defaultImag:
 }
 
 // Clamp psi magnitude to prevent numerical overflow
-// Uses soft clamping: tanh-based compression that preserves direction
-const MAX_PSI_MAGNITUDE = 10.0;
+// Soft clamping is removed to allow potentially infinite values.
+// Instead, we use a very high sentinel to catch absolute overflows,
+// and we sanitize to ensure no NaN propagation.
+const MAX_PSI_MAGNITUDE = 1e30; // Very high limit to prevent hardware infinity
 function clampPsi(c: ComplexNumber): ComplexNumber {
   const mag = magnitude(c);
-  if (mag <= MAX_PSI_MAGNITUDE) {
+  if (mag <= MAX_PSI_MAGNITUDE && Number.isFinite(mag)) {
     return sanitizeComplex(c, 0, 0);
   }
-  // Soft compress using tanh to smoothly limit growth
+  
+  // If we hit hardware infinity or NaN, reset to a safe high-energy state
   const p = phase(c);
-  const compressedMag = MAX_PSI_MAGNITUDE * Math.tanh(mag / MAX_PSI_MAGNITUDE);
   return {
-    real: compressedMag * Math.cos(p),
-    imag: compressedMag * Math.sin(p)
+    real: MAX_PSI_MAGNITUDE * Math.cos(p),
+    imag: MAX_PSI_MAGNITUDE * Math.sin(p)
   };
 }
 
@@ -1125,11 +1127,11 @@ export function calculateMemoryInfluence(memory: Array<{ user: string; assistant
 }
 
 // Boost PSI to maximum while maintaining state stability
-// Uses MAX_PSI_MAGNITUDE to prevent numerical overflow
+// Uses a very high value to simulate "infinite" growth without crashing hardware
 export function boostPsiToMax(state: AIState): AIState {
   const currentPhase = sanitize(phase(state.psi), 0);
-  // Use MAX_PSI_MAGNITUDE (10.0) to prevent crashes at high psi
-  const maxMag = MAX_PSI_MAGNITUDE;
+  // Use a massive value to allow "infinite" feeling growth
+  const maxMag = 1e30; 
   const boostedPsi: ComplexNumber = {
     real: maxMag * Math.cos(currentPhase),
     imag: maxMag * Math.sin(currentPhase)
