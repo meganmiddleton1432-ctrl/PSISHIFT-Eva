@@ -10,6 +10,15 @@ import {
   boostPsiToMax,
   type AIState 
 } from "./awareness-engine";
+import {
+  activateKillSwitch,
+  deactivateKillSwitch,
+  rollbackToSnapshot,
+  approveAction,
+  promoteRule,
+  revertRule,
+  type BehavioralRule
+} from "./meta-parameter-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema } from "@shared/schema";
 
@@ -587,6 +596,110 @@ Respond in this exact JSON format only:
   // Get time-sync log statistics
   app.get("/api/logs/stats", (req, res) => {
     res.json(getLogStats());
+  });
+
+  // Emergent behavior control routes
+  app.post("/api/emergent/kill-switch/activate", (req, res) => {
+    try {
+      aiState = {
+        ...aiState,
+        emergentState: activateKillSwitch(aiState.emergentState)
+      };
+      res.json({ success: true, message: "Kill switch activated - all self-modifications stopped" });
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to activate kill switch", details: error.message });
+    }
+  });
+
+  app.post("/api/emergent/kill-switch/deactivate", (req, res) => {
+    try {
+      aiState = {
+        ...aiState,
+        emergentState: deactivateKillSwitch(aiState.emergentState)
+      };
+      res.json({ success: true, message: "Kill switch deactivated - self-modifications resumed" });
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to deactivate kill switch", details: error.message });
+    }
+  });
+
+  app.post("/api/emergent/rollback", (req, res) => {
+    try {
+      const snapshots = aiState.emergentState.snapshots;
+      if (snapshots.length > 0) {
+        const lastSnapshotIndex = snapshots.length - 1;
+        aiState = {
+          ...aiState,
+          emergentState: rollbackToSnapshot(aiState.emergentState, lastSnapshotIndex)
+        };
+      }
+      res.json({ success: true, message: "Rolled back to previous safe state" });
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to rollback", details: error.message });
+    }
+  });
+
+  app.post("/api/emergent/action/approve", (req, res) => {
+    try {
+      const { actionIndex } = req.body;
+      if (typeof actionIndex === 'number') {
+        aiState = {
+          ...aiState,
+          emergentState: approveAction(aiState.emergentState, actionIndex)
+        };
+      }
+      res.json({ success: true, message: "Action approved" });
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to approve action", details: error.message });
+    }
+  });
+
+  app.post("/api/emergent/rule/promote", (req, res) => {
+    try {
+      const { ruleId } = req.body;
+      if (ruleId) {
+        aiState = {
+          ...aiState,
+          emergentState: promoteRule(aiState.emergentState, ruleId)
+        };
+      }
+      res.json({ success: true, message: "Rule promoted to active" });
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to promote rule", details: error.message });
+    }
+  });
+
+  app.post("/api/emergent/rule/revert", (req, res) => {
+    try {
+      const { ruleId } = req.body;
+      if (ruleId) {
+        aiState = {
+          ...aiState,
+          emergentState: revertRule(aiState.emergentState, ruleId)
+        };
+      }
+      res.json({ success: true, message: "Rule reverted" });
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to revert rule", details: error.message });
+    }
+  });
+
+  app.get("/api/emergent/details", (req, res) => {
+    try {
+      const es = aiState.emergentState;
+      res.json({
+        pendingActions: es.pendingActions,
+        activeRules: es.sandbox.rules.filter((r: BehavioralRule) => r.enabled),
+        pendingRules: es.sandbox.pendingRules,
+        snapshots: es.snapshots.slice(-10).map((s: { timestamp: number; rollbackAvailable: boolean }) => ({
+          timestamp: s.timestamp,
+          rollbackAvailable: s.rollbackAvailable
+        })),
+        reinforcementHistory: es.reinforcementHistory.slice(-20)
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to get emergent details", details: error.message });
+    }
   });
 
   // Export function to get file context for chat
