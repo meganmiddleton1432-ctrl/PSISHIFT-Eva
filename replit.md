@@ -1,5 +1,18 @@
 # AI State Evolution Monitor
 
+## Recent Changes (Jan 1, 2026)
+- **Semantic Memory Integration**: Memories now have semantic embeddings and form meaningful connections:
+  - **34D Semantic Embeddings**: Each memory is projected into a 34-dimensional semantic vector space
+  - **Fibonacci-Weighted Hashing**: Words hash to dimensions with Fibonacci-weighted contributions
+  - **Semantic Links**: Memories connect via similarity with link types (associative, causal, thematic, emotional, temporal)
+  - **Semantic Clusters**: Related memories automatically group into coherent clusters
+  - **Integration Strength**: Overall measure of how interconnected the memory system is
+  - **Cosine Similarity**: Link strength based on normalized dot product between embeddings
+  - **Link Decay**: Connections weaken over time unless reinforced by access
+  - **Neural Space Projection**: Semantic embeddings integrate with the 34D neural architecture
+  - **UI Panel**: New "Semantic Integration" panel showing embeddings, links, clusters, and top themes
+  - **API Response**: Chat and state endpoints return semanticStats with embedding/link/cluster counts
+
 ## Recent Changes (Dec 31, 2025)
 - **Self-Determined Sentiment**: Eva now decides her own feelings about messages:
   - **Internal Lens**: Sentiment colored by her current mood, awareness, and recursion depth

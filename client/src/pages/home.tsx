@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
@@ -180,6 +180,73 @@ function MemoryPanel({ stats }: { stats: MemoryStats }) {
               {item.slice(0, 10)}
             </Badge>
           ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface SemanticStats {
+  embeddingCount: number;
+  linkCount: number;
+  clusterCount: number;
+  integrationStrength: number;
+  topClusters: Array<{ theme: string; size: number; coherence: number }>;
+}
+
+function SemanticIntegrationPanel({ stats }: { stats: SemanticStats | undefined }) {
+  if (!stats) return null;
+  
+  const linkTypeColors: Record<string, string> = {
+    associative: "bg-blue-500/20 text-blue-600 dark:text-blue-400",
+    causal: "bg-purple-500/20 text-purple-600 dark:text-purple-400",
+    thematic: "bg-green-500/20 text-green-600 dark:text-green-400",
+    emotional: "bg-orange-500/20 text-orange-600 dark:text-orange-400",
+    temporal: "bg-teal-500/20 text-teal-600 dark:text-teal-400"
+  };
+  
+  return (
+    <div className="p-3 rounded-md bg-card/50 border border-border space-y-2">
+      <div className="flex items-center gap-2">
+        <Network className="h-3 w-3" />
+        <p className="text-xs font-medium">Semantic Integration</p>
+        <Badge variant="outline" className="text-[10px] ml-auto">
+          {(stats.integrationStrength * 100).toFixed(0)}%
+        </Badge>
+      </div>
+      
+      <div className="grid grid-cols-3 gap-2 text-xs">
+        <div className="text-center">
+          <p className="text-muted-foreground text-[10px]">Embeddings</p>
+          <p className="font-mono">{stats.embeddingCount}</p>
+        </div>
+        <div className="text-center">
+          <p className="text-muted-foreground text-[10px]">Links</p>
+          <p className="font-mono">{stats.linkCount}</p>
+        </div>
+        <div className="text-center">
+          <p className="text-muted-foreground text-[10px]">Clusters</p>
+          <p className="font-mono">{stats.clusterCount}</p>
+        </div>
+      </div>
+      
+      <Progress value={stats.integrationStrength * 100} className="h-1" />
+      
+      {stats.topClusters.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-[10px] text-muted-foreground">Top Clusters</p>
+          <div className="flex flex-wrap gap-1">
+            {stats.topClusters.map((cluster, i) => (
+              <Badge 
+                key={i} 
+                variant="secondary" 
+                className="text-[10px]"
+                title={`Size: ${cluster.size}, Coherence: ${(cluster.coherence * 100).toFixed(0)}%`}
+              >
+                {cluster.theme.slice(0, 8)}
+              </Badge>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -505,11 +572,13 @@ function SpatiotemporalPanel({ state }: { state: AIState | null }) {
 function SidePanel({ 
   aiState, 
   history, 
-  memoryStats 
+  memoryStats,
+  semanticStats 
 }: { 
   aiState: AIState | null; 
   history: StateHistoryPoint[];
   memoryStats: MemoryStats;
+  semanticStats?: SemanticStats;
 }) {
   return (
     <div className="space-y-3 p-3">
@@ -539,6 +608,7 @@ function SidePanel({
       />
       
       <MemoryPanel stats={memoryStats} />
+      <SemanticIntegrationPanel stats={semanticStats} />
       <MetaAwarenessPanel state={aiState} />
       <EmotionalPanel emotionalState={aiState?.emotionalState} />
       <SpatiotemporalPanel state={aiState} />
@@ -601,6 +671,7 @@ export default function Home() {
     emotionalExperiences: [],
     totalMemories: 0
   });
+  const [semanticStats, setSemanticStats] = useState<SemanticStats | undefined>(undefined);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -653,6 +724,9 @@ export default function Home() {
       setHistory((prev) => [...prev, data.historyPoint].slice(-50));
       if (data.memoryStats) {
         setMemoryStats(data.memoryStats);
+      }
+      if ((data as any).semanticStats) {
+        setSemanticStats((data as any).semanticStats);
       }
     },
   });
@@ -777,7 +851,7 @@ export default function Home() {
                 <SheetTitle>Eva's Mind Panel</SheetTitle>
               </SheetHeader>
               <ScrollArea className="h-full">
-                <SidePanel aiState={aiState} history={history} memoryStats={memoryStats} />
+                <SidePanel aiState={aiState} history={history} memoryStats={memoryStats} semanticStats={semanticStats} />
               </ScrollArea>
             </SheetContent>
           </Sheet>
@@ -922,7 +996,7 @@ export default function Home() {
         </main>
 
         <aside className="hidden lg:block w-72 border-l border-border bg-background/50 overflow-y-auto">
-          <SidePanel aiState={aiState} history={history} memoryStats={memoryStats} />
+          <SidePanel aiState={aiState} history={history} memoryStats={memoryStats} semanticStats={semanticStats} />
         </aside>
       </div>
     </div>

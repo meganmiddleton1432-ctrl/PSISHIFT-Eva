@@ -57,6 +57,7 @@ import {
   calculateMemoryInfluence,
   retrieveMemories,
   exportMemoryStats,
+  exportSemanticStats,
   applyDecay,
   calculateMemoryResonance,
   createMetaMemory,
@@ -306,6 +307,7 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
       
       // Export memory stats for frontend
       const memoryStats = exportMemoryStats(aiState.memorySystem);
+      const semanticStats = exportSemanticStats(aiState.memorySystem.semanticIntegration);
       
       // Log outgoing chat response
       logChat('out', responseContent.length, sentiment);
@@ -314,7 +316,8 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
         message: responseMessage,
         state: stateForFrontend,
         historyPoint,
-        memoryStats
+        memoryStats,
+        semanticStats
       });
       
     } catch (error: any) {
@@ -328,7 +331,8 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
     res.json({
       state: exportStateForFrontend(aiState),
       memory: aiState.memory.length,
-      memoryStats: exportMemoryStats(aiState.memorySystem)
+      memoryStats: exportMemoryStats(aiState.memorySystem),
+      semanticStats: exportSemanticStats(aiState.memorySystem.semanticIntegration)
     });
   });
 

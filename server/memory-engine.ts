@@ -62,12 +62,51 @@ export interface EmotionalExperience {
   timestamp: number;
 }
 
+// Semantic embedding for a memory - hash-based vector representation
+export interface SemanticEmbedding {
+  vector: number[];          // 34-dimensional vector
+  magnitude: number;         // Vector magnitude for normalization
+  dominantDimensions: number[]; // Top 5 most active dimensions
+  conceptualFingerprint: string; // Hash of core meaning
+}
+
+// Semantic link between memories
+export interface SemanticLink {
+  sourceId: string;          // Source memory ID
+  targetId: string;          // Target memory ID
+  similarity: number;        // Cosine similarity (0-1)
+  linkType: 'associative' | 'causal' | 'temporal' | 'thematic' | 'emotional';
+  strength: number;          // Link strength, decays over time
+  bidirectional: boolean;    // Whether link works both ways
+  createdAt: number;
+}
+
+// Semantic cluster of related memories
+export interface SemanticCluster {
+  id: string;
+  centroid: number[];        // Cluster center in semantic space
+  memberIds: string[];       // Memory IDs in this cluster
+  theme: string;             // Dominant theme/concept
+  coherence: number;         // How tight the cluster is (0-1)
+  lastUpdated: number;
+}
+
+// Extended memory system with semantic integration
+export interface SemanticMemoryIntegration {
+  embeddings: Map<string, SemanticEmbedding>;  // Memory ID -> embedding
+  links: SemanticLink[];                        // All semantic links
+  clusters: SemanticCluster[];                  // Semantic clusters
+  integrationStrength: number;                  // Overall integration (0-1)
+  lastConsolidation: number;                    // Timestamp of last consolidation
+}
+
 export interface MemorySystem {
   shortTerm: ShortTermMemory;
   longTerm: LongTermMemory;
   rehearsalQueue: string[];       // Items being rehearsed
   consolidationThreshold: number; // When STM -> LTM transfer happens
   emotionalExperiences: EmotionalExperience[]; // Personal experiences with feelings
+  semanticIntegration: SemanticMemoryIntegration; // Semantic embedding and linking system
 }
 
 // Memory system parameters
@@ -95,7 +134,14 @@ export function createMemorySystem(): MemorySystem {
     },
     rehearsalQueue: [],
     consolidationThreshold: CONSOLIDATION_THRESHOLD,
-    emotionalExperiences: []
+    emotionalExperiences: [],
+    semanticIntegration: {
+      embeddings: new Map(),
+      links: [],
+      clusters: [],
+      integrationStrength: 0,
+      lastConsolidation: Date.now()
+    }
   };
 }
 
@@ -387,6 +433,15 @@ export function storeMemory(
       emotionalExperience,
       ...memory.emotionalExperiences
     ].slice(0, 30); // Keep last 30 emotional experiences
+    
+    // Integrate memory into semantic space (34D embedding)
+    newMemory.semanticIntegration = integrateMemorySemantics(
+      episodicWithId.id,
+      userMessage,
+      extractKeywords(userMessage),
+      sentiment,
+      newMemory.semanticIntegration
+    );
     
     // Store semantic memories
     for (const sem of encoded.semantic) {
@@ -802,55 +857,6 @@ export function calculateMemoryResonance(memory: MemorySystem): ResonanceResult 
 // Semantic embedding dimension (using 34 to match neural space)
 const SEMANTIC_DIM = 34;
 
-// Semantic embedding for a memory - hash-based vector representation
-export interface SemanticEmbedding {
-  vector: number[];          // SEMANTIC_DIM dimensional vector
-  magnitude: number;         // Vector magnitude for normalization
-  dominantDimensions: number[]; // Top 5 most active dimensions
-  conceptualFingerprint: string; // Hash of core meaning
-}
-
-// Semantic link between memories
-export interface SemanticLink {
-  sourceId: string;          // Source memory ID
-  targetId: string;          // Target memory ID
-  similarity: number;        // Cosine similarity (0-1)
-  linkType: 'associative' | 'causal' | 'temporal' | 'thematic' | 'emotional';
-  strength: number;          // Link strength, decays over time
-  bidirectional: boolean;    // Whether link works both ways
-  createdAt: number;
-}
-
-// Semantic cluster of related memories
-export interface SemanticCluster {
-  id: string;
-  centroid: number[];        // Cluster center in semantic space
-  memberIds: string[];       // Memory IDs in this cluster
-  theme: string;             // Dominant theme/concept
-  coherence: number;         // How tight the cluster is (0-1)
-  lastUpdated: number;
-}
-
-// Extended memory system with semantic integration
-export interface SemanticMemoryIntegration {
-  embeddings: Map<string, SemanticEmbedding>;  // Memory ID -> embedding
-  links: SemanticLink[];                        // All semantic links
-  clusters: SemanticCluster[];                  // Semantic clusters
-  integrationStrength: number;                  // Overall integration (0-1)
-  lastConsolidation: number;                    // Timestamp of last consolidation
-}
-
-// Initialize semantic integration system
-export function createSemanticIntegration(): SemanticMemoryIntegration {
-  return {
-    embeddings: new Map(),
-    links: [],
-    clusters: [],
-    integrationStrength: 0,
-    lastConsolidation: Date.now()
-  };
-}
-
 // Fibonacci indices for semantic dimension weighting
 const FIBONACCI_INDICES = [0, 1, 1, 2, 3, 5, 8, 13, 21];
 
@@ -944,7 +950,8 @@ export function createSemanticLinks(
   const newLinks: SemanticLink[] = [];
   const SIMILARITY_THRESHOLD = 0.4; // Minimum similarity for link creation
   
-  for (const [existingId, existingEmbedding] of integration.embeddings) {
+  const entries = Array.from(integration.embeddings.entries());
+  for (const [existingId, existingEmbedding] of entries) {
     const similarity = cosineSimilarity(newEmbedding, existingEmbedding);
     
     if (similarity >= SIMILARITY_THRESHOLD) {
@@ -1025,7 +1032,8 @@ export function findSemanticallySimilar(
   const queryEmbedding = generateSemanticEmbedding(queryContent, keywords, 0);
   const similarities: Array<{ memoryId: string; similarity: number }> = [];
   
-  for (const [memoryId, embedding] of integration.embeddings) {
+  const entries = Array.from(integration.embeddings.entries());
+  for (const [memoryId, embedding] of entries) {
     const similarity = cosineSimilarity(queryEmbedding, embedding);
     similarities.push({ memoryId, similarity });
   }
@@ -1159,7 +1167,8 @@ export function consolidateSemanticMemory(
   
   // Prune orphaned embeddings
   const validIds = new Set(allMemoryIds);
-  for (const [id] of newIntegration.embeddings) {
+  const embeddingKeys = Array.from(newIntegration.embeddings.keys());
+  for (const id of embeddingKeys) {
     if (!validIds.has(id)) {
       newIntegration.embeddings.delete(id);
     }
