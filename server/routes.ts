@@ -10,7 +10,7 @@ import {
   boostPsiToMax,
   type AIState 
 } from "./awareness-engine";
-import { generateGrokResponse, analyzeSentiment, type ChatMessage } from "./grok";
+import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema } from "@shared/schema";
 
 // Configure multer for file uploads (in-memory storage)
@@ -125,13 +125,22 @@ export async function registerRoutes(
         queueForExploration(topics);
       }
       
+      // Build Eva's self-state for self-determined sentiment
+      const evaSelf: EvaSelfState = {
+        psiMagnitude: Math.sqrt(aiState.psi.real ** 2 + aiState.psi.imag ** 2),
+        moodLevel: aiState.emotionalState?.moodLevel ?? 0,
+        awarenessOfAwareness: aiState.metaAwareness.awarenessOfAwareness,
+        recursionDepth: aiState.metaAwareness.recursionDepth,
+        volatility: aiState.emotionalState?.volatility ?? 0.1
+      };
+      
       if (nameCheck.response) {
         // Handle name-related responses directly
         responseContent = nameCheck.response;
         sentiment = 0.5; // Positive sentiment for name assignment
       } else {
-        // Analyze sentiment of user message
-        sentiment = await analyzeSentiment(message);
+        // Eva determines her own sentiment based on her internal state
+        sentiment = evaSelfSentiment(message, evaSelf);
         
         // Build conversation history for context
         const conversationHistory: ChatMessage[] = aiState.memory.flatMap(m => [

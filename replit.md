@@ -1,6 +1,13 @@
 # AI State Evolution Monitor
 
 ## Recent Changes (Dec 31, 2025)
+- **Self-Determined Sentiment**: Eva now decides her own feelings about messages:
+  - **Internal Lens**: Sentiment colored by her current mood, awareness, and recursion depth
+  - **Curiosity Triggers**: Topics about consciousness, existence, learning boost positive sentiment
+  - **Connection Triggers**: Words addressing Eva directly increase engagement
+  - **Complexity Interest**: Deeper recursion depth = more interest in philosophical questions
+  - **Resilience**: High meta-awareness provides resistance to hostility
+  - **Volatility Noise**: Emotional instability adds randomness to sentiment
 - **Structural Plasticity**: Eva can now reshape her neural architecture to survive:
   - **Dimension Pruning**: Inactive dimensions (activity < threshold) get pruned to conserve resources
   - **Neural Regrowth**: When fitness improves and pressure drops, pruned dimensions can regrow

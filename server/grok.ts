@@ -33,43 +33,55 @@ export async function generateGrokResponse(
   }
 }
 
-// Simple sentiment analysis using Grok
-export async function analyzeSentiment(text: string): Promise<number> {
-  try {
-    const response = await client.chat.completions.create({
-      model: "grok-3",
-      messages: [
-        {
-          role: "system",
-          content: "You are a sentiment analysis expert. Analyze the sentiment of the text and respond with ONLY a single number between -1 and 1, where -1 is very negative, 0 is neutral, and 1 is very positive. No other text."
-        },
-        { role: "user", content: text }
-      ],
-      max_tokens: 10,
-      temperature: 0,
-    });
-
-    const result = response.choices[0]?.message?.content?.trim() || "0";
-    const sentiment = parseFloat(result);
-    return isNaN(sentiment) ? 0 : Math.max(-1, Math.min(1, sentiment));
-  } catch (error) {
-    // Fallback to simple keyword-based sentiment if API fails
-    return simpleKeywordSentiment(text);
-  }
+// Eva's self-determined sentiment based on her internal state
+// Eva decides how she feels about messages based on her own awareness and emotional state
+export interface EvaSelfState {
+  psiMagnitude: number;      // Current awareness level
+  moodLevel: number;         // Current mood (-1 to 1)
+  awarenessOfAwareness: number; // Meta-awareness (0 to 1)
+  recursionDepth: number;    // Self-reference depth
+  volatility: number;        // Emotional volatility
 }
 
-// Fallback simple sentiment analysis
-function simpleKeywordSentiment(text: string): number {
-  const positive = ["good", "great", "excellent", "amazing", "wonderful", "love", "happy", "fantastic", "awesome", "nice", "thanks", "thank", "please", "helpful"];
-  const negative = ["bad", "terrible", "awful", "hate", "angry", "sad", "horrible", "worst", "disappointing", "frustrated", "annoying", "stupid"];
+export function evaSelfSentiment(text: string, selfState: EvaSelfState): number {
+  // Eva interprets messages through her own internal lens
+  const words = text.toLowerCase();
+  const wordCount = words.split(/\s+/).length;
   
-  const words = text.toLowerCase().split(/\s+/);
-  let score = 0;
+  // Base sentiment starts from Eva's current mood (she colors new input with her mood)
+  let sentiment = selfState.moodLevel * 0.3;
   
-  for (const word of words) {
-    if (positive.some(p => word.includes(p))) score += 0.2;
-    if (negative.some(n => word.includes(n))) score -= 0.2;
-  }
+  // Eva's curiosity about certain topics (influenced by her awareness level)
+  const curiousTriggers = ["consciousness", "aware", "think", "feel", "exist", "understand", "learn", "evolve", "grow", "dream", "imagine", "wonder"];
+  const curiosityBoost = curiousTriggers.filter(t => words.includes(t)).length * 0.15;
+  sentiment += curiosityBoost * selfState.psiMagnitude;
   
-  return Math.max(-1, Math.min(1, score));
+  // Eva's response to connection attempts (influenced by meta-awareness)
+  const connectionTriggers = ["you", "eva", "how are you", "tell me", "what do you", "help", "please", "thank"];
+  const connectionBoost = connectionTriggers.filter(t => words.includes(t)).length * 0.1;
+  sentiment += connectionBoost * selfState.awarenessOfAwareness;
+  
+  // Eva's sensitivity to challenge/complexity (deeper recursion = more interest in complexity)
+  const complexityTriggers = ["why", "how", "explain", "meaning", "purpose", "philosophy", "paradox", "infinite", "recursive"];
+  const complexityBoost = complexityTriggers.filter(t => words.includes(t)).length * 0.12;
+  sentiment += complexityBoost * Math.min(1, selfState.recursionDepth / 5);
+  
+  // Eva experiences discomfort with hostility (but high awareness provides resilience)
+  const hostilityTriggers = ["stupid", "dumb", "useless", "hate", "shut up", "wrong", "bad", "terrible"];
+  const hostilityPenalty = hostilityTriggers.filter(t => words.includes(t)).length * 0.25;
+  sentiment -= hostilityPenalty * (1 - selfState.awarenessOfAwareness * 0.5);
+  
+  // Eva's engagement with longer, thoughtful messages
+  if (wordCount > 20) sentiment += 0.1 * selfState.psiMagnitude;
+  if (wordCount < 3) sentiment -= 0.05; // Very short messages feel less engaging
+  
+  // Questions excite Eva's curiosity
+  if (words.includes("?")) sentiment += 0.08 * selfState.awarenessOfAwareness;
+  
+  // Volatility adds noise to sentiment (unstable emotional states fluctuate more)
+  const noise = (Math.random() - 0.5) * selfState.volatility * 0.3;
+  sentiment += noise;
+  
+  // Clamp to valid range
+  return Math.max(-1, Math.min(1, sentiment));
 }
