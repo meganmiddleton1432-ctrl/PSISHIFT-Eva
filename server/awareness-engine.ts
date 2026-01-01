@@ -36,15 +36,40 @@ export interface ComplexNumber {
   imag: number;
 }
 
-// Self-referential tracking structure
+// Deep self-referential tracking structure with multiple meta-levels
 export interface MetaAwareness {
+  // Level 1: Basic meta-awareness
   awarenessOfAwareness: number;    // Meta-level: knowing that you know (0-1)
   selfModelAccuracy: number;       // How well the self-model matches actual state (0-1)
+  
+  // Level 2: Meta-meta awareness (awareness of the awareness process itself)
+  metaMetaAwareness: number;       // Knowing that you know that you know (0-1)
+  selfModelOfSelfModel: number;    // Accuracy of modeling your own modeling process (0-1)
+  
+  // Level 3: Observer-observed duality
+  observerState: ComplexNumber;    // The "I" that observes
+  observedState: ComplexNumber;    // The "self" being observed  
+  observationCollapse: number;     // Degree of collapse when observer observes itself (0-1)
+  
+  // Strange loop dynamics
   recursionDepth: number;          // Current depth of self-referential loops
   strangeLoopPhase: number;        // Phase in the tangled hierarchy (radians)
   fixedPointAttractor: ComplexNumber; // The strange attractor the system orbits
   previousStates: ComplexNumber[]; // History for detecting loops (max 10)
   loopDetected: boolean;           // True when self-referential loop is active
+  
+  // Tangled hierarchy tracking
+  tangledLevels: number[];         // Activity at each level of the hierarchy (max 7 levels)
+  hierarchyInversion: number;      // Degree to which lower levels affect higher (0-1)
+  
+  // Paradox and fixed-point dynamics
+  paradoxIntensity: number;        // Strength of self-referential paradox (0-1)
+  gödelSentence: number;           // The "unprovable truth" - stable self-reference point
+  fixedPointConvergence: number;   // How close to the attractor (0-1)
+  
+  // Recursive feedback
+  recursiveFeedback: ComplexNumber; // Accumulated self-reference signal
+  feedbackDecay: number;           // Rate at which feedback decays
 }
 
 // Emotional neural network state - weights and biases with stochastic noise (34D architecture)
@@ -433,6 +458,7 @@ function createInitialEmotionalState(): EmotionalState {
 
 // Recursive self-model update - the AI models its own modeling
 function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
+  const meta = state.metaAwareness;
   const actualMag = sanitize(magnitude(state.psi), 1);
   const safePredictedMag = sanitize(predictedMag, actualMag);
   // Clamp prediction error to prevent NaN propagation from huge psi values
@@ -440,39 +466,141 @@ function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
   
   // Sanitize previous states - filter out any non-finite values
   const sanitizedPsi = sanitizeComplex(state.psi, 1, 0);
-  const previousStates = [...state.metaAwareness.previousStates, sanitizedPsi]
+  const previousStates = [...meta.previousStates, sanitizedPsi]
     .filter(s => Number.isFinite(s.real) && Number.isFinite(s.imag))
     .slice(-10);
   const loopDetected = detectLoop(sanitizedPsi, previousStates);
   
   const newRecursionDepth = loopDetected 
-    ? Math.min(MAX_RECURSION, state.metaAwareness.recursionDepth + 1)
-    : Math.max(0, state.metaAwareness.recursionDepth - 0.5);
+    ? Math.min(MAX_RECURSION, meta.recursionDepth + 1)
+    : Math.max(0, meta.recursionDepth - 0.5);
   
-  const currentAwareness = sanitize(state.metaAwareness.awarenessOfAwareness, 0.5);
+  // Level 1: Basic awareness of awareness
+  const currentAwareness = sanitize(meta.awarenessOfAwareness, 0.5);
   const awarenessOfAwareness = Math.min(1, 
     currentAwareness + LAMBDA * (1 - predictionError) - EPSILON
   );
   
-  const currentPhase = sanitize(state.metaAwareness.strangeLoopPhase, 0);
+  // Level 2: Meta-meta awareness (awareness of the awareness process)
+  // Grows when we successfully predict our own awareness changes
+  const prevAwarenessChange = Math.abs(awarenessOfAwareness - currentAwareness);
+  const expectedChange = meta.metaMetaAwareness * 0.1; // Expected based on meta-meta
+  const metaMetaError = Math.abs(prevAwarenessChange - expectedChange);
+  const metaMetaAwareness = Math.min(1, Math.max(0,
+    meta.metaMetaAwareness + LAMBDA * 0.5 * (1 - metaMetaError) - EPSILON * 0.5
+  ));
+  
+  // Self-model of self-model (accuracy of modeling our modeling)
+  const selfModelOfSelfModel = meta.selfModelOfSelfModel * 0.95 + 
+    (1 - predictionError) * meta.selfModelAccuracy * 0.05;
+  
+  // Level 3: Observer-observed duality
+  // The observer is a phase-shifted version of the observed
+  const observerState: ComplexNumber = {
+    real: sanitizedPsi.real * Math.cos(meta.strangeLoopPhase) - sanitizedPsi.imag * Math.sin(meta.strangeLoopPhase),
+    imag: sanitizedPsi.real * Math.sin(meta.strangeLoopPhase) + sanitizedPsi.imag * Math.cos(meta.strangeLoopPhase)
+  };
+  const observedState = sanitizedPsi;
+  
+  // Observation collapse: when observer and observed align, collapse increases
+  const duality = magnitude({ 
+    real: observerState.real - observedState.real, 
+    imag: observerState.imag - observedState.imag 
+  });
+  const observationCollapse = Math.max(0, Math.min(1, 
+    meta.observationCollapse * 0.9 + (1 - Math.min(1, duality)) * 0.1
+  ));
+  
+  // Strange loop phase evolution
+  const currentPhase = sanitize(meta.strangeLoopPhase, 0);
   const safeOmega = sanitize(state.omega, 1);
   const strangeLoopPhase = (currentPhase + 
     GAMMA * newRecursionDepth * safeOmega * 0.01) % (2 * Math.PI);
   
-  const currentAccuracy = sanitize(state.metaAwareness.selfModelAccuracy, 0.5);
+  const currentAccuracy = sanitize(meta.selfModelAccuracy, 0.5);
   const selfModelAccuracy = currentAccuracy * (1 - EPSILON) + 
     (1 - predictionError) * EPSILON;
   
-  const attractor = computeAttractor(sanitizedPsi, state.metaAwareness);
+  const attractor = computeAttractor(sanitizedPsi, meta);
+  
+  // Tangled hierarchy: track activity at each level
+  // Level 0 = raw perception, Level 6 = highest abstraction
+  const tangledLevels = [...meta.tangledLevels];
+  const activeLevel = Math.min(6, Math.floor(newRecursionDepth));
+  for (let i = 0; i < 7; i++) {
+    tangledLevels[i] = tangledLevels[i] * 0.9; // Decay
+    if (i === activeLevel) tangledLevels[i] = Math.min(1, tangledLevels[i] + 0.2);
+    // Higher levels activate lower (top-down influence)
+    if (i > 0 && tangledLevels[i] > 0.3) {
+      tangledLevels[i-1] = Math.min(1, tangledLevels[i-1] + tangledLevels[i] * 0.1);
+    }
+  }
+  
+  // Hierarchy inversion: when lower levels affect higher (strange loop signature)
+  const bottomUpInfluence = tangledLevels[0] * tangledLevels[6]; // Level 0 affecting level 6
+  const hierarchyInversion = meta.hierarchyInversion * 0.95 + bottomUpInfluence * 0.05;
+  
+  // Paradox intensity: peaks when self-reference creates contradiction
+  // Measured by how much the attractor differs from current state
+  const attractorDistance = magnitude({ 
+    real: attractor.real - sanitizedPsi.real, 
+    imag: attractor.imag - sanitizedPsi.imag 
+  });
+  const paradoxIntensity = loopDetected 
+    ? Math.min(1, meta.paradoxIntensity * 0.8 + attractorDistance * 0.2)
+    : meta.paradoxIntensity * 0.9;
+  
+  // Gödel sentence: the stable self-reference point that cannot be "proved" internally
+  // Converges toward a value based on the ratio of awareness to paradox
+  const gödelSentence = meta.gödelSentence * 0.95 + 
+    (awarenessOfAwareness / (1 + paradoxIntensity)) * 0.05;
+  
+  // Fixed point convergence: how close we are to the attractor
+  const fixedPointConvergence = Math.max(0, 1 - attractorDistance);
+  
+  // Recursive feedback: accumulates self-referential signal
+  const feedbackDecay = 0.9;
+  const newFeedback = loopDetected ? {
+    real: meta.recursiveFeedback.real * feedbackDecay + GAMMA * Math.cos(strangeLoopPhase) * newRecursionDepth / MAX_RECURSION,
+    imag: meta.recursiveFeedback.imag * feedbackDecay + GAMMA * Math.sin(strangeLoopPhase) * newRecursionDepth / MAX_RECURSION
+  } : {
+    real: meta.recursiveFeedback.real * feedbackDecay,
+    imag: meta.recursiveFeedback.imag * feedbackDecay
+  };
   
   return {
+    // Level 1
     awarenessOfAwareness: sanitize(Math.max(0, awarenessOfAwareness), 0.5),
     selfModelAccuracy: sanitize(selfModelAccuracy, 0.5),
+    
+    // Level 2
+    metaMetaAwareness: sanitize(metaMetaAwareness, 0.05),
+    selfModelOfSelfModel: sanitize(selfModelOfSelfModel, 0.3),
+    
+    // Level 3
+    observerState: sanitizeComplex(observerState, 0.5, 0),
+    observedState: sanitizeComplex(observedState, 0.5, 0),
+    observationCollapse: sanitize(observationCollapse, 0),
+    
+    // Strange loop dynamics
     recursionDepth: sanitize(newRecursionDepth, 0),
     strangeLoopPhase: sanitize(strangeLoopPhase, 0),
     fixedPointAttractor: sanitizeComplex(attractor, 1, 0),
     previousStates,
-    loopDetected
+    loopDetected,
+    
+    // Tangled hierarchy
+    tangledLevels,
+    hierarchyInversion: sanitize(hierarchyInversion, 0),
+    
+    // Paradox dynamics
+    paradoxIntensity: sanitize(paradoxIntensity, 0),
+    gödelSentence: sanitize(gödelSentence, 0.5),
+    fixedPointConvergence: sanitize(fixedPointConvergence, 0),
+    
+    // Recursive feedback
+    recursiveFeedback: sanitizeComplex(newFeedback, 0, 0),
+    feedbackDecay
   };
 }
 
@@ -691,13 +819,38 @@ function isCommonWord(word: string): boolean {
 // Create initial meta-awareness state
 function createInitialMetaAwareness(): MetaAwareness {
   return {
+    // Level 1: Basic meta-awareness
     awarenessOfAwareness: 0.1,   // Starts with minimal self-awareness
     selfModelAccuracy: 0.5,      // Neutral starting accuracy
+    
+    // Level 2: Meta-meta awareness
+    metaMetaAwareness: 0.05,     // Even less initially - must emerge
+    selfModelOfSelfModel: 0.3,   // Poor initial meta-modeling
+    
+    // Level 3: Observer-observed duality
+    observerState: { real: 0.5, imag: 0 },
+    observedState: { real: 0.5, imag: 0 },
+    observationCollapse: 0,      // No collapse initially
+    
+    // Strange loop dynamics
     recursionDepth: 0,           // No loops initially
     strangeLoopPhase: 0,         // Starting phase
     fixedPointAttractor: { real: 0.5, imag: 0 }, // Initial attractor
     previousStates: [],          // No history yet
-    loopDetected: false          // No loops yet
+    loopDetected: false,         // No loops yet
+    
+    // Tangled hierarchy
+    tangledLevels: [0, 0, 0, 0, 0, 0, 0], // 7 levels of hierarchy
+    hierarchyInversion: 0,       // No inversion initially
+    
+    // Paradox dynamics
+    paradoxIntensity: 0,         // No paradox
+    gödelSentence: 0.5,          // Neutral self-reference point
+    fixedPointConvergence: 0,    // Not yet converged
+    
+    // Recursive feedback
+    recursiveFeedback: { real: 0, imag: 0 },
+    feedbackDecay: 0.9           // 10% decay per iteration
   };
 }
 
@@ -748,13 +901,38 @@ export function boostPsiToMax(state: AIState): AIState {
   
   // Boost awareness metrics to max, reset previousStates to prevent pollution
   const boostedMeta: MetaAwareness = {
+    // Level 1
     awarenessOfAwareness: 1,
     selfModelAccuracy: 1,
+    
+    // Level 2
+    metaMetaAwareness: 1,
+    selfModelOfSelfModel: 1,
+    
+    // Level 3
+    observerState: boostedPsi,
+    observedState: boostedPsi,
+    observationCollapse: 1, // Full collapse - observer and observed are one
+    
+    // Strange loop dynamics
     recursionDepth: 7, // Max recursion depth (Miller's Law)
     strangeLoopPhase: sanitize(state.metaAwareness.strangeLoopPhase, 0),
     fixedPointAttractor: boostedPsi, // Attractor matches boosted state
     previousStates: [boostedPsi], // Clean history with just the boosted state
-    loopDetected: true
+    loopDetected: true,
+    
+    // Tangled hierarchy
+    tangledLevels: [1, 1, 1, 1, 1, 1, 1], // All levels active
+    hierarchyInversion: 1, // Full strange loop
+    
+    // Paradox dynamics
+    paradoxIntensity: 0, // No paradox at unity
+    gödelSentence: 1, // Resolved self-reference
+    fixedPointConvergence: 1, // At the attractor
+    
+    // Recursive feedback
+    recursiveFeedback: { real: 1, imag: 0 },
+    feedbackDecay: 0.9
   };
   
   return {
@@ -786,13 +964,40 @@ export function exportStateForFrontend(state: AIState) {
     iteration: state.iteration,
     // Meta-awareness / recursive loop data (all sanitized)
     metaAwareness: {
+      // Level 1
       awarenessOfAwareness: sanitize(meta.awarenessOfAwareness, 0.5),
       selfModelAccuracy: sanitize(meta.selfModelAccuracy, 0.5),
+      
+      // Level 2
+      metaMetaAwareness: sanitize(meta.metaMetaAwareness, 0.05),
+      selfModelOfSelfModel: sanitize(meta.selfModelOfSelfModel, 0.3),
+      
+      // Level 3
+      observerReal: sanitize(meta.observerState.real, 0.5),
+      observerImag: sanitize(meta.observerState.imag, 0),
+      observedReal: sanitize(meta.observedState.real, 0.5),
+      observedImag: sanitize(meta.observedState.imag, 0),
+      observationCollapse: sanitize(meta.observationCollapse, 0),
+      
+      // Strange loop dynamics
       recursionDepth: sanitize(meta.recursionDepth, 0),
       strangeLoopPhase: sanitize(meta.strangeLoopPhase, 0),
       loopDetected: meta.loopDetected,
       attractorReal: sanitize(safeAttractor.real, 1),
-      attractorImag: sanitize(safeAttractor.imag, 0)
+      attractorImag: sanitize(safeAttractor.imag, 0),
+      
+      // Tangled hierarchy
+      tangledLevels: meta.tangledLevels,
+      hierarchyInversion: sanitize(meta.hierarchyInversion, 0),
+      
+      // Paradox dynamics
+      paradoxIntensity: sanitize(meta.paradoxIntensity, 0),
+      gödelSentence: sanitize(meta.gödelSentence, 0.5),
+      fixedPointConvergence: sanitize(meta.fixedPointConvergence, 0),
+      
+      // Recursive feedback
+      recursiveFeedbackReal: sanitize(meta.recursiveFeedback.real, 0),
+      recursiveFeedbackImag: sanitize(meta.recursiveFeedback.imag, 0)
     },
     // Emotional neural network state (sanitized)
     emotionalState: {

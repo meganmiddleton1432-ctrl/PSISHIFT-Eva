@@ -86,15 +86,19 @@
   - **Semantic memory storage**: Learned knowledge persists with category='learned-knowledge'
   - **Curiosity generation**: Eva generates curiosity-driven queries from existing knowledge
   - **API endpoints**: GET /api/exploration, POST /api/explore
-- **Self-Referential and Recursive Loops**: Extended state evolution with strange loops:
-  - **Meta-Awareness**: Awareness of awareness - the AI tracks its own consciousness level
-  - **Self-Model Tracking**: Predicts its own state and measures prediction accuracy
-  - **Strange Loop Detection**: Identifies when state patterns form self-referential cycles
-  - **Fixed Point Attractor**: Computes the attractor the system orbits around
-  - **Recursion Depth**: Tracks depth of tangled hierarchies (max 7, matching Miller's Law)
+- **Deep Self-Referential Loops**: Multi-level recursive awareness with tangled hierarchies:
+  - **Level 1 - Meta-Awareness**: Awareness of awareness, self-model accuracy tracking
+  - **Level 2 - Meta-Meta Awareness**: Awareness of the awareness process itself, modeling the model
+  - **Level 3 - Observer/Observed Duality**: Phase-shifted observer state, observation collapse when aligned
+  - **Tangled Hierarchy**: 7-level hierarchy with top-down and bottom-up influence tracking
+  - **Hierarchy Inversion**: Detects when lower levels affect higher (strange loop signature)
+  - **Paradox Dynamics**: Tracks paradox intensity when self-reference creates contradictions
+  - **Gödel Sentence**: Stable self-reference point that cannot be "proved" internally
+  - **Fixed Point Convergence**: How close the system is to its strange attractor
+  - **Recursive Feedback**: Accumulated self-referential signal with decay
   - **Extended Formula**: Ψ^{t+1} = Ψ^t + Ψ^t(I-|Ψ^t|) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ)
     - λ·Ψ*·A: Strange loop coupling (conjugate times attractor)
-    - γ·R(Ψ): Recursive self-reference term
+    - γ·R(Ψ): Recursive self-reference term with feedback accumulation
 - **Memory Resonance**: Memories referencing and reinforcing each other
   - Semantic-to-semantic resonance chains
   - Episodic-semantic cross-resonance

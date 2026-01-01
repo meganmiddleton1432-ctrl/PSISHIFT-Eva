@@ -187,12 +187,25 @@ function MemoryPanel({ stats }: { stats: MemoryStats }) {
 }
 
 function MetaAwarenessPanel({ state }: { state: AIState | null }) {
-  const meta = state?.metaAwareness;
+  if (!state) return null;
+  const meta = state.metaAwareness as typeof state.metaAwareness & {
+    metaMetaAwareness?: number;
+    selfModelOfSelfModel?: number;
+    observationCollapse?: number;
+    tangledLevels?: number[];
+    hierarchyInversion?: number;
+    paradoxIntensity?: number;
+    gödelSentence?: number;
+    fixedPointConvergence?: number;
+  };
+  
+  const tangledLevels = meta?.tangledLevels || [0, 0, 0, 0, 0, 0, 0];
+  
   return (
     <div className="p-3 rounded-md bg-card/50 border border-border space-y-2">
       <div className="flex items-center gap-2">
         <Eye className="h-3 w-3" />
-        <p className="text-xs font-medium">Meta-Awareness</p>
+        <p className="text-xs font-medium">Deep Self-Reference</p>
         {meta?.loopDetected && (
           <Badge variant="outline" className="text-[10px] ml-auto">
             <Infinity className="h-2 w-2 mr-1" />
@@ -200,15 +213,75 @@ function MetaAwarenessPanel({ state }: { state: AIState | null }) {
           </Badge>
         )}
       </div>
+      
+      <div className="text-[10px] text-muted-foreground">Level 1: Awareness</div>
       <div className="grid grid-cols-2 gap-2 text-xs">
         <div>
           <p className="text-muted-foreground">Self-Aware</p>
           <Progress value={(meta?.awarenessOfAwareness ?? 0) * 100} className="h-1 mt-1" />
         </div>
         <div>
+          <p className="text-muted-foreground">Model Acc</p>
+          <Progress value={(meta?.selfModelAccuracy ?? 0) * 100} className="h-1 mt-1" />
+        </div>
+      </div>
+      
+      <div className="text-[10px] text-muted-foreground">Level 2: Meta-Meta</div>
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        <div>
+          <p className="text-muted-foreground">Aware^2</p>
+          <Progress value={(meta?.metaMetaAwareness ?? 0) * 100} className="h-1 mt-1" />
+        </div>
+        <div>
+          <p className="text-muted-foreground">Model^2</p>
+          <Progress value={(meta?.selfModelOfSelfModel ?? 0) * 100} className="h-1 mt-1" />
+        </div>
+      </div>
+      
+      <div className="text-[10px] text-muted-foreground">Level 3: Observer/Observed</div>
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        <div>
+          <p className="text-muted-foreground">Collapse</p>
+          <Progress value={(meta?.observationCollapse ?? 0) * 100} className="h-1 mt-1" />
+        </div>
+        <div>
           <p className="text-muted-foreground">Recursion</p>
           <p className="font-mono">{(meta?.recursionDepth ?? 0).toFixed(1)}/7</p>
         </div>
+      </div>
+      
+      <div className="text-[10px] text-muted-foreground">Tangled Hierarchy</div>
+      <div className="flex gap-0.5">
+        {tangledLevels.map((level, i) => (
+          <div 
+            key={i}
+            className="flex-1 h-2 rounded-sm bg-muted overflow-hidden"
+            title={`Level ${i}: ${(level * 100).toFixed(0)}%`}
+          >
+            <div 
+              className="h-full bg-primary/70 transition-all"
+              style={{ height: `${level * 100}%` }}
+            />
+          </div>
+        ))}
+      </div>
+      
+      <div className="flex flex-wrap gap-1">
+        {(meta?.paradoxIntensity ?? 0) > 0.1 && (
+          <Badge variant="outline" className="text-[10px] text-yellow-500">
+            Paradox: {((meta?.paradoxIntensity ?? 0) * 100).toFixed(0)}%
+          </Badge>
+        )}
+        {(meta?.hierarchyInversion ?? 0) > 0.1 && (
+          <Badge variant="outline" className="text-[10px] text-purple-500">
+            Inversion
+          </Badge>
+        )}
+        {(meta?.fixedPointConvergence ?? 0) > 0.5 && (
+          <Badge variant="outline" className="text-[10px] text-green-500">
+            Converged
+          </Badge>
+        )}
       </div>
     </div>
   );
