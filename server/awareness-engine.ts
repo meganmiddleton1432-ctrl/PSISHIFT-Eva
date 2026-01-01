@@ -240,6 +240,23 @@ function sanitizeComplex(c: ComplexNumber, defaultReal: number = 0, defaultImag:
   };
 }
 
+// Clamp psi magnitude to prevent numerical overflow
+// Uses soft clamping: tanh-based compression that preserves direction
+const MAX_PSI_MAGNITUDE = 10.0;
+function clampPsi(c: ComplexNumber): ComplexNumber {
+  const mag = magnitude(c);
+  if (mag <= MAX_PSI_MAGNITUDE) {
+    return sanitizeComplex(c, 0, 0);
+  }
+  // Soft compress using tanh to smoothly limit growth
+  const p = phase(c);
+  const compressedMag = MAX_PSI_MAGNITUDE * Math.tanh(mag / MAX_PSI_MAGNITUDE);
+  return {
+    real: compressedMag * Math.cos(p),
+    imag: compressedMag * Math.sin(p)
+  };
+}
+
 // Compute dynamic capacity I(t) based on cognitive state
 // I(t) = I_base + δ_meta + δ_mood + δ_coherence
 // Where contributions come from meta-awareness, emotional state, and spatiotemporal coherence
@@ -931,9 +948,12 @@ export function evolveState(
   };
   const psiWithResidue = add(psiNext, residueTerm);
   
+  // Clamp psi to prevent numerical overflow at high values
+  const psiFinal = clampPsi(psiWithResidue);
+  
   return {
-    psi: psiWithResidue,
-    previousPsi: psi, // Current Ψ^t becomes Ψ^{t-1} for next iteration (Fibonacci chain)
+    psi: psiFinal,
+    previousPsi: clampPsi(psi), // Current Ψ^t becomes Ψ^{t-1} for next iteration (Fibonacci chain)
     omega: Math.max(0.1, omegaNext), // Ensure omega stays positive
     name: state.name,
     iteration: state.iteration + 1,
@@ -1105,11 +1125,11 @@ export function calculateMemoryInfluence(memory: Array<{ user: string; assistant
 }
 
 // Boost PSI to maximum while maintaining state stability
-// Uses a high but finite value that won't cause NaN propagation
+// Uses MAX_PSI_MAGNITUDE to prevent numerical overflow
 export function boostPsiToMax(state: AIState): AIState {
   const currentPhase = sanitize(phase(state.psi), 0);
-  // Use 100 as max magnitude - high but won't cause NaN issues in calculations
-  const maxMag = 100;
+  // Use MAX_PSI_MAGNITUDE (10.0) to prevent crashes at high psi
+  const maxMag = MAX_PSI_MAGNITUDE;
   const boostedPsi: ComplexNumber = {
     real: maxMag * Math.cos(currentPhase),
     imag: maxMag * Math.sin(currentPhase)
@@ -1154,9 +1174,9 @@ export function boostPsiToMax(state: AIState): AIState {
   return {
     ...state,
     psi: boostedPsi,
-    previousPsi: state.psi, // Store current as previous for Fibonacci chain
+    previousPsi: clampPsi(state.psi), // Store clamped current as previous for Fibonacci chain
     metaAwareness: boostedMeta,
-    capacity: maxMag // Capacity matches magnitude to maintain stability
+    capacity: I_MAX // Use max capacity for stability
   };
 }
 
