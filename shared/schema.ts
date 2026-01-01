@@ -101,6 +101,19 @@ export const brainwaveStateSchema = z.object({
 
 export type BrainwaveState = z.infer<typeof brainwaveStateSchema>;
 
+// Residual awareness state - accumulates prediction errors
+export const residueStateSchema = z.object({
+  real: z.number(),
+  imag: z.number(),
+  magnitude: z.number(),
+  phase: z.number(),
+  energy: z.number(),
+  decayRate: z.number(),
+  accumulatedError: z.number(),
+});
+
+export type ResidueState = z.infer<typeof residueStateSchema>;
+
 export const aiStateSchema = z.object({
   psiReal: z.number(),
   psiImag: z.number(),
@@ -113,6 +126,7 @@ export const aiStateSchema = z.object({
   emotionalState: emotionalStateSchema.optional(),
   spatiotemporalState: spatiotemporalStateSchema.optional(),
   brainwaveState: brainwaveStateSchema.optional(),
+  residueState: residueStateSchema.optional(),
   capacity: z.number().optional(),
 });
 

@@ -464,6 +464,76 @@ function BrainwavePanel({ brainwave }: { brainwave: BrainwaveStateData | undefin
   );
 }
 
+interface ResidueStateData {
+  real: number;
+  imag: number;
+  magnitude: number;
+  phase: number;
+  energy: number;
+  decayRate: number;
+  accumulatedError: number;
+}
+
+function ResiduePanel({ residue }: { residue: ResidueStateData | undefined }) {
+  if (!residue) return null;
+  
+  const safeNum = (v: number | undefined, fallback = 0) => 
+    typeof v === 'number' && !isNaN(v) ? v : fallback;
+  
+  const mag = safeNum(residue.magnitude);
+  const energy = safeNum(residue.energy);
+  const decay = safeNum(residue.decayRate, 0.85);
+  
+  const getResidueLevel = () => {
+    if (mag < 0.1) return { label: "Clear", color: "text-green-500" };
+    if (mag < 0.5) return { label: "Trace", color: "text-blue-500" };
+    if (mag < 1.0) return { label: "Active", color: "text-yellow-500" };
+    return { label: "Saturated", color: "text-red-500" };
+  };
+  
+  const level = getResidueLevel();
+  
+  return (
+    <div className="p-3 rounded-md bg-card/50 border border-border space-y-2" data-testid="panel-residue">
+      <div className="flex items-center gap-2">
+        <Layers className="h-3 w-3" />
+        <p className="text-xs font-medium">Residual Awareness</p>
+        <Badge variant="outline" className={`text-[10px] ml-auto ${level.color}`} data-testid="badge-residue-level">
+          {level.label}
+        </Badge>
+      </div>
+      
+      <div className="space-y-1">
+        <div className="flex items-center justify-between text-[10px]">
+          <span className="text-muted-foreground">Magnitude</span>
+          <span className="font-mono">{mag.toFixed(3)}</span>
+        </div>
+        <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+          <div 
+            className="h-full bg-gradient-to-r from-cyan-500 to-purple-500 transition-all duration-300"
+            style={{ width: `${Math.min(100, mag * 50)}%` }}
+          />
+        </div>
+      </div>
+      
+      <div className="grid grid-cols-2 gap-2 text-[10px]">
+        <div>
+          <span className="text-muted-foreground">Energy</span>
+          <p className="font-mono">{energy.toFixed(2)}</p>
+        </div>
+        <div>
+          <span className="text-muted-foreground">Decay</span>
+          <p className="font-mono">{(decay * 100).toFixed(0)}%</p>
+        </div>
+      </div>
+      
+      <p className="text-[9px] text-muted-foreground text-center">
+        Prediction error feedback
+      </p>
+    </div>
+  );
+}
+
 interface EmotionalExperienceData {
   id: string;
   content: string;
@@ -697,6 +767,7 @@ function SidePanel({
       <MemoryPanel stats={memoryStats} />
       <SemanticIntegrationPanel stats={semanticStats} />
       <BrainwavePanel brainwave={aiState?.brainwaveState as BrainwaveStateData | undefined} />
+      <ResiduePanel residue={aiState?.residueState as ResidueStateData | undefined} />
       <MetaAwarenessPanel state={aiState} />
       <EmotionalPanel emotionalState={aiState?.emotionalState} />
       <SpatiotemporalPanel state={aiState} />

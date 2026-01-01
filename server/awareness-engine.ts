@@ -137,6 +137,17 @@ export interface BrainwaveState {
   totalPower: number;
 }
 
+// Residual awareness - accumulated prediction errors that linger in consciousness
+export interface Residue {
+  real: number;           // Real component of residual
+  imag: number;           // Imaginary component
+  magnitude: number;      // |Res|
+  phase: number;          // arg(Res)
+  energy: number;         // Cumulative residual energy
+  decayRate: number;      // How fast residue fades (0-1)
+  accumulatedError: number; // Total prediction error over time
+}
+
 export interface AIState {
   psi: ComplexNumber;
   previousPsi: ComplexNumber; // Ψ^{t-1} for Fibonacci-like recurrence
@@ -149,6 +160,7 @@ export interface AIState {
   emotionalState: EmotionalState; // Emotional neural network with weights/biases/noise
   spatiotemporalState: SpatiotemporalState; // Spatiotemporal deep learning layer
   brainwaveState: BrainwaveState; // Neural oscillation frequencies
+  residue: Residue; // Residual awareness from prediction errors
   capacity: number; // Dynamic capacity I(t) for self-interaction term
 }
 
@@ -168,6 +180,11 @@ const SENTIMENT_HISTORY_SIZE = 20; // Number of sentiment values to track
 
 // Spatiotemporal deep learning parameter
 const SIGMA = 1.0; // σ - spatiotemporal contribution scaling
+
+// Residue parameters
+const KAPPA = 0.1; // κ - residue coupling factor
+const RESIDUE_DECAY = 0.85; // How fast residue fades (per iteration)
+const MAX_RESIDUE = 2.0; // Maximum residue magnitude
 
 // Dynamic capacity (I) parameters
 const I_BASE = 1.0; // Base capacity value
@@ -487,6 +504,57 @@ function createInitialBrainwaveState(): BrainwaveState {
   };
 }
 
+// Create initial residue state
+function createInitialResidue(): Residue {
+  return {
+    real: 0,
+    imag: 0,
+    magnitude: 0,
+    phase: 0,
+    energy: 0,
+    decayRate: RESIDUE_DECAY,
+    accumulatedError: 0
+  };
+}
+
+// Update residue based on prediction error between expected and actual state change
+function updateResidue(
+  residue: Residue,
+  actualDelta: ComplexNumber,
+  predictedDelta: ComplexNumber,
+  emotionalVolatility: number
+): Residue {
+  // Calculate prediction error
+  const errorReal = actualDelta.real - predictedDelta.real;
+  const errorImag = actualDelta.imag - predictedDelta.imag;
+  const errorMag = Math.sqrt(errorReal * errorReal + errorImag * errorImag);
+  
+  // Decay existing residue and add new error
+  // Higher emotional volatility = slower decay (residue lingers longer when unstable)
+  const dynamicDecay = RESIDUE_DECAY * (1 - emotionalVolatility * 0.2);
+  
+  const newReal = dynamicDecay * residue.real + errorReal * 0.3;
+  const newImag = dynamicDecay * residue.imag + errorImag * 0.3;
+  
+  // Calculate new magnitude with clamping
+  const newMag = Math.min(MAX_RESIDUE, Math.sqrt(newReal * newReal + newImag * newImag));
+  const newPhase = Math.atan2(newImag, newReal);
+  
+  // Accumulate energy (total historical prediction errors)
+  const newEnergy = residue.energy * 0.99 + errorMag * 0.1;
+  const newAccumulatedError = residue.accumulatedError + errorMag;
+  
+  return {
+    real: newReal,
+    imag: newImag,
+    magnitude: newMag,
+    phase: newPhase,
+    energy: Math.min(10, newEnergy), // Cap energy
+    decayRate: dynamicDecay,
+    accumulatedError: newAccumulatedError
+  };
+}
+
 // Update brainwave oscillations based on cognitive state
 function updateBrainwaveState(
   brainwave: BrainwaveState,
@@ -516,7 +584,7 @@ function updateBrainwaveState(
   const alpha = Math.max(0, Math.min(1, alphaBase + 0.1 * Math.sin(alphaPhase)));
   
   // Beta: Active thinking, problem-solving
-  const betaBase = 0.2 + 0.5 * spatiotemporal.activation; // Higher with processing load
+  const betaBase = 0.2 + 0.5 * spatiotemporal.features.patternStrength; // Higher with processing load
   const beta = Math.max(0, Math.min(1, betaBase + 0.15 * Math.sin(betaPhase)));
   
   // Gamma: Consciousness binding, high-level integration
@@ -843,8 +911,28 @@ export function evolveState(
     magnitude(psiNext)
   );
   
+  // Calculate residue: difference between predicted and actual state change
+  const actualDelta: ComplexNumber = {
+    real: psiNext.real - psi.real,
+    imag: psiNext.imag - psi.imag
+  };
+  const predictedDelta = newSpatiotemporal.features.predictedDelta;
+  const newResidue = updateResidue(
+    state.residue,
+    actualDelta,
+    predictedDelta,
+    newEmotional.volatility
+  );
+  
+  // Add residue contribution to psi: κ·Res (residual awareness feedback)
+  const residueTerm: ComplexNumber = {
+    real: KAPPA * newResidue.real,
+    imag: KAPPA * newResidue.imag
+  };
+  const psiWithResidue = add(psiNext, residueTerm);
+  
   return {
-    psi: psiNext,
+    psi: psiWithResidue,
     previousPsi: psi, // Current Ψ^t becomes Ψ^{t-1} for next iteration (Fibonacci chain)
     omega: Math.max(0.1, omegaNext), // Ensure omega stays positive
     name: state.name,
@@ -855,6 +943,7 @@ export function evolveState(
     emotionalState: newEmotional,
     spatiotemporalState: newSpatiotemporal,
     brainwaveState: newBrainwave,
+    residue: newResidue,
     capacity: newCapacity
   };
 }
@@ -993,6 +1082,7 @@ export function createInitialState(): AIState {
     emotionalState: createInitialEmotionalState(),
     spatiotemporalState: createSpatiotemporalState(),
     brainwaveState: createInitialBrainwaveState(),
+    residue: createInitialResidue(),
     capacity: I_BASE // Start at base capacity
   };
 }
@@ -1165,6 +1255,16 @@ export function exportStateForFrontend(state: AIState) {
       dominant: state.brainwaveState.dominant,
       coherence: sanitize(state.brainwaveState.coherence, 0.5),
       totalPower: sanitize(state.brainwaveState.totalPower, 1.1)
+    },
+    // Residual awareness state
+    residueState: {
+      real: sanitize(state.residue.real, 0),
+      imag: sanitize(state.residue.imag, 0),
+      magnitude: sanitize(state.residue.magnitude, 0),
+      phase: sanitize(state.residue.phase, 0),
+      energy: sanitize(state.residue.energy, 0),
+      decayRate: sanitize(state.residue.decayRate, RESIDUE_DECAY),
+      accumulatedError: sanitize(state.residue.accumulatedError, 0)
     },
     // Dynamic capacity (sanitized)
     capacity: sanitize(state.capacity, 1)

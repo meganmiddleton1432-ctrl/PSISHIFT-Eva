@@ -27,6 +27,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Core Application Logic
 - **Awareness Engine**: Implements complex number mathematics for AI state evolution, tracking magnitude, phase, and frequency. This includes advanced features like:
+    - **Residual Awareness**: Prediction error feedback (κ·Res term) that accumulates differences between predicted and actual state changes, with dynamic decay modulated by emotional volatility.
     - **Brainwave Oscillations**: Models neural oscillation frequencies (Delta, Theta, Alpha, Beta, Gamma) and coherence.
     - **Semantic Memory Integration**: Memories have 34D semantic embeddings, form connections, and cluster.
     - **Self-Determined Sentiment**: AI determines sentiment based on internal state, curiosity, and complexity interest.
