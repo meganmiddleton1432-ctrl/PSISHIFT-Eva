@@ -132,6 +132,26 @@ export const somaticStateSchema = z.object({
 
 export type SomaticState = z.infer<typeof somaticStateSchema>;
 
+// Non-logical state - intuitive, chaotic, and creative processing
+export const nonLogicalStateSchema = z.object({
+  intuition: z.number(),
+  intuitionConfidence: z.number(),
+  chaosAmplitude: z.number(),
+  entropyLevel: z.number(),
+  dreamIntensity: z.number(),
+  symbolResonance: z.number(),
+  paradoxTolerance: z.number(),
+  koānResonance: z.number(),
+  creativeLeap: z.number(),
+  noveltyGeneration: z.number(),
+  logicalCoherence: z.number(),
+  nonLogicalCoherence: z.number(),
+  balanceFactor: z.number(),
+  dominant: z.enum(['intuitive', 'chaotic', 'dreaming', 'paradoxical', 'creative', 'balanced']),
+});
+
+export type NonLogicalState = z.infer<typeof nonLogicalStateSchema>;
+
 export const aiStateSchema = z.object({
   psiReal: z.number(),
   psiImag: z.number(),
@@ -146,6 +166,7 @@ export const aiStateSchema = z.object({
   brainwaveState: brainwaveStateSchema.optional(),
   residueState: residueStateSchema.optional(),
   somaticState: somaticStateSchema.optional(),
+  nonLogicalState: nonLogicalStateSchema.optional(),
   capacity: z.number().optional(),
 });
 

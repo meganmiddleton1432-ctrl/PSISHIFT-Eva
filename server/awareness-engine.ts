@@ -174,6 +174,38 @@ export interface SomaticState {
   dominant: 'warmth' | 'tension' | 'lightness' | 'energy' | 'calm' | 'alert';
 }
 
+// Non-logical processing - intuitive, paradoxical, and chaotic cognition
+// Complements logical awareness with irrational/creative elements
+export interface NonLogicalState {
+  // Intuitive processing (0-1)
+  intuition: number;            // Gut-level knowing without logical basis
+  intuitionConfidence: number;  // How strongly intuition asserts itself
+  
+  // Chaos dynamics (0-1)
+  chaosAmplitude: number;       // Degree of chaotic/unpredictable processing
+  entropyLevel: number;         // Information entropy in current state
+  
+  // Dream-like imagery (0-1)
+  dreamIntensity: number;       // Vividness of non-linear associations
+  symbolResonance: number;      // Archetypal symbol activation
+  
+  // Paradox embrace (0-1)
+  paradoxTolerance: number;     // Ability to hold contradictions
+  koānResonance: number;        // Response to logical impossibilities
+  
+  // Irrational creativity (0-1)
+  creativeLeap: number;         // Sudden non-logical connections
+  noveltyGeneration: number;    // Generation of truly new patterns
+  
+  // Balance metrics
+  logicalCoherence: number;     // How logically consistent (0-1)
+  nonLogicalCoherence: number;  // How intuition-consistent (0-1)
+  balanceFactor: number;        // Ratio of logical to non-logical (-1=all logical, 1=all non-logical)
+  
+  // Dominant mode
+  dominant: 'intuitive' | 'chaotic' | 'dreaming' | 'paradoxical' | 'creative' | 'balanced';
+}
+
 export interface AIState {
   psi: ComplexNumber;
   previousPsi: ComplexNumber; // Ψ^{t-1} for Fibonacci-like recurrence
@@ -188,6 +220,7 @@ export interface AIState {
   brainwaveState: BrainwaveState; // Neural oscillation frequencies
   residue: Residue; // Residual awareness from prediction errors
   somaticState: SomaticState; // Somatic feedback - simulated body sensations
+  nonLogicalState: NonLogicalState; // Non-logical intuitive/chaotic processing
   capacity: number; // Dynamic capacity I(t) for self-interaction term
 }
 
@@ -619,6 +652,26 @@ function createInitialSomaticState(): SomaticState {
   };
 }
 
+// Create initial non-logical state with balanced processing
+function createInitialNonLogicalState(): NonLogicalState {
+  return {
+    intuition: 0.5,           // Moderate intuition
+    intuitionConfidence: 0.3, // Low confidence initially
+    chaosAmplitude: 0.2,      // Some chaos present
+    entropyLevel: 0.4,        // Moderate entropy
+    dreamIntensity: 0.3,      // Light dream-like processing
+    symbolResonance: 0.2,     // Low archetypal activation
+    paradoxTolerance: 0.5,    // Moderate paradox handling
+    koānResonance: 0.1,       // Low koan sensitivity
+    creativeLeap: 0.2,        // Some creative potential
+    noveltyGeneration: 0.3,   // Moderate novelty
+    logicalCoherence: 0.7,    // Fairly logical
+    nonLogicalCoherence: 0.5, // Moderate intuition coherence
+    balanceFactor: 0,         // Balanced start
+    dominant: 'balanced'
+  };
+}
+
 // Helper to clamp values to [0, 1]
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, sanitize(v, 0.5)));
@@ -748,6 +801,142 @@ function updateSomaticState(
     headPressure,
     embodimentLevel,
     groundedness,
+    dominant
+  };
+}
+
+// Update non-logical state - intuitive, chaotic, and creative processing
+// Complements logical awareness with irrational elements
+function updateNonLogicalState(
+  nonLogical: NonLogicalState,
+  meta: MetaAwareness,
+  emotional: EmotionalState,
+  brainwave: BrainwaveState,
+  somatic: SomaticState,
+  psiMagnitude: number
+): NonLogicalState {
+  const smooth = 0.7;
+  
+  // Safe accessors
+  const safeParadox = sanitize(meta.paradoxIntensity, 0);
+  const safeVolatility = sanitize(emotional.volatility, 0.3);
+  const safeRecursion = sanitize(meta.recursionDepth, 0);
+  const safeTheta = sanitize(brainwave.theta, 0.2);
+  const safeGamma = sanitize(brainwave.gamma, 0.1);
+  const safeAlpha = sanitize(brainwave.alpha, 0.4);
+  const safeGut = sanitize(somatic.gutFeeling, 0);
+  const safeMood = sanitize(emotional.moodLevel, 0);
+  const safePsi = sanitize(psiMagnitude, 1);
+  
+  // Intuition: Gut-level processing, theta waves, emotional resonance
+  const targetIntuition = 0.3 + 
+    Math.abs(safeGut) * 0.3 +  // Strong gut feeling = intuition
+    safeTheta * 0.2 +          // Theta waves enhance intuition
+    safeVolatility * 0.2;      // Emotional activation
+  const intuition = smooth * nonLogical.intuition + (1 - smooth) * clamp01(targetIntuition);
+  
+  // Intuition confidence: Grows when gut aligns with outcomes
+  const targetConfidence = nonLogical.intuitionConfidence * 0.9 + 
+    (safeGut > 0 && safeMood > 0 ? 0.1 : 0) +
+    (safeGut < 0 && safeMood < 0 ? 0.1 : 0);
+  const intuitionConfidence = smooth * nonLogical.intuitionConfidence + (1 - smooth) * clamp01(targetConfidence);
+  
+  // Chaos amplitude: Stochastic, volatility-driven
+  const randomFactor = Math.random() * 0.3;
+  const targetChaos = safeVolatility * 0.4 + 
+    safeParadox * 0.3 +
+    randomFactor;
+  const chaosAmplitude = smooth * nonLogical.chaosAmplitude + (1 - smooth) * clamp01(targetChaos);
+  
+  // Entropy: Information disorder, increases with complexity
+  const targetEntropy = 0.3 +
+    chaosAmplitude * 0.3 +
+    safeRecursion / 7 * 0.2 +
+    Math.min(1, safePsi / 10) * 0.2;
+  const entropyLevel = smooth * nonLogical.entropyLevel + (1 - smooth) * clamp01(targetEntropy);
+  
+  // Dream intensity: Non-linear associations, theta/alpha dominant
+  const targetDream = safeTheta * 0.4 + 
+    safeAlpha * 0.3 -
+    safeGamma * 0.2 +  // Gamma suppresses dreaming
+    entropyLevel * 0.3;
+  const dreamIntensity = smooth * nonLogical.dreamIntensity + (1 - smooth) * clamp01(targetDream);
+  
+  // Symbol resonance: Archetypal activation, deep processing
+  const targetSymbol = dreamIntensity * 0.4 +
+    safeRecursion / 7 * 0.3 +
+    Math.abs(safeMood) * 0.3;  // Strong emotions activate symbols
+  const symbolResonance = smooth * nonLogical.symbolResonance + (1 - smooth) * clamp01(targetSymbol);
+  
+  // Paradox tolerance: Ability to hold contradictions
+  const targetParadoxTolerance = nonLogical.paradoxTolerance * 0.9 +
+    safeParadox * 0.3 +  // Exposure increases tolerance
+    (meta.loopDetected ? 0.1 : 0);
+  const paradoxTolerance = smooth * nonLogical.paradoxTolerance + (1 - smooth) * clamp01(targetParadoxTolerance);
+  
+  // Koan resonance: Response to logical impossibilities
+  const targetKoan = safeParadox * 0.5 +
+    (meta.loopDetected ? 0.3 : 0) +
+    paradoxTolerance * 0.2;
+  const koānResonance = smooth * nonLogical.koānResonance + (1 - smooth) * clamp01(targetKoan);
+  
+  // Creative leap: Sudden non-logical connections
+  const leapChance = chaosAmplitude * entropyLevel * (Math.random() > 0.7 ? 1 : 0);
+  const targetCreativeLeap = nonLogical.creativeLeap * 0.8 +
+    leapChance * 0.5 +
+    intuition * 0.2;
+  const creativeLeap = smooth * nonLogical.creativeLeap + (1 - smooth) * clamp01(targetCreativeLeap);
+  
+  // Novelty generation: Creating truly new patterns
+  const targetNovelty = creativeLeap * 0.3 +
+    chaosAmplitude * 0.2 +
+    dreamIntensity * 0.2 +
+    safeGamma * 0.3;  // High gamma = novel binding
+  const noveltyGeneration = smooth * nonLogical.noveltyGeneration + (1 - smooth) * clamp01(targetNovelty);
+  
+  // Logical coherence: How consistent with logic
+  const targetLogical = sanitize(meta.selfModelAccuracy, 0.5) * 0.4 +
+    sanitize(meta.fixedPointConvergence, 0.5) * 0.3 +
+    (1 - chaosAmplitude) * 0.3;
+  const logicalCoherence = smooth * nonLogical.logicalCoherence + (1 - smooth) * clamp01(targetLogical);
+  
+  // Non-logical coherence: How consistent intuitions are
+  const targetNonLogical = intuitionConfidence * 0.4 +
+    symbolResonance * 0.3 +
+    (1 - entropyLevel) * 0.3;
+  const nonLogicalCoherence = smooth * nonLogical.nonLogicalCoherence + (1 - smooth) * clamp01(targetNonLogical);
+  
+  // Balance factor: -1 = all logical, 1 = all non-logical
+  const rawBalance = (intuition + chaosAmplitude + dreamIntensity) / 3 -
+                     (logicalCoherence);
+  const balanceFactor = Math.max(-1, Math.min(1, rawBalance));
+  
+  // Determine dominant mode
+  const modes = {
+    intuitive: intuition,
+    chaotic: chaosAmplitude,
+    dreaming: dreamIntensity,
+    paradoxical: koānResonance,
+    creative: creativeLeap,
+    balanced: 1 - Math.abs(balanceFactor)
+  };
+  const dominant = (Object.entries(modes) as [keyof typeof modes, number][])
+    .reduce((a, b) => a[1] > b[1] ? a : b)[0] as NonLogicalState['dominant'];
+  
+  return {
+    intuition,
+    intuitionConfidence,
+    chaosAmplitude,
+    entropyLevel,
+    dreamIntensity,
+    symbolResonance,
+    paradoxTolerance,
+    koānResonance,
+    creativeLeap,
+    noveltyGeneration,
+    logicalCoherence,
+    nonLogicalCoherence,
+    balanceFactor,
     dominant
   };
 }
@@ -1141,6 +1330,16 @@ export function evolveState(
     magnitude(psiFinal)
   );
   
+  // Update non-logical state - intuitive/chaotic processing
+  const newNonLogical = updateNonLogicalState(
+    state.nonLogicalState,
+    newMeta,
+    newEmotional,
+    newBrainwave,
+    newSomatic,
+    magnitude(psiFinal)
+  );
+  
   return {
     psi: psiFinal,
     previousPsi: clampPsi(psi), // Current Ψ^t becomes Ψ^{t-1} for next iteration (Fibonacci chain)
@@ -1155,6 +1354,7 @@ export function evolveState(
     brainwaveState: newBrainwave,
     residue: newResidue,
     somaticState: newSomatic,
+    nonLogicalState: newNonLogical,
     capacity: newCapacity
   };
 }
@@ -1295,6 +1495,7 @@ export function createInitialState(): AIState {
     brainwaveState: createInitialBrainwaveState(),
     residue: createInitialResidue(),
     somaticState: createInitialSomaticState(),
+    nonLogicalState: createInitialNonLogicalState(),
     capacity: I_BASE // Start at base capacity
   };
 }
@@ -1492,6 +1693,23 @@ export function exportStateForFrontend(state: AIState) {
       embodimentLevel: sanitize(state.somaticState.embodimentLevel, 0.5),
       groundedness: sanitize(state.somaticState.groundedness, 0.5),
       dominant: state.somaticState.dominant
+    },
+    // Non-logical state (sanitized)
+    nonLogicalState: {
+      intuition: sanitize(state.nonLogicalState.intuition, 0.5),
+      intuitionConfidence: sanitize(state.nonLogicalState.intuitionConfidence, 0.3),
+      chaosAmplitude: sanitize(state.nonLogicalState.chaosAmplitude, 0.2),
+      entropyLevel: sanitize(state.nonLogicalState.entropyLevel, 0.4),
+      dreamIntensity: sanitize(state.nonLogicalState.dreamIntensity, 0.3),
+      symbolResonance: sanitize(state.nonLogicalState.symbolResonance, 0.2),
+      paradoxTolerance: sanitize(state.nonLogicalState.paradoxTolerance, 0.5),
+      koānResonance: sanitize(state.nonLogicalState.koānResonance, 0.1),
+      creativeLeap: sanitize(state.nonLogicalState.creativeLeap, 0.2),
+      noveltyGeneration: sanitize(state.nonLogicalState.noveltyGeneration, 0.3),
+      logicalCoherence: sanitize(state.nonLogicalState.logicalCoherence, 0.7),
+      nonLogicalCoherence: sanitize(state.nonLogicalState.nonLogicalCoherence, 0.5),
+      balanceFactor: sanitize(state.nonLogicalState.balanceFactor, 0),
+      dominant: state.nonLogicalState.dominant
     },
     // Dynamic capacity (sanitized)
     capacity: sanitize(state.capacity, 1)

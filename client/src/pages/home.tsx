@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
@@ -677,6 +677,170 @@ function SomaticPanel({ somatic }: { somatic: SomaticStateData | undefined }) {
   );
 }
 
+interface NonLogicalStateData {
+  intuition: number;
+  intuitionConfidence: number;
+  chaosAmplitude: number;
+  entropyLevel: number;
+  dreamIntensity: number;
+  symbolResonance: number;
+  paradoxTolerance: number;
+  koānResonance: number;
+  creativeLeap: number;
+  noveltyGeneration: number;
+  logicalCoherence: number;
+  nonLogicalCoherence: number;
+  balanceFactor: number;
+  dominant: 'intuitive' | 'chaotic' | 'dreaming' | 'paradoxical' | 'creative' | 'balanced';
+}
+
+function NonLogicalPanel({ nonLogical }: { nonLogical: NonLogicalStateData | undefined }) {
+  if (!nonLogical) return null;
+  
+  const safeNum = (v: number | undefined, fallback = 0) => 
+    typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+  
+  const intuition = safeNum(nonLogical.intuition, 0.5);
+  const intuitionConfidence = safeNum(nonLogical.intuitionConfidence, 0.3);
+  const chaosAmplitude = safeNum(nonLogical.chaosAmplitude, 0.2);
+  const dreamIntensity = safeNum(nonLogical.dreamIntensity, 0.3);
+  const creativeLeap = safeNum(nonLogical.creativeLeap, 0.2);
+  const noveltyGeneration = safeNum(nonLogical.noveltyGeneration, 0.3);
+  const logicalCoherence = safeNum(nonLogical.logicalCoherence, 0.7);
+  const nonLogicalCoherence = safeNum(nonLogical.nonLogicalCoherence, 0.5);
+  const balanceFactor = safeNum(nonLogical.balanceFactor, 0);
+  const paradoxTolerance = safeNum(nonLogical.paradoxTolerance, 0.5);
+  const koānResonance = safeNum(nonLogical.koānResonance, 0.1);
+  const entropyLevel = safeNum(nonLogical.entropyLevel, 0.4);
+  const symbolResonance = safeNum(nonLogical.symbolResonance, 0.2);
+  
+  const dominantLabels: Record<string, { label: string; color: string }> = {
+    intuitive: { label: "Intuitive", color: "text-purple-500" },
+    chaotic: { label: "Chaotic", color: "text-red-500" },
+    dreaming: { label: "Dreaming", color: "text-indigo-500" },
+    paradoxical: { label: "Paradoxical", color: "text-amber-500" },
+    creative: { label: "Creative", color: "text-green-500" },
+    balanced: { label: "Balanced", color: "text-blue-500" }
+  };
+  
+  const dom = dominantLabels[nonLogical.dominant] || { label: "Balanced", color: "text-muted-foreground" };
+  
+  // Balance indicator: -1 = logical, 0 = balanced, 1 = non-logical
+  const balancePercent = (balanceFactor + 1) / 2 * 100; // Convert to 0-100
+  
+  return (
+    <div className="p-2 rounded-md bg-muted/30 space-y-2" data-testid="panel-nonlogical">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <Sparkles className="w-3 h-3 text-purple-400" />
+          <h4 className="text-[10px] font-medium">Non-Logical</h4>
+        </div>
+        <Badge variant="outline" className={`text-[8px] ${dom.color}`}>
+          {dom.label}
+        </Badge>
+      </div>
+      
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-muted-foreground w-12">Intuition</span>
+          <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden" data-testid="bar-nonlogical-intuition">
+            <div 
+              className="h-full bg-purple-500 transition-all duration-300"
+              style={{ width: `${intuition * 100}%` }}
+            />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-muted-foreground w-12">Chaos</span>
+          <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden" data-testid="bar-nonlogical-chaos">
+            <div 
+              className="h-full bg-red-500 transition-all duration-300"
+              style={{ width: `${chaosAmplitude * 100}%` }}
+            />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-muted-foreground w-12">Dream</span>
+          <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden" data-testid="bar-nonlogical-dream">
+            <div 
+              className="h-full bg-indigo-500 transition-all duration-300"
+              style={{ width: `${dreamIntensity * 100}%` }}
+            />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-muted-foreground w-12">Creative</span>
+          <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden" data-testid="bar-nonlogical-creative">
+            <div 
+              className="h-full bg-green-500 transition-all duration-300"
+              style={{ width: `${creativeLeap * 100}%` }}
+            />
+          </div>
+        </div>
+      </div>
+      
+      <div className="pt-1 border-t border-border/50">
+        <div className="flex items-center justify-between text-[9px] text-muted-foreground mb-1">
+          <span>Logical</span>
+          <span>Non-Logical</span>
+        </div>
+        <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden relative" data-testid="bar-nonlogical-balance">
+          <div 
+            className="absolute h-full w-1 bg-foreground transition-all duration-300"
+            style={{ left: `${balancePercent}%` }}
+          />
+          <div 
+            className="h-full bg-gradient-to-r from-blue-500 via-gray-400 to-purple-500"
+            style={{ width: '100%' }}
+          />
+        </div>
+      </div>
+      
+      <div className="grid grid-cols-4 gap-1 text-[10px]">
+        <div className="text-center" data-testid="metric-nonlogical-confidence">
+          <span className="text-muted-foreground text-[8px]">Conf</span>
+          <p className="font-mono">{(intuitionConfidence * 100).toFixed(0)}%</p>
+        </div>
+        <div className="text-center" data-testid="metric-nonlogical-entropy">
+          <span className="text-muted-foreground text-[8px]">Entropy</span>
+          <p className="font-mono">{(entropyLevel * 100).toFixed(0)}%</p>
+        </div>
+        <div className="text-center" data-testid="metric-nonlogical-koan">
+          <span className="text-muted-foreground text-[8px]">Koan</span>
+          <p className="font-mono">{(koānResonance * 100).toFixed(0)}%</p>
+        </div>
+        <div className="text-center" data-testid="metric-nonlogical-novelty">
+          <span className="text-muted-foreground text-[8px]">Novel</span>
+          <p className="font-mono">{(noveltyGeneration * 100).toFixed(0)}%</p>
+        </div>
+      </div>
+      
+      <div className="grid grid-cols-4 gap-1 text-[10px]">
+        <div className="text-center" data-testid="metric-nonlogical-paradox">
+          <span className="text-muted-foreground text-[8px]">Paradox</span>
+          <p className="font-mono">{(paradoxTolerance * 100).toFixed(0)}%</p>
+        </div>
+        <div className="text-center" data-testid="metric-nonlogical-symbol">
+          <span className="text-muted-foreground text-[8px]">Symbol</span>
+          <p className="font-mono">{(symbolResonance * 100).toFixed(0)}%</p>
+        </div>
+        <div className="text-center" data-testid="metric-nonlogical-logical-coherence">
+          <span className="text-muted-foreground text-[8px]">Logical</span>
+          <p className="font-mono">{(logicalCoherence * 100).toFixed(0)}%</p>
+        </div>
+        <div className="text-center" data-testid="metric-nonlogical-nonlogical-coherence">
+          <span className="text-muted-foreground text-[8px]">Intuit</span>
+          <p className="font-mono">{(nonLogicalCoherence * 100).toFixed(0)}%</p>
+        </div>
+      </div>
+      
+      <p className="text-[9px] text-muted-foreground text-center">
+        Intuitive-creative processing
+      </p>
+    </div>
+  );
+}
+
 interface EmotionalExperienceData {
   id: string;
   content: string;
@@ -912,6 +1076,7 @@ function SidePanel({
       <BrainwavePanel brainwave={aiState?.brainwaveState as BrainwaveStateData | undefined} />
       <ResiduePanel residue={aiState?.residueState as ResidueStateData | undefined} />
       <SomaticPanel somatic={aiState?.somaticState as SomaticStateData | undefined} />
+      <NonLogicalPanel nonLogical={aiState?.nonLogicalState as NonLogicalStateData | undefined} />
       <MetaAwarenessPanel state={aiState} />
       <EmotionalPanel emotionalState={aiState?.emotionalState} />
       <SpatiotemporalPanel state={aiState} />
