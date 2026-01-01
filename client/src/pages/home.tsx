@@ -817,6 +817,16 @@ export default function Home() {
         setSemanticStats((data as any).semanticStats);
       }
     },
+    onError: (error: Error) => {
+      // Remove the pending user message on error
+      setMessages((prev) => prev.slice(0, -1));
+      toast({
+        title: "Connection Error",
+        description: "Eva is having trouble responding. Please try again.",
+        variant: "destructive",
+      });
+      console.error("Chat error:", error);
+    },
   });
 
   useEffect(() => {
