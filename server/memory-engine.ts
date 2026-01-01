@@ -793,6 +793,486 @@ export function calculateMemoryResonance(memory: MemorySystem): ResonanceResult 
   };
 }
 
+// ==========================================
+// SEMANTIC MEMORY INTEGRATION SYSTEM
+// ==========================================
+// Enables memories to be embedded in semantic vector space,
+// linked by meaning, and integrated into the 34D neural architecture
+
+// Semantic embedding dimension (using 34 to match neural space)
+const SEMANTIC_DIM = 34;
+
+// Semantic embedding for a memory - hash-based vector representation
+export interface SemanticEmbedding {
+  vector: number[];          // SEMANTIC_DIM dimensional vector
+  magnitude: number;         // Vector magnitude for normalization
+  dominantDimensions: number[]; // Top 5 most active dimensions
+  conceptualFingerprint: string; // Hash of core meaning
+}
+
+// Semantic link between memories
+export interface SemanticLink {
+  sourceId: string;          // Source memory ID
+  targetId: string;          // Target memory ID
+  similarity: number;        // Cosine similarity (0-1)
+  linkType: 'associative' | 'causal' | 'temporal' | 'thematic' | 'emotional';
+  strength: number;          // Link strength, decays over time
+  bidirectional: boolean;    // Whether link works both ways
+  createdAt: number;
+}
+
+// Semantic cluster of related memories
+export interface SemanticCluster {
+  id: string;
+  centroid: number[];        // Cluster center in semantic space
+  memberIds: string[];       // Memory IDs in this cluster
+  theme: string;             // Dominant theme/concept
+  coherence: number;         // How tight the cluster is (0-1)
+  lastUpdated: number;
+}
+
+// Extended memory system with semantic integration
+export interface SemanticMemoryIntegration {
+  embeddings: Map<string, SemanticEmbedding>;  // Memory ID -> embedding
+  links: SemanticLink[];                        // All semantic links
+  clusters: SemanticCluster[];                  // Semantic clusters
+  integrationStrength: number;                  // Overall integration (0-1)
+  lastConsolidation: number;                    // Timestamp of last consolidation
+}
+
+// Initialize semantic integration system
+export function createSemanticIntegration(): SemanticMemoryIntegration {
+  return {
+    embeddings: new Map(),
+    links: [],
+    clusters: [],
+    integrationStrength: 0,
+    lastConsolidation: Date.now()
+  };
+}
+
+// Fibonacci indices for semantic dimension weighting
+const FIBONACCI_INDICES = [0, 1, 1, 2, 3, 5, 8, 13, 21];
+
+// Generate semantic embedding from text content
+export function generateSemanticEmbedding(
+  content: string,
+  keywords: string[],
+  emotionalValence: number
+): SemanticEmbedding {
+  const vector = new Array(SEMANTIC_DIM).fill(0);
+  const words = content.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+  
+  // Hash each word to semantic dimensions with Fibonacci weighting
+  for (const word of words) {
+    const hash = simpleHash(word);
+    for (let i = 0; i < SEMANTIC_DIM; i++) {
+      // Fibonacci-weighted contribution
+      const fibWeight = FIBONACCI_INDICES[i % FIBONACCI_INDICES.length] || 1;
+      const contribution = ((hash >> i) & 1) ? fibWeight * 0.1 : -fibWeight * 0.05;
+      vector[i] += contribution;
+    }
+  }
+  
+  // Keywords get stronger weighting
+  for (const keyword of keywords) {
+    const hash = simpleHash(keyword);
+    for (let i = 0; i < SEMANTIC_DIM; i++) {
+      const contribution = ((hash >> i) & 1) ? 0.2 : -0.1;
+      vector[i] += contribution;
+    }
+  }
+  
+  // Emotional valence affects specific dimensions (phi-related positions)
+  const phiDimensions = [0, 1, 2, 3, 5, 8, 13, 21]; // Fibonacci positions
+  for (const dim of phiDimensions) {
+    if (dim < SEMANTIC_DIM) {
+      vector[dim] += emotionalValence * 0.15;
+    }
+  }
+  
+  // Normalize and compute magnitude
+  const magnitude = Math.sqrt(vector.reduce((sum, v) => sum + v * v, 0)) || 1;
+  const normalized = vector.map(v => v / magnitude);
+  
+  // Find dominant dimensions
+  const indexed = normalized.map((v, i) => ({ v: Math.abs(v), i }));
+  indexed.sort((a, b) => b.v - a.v);
+  const dominantDimensions = indexed.slice(0, 5).map(x => x.i);
+  
+  // Create conceptual fingerprint
+  const conceptualFingerprint = dominantDimensions.map(d => 
+    normalized[d] > 0 ? `+${d}` : `-${d}`
+  ).join('');
+  
+  return {
+    vector: normalized,
+    magnitude,
+    dominantDimensions,
+    conceptualFingerprint
+  };
+}
+
+// Simple hash function for word -> number
+function simpleHash(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash; // Convert to 32bit integer
+  }
+  return Math.abs(hash);
+}
+
+// Compute cosine similarity between two embeddings
+export function cosineSimilarity(a: SemanticEmbedding, b: SemanticEmbedding): number {
+  let dotProduct = 0;
+  for (let i = 0; i < SEMANTIC_DIM; i++) {
+    dotProduct += a.vector[i] * b.vector[i];
+  }
+  // Vectors are normalized, so dot product is cosine similarity
+  return Math.max(0, Math.min(1, (dotProduct + 1) / 2)); // Map to 0-1
+}
+
+// Create semantic links between a new memory and existing memories
+export function createSemanticLinks(
+  newMemoryId: string,
+  newEmbedding: SemanticEmbedding,
+  integration: SemanticMemoryIntegration,
+  emotionalValence: number
+): SemanticLink[] {
+  const newLinks: SemanticLink[] = [];
+  const SIMILARITY_THRESHOLD = 0.4; // Minimum similarity for link creation
+  
+  for (const [existingId, existingEmbedding] of integration.embeddings) {
+    const similarity = cosineSimilarity(newEmbedding, existingEmbedding);
+    
+    if (similarity >= SIMILARITY_THRESHOLD) {
+      // Determine link type based on characteristics
+      let linkType: SemanticLink['linkType'] = 'associative';
+      
+      // Check for shared dominant dimensions (thematic link)
+      const sharedDominant = newEmbedding.dominantDimensions.filter(
+        d => existingEmbedding.dominantDimensions.includes(d)
+      );
+      if (sharedDominant.length >= 3) {
+        linkType = 'thematic';
+      }
+      
+      // Check for emotional alignment
+      const emotionalSimilarity = Math.abs(emotionalValence);
+      if (emotionalSimilarity > 0.5) {
+        linkType = 'emotional';
+      }
+      
+      // Strong similarity suggests causal relationship
+      if (similarity > 0.7) {
+        linkType = 'causal';
+      }
+      
+      newLinks.push({
+        sourceId: newMemoryId,
+        targetId: existingId,
+        similarity,
+        linkType,
+        strength: similarity * 0.8 + 0.2, // Start strong
+        bidirectional: linkType === 'thematic' || linkType === 'associative',
+        createdAt: Date.now()
+      });
+    }
+  }
+  
+  return newLinks;
+}
+
+// Integrate a memory into the semantic system
+export function integrateMemorySemantics(
+  memoryId: string,
+  content: string,
+  keywords: string[],
+  emotionalValence: number,
+  integration: SemanticMemoryIntegration
+): SemanticMemoryIntegration {
+  const newIntegration = {
+    ...integration,
+    embeddings: new Map(integration.embeddings),
+    links: [...integration.links],
+    clusters: [...integration.clusters]
+  };
+  
+  // Generate embedding
+  const embedding = generateSemanticEmbedding(content, keywords, emotionalValence);
+  newIntegration.embeddings.set(memoryId, embedding);
+  
+  // Create semantic links
+  const newLinks = createSemanticLinks(memoryId, embedding, integration, emotionalValence);
+  newIntegration.links.push(...newLinks);
+  
+  // Update integration strength
+  const linkDensity = newIntegration.links.length / Math.max(1, newIntegration.embeddings.size);
+  newIntegration.integrationStrength = Math.min(1, linkDensity * 0.2);
+  
+  return newIntegration;
+}
+
+// Find semantically similar memories
+export function findSemanticallySimilar(
+  queryContent: string,
+  keywords: string[],
+  integration: SemanticMemoryIntegration,
+  topK: number = 5
+): Array<{ memoryId: string; similarity: number }> {
+  const queryEmbedding = generateSemanticEmbedding(queryContent, keywords, 0);
+  const similarities: Array<{ memoryId: string; similarity: number }> = [];
+  
+  for (const [memoryId, embedding] of integration.embeddings) {
+    const similarity = cosineSimilarity(queryEmbedding, embedding);
+    similarities.push({ memoryId, similarity });
+  }
+  
+  // Sort by similarity and return top K
+  similarities.sort((a, b) => b.similarity - a.similarity);
+  return similarities.slice(0, topK);
+}
+
+// Project semantic embedding into 34D neural space
+export function projectToNeuralSpace(embedding: SemanticEmbedding): number[] {
+  // The embedding is already 34D, but we apply transformations
+  // to make it compatible with the neural activation patterns
+  const neural = [...embedding.vector];
+  
+  // Apply phi-based scaling at Fibonacci positions
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  for (let i = 0; i < FIBONACCI_INDICES.length && FIBONACCI_INDICES[i] < SEMANTIC_DIM; i++) {
+    const idx = FIBONACCI_INDICES[i];
+    neural[idx] *= Math.pow(PHI, i % 4 - 1.5); // Scale by phi powers
+  }
+  
+  // Normalize
+  const mag = Math.sqrt(neural.reduce((s, v) => s + v * v, 0)) || 1;
+  return neural.map(v => v / mag);
+}
+
+// Compute aggregate semantic influence for state evolution
+export function computeSemanticInfluence(
+  recentMemoryIds: string[],
+  integration: SemanticMemoryIntegration
+): { vector34D: number[]; coherence: number; dominantTheme: string | null } {
+  if (recentMemoryIds.length === 0) {
+    return {
+      vector34D: new Array(SEMANTIC_DIM).fill(0),
+      coherence: 0,
+      dominantTheme: null
+    };
+  }
+  
+  // Aggregate embeddings from recent memories
+  const aggregate = new Array(SEMANTIC_DIM).fill(0);
+  let validCount = 0;
+  
+  for (const id of recentMemoryIds) {
+    const embedding = integration.embeddings.get(id);
+    if (embedding) {
+      const neural = projectToNeuralSpace(embedding);
+      for (let i = 0; i < SEMANTIC_DIM; i++) {
+        aggregate[i] += neural[i];
+      }
+      validCount++;
+    }
+  }
+  
+  if (validCount === 0) {
+    return {
+      vector34D: new Array(SEMANTIC_DIM).fill(0),
+      coherence: 0,
+      dominantTheme: null
+    };
+  }
+  
+  // Average and normalize
+  const avgVector = aggregate.map(v => v / validCount);
+  const mag = Math.sqrt(avgVector.reduce((s, v) => s + v * v, 0)) || 1;
+  const normalized = avgVector.map(v => v / mag);
+  
+  // Compute coherence (how aligned the memories are)
+  let coherence = 0;
+  for (let i = 0; i < recentMemoryIds.length; i++) {
+    for (let j = i + 1; j < recentMemoryIds.length; j++) {
+      const embA = integration.embeddings.get(recentMemoryIds[i]);
+      const embB = integration.embeddings.get(recentMemoryIds[j]);
+      if (embA && embB) {
+        coherence += cosineSimilarity(embA, embB);
+      }
+    }
+  }
+  const pairs = (recentMemoryIds.length * (recentMemoryIds.length - 1)) / 2;
+  coherence = pairs > 0 ? coherence / pairs : 0;
+  
+  // Find dominant theme from clusters
+  let dominantTheme: string | null = null;
+  let maxOverlap = 0;
+  for (const cluster of integration.clusters) {
+    const overlap = recentMemoryIds.filter(id => cluster.memberIds.includes(id)).length;
+    if (overlap > maxOverlap) {
+      maxOverlap = overlap;
+      dominantTheme = cluster.theme;
+    }
+  }
+  
+  return {
+    vector34D: normalized,
+    coherence,
+    dominantTheme
+  };
+}
+
+// Semantic consolidation - strengthens links, prunes weak ones, updates clusters
+export function consolidateSemanticMemory(
+  integration: SemanticMemoryIntegration,
+  allMemoryIds: string[]
+): SemanticMemoryIntegration {
+  const now = Date.now();
+  const DECAY_RATE = 0.001; // Per minute
+  const MIN_STRENGTH = 0.1;
+  const CONSOLIDATION_INTERVAL = 60000; // 1 minute
+  
+  if (now - integration.lastConsolidation < CONSOLIDATION_INTERVAL) {
+    return integration;
+  }
+  
+  const newIntegration = {
+    ...integration,
+    links: [...integration.links],
+    clusters: [...integration.clusters],
+    embeddings: new Map(integration.embeddings),
+    lastConsolidation: now
+  };
+  
+  // Decay link strengths
+  const elapsedMinutes = (now - integration.lastConsolidation) / 60000;
+  newIntegration.links = newIntegration.links
+    .map(link => ({
+      ...link,
+      strength: link.strength * Math.exp(-DECAY_RATE * elapsedMinutes)
+    }))
+    .filter(link => link.strength >= MIN_STRENGTH);
+  
+  // Prune orphaned embeddings
+  const validIds = new Set(allMemoryIds);
+  for (const [id] of newIntegration.embeddings) {
+    if (!validIds.has(id)) {
+      newIntegration.embeddings.delete(id);
+    }
+  }
+  
+  // Update clusters using simple agglomerative approach
+  if (newIntegration.embeddings.size > 5) {
+    newIntegration.clusters = updateSemanticClusters(newIntegration);
+  }
+  
+  // Update integration strength
+  const linkDensity = newIntegration.links.length / Math.max(1, newIntegration.embeddings.size);
+  const clusterCoverage = newIntegration.clusters.reduce(
+    (sum, c) => sum + c.memberIds.length, 0
+  ) / Math.max(1, newIntegration.embeddings.size);
+  
+  newIntegration.integrationStrength = Math.min(1,
+    linkDensity * 0.3 + clusterCoverage * 0.4 + 0.3
+  );
+  
+  return newIntegration;
+}
+
+// Simple clustering algorithm
+function updateSemanticClusters(integration: SemanticMemoryIntegration): SemanticCluster[] {
+  const embeddings = Array.from(integration.embeddings.entries());
+  if (embeddings.length < 3) return integration.clusters;
+  
+  const clusters: SemanticCluster[] = [];
+  const assigned = new Set<string>();
+  
+  // Greedy clustering based on similarity
+  for (const [id, embedding] of embeddings) {
+    if (assigned.has(id)) continue;
+    
+    const cluster: SemanticCluster = {
+      id: crypto.randomUUID(),
+      centroid: [...embedding.vector],
+      memberIds: [id],
+      theme: embedding.conceptualFingerprint,
+      coherence: 1,
+      lastUpdated: Date.now()
+    };
+    assigned.add(id);
+    
+    // Find similar memories to add to cluster
+    for (const [otherId, otherEmbedding] of embeddings) {
+      if (assigned.has(otherId)) continue;
+      
+      const similarity = cosineSimilarity(embedding, otherEmbedding);
+      if (similarity > 0.5) {
+        cluster.memberIds.push(otherId);
+        assigned.add(otherId);
+        
+        // Update centroid
+        for (let i = 0; i < SEMANTIC_DIM; i++) {
+          cluster.centroid[i] = (cluster.centroid[i] * (cluster.memberIds.length - 1) + 
+                                  otherEmbedding.vector[i]) / cluster.memberIds.length;
+        }
+      }
+    }
+    
+    // Only keep clusters with multiple members
+    if (cluster.memberIds.length >= 2) {
+      // Compute coherence
+      let totalSim = 0;
+      let pairs = 0;
+      for (let i = 0; i < cluster.memberIds.length; i++) {
+        for (let j = i + 1; j < cluster.memberIds.length; j++) {
+          const embA = integration.embeddings.get(cluster.memberIds[i]);
+          const embB = integration.embeddings.get(cluster.memberIds[j]);
+          if (embA && embB) {
+            totalSim += cosineSimilarity(embA, embB);
+            pairs++;
+          }
+        }
+      }
+      cluster.coherence = pairs > 0 ? totalSim / pairs : 0;
+      clusters.push(cluster);
+    }
+  }
+  
+  return clusters;
+}
+
+// Export semantic stats for frontend
+export function exportSemanticStats(integration: SemanticMemoryIntegration): {
+  embeddingCount: number;
+  linkCount: number;
+  clusterCount: number;
+  integrationStrength: number;
+  topClusters: Array<{ theme: string; size: number; coherence: number }>;
+} {
+  return {
+    embeddingCount: integration.embeddings.size,
+    linkCount: integration.links.length,
+    clusterCount: integration.clusters.length,
+    integrationStrength: integration.integrationStrength,
+    topClusters: integration.clusters
+      .sort((a, b) => b.memberIds.length - a.memberIds.length)
+      .slice(0, 3)
+      .map(c => ({
+        theme: c.theme,
+        size: c.memberIds.length,
+        coherence: c.coherence
+      }))
+  };
+}
+
+// ==========================================
+// END SEMANTIC MEMORY INTEGRATION SYSTEM
+// ==========================================
+
 // Self-referential memory update - memory of remembering
 export function createMetaMemory(
   memory: MemorySystem,
