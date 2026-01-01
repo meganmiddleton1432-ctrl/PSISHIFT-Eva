@@ -841,121 +841,6 @@ function NonLogicalPanel({ nonLogical }: { nonLogical: NonLogicalStateData | und
   );
 }
 
-interface EmergentStateData {
-  enabled: boolean;
-  safetyLevel: 'strict' | 'moderate' | 'experimental';
-  killSwitchActive: boolean;
-  parameters: Record<string, number>;
-  totalModifications: number;
-  successfulModifications: number;
-  revertedModifications: number;
-  pendingActionsCount: number;
-  completedActionsCount: number;
-  activeRulesCount: number;
-  pendingRulesCount: number;
-  snapshotsAvailable: number;
-  lastReinforcementReward: number;
-}
-
-function EmergentPanel({ emergent }: { emergent: EmergentStateData | undefined }) {
-  if (!emergent) return null;
-  
-  const safeNum = (v: number | undefined, fallback = 0) => 
-    typeof v === 'number' && Number.isFinite(v) ? v : fallback;
-  
-  const totalMods = safeNum(emergent.totalModifications, 0);
-  const successMods = safeNum(emergent.successfulModifications, 0);
-  const revertedMods = safeNum(emergent.revertedModifications, 0);
-  const successRate = totalMods > 0 ? (successMods / totalMods) * 100 : 0;
-  const pendingActions = safeNum(emergent.pendingActionsCount, 0);
-  const completedActions = safeNum(emergent.completedActionsCount, 0);
-  const activeRules = safeNum(emergent.activeRulesCount, 0);
-  const pendingRules = safeNum(emergent.pendingRulesCount, 0);
-  const snapshots = safeNum(emergent.snapshotsAvailable, 0);
-  const lastReward = safeNum(emergent.lastReinforcementReward, 0);
-  
-  const safetyColors: Record<string, string> = {
-    strict: 'text-green-500',
-    moderate: 'text-yellow-500',
-    experimental: 'text-red-500'
-  };
-  
-  const statusColor = emergent.killSwitchActive 
-    ? 'text-red-500' 
-    : emergent.enabled 
-      ? 'text-green-500' 
-      : 'text-muted-foreground';
-  
-  const statusLabel = emergent.killSwitchActive 
-    ? 'STOPPED' 
-    : emergent.enabled 
-      ? 'ACTIVE' 
-      : 'DISABLED';
-
-  return (
-    <div className="space-y-2 p-2 bg-card/50 rounded-md border border-border/30" data-testid="panel-emergent">
-      <div className="flex items-center gap-2" data-testid="emergent-header">
-        <Zap className="h-3 w-3 text-yellow-500" />
-        <span className="text-xs font-medium">Emergent Behavior</span>
-        <span className={`text-[9px] font-bold ${statusColor}`}>{statusLabel}</span>
-      </div>
-      
-      <div className="flex items-center justify-between gap-2">
-        <div className="text-[10px]" data-testid="emergent-safety">
-          <span className="text-muted-foreground">Safety: </span>
-          <span className={`font-medium ${safetyColors[emergent.safetyLevel] || 'text-muted-foreground'}`}>
-            {emergent.safetyLevel.toUpperCase()}
-          </span>
-        </div>
-        <div className="text-[10px]" data-testid="emergent-reward">
-          <span className="text-muted-foreground">Last Reward: </span>
-          <span className={`font-mono ${lastReward > 0 ? 'text-green-500' : lastReward < 0 ? 'text-red-500' : ''}`}>
-            {lastReward > 0 ? '+' : ''}{lastReward.toFixed(2)}
-          </span>
-        </div>
-      </div>
-      
-      <div className="grid grid-cols-3 gap-2 text-[10px]">
-        <div className="text-center" data-testid="metric-emergent-mods">
-          <span className="text-muted-foreground text-[8px]">Mods</span>
-          <p className="font-mono">{totalMods}</p>
-        </div>
-        <div className="text-center" data-testid="metric-emergent-success">
-          <span className="text-muted-foreground text-[8px]">Success</span>
-          <p className="font-mono">{successRate.toFixed(0)}%</p>
-        </div>
-        <div className="text-center" data-testid="metric-emergent-reverted">
-          <span className="text-muted-foreground text-[8px]">Reverted</span>
-          <p className="font-mono">{revertedMods}</p>
-        </div>
-      </div>
-      
-      <div className="grid grid-cols-4 gap-1 text-[10px]">
-        <div className="text-center" data-testid="metric-emergent-pending">
-          <span className="text-muted-foreground text-[8px]">Pending</span>
-          <p className="font-mono">{pendingActions}</p>
-        </div>
-        <div className="text-center" data-testid="metric-emergent-completed">
-          <span className="text-muted-foreground text-[8px]">Done</span>
-          <p className="font-mono">{completedActions}</p>
-        </div>
-        <div className="text-center" data-testid="metric-emergent-rules">
-          <span className="text-muted-foreground text-[8px]">Rules</span>
-          <p className="font-mono">{activeRules}/{pendingRules}</p>
-        </div>
-        <div className="text-center" data-testid="metric-emergent-snapshots">
-          <span className="text-muted-foreground text-[8px]">Snaps</span>
-          <p className="font-mono">{snapshots}</p>
-        </div>
-      </div>
-      
-      <p className="text-[9px] text-muted-foreground text-center">
-        Self-modifying parameters
-      </p>
-    </div>
-  );
-}
-
 interface EmotionalExperienceData {
   id: string;
   content: string;
@@ -1192,7 +1077,6 @@ function SidePanel({
       <ResiduePanel residue={aiState?.residueState as ResidueStateData | undefined} />
       <SomaticPanel somatic={aiState?.somaticState as SomaticStateData | undefined} />
       <NonLogicalPanel nonLogical={aiState?.nonLogicalState as NonLogicalStateData | undefined} />
-      <EmergentPanel emergent={aiState?.emergentState as EmergentStateData | undefined} />
       <MetaAwarenessPanel state={aiState} />
       <EmotionalPanel emotionalState={aiState?.emotionalState} />
       <SpatiotemporalPanel state={aiState} />

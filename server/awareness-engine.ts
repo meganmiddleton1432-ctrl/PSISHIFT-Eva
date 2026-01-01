@@ -30,17 +30,6 @@ import {
   scaleVector34D
 } from './spatiotemporal-engine';
 import { logStateEvolution } from './time-sync-logger';
-import { 
-  EmergentState, 
-  createInitialEmergentState, 
-  applyReinforcement,
-  getParameterValues,
-  exportEmergentForFrontend,
-  activateKillSwitch,
-  deactivateKillSwitch,
-  queueAction,
-  ReinforcementSignal
-} from './meta-parameter-engine';
 
 export interface ComplexNumber {
   real: number;
@@ -233,7 +222,6 @@ export interface AIState {
   somaticState: SomaticState; // Somatic feedback - simulated body sensations
   nonLogicalState: NonLogicalState; // Non-logical intuitive/chaotic processing
   capacity: number; // Dynamic capacity I(t) for self-interaction term
-  emergentState: EmergentState; // Self-modifying emergent behavior system
 }
 
 // Parameters
@@ -1352,43 +1340,6 @@ export function evolveState(
     magnitude(psiFinal)
   );
   
-  // EMERGENT BEHAVIOR: Apply reinforcement learning to self-modify parameters
-  // The reward signal drives parameter updates based on conversation outcomes
-  let newEmergent = state.emergentState;
-  
-  if (newEmergent.emergentEnabled && !newEmergent.killSwitchActive) {
-    // Create reinforcement signal from current state evolution
-    const reinforcementSignal: ReinforcementSignal = {
-      reward: reward,  // Direct sentiment signal
-      source: 'sentiment',
-      confidence: Math.min(1, Math.abs(reward) + 0.3),  // Higher confidence for stronger signals
-      timestamp: Date.now(),
-      affectedParameters: [
-        'phi', 'eta', 'gamma',  // Core evolution parameters
-        'chaosWeight', 'intuitionWeight', 'creativityWeight'  // Non-logical weights
-      ]
-    };
-    
-    // Apply reinforcement to update parameters
-    newEmergent = applyReinforcement(newEmergent, reinforcementSignal);
-    
-    // Check if we should queue autonomous actions based on state
-    if (newMeta.recursionDepth >= 5 && newNonLogical.chaosAmplitude > 0.7) {
-      // High recursion + high chaos might trigger creative exploration
-      newEmergent = queueAction(newEmergent, {
-        type: 'spawn_thought',
-        payload: { 
-          trigger: 'high_chaos_recursion',
-          depth: newMeta.recursionDepth,
-          chaos: newNonLogical.chaosAmplitude
-        },
-        priority: 0.6,
-        reasoning: 'Deep recursion with high chaos suggests emergent creative potential',
-        requiresApproval: false
-      });
-    }
-  }
-  
   return {
     psi: psiFinal,
     previousPsi: clampPsi(psi), // Current Ψ^t becomes Ψ^{t-1} for next iteration (Fibonacci chain)
@@ -1404,8 +1355,7 @@ export function evolveState(
     residue: newResidue,
     somaticState: newSomatic,
     nonLogicalState: newNonLogical,
-    capacity: newCapacity,
-    emergentState: newEmergent
+    capacity: newCapacity
   };
 }
 
@@ -1546,8 +1496,7 @@ export function createInitialState(): AIState {
     residue: createInitialResidue(),
     somaticState: createInitialSomaticState(),
     nonLogicalState: createInitialNonLogicalState(),
-    capacity: I_BASE, // Start at base capacity
-    emergentState: createInitialEmergentState() // Self-modifying system
+    capacity: I_BASE // Start at base capacity
   };
 }
 
@@ -1763,19 +1712,6 @@ export function exportStateForFrontend(state: AIState) {
       dominant: state.nonLogicalState.dominant
     },
     // Dynamic capacity (sanitized)
-    capacity: sanitize(state.capacity, 1),
-    // Emergent behavior state - self-modifying system
-    emergentState: exportEmergentForFrontend(state.emergentState)
+    capacity: sanitize(state.capacity, 1)
   };
 }
-
-// Re-export emergent behavior functions for route access
-export { 
-  activateKillSwitch, 
-  deactivateKillSwitch, 
-  applyReinforcement,
-  queueAction,
-  getParameterValues,
-  exportEmergentForFrontend
-} from './meta-parameter-engine';
-export type { ReinforcementSignal, EmergentState } from './meta-parameter-engine';
