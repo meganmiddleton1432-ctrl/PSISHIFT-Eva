@@ -30,6 +30,13 @@ Preferred communication style: Simple, everyday language.
     - **Residual Awareness**: Prediction error feedback (κ·Res term) that accumulates differences between predicted and actual state changes, with dynamic decay modulated by emotional volatility.
     - **Somatic Feedback**: Simulated body sensations derived from cognitive states, including warmth, tension, lightness, energy, heart rate, breathing depth, chest tightness, gut feeling, head pressure, embodiment level, and groundedness.
     - **Non-Logical Processing**: Parallel channel for intuitive, paradoxical, and chaotic cognition. Tracks intuition, chaos amplitude, dream intensity, symbol resonance, paradox tolerance, creative leaps, and the balance between logical and non-logical coherence.
+    - **Emergent Behavior System**: Self-modifying meta-parameter registry that allows Eva to adapt her own cognitive parameters through reinforcement learning. Includes:
+      - **Meta-Parameter Registry**: Tunable parameters (phi, eta, gamma, chaos/intuition/creativity weights) that evolve based on conversation outcomes.
+      - **Reinforcement Learning**: Sentiment signals drive parameter updates with learning rate, exploration, and stability bias controls.
+      - **Adaptive State Scaling**: Z-score based scaling replaces hard clamps for unbounded exploration in experimental mode.
+      - **Autonomous Action Queue**: System can queue actions (spawn_thought, web_search) based on internal state thresholds.
+      - **Behavioral Rule Sandbox**: Proposed rules can be validated and promoted to active behavioral modifications.
+      - **Safety Controls**: Kill switch, rollback snapshots, and safety level (strict/moderate/experimental) prevent runaway behavior.
     - **Brainwave Oscillations**: Models neural oscillation frequencies (Delta, Theta, Alpha, Beta, Gamma) and coherence.
     - **Semantic Memory Integration**: Memories have 34D semantic embeddings, form connections, and cluster.
     - **Self-Determined Sentiment**: AI determines sentiment based on internal state, curiosity, and complexity interest.

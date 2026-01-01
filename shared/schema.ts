@@ -152,6 +152,25 @@ export const nonLogicalStateSchema = z.object({
 
 export type NonLogicalState = z.infer<typeof nonLogicalStateSchema>;
 
+// Emergent behavior state - self-modifying system parameters
+export const emergentStateSchema = z.object({
+  enabled: z.boolean(),
+  safetyLevel: z.enum(['strict', 'moderate', 'experimental']),
+  killSwitchActive: z.boolean(),
+  parameters: z.record(z.number()),
+  totalModifications: z.number(),
+  successfulModifications: z.number(),
+  revertedModifications: z.number(),
+  pendingActionsCount: z.number(),
+  completedActionsCount: z.number(),
+  activeRulesCount: z.number(),
+  pendingRulesCount: z.number(),
+  snapshotsAvailable: z.number(),
+  lastReinforcementReward: z.number(),
+});
+
+export type EmergentState = z.infer<typeof emergentStateSchema>;
+
 export const aiStateSchema = z.object({
   psiReal: z.number(),
   psiImag: z.number(),
@@ -168,6 +187,7 @@ export const aiStateSchema = z.object({
   somaticState: somaticStateSchema.optional(),
   nonLogicalState: nonLogicalStateSchema.optional(),
   capacity: z.number().optional(),
+  emergentState: emergentStateSchema.optional(),
 });
 
 export type AIState = z.infer<typeof aiStateSchema>;
