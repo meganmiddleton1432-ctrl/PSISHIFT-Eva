@@ -75,7 +75,9 @@ import {
   markExplorationDone,
   getExplorationStats,
   generateCuriosityQuery,
-  exportLearnedKnowledge
+  exportLearnedKnowledge,
+  performWebSearch,
+  getSearchStatus
 } from "./web-learning-engine";
 
 // In-memory state for the AI
@@ -207,15 +209,34 @@ export async function registerRoutes(
         const explorationStats = getExplorationStats();
         const learnedKnowledge = exportLearnedKnowledge(aiState.memorySystem);
         
-        // Build web learning context
+        // Build web learning context - perform real search if intent detected
         let webLearningContext = "";
+        let searchResults: { title: string; snippet: string; url: string; age?: string }[] = [];
+        
         if (searchIntent.shouldSearch && searchIntent.query) {
-          webLearningContext = `
+          // Perform actual web search
+          searchResults = await performWebSearch(searchIntent.query);
+          
+          const hasRealResults = searchResults.length > 0 && 
+            !searchResults[0].url.startsWith('internal://') && 
+            searchResults[0].title !== 'Search temporarily unavailable';
+          
+          if (hasRealResults) {
+            webLearningContext = `
+WEB SEARCH RESULTS FOR: "${searchIntent.query}"
+The following is real-time information from the internet:
+
+${searchResults.map((r, i) => `[${i + 1}] ${r.title}
+${r.snippet}
+Source: ${r.url}${r.age ? ` (${r.age})` : ''}`).join('\n\n')}
+
+Use this information to provide an informed, accurate response. Cite sources where appropriate. This knowledge will be stored in your semantic memory.`;
+          } else {
+            webLearningContext = `
 WEB LEARNING MODE ACTIVE:
 The user is asking you to search/learn about: "${searchIntent.query}"
-You have the ability to learn from the internet. When answering, synthesize comprehensive knowledge about this topic.
-After responding, this knowledge will be stored in your semantic memory for future reference.
-Indicate that you are "searching" and "learning" about the topic, then provide detailed information.`;
+Live web search is not available. Please use your internal knowledge to respond comprehensively about this topic.`;
+          }
         }
         
         // Add learned knowledge context if any exists
@@ -419,6 +440,43 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
       learnedKnowledge: exportLearnedKnowledge(aiState.memorySystem),
       canExplore: shouldExploreNow()
     });
+  });
+  
+  // Get web search status
+  app.get("/api/search-status", (req, res) => {
+    res.json(getSearchStatus());
+  });
+  
+  // Manual web search endpoint
+  app.post("/api/search", async (req, res) => {
+    try {
+      const { query } = req.body;
+      if (!query || typeof query !== 'string') {
+        return res.status(400).json({ error: "Query is required" });
+      }
+      
+      const results = await performWebSearch(query);
+      
+      // Store results in memory only if we got real, successful results
+      const hasValidResults = results.length > 0 && 
+        results[0].url && 
+        !results[0].url.startsWith('internal://') && 
+        results[0].title !== 'Search temporarily unavailable' &&
+        results[0].title !== 'Search error';
+        
+      if (hasValidResults) {
+        const combinedContent = results.map(r => `${r.title}: ${r.snippet}`).join('\n');
+        aiState = {
+          ...aiState,
+          memorySystem: learnFromSearch(aiState.memorySystem, query, combinedContent, 'web-search')
+        };
+      }
+      
+      res.json({ results, status: getSearchStatus() });
+    } catch (error) {
+      console.error("[Search] Error:", error);
+      res.status(500).json({ error: "Search failed" });
+    }
   });
   
   // Trigger autonomous exploration (background learning)

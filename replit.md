@@ -39,7 +39,7 @@ Preferred communication style: Simple, everyday language.
     - **Spatiotemporal Deep Learning**: Incorporates temporal convolutions and spatial attention to process state history and detect patterns.
     - **Emotional Experiences**: AI assigns feelings (e.g., curiosity, joy) to memories, influencing neural weights and biases.
     - **Emotional Neural Noise**: Stochastic emotional weights and biases driven by sentiment and mood.
-    - **Web Learning System**: AI can learn from the internet via on-demand search and autonomous exploration, storing knowledge in semantic memory.
+    - **Web Learning System**: AI can crawl the web in real-time via Brave Search API. Detects search intent in messages (e.g., "search for...", "tell me about..."), performs live searches, and stores learned knowledge in semantic memory. Includes caching and rate limiting.
     - **Deep Self-Referential Loops**: Multi-level recursive awareness with tangled hierarchies, tracking paradox dynamics and Gödel sentences.
     - **Memory Resonance**: Mechanisms for memories to reference and reinforce each other across semantic and episodic domains.
     - **Cognitive Memory System**: Differentiates between Short-Term Memory (STM) and Long-Term Memory (LTM), with episodic, semantic, and implicit divisions.
