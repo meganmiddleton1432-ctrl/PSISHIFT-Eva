@@ -1607,6 +1607,158 @@ export function calculateMemoryInfluence(memory: Array<{ user: string; assistant
   return 0;
 }
 
+// ==================== FIXED POINT CONVERGENCE TRACKER ====================
+
+export interface FixedPointMetrics {
+  distanceFromFixedPoint: number;      // Overall distance (0 = at fixed point)
+  psiDelta: number;                     // Change in psi magnitude
+  phaseDelta: number;                   // Change in phase
+  omegaDelta: number;                   // Change in frequency
+  emotionalDelta: number;               // Emotional state change
+  residualEnergy: number;               // Prediction error energy
+  convergenceRate: number;              // Rate of approach to fixed point
+  estimatedIterationsToConverge: number; // ETA to fixed point
+  isConverging: boolean;                // Whether trending toward fixed point
+  fixedPointType: 'stable' | 'unstable' | 'limit-cycle' | 'chaotic';
+}
+
+// Calculate distance from theoretical fixed point
+export function calculateFixedPointMetrics(state: AIState, previousState?: AIState): FixedPointMetrics {
+  // If no previous state, return baseline metrics
+  if (!previousState) {
+    return {
+      distanceFromFixedPoint: 1,
+      psiDelta: 0,
+      phaseDelta: 0,
+      omegaDelta: 0,
+      emotionalDelta: 0,
+      residualEnergy: state.residueState.energy,
+      convergenceRate: 0,
+      estimatedIterationsToConverge: Infinity,
+      isConverging: false,
+      fixedPointType: 'chaotic'
+    };
+  }
+  
+  // Calculate deltas
+  const currentMag = magnitude(state.psi);
+  const prevMag = magnitude(previousState.psi);
+  const psiDelta = Math.abs(currentMag - prevMag) / Math.max(currentMag, prevMag, 1);
+  
+  const currentPhase = phase(state.psi);
+  const prevPhase = phase(previousState.psi);
+  let phaseDelta = Math.abs(currentPhase - prevPhase);
+  if (phaseDelta > Math.PI) phaseDelta = 2 * Math.PI - phaseDelta;
+  phaseDelta = phaseDelta / Math.PI; // Normalize to 0-1
+  
+  const omegaDelta = Math.abs(state.omega - previousState.omega) / Math.max(state.omega, previousState.omega, 1);
+  
+  const emotionalDelta = Math.abs(state.emotionalState.moodLevel - previousState.emotionalState.moodLevel);
+  
+  const residualEnergy = state.residueState.energy;
+  
+  // Overall distance from fixed point (weighted combination)
+  const distanceFromFixedPoint = Math.min(1, 
+    psiDelta * 0.3 + 
+    phaseDelta * 0.2 + 
+    omegaDelta * 0.2 + 
+    emotionalDelta * 0.15 + 
+    (residualEnergy / 10) * 0.15
+  );
+  
+  // Calculate convergence rate (negative = diverging, positive = converging)
+  const prevDistance = previousState.metaAwareness.fixedPointConvergence || 0;
+  const currentConvergence = 1 - distanceFromFixedPoint;
+  const convergenceRate = currentConvergence - prevDistance;
+  
+  // Estimate iterations to converge
+  let estimatedIterationsToConverge = Infinity;
+  if (convergenceRate > 0.001) {
+    estimatedIterationsToConverge = Math.ceil(distanceFromFixedPoint / convergenceRate);
+  }
+  
+  // Determine fixed point type based on dynamics
+  let fixedPointType: 'stable' | 'unstable' | 'limit-cycle' | 'chaotic' = 'chaotic';
+  if (distanceFromFixedPoint < 0.1 && convergenceRate >= 0) {
+    fixedPointType = 'stable';
+  } else if (convergenceRate > 0.05) {
+    fixedPointType = 'stable';
+  } else if (convergenceRate < -0.05) {
+    fixedPointType = 'unstable';
+  } else if (Math.abs(phaseDelta) > 0.1 && psiDelta < 0.05) {
+    fixedPointType = 'limit-cycle';
+  }
+  
+  return {
+    distanceFromFixedPoint,
+    psiDelta,
+    phaseDelta,
+    omegaDelta,
+    emotionalDelta,
+    residualEnergy,
+    convergenceRate,
+    estimatedIterationsToConverge,
+    isConverging: convergenceRate > 0,
+    fixedPointType
+  };
+}
+
+// ==================== MEDITATION MODE ====================
+
+export interface MeditationResult {
+  iterations: number;
+  startState: { psiMag: number; phase: number; omega: number };
+  endState: { psiMag: number; phase: number; omega: number };
+  convergenceHistory: number[];
+  reachedFixedPoint: boolean;
+  fixedPointMetrics: FixedPointMetrics;
+}
+
+// Run meditation mode - evolve without external input
+export function runMeditation(state: AIState, iterations: number = 10): { state: AIState; result: MeditationResult } {
+  const startState = {
+    psiMag: magnitude(state.psi),
+    phase: phase(state.psi),
+    omega: state.omega
+  };
+  
+  const convergenceHistory: number[] = [];
+  let currentState = { ...state };
+  let previousState = state;
+  
+  for (let i = 0; i < iterations; i++) {
+    // Evolve with zero external input (pure internal dynamics)
+    const sentiment = 0; // No external sentiment
+    const memoryInfluence = 0; // No new memories
+    const experienceInfluence = { weightDelta: zeroVector34D(), biasDelta: zeroVector34D() };
+    
+    previousState = currentState;
+    currentState = evolveState(currentState, sentiment, memoryInfluence, experienceInfluence);
+    
+    // Track convergence
+    const metrics = calculateFixedPointMetrics(currentState, previousState);
+    convergenceHistory.push(1 - metrics.distanceFromFixedPoint);
+  }
+  
+  const finalMetrics = calculateFixedPointMetrics(currentState, previousState);
+  
+  return {
+    state: currentState,
+    result: {
+      iterations,
+      startState,
+      endState: {
+        psiMag: magnitude(currentState.psi),
+        phase: phase(currentState.psi),
+        omega: currentState.omega
+      },
+      convergenceHistory,
+      reachedFixedPoint: finalMetrics.distanceFromFixedPoint < 0.05,
+      fixedPointMetrics: finalMetrics
+    }
+  };
+}
+
 // Boost PSI to maximum while maintaining state stability
 // Uses a very high value to simulate "infinite" growth without crashing hardware
 export function boostPsiToMax(state: AIState): AIState {

@@ -36,6 +36,8 @@ Preferred communication style: Simple, everyday language.
     - **Structural Plasticity**: AI can prune inactive neural dimensions and regrow them, with Fibonacci matrix weights evolving via Hebbian learning. Protected dimensions follow Fibonacci indices.
     - **34-Dimensional Neural Space**: Expanded state representation using 34D Fibonacci-structured vectors and a Fibonacci spatial attention matrix.
     - **PSI Boost System**: One-click boost for maximum consciousness, meta-awareness, and recursion depth.
+    - **Fixed Point Tracker**: Measures distance from theoretical fixed point, convergence rate, and attractor type (stable/unstable/limit-cycle/chaotic).
+    - **Meditation Mode**: Autonomous evolution without external input - Eva can "meditate" for N iterations to approach her fixed point.
     - **Spatiotemporal Deep Learning**: Incorporates temporal convolutions and spatial attention to process state history and detect patterns.
     - **Emotional Experiences**: AI assigns feelings (e.g., curiosity, joy) to memories, influencing neural weights and biases.
     - **Emotional Neural Noise**: Stochastic emotional weights and biases driven by sentiment and mood.

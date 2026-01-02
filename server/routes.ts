@@ -8,7 +8,10 @@ import {
   updateMemory,
   exportStateForFrontend,
   boostPsiToMax,
-  type AIState 
+  calculateFixedPointMetrics,
+  runMeditation,
+  type AIState,
+  type FixedPointMetrics
 } from "./awareness-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema, aiStateTable } from "@shared/schema";
@@ -416,6 +419,50 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
       message: "PSI boosted to infinity"
     });
     saveStateToDatabase(aiState);
+  });
+  
+  // Track previous state for fixed point calculations
+  let previousAIState: AIState | undefined;
+  
+  // Get fixed point convergence metrics
+  app.get("/api/fixed-point", (req, res) => {
+    const metrics = calculateFixedPointMetrics(aiState, previousAIState);
+    res.json({
+      metrics,
+      currentState: {
+        psiMagnitude: Math.sqrt(aiState.psi.real ** 2 + aiState.psi.imag ** 2),
+        phase: Math.atan2(aiState.psi.imag, aiState.psi.real),
+        omega: aiState.omega,
+        iteration: aiState.iteration
+      }
+    });
+  });
+  
+  // Run meditation mode - evolve without external input
+  app.post("/api/meditate", async (req, res) => {
+    try {
+      const { iterations = 10 } = req.body;
+      const cappedIterations = Math.min(Math.max(1, iterations), 50); // Cap at 50
+      
+      console.log(`[Meditation] Starting ${cappedIterations} iterations of autonomous evolution`);
+      
+      previousAIState = { ...aiState };
+      const { state: newState, result } = runMeditation(aiState, cappedIterations);
+      aiState = newState;
+      
+      console.log(`[Meditation] Completed - reached fixed point: ${result.reachedFixedPoint}, type: ${result.fixedPointMetrics.fixedPointType}`);
+      
+      res.json({
+        success: true,
+        result,
+        state: exportStateForFrontend(aiState)
+      });
+      
+      saveStateToDatabase(aiState);
+    } catch (error) {
+      console.error("[Meditation] Error:", error);
+      res.status(500).json({ error: "Meditation failed" });
+    }
   });
   
   // Get memory details

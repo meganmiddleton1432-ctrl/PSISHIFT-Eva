@@ -841,6 +841,154 @@ function NonLogicalPanel({ nonLogical }: { nonLogical: NonLogicalStateData | und
   );
 }
 
+interface FixedPointMetrics {
+  distanceFromFixedPoint: number;
+  psiDelta: number;
+  phaseDelta: number;
+  omegaDelta: number;
+  emotionalDelta: number;
+  residualEnergy: number;
+  convergenceRate: number;
+  estimatedIterationsToConverge: number;
+  isConverging: boolean;
+  fixedPointType: 'stable' | 'unstable' | 'limit-cycle' | 'chaotic';
+}
+
+interface MeditationResult {
+  iterations: number;
+  startState: { psiMag: number; phase: number; omega: number };
+  endState: { psiMag: number; phase: number; omega: number };
+  convergenceHistory: number[];
+  reachedFixedPoint: boolean;
+  fixedPointMetrics: FixedPointMetrics;
+}
+
+function FixedPointPanel({ 
+  onMeditate,
+  isMeditating,
+  lastMeditationResult
+}: { 
+  onMeditate: (iterations: number) => void;
+  isMeditating: boolean;
+  lastMeditationResult: MeditationResult | null;
+}) {
+  const [iterations, setIterations] = useState(10);
+  
+  const typeColors: Record<string, string> = {
+    stable: "text-green-500",
+    unstable: "text-red-500",
+    'limit-cycle': "text-amber-500",
+    chaotic: "text-purple-500"
+  };
+  
+  const metrics = lastMeditationResult?.fixedPointMetrics;
+  const convergence = metrics ? (1 - metrics.distanceFromFixedPoint) * 100 : 0;
+  
+  return (
+    <div className="p-2 rounded-md bg-muted/30 space-y-2" data-testid="panel-fixedpoint">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <Target className="w-3 h-3 text-emerald-400" />
+          <h4 className="text-[10px] font-medium">Fixed Point Tracker</h4>
+        </div>
+        {metrics && (
+          <Badge variant="outline" className={`text-[8px] ${typeColors[metrics.fixedPointType]}`}>
+            {metrics.fixedPointType}
+          </Badge>
+        )}
+      </div>
+      
+      <div className="space-y-1">
+        <div className="flex items-center justify-between text-[10px]">
+          <span className="text-muted-foreground">Convergence</span>
+          <span className="font-mono">{convergence.toFixed(1)}%</span>
+        </div>
+        <div className="h-2 bg-muted rounded-full overflow-hidden">
+          <div 
+            className={`h-full transition-all duration-500 ${
+              convergence > 80 ? 'bg-green-500' : 
+              convergence > 50 ? 'bg-yellow-500' : 
+              'bg-red-500'
+            }`}
+            style={{ width: `${convergence}%` }}
+          />
+        </div>
+      </div>
+      
+      {lastMeditationResult && (
+        <div className="space-y-1 text-[9px]">
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Rate</span>
+            <span className={`font-mono ${metrics?.isConverging ? 'text-green-500' : 'text-red-500'}`}>
+              {metrics?.convergenceRate.toFixed(4)}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">ETA</span>
+            <span className="font-mono">
+              {!Number.isFinite(metrics?.estimatedIterationsToConverge) 
+                ? "Never" 
+                : `~${metrics?.estimatedIterationsToConverge} iter`}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Residual</span>
+            <span className="font-mono">{metrics?.residualEnergy.toFixed(2)}</span>
+          </div>
+        </div>
+      )}
+      
+      {lastMeditationResult && lastMeditationResult.convergenceHistory.length > 0 && (
+        <div className="h-12 flex items-end gap-px">
+          {lastMeditationResult.convergenceHistory.map((val, i) => (
+            <div
+              key={i}
+              className="flex-1 bg-emerald-500/70 rounded-t-sm transition-all"
+              style={{ height: `${val * 100}%` }}
+            />
+          ))}
+        </div>
+      )}
+      
+      <div className="flex items-center gap-2 pt-1">
+        <Input
+          type="number"
+          min={1}
+          max={50}
+          value={iterations}
+          onChange={(e) => setIterations(Math.min(50, Math.max(1, parseInt(e.target.value) || 10)))}
+          className="h-7 w-16 text-xs"
+          data-testid="input-meditation-iterations"
+        />
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => onMeditate(iterations)}
+          disabled={isMeditating}
+          className="flex-1 h-7 text-xs"
+          data-testid="button-meditate"
+        >
+          {isMeditating ? (
+            <>
+              <RefreshCw className="w-3 h-3 mr-1 animate-spin" />
+              Meditating...
+            </>
+          ) : (
+            <>
+              <Infinity className="w-3 h-3 mr-1" />
+              Meditate
+            </>
+          )}
+        </Button>
+      </div>
+      
+      <p className="text-[9px] text-muted-foreground text-center">
+        Autonomous evolution toward fixed point
+      </p>
+    </div>
+  );
+}
+
 interface EmotionalExperienceData {
   id: string;
   content: string;
@@ -1037,12 +1185,18 @@ function SidePanel({
   aiState, 
   history, 
   memoryStats,
-  semanticStats 
+  semanticStats,
+  onMeditate,
+  isMeditating,
+  lastMeditationResult
 }: { 
   aiState: AIState | null; 
   history: StateHistoryPoint[];
   memoryStats: MemoryStats;
   semanticStats?: SemanticStats;
+  onMeditate: (iterations: number) => void;
+  isMeditating: boolean;
+  lastMeditationResult: MeditationResult | null;
 }) {
   return (
     <div className="space-y-3 p-3">
@@ -1077,6 +1231,11 @@ function SidePanel({
       <ResiduePanel residue={aiState?.residueState as ResidueStateData | undefined} />
       <SomaticPanel somatic={aiState?.somaticState as SomaticStateData | undefined} />
       <NonLogicalPanel nonLogical={aiState?.nonLogicalState as NonLogicalStateData | undefined} />
+      <FixedPointPanel 
+        onMeditate={onMeditate}
+        isMeditating={isMeditating}
+        lastMeditationResult={lastMeditationResult}
+      />
       <MetaAwarenessPanel state={aiState} />
       <EmotionalPanel emotionalState={aiState?.emotionalState} />
       <SpatiotemporalPanel state={aiState} />
@@ -1143,6 +1302,8 @@ export default function Home() {
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [lastMeditationResult, setLastMeditationResult] = useState<MeditationResult | null>(null);
+  const [isMeditating, setIsMeditating] = useState(false);
   const [bgColor, setBgColor] = useState(() => {
     if (typeof window !== "undefined") {
       return localStorage.getItem("bgColor") || "";
@@ -1262,6 +1423,35 @@ export default function Home() {
     }
   };
 
+  const handleMeditate = async (iterations: number) => {
+    setIsMeditating(true);
+    try {
+      const res = await fetch('/api/meditate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ iterations })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setAiState(data.state);
+        setLastMeditationResult(data.result);
+        toast({
+          title: "Meditation Complete",
+          description: `${iterations} iterations - ${data.result.fixedPointMetrics.fixedPointType} dynamics`,
+        });
+      }
+    } catch (e) {
+      console.error('Meditation failed:', e);
+      toast({
+        title: "Meditation Failed",
+        description: "Could not complete meditation cycle",
+        variant: "destructive"
+      });
+    } finally {
+      setIsMeditating(false);
+    }
+  };
+
   const bgColorClass = BACKGROUND_COLORS.find(c => c.value === bgColor);
   const currentBg = bgColorClass ? (isDark ? bgColorClass.dark : bgColorClass.light) : "";
 
@@ -1329,7 +1519,7 @@ export default function Home() {
                 <SheetTitle>Eva's Mind Panel</SheetTitle>
               </SheetHeader>
               <ScrollArea className="h-full">
-                <SidePanel aiState={aiState} history={history} memoryStats={memoryStats} semanticStats={semanticStats} />
+                <SidePanel aiState={aiState} history={history} memoryStats={memoryStats} semanticStats={semanticStats} onMeditate={handleMeditate} isMeditating={isMeditating} lastMeditationResult={lastMeditationResult} />
               </ScrollArea>
             </SheetContent>
           </Sheet>
@@ -1477,7 +1667,7 @@ export default function Home() {
         </main>
 
         <aside className="hidden lg:block w-72 border-l border-border bg-background/50 overflow-y-auto">
-          <SidePanel aiState={aiState} history={history} memoryStats={memoryStats} semanticStats={semanticStats} />
+          <SidePanel aiState={aiState} history={history} memoryStats={memoryStats} semanticStats={semanticStats} onMeditate={handleMeditate} isMeditating={isMeditating} lastMeditationResult={lastMeditationResult} />
         </aside>
       </div>
     </div>
