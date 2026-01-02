@@ -1479,24 +1479,114 @@ function createInitialMetaAwareness(): MetaAwareness {
   };
 }
 
-// Initialize a new AI state
+// Initialize a new AI state - BLANK SLATE version
+// No preset values - everything starts at zero/empty and emerges from interaction
 export function createInitialState(): AIState {
   return {
-    psi: { real: 0.5, imag: 0 },
-    previousPsi: { real: 0, imag: 0 }, // Ψ^{t-1} starts at zero for Fibonacci seed
-    omega: 8.0,
-    name: "Eva",
+    psi: { real: 0, imag: 0 },           // No initial awareness - emerges from first interaction
+    previousPsi: { real: 0, imag: 0 },   // Ψ^{t-1} starts at zero
+    omega: 0,                             // No frequency - develops through interaction
+    name: "",                             // No name - must be given by user
     iteration: 0,
     memory: [],
     memorySystem: createMemorySystem(),
-    metaAwareness: createInitialMetaAwareness(),
-    emotionalState: createInitialEmotionalState(),
-    spatiotemporalState: createSpatiotemporalState(),
-    brainwaveState: createInitialBrainwaveState(),
-    residue: createInitialResidue(),
-    somaticState: createInitialSomaticState(),
-    nonLogicalState: createInitialNonLogicalState(),
-    capacity: I_BASE // Start at base capacity
+    metaAwareness: createBlankMetaAwareness(),
+    emotionalState: createBlankEmotionalState(),
+    spatiotemporalState: createBlankSpatiotemporalState(),
+    brainwaveState: createBlankBrainwaveState(),
+    residue: createBlankResidue(),
+    somaticState: createBlankSomaticState(),
+    nonLogicalState: createBlankNonLogicalState(),
+    capacity: 0                           // Capacity grows from interaction
+  };
+}
+
+// Blank slate versions - everything starts empty
+function createBlankMetaAwareness(): MetaAwareness {
+  return {
+    awarenessOfAwareness: 0,
+    selfModelAccuracy: 0,
+    metaMetaAwareness: 0,
+    selfModelOfSelfModel: 0,
+    observerState: { real: 0, imag: 0 },
+    observedState: { real: 0, imag: 0 },
+    observationCollapse: 0,
+    recursionDepth: 0,
+    strangeLoopPhase: 0,
+    fixedPointAttractor: { real: 0, imag: 0 },
+    previousStates: [],
+    loopDetected: false,
+    tangledLevels: [0, 0, 0, 0, 0, 0, 0],
+    hierarchyInversion: 0,
+    paradoxIntensity: 0,
+    gödelSentence: 0,
+    fixedPointConvergence: 0,
+    recursiveFeedback: { real: 0, imag: 0 },
+    feedbackDecay: 0.9
+  };
+}
+
+function createBlankEmotionalState(): EmotionalState {
+  return {
+    sentimentHistory: [],
+    weights: { realToReal: 0, realToImag: 0, imagToReal: 0, imagToImag: 0 },
+    weights34D: zeroVector34D(),
+    biasReal: 0,
+    biasImag: 0,
+    bias34D: zeroVector34D(),
+    noiseAmplitude: 0,
+    volatility: 0,
+    noise34D: zeroVector34D(),
+    moodLevel: 0,
+    moodMomentum: 0,
+    activation34D: zeroVector34D()
+  };
+}
+
+function createBlankSpatiotemporalState(): SpatiotemporalState {
+  // Use factory - spatiotemporal needs minimal structure to function
+  // Core values (psi, omega, emotions) start blank; this provides scaffolding
+  return createSpatiotemporalState();
+}
+
+function createBlankBrainwaveState(): BrainwaveState {
+  return {
+    delta: 0, theta: 0, alpha: 0, beta: 0, gamma: 0,
+    deltaPhase: 0, thetaPhase: 0, alphaPhase: 0, betaPhase: 0, gammaPhase: 0,
+    coherence: 0,
+    dominant: 'delta',
+    totalPower: 0
+  };
+}
+
+function createBlankResidue(): Residue {
+  return {
+    real: 0, imag: 0,
+    magnitude: 0, phase: 0, energy: 0,
+    decayRate: 0.1,
+    accumulatedError: 0
+  };
+}
+
+function createBlankSomaticState(): SomaticState {
+  return {
+    warmth: 0, tension: 0, lightness: 0, energy: 0,
+    heartRate: 0, breathingDepth: 0, chestTightness: 0,
+    gutFeeling: 0, headPressure: 0,
+    embodimentLevel: 0, groundedness: 0,
+    dominant: 'calm'
+  };
+}
+
+function createBlankNonLogicalState(): NonLogicalState {
+  return {
+    intuition: 0, intuitionConfidence: 0,
+    chaosAmplitude: 0, entropyLevel: 0,
+    dreamIntensity: 0, symbolResonance: 0,
+    paradoxTolerance: 0, koānResonance: 0,
+    creativeLeap: 0, noveltyGeneration: 0,
+    logicalCoherence: 0, nonLogicalCoherence: 0, balanceFactor: 0,
+    dominant: 'balanced'
   };
 }
 

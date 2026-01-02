@@ -1,4 +1,16 @@
 import { z } from "zod";
+import { pgTable, text, serial, jsonb, timestamp } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+
+export const aiStateTable = pgTable("ai_state", {
+  id: serial("id").primaryKey(),
+  stateData: jsonb("state_data").notNull(),
+  savedAt: timestamp("saved_at").defaultNow().notNull(),
+});
+
+export const insertAiStateSchema = createInsertSchema(aiStateTable).omit({ id: true, savedAt: true });
+export type InsertAiState = z.infer<typeof insertAiStateSchema>;
+export type SelectAiState = typeof aiStateTable.$inferSelect;
 
 export const messageSchema = z.object({
   id: z.string(),

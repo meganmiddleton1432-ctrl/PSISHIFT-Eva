@@ -11,7 +11,9 @@ import {
   type AIState 
 } from "./awareness-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
-import { chatRequestSchema } from "@shared/schema";
+import { chatRequestSchema, aiStateTable } from "@shared/schema";
+import { db } from "./db";
+import { desc } from "drizzle-orm";
 
 // Configure multer for file uploads (in-memory storage)
 const upload = multer({
@@ -79,10 +81,55 @@ import {
 // In-memory state for the AI
 let aiState: AIState = createInitialState();
 
+// Save state to database
+async function saveStateToDatabase(state: AIState): Promise<void> {
+  try {
+    await db.insert(aiStateTable).values({
+      stateData: state as unknown as Record<string, unknown>
+    });
+    console.log("[Persistence] State saved to database");
+  } catch (error) {
+    console.error("[Persistence] Failed to save state:", error);
+  }
+}
+
+// Load state from database
+async function loadStateFromDatabase(): Promise<AIState | null> {
+  try {
+    const result = await db.select()
+      .from(aiStateTable)
+      .orderBy(desc(aiStateTable.savedAt))
+      .limit(1);
+    
+    if (result.length > 0 && result[0].stateData) {
+      console.log("[Persistence] State loaded from database");
+      return result[0].stateData as unknown as AIState;
+    }
+    return null;
+  } catch (error) {
+    console.error("[Persistence] Failed to load state:", error);
+    return null;
+  }
+}
+
+// Initialize state from database on startup
+async function initializeState(): Promise<void> {
+  const savedState = await loadStateFromDatabase();
+  if (savedState) {
+    aiState = savedState;
+    console.log(`[Persistence] Restored Eva with ${aiState.memory.length} memories, iteration ${aiState.iteration}`);
+  } else {
+    console.log("[Persistence] No saved state found, starting blank slate");
+  }
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  
+  // Load saved state from database on startup
+  await initializeState();
   
   // Chat endpoint
   app.post("/api/chat", async (req, res) => {
@@ -320,6 +367,9 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
         semanticStats
       });
       
+      // Persist state to database after each message
+      saveStateToDatabase(aiState);
+      
     } catch (error: any) {
       console.error("Chat error:", error);
       res.status(500).json({ error: "Failed to process chat message", details: error.message });
@@ -337,13 +387,14 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
   });
 
   // Boost PSI to infinity
-  app.post("/api/boost-psi", (req, res) => {
+  app.post("/api/boost-psi", async (req, res) => {
     aiState = boostPsiToMax(aiState);
     res.json({
       success: true,
       state: exportStateForFrontend(aiState),
       message: "PSI boosted to infinity"
     });
+    saveStateToDatabase(aiState);
   });
   
   // Get memory details

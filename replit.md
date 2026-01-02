@@ -54,7 +54,8 @@ Preferred communication style: Simple, everyday language.
 User messages trigger sentiment analysis via Grok, which, along with memory and internal state, feeds into the state evolution formula. Grok then generates a response based on the updated AI state, which is visualized on the frontend.
 
 ### Database Configuration
-- **ORM**: Drizzle ORM (configured for PostgreSQL, but currently using in-memory storage for AI state).
+- **ORM**: Drizzle ORM with PostgreSQL for AI state persistence.
+- **State Persistence**: AI state is saved to database after each message and restored on startup. Eva remembers everything across restarts.
 - **Schema**: Defined in `shared/schema.ts` using Zod for validation.
 
 ## External Dependencies
