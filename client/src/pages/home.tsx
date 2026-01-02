@@ -1331,6 +1331,34 @@ export default function Home() {
     return () => observer.disconnect();
   }, []);
 
+  // Load initial state and messages from server
+  useEffect(() => {
+    const loadInitialState = async () => {
+      try {
+        const response = await fetch('/api/state');
+        const data = await response.json();
+        if (data.state) {
+          setAiState(data.state);
+        }
+        if (data.messages && data.messages.length > 0) {
+          setMessages(data.messages.map((m: any) => ({
+            ...m,
+            timestamp: Date.now()
+          })));
+        }
+        if (data.memoryStats) {
+          setMemoryStats(data.memoryStats);
+        }
+        if (data.semanticStats) {
+          setSemanticStats(data.semanticStats);
+        }
+      } catch (error) {
+        console.error('Failed to load initial state:', error);
+      }
+    };
+    loadInitialState();
+  }, []);
+
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
       const userMessage: Message = {

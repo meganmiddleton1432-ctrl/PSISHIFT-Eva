@@ -402,9 +402,16 @@ Be thoughtful, engaging, and authentic. Explore ideas about consciousness, aware
   
   // Get current state with memory
   app.get("/api/state", (req, res) => {
+    // Convert memory to messages format for frontend
+    const messages = aiState.memory.flatMap((m, i) => [
+      { id: `user-${i}`, role: "user" as const, content: m.user },
+      { id: `assistant-${i}`, role: "assistant" as const, content: m.assistant }
+    ]);
+    
     res.json({
       state: exportStateForFrontend(aiState),
       memory: aiState.memory.length,
+      messages,
       memoryStats: exportMemoryStats(aiState.memorySystem),
       semanticStats: exportSemanticStats(aiState.memorySystem.semanticIntegration)
     });
