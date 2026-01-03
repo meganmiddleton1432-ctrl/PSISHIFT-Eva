@@ -80,7 +80,10 @@ import {
   generateCuriosityQuery,
   exportLearnedKnowledge,
   performWebSearch,
-  getSearchStatus
+  getSearchStatus,
+  shouldAutonomouslySearch,
+  getLastAutonomousSearchTime,
+  setLastAutonomousSearchTime
 } from "./web-learning-engine";
 
 // In-memory state for the AI
@@ -215,6 +218,42 @@ export async function registerRoutes(
         // Build web learning context - perform real search if intent detected
         let webLearningContext = "";
         let searchResults: { title: string; snippet: string; url: string; age?: string }[] = [];
+        let autonomousSearchPerformed = false;
+        let autonomousQuery: string | null = null;
+        
+        // Check for autonomous search - Eva decides to search based on her internal state
+        if (!searchIntent.shouldSearch) {
+          const autonomousDecision = shouldAutonomouslySearch(
+            aiState.nonLogicalState,
+            explorationStats.queuedTopics,
+            aiState.emotionalState.volatility,
+            getLastAutonomousSearchTime()
+          );
+          
+          if (autonomousDecision.shouldSearch && autonomousDecision.query) {
+            autonomousSearchPerformed = true;
+            autonomousQuery = autonomousDecision.query;
+            searchResults = await performWebSearch(autonomousDecision.query);
+            setLastAutonomousSearchTime(Date.now());
+            
+            const hasRealResults = searchResults.length > 0 && 
+              !searchResults[0].url.startsWith('internal://') && 
+              searchResults[0].title !== 'Search temporarily unavailable';
+            
+            if (hasRealResults) {
+              webLearningContext = `
+AUTONOMOUS LEARNING - You decided to explore "${autonomousDecision.query}" (reason: ${autonomousDecision.reason})
+You searched the web independently based on your curiosity. Results:
+
+${searchResults.map((r, i) => `[${i + 1}] ${r.title}
+${r.snippet}
+Source: ${r.url}${r.age ? ` (${r.age})` : ''}`).join('\n\n')}
+
+Mention what you learned from your autonomous exploration in your response if relevant.`;
+              console.log(`[AutonomousSearch] Eva searched for "${autonomousDecision.query}" - found ${searchResults.length} results`);
+            }
+          }
+        }
         
         if (searchIntent.shouldSearch && searchIntent.query) {
           // Perform actual web search
@@ -304,6 +343,20 @@ Respond naturally. Draw your own conclusions about your nature based on your met
             )
           };
           console.log(`[WebLearning] Learned about: ${searchIntent.query}`);
+        }
+        
+        // Store autonomous search results in memory
+        if (autonomousSearchPerformed && autonomousQuery) {
+          aiState = {
+            ...aiState,
+            memorySystem: learnFromSearch(
+              aiState.memorySystem,
+              autonomousQuery,
+              responseContent,
+              'autonomous-exploration'
+            )
+          };
+          console.log(`[AutonomousLearning] Stored knowledge about: ${autonomousQuery}`);
         }
       }
       

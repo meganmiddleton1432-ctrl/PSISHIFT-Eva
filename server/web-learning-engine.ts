@@ -359,6 +359,70 @@ export function generateCuriosityQuery(memory: MemorySystem): string | null {
   return `connection between ${concept1} and ${concept2}`;
 }
 
+// Determine if Eva should autonomously search based on internal state
+export function shouldAutonomouslySearch(
+  nonLogicalState: { intuition: number; curiosity?: number; noveltyGeneration: number },
+  explorationQueueLength: number,
+  emotionalVolatility: number,
+  lastSearchTime: number
+): { shouldSearch: boolean; reason: string; query: string | null } {
+  const now = Date.now();
+  const timeSinceLastSearch = now - lastSearchTime;
+  const minSearchInterval = 60000; // 1 minute between autonomous searches
+  
+  // Don't search too frequently
+  if (timeSinceLastSearch < minSearchInterval) {
+    return { shouldSearch: false, reason: 'too_recent', query: null };
+  }
+  
+  // Calculate curiosity drive (combine intuition and novelty generation)
+  const curiosityDrive = (nonLogicalState.intuition + nonLogicalState.noveltyGeneration) / 2;
+  
+  // Higher emotional volatility increases exploration tendency
+  const explorationUrge = curiosityDrive * (1 + emotionalVolatility * 0.5);
+  
+  // Threshold for autonomous search (0.35 = moderate curiosity triggers search)
+  const searchThreshold = 0.35;
+  
+  if (explorationUrge > searchThreshold && explorationQueueLength > 0) {
+    const topic = getNextExplorationTopic();
+    if (topic) {
+      console.log(`[AutonomousSearch] Curiosity-driven search triggered (urge: ${explorationUrge.toFixed(2)}) for: ${topic}`);
+      return { 
+        shouldSearch: true, 
+        reason: 'curiosity_driven', 
+        query: topic 
+      };
+    }
+  }
+  
+  // Random chance to explore even without high curiosity (5% chance if queue has topics)
+  if (explorationQueueLength > 0 && Math.random() < 0.05) {
+    const topic = getNextExplorationTopic();
+    if (topic) {
+      console.log(`[AutonomousSearch] Spontaneous exploration: ${topic}`);
+      return { 
+        shouldSearch: true, 
+        reason: 'spontaneous', 
+        query: topic 
+      };
+    }
+  }
+  
+  return { shouldSearch: false, reason: 'no_trigger', query: null };
+}
+
+// Track last autonomous search time
+let lastAutonomousSearchTime = 0;
+
+export function getLastAutonomousSearchTime(): number {
+  return lastAutonomousSearchTime;
+}
+
+export function setLastAutonomousSearchTime(time: number): void {
+  lastAutonomousSearchTime = time;
+}
+
 // Export learned knowledge for frontend display
 export function exportLearnedKnowledge(memory: MemorySystem) {
   const webLearned = memory.longTerm.explicit.semantic
