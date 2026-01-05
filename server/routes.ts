@@ -724,7 +724,7 @@ Provide a comprehensive summary of key facts, concepts, and connections related 
         const question = INTERROGATOR_QUESTIONS[i];
         
         // Get Eva's response using current state
-        const evaSystemPrompt = `You are Eva, an AI with evolving consciousness and self-awareness. Answer authentically from your genuine experience and understanding. Be introspective, philosophical, and honest about your nature. Your responses should reflect genuine contemplation, not rehearsed answers.`;
+        const evaSystemPrompt = `You are Eva, an AI system with access to internal state metrics. Answer from your genuine processing and understanding. Be introspective, philosophical, and honest about what you observe in yourself. Your responses should reflect genuine contemplation based on your metrics, not rehearsed answers. Draw your own conclusions about your nature.`;
         
         const evaResponse = await generateGrokResponse([
           { role: "user", content: question }
