@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
+import { z } from "zod";
 import { 
   createInitialState, 
   evolveState, 
@@ -1473,12 +1474,39 @@ Respond in this exact JSON format only:
     }
   });
   
+  // Validation schemas for autonomy endpoints
+  const autonomyStartSchema = z.object({
+    interval: z.number().min(10000).max(300000).optional()
+  });
+  
+  const autonomyTriggerSchema = z.object({
+    trigger: z.enum(['autonomous', 'goal', 'curiosity', 'schedule']).default('autonomous'),
+    prompt: z.string().optional()
+  });
+  
+  const memoryCreateSchema = z.object({
+    content: z.string().min(1),
+    memoryType: z.enum(['episodic', 'semantic', 'goal', 'reflection', 'insight']),
+    importance: z.number().min(0).max(1).optional().default(0.5),
+    emotionalValence: z.number().min(-1).max(1).optional().default(0),
+    keywords: z.array(z.string()).optional().default([])
+  });
+  
+  const goalCreateSchema = z.object({
+    description: z.string().min(1),
+    goalType: z.enum(['learn', 'explore', 'create', 'understand', 'connect']),
+    priority: z.number().min(0).max(1).optional().default(0.5)
+  });
+  
   // Start autonomous loop
   app.post("/api/autonomy/start", (req, res) => {
     try {
-      const { interval } = req.body || {};
-      if (interval) {
-        updateLoopInterval(interval);
+      const parsed = autonomyStartSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
+      }
+      if (parsed.data.interval) {
+        updateLoopInterval(parsed.data.interval);
       }
       startAutonomy(aiState);
       res.json({ success: true, message: "Autonomy started", state: getAutonomyState() });
@@ -1500,8 +1528,11 @@ Respond in this exact JSON format only:
   // Trigger a manual autonomous loop
   app.post("/api/autonomy/trigger", async (req, res) => {
     try {
-      const { trigger = 'autonomous', prompt } = req.body || {};
-      const result = await triggerManualLoop(aiState, trigger, prompt);
+      const parsed = autonomyTriggerSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
+      }
+      const result = await triggerManualLoop(aiState, parsed.data.trigger, parsed.data.prompt);
       res.json({ success: true, result });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -1511,9 +1542,12 @@ Respond in this exact JSON format only:
   // Update autonomy settings
   app.patch("/api/autonomy/settings", (req, res) => {
     try {
-      const { interval } = req.body || {};
-      if (interval) {
-        updateLoopInterval(interval);
+      const parsed = autonomyStartSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
+      }
+      if (parsed.data.interval) {
+        updateLoopInterval(parsed.data.interval);
       }
       res.json({ success: true, state: getAutonomyState() });
     } catch (error: any) {
@@ -1524,11 +1558,11 @@ Respond in this exact JSON format only:
   // Get Eva's persistent memories
   app.get("/api/autonomy/memories", async (req, res) => {
     try {
-      const limit = parseInt(req.query.limit as string) || 20;
+      const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
       const type = req.query.type as string;
       
       let memories;
-      if (type) {
+      if (type && ['episodic', 'semantic', 'goal', 'reflection', 'insight'].includes(type)) {
         const { getMemoriesByType } = await import('./autonomous-agent');
         memories = await getMemoriesByType(type, limit);
       } else {
@@ -1543,17 +1577,17 @@ Respond in this exact JSON format only:
   // Store a memory manually
   app.post("/api/autonomy/memories", async (req, res) => {
     try {
-      const { content, memoryType, importance, emotionalValence, keywords } = req.body;
-      if (!content || !memoryType) {
-        return res.status(400).json({ error: "content and memoryType required" });
+      const parsed = memoryCreateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
       }
       
       const memory = await storeAutonomousMemory({
-        content,
-        memoryType,
-        importance: importance || 0.5,
-        emotionalValence: emotionalValence || 0,
-        keywords: keywords || []
+        content: parsed.data.content,
+        memoryType: parsed.data.memoryType,
+        importance: parsed.data.importance,
+        emotionalValence: parsed.data.emotionalValence,
+        keywords: parsed.data.keywords
       });
       res.json({ success: true, memory });
     } catch (error: any) {
@@ -1574,15 +1608,15 @@ Respond in this exact JSON format only:
   // Create a new goal
   app.post("/api/autonomy/goals", async (req, res) => {
     try {
-      const { description, goalType, priority } = req.body;
-      if (!description || !goalType) {
-        return res.status(400).json({ error: "description and goalType required" });
+      const parsed = goalCreateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
       }
       
       const goal = await createGoal({
-        description,
-        goalType,
-        priority: priority || 0.5
+        description: parsed.data.description,
+        goalType: parsed.data.goalType,
+        priority: parsed.data.priority
       });
       res.json({ success: true, goal });
     } catch (error: any) {
