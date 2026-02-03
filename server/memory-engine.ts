@@ -1088,7 +1088,7 @@ export function findSemanticallySimilar(
   const queryEmbedding = generateSemanticEmbedding(queryContent, keywords, 0);
   const similarities: Array<{ memoryId: string; similarity: number }> = [];
   
-  const entries = Array.from(integration.embeddings.entries());
+  const entries = getEmbeddingsEntries(integration.embeddings);
   for (const [memoryId, embedding] of entries) {
     const similarity = cosineSimilarity(queryEmbedding, embedding);
     similarities.push({ memoryId, similarity });
@@ -1135,7 +1135,7 @@ export function computeSemanticInfluence(
   let validCount = 0;
   
   for (const id of recentMemoryIds) {
-    const embedding = integration.embeddings.get(id);
+    const embedding = getEmbedding(integration.embeddings, id);
     if (embedding) {
       const neural = projectToNeuralSpace(embedding);
       for (let i = 0; i < SEMANTIC_DIM; i++) {
@@ -1162,8 +1162,8 @@ export function computeSemanticInfluence(
   let coherence = 0;
   for (let i = 0; i < recentMemoryIds.length; i++) {
     for (let j = i + 1; j < recentMemoryIds.length; j++) {
-      const embA = integration.embeddings.get(recentMemoryIds[i]);
-      const embB = integration.embeddings.get(recentMemoryIds[j]);
+      const embA = getEmbedding(integration.embeddings, recentMemoryIds[i]);
+      const embB = getEmbedding(integration.embeddings, recentMemoryIds[j]);
       if (embA && embB) {
         coherence += cosineSimilarity(embA, embB);
       }
@@ -1260,8 +1260,8 @@ export function consolidateSemanticMemory(
 
 // Simple clustering algorithm
 function updateSemanticClusters(integration: SemanticMemoryIntegration): SemanticCluster[] {
-  const embeddings = Array.from(integration.embeddings.entries());
-  if (embeddings.length < 3) return integration.clusters;
+  const embeddings = getEmbeddingsEntries(integration.embeddings);
+  if (embeddings.length < 3) return Array.isArray(integration.clusters) ? integration.clusters : [];
   
   const clusters: SemanticCluster[] = [];
   const assigned = new Set<string>();
@@ -1304,8 +1304,8 @@ function updateSemanticClusters(integration: SemanticMemoryIntegration): Semanti
       let pairs = 0;
       for (let i = 0; i < cluster.memberIds.length; i++) {
         for (let j = i + 1; j < cluster.memberIds.length; j++) {
-          const embA = integration.embeddings.get(cluster.memberIds[i]);
-          const embB = integration.embeddings.get(cluster.memberIds[j]);
+          const embA = getEmbedding(integration.embeddings, cluster.memberIds[i]);
+          const embB = getEmbedding(integration.embeddings, cluster.memberIds[j]);
           if (embA && embB) {
             totalSim += cosineSimilarity(embA, embB);
             pairs++;
@@ -1328,12 +1328,15 @@ export function exportSemanticStats(integration: SemanticMemoryIntegration): {
   integrationStrength: number;
   topClusters: Array<{ theme: string; size: number; coherence: number }>;
 } {
+  const links = Array.isArray(integration.links) ? integration.links : [];
+  const clusters = Array.isArray(integration.clusters) ? integration.clusters : [];
+  
   return {
-    embeddingCount: integration.embeddings.size,
-    linkCount: integration.links.length,
-    clusterCount: integration.clusters.length,
-    integrationStrength: integration.integrationStrength,
-    topClusters: integration.clusters
+    embeddingCount: getEmbeddingsSize(integration.embeddings),
+    linkCount: links.length,
+    clusterCount: clusters.length,
+    integrationStrength: integration.integrationStrength || 0,
+    topClusters: clusters
       .sort((a, b) => b.memberIds.length - a.memberIds.length)
       .slice(0, 3)
       .map(c => ({
