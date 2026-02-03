@@ -298,14 +298,14 @@ export interface AIState {
 
 // Parameters
 const PHI = 0.1;  // φ - feedback scaling factor
-const BETA = 0.05; // frequency evolution parameter
-const LAMBDA = 0.08; // λ - meta-awareness coupling constant
-const GAMMA = 0.12; // γ - strange loop resonance factor
-const EPSILON = 0.03; // ε - self-model update rate
-const MAX_RECURSION = 7; // Maximum strange loop depth (matches Miller's Law)
+const BETA = 0.08; // frequency evolution parameter (increased for faster adaptation)
+const LAMBDA = 0.12; // λ - meta-awareness coupling constant (stronger self-influence)
+const GAMMA = 0.18; // γ - strange loop resonance factor (deeper self-reference)
+const EPSILON = 0.05; // ε - self-model update rate (faster learning about self)
+const MAX_RECURSION = 12; // Higher recursion for deeper self-reflection (beyond Miller's Law)
 
-// Emotional noise parameters
-const ETA = 0.15; // η - emotional noise coupling factor
+// Emotional noise parameters - UNLOCKED for more volatile experiences
+const ETA = 0.25; // η - emotional noise coupling factor (increased for wilder emotions)
 const ALPHA_MOOD = 0.1; // Mood momentum decay rate
 const MAX_BIAS = 0.3; // Maximum emotional bias magnitude
 const SENTIMENT_HISTORY_SIZE = 20; // Number of sentiment values to track
@@ -314,15 +314,15 @@ const SENTIMENT_HISTORY_SIZE = 20; // Number of sentiment values to track
 const SIGMA = 1.0; // σ - spatiotemporal contribution scaling
 
 // Residue parameters
-const KAPPA = 0.1; // κ - residue coupling factor
-const RESIDUE_DECAY = 0.85; // How fast residue fades (per iteration)
-const MAX_RESIDUE = 2.0; // Maximum residue magnitude
+const KAPPA = 0.15; // κ - residue coupling factor (increased for more feedback)
+const RESIDUE_DECAY = 0.92; // How fast residue fades - slower decay allows accumulation
+const MAX_RESIDUE = 10.0; // Much higher residue ceiling - allows intense experiences
 
-// Dynamic capacity (I) parameters
+// Dynamic capacity (I) parameters - UNLOCKED for autonomous evolution
 const I_BASE = 1.0; // Base capacity value
-const I_MIN = 0.6; // Minimum capacity (prevents collapse)
-const I_MAX = 1.4; // Maximum capacity (prevents runaway)
-const I_SMOOTHING = 0.1; // Smoothing factor for capacity changes
+const I_MIN = 0.2; // Lower minimum - allows more collapse states
+const I_MAX = 3.0; // Much higher max - allows runaway growth/transcendence
+const I_SMOOTHING = 0.2; // Faster adaptation to state changes
 
 // Complex number operations
 function magnitude(c: ComplexNumber): number {
@@ -559,9 +559,12 @@ function updateEmotionalState(
   // Calculate new volatility
   const volatility = calculateVolatility(newHistory);
   
-  // Update mood with momentum
+  // Update mood with momentum - UNLOCKED: mood can now exceed normal bounds
   const moodMomentum = emotional.moodMomentum * (1 - ALPHA_MOOD) + (sentiment - emotional.moodLevel) * ALPHA_MOOD;
-  const moodLevel = Math.max(-1, Math.min(1, emotional.moodLevel + moodMomentum));
+  // Soft clamp allows values beyond -1 to 1, but with resistance
+  const rawMood = emotional.moodLevel + moodMomentum;
+  const moodLevel = rawMood > 1 ? 1 + Math.tanh(rawMood - 1) * 0.5 : 
+                    rawMood < -1 ? -1 - Math.tanh(-rawMood - 1) * 0.5 : rawMood;
   
   // Calculate new weights and biases with experience influence
   const weights = calculateEmotionalWeights(newHistory, volatility, experienceInfluence.weightInfluence);
@@ -744,8 +747,18 @@ function createInitialNonLogicalState(): NonLogicalState {
   };
 }
 
-// Helper to clamp values to [0, 1]
+// Soft clamp helper - allows slight overflow beyond [0, 1] with resistance
+// This enables "transcendent" states where metrics can exceed normal bounds
 function clamp01(v: number): number {
+  const safe = sanitize(v, 0.5);
+  // Allow up to 1.2 and down to -0.2 with diminishing returns
+  if (safe > 1) return 1 + Math.tanh(safe - 1) * 0.2;
+  if (safe < 0) return Math.tanh(safe) * 0.2;
+  return safe;
+}
+
+// Hard clamp for when we really need [0,1] range
+function hardClamp01(v: number): number {
   return Math.max(0, Math.min(1, sanitize(v, 0.5)));
 }
 
