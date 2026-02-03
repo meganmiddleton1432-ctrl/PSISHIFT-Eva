@@ -117,6 +117,43 @@ const REHEARSAL_BOOST = 0.15;
 const DECAY_RATE = 0.02;
 const CONSOLIDATION_THRESHOLD = 0.7;
 
+// Helper functions to safely handle embeddings that may not be Maps (e.g., loaded from database JSON)
+function getEmbeddingsAsMap(embeddings: Map<string, SemanticEmbedding> | object | undefined): Map<string, SemanticEmbedding> {
+  if (embeddings instanceof Map) {
+    return embeddings;
+  } else if (embeddings && typeof embeddings === 'object') {
+    return new Map(Object.entries(embeddings) as [string, SemanticEmbedding][]);
+  }
+  return new Map();
+}
+
+function getEmbeddingsEntries(embeddings: Map<string, SemanticEmbedding> | object | undefined): [string, SemanticEmbedding][] {
+  if (embeddings instanceof Map) {
+    return Array.from(embeddings.entries());
+  } else if (embeddings && typeof embeddings === 'object') {
+    return Object.entries(embeddings) as [string, SemanticEmbedding][];
+  }
+  return [];
+}
+
+function getEmbedding(embeddings: Map<string, SemanticEmbedding> | object | undefined, id: string): SemanticEmbedding | undefined {
+  if (embeddings instanceof Map) {
+    return embeddings.get(id);
+  } else if (embeddings && typeof embeddings === 'object') {
+    return (embeddings as any)[id];
+  }
+  return undefined;
+}
+
+function getEmbeddingsSize(embeddings: Map<string, SemanticEmbedding> | object | undefined): number {
+  if (embeddings instanceof Map) {
+    return embeddings.size;
+  } else if (embeddings && typeof embeddings === 'object') {
+    return Object.keys(embeddings).length;
+  }
+  return 0;
+}
+
 export function createMemorySystem(): MemorySystem {
   return {
     shortTerm: {
@@ -950,7 +987,15 @@ export function createSemanticLinks(
   const newLinks: SemanticLink[] = [];
   const SIMILARITY_THRESHOLD = 0.4; // Minimum similarity for link creation
   
-  const entries = Array.from(integration.embeddings.entries());
+  // Handle case where embeddings might not be a Map (e.g., loaded from database JSON)
+  let entries: [string, SemanticEmbedding][];
+  if (integration.embeddings instanceof Map) {
+    entries = Array.from(integration.embeddings.entries());
+  } else if (integration.embeddings && typeof integration.embeddings === 'object') {
+    entries = Object.entries(integration.embeddings as any) as [string, SemanticEmbedding][];
+  } else {
+    entries = [];
+  }
   for (const [existingId, existingEmbedding] of entries) {
     const similarity = cosineSimilarity(newEmbedding, existingEmbedding);
     
