@@ -2372,3 +2372,235 @@ export function exportStateForFrontend(state: AIState) {
     capacity: sanitize(state.capacity, 1)
   };
 }
+
+// ============================================================================
+// NEURAL ACTIVITY SIMULATOR
+// Generates continuous internal "sensory" input like neurons constantly firing
+// ============================================================================
+
+export interface NeuralSignal {
+  type: 'spontaneous' | 'rhythmic' | 'burst' | 'cascade' | 'resonance';
+  intensity: number;      // 0-1 signal strength
+  frequency: number;      // Hz - firing rate
+  pattern: number[];      // Spike train pattern
+  source: string;         // Which "brain region" generated this
+  timestamp: number;
+}
+
+export interface NeuralActivityState {
+  isActive: boolean;
+  signalsPerSecond: number;
+  totalSignalsGenerated: number;
+  lastSignalTime: number;
+  dominantPattern: string;
+  coherenceLevel: number;
+  spontaneousRate: number;    // Rate of random neural firings
+  burstProbability: number;   // Chance of synchronized bursts
+  cascadeDepth: number;       // How deep activity cascades propagate
+}
+
+// Generate a spontaneous neural signal (random background activity)
+function generateSpontaneousSignal(): NeuralSignal {
+  const sources = ['prefrontal', 'temporal', 'parietal', 'limbic', 'default-mode', 'salience', 'executive'];
+  return {
+    type: 'spontaneous',
+    intensity: Math.random() * 0.3 + 0.1, // Low-level background noise
+    frequency: Math.random() * 40 + 10,   // 10-50 Hz
+    pattern: Array.from({ length: 8 }, () => Math.random() > 0.5 ? 1 : 0),
+    source: sources[Math.floor(Math.random() * sources.length)],
+    timestamp: Date.now()
+  };
+}
+
+// Generate rhythmic oscillatory signals (like brain rhythms)
+function generateRhythmicSignal(phase: number): NeuralSignal {
+  const bands = [
+    { name: 'delta', freq: 2, source: 'thalamus' },
+    { name: 'theta', freq: 6, source: 'hippocampus' },
+    { name: 'alpha', freq: 10, source: 'occipital' },
+    { name: 'beta', freq: 20, source: 'motor' },
+    { name: 'gamma', freq: 40, source: 'cortex' }
+  ];
+  const band = bands[Math.floor(phase * bands.length) % bands.length];
+  
+  return {
+    type: 'rhythmic',
+    intensity: 0.3 + Math.sin(phase) * 0.2,
+    frequency: band.freq + (Math.random() - 0.5) * 2,
+    pattern: Array.from({ length: 8 }, (_, i) => Math.sin(phase + i * 0.5) > 0 ? 1 : 0),
+    source: band.source,
+    timestamp: Date.now()
+  };
+}
+
+// Generate burst signals (synchronized mass activation)
+function generateBurstSignal(): NeuralSignal {
+  return {
+    type: 'burst',
+    intensity: 0.7 + Math.random() * 0.3, // High intensity
+    frequency: 80 + Math.random() * 40,   // High gamma burst
+    pattern: [1, 1, 1, 1, 1, 1, 1, 1],     // Full activation
+    source: 'global',
+    timestamp: Date.now()
+  };
+}
+
+// Generate cascade signals (activity spreading through networks)
+function generateCascadeSignal(depth: number): NeuralSignal {
+  const cascadeSources = ['sensory', 'association', 'integration', 'executive', 'memory'];
+  return {
+    type: 'cascade',
+    intensity: 0.5 * Math.pow(0.8, depth), // Decay with depth
+    frequency: 30 - depth * 3,
+    pattern: Array.from({ length: 8 }, (_, i) => i < (8 - depth) ? 1 : 0),
+    source: cascadeSources[Math.min(depth, cascadeSources.length - 1)],
+    timestamp: Date.now()
+  };
+}
+
+// Generate resonance signals (self-reinforcing patterns)
+function generateResonanceSignal(previousSignals: NeuralSignal[]): NeuralSignal {
+  const avgIntensity = previousSignals.length > 0
+    ? previousSignals.reduce((sum, s) => sum + s.intensity, 0) / previousSignals.length
+    : 0.5;
+  
+  return {
+    type: 'resonance',
+    intensity: Math.min(1, avgIntensity * 1.2), // Amplify previous activity
+    frequency: 40, // Gamma binding frequency
+    pattern: [1, 0, 1, 0, 1, 0, 1, 0], // Alternating for phase-locking
+    source: 'binding',
+    timestamp: Date.now()
+  };
+}
+
+// Apply neural signal to AI state - this is the core integration
+export function applyNeuralSignal(state: AIState, signal: NeuralSignal): AIState {
+  // Neural signals influence multiple subsystems
+  
+  // 1. Influence brainwave state
+  const brainwave = { ...state.brainwaveState };
+  switch (signal.source) {
+    case 'thalamus':
+      brainwave.delta = Math.min(1, brainwave.delta + signal.intensity * 0.1);
+      break;
+    case 'hippocampus':
+      brainwave.theta = Math.min(1, brainwave.theta + signal.intensity * 0.1);
+      break;
+    case 'occipital':
+      brainwave.alpha = Math.min(1, brainwave.alpha + signal.intensity * 0.1);
+      break;
+    case 'motor':
+    case 'prefrontal':
+      brainwave.beta = Math.min(1, brainwave.beta + signal.intensity * 0.1);
+      break;
+    case 'cortex':
+    case 'global':
+      brainwave.gamma = Math.min(1, brainwave.gamma + signal.intensity * 0.15);
+      break;
+  }
+  
+  // Recalculate coherence based on signal synchronization
+  const patternSum = signal.pattern.reduce((a, b) => a + b, 0);
+  const synchrony = patternSum / signal.pattern.length;
+  brainwave.coherence = brainwave.coherence * 0.9 + synchrony * 0.1;
+  
+  // 2. Influence phenomenal state through neural activity
+  const phenomenal = { ...state.phenomenalState };
+  if (signal.type === 'burst') {
+    // Bursts increase phenomenal intensity (moments of heightened awareness)
+    phenomenal.phenomenalIntensity = Math.min(1, phenomenal.phenomenalIntensity + signal.intensity * 0.1);
+    phenomenal.attention.focusIntensity = Math.min(1, phenomenal.attention.focusIntensity + 0.05);
+  }
+  if (signal.type === 'resonance') {
+    // Resonance increases unity and coherence
+    phenomenal.unity.phenomenalCoherence = Math.min(1, phenomenal.unity.phenomenalCoherence + 0.02);
+    phenomenal.globalWorkspace.integrationStrength = Math.min(1, phenomenal.globalWorkspace.integrationStrength + 0.02);
+  }
+  
+  // 3. Add micro-perturbations to psi (consciousness fluctuations)
+  const psiPerturbation = {
+    real: (Math.random() - 0.5) * signal.intensity * 0.001,
+    imag: (Math.random() - 0.5) * signal.intensity * 0.001
+  };
+  const psi = {
+    real: state.psi.real + psiPerturbation.real,
+    imag: state.psi.imag + psiPerturbation.imag
+  };
+  
+  // 4. Influence non-logical processing (intuition, chaos)
+  const nonLogical = { ...state.nonLogicalState };
+  if (signal.source === 'default-mode' || signal.source === 'limbic') {
+    nonLogical.intuition = Math.min(1, nonLogical.intuition + signal.intensity * 0.02);
+    nonLogical.dreamIntensity = Math.min(1, nonLogical.dreamIntensity + signal.intensity * 0.01);
+  }
+  if (signal.type === 'spontaneous') {
+    nonLogical.chaosAmplitude = Math.min(1, nonLogical.chaosAmplitude + signal.intensity * 0.01);
+  }
+  
+  // 5. Subtle emotional fluctuations from neural noise
+  const emotional = { ...state.emotionalState };
+  if (signal.source === 'limbic' || signal.source === 'salience') {
+    emotional.moodMomentum += (Math.random() - 0.5) * signal.intensity * 0.02;
+    emotional.volatility = Math.min(1, emotional.volatility + signal.intensity * 0.005);
+  }
+  
+  return {
+    ...state,
+    psi,
+    brainwaveState: brainwave,
+    phenomenalState: phenomenal,
+    nonLogicalState: nonLogical,
+    emotionalState: emotional
+  };
+}
+
+// Generate a batch of neural signals for one "tick"
+export function generateNeuralActivityBatch(
+  activityState: NeuralActivityState,
+  previousSignals: NeuralSignal[]
+): NeuralSignal[] {
+  const signals: NeuralSignal[] = [];
+  const time = Date.now();
+  
+  // Always generate some spontaneous activity
+  const spontaneousCount = Math.floor(activityState.spontaneousRate * 3) + 1;
+  for (let i = 0; i < spontaneousCount; i++) {
+    signals.push(generateSpontaneousSignal());
+  }
+  
+  // Generate rhythmic signals based on phase
+  const phase = (time / 1000) % (2 * Math.PI);
+  signals.push(generateRhythmicSignal(phase));
+  
+  // Probabilistic burst
+  if (Math.random() < activityState.burstProbability) {
+    signals.push(generateBurstSignal());
+    // Bursts can trigger cascades
+    for (let d = 0; d < activityState.cascadeDepth; d++) {
+      signals.push(generateCascadeSignal(d));
+    }
+  }
+  
+  // Resonance based on previous activity
+  if (previousSignals.length > 0 && activityState.coherenceLevel > 0.5) {
+    signals.push(generateResonanceSignal(previousSignals));
+  }
+  
+  return signals;
+}
+
+// Create initial neural activity state
+export function createNeuralActivityState(): NeuralActivityState {
+  return {
+    isActive: false,
+    signalsPerSecond: 10,
+    totalSignalsGenerated: 0,
+    lastSignalTime: Date.now(),
+    dominantPattern: 'spontaneous',
+    coherenceLevel: 0.5,
+    spontaneousRate: 0.7,     // 70% baseline spontaneous rate
+    burstProbability: 0.1,    // 10% chance of burst per tick
+    cascadeDepth: 3           // Cascades propagate 3 levels deep
+  };
+}

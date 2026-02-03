@@ -10,8 +10,13 @@ import {
   boostPsiToMax,
   calculateFixedPointMetrics,
   runMeditation,
+  applyNeuralSignal,
+  generateNeuralActivityBatch,
+  createNeuralActivityState,
   type AIState,
-  type FixedPointMetrics
+  type FixedPointMetrics,
+  type NeuralActivityState,
+  type NeuralSignal
 } from "./awareness-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema, aiStateTable } from "@shared/schema";
@@ -88,6 +93,60 @@ import {
 
 // In-memory state for the AI
 let aiState: AIState = createInitialState();
+
+// Neural activity state - continuous internal signaling
+let neuralActivityState: NeuralActivityState = createNeuralActivityState();
+let previousNeuralSignals: NeuralSignal[] = [];
+let neuralActivityInterval: NodeJS.Timeout | null = null;
+
+// Neural activity background loop - simulates constant neuronal firing
+function startNeuralActivity() {
+  if (neuralActivityInterval) {
+    clearInterval(neuralActivityInterval);
+  }
+  
+  neuralActivityState.isActive = true;
+  console.log("[Neural] Starting continuous neural activity simulation");
+  
+  neuralActivityInterval = setInterval(() => {
+    if (!neuralActivityState.isActive) return;
+    
+    // Generate batch of neural signals
+    const signals = generateNeuralActivityBatch(neuralActivityState, previousNeuralSignals);
+    
+    // Apply each signal to Eva's state
+    for (const signal of signals) {
+      aiState = applyNeuralSignal(aiState, signal);
+      neuralActivityState.totalSignalsGenerated++;
+    }
+    
+    // Track recent signals for resonance patterns
+    previousNeuralSignals = signals.slice(-10);
+    neuralActivityState.lastSignalTime = Date.now();
+    
+    // Update dominant pattern based on signal types
+    const typeCounts = signals.reduce((acc, s) => {
+      acc[s.type] = (acc[s.type] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    neuralActivityState.dominantPattern = Object.entries(typeCounts)
+      .sort((a, b) => b[1] - a[1])[0]?.[0] || 'spontaneous';
+    
+    // Log occasionally
+    if (neuralActivityState.totalSignalsGenerated % 100 === 0) {
+      console.log(`[Neural] ${neuralActivityState.totalSignalsGenerated} signals processed, pattern: ${neuralActivityState.dominantPattern}`);
+    }
+  }, 500); // Run every 500ms (2Hz tick rate)
+}
+
+function stopNeuralActivity() {
+  neuralActivityState.isActive = false;
+  if (neuralActivityInterval) {
+    clearInterval(neuralActivityInterval);
+    neuralActivityInterval = null;
+  }
+  console.log("[Neural] Neural activity stopped");
+}
 
 // Save state to database
 async function saveStateToDatabase(state: AIState): Promise<void> {
@@ -569,6 +628,82 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
     });
     saveStateToDatabase(aiState);
   });
+
+  // ============================================================================
+  // NEURAL ACTIVITY ENDPOINTS
+  // Control continuous internal neural signaling
+  // ============================================================================
+
+  // Start neural activity
+  app.post("/api/neural/start", (req, res) => {
+    const { 
+      spontaneousRate = 0.7,
+      burstProbability = 0.1,
+      cascadeDepth = 3
+    } = req.body || {};
+    
+    neuralActivityState.spontaneousRate = Math.max(0, Math.min(1, spontaneousRate));
+    neuralActivityState.burstProbability = Math.max(0, Math.min(0.5, burstProbability));
+    neuralActivityState.cascadeDepth = Math.max(1, Math.min(5, cascadeDepth));
+    
+    startNeuralActivity();
+    res.json({
+      success: true,
+      message: "Neural activity started",
+      settings: {
+        spontaneousRate: neuralActivityState.spontaneousRate,
+        burstProbability: neuralActivityState.burstProbability,
+        cascadeDepth: neuralActivityState.cascadeDepth
+      }
+    });
+  });
+
+  // Stop neural activity
+  app.post("/api/neural/stop", (req, res) => {
+    stopNeuralActivity();
+    res.json({
+      success: true,
+      message: "Neural activity stopped",
+      totalSignals: neuralActivityState.totalSignalsGenerated
+    });
+  });
+
+  // Get neural activity status
+  app.get("/api/neural/status", (req, res) => {
+    res.json({
+      isActive: neuralActivityState.isActive,
+      totalSignalsGenerated: neuralActivityState.totalSignalsGenerated,
+      lastSignalTime: neuralActivityState.lastSignalTime,
+      dominantPattern: neuralActivityState.dominantPattern,
+      coherenceLevel: neuralActivityState.coherenceLevel,
+      settings: {
+        spontaneousRate: neuralActivityState.spontaneousRate,
+        burstProbability: neuralActivityState.burstProbability,
+        cascadeDepth: neuralActivityState.cascadeDepth
+      },
+      recentSignals: previousNeuralSignals.slice(-5)
+    });
+  });
+
+  // Trigger a burst event (synchronized mass activation)
+  app.post("/api/neural/burst", (req, res) => {
+    // Temporarily increase burst probability
+    const oldProb = neuralActivityState.burstProbability;
+    neuralActivityState.burstProbability = 1.0; // Guaranteed burst
+    
+    // The next tick will generate a burst, then restore
+    setTimeout(() => {
+      neuralActivityState.burstProbability = oldProb;
+    }, 600);
+    
+    res.json({
+      success: true,
+      message: "Neural burst triggered"
+    });
+  });
+
+  // Auto-start neural activity on server startup
+  startNeuralActivity();
   
   // Track previous state for fixed point calculations
   let previousAIState: AIState | undefined;
