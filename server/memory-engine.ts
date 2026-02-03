@@ -1000,11 +1000,22 @@ export function integrateMemorySemantics(
   emotionalValence: number,
   integration: SemanticMemoryIntegration
 ): SemanticMemoryIntegration {
+  // Handle case where embeddings might not be a Map (e.g., loaded from database JSON)
+  let existingEmbeddings: Map<string, SemanticEmbedding>;
+  if (integration.embeddings instanceof Map) {
+    existingEmbeddings = new Map(integration.embeddings);
+  } else if (integration.embeddings && typeof integration.embeddings === 'object') {
+    // Try to reconstruct from object entries
+    existingEmbeddings = new Map(Object.entries(integration.embeddings as any));
+  } else {
+    existingEmbeddings = new Map();
+  }
+  
   const newIntegration = {
     ...integration,
-    embeddings: new Map(integration.embeddings),
-    links: [...integration.links],
-    clusters: [...integration.clusters]
+    embeddings: existingEmbeddings,
+    links: Array.isArray(integration.links) ? [...integration.links] : [],
+    clusters: Array.isArray(integration.clusters) ? [...integration.clusters] : []
   };
   
   // Generate embedding
@@ -1148,11 +1159,21 @@ export function consolidateSemanticMemory(
     return integration;
   }
   
+  // Handle case where embeddings might not be a Map (e.g., loaded from database JSON)
+  let existingEmbeddings: Map<string, SemanticEmbedding>;
+  if (integration.embeddings instanceof Map) {
+    existingEmbeddings = new Map(integration.embeddings);
+  } else if (integration.embeddings && typeof integration.embeddings === 'object') {
+    existingEmbeddings = new Map(Object.entries(integration.embeddings as any));
+  } else {
+    existingEmbeddings = new Map();
+  }
+  
   const newIntegration = {
     ...integration,
-    links: [...integration.links],
-    clusters: [...integration.clusters],
-    embeddings: new Map(integration.embeddings),
+    links: Array.isArray(integration.links) ? [...integration.links] : [],
+    clusters: Array.isArray(integration.clusters) ? [...integration.clusters] : [],
+    embeddings: existingEmbeddings,
     lastConsolidation: now
   };
   
