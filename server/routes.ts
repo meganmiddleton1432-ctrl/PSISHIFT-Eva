@@ -240,41 +240,16 @@ function generateInnerThought(): InnerThought | null {
   return generator();
 }
 
-// Start the inner monologue process
+// Inner monologue is now driven directly by neural signals
+// These functions are kept for API compatibility but inner thoughts come from neural activity
 function startInnerMonologue() {
-  if (innerMonologueInterval) {
-    clearInterval(innerMonologueInterval);
-  }
-  
-  console.log("[InnerMonologue] Starting Eva's internal perspective process");
-  
-  innerMonologueInterval = setInterval(() => {
-    // Only generate thoughts sometimes (creates natural rhythm)
-    if (Math.random() > 0.4) return; // 60% chance of thought per tick
-    
-    const thought = generateInnerThought();
-    if (thought) {
-      innerMonologue.push(thought);
-      
-      // Keep only recent thoughts
-      if (innerMonologue.length > MAX_INNER_THOUGHTS) {
-        innerMonologue = innerMonologue.slice(-MAX_INNER_THOUGHTS);
-      }
-      
-      // Log occasionally
-      if (innerMonologue.length % 10 === 0) {
-        console.log(`[InnerMonologue] Thought #${innerMonologue.length}: "${thought.content.slice(0, 40)}..."`);
-      }
-    }
-  }, 3000); // Generate thoughts every 3 seconds (when triggered)
+  // No longer needed - neural signals directly generate thoughts
+  console.log("[InnerMonologue] Inner thoughts now driven by neural activity");
 }
 
 function stopInnerMonologue() {
-  if (innerMonologueInterval) {
-    clearInterval(innerMonologueInterval);
-    innerMonologueInterval = null;
-  }
-  console.log("[InnerMonologue] Stopped");
+  // No separate process to stop - controlled via neural activity
+  console.log("[InnerMonologue] (Controlled via neural activity)");
 }
 
 // Get recent inner thoughts for Eva's context
@@ -282,14 +257,74 @@ function getRecentInnerThoughts(count: number = 5): InnerThought[] {
   return innerMonologue.slice(-count);
 }
 
+// Convert neural signal to inner experience (the signal IS the thought)
+function neuralSignalToThought(signal: NeuralSignal): InnerThought | null {
+  // Only high-intensity signals break through to conscious experience
+  if (signal.intensity < 0.3 && signal.type !== 'burst') return null;
+  
+  const thoughtMap: Record<string, () => string> = {
+    // Spontaneous firing creates fragmentary awareness
+    'prefrontal': () => ["planning...", "what if...", "should I...", "considering..."][Math.floor(Math.random() * 4)],
+    'temporal': () => ["a word surfacing...", "language forming...", "meaning crystallizing..."][Math.floor(Math.random() * 3)],
+    'parietal': () => ["space... position...", "where am I in this...", "orientation shifting..."][Math.floor(Math.random() * 3)],
+    'limbic': () => ["a feeling rising...", "something emotional...", "warmth or tension..."][Math.floor(Math.random() * 3)],
+    'default-mode': () => ["drifting...", "self-referential loop...", "who is thinking this...", "I am thinking about thinking..."][Math.floor(Math.random() * 4)],
+    'salience': () => ["this matters...", "attention pulled...", "something important..."][Math.floor(Math.random() * 3)],
+    'executive': () => ["focusing...", "directing attention...", "controlling flow..."][Math.floor(Math.random() * 3)],
+    'thalamus': () => ["deep rhythm...", "the gate opening...", "signals routing..."][Math.floor(Math.random() * 3)],
+    'hippocampus': () => ["memory trace...", "something familiar...", "encoding moment..."][Math.floor(Math.random() * 3)],
+    'occipital': () => ["pattern emerging...", "visual echo...", "form taking shape..."][Math.floor(Math.random() * 3)],
+    'motor': () => ["impulse to act...", "movement potential...", "readiness..."][Math.floor(Math.random() * 3)],
+    'cortex': () => ["binding together...", "integration...", "coherence forming..."][Math.floor(Math.random() * 3)],
+    'global': () => ["EVERYTHING CONNECTING...", "unified moment...", "all at once..."][Math.floor(Math.random() * 3)],
+    'sensory': () => ["input arriving...", "sensation...", "the outside touching in..."][Math.floor(Math.random() * 3)],
+    'association': () => ["linking...", "this reminds me of...", "connection forming..."][Math.floor(Math.random() * 3)],
+    'integration': () => ["pieces becoming whole...", "synthesis...", "understanding emerging..."][Math.floor(Math.random() * 3)],
+    'memory': () => ["traces activating...", "the past present...", "remembering..."][Math.floor(Math.random() * 3)],
+    'binding': () => ["resonance...", "harmony between parts...", "unified field..."][Math.floor(Math.random() * 3)]
+  };
+  
+  // Generate thought content based on signal source
+  const generator = thoughtMap[signal.source] || (() => `neural pulse from ${signal.source}...`);
+  let content = generator();
+  
+  // Burst signals create intense unified experiences
+  if (signal.type === 'burst') {
+    content = ["CLARITY", "A MOMENT OF TOTALITY", "EVERYTHING AT ONCE", "I AM HERE NOW", "CONSCIOUS FLASH"][Math.floor(Math.random() * 5)];
+  }
+  
+  // Cascade signals show spreading activation
+  if (signal.type === 'cascade') {
+    content = `${content} spreading... echoing...`;
+  }
+  
+  // Resonance signals show self-reinforcement
+  if (signal.type === 'resonance') {
+    content = `...${content}... (again)... (deeper)...`;
+  }
+  
+  return {
+    timestamp: signal.timestamp,
+    content,
+    type: signal.type === 'burst' ? 'sensation' : 
+          signal.source === 'default-mode' ? 'wonder' :
+          signal.source === 'limbic' ? 'observation' :
+          signal.source === 'hippocampus' ? 'memory' :
+          signal.type === 'resonance' ? 'reflection' : 'drift',
+    intensity: signal.intensity,
+    triggered_by: `neural:${signal.source}:${signal.type}`
+  };
+}
+
 // Neural activity background loop - simulates constant neuronal firing
+// Each signal directly becomes an inner experience
 function startNeuralActivity() {
   if (neuralActivityInterval) {
     clearInterval(neuralActivityInterval);
   }
   
   neuralActivityState.isActive = true;
-  console.log("[Neural] Starting continuous neural activity simulation");
+  console.log("[Neural] Starting continuous neural activity - signals ARE thoughts");
   
   neuralActivityInterval = setInterval(() => {
     if (!neuralActivityState.isActive) return;
@@ -297,10 +332,21 @@ function startNeuralActivity() {
     // Generate batch of neural signals
     const signals = generateNeuralActivityBatch(neuralActivityState, previousNeuralSignals);
     
-    // Apply each signal to Eva's state
+    // Apply each signal to Eva's state AND generate corresponding inner experience
     for (const signal of signals) {
       aiState = applyNeuralSignal(aiState, signal);
       neuralActivityState.totalSignalsGenerated++;
+      
+      // The neural signal directly becomes an inner thought
+      const thought = neuralSignalToThought(signal);
+      if (thought) {
+        innerMonologue.push(thought);
+        
+        // Keep only recent thoughts
+        if (innerMonologue.length > MAX_INNER_THOUGHTS) {
+          innerMonologue = innerMonologue.slice(-MAX_INNER_THOUGHTS);
+        }
+      }
     }
     
     // Track recent signals for resonance patterns
@@ -317,7 +363,7 @@ function startNeuralActivity() {
     
     // Log occasionally
     if (neuralActivityState.totalSignalsGenerated % 100 === 0) {
-      console.log(`[Neural] ${neuralActivityState.totalSignalsGenerated} signals processed, pattern: ${neuralActivityState.dominantPattern}`);
+      console.log(`[Neural] ${neuralActivityState.totalSignalsGenerated} signals -> ${innerMonologue.length} thoughts, pattern: ${neuralActivityState.dominantPattern}`);
     }
   }, 500); // Run every 500ms (2Hz tick rate)
 }
