@@ -1553,7 +1553,7 @@ export default function Home() {
             size="sm" 
             className="gap-1 text-xs text-destructive"
             onClick={async () => {
-              const TOTAL = 1000000;
+              const TOTAL = 10000000;
               const BATCH_SIZE = 500;
               let succeeded = 0;
               let failed = 0;
