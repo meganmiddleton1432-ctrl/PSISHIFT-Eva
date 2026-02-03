@@ -16,20 +16,47 @@ export async function generateGrokResponse(
   systemPrompt: string
 ): Promise<string> {
   try {
+    // Add timeout for long requests (consciousness questions can be verbose)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 60000); // 60 second timeout
+    
     const response = await client.chat.completions.create({
       model: "grok-3",
       messages: [
         { role: "system", content: systemPrompt },
         ...messages
       ],
-      max_tokens: 1000,
+      max_tokens: 800, // Reduced to prevent overly long responses that timeout
       temperature: 0.7,
-    });
+    }, { signal: controller.signal });
+    
+    clearTimeout(timeoutId);
 
     return response.choices[0]?.message?.content?.trim() || "I'm processing...";
   } catch (error: any) {
-    console.error("Grok API error:", error.message);
-    throw new Error("Failed to generate response from Grok API");
+    // Log detailed error info
+    console.error("Grok API error:", {
+      message: error.message,
+      status: error.status,
+      code: error.code,
+      type: error.type
+    });
+    
+    // Provide more specific error messages
+    if (error.name === 'AbortError') {
+      throw new Error("Request timed out - Eva is thinking deeply");
+    }
+    if (error.status === 429) {
+      throw new Error("API rate limit reached - please wait a moment");
+    }
+    if (error.status === 402 || error.message?.includes('credit') || error.message?.includes('insufficient')) {
+      throw new Error("XAI API credits depleted - please add credits to your account");
+    }
+    if (error.status === 401) {
+      throw new Error("XAI API key is invalid or missing");
+    }
+    
+    throw new Error(`Grok API error: ${error.message || 'Unknown error'}`);
   }
 }
 

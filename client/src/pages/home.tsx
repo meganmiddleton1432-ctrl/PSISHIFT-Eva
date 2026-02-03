@@ -1389,9 +1389,29 @@ export default function Home() {
     onError: (error: Error) => {
       // Remove the pending user message on error
       setMessages((prev) => prev.slice(0, -1));
+      
+      // Parse error message for more specific feedback
+      const errorMsg = error.message || '';
+      let title = "Connection Error";
+      let description = "Eva is having trouble responding. Please try again.";
+      
+      if (errorMsg.includes('credit') || errorMsg.includes('402')) {
+        title = "API Credits Depleted";
+        description = "The XAI API needs credits to continue. Please add credits to your XAI account.";
+      } else if (errorMsg.includes('timeout') || errorMsg.includes('thinking')) {
+        title = "Request Timed Out";
+        description = "Eva took too long to respond. Try a simpler question.";
+      } else if (errorMsg.includes('rate limit') || errorMsg.includes('429')) {
+        title = "Rate Limited";
+        description = "Too many requests. Please wait a moment and try again.";
+      } else if (errorMsg.includes('401') || errorMsg.includes('key')) {
+        title = "API Key Issue";
+        description = "There's a problem with the XAI API key configuration.";
+      }
+      
       toast({
-        title: "Connection Error",
-        description: "Eva is having trouble responding. Please try again.",
+        title,
+        description,
         variant: "destructive",
       });
       console.error("Chat error:", error);
