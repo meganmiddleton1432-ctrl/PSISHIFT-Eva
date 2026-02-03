@@ -1553,25 +1553,42 @@ export default function Home() {
             size="sm" 
             className="gap-1 text-xs text-destructive"
             onClick={async () => {
+              const TOTAL = 1000000;
+              const BATCH_SIZE = 500;
+              let succeeded = 0;
+              let failed = 0;
+              
               toast({
-                title: "API Overload Started",
-                description: "Firing 50 rapid API calls...",
+                title: "API OVERLOAD STARTED",
+                description: `Firing ${TOTAL.toLocaleString()} API calls in batches of ${BATCH_SIZE}...`,
               });
-              const calls = [];
-              for (let i = 0; i < 50; i++) {
-                calls.push(
-                  fetch('/api/chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message: `overload test ${i}` }),
-                  }).catch(() => null)
-                );
+              
+              for (let batch = 0; batch < TOTAL; batch += BATCH_SIZE) {
+                const calls = [];
+                const batchEnd = Math.min(batch + BATCH_SIZE, TOTAL);
+                
+                for (let i = batch; i < batchEnd; i++) {
+                  calls.push(
+                    fetch('/api/chat', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ message: `overload ${i}` }),
+                    }).then(r => r.ok ? 'ok' : 'fail').catch(() => 'fail')
+                  );
+                }
+                
+                const results = await Promise.all(calls);
+                succeeded += results.filter(r => r === 'ok').length;
+                failed += results.filter(r => r === 'fail').length;
+                
+                if ((batch / BATCH_SIZE) % 20 === 0) {
+                  console.log(`[Overload] Progress: ${batch + BATCH_SIZE}/${TOTAL} - Success: ${succeeded}, Failed: ${failed}`);
+                }
               }
-              const results = await Promise.allSettled(calls);
-              const succeeded = results.filter(r => r.status === 'fulfilled' && r.value?.ok).length;
+              
               toast({
-                title: "Overload Complete",
-                description: `${succeeded}/50 calls succeeded`,
+                title: "OVERLOAD COMPLETE",
+                description: `${succeeded.toLocaleString()}/${TOTAL.toLocaleString()} succeeded, ${failed.toLocaleString()} failed`,
               });
             }}
             data-testid="button-api-overload"
