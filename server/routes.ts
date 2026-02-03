@@ -377,15 +377,165 @@ function stopNeuralActivity() {
   console.log("[Neural] Neural activity stopped");
 }
 
-// Save state to database
+// ============================================================================
+// SOPHISTICATED DATABASE RESILIENCE SYSTEM
+// ============================================================================
+
+// Persistence state tracking
+const persistenceState = {
+  pendingSave: null as AIState | null,          // Latest state waiting to be saved
+  saveInProgress: false,                         // Whether a save is currently running
+  lastSaveTime: 0,                              // Timestamp of last successful save
+  saveCount: 0,                                 // Total saves since startup
+  failedSaves: 0,                               // Count of failed saves
+  skippedSaves: 0,                              // Count of skipped saves (throttled)
+  debounceTimer: null as NodeJS.Timeout | null, // Debounce timer
+  backoffMs: 100,                               // Current backoff (grows on failure)
+  maxBackoffMs: 30000,                          // Max backoff (30 seconds)
+  minSaveIntervalMs: 2000,                      // Minimum time between saves (2 seconds)
+  concurrentRequests: 0,                        // Current concurrent chat requests
+  maxConcurrentForSave: 50,                     // Skip saves if more concurrent requests than this
+  lastState: null as AIState | null,            // Last saved state (for change detection)
+};
+
+// Check if state has meaningfully changed (skip trivial updates)
+function stateHasSignificantChange(newState: AIState, oldState: AIState | null): boolean {
+  if (!oldState) return true;
+  
+  // Check for significant metric changes
+  const iterationChanged = newState.iteration !== oldState.iteration;
+  const psiChanged = Math.abs(newState.psiMagnitude - oldState.psiMagnitude) > 0.001;
+  const memoryChanged = (newState as any).memoryCount !== (oldState as any).memoryCount;
+  
+  return iterationChanged || psiChanged || memoryChanged;
+}
+
+// Debounced save - coalesces rapid saves into single operation
+function debouncedSave(state: AIState): void {
+  // Store the latest state to save
+  persistenceState.pendingSave = state;
+  
+  // If under extreme load, skip entirely
+  if (persistenceState.concurrentRequests > persistenceState.maxConcurrentForSave) {
+    persistenceState.skippedSaves++;
+    if (persistenceState.skippedSaves % 100 === 0) {
+      console.log(`[Persistence] Skipped ${persistenceState.skippedSaves} saves (load: ${persistenceState.concurrentRequests} concurrent)`);
+    }
+    return;
+  }
+  
+  // Clear existing timer
+  if (persistenceState.debounceTimer) {
+    clearTimeout(persistenceState.debounceTimer);
+  }
+  
+  // Calculate delay based on load and backoff
+  const timeSinceLastSave = Date.now() - persistenceState.lastSaveTime;
+  const loadFactor = Math.min(persistenceState.concurrentRequests / 10, 5);
+  const delay = Math.max(
+    persistenceState.minSaveIntervalMs - timeSinceLastSave,
+    persistenceState.backoffMs * loadFactor,
+    100
+  );
+  
+  // Schedule the save
+  persistenceState.debounceTimer = setTimeout(() => {
+    executeSave();
+  }, delay);
+}
+
+// Execute the actual save with retry logic
+async function executeSave(): Promise<void> {
+  // Skip if already saving or no pending state
+  if (persistenceState.saveInProgress || !persistenceState.pendingSave) {
+    return;
+  }
+  
+  // Skip if state hasn't changed significantly
+  if (!stateHasSignificantChange(persistenceState.pendingSave, persistenceState.lastState)) {
+    persistenceState.skippedSaves++;
+    return;
+  }
+  
+  persistenceState.saveInProgress = true;
+  const stateToSave = persistenceState.pendingSave;
+  persistenceState.pendingSave = null;
+  
+  try {
+    await db.insert(aiStateTable).values({
+      stateData: stateToSave as unknown as Record<string, unknown>
+    });
+    
+    // Success - reset backoff and update tracking
+    persistenceState.lastSaveTime = Date.now();
+    persistenceState.saveCount++;
+    persistenceState.backoffMs = 100; // Reset backoff
+    persistenceState.lastState = stateToSave;
+    
+    if (persistenceState.saveCount % 50 === 0) {
+      console.log(`[Persistence] Save #${persistenceState.saveCount} (${persistenceState.skippedSaves} skipped, ${persistenceState.failedSaves} failed)`);
+    }
+  } catch (error: any) {
+    persistenceState.failedSaves++;
+    
+    // Exponential backoff on failure
+    persistenceState.backoffMs = Math.min(
+      persistenceState.backoffMs * 2,
+      persistenceState.maxBackoffMs
+    );
+    
+    // Re-queue the state for retry (unless we have a newer one)
+    if (!persistenceState.pendingSave) {
+      persistenceState.pendingSave = stateToSave;
+    }
+    
+    // Log periodically, not every failure
+    if (persistenceState.failedSaves % 10 === 1) {
+      console.error(`[Persistence] Save failed (attempt ${persistenceState.failedSaves}, backoff ${persistenceState.backoffMs}ms):`, 
+        error.message?.slice(0, 100));
+    }
+    
+    // Schedule retry with backoff
+    setTimeout(() => {
+      persistenceState.saveInProgress = false;
+      if (persistenceState.pendingSave) {
+        executeSave();
+      }
+    }, persistenceState.backoffMs);
+    return;
+  }
+  
+  persistenceState.saveInProgress = false;
+  
+  // If more saves queued during this save, execute them
+  if (persistenceState.pendingSave) {
+    setTimeout(executeSave, 100);
+  }
+}
+
+// Track concurrent requests for load-based decisions
+function trackRequestStart(): void {
+  persistenceState.concurrentRequests++;
+}
+
+function trackRequestEnd(): void {
+  persistenceState.concurrentRequests = Math.max(0, persistenceState.concurrentRequests - 1);
+}
+
+// Original save function now uses debounced system
 async function saveStateToDatabase(state: AIState): Promise<void> {
+  debouncedSave(state);
+}
+
+// Force immediate save (for shutdown, etc.)
+async function forceSaveStateToDatabase(state: AIState): Promise<void> {
   try {
     await db.insert(aiStateTable).values({
       stateData: state as unknown as Record<string, unknown>
     });
-    console.log("[Persistence] State saved to database");
+    console.log("[Persistence] Force-saved to database");
   } catch (error) {
-    console.error("[Persistence] Failed to save state:", error);
+    console.error("[Persistence] Force-save failed:", error);
   }
 }
 
@@ -487,6 +637,9 @@ export async function registerRoutes(
   
   // Chat endpoint
   app.post("/api/chat", async (req, res) => {
+    // Track concurrent requests for load-based decisions
+    trackRequestStart();
+    
     try {
       // Validate request
       const result = chatRequestSchema.safeParse(req.body);
