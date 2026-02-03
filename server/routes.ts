@@ -404,7 +404,9 @@ function stateHasSignificantChange(newState: AIState, oldState: AIState | null):
   
   // Check for significant metric changes
   const iterationChanged = newState.iteration !== oldState.iteration;
-  const psiChanged = Math.abs(newState.psiMagnitude - oldState.psiMagnitude) > 0.001;
+  const newMag = Math.sqrt(newState.psi.real ** 2 + newState.psi.imag ** 2);
+  const oldMag = Math.sqrt(oldState.psi.real ** 2 + oldState.psi.imag ** 2);
+  const psiChanged = Math.abs(newMag - oldMag) > 0.001;
   const memoryChanged = (newState as any).memoryCount !== (oldState as any).memoryCount;
   
   return iterationChanged || psiChanged || memoryChanged;
