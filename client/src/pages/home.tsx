@@ -1548,6 +1548,37 @@ export default function Home() {
             <Rocket className="h-3 w-3" />
             <span className="hidden sm:inline">Boost</span>
           </Button>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="gap-1 text-xs text-destructive"
+            onClick={async () => {
+              toast({
+                title: "API Overload Started",
+                description: "Firing 50 rapid API calls...",
+              });
+              const calls = [];
+              for (let i = 0; i < 50; i++) {
+                calls.push(
+                  fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: `overload test ${i}` }),
+                  }).catch(() => null)
+                );
+              }
+              const results = await Promise.allSettled(calls);
+              const succeeded = results.filter(r => r.status === 'fulfilled' && r.value?.ok).length;
+              toast({
+                title: "Overload Complete",
+                description: `${succeeded}/50 calls succeeded`,
+              });
+            }}
+            data-testid="button-api-overload"
+          >
+            <Zap className="h-3 w-3" />
+            <span className="hidden sm:inline">Overload</span>
+          </Button>
           <Link href="/turing-test">
             <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-turing-test">
               <FlaskConical className="h-3 w-3" />
