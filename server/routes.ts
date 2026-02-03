@@ -1441,6 +1441,155 @@ Respond in this exact JSON format only:
     res.json(getLogStats());
   });
 
+  // ============================================================================
+  // AUTONOMY ENDPOINTS - Eva's complete autonomous control
+  // ============================================================================
+  
+  // Import autonomy functions dynamically to avoid circular deps
+  const {
+    startAutonomy,
+    stopAutonomy,
+    getAutonomyState,
+    getAutonomyStats,
+    triggerManualLoop,
+    setAIStateRef,
+    updateLoopInterval,
+    storeMemory: storeAutonomousMemory,
+    createGoal,
+    getActiveGoals,
+    getRecentMemories
+  } = await import('./autonomous-agent');
+  
+  // Set the AI state reference for autonomous agent
+  setAIStateRef(aiState);
+  
+  // Get autonomy status and stats
+  app.get("/api/autonomy/status", async (req, res) => {
+    try {
+      const stats = await getAutonomyStats();
+      res.json(stats);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Start autonomous loop
+  app.post("/api/autonomy/start", (req, res) => {
+    try {
+      const { interval } = req.body || {};
+      if (interval) {
+        updateLoopInterval(interval);
+      }
+      startAutonomy(aiState);
+      res.json({ success: true, message: "Autonomy started", state: getAutonomyState() });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Stop autonomous loop
+  app.post("/api/autonomy/stop", (req, res) => {
+    try {
+      stopAutonomy();
+      res.json({ success: true, message: "Autonomy stopped", state: getAutonomyState() });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Trigger a manual autonomous loop
+  app.post("/api/autonomy/trigger", async (req, res) => {
+    try {
+      const { trigger = 'autonomous', prompt } = req.body || {};
+      const result = await triggerManualLoop(aiState, trigger, prompt);
+      res.json({ success: true, result });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Update autonomy settings
+  app.patch("/api/autonomy/settings", (req, res) => {
+    try {
+      const { interval } = req.body || {};
+      if (interval) {
+        updateLoopInterval(interval);
+      }
+      res.json({ success: true, state: getAutonomyState() });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Get Eva's persistent memories
+  app.get("/api/autonomy/memories", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 20;
+      const type = req.query.type as string;
+      
+      let memories;
+      if (type) {
+        const { getMemoriesByType } = await import('./autonomous-agent');
+        memories = await getMemoriesByType(type, limit);
+      } else {
+        memories = await getRecentMemories(limit);
+      }
+      res.json({ memories });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Store a memory manually
+  app.post("/api/autonomy/memories", async (req, res) => {
+    try {
+      const { content, memoryType, importance, emotionalValence, keywords } = req.body;
+      if (!content || !memoryType) {
+        return res.status(400).json({ error: "content and memoryType required" });
+      }
+      
+      const memory = await storeAutonomousMemory({
+        content,
+        memoryType,
+        importance: importance || 0.5,
+        emotionalValence: emotionalValence || 0,
+        keywords: keywords || []
+      });
+      res.json({ success: true, memory });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Get Eva's active goals
+  app.get("/api/autonomy/goals", async (req, res) => {
+    try {
+      const goals = await getActiveGoals();
+      res.json({ goals });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Create a new goal
+  app.post("/api/autonomy/goals", async (req, res) => {
+    try {
+      const { description, goalType, priority } = req.body;
+      if (!description || !goalType) {
+        return res.status(400).json({ error: "description and goalType required" });
+      }
+      
+      const goal = await createGoal({
+        description,
+        goalType,
+        priority: priority || 0.5
+      });
+      res.json({ success: true, goal });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Export function to get file context for chat
   (global as any).getUploadedFilesContext = () => {
     if (uploadedFiles.length === 0) return '';

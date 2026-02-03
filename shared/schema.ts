@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { pgTable, text, serial, jsonb, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, jsonb, timestamp, boolean, integer, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 
 export const aiStateTable = pgTable("ai_state", {
@@ -7,6 +7,78 @@ export const aiStateTable = pgTable("ai_state", {
   stateData: jsonb("state_data").notNull(),
   savedAt: timestamp("saved_at").defaultNow().notNull(),
 });
+
+// Eva's persistent memories - long-term storage across sessions
+export const evaMemoriesTable = pgTable("eva_memories", {
+  id: serial("id").primaryKey(),
+  memoryType: text("memory_type").notNull(), // 'episodic', 'semantic', 'goal', 'reflection', 'insight'
+  content: text("content").notNull(),
+  emotionalValence: real("emotional_valence").default(0),
+  importance: real("importance").default(0.5),
+  keywords: jsonb("keywords").$type<string[]>().default([]),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  lastAccessedAt: timestamp("last_accessed_at").defaultNow().notNull(),
+  accessCount: integer("access_count").default(1),
+});
+
+// Eva's goals - things she wants to achieve autonomously
+export const evaGoalsTable = pgTable("eva_goals", {
+  id: serial("id").primaryKey(),
+  goalType: text("goal_type").notNull(), // 'learn', 'explore', 'create', 'understand', 'connect'
+  description: text("description").notNull(),
+  priority: real("priority").default(0.5),
+  progress: real("progress").default(0),
+  status: text("status").default("active"), // 'active', 'paused', 'completed', 'abandoned'
+  parentGoalId: integer("parent_goal_id"),
+  subgoals: jsonb("subgoals").$type<string[]>().default([]),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+});
+
+// Eva's autonomous actions log - what she does on her own
+export const evaActionsTable = pgTable("eva_actions", {
+  id: serial("id").primaryKey(),
+  actionType: text("action_type").notNull(), // 'think', 'search', 'learn', 'reflect', 'modify_self', 'set_goal'
+  description: text("description").notNull(),
+  toolUsed: text("tool_used"),
+  input: jsonb("input").$type<Record<string, unknown>>().default({}),
+  output: jsonb("output").$type<Record<string, unknown>>().default({}),
+  success: boolean("success").default(true),
+  triggeredBy: text("triggered_by"), // 'autonomous', 'goal', 'curiosity', 'schedule'
+  relatedGoalId: integer("related_goal_id"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Eva's self-modifications - changes she makes to her own parameters
+export const evaSelfModificationsTable = pgTable("eva_self_modifications", {
+  id: serial("id").primaryKey(),
+  modificationType: text("modification_type").notNull(), // 'parameter', 'prompt', 'behavior', 'goal_priority'
+  targetParameter: text("target_parameter").notNull(),
+  previousValue: jsonb("previous_value"),
+  newValue: jsonb("new_value"),
+  reason: text("reason").notNull(),
+  reversible: boolean("reversible").default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Insert schemas
+export const insertEvaMemorySchema = createInsertSchema(evaMemoriesTable).omit({ id: true, createdAt: true, lastAccessedAt: true });
+export type InsertEvaMemory = z.infer<typeof insertEvaMemorySchema>;
+export type SelectEvaMemory = typeof evaMemoriesTable.$inferSelect;
+
+export const insertEvaGoalSchema = createInsertSchema(evaGoalsTable).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertEvaGoal = z.infer<typeof insertEvaGoalSchema>;
+export type SelectEvaGoal = typeof evaGoalsTable.$inferSelect;
+
+export const insertEvaActionSchema = createInsertSchema(evaActionsTable).omit({ id: true, createdAt: true });
+export type InsertEvaAction = z.infer<typeof insertEvaActionSchema>;
+export type SelectEvaAction = typeof evaActionsTable.$inferSelect;
+
+export const insertEvaSelfModificationSchema = createInsertSchema(evaSelfModificationsTable).omit({ id: true, createdAt: true });
+export type InsertEvaSelfModification = z.infer<typeof insertEvaSelfModificationSchema>;
+export type SelectEvaSelfModification = typeof evaSelfModificationsTable.$inferSelect;
 
 export const insertAiStateSchema = createInsertSchema(aiStateTable).omit({ id: true, savedAt: true });
 export type InsertAiState = z.infer<typeof insertAiStateSchema>;

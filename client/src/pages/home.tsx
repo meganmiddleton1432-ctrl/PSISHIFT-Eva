@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
@@ -1600,6 +1600,12 @@ export default function Home() {
             <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-turing-test">
               <FlaskConical className="h-3 w-3" />
               <span className="hidden sm:inline">Turing Test</span>
+            </Button>
+          </Link>
+          <Link href="/autonomy">
+            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-autonomy">
+              <Cpu className="h-3 w-3" />
+              <span className="hidden sm:inline">Autonomy</span>
             </Button>
           </Link>
           <BackgroundPicker bgColor={bgColor} setBgColor={setBgColor} />

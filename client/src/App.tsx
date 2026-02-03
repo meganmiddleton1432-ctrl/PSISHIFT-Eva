@@ -6,12 +6,14 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import TuringTest from "@/pages/turing-test";
+import Autonomy from "@/pages/autonomy";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/turing-test" component={TuringTest} />
+      <Route path="/autonomy" component={Autonomy} />
       <Route component={NotFound} />
     </Switch>
   );
