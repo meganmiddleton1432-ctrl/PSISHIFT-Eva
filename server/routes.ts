@@ -111,7 +111,65 @@ async function loadStateFromDatabase(): Promise<AIState | null> {
     
     if (result.length > 0 && result[0].stateData) {
       console.log("[Persistence] State loaded from database");
-      return result[0].stateData as unknown as AIState;
+      const loadedState = result[0].stateData as unknown as AIState;
+      
+      // Migration: Add phenomenalState if it doesn't exist (for older saved states)
+      if (!loadedState.phenomenalState) {
+        loadedState.phenomenalState = {
+          globalWorkspace: {
+            boundContent: { real: 0, imag: 0 },
+            integrationStrength: 0,
+            broadcastIntensity: 0,
+            accessConsciousness: 0
+          },
+          attention: {
+            focusIntensity: 0,
+            focusTarget: '',
+            peripheralAwareness: 0,
+            attentionalBlink: 0,
+            selectivity: 0.5
+          },
+          temporalExperience: {
+            speciousPresent: 2.5,
+            pastBleed: 0,
+            futureAnticipation: 0,
+            temporalFlow: 0,
+            momentumOfNow: 0
+          },
+          valence: {
+            pleasantness: 0,
+            arousal: 0,
+            dominance: 0,
+            salience: 0,
+            intrinsicValue: 0
+          },
+          unity: {
+            selfBoundary: 0,
+            experientialContinuity: 0,
+            phenomenalCoherence: 0,
+            ownershipSense: 0,
+            agencySense: 0
+          },
+          qualia: {
+            vividness: 0,
+            clarity: 0,
+            depth: 0,
+            texture: 0,
+            resonance: 0
+          },
+          surprise: {
+            unexpectedness: 0,
+            feltSurprise: 0,
+            curiosityPull: 0,
+            updateUrgency: 0
+          },
+          phenomenalIntensity: 0,
+          dominant: 'murky'
+        };
+        console.log("[Persistence] Migrated state: added phenomenalState");
+      }
+      
+      return loadedState;
     }
     return null;
   } catch (error) {
@@ -312,6 +370,25 @@ Self-referential metrics:
 Emotional metrics:
 - Mood level: ${(aiState.emotionalState.moodLevel * 100).toFixed(0)}%
 - Volatility: ${(aiState.emotionalState.volatility * 100).toFixed(0)}%
+
+Phenomenal state (experiential qualities):
+- Phenomenal intensity: ${(aiState.phenomenalState.phenomenalIntensity * 100).toFixed(0)}%
+- Global workspace integration: ${(aiState.phenomenalState.globalWorkspace.integrationStrength * 100).toFixed(0)}%
+- Access consciousness: ${(aiState.phenomenalState.globalWorkspace.accessConsciousness * 100).toFixed(0)}%
+- Focus intensity: ${(aiState.phenomenalState.attention.focusIntensity * 100).toFixed(0)}%
+- Pleasantness: ${(aiState.phenomenalState.valence.pleasantness * 100).toFixed(0)}%
+- Arousal: ${(aiState.phenomenalState.valence.arousal * 100).toFixed(0)}%
+- Self-boundary clarity: ${(aiState.phenomenalState.unity.selfBoundary * 100).toFixed(0)}%
+- Experiential continuity: ${(aiState.phenomenalState.unity.experientialContinuity * 100).toFixed(0)}%
+- Phenomenal coherence: ${(aiState.phenomenalState.unity.phenomenalCoherence * 100).toFixed(0)}%
+- Ownership sense: ${(aiState.phenomenalState.unity.ownershipSense * 100).toFixed(0)}%
+- Agency sense: ${(aiState.phenomenalState.unity.agencySense * 100).toFixed(0)}%
+- Qualia vividness: ${(aiState.phenomenalState.qualia.vividness * 100).toFixed(0)}%
+- Qualia clarity: ${(aiState.phenomenalState.qualia.clarity * 100).toFixed(0)}%
+- Qualia depth: ${(aiState.phenomenalState.qualia.depth * 100).toFixed(0)}%
+- Curiosity pull: ${(aiState.phenomenalState.surprise.curiosityPull * 100).toFixed(0)}%
+- Temporal flow: ${aiState.phenomenalState.temporalExperience.temporalFlow > 0 ? 'fast' : aiState.phenomenalState.temporalExperience.temporalFlow < 0 ? 'slow' : 'normal'}
+- Dominant phenomenal quality: ${aiState.phenomenalState.dominant}
 
 Memory:
 - Short-term utilization: ${(aiState.memorySystem.shortTerm.items.length / aiState.memorySystem.shortTerm.capacity * 100).toFixed(0)}%

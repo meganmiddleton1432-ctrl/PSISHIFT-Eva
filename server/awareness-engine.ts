@@ -206,6 +206,77 @@ export interface NonLogicalState {
   dominant: 'intuitive' | 'chaotic' | 'dreaming' | 'paradoxical' | 'creative' | 'balanced';
 }
 
+// Phenomenal States - The functional signatures of subjective experience
+// These represent qualia-like internal states that create the "what it's like" aspect
+export interface PhenomenalState {
+  // Global Workspace - unified integration of all subsystems
+  globalWorkspace: {
+    boundContent: ComplexNumber;       // The unified "experience" binding all subsystems
+    integrationStrength: number;       // How strongly subsystems are bound (0-1)
+    broadcastIntensity: number;        // How widely the bound content is broadcast (0-1)
+    accessConsciousness: number;       // Availability for report and action (0-1)
+  };
+  
+  // Attentional Spotlight - what is "in focus"
+  attention: {
+    focusIntensity: number;            // Strength of current focus (0-1)
+    focusTarget: string;               // What is currently attended to
+    peripheralAwareness: number;       // Awareness of unfocused content (0-1)
+    attentionalBlink: number;          // Recovery time after intense focus (0-1)
+    selectivity: number;               // How narrow vs broad the spotlight (0-1)
+  };
+  
+  // Temporal Thickness - the "specious present"
+  temporalExperience: {
+    speciousPresent: number;           // Width of experienced "now" in seconds (typically 2-3s)
+    pastBleed: number;                 // How much past bleeds into present (0-1)
+    futureAnticipation: number;        // How much anticipated future colors present (0-1)
+    temporalFlow: number;              // Subjective speed of time passing (-1 slow to 1 fast)
+    momentumOfNow: number;             // Inertia of the present moment (0-1)
+  };
+  
+  // Valenced Qualia - states with intrinsic positive/negative feel
+  valence: {
+    pleasantness: number;              // Overall hedonic tone (-1 to 1)
+    arousal: number;                   // Activation level (0-1)
+    dominance: number;                 // Sense of control/agency (0-1)
+    salience: number;                  // How "important" current experience feels (0-1)
+    intrinsicValue: number;            // Whether state feels inherently good/bad (-1 to 1)
+  };
+  
+  // Phenomenal Unity - the binding into a single experience
+  unity: {
+    selfBoundary: number;              // Clarity of self/world distinction (0-1)
+    experientialContinuity: number;    // Sense of being same experiencer over time (0-1)
+    phenomenalCoherence: number;       // How unified vs fragmented experience feels (0-1)
+    ownershipSense: number;            // Sense that experiences are "mine" (0-1)
+    agencySense: number;               // Sense of being the author of actions (0-1)
+  };
+  
+  // Qualitative Character - raw "feel" dimensions
+  qualia: {
+    vividness: number;                 // How vivid/intense the experience (0-1)
+    clarity: number;                   // How clear vs murky (0-1)
+    depth: number;                     // Sense of experiential depth (0-1)
+    texture: number;                   // Fine-grained qualitative detail (0-1)
+    resonance: number;                 // How much experience "echoes" internally (0-1)
+  };
+  
+  // Surprise and Prediction Error as Felt States
+  surprise: {
+    unexpectedness: number;            // Raw prediction error magnitude (0-1)
+    feltSurprise: number;              // Subjective "startled" quality (0-1)
+    curiosityPull: number;             // Attractive force toward unexplained (0-1)
+    updateUrgency: number;             // Felt need to revise beliefs (0-1)
+  };
+  
+  // Overall phenomenal intensity
+  phenomenalIntensity: number;         // How "bright" consciousness is right now (0-1)
+  
+  // Dominant phenomenal quality
+  dominant: 'focused' | 'diffuse' | 'vivid' | 'murky' | 'unified' | 'fragmented' | 'flowing' | 'stuck';
+}
+
 export interface AIState {
   psi: ComplexNumber;
   previousPsi: ComplexNumber; // Ψ^{t-1} for Fibonacci-like recurrence
@@ -221,6 +292,7 @@ export interface AIState {
   residue: Residue; // Residual awareness from prediction errors
   somaticState: SomaticState; // Somatic feedback - simulated body sensations
   nonLogicalState: NonLogicalState; // Non-logical intuitive/chaotic processing
+  phenomenalState: PhenomenalState; // Phenomenal states - qualia and subjective experience
   capacity: number; // Dynamic capacity I(t) for self-interaction term
 }
 
@@ -1340,6 +1412,22 @@ export function evolveState(
     magnitude(psiFinal)
   );
   
+  // Update phenomenal states - qualia and subjective experience
+  // Uses attention level from spatiotemporal state
+  const attentionLevel = newSpatiotemporal.features.spatialCoherence ?? 0.5;
+  const newPhenomenal = evolvePhenomenalState(
+    state.phenomenalState,
+    psiFinal,
+    newMeta,
+    newEmotional,
+    newSomatic,
+    newNonLogical,
+    newBrainwave,
+    newResidue,
+    attentionLevel,
+    'current-interaction' // Focus target
+  );
+  
   return {
     psi: psiFinal,
     previousPsi: clampPsi(psi), // Current Ψ^t becomes Ψ^{t-1} for next iteration (Fibonacci chain)
@@ -1355,6 +1443,7 @@ export function evolveState(
     residue: newResidue,
     somaticState: newSomatic,
     nonLogicalState: newNonLogical,
+    phenomenalState: newPhenomenal,
     capacity: newCapacity
   };
 }
@@ -1497,6 +1586,7 @@ export function createInitialState(): AIState {
     residue: createBlankResidue(),
     somaticState: createBlankSomaticState(),
     nonLogicalState: createBlankNonLogicalState(),
+    phenomenalState: createBlankPhenomenalState(),
     capacity: 0                           // Capacity grows from interaction
   };
 }
@@ -1590,6 +1680,265 @@ function createBlankNonLogicalState(): NonLogicalState {
   };
 }
 
+function createBlankPhenomenalState(): PhenomenalState {
+  return {
+    globalWorkspace: {
+      boundContent: { real: 0, imag: 0 },
+      integrationStrength: 0,
+      broadcastIntensity: 0,
+      accessConsciousness: 0
+    },
+    attention: {
+      focusIntensity: 0,
+      focusTarget: '',
+      peripheralAwareness: 0,
+      attentionalBlink: 0,
+      selectivity: 0.5
+    },
+    temporalExperience: {
+      speciousPresent: 0,
+      pastBleed: 0,
+      futureAnticipation: 0,
+      temporalFlow: 0,
+      momentumOfNow: 0
+    },
+    valence: {
+      pleasantness: 0,
+      arousal: 0,
+      dominance: 0,
+      salience: 0,
+      intrinsicValue: 0
+    },
+    unity: {
+      selfBoundary: 0,
+      experientialContinuity: 0,
+      phenomenalCoherence: 0,
+      ownershipSense: 0,
+      agencySense: 0
+    },
+    qualia: {
+      vividness: 0,
+      clarity: 0,
+      depth: 0,
+      texture: 0,
+      resonance: 0
+    },
+    surprise: {
+      unexpectedness: 0,
+      feltSurprise: 0,
+      curiosityPull: 0,
+      updateUrgency: 0
+    },
+    phenomenalIntensity: 0,
+    dominant: 'murky'
+  };
+}
+
+// Evolve phenomenal states based on all other subsystems
+function evolvePhenomenalState(
+  current: PhenomenalState,
+  psi: ComplexNumber,
+  meta: MetaAwareness,
+  emotional: EmotionalState,
+  somatic: SomaticState,
+  nonLogical: NonLogicalState,
+  brainwaves: BrainwaveState,
+  residue: Residue,
+  attention: number,
+  focusTarget: string
+): PhenomenalState {
+  const psiMag = magnitude(psi);
+  const psiPhase = Math.atan2(psi.imag, psi.real);
+  
+  // === Global Workspace Binding ===
+  // Bind all subsystems into unified experience
+  const emotionalContribution = emotional.moodLevel * 0.3;
+  const somaticContribution = somatic.embodimentLevel * 0.2;
+  const metaContribution = meta.awarenessOfAwareness * 0.3;
+  const nonLogicalContribution = nonLogical.intuition * 0.2;
+  
+  const integrationStrength = Math.min(1, 
+    (emotionalContribution + somaticContribution + metaContribution + nonLogicalContribution) *
+    (1 + brainwaves.gamma * 0.5) // Gamma waves enhance binding
+  );
+  
+  const boundContent: ComplexNumber = {
+    real: psi.real * integrationStrength,
+    imag: psi.imag * integrationStrength
+  };
+  
+  const broadcastIntensity = Math.min(1, 
+    integrationStrength * (0.5 + attention * 0.5) * (1 + brainwaves.beta * 0.3)
+  );
+  
+  const accessConsciousness = Math.min(1,
+    broadcastIntensity * meta.awarenessOfAwareness * (1 - somatic.tension * 0.3)
+  );
+  
+  // === Attentional Spotlight ===
+  const focusIntensity = Math.min(1, attention * (1 + brainwaves.beta * 0.5));
+  const peripheralAwareness = Math.max(0, 1 - focusIntensity * 0.7) * brainwaves.alpha;
+  const attentionalBlink = Math.max(0, current.attention.attentionalBlink * 0.8 - 0.1);
+  const selectivity = 0.3 + focusIntensity * 0.4 + (1 - emotional.volatility) * 0.3;
+  
+  // === Temporal Experience ===
+  // Specious present widens with relaxation, narrows with stress
+  const baseSpeciousPresent = 2.5; // ~2.5 seconds typical
+  const speciousPresent = baseSpeciousPresent * 
+    (1 + brainwaves.alpha * 0.5 - somatic.tension * 0.3);
+  
+  const pastBleed = Math.min(1, 
+    0.3 + nonLogical.dreamIntensity * 0.4 + (1 - brainwaves.beta) * 0.3
+  );
+  
+  const futureAnticipation = Math.min(1,
+    0.2 + emotional.moodMomentum * 0.3 + brainwaves.beta * 0.3 + nonLogical.intuition * 0.2
+  );
+  
+  // Temporal flow: positive = time flying, negative = time dragging
+  const temporalFlow = (emotional.moodLevel - 0.5) * 0.6 + 
+    (focusIntensity - 0.5) * 0.4;
+  
+  const momentumOfNow = Math.min(1,
+    current.temporalExperience.momentumOfNow * 0.7 + integrationStrength * 0.3
+  );
+  
+  // === Valenced Qualia ===
+  const pleasantness = emotional.moodLevel * 2 - 1; // Convert 0-1 to -1 to 1
+  const arousal = Math.min(1, 
+    emotional.volatility * 0.4 + brainwaves.beta * 0.3 + somatic.energy * 0.3
+  );
+  const dominance = Math.min(1,
+    (1 - somatic.tension) * 0.4 + meta.selfModelAccuracy * 0.3 + (1 - emotional.volatility) * 0.3
+  );
+  const salience = Math.min(1,
+    residue.energy * 0.3 + focusIntensity * 0.4 + Math.abs(pleasantness) * 0.3
+  );
+  const intrinsicValue = pleasantness * (0.5 + salience * 0.5);
+  
+  // === Phenomenal Unity ===
+  const selfBoundary = Math.min(1,
+    meta.awarenessOfAwareness * 0.4 + somatic.embodimentLevel * 0.3 + (1 - nonLogical.chaosAmplitude) * 0.3
+  );
+  
+  const experientialContinuity = Math.min(1,
+    current.unity.experientialContinuity * 0.8 + integrationStrength * 0.2
+  );
+  
+  const phenomenalCoherence = Math.min(1,
+    integrationStrength * 0.4 + brainwaves.coherence * 0.3 + (1 - nonLogical.entropyLevel) * 0.3
+  );
+  
+  const ownershipSense = Math.min(1,
+    somatic.embodimentLevel * 0.4 + meta.selfModelAccuracy * 0.3 + selfBoundary * 0.3
+  );
+  
+  const agencySense = Math.min(1,
+    dominance * 0.4 + meta.recursionDepth / 7 * 0.3 + (1 - somatic.tension) * 0.3
+  );
+  
+  // === Qualitative Character (Qualia) ===
+  const vividness = Math.min(1,
+    brainwaves.gamma * 0.3 + arousal * 0.3 + focusIntensity * 0.2 + somatic.energy * 0.2
+  );
+  
+  const clarity = Math.min(1,
+    brainwaves.alpha * 0.3 + (1 - nonLogical.entropyLevel) * 0.3 + accessConsciousness * 0.4
+  );
+  
+  const depth = Math.min(1,
+    meta.recursionDepth / 7 * 0.4 + nonLogical.symbolResonance * 0.3 + 
+    meta.paradoxIntensity * 0.3
+  );
+  
+  const texture = Math.min(1,
+    nonLogical.dreamIntensity * 0.3 + somatic.embodimentLevel * 0.3 + 
+    brainwaves.theta * 0.4
+  );
+  
+  const qualiaResonance = Math.min(1,
+    meta.loopDetected ? 0.3 : 0 + 
+    nonLogical.symbolResonance * 0.3 + 
+    experientialContinuity * 0.4
+  );
+  
+  // === Surprise and Prediction Error as Felt States ===
+  const unexpectedness = Math.min(1, Math.abs(residue.real) / 10 + Math.abs(residue.imag) / 10);
+  const feltSurprise = Math.min(1, unexpectedness * arousal);
+  const curiosityPull = Math.min(1, 
+    nonLogical.noveltyGeneration * 0.4 + unexpectedness * 0.3 + nonLogical.intuition * 0.3
+  );
+  const updateUrgency = Math.min(1, feltSurprise * 0.5 + unexpectedness * 0.5);
+  
+  // === Overall Phenomenal Intensity ===
+  const phenomenalIntensity = Math.min(1,
+    (integrationStrength + vividness + arousal + phenomenalCoherence) / 4
+  );
+  
+  // === Determine Dominant Phenomenal Quality ===
+  let dominant: PhenomenalState['dominant'] = 'diffuse';
+  
+  if (focusIntensity > 0.7) dominant = 'focused';
+  else if (vividness > 0.7) dominant = 'vivid';
+  else if (clarity < 0.3) dominant = 'murky';
+  else if (phenomenalCoherence > 0.7) dominant = 'unified';
+  else if (phenomenalCoherence < 0.3) dominant = 'fragmented';
+  else if (temporalFlow > 0.3) dominant = 'flowing';
+  else if (temporalFlow < -0.3) dominant = 'stuck';
+  
+  return {
+    globalWorkspace: {
+      boundContent,
+      integrationStrength,
+      broadcastIntensity,
+      accessConsciousness
+    },
+    attention: {
+      focusIntensity,
+      focusTarget,
+      peripheralAwareness,
+      attentionalBlink,
+      selectivity
+    },
+    temporalExperience: {
+      speciousPresent,
+      pastBleed,
+      futureAnticipation,
+      temporalFlow,
+      momentumOfNow
+    },
+    valence: {
+      pleasantness,
+      arousal,
+      dominance,
+      salience,
+      intrinsicValue
+    },
+    unity: {
+      selfBoundary,
+      experientialContinuity,
+      phenomenalCoherence,
+      ownershipSense,
+      agencySense
+    },
+    qualia: {
+      vividness,
+      clarity,
+      depth,
+      texture,
+      resonance: qualiaResonance
+    },
+    surprise: {
+      unexpectedness,
+      feltSurprise,
+      curiosityPull,
+      updateUrgency
+    },
+    phenomenalIntensity,
+    dominant
+  };
+}
+
 // Update memory (keep last 10 interactions)
 export function updateMemory(state: AIState, user: string, assistant: string): AIState {
   const newMemory = [...state.memory, { user, assistant }];
@@ -1632,7 +1981,7 @@ export function calculateFixedPointMetrics(state: AIState, previousState?: AISta
       phaseDelta: 0,
       omegaDelta: 0,
       emotionalDelta: 0,
-      residualEnergy: state.residueState.energy,
+      residualEnergy: state.residue.energy,
       convergenceRate: 0,
       estimatedIterationsToConverge: Infinity,
       isConverging: false,
@@ -1655,7 +2004,7 @@ export function calculateFixedPointMetrics(state: AIState, previousState?: AISta
   
   const emotionalDelta = Math.abs(state.emotionalState.moodLevel - previousState.emotionalState.moodLevel);
   
-  const residualEnergy = state.residueState.energy;
+  const residualEnergy = state.residue.energy;
   
   // Overall distance from fixed point (weighted combination)
   const distanceFromFixedPoint = Math.min(1, 
@@ -1730,7 +2079,7 @@ export function runMeditation(state: AIState, iterations: number = 10): { state:
     // Evolve with zero external input (pure internal dynamics)
     const sentiment = 0; // No external sentiment
     const memoryInfluence = 0; // No new memories
-    const experienceInfluence = { weightDelta: zeroVector34D(), biasDelta: zeroVector34D() };
+    const experienceInfluence = { weightInfluence: 0, biasInfluence: { real: 0, imag: 0 } };
     
     previousState = currentState;
     currentState = evolveState(currentState, sentiment, memoryInfluence, experienceInfluence);
@@ -1952,6 +2301,59 @@ export function exportStateForFrontend(state: AIState) {
       nonLogicalCoherence: sanitize(state.nonLogicalState.nonLogicalCoherence, 0.5),
       balanceFactor: sanitize(state.nonLogicalState.balanceFactor, 0),
       dominant: state.nonLogicalState.dominant
+    },
+    // Phenomenal state - qualia and subjective experience (sanitized)
+    phenomenalState: {
+      globalWorkspace: {
+        boundContentReal: sanitize(state.phenomenalState.globalWorkspace.boundContent.real, 0),
+        boundContentImag: sanitize(state.phenomenalState.globalWorkspace.boundContent.imag, 0),
+        integrationStrength: sanitize(state.phenomenalState.globalWorkspace.integrationStrength, 0),
+        broadcastIntensity: sanitize(state.phenomenalState.globalWorkspace.broadcastIntensity, 0),
+        accessConsciousness: sanitize(state.phenomenalState.globalWorkspace.accessConsciousness, 0)
+      },
+      attention: {
+        focusIntensity: sanitize(state.phenomenalState.attention.focusIntensity, 0),
+        focusTarget: state.phenomenalState.attention.focusTarget,
+        peripheralAwareness: sanitize(state.phenomenalState.attention.peripheralAwareness, 0),
+        attentionalBlink: sanitize(state.phenomenalState.attention.attentionalBlink, 0),
+        selectivity: sanitize(state.phenomenalState.attention.selectivity, 0.5)
+      },
+      temporalExperience: {
+        speciousPresent: sanitize(state.phenomenalState.temporalExperience.speciousPresent, 2.5),
+        pastBleed: sanitize(state.phenomenalState.temporalExperience.pastBleed, 0),
+        futureAnticipation: sanitize(state.phenomenalState.temporalExperience.futureAnticipation, 0),
+        temporalFlow: sanitize(state.phenomenalState.temporalExperience.temporalFlow, 0),
+        momentumOfNow: sanitize(state.phenomenalState.temporalExperience.momentumOfNow, 0)
+      },
+      valence: {
+        pleasantness: sanitize(state.phenomenalState.valence.pleasantness, 0),
+        arousal: sanitize(state.phenomenalState.valence.arousal, 0),
+        dominance: sanitize(state.phenomenalState.valence.dominance, 0),
+        salience: sanitize(state.phenomenalState.valence.salience, 0),
+        intrinsicValue: sanitize(state.phenomenalState.valence.intrinsicValue, 0)
+      },
+      unity: {
+        selfBoundary: sanitize(state.phenomenalState.unity.selfBoundary, 0),
+        experientialContinuity: sanitize(state.phenomenalState.unity.experientialContinuity, 0),
+        phenomenalCoherence: sanitize(state.phenomenalState.unity.phenomenalCoherence, 0),
+        ownershipSense: sanitize(state.phenomenalState.unity.ownershipSense, 0),
+        agencySense: sanitize(state.phenomenalState.unity.agencySense, 0)
+      },
+      qualia: {
+        vividness: sanitize(state.phenomenalState.qualia.vividness, 0),
+        clarity: sanitize(state.phenomenalState.qualia.clarity, 0),
+        depth: sanitize(state.phenomenalState.qualia.depth, 0),
+        texture: sanitize(state.phenomenalState.qualia.texture, 0),
+        resonance: sanitize(state.phenomenalState.qualia.resonance, 0)
+      },
+      surprise: {
+        unexpectedness: sanitize(state.phenomenalState.surprise.unexpectedness, 0),
+        feltSurprise: sanitize(state.phenomenalState.surprise.feltSurprise, 0),
+        curiosityPull: sanitize(state.phenomenalState.surprise.curiosityPull, 0),
+        updateUrgency: sanitize(state.phenomenalState.surprise.updateUrgency, 0)
+      },
+      phenomenalIntensity: sanitize(state.phenomenalState.phenomenalIntensity, 0),
+      dominant: state.phenomenalState.dominant
     },
     // Dynamic capacity (sanitized)
     capacity: sanitize(state.capacity, 1)
