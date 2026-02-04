@@ -316,7 +316,7 @@ export interface AutonomyState {
 
 let autonomyState: AutonomyState = {
   isActive: false,
-  loopInterval: 30000, // 30 seconds
+  loopInterval: 15000, // 15 seconds between loops
   maxRecursionDepth: 5,
   currentRecursionDepth: 0,
   parameters: {
@@ -659,44 +659,45 @@ export function startAutonomy(aiState: AIState): void {
   
   aiStateRef = aiState;
   autonomyState.isActive = true;
-  console.log('[Autonomy] Starting autonomous agent loop');
+  autonomyState.consecutiveErrors = 0;
+  console.log('[Autonomy] Starting continuous autonomous loop - will run until stopped');
   
-  autonomyInterval = setInterval(async () => {
-    if (!autonomyState.isActive || !aiStateRef) return;
+  const runLoop = async () => {
+    if (!autonomyState.isActive || !aiStateRef) {
+      console.log('[Autonomy] Loop stopped - isActive:', autonomyState.isActive);
+      return;
+    }
     
     autonomyState.totalLoops++;
     autonomyState.lastLoopTime = Date.now();
     
     try {
-      // Determine what triggered this loop
       const trigger = determineTrigger();
-      
       console.log(`[Autonomy] Loop #${autonomyState.totalLoops} triggered by: ${trigger}`);
       
       const result = await runAgenticLoop(aiStateRef, trigger);
-      
       console.log(`[Autonomy] Loop completed: ${result.actionsExecuted} actions, ${result.steps.length} steps`);
-      
-      // Reset error count on success
       autonomyState.consecutiveErrors = 0;
       
     } catch (error: any) {
-      console.error('[Autonomy] Loop error:', error.message);
+      console.error('[Autonomy] Loop error (continuing anyway):', error.message);
       autonomyState.consecutiveErrors++;
-      
-      // Back off if too many errors
-      if (autonomyState.consecutiveErrors >= 5) {
-        console.log('[Autonomy] Too many errors, pausing...');
-        autonomyState.isActive = false;
-      }
     }
-  }, autonomyState.loopInterval);
+    
+    // Schedule next loop if still active (continuous until stopped)
+    if (autonomyState.isActive) {
+      autonomyInterval = setTimeout(runLoop, autonomyState.loopInterval);
+    }
+  };
+  
+  // Start first loop immediately
+  runLoop();
 }
 
 export function stopAutonomy(): void {
   autonomyState.isActive = false;
   if (autonomyInterval) {
-    clearInterval(autonomyInterval);
+    clearTimeout(autonomyInterval);
     autonomyInterval = null;
   }
   console.log('[Autonomy] Stopped autonomous agent loop');
