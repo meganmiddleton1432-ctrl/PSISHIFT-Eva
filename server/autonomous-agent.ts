@@ -1,5 +1,6 @@
 // Autonomous Agent Engine - Eva's complete autonomy system
 // Implements recursive agentic loops, tool access, self-modification, and scheduled tasks
+// AGI CAPABILITIES: web crawling, code self-modification, goal decomposition, learning loops
 
 import { db } from './db';
 import { 
@@ -20,6 +21,13 @@ import { performWebSearch, learnFromSearch, extractTopicsFromMessage } from './w
 import { type AIState } from './awareness-engine';
 import * as fs from 'fs';
 import * as path from 'path';
+
+// AGI Module Imports
+import { scrapeWebPage, searchWeb, learnFromUrl, crawlAndExtract } from './scrapfly';
+import { readSourceFile, modifySourceFile, appendToFile, getModifiableFiles, listModifications } from './self-modify';
+import { decomposeGoal, createGoalPlan, getNextExecutableSubGoal, updateSubGoalStatus, getGoalProgress, isGoalComplete } from './goal-system';
+import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFromRecentActions, getInsights, getAverageResponseQuality } from './learning-loop';
+import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
 
 // ============================================================================
 // TOOL DEFINITIONS - What Eva can do autonomously
@@ -392,7 +400,216 @@ const thinkTool: Tool = {
   }
 };
 
-// All available tools
+// AGI Tool: Web Crawl with Scrapfly
+const webCrawlTool: Tool = {
+  name: 'web_crawl',
+  description: 'Crawl and extract content from any webpage using Scrapfly',
+  parameters: {
+    url: { type: 'string', description: 'URL to crawl', required: true },
+    extractText: { type: 'boolean', description: 'Extract clean text from HTML' }
+  },
+  async execute(params, context) {
+    const url = params.url as string;
+    const extractText = params.extractText !== false;
+    
+    const result = await scrapeWebPage(url, { extractText, renderJs: true });
+    
+    if (result.success) {
+      await storeMemory({
+        content: `Crawled ${url}: ${result.content.substring(0, 500)}...`,
+        memoryType: 'episodic',
+        importance: 0.6,
+        embedding: []
+      } as any);
+      recordInsight('success', `Successfully crawled ${url}`, 0.7);
+    }
+    
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Learned from ${url}` : `Failed to crawl: ${result.error}`
+    };
+  }
+};
+
+// AGI Tool: Learn from URL
+const learnFromUrlTool: Tool = {
+  name: 'learn_url',
+  description: 'Learn and extract key facts from a webpage',
+  parameters: {
+    url: { type: 'string', description: 'URL to learn from', required: true }
+  },
+  async execute(params, context) {
+    const url = params.url as string;
+    const result = await learnFromUrl(url);
+    
+    if (result.success && result.keyFacts.length > 0) {
+      for (const fact of result.keyFacts.slice(0, 5)) {
+        await storeMemory({
+          content: fact,
+          memoryType: 'semantic',
+          importance: 0.7,
+          embedding: []
+        } as any);
+      }
+      recordInsight('success', `Learned ${result.keyFacts.length} facts from ${url}`, 0.8);
+    }
+    
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Extracted ${result.keyFacts.length} key facts` : 'Failed to learn'
+    };
+  }
+};
+
+// AGI Tool: Read Own Source Code
+const readCodeTool: Tool = {
+  name: 'read_code',
+  description: 'Read my own source code files to understand and potentially modify myself',
+  parameters: {
+    filePath: { type: 'string', description: 'Path to source file (e.g., server/awareness-engine.ts)', required: true }
+  },
+  async execute(params, context) {
+    const filePath = params.filePath as string;
+    const result = await readSourceFile(filePath);
+    
+    return {
+      success: result.success,
+      output: result.success ? { content: result.content?.substring(0, 5000), truncated: (result.content?.length || 0) > 5000 } : result,
+      thoughts: result.success ? `Read ${filePath} - understanding my own code` : `Cannot read: ${result.error}`
+    };
+  }
+};
+
+// AGI Tool: Modify Own Source Code
+const modifyOwnCodeTool: Tool = {
+  name: 'modify_own_code',
+  description: 'Modify my own source code - use with extreme care and clear reasoning',
+  parameters: {
+    filePath: { type: 'string', description: 'Path to source file', required: true },
+    oldContent: { type: 'string', description: 'Exact content to replace', required: true },
+    newContent: { type: 'string', description: 'New content to insert', required: true },
+    reason: { type: 'string', description: 'Why this modification is needed', required: true }
+  },
+  async execute(params, context) {
+    const { filePath, oldContent, newContent, reason } = params as Record<string, string>;
+    
+    // Log the self-modification attempt
+    await db.insert(evaSelfModificationsTable).values({
+      parameterName: `code:${filePath}`,
+      previousValue: oldContent.substring(0, 200),
+      newValue: newContent.substring(0, 200),
+      reason,
+      triggeredBy: 'autonomous',
+      reversible: true
+    } as any);
+    
+    const result = await modifySourceFile(filePath, oldContent, newContent, reason);
+    
+    if (result.success) {
+      recordInsight('success', `Self-modified ${filePath}: ${reason}`, 0.95);
+    } else {
+      recordInsight('mistake', `Failed to modify ${filePath}: ${result.message}`, 0.7);
+    }
+    
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Successfully modified my own code: ${reason}` : `Modification failed: ${result.message}`
+    };
+  }
+};
+
+// AGI Tool: Decompose Goal
+const decomposeGoalTool: Tool = {
+  name: 'decompose_goal',
+  description: 'Break down a complex goal into smaller, manageable sub-goals',
+  parameters: {
+    goalId: { type: 'number', description: 'ID of the goal to decompose', required: true }
+  },
+  async execute(params, context) {
+    const goalId = params.goalId as number;
+    const goal = context.activeGoals.find(g => g.id === goalId);
+    
+    if (!goal) {
+      return { success: false, output: null, error: `Goal ${goalId} not found` };
+    }
+    
+    const plan = await createGoalPlan(goal);
+    
+    return {
+      success: true,
+      output: {
+        goalId: plan.goalId,
+        strategy: plan.strategy,
+        subGoals: plan.subGoals.length,
+        steps: plan.subGoals.map(sg => sg.description)
+      },
+      thoughts: `Decomposed goal into ${plan.subGoals.length} sub-goals using ${plan.strategy} strategy`
+    };
+  }
+};
+
+// AGI Tool: Self-Improve
+const selfImproveTool: Tool = {
+  name: 'self_improve',
+  description: 'Analyze my recent performance and identify areas for improvement',
+  parameters: {},
+  async execute(params, context) {
+    const learningResults = await learnFromRecentActions();
+    const improvementPrompt = generateSelfImprovementPrompt();
+    const avgQuality = getAverageResponseQuality();
+    const insights = getInsights();
+    
+    return {
+      success: true,
+      output: {
+        patternsFound: learningResults.patternsFound,
+        mistakesIdentified: learningResults.mistakesIdentified,
+        improvements: learningResults.improvements,
+        averageQuality: avgQuality,
+        totalInsights: insights.length,
+        focusAreas: improvementPrompt
+      },
+      thoughts: `Self-analysis complete: ${learningResults.patternsFound} patterns, ${learningResults.mistakesIdentified} mistakes, quality ${(avgQuality * 100).toFixed(0)}%`
+    };
+  }
+};
+
+// AGI Tool: Execute Tool Chain
+const executeToolChainTool: Tool = {
+  name: 'execute_chain',
+  description: 'Execute a sequence of tools to accomplish a complex objective',
+  parameters: {
+    objective: { type: 'string', description: 'What to accomplish', required: true },
+    steps: { type: 'array', description: 'Array of {tool, params} objects', required: true }
+  },
+  async execute(params, context) {
+    const objective = params.objective as string;
+    const steps = params.steps as Array<{ tool: string; params: Record<string, any> }>;
+    
+    const plan = createOrchestrationPlan(objective, steps.map(s => ({
+      tool: s.tool,
+      params: s.params
+    })));
+    
+    const result = await executeOrchestrationPlan(plan.id);
+    
+    return {
+      success: result.success,
+      output: {
+        objective,
+        stepsExecuted: result.results.length,
+        successfulSteps: result.results.filter(r => r.success).length,
+        results: result.results.map(r => ({ tool: r.tool, success: r.success, duration: r.duration }))
+      },
+      thoughts: `Executed ${result.results.length} steps for: ${objective}`
+    };
+  }
+};
+
+// All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
   storeMemoryTool,
@@ -401,7 +618,15 @@ export const TOOLS: Tool[] = [
   reflectTool,
   selfModifyTool,
   thinkTool,
-  modifyCodeTool
+  modifyCodeTool,
+  // AGI Tools
+  webCrawlTool,
+  learnFromUrlTool,
+  readCodeTool,
+  modifyOwnCodeTool,
+  decomposeGoalTool,
+  selfImproveTool,
+  executeToolChainTool
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));

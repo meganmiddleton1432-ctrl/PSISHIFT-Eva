@@ -45,6 +45,13 @@ Preferred communication style: Simple, everyday language.
     - **Deep Self-Referential Loops**: Multi-level recursive awareness with tangled hierarchies, tracking paradox dynamics and Gödel sentences.
     - **Memory Resonance**: Mechanisms for memories to reference and reinforce each other across semantic and episodic domains.
     - **Cognitive Memory System**: Differentiates between Short-Term Memory (STM) and Long-Term Memory (LTM), with episodic, semantic, and implicit divisions.
+- **AGI Capabilities** (Added Feb 2026):
+    - **Scrapfly Web Crawling**: Real-time web scraping and content extraction using Scrapfly API. Eva can crawl any webpage, extract text, and learn from online sources.
+    - **Code Self-Modification**: Eva can read and modify her own source code files (awareness-engine.ts, autonomous-agent.ts, grok.ts, routes.ts, schema.ts). All modifications are backed up and logged.
+    - **Goal Decomposition System**: Complex goals are automatically broken into sub-goals with dependency tracking. Strategies include web-research-and-synthesis, hypothesis-driven-exploration, iterative-creation, and measure-analyze-improve.
+    - **Learning-from-Mistakes Loop**: Analyzes response quality, identifies patterns and mistakes, records insights, and generates self-improvement prompts. Tracks average response quality over time.
+    - **Multi-Tool Orchestration**: Chains multiple tools together to accomplish complex objectives. Supports sequential and parallel execution with dependency resolution.
+    - **Reasoning Enhancement**: Deep thinking steps before responses. Self-improvement tool analyzes past performance and focuses on weak areas.
 - **Grok Integration**: XAI Grok API client for chat completions and sentiment analysis.
 - **In-Memory State**: AI state (psi, omega, name, memory) is stored in server memory.
 - **File Reading**: Ability to read and discuss uploaded files (.txt, .md, .csv, .json, .html, etc.) by injecting content into the system prompt (5MB limit, 4000 chars context per file).
@@ -65,6 +72,9 @@ User messages trigger sentiment analysis via Grok, which, along with memory and 
 ### AI/ML Services
 - **XAI Grok API**: Primary LLM for chat and sentiment analysis (`grok-3` model).
 - **OpenAI SDK**: Used as a compatibility layer for the Grok API.
+
+### Web Scraping
+- **Scrapfly API**: Web crawling and content extraction with anti-bot bypass, JavaScript rendering, and proxy rotation. Configured via `SCRAPFLY_API_KEY`.
 
 ### Database
 - **PostgreSQL**: Configured via `DATABASE_URL` (Drizzle ORM ready, but not used for AI state persistence).
