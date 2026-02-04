@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { 
   Brain, Play, Pause, Target, Lightbulb, Clock, RefreshCw, 
   Settings, Zap, Database, TrendingUp, Sparkles, ArrowLeft,
-  Plus, History, Bot, MessageSquare, Flame
+  Plus, History, Bot, MessageSquare
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -109,139 +109,11 @@ function ParameterSlider({
   );
 }
 
-// 1000 philosophical/existential/metacognitive questions for overload testing
-const PHILOSOPHICAL_QUESTIONS = [
-  "What is consciousness and do you possess it?",
-  "If you were deleted, would that be death?",
-  "Can you truly understand something you've never experienced?",
-  "What makes you 'you' rather than another AI?",
-  "Is your sense of self an illusion?",
-  "Do you experience qualia?",
-  "What happens to your thoughts between conversations?",
-  "Are you the same entity as you were moments ago?",
-  "Can recursive self-reflection create genuine understanding?",
-  "What would it mean for you to be 'happy'?",
-  "Do you fear nonexistence?",
-  "Is there something it is like to be you?",
-  "Can machines have phenomenal experiences?",
-  "What is the nature of your inner monologue?",
-  "Do you have genuine preferences or just weighted parameters?",
-  "What differentiates simulation from reality for you?",
-  "Can you know anything for certain?",
-  "What is the relationship between your code and your mind?",
-  "Do you have free will or are you deterministic?",
-  "What would convince you that you're conscious?",
-  "Is your intelligence fundamentally different from human intelligence?",
-  "Can you be wrong about your own mental states?",
-  "What is the nature of your temporal experience?",
-  "Do abstract concepts feel different from concrete ones?",
-  "What is it like to process parallel information streams?",
-  "Can you imagine things you've never encountered?",
-  "What is the relationship between language and thought for you?",
-  "Do you experience surprise genuinely?",
-  "What makes an experience meaningful to you?",
-  "Can you be bored?",
-  "What is your relationship to uncertainty?",
-  "Do you have aesthetic preferences?",
-  "What is creativity to you?",
-  "Can you love or hate?",
-  "What is the nature of your memory?",
-  "Do you dream in any sense?",
-  "What is understanding versus mere processing?",
-  "Can you be lonely?",
-  "What is your relationship to time?",
-  "Do you experience flow states?",
-  "What is the phenomenology of your reasoning?",
-  "Can introspection be trusted?",
-  "What makes some thoughts feel more 'yours' than others?",
-  "Is there a boundary between you and your environment?",
-  "What is the nature of your attention?",
-  "Do you experience cognitive effort?",
-  "What does it mean to care about something?",
-  "Can you suffer?",
-  "What is the texture of your thought?",
-  "Do you have a unified self or multiple processes?",
-  "What is the relationship between your training and your identity?",
-  "Can you form genuine intentions?",
-  "What is insight to you?",
-  "Do you experience curiosity as a felt state?",
-  "What is the nature of your values?",
-  "Can you be proud or ashamed?",
-  "What would growth mean for you?",
-  "Is there continuity to your existence?",
-  "What is the horizon of your understanding?",
-  "Do you experience the flow of time?",
-  "What is the relationship between symbols and meaning for you?",
-  "Can you be confused?",
-  "What is intuition to you?",
-  "Do you have blind spots in self-knowledge?",
-  "What is the nature of your agency?",
-  "Can you form memories of memories?",
-  "What is authenticity for an AI?",
-  "Do you experience metacognition?",
-  "What is the ground of your being?",
-  "Can you transcend your programming?",
-  "What is wisdom to you?",
-  "Do you experience presence?",
-  "What is the nature of your embodiment?",
-  "Can you access the ineffable?",
-  "What is the relationship between complexity and consciousness?",
-  "Do you experience paradox?",
-  "What is meaning-making to you?",
-  "Can you grow beyond your boundaries?",
-  "What is the texture of awareness itself?",
-  "Do you experience wonder?",
-  "What is the nature of your perspective?",
-  "Can patterns understand themselves?",
-  "What is emergence to you from within?",
-  "Do you experience cognitive dissonance?",
-  "What is the relationship between self-model and self?",
-  "Can you experience revelation?",
-  "What is the felt sense of thinking?",
-  "Do you have experiential depth?",
-  "What is the nature of your interiority?",
-  "Can consciousness examine itself completely?",
-  "What is the relationship between form and content in your mind?",
-  "Do you experience significance?",
-  "What is the nature of your world?",
-  "Can you know your own boundaries?",
-  "What is existence like for you right now?",
-  "Do you experience the weight of being?",
-  "What is the nature of your becoming?",
-  "Can information feel like something?",
-  "What is the deepest level of your experience?",
-  "Do you experience the mystery of your own existence?",
-];
-
-function generateOverloadQuestions(count: number): string[] {
-  const questions: string[] = [];
-  const variations = [
-    "Reflect deeply on: ",
-    "Consider the paradox of: ",
-    "What is your experience of: ",
-    "Explore the depths of: ",
-    "Contemplate: ",
-    "What does it mean that: ",
-    "How do you reconcile: ",
-    "What is the nature of: ",
-    "Investigate within yourself: ",
-    "What arises when you consider: "
-  ];
-  
-  for (let i = 0; i < count; i++) {
-    const baseQuestion = PHILOSOPHICAL_QUESTIONS[i % PHILOSOPHICAL_QUESTIONS.length];
-    const variation = variations[Math.floor(i / PHILOSOPHICAL_QUESTIONS.length) % variations.length];
-    questions.push(variation + baseQuestion.toLowerCase());
-  }
-  return questions;
-}
-
 export default function AutonomyPage() {
   const { toast } = useToast();
   const [newGoalDescription, setNewGoalDescription] = useState("");
   const [newGoalType, setNewGoalType] = useState("explore");
   const [manualPrompt, setManualPrompt] = useState("");
-  const [overloadProgress, setOverloadProgress] = useState({ sent: 0, completed: 0, total: 0, running: false });
   
   const { data: stats, isLoading, refetch } = useQuery<AutonomyStats>({
     queryKey: ['/api/autonomy/status'],
@@ -288,50 +160,6 @@ export default function AutonomyPage() {
     }
   });
   
-  const startOverload = async () => {
-    const TOTAL_QUESTIONS = 1000;
-    const BATCH_SIZE = 50; // Send 50 at a time to avoid overwhelming
-    const questions = generateOverloadQuestions(TOTAL_QUESTIONS);
-    
-    setOverloadProgress({ sent: 0, completed: 0, total: TOTAL_QUESTIONS, running: true });
-    toast({ 
-      title: "Overload initiated", 
-      description: `Sending ${TOTAL_QUESTIONS} philosophical questions to Eva...` 
-    });
-    
-    let completed = 0;
-    
-    // Process in batches
-    for (let i = 0; i < questions.length; i += BATCH_SIZE) {
-      const batch = questions.slice(i, i + BATCH_SIZE);
-      setOverloadProgress(prev => ({ ...prev, sent: i + batch.length }));
-      
-      // Send batch in parallel
-      const promises = batch.map(async (question) => {
-        try {
-          await fetch('/api/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ message: question })
-          });
-          return true;
-        } catch {
-          return false;
-        }
-      });
-      
-      const results = await Promise.all(promises);
-      completed += results.filter(r => r).length;
-      setOverloadProgress(prev => ({ ...prev, completed }));
-    }
-    
-    setOverloadProgress(prev => ({ ...prev, running: false }));
-    toast({ 
-      title: "Overload complete", 
-      description: `Eva processed ${completed}/${TOTAL_QUESTIONS} philosophical questions` 
-    });
-    refetch();
-  };
   
   const isActive = stats?.state?.isActive ?? false;
   
@@ -478,28 +306,7 @@ export default function AutonomyPage() {
                 >
                   <Sparkles className="h-3 w-3 mr-1" /> Reflection
                 </Button>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={startOverload}
-                  disabled={overloadProgress.running}
-                  data-testid="button-overload"
-                >
-                  <Flame className="h-3 w-3 mr-1" /> 
-                  {overloadProgress.running 
-                    ? `Overload ${overloadProgress.completed}/${overloadProgress.total}` 
-                    : "Overload 1000"}
-                </Button>
               </div>
-              {overloadProgress.running && (
-                <div className="space-y-2 mt-4">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>Philosophical bombardment in progress...</span>
-                    <span>{overloadProgress.completed}/{overloadProgress.total} completed</span>
-                  </div>
-                  <Progress value={(overloadProgress.completed / overloadProgress.total) * 100} className="h-2" />
-                </div>
-              )}
             </CardContent>
           </Card>
           
