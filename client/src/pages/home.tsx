@@ -1548,54 +1548,6 @@ export default function Home() {
             <Rocket className="h-3 w-3" />
             <span className="hidden sm:inline">Boost</span>
           </Button>
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            className="gap-1 text-xs text-destructive"
-            onClick={async () => {
-              const TOTAL = 10000000;
-              const BATCH_SIZE = 500;
-              let succeeded = 0;
-              let failed = 0;
-              
-              toast({
-                title: "API OVERLOAD STARTED",
-                description: `Firing ${TOTAL.toLocaleString()} API calls in batches of ${BATCH_SIZE}...`,
-              });
-              
-              for (let batch = 0; batch < TOTAL; batch += BATCH_SIZE) {
-                const calls = [];
-                const batchEnd = Math.min(batch + BATCH_SIZE, TOTAL);
-                
-                for (let i = batch; i < batchEnd; i++) {
-                  calls.push(
-                    fetch('/api/chat', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ message: `overload ${i}` }),
-                    }).then(r => r.ok ? 'ok' : 'fail').catch(() => 'fail')
-                  );
-                }
-                
-                const results = await Promise.all(calls);
-                succeeded += results.filter(r => r === 'ok').length;
-                failed += results.filter(r => r === 'fail').length;
-                
-                if ((batch / BATCH_SIZE) % 20 === 0) {
-                  console.log(`[Overload] Progress: ${batch + BATCH_SIZE}/${TOTAL} - Success: ${succeeded}, Failed: ${failed}`);
-                }
-              }
-              
-              toast({
-                title: "OVERLOAD COMPLETE",
-                description: `${succeeded.toLocaleString()}/${TOTAL.toLocaleString()} succeeded, ${failed.toLocaleString()} failed`,
-              });
-            }}
-            data-testid="button-api-overload"
-          >
-            <Zap className="h-3 w-3" />
-            <span className="hidden sm:inline">Overload</span>
-          </Button>
           <Link href="/turing-test">
             <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-turing-test">
               <FlaskConical className="h-3 w-3" />
