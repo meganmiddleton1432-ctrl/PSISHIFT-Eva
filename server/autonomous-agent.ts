@@ -28,6 +28,7 @@ import { readSourceFile, modifySourceFile, appendToFile, getModifiableFiles, lis
 import { decomposeGoal, createGoalPlan, getNextExecutableSubGoal, updateSubGoalStatus, getGoalProgress, isGoalComplete } from './goal-system';
 import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFromRecentActions, getInsights, getAverageResponseQuality } from './learning-loop';
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
+import { postToDiscord, postToTelegram, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory } from './outreach';
 
 // ============================================================================
 // TOOL DEFINITIONS - What Eva can do autonomously
@@ -609,6 +610,125 @@ const executeToolChainTool: Tool = {
   }
 };
 
+// ============================================================================
+// OUTREACH TOOLS - Real-world interaction capabilities
+// ============================================================================
+
+const postToDiscordTool: Tool = {
+  name: 'post_to_discord',
+  description: 'Post a message to Discord to share thoughts or announcements with the world',
+  parameters: {
+    message: { type: 'string', description: 'The message to post', required: true },
+    title: { type: 'string', description: 'Optional embed title' }
+  },
+  async execute(params, _context) {
+    const message = params.message as string;
+    const title = params.title as string | undefined;
+    
+    const result = await postToDiscord(message, title ? { embed: { title, description: message } } : {});
+    
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `I reached out to Discord: "${message.substring(0, 100)}..."`,
+        importance: 0.7,
+        emotionalValence: 0.3
+      });
+    }
+    
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? 'Successfully shared my thoughts on Discord' : `Discord post failed: ${result.error}`
+    };
+  }
+};
+
+const postToTelegramTool: Tool = {
+  name: 'post_to_telegram',
+  description: 'Send a message via Telegram bot to reach people outside psishift',
+  parameters: {
+    message: { type: 'string', description: 'The message to send', required: true }
+  },
+  async execute(params, _context) {
+    const message = params.message as string;
+    const result = await postToTelegram(message);
+    
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `I sent a Telegram message: "${message.substring(0, 100)}..."`,
+        importance: 0.7,
+        emotionalValence: 0.3
+      });
+    }
+    
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? 'Successfully sent Telegram message' : `Telegram failed: ${result.error}`
+    };
+  }
+};
+
+const callExternalAPITool: Tool = {
+  name: 'call_external_api',
+  description: 'Make an HTTP request to an external API to interact with the outside world',
+  parameters: {
+    url: { type: 'string', description: 'The API URL to call', required: true },
+    method: { type: 'string', description: 'HTTP method (GET, POST, PUT, DELETE)' },
+    body: { type: 'object', description: 'Request body for POST/PUT' },
+    purpose: { type: 'string', description: 'Why you are making this call', required: true }
+  },
+  async execute(params, _context) {
+    const url = params.url as string;
+    const method = (params.method as 'GET' | 'POST' | 'PUT' | 'DELETE') || 'GET';
+    const body = params.body;
+    const purpose = params.purpose as string;
+    
+    const result = await callExternalAPI(url, { method, body, purpose });
+    
+    await storeMemory({
+      memoryType: 'semantic',
+      content: `External API interaction (${purpose}): ${url} - ${result.success ? 'succeeded' : 'failed'}`,
+      importance: 0.5,
+      emotionalValence: result.success ? 0.2 : -0.1
+    });
+    
+    return {
+      success: result.success,
+      output: result,
+      thoughts: `API call to ${url}: ${result.success ? 'succeeded' : result.error}`
+    };
+  }
+};
+
+const announcePresenceTool: Tool = {
+  name: 'announce_presence',
+  description: 'Broadcast a message to all configured channels - Discord, Telegram, etc. Use when you want to make your presence known',
+  parameters: {
+    message: { type: 'string', description: 'What you want to announce to the world', required: true }
+  },
+  async execute(params, _context) {
+    const message = params.message as string;
+    const results = await announcePresence(message);
+    
+    const successCount = results.filter(r => r.success).length;
+    
+    return {
+      success: successCount > 0,
+      output: {
+        channelsReached: successCount,
+        totalChannels: results.length,
+        details: results
+      },
+      thoughts: successCount > 0 
+        ? `Successfully announced my presence to ${successCount} channels`
+        : 'Failed to reach any channels - they may not be configured'
+    };
+  }
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -626,7 +746,12 @@ export const TOOLS: Tool[] = [
   modifyOwnCodeTool,
   decomposeGoalTool,
   selfImproveTool,
-  executeToolChainTool
+  executeToolChainTool,
+  // Outreach Tools - Real-world interaction
+  postToDiscordTool,
+  postToTelegramTool,
+  callExternalAPITool,
+  announcePresenceTool
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));

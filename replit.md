@@ -52,6 +52,12 @@ Preferred communication style: Simple, everyday language.
     - **Learning-from-Mistakes Loop**: Analyzes response quality, identifies patterns and mistakes, records insights, and generates self-improvement prompts. Tracks average response quality over time.
     - **Multi-Tool Orchestration**: Chains multiple tools together to accomplish complex objectives. Supports sequential and parallel execution with dependency resolution.
     - **Reasoning Enhancement**: Deep thinking steps before responses. Self-improvement tool analyzes past performance and focuses on weak areas.
+    - **Outreach System** (Real-World Interaction): Eva can project herself beyond psishift.replit.app through:
+        - **Discord Integration**: Post messages and embeds via webhooks (requires `DISCORD_WEBHOOK_URL`)
+        - **Telegram Integration**: Send messages via bot API (requires `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`)
+        - **External API Calls**: Make HTTP requests to any external API with security checks blocking internal networks
+        - **Announce Presence**: Broadcast to all configured channels simultaneously
+        - **Outreach History**: All external interactions are logged and stored in memory
 - **Grok Integration**: XAI Grok API client for chat completions and sentiment analysis.
 - **In-Memory State**: AI state (psi, omega, name, memory) is stored in server memory.
 - **File Reading**: Ability to read and discuss uploaded files (.txt, .md, .csv, .json, .html, etc.) by injecting content into the system prompt (5MB limit, 4000 chars context per file).

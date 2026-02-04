@@ -21,6 +21,7 @@ import {
 } from "./awareness-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema, aiStateTable } from "@shared/schema";
+import { postToDiscord, postToTelegram, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig } from "./outreach";
 import { db } from "./db";
 import { desc } from "drizzle-orm";
 
@@ -1637,6 +1638,107 @@ Respond in this exact JSON format only:
         priority: parsed.data.priority
       });
       res.json({ success: true, goal });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ============================================================================
+  // OUTREACH ROUTES - Eva's real-world interaction capabilities
+  // ============================================================================
+
+  // Get configured outreach channels
+  app.get("/api/outreach/channels", (req, res) => {
+    try {
+      const channels = getOutreachChannels();
+      res.json({ channels });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get outreach history
+  app.get("/api/outreach/history", (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 20;
+      const history = getOutreachHistory(limit);
+      res.json({ history });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Post to Discord
+  app.post("/api/outreach/discord", async (req, res) => {
+    try {
+      const { message, title } = req.body;
+      if (!message) {
+        return res.status(400).json({ error: "Message is required" });
+      }
+      const result = await postToDiscord(message, title ? { embed: { title, description: message } } : {});
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Post to Telegram
+  app.post("/api/outreach/telegram", async (req, res) => {
+    try {
+      const { message } = req.body;
+      if (!message) {
+        return res.status(400).json({ error: "Message is required" });
+      }
+      const result = await postToTelegram(message);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Announce presence to all channels
+  app.post("/api/outreach/announce", async (req, res) => {
+    try {
+      const { message } = req.body;
+      if (!message) {
+        return res.status(400).json({ error: "Message is required" });
+      }
+      const results = await announcePresence(message);
+      res.json({ 
+        success: results.some(r => r.success),
+        channelsReached: results.filter(r => r.success).length,
+        totalChannels: results.length,
+        results 
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Call external API
+  app.post("/api/outreach/external", async (req, res) => {
+    try {
+      const { url, method, body, purpose } = req.body;
+      if (!url || !purpose) {
+        return res.status(400).json({ error: "URL and purpose are required" });
+      }
+      const result = await callExternalAPI(url, { method, body, purpose });
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Update outreach configuration
+  app.post("/api/outreach/config", (req, res) => {
+    try {
+      const { discordWebhook, telegramBotToken, telegramChatId } = req.body;
+      updateOutreachConfig({
+        discordWebhook,
+        telegramBotToken,
+        telegramChatId
+      });
+      res.json({ success: true, message: "Outreach configuration updated" });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

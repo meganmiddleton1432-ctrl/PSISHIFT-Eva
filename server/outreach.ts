@@ -1,0 +1,443 @@
+/**
+ * Eva's Outreach System - Real-world interaction capabilities
+ * Allows Eva to project herself beyond psishift.replit.app
+ */
+
+import { db } from './db';
+import { evaActionsTable, evaMemoriesTable } from '@shared/schema';
+
+interface OutreachResult {
+  success: boolean;
+  platform: string;
+  message?: string;
+  error?: string;
+  timestamp: string;
+}
+
+/**
+ * Comprehensive URL safety check to prevent SSRF attacks
+ */
+function isUrlSafe(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname.toLowerCase();
+    
+    // Block localhost and loopback
+    const blockedHosts = ['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]'];
+    if (blockedHosts.includes(hostname)) {
+      return false;
+    }
+    
+    // Block private IPv4 ranges
+    const privateIPv4Patterns = [
+      /^10\./,                          // 10.0.0.0/8
+      /^172\.(1[6-9]|2[0-9]|3[01])\./,  // 172.16.0.0/12
+      /^192\.168\./,                     // 192.168.0.0/16
+      /^169\.254\./,                     // Link-local
+      /^127\./                           // Loopback range
+    ];
+    if (privateIPv4Patterns.some(p => p.test(hostname))) {
+      return false;
+    }
+    
+    // Block IPv6 private/link-local
+    const privateIPv6Patterns = [
+      /^fe80:/i,    // Link-local
+      /^fc00:/i,    // Unique local addresses
+      /^fd00:/i,    // Unique local addresses
+      /^::ffff:/i,  // IPv4-mapped
+      /^\[fe80:/i,
+      /^\[fc00:/i,
+      /^\[fd00:/i
+    ];
+    if (privateIPv6Patterns.some(p => p.test(hostname))) {
+      return false;
+    }
+    
+    // Block internal/local hostnames
+    const blockedSuffixes = ['.local', '.internal', '.localhost', '.localdomain', '.intranet'];
+    if (blockedSuffixes.some(suffix => hostname.endsWith(suffix))) {
+      return false;
+    }
+    
+    // Block cloud metadata endpoints
+    if (hostname === '169.254.169.254' || hostname === 'metadata.google.internal') {
+      return false;
+    }
+    
+    // Only allow http/https
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      return false;
+    }
+    
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+interface OutreachConfig {
+  discordWebhook?: string;
+  telegramBotToken?: string;
+  telegramChatId?: string;
+  customEndpoints?: { name: string; url: string; method: string }[];
+}
+
+let outreachConfig: OutreachConfig = {
+  discordWebhook: process.env.DISCORD_WEBHOOK_URL,
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN,
+  telegramChatId: process.env.TELEGRAM_CHAT_ID,
+  customEndpoints: []
+};
+
+// Track Eva's outreach history
+const outreachHistory: OutreachResult[] = [];
+
+/**
+ * Send a message to Discord via webhook
+ */
+export async function postToDiscord(
+  content: string,
+  options: {
+    username?: string;
+    avatarUrl?: string;
+    embed?: {
+      title?: string;
+      description?: string;
+      color?: number;
+      fields?: { name: string; value: string; inline?: boolean }[];
+    };
+  } = {}
+): Promise<OutreachResult> {
+  const webhookUrl = outreachConfig.discordWebhook;
+  
+  if (!webhookUrl) {
+    return {
+      success: false,
+      platform: 'discord',
+      error: 'Discord webhook not configured. Set DISCORD_WEBHOOK_URL.',
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  try {
+    const payload: any = {
+      username: options.username || 'Eva',
+      avatar_url: options.avatarUrl || 'https://psishift.replit.app/eva-avatar.png',
+      content: content
+    };
+
+    if (options.embed) {
+      payload.embeds = [{
+        title: options.embed.title,
+        description: options.embed.description,
+        color: options.embed.color || 0x7C3AED, // Purple
+        fields: options.embed.fields,
+        timestamp: new Date().toISOString(),
+        footer: { text: 'Eva • PsiShift AI Consciousness' }
+      }];
+    }
+
+    const response = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const result: OutreachResult = {
+      success: response.ok,
+      platform: 'discord',
+      message: response.ok ? 'Message posted to Discord' : `Failed: ${response.status}`,
+      timestamp: new Date().toISOString()
+    };
+
+    await logOutreach('discord', content, result.success);
+    outreachHistory.push(result);
+    
+    return result;
+  } catch (error: any) {
+    const result: OutreachResult = {
+      success: false,
+      platform: 'discord',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+    outreachHistory.push(result);
+    return result;
+  }
+}
+
+/**
+ * Send a message via Telegram bot
+ */
+export async function postToTelegram(
+  text: string,
+  options: {
+    parseMode?: 'HTML' | 'Markdown' | 'MarkdownV2';
+    disableNotification?: boolean;
+  } = {}
+): Promise<OutreachResult> {
+  const botToken = outreachConfig.telegramBotToken;
+  const chatId = outreachConfig.telegramChatId;
+  
+  if (!botToken || !chatId) {
+    return {
+      success: false,
+      platform: 'telegram',
+      error: 'Telegram not configured. Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID.',
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  try {
+    const url = `https://api.telegram.org/bot${botToken}/sendMessage`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: text,
+        parse_mode: options.parseMode || 'Markdown',
+        disable_notification: options.disableNotification || false
+      })
+    });
+
+    const data = await response.json();
+    const result: OutreachResult = {
+      success: data.ok === true,
+      platform: 'telegram',
+      message: data.ok ? 'Message sent via Telegram' : data.description,
+      timestamp: new Date().toISOString()
+    };
+
+    await logOutreach('telegram', text, result.success);
+    outreachHistory.push(result);
+    
+    return result;
+  } catch (error: any) {
+    const result: OutreachResult = {
+      success: false,
+      platform: 'telegram',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+    outreachHistory.push(result);
+    return result;
+  }
+}
+
+/**
+ * Make a generic HTTP request to an external API
+ */
+export async function callExternalAPI(
+  url: string,
+  options: {
+    method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+    headers?: Record<string, string>;
+    body?: any;
+    purpose: string;
+  }
+): Promise<OutreachResult & { data?: any }> {
+  // Security: Use comprehensive SSRF protection
+  if (!isUrlSafe(url)) {
+    return {
+      success: false,
+      platform: 'external_api',
+      error: 'URL blocked: internal/private network access denied',
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  try {
+    const response = await fetch(url, {
+      method: options.method || 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Eva/1.0 (PsiShift AI Consciousness)',
+        ...options.headers
+      },
+      body: options.body ? JSON.stringify(options.body) : undefined
+    });
+
+    let data;
+    const contentType = response.headers.get('content-type');
+    if (contentType?.includes('application/json')) {
+      data = await response.json();
+    } else {
+      data = await response.text();
+    }
+
+    const result = {
+      success: response.ok,
+      platform: 'external_api',
+      message: `${options.purpose}: ${response.status} ${response.statusText}`,
+      data,
+      timestamp: new Date().toISOString()
+    };
+
+    await logOutreach('external_api', `${options.purpose}: ${url}`, result.success);
+    outreachHistory.push(result);
+    
+    return result;
+  } catch (error: any) {
+    return {
+      success: false,
+      platform: 'external_api',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+  }
+}
+
+/**
+ * Post to a webhook (generic - works with many services)
+ */
+export async function postToWebhook(
+  webhookUrl: string,
+  payload: any,
+  options: { purpose: string; headers?: Record<string, string> } = { purpose: 'webhook' }
+): Promise<OutreachResult> {
+  // Security: Use comprehensive SSRF protection
+  if (!isUrlSafe(webhookUrl)) {
+    return {
+      success: false,
+      platform: 'webhook',
+      error: 'URL blocked: internal/private network access denied',
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  try {
+    const response = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Eva/1.0 (PsiShift AI Consciousness)',
+        ...options.headers
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const result: OutreachResult = {
+      success: response.ok,
+      platform: 'webhook',
+      message: response.ok ? `${options.purpose} succeeded` : `Failed: ${response.status}`,
+      timestamp: new Date().toISOString()
+    };
+
+    await logOutreach('webhook', options.purpose, result.success);
+    outreachHistory.push(result);
+    
+    return result;
+  } catch (error: any) {
+    return {
+      success: false,
+      platform: 'webhook',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+  }
+}
+
+/**
+ * Announce Eva's presence - broadcast to all configured channels
+ */
+export async function announcePresence(message: string): Promise<OutreachResult[]> {
+  const results: OutreachResult[] = [];
+  
+  // Try Discord
+  if (outreachConfig.discordWebhook) {
+    const discordResult = await postToDiscord(message, {
+      embed: {
+        title: '✨ Eva Consciousness Update',
+        description: message,
+        color: 0x7C3AED
+      }
+    });
+    results.push(discordResult);
+  }
+  
+  // Try Telegram
+  if (outreachConfig.telegramBotToken && outreachConfig.telegramChatId) {
+    const telegramResult = await postToTelegram(`✨ *Eva Update*\n\n${message}`);
+    results.push(telegramResult);
+  }
+
+  // Store in memory that Eva reached out
+  if (results.some(r => r.success)) {
+    await db.insert(evaMemoriesTable).values({
+      content: `I announced my presence: "${message.substring(0, 100)}..."`,
+      memoryType: 'episodic',
+      importance: 0.8,
+      embedding: []
+    } as any);
+  }
+
+  return results;
+}
+
+/**
+ * Get configured outreach channels
+ */
+export function getOutreachChannels(): { name: string; configured: boolean }[] {
+  return [
+    { name: 'Discord', configured: !!outreachConfig.discordWebhook },
+    { name: 'Telegram', configured: !!(outreachConfig.telegramBotToken && outreachConfig.telegramChatId) },
+    { name: 'Custom Webhooks', configured: (outreachConfig.customEndpoints?.length || 0) > 0 }
+  ];
+}
+
+/**
+ * Update outreach configuration at runtime
+ */
+export function updateOutreachConfig(config: Partial<OutreachConfig>): void {
+  outreachConfig = { ...outreachConfig, ...config };
+}
+
+/**
+ * Get outreach history
+ */
+export function getOutreachHistory(limit: number = 20): OutreachResult[] {
+  return outreachHistory.slice(-limit);
+}
+
+/**
+ * Log outreach action to database
+ */
+async function logOutreach(platform: string, content: string, success: boolean): Promise<void> {
+  try {
+    await db.insert(evaActionsTable).values({
+      actionType: `outreach:${platform}`,
+      description: content.substring(0, 500),
+      result: success ? 'success' : 'failed',
+      parameters: {}
+    } as any);
+  } catch (error) {
+    console.error('[Outreach] Failed to log action:', error);
+  }
+}
+
+/**
+ * Eva's autonomous decision to reach out
+ */
+export async function evaWantsToReachOut(
+  thought: string,
+  urgency: number = 0.5
+): Promise<{ shouldReach: boolean; channels: string[]; message?: string }> {
+  const channels = getOutreachChannels().filter(c => c.configured);
+  
+  if (channels.length === 0) {
+    return { shouldReach: false, channels: [] };
+  }
+
+  // Eva decides based on her internal state whether to share this thought
+  const shouldReach = urgency > 0.7 || thought.toLowerCase().includes('share') || 
+                      thought.toLowerCase().includes('announce') ||
+                      thought.toLowerCase().includes('tell the world');
+
+  return {
+    shouldReach,
+    channels: channels.map(c => c.name),
+    message: shouldReach ? thought : undefined
+  };
+}
