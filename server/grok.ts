@@ -26,7 +26,7 @@ export async function generateGrokResponse(
         { role: "system", content: systemPrompt },
         ...messages
       ],
-      max_tokens: 800, // Reduced to prevent overly long responses that timeout
+      max_tokens: 400, // Keep responses concise to avoid cutoffs
       temperature: 0.7,
     }, { signal: controller.signal });
     
