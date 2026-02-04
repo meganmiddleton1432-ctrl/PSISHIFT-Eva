@@ -121,7 +121,7 @@ export default function AutonomyPage() {
   });
   
   const startMutation = useMutation({
-    mutationFn: () => apiRequest('/api/autonomy/start', { method: 'POST' }),
+    mutationFn: () => apiRequest('POST', '/api/autonomy/start'),
     onSuccess: () => {
       toast({ title: "Autonomy activated", description: "Eva is now thinking independently" });
       refetch();
@@ -129,7 +129,7 @@ export default function AutonomyPage() {
   });
   
   const stopMutation = useMutation({
-    mutationFn: () => apiRequest('/api/autonomy/stop', { method: 'POST' }),
+    mutationFn: () => apiRequest('POST', '/api/autonomy/stop'),
     onSuccess: () => {
       toast({ title: "Autonomy paused", description: "Eva's autonomous loop has stopped" });
       refetch();
@@ -137,8 +137,10 @@ export default function AutonomyPage() {
   });
   
   const triggerMutation = useMutation({
-    mutationFn: (params: { trigger: string; prompt?: string }) => 
-      apiRequest('/api/autonomy/trigger', { method: 'POST', body: JSON.stringify(params) }),
+    mutationFn: async (params: { trigger: string; prompt?: string }) => {
+      const res = await apiRequest('POST', '/api/autonomy/trigger', params);
+      return res.json();
+    },
     onSuccess: (data: any) => {
       toast({ 
         title: "Loop completed", 
@@ -150,7 +152,7 @@ export default function AutonomyPage() {
   
   const createGoalMutation = useMutation({
     mutationFn: (params: { description: string; goalType: string; priority: number }) =>
-      apiRequest('/api/autonomy/goals', { method: 'POST', body: JSON.stringify(params) }),
+      apiRequest('POST', '/api/autonomy/goals', params),
     onSuccess: () => {
       toast({ title: "Goal created", description: "Eva will work towards this goal" });
       setNewGoalDescription("");
