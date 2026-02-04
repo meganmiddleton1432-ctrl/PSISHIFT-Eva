@@ -7,6 +7,7 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import TuringTest from "@/pages/turing-test";
 import Autonomy from "@/pages/autonomy";
+import ARCPuzzles from "@/pages/arc-puzzles";
 
 function Router() {
   return (
@@ -14,6 +15,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/turing-test" component={TuringTest} />
       <Route path="/autonomy" component={Autonomy} />
+      <Route path="/arc" component={ARCPuzzles} />
       <Route component={NotFound} />
     </Switch>
   );
