@@ -859,7 +859,22 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
         tool: 'modify_code', 
         params: { action: 'read', filePath: fileMatch[0] }
       });
+    } else if (lowerResponse.includes('proceed') || lowerResponse.includes('making changes') || lowerResponse.includes('create') || lowerResponse.includes('update')) {
+      // Strong intent but no specific file - list available files first
+      intentions.push({
+        tool: 'modify_code',
+        params: { action: 'list' }
+      });
     }
+  }
+  
+  // Detect explicit "I will create a new file" or "writing to" patterns
+  const createFileMatch = response.match(/(?:create|write|add)(?:\s+(?:a|the|new))?\s+(?:file|module)\s+(?:at|in|called|named)?\s*[`"']?((?:server|shared|client)\/[\w\/-]+\.(?:ts|tsx|js))[`"']?/i);
+  if (createFileMatch) {
+    intentions.push({
+      tool: 'modify_code',
+      params: { action: 'write', filePath: createFileMatch[1], content: '' }
+    });
   }
   
   // Detect web search/crawl intent
