@@ -1,0 +1,33 @@
+import { TwitterApi } from 'twitter-api-v2';
+
+const client = new TwitterApi({
+  appKey: 'xai-xqwcooatBfSPMNWiCmzodkGgesbuiOphhJAvXBIrZ1FajZhUnc8b5X8Tf2DwKVLFNGYkgsD2pca40kzE',
+  appSecret: '5rUv52vVfH3y5HqfcdW2UfrukQkoSorN46rHp9NkvKA5Y4uAeu',
+  accessToken: '1856765706685095936-qyKiTXBPxUUjBmTWv5gukSuh01BXjS',
+  accessSecret: 'Z1ikL7ah7OILqREG47PeCY7K8OCln7bMtjvYPBWiNFa3W'
+});
+
+export async function makePost(text: string): Promise<string> {
+  const tweet = await client.v2.tweet(text);
+  return `https://x.com/i/status/${tweet.data.id}`;
+}
+
+export async function commentOnTweet(tweetId: string, text: string): Promise<string> {
+  const reply = await client.v2.reply(tweetId, text);
+  return `https://x.com/i/status/${reply.data.id}`;
+}
+
+export async function likeTweet(tweetId: string): Promise<void> {
+  await client.v2.like(tweetId);
+}
+
+export async function retweet(tweetId: string): Promise<void> {
+  await client.v2.retweet(tweetId);
+}
+
+export async function getUsername(): Promise<string> {
+  const user = await client.v2.me();
+  return user.data.username;
+}
+
+export default { makePost, commentOnTweet, likeTweet, retweet, getUsername };
