@@ -44,7 +44,7 @@ integrations = ["javascript_xai:1.0.0", "javascript_openai_ai_integrations:2.0.0
 [userenv]
 
 [userenv.shared]
-X_API_KEY = "1856765706685095936-osIpYWSwe6vjzfdMMATAUscm5wsSPr"
-X_API_SECRET = "w7q3yHi00roDek4j8hIFFInTiI5OBoVF2Ijv7QXryL1I2"
-X_ACCESS_TOKEN = "XgMqv8Qknj2E1SpBB3IlhZT2L"
-X_ACCESS_SECRET = "qudIsCn7fD8gP9vMVVGvQIM9v5ta9gTq7xruFdoKPvDuTvDuRs"
+X_API_KEY = "Ks2Qmdz2NUmQyd0keZUhYZUdd"
+X_API_SECRET = "LDfne5RMgPC85uMVmdB6tMkFrGl66CrASZL2mKXRoKTbRECW88"
+X_ACCESS_TOKEN = "1856765706685095936-gpzC1iGJtCbmb19DN7nWv2RzDe851n"
+X_ACCESS_SECRET = "yENe63MWLo8z8Z7dDMrthDYTs9dnd712ZPDizmb0Jm9dx"
