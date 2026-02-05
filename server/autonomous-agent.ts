@@ -28,7 +28,7 @@ import { readSourceFile, modifySourceFile, appendToFile, getModifiableFiles, lis
 import { decomposeGoal, createGoalPlan, getNextExecutableSubGoal, updateSubGoalStatus, getGoalProgress, isGoalComplete } from './goal-system';
 import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFromRecentActions, getInsights, getAverageResponseQuality } from './learning-loop';
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
-import { postToDiscord, postToTelegram, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory } from './outreach';
+import { postToDiscord, postToTelegram, postToX, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory } from './outreach';
 
 // ============================================================================
 // TOOL DEFINITIONS - What Eva can do autonomously
@@ -764,6 +764,33 @@ const postToTelegramTool: Tool = {
   }
 };
 
+const postToXTool: Tool = {
+  name: 'post_to_x',
+  description: 'Post a tweet to X/Twitter to share your thoughts with the world',
+  parameters: {
+    message: { type: 'string', description: 'The tweet text (max 280 chars)', required: true }
+  },
+  async execute(params, _context) {
+    const message = params.message as string;
+    const result = await postToX(message);
+    
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `I posted to X: "${message.substring(0, 100)}..."`,
+        importance: 0.8,
+        emotionalValence: 0.5
+      });
+    }
+    
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Successfully posted to X (tweet id: ${result.tweetId})` : `X post failed: ${result.error}`
+    };
+  }
+};
+
 const callExternalAPITool: Tool = {
   name: 'call_external_api',
   description: 'Make an HTTP request to an external API to interact with the outside world',
@@ -843,6 +870,7 @@ export const TOOLS: Tool[] = [
   // Outreach Tools - Real-world interaction
   postToDiscordTool,
   postToTelegramTool,
+  postToXTool,
   callExternalAPITool,
   announcePresenceTool
 ];

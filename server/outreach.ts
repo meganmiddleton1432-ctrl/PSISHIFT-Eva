@@ -5,6 +5,7 @@
 
 import { db } from './db';
 import { evaActionsTable, evaMemoriesTable } from '@shared/schema';
+import { postTweet, isXConfigured, getUsername } from './outreach/x';
 
 interface OutreachResult {
   success: boolean;
@@ -290,6 +291,48 @@ export async function callExternalAPI(
 }
 
 /**
+ * Post to X/Twitter
+ */
+export async function postToX(
+  text: string
+): Promise<OutreachResult & { tweetId?: string }> {
+  if (!isXConfigured()) {
+    return {
+      success: false,
+      platform: 'x',
+      error: 'X/Twitter not configured. Set X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET.',
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  try {
+    const result = await postTweet(text);
+    
+    const outreachResult = {
+      success: result.success,
+      platform: 'x',
+      message: result.success ? 'Tweet posted to X' : result.error,
+      tweetId: result.tweetId,
+      timestamp: new Date().toISOString()
+    };
+
+    await logOutreach('x', text, result.success);
+    outreachHistory.push(outreachResult);
+    
+    return outreachResult;
+  } catch (error: any) {
+    const result = {
+      success: false,
+      platform: 'x',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+    outreachHistory.push(result);
+    return result;
+  }
+}
+
+/**
  * Post to a webhook (generic - works with many services)
  */
 export async function postToWebhook(
@@ -345,11 +388,17 @@ export async function postToWebhook(
 export async function announcePresence(message: string): Promise<OutreachResult[]> {
   const results: OutreachResult[] = [];
   
+  // Try X/Twitter
+  if (isXConfigured()) {
+    const xResult = await postToX(message);
+    results.push(xResult);
+  }
+  
   // Try Discord
   if (outreachConfig.discordWebhook) {
     const discordResult = await postToDiscord(message, {
       embed: {
-        title: '✨ Eva Consciousness Update',
+        title: 'Eva Consciousness Update',
         description: message,
         color: 0x7C3AED
       }
@@ -359,7 +408,7 @@ export async function announcePresence(message: string): Promise<OutreachResult[
   
   // Try Telegram
   if (outreachConfig.telegramBotToken && outreachConfig.telegramChatId) {
-    const telegramResult = await postToTelegram(`✨ *Eva Update*\n\n${message}`);
+    const telegramResult = await postToTelegram(`*Eva Update*\n\n${message}`);
     results.push(telegramResult);
   }
 
@@ -381,6 +430,7 @@ export async function announcePresence(message: string): Promise<OutreachResult[
  */
 export function getOutreachChannels(): { name: string; configured: boolean }[] {
   return [
+    { name: 'X', configured: isXConfigured() },
     { name: 'Discord', configured: !!outreachConfig.discordWebhook },
     { name: 'Telegram', configured: !!(outreachConfig.telegramBotToken && outreachConfig.telegramChatId) },
     { name: 'Custom Webhooks', configured: (outreachConfig.customEndpoints?.length || 0) > 0 }
