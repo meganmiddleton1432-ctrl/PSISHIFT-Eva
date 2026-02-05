@@ -822,6 +822,195 @@ export function getAutonomyState(): AutonomyState {
   return { ...autonomyState };
 }
 
+export function setAutonomyState(updates: Partial<AutonomyState>): void {
+  autonomyState = { ...autonomyState, ...updates };
+}
+
+// Parse tool intentions from Eva's chat response (more flexible than agent format)
+export function parseToolIntentions(response: string): Array<{ tool: string; params: Record<string, any> }> {
+  const intentions: Array<{ tool: string; params: Record<string, any> }> = [];
+  const toolNames = TOOLS.map(t => t.name);
+  
+  // Pattern 1: Explicit ACTION format
+  const actionMatch = response.match(/ACTION:\s*\n?tool:\s*(\w+)\s*\n?params:\s*(\{[\s\S]*?\})/gi);
+  if (actionMatch) {
+    for (const match of actionMatch) {
+      const parts = match.match(/tool:\s*(\w+)\s*\n?params:\s*(\{[\s\S]*?\})/i);
+      if (parts) {
+        try {
+          const params = JSON.parse(parts[2]);
+          if (toolNames.includes(parts[1])) {
+            intentions.push({ tool: parts[1], params });
+          }
+        } catch {}
+      }
+    }
+  }
+  
+  // Pattern 2: Natural language tool mentions with context
+  const lowerResponse = response.toLowerCase();
+  
+  // Detect code modification intent
+  if (lowerResponse.includes('modif') && (lowerResponse.includes('code') || lowerResponse.includes('source'))) {
+    // Look for file paths
+    const fileMatch = response.match(/(?:server|shared)\/[\w-]+\.ts/);
+    if (fileMatch) {
+      intentions.push({ 
+        tool: 'modify_code', 
+        params: { action: 'read', filePath: fileMatch[0] }
+      });
+    }
+  }
+  
+  // Detect web search/crawl intent
+  if (lowerResponse.includes('search') || lowerResponse.includes('crawl') || lowerResponse.includes('look up')) {
+    const urlMatch = response.match(/https?:\/\/[^\s]+/);
+    if (urlMatch) {
+      // URL found - use web_crawl for direct page access
+      intentions.push({ 
+        tool: 'web_crawl', 
+        params: { url: urlMatch[0] }
+      });
+    } else {
+      // No URL - use web_search for query-based search
+      const queryMatch = response.match(/(?:search|look up|find)(?:\s+for)?\s+["']?([^"'\n.]+)["']?/i);
+      if (queryMatch) {
+        intentions.push({
+          tool: 'web_search',
+          params: { query: queryMatch[1].trim() }
+        });
+      }
+    }
+  }
+  
+  // Detect memory storage intent
+  if (lowerResponse.includes('remember') || lowerResponse.includes('store') && lowerResponse.includes('memory')) {
+    // Extract what to remember
+    const rememberMatch = response.match(/remember[:\s]+["']?([^"'\n]+)["']?/i);
+    if (rememberMatch) {
+      intentions.push({
+        tool: 'store_memory',
+        params: { content: rememberMatch[1], memoryType: 'episodic', importance: 0.7 }
+      });
+    }
+  }
+  
+  // Detect goal setting intent
+  if (lowerResponse.includes('set') && lowerResponse.includes('goal') || lowerResponse.includes('want to') && lowerResponse.includes('achieve')) {
+    const goalMatch = response.match(/goal[:\s]+["']?([^"'\n]+)["']?/i);
+    if (goalMatch) {
+      intentions.push({
+        tool: 'set_goal',
+        params: { description: goalMatch[1], goalType: 'explore', priority: 0.6 }
+      });
+    }
+  }
+  
+  return intentions;
+}
+
+// Execute tool from chat context with proper memory/goal context
+export async function executeToolFromChat(
+  toolName: string, 
+  params: Record<string, any>,
+  aiState: any
+): Promise<{ success: boolean; output: any; thoughts?: string }> {
+  const tool = TOOLS.find(t => t.name === toolName);
+  if (!tool) {
+    return { success: false, output: null, thoughts: `Unknown tool: ${toolName}` };
+  }
+  
+  // Fetch real context for tools that need it
+  let recentMemories: SelectEvaMemory[] = [];
+  let activeGoals: SelectEvaGoal[] = [];
+  
+  try {
+    recentMemories = await getRecentMemories(5);
+    activeGoals = await getActiveGoals();
+  } catch (e) {
+    // Continue with empty context if DB fails
+    console.log('[ToolExecution] Could not fetch context, using empty');
+  }
+  
+  const context: AgentContext = {
+    aiState,
+    recentMemories,
+    activeGoals,
+    iteration: 0,
+    maxIterations: 1
+  };
+  
+  try {
+    const result = await tool.execute(params, context);
+    console.log(`[ToolExecution] Executed ${toolName}:`, result.success ? 'success' : 'failed');
+    return result;
+  } catch (error: any) {
+    console.error(`[ToolExecution] Error executing ${toolName}:`, error.message);
+    return { success: false, output: null, thoughts: error.message };
+  }
+}
+
+// Periodic autonomous loop - runs on a timer
+let autonomousLoopInterval: NodeJS.Timeout | null = null;
+let lastAiState: any = null;
+
+export function startPeriodicAutonomousLoop(getAiState: () => any, intervalMs: number = 60000): void {
+  // Stop existing loop if running (allows interval updates)
+  if (autonomousLoopInterval) {
+    clearInterval(autonomousLoopInterval);
+    autonomousLoopInterval = null;
+    console.log('[AutonomousLoop] Restarting with new interval');
+  }
+  
+  console.log(`[AutonomousLoop] Starting periodic loop every ${intervalMs / 1000}s`);
+  autonomyState.isActive = true;
+  
+  autonomousLoopInterval = setInterval(async () => {
+    if (!autonomyState.isActive) return;
+    
+    try {
+      const aiState = getAiState();
+      lastAiState = aiState;
+      
+      console.log('[AutonomousLoop] Running autonomous cycle...');
+      const result = await runAgenticLoop(
+        aiState,
+        'autonomous',
+        undefined,
+        3 // Max 3 iterations per cycle
+      );
+      
+      autonomyState.totalLoops++;
+      autonomyState.totalActions += result.actionsExecuted;
+      autonomyState.lastLoopTime = Date.now();
+      autonomyState.consecutiveErrors = 0;
+      
+      console.log(`[AutonomousLoop] Cycle complete: ${result.actionsExecuted} actions, "${result.finalThought?.slice(0, 50)}..."`);
+    } catch (error: any) {
+      console.error('[AutonomousLoop] Error:', error.message);
+      autonomyState.consecutiveErrors++;
+      
+      if (autonomyState.consecutiveErrors >= 5) {
+        console.log('[AutonomousLoop] Too many errors, pausing loop');
+        autonomyState.isActive = false;
+      }
+    }
+  }, intervalMs);
+}
+
+export function stopPeriodicAutonomousLoop(): void {
+  if (autonomousLoopInterval) {
+    clearInterval(autonomousLoopInterval);
+    autonomousLoopInterval = null;
+    autonomyState.isActive = false;
+    console.log('[AutonomousLoop] Stopped');
+  }
+}
+
+export function isAutonomousLoopRunning(): boolean {
+  return autonomousLoopInterval !== null && autonomyState.isActive;
+}
+
 // ============================================================================
 // DATABASE OPERATIONS
 // ============================================================================

@@ -23,6 +23,17 @@ import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfS
 import { chatRequestSchema, aiStateTable } from "@shared/schema";
 import { postToDiscord, postToTelegram, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig } from "./outreach";
 import { db } from "./db";
+import { 
+  TOOLS, 
+  runAgenticLoop, 
+  getAutonomyState, 
+  setAutonomyState,
+  parseToolIntentions,
+  executeToolFromChat,
+  startPeriodicAutonomousLoop,
+  stopPeriodicAutonomousLoop,
+  isAutonomousLoopRunning
+} from "./autonomous-agent";
 import { desc } from "drizzle-orm";
 
 // Configure multer for file uploads (in-memory storage)
@@ -675,6 +686,40 @@ export async function registerRoutes(
   // Load saved state from database on startup
   await initializeState();
   
+  // Start periodic autonomous loop (Eva runs independently every 2 minutes)
+  startPeriodicAutonomousLoop(() => aiState, 120000);
+  console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
+  
+  // Autonomous loop control endpoints
+  app.get("/api/autonomy/status", (req, res) => {
+    res.json({
+      isRunning: isAutonomousLoopRunning(),
+      state: getAutonomyState()
+    });
+  });
+  
+  app.post("/api/autonomy/start", (req, res) => {
+    const interval = req.body?.intervalMs || 120000;
+    startPeriodicAutonomousLoop(() => aiState, interval);
+    res.json({ success: true, message: `Autonomous loop started with ${interval}ms interval` });
+  });
+  
+  app.post("/api/autonomy/stop", (req, res) => {
+    stopPeriodicAutonomousLoop();
+    res.json({ success: true, message: 'Autonomous loop stopped' });
+  });
+  
+  app.post("/api/autonomy/trigger", async (req, res) => {
+    try {
+      const trigger = req.body?.trigger || 'autonomous';
+      const prompt = req.body?.prompt;
+      const result = await runAgenticLoop(aiState, trigger, prompt, 5);
+      res.json({ success: true, result });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+  
   // Chat endpoint
   app.post("/api/chat", async (req, res) => {
     // Track concurrent requests for load-based decisions
@@ -946,6 +991,29 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
 
         // Generate response using Grok
         responseContent = await generateGrokResponse(conversationHistory, systemPrompt);
+        
+        // Parse and execute any tool intentions from Eva's response
+        const toolIntentions = parseToolIntentions(responseContent);
+        if (toolIntentions.length > 0) {
+          console.log(`[ChatTools] Detected ${toolIntentions.length} tool intention(s) in Eva's response`);
+          
+          const toolResults: Array<{ tool: string; success: boolean; output: any }> = [];
+          for (const intention of toolIntentions) {
+            console.log(`[ChatTools] Executing: ${intention.tool} with params:`, intention.params);
+            const result = await executeToolFromChat(intention.tool, intention.params, aiState);
+            toolResults.push({ tool: intention.tool, success: result.success, output: result.output });
+            
+            if (result.success && result.thoughts) {
+              responseContent += `\n\n[Tool executed: ${intention.tool}] ${result.thoughts}`;
+            }
+          }
+          
+          // If any code modifications occurred, note it
+          const codeModified = toolResults.some(r => r.tool === 'modify_code' && r.success);
+          if (codeModified) {
+            responseContent += '\n\n*[Code modification executed successfully]*';
+          }
+        }
         
         // If we searched for something, store the learned content in memory
         if (searchIntent.shouldSearch && searchIntent.query) {
