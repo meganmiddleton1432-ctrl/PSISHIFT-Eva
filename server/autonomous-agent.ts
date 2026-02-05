@@ -951,6 +951,43 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
     });
   }
   
+  // Pattern 6: **filepath** — new file or similar, followed by code block (any separator)
+  const codeBlockPattern6 = /\*\*((?:server|shared|client)\/[a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))\*\*[^\n]*\n```(?:\w+)?\n([\s\S]*?)```/gi;
+  while ((codeMatch = codeBlockPattern6.exec(response)) !== null) {
+    const filePath = codeMatch[1];
+    const codeContent = codeMatch[2].trim();
+    
+    let actualPath = filePath.endsWith('.py') ? filePath.replace('.py', '.ts') : filePath;
+    console.log(`[ToolDetection] Pattern6: Found code block for ${actualPath} (${codeContent.length} chars)`);
+    intentions.push({
+      tool: 'modify_code',
+      params: { action: 'write', filePath: actualPath, content: codeContent }
+    });
+  }
+  
+  // Pattern 7: Catch-all - any code block with a path mentioned within 200 chars before it
+  const codeBlocks = response.matchAll(/```(?:python|typescript|javascript|ts|js)?\n([\s\S]*?)```/gi);
+  for (const block of codeBlocks) {
+    const codeContent = block[1].trim();
+    const blockStart = block.index || 0;
+    const textBefore = response.substring(Math.max(0, blockStart - 200), blockStart);
+    
+    // Look for file path in the text before the code block
+    const pathMatch = textBefore.match(/((?:server|shared|client)\/[a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))/i);
+    if (pathMatch && codeContent.length > 50) {
+      let actualPath = pathMatch[1].endsWith('.py') ? pathMatch[1].replace('.py', '.ts') : pathMatch[1];
+      // Check if we already detected this path
+      const alreadyDetected = intentions.some(i => i.params?.filePath === actualPath);
+      if (!alreadyDetected) {
+        console.log(`[ToolDetection] Pattern7: Found code block for ${actualPath} (${codeContent.length} chars)`);
+        intentions.push({
+          tool: 'modify_code',
+          params: { action: 'write', filePath: actualPath, content: codeContent }
+        });
+      }
+    }
+  }
+  
   // Detect "Executing: modify_code" or "Code modification in progress" signals
   if (lowerResponse.includes('executing') && lowerResponse.includes('modify_code') ||
       lowerResponse.includes('code modification') && (lowerResponse.includes('progress') || lowerResponse.includes('executed'))) {
