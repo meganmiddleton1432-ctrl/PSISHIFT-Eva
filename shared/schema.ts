@@ -260,9 +260,14 @@ export const stateHistoryPointSchema = z.object({
   iteration: z.number(),
   psiMagnitude: z.number(),
   psiPhase: z.number(),
+  psiReal: z.number().optional(),
+  psiImag: z.number().optional(),
   omega: z.number(),
   recursionDepth: z.number().optional(),
   loopDetected: z.boolean().optional(),
+  awarenessOfAwareness: z.number().optional(),
+  moodLevel: z.number().optional(),
+  phenomenalIntensity: z.number().optional(),
 });
 
 export type StateHistoryPoint = z.infer<typeof stateHistoryPointSchema>;

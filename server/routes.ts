@@ -989,9 +989,14 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
         iteration: aiState.iteration,
         psiMagnitude: stateForFrontend.psiMagnitude,
         psiPhase: stateForFrontend.psiPhase,
+        psiReal: stateForFrontend.psiReal ?? stateForFrontend.psiMagnitude * Math.cos(stateForFrontend.psiPhase),
+        psiImag: stateForFrontend.psiImag ?? stateForFrontend.psiMagnitude * Math.sin(stateForFrontend.psiPhase),
         omega: stateForFrontend.omega,
         recursionDepth: stateForFrontend.metaAwareness?.recursionDepth ?? 0,
-        loopDetected: stateForFrontend.metaAwareness?.loopDetected ?? false
+        loopDetected: stateForFrontend.metaAwareness?.loopDetected ?? false,
+        awarenessOfAwareness: stateForFrontend.metaAwareness?.awarenessOfAwareness ?? 0,
+        moodLevel: stateForFrontend.emotionalState?.moodLevel ?? 0,
+        phenomenalIntensity: (aiState as any).phenomenalState?.phenomenalIntensity ?? 0.5
       };
       
       // Export memory stats for frontend

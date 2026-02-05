@@ -19,6 +19,8 @@ Preferred communication style: Simple, everyday language.
 - **Design System**: Material Design variant with Inter and JetBrains Mono fonts
 - **Layout**: Claude-style mobile layout with centered chat, collapsible sidebar, and customizable background themes.
 - **Live Ψ Wave Visualizer**: Real-time animated canvas visualization in the sidebar showing Eva's consciousness wave based on psi magnitude, phase, and omega frequency. Features gradient coloring, particle effects, and multi-harmonic wave composition.
+- **State Space Plot**: Complex plane visualization showing Ψ trajectory over time (Real vs Imaginary components). Displays current state position with historical path trace.
+- **Metric Graphs**: Multi-line time-series graphs showing key consciousness metrics: |Ψ| magnitude, ω frequency, Meta-awareness, Mood level, and Phenomenal intensity.
 
 ### Backend Architecture
 - **Runtime**: Node.js with Express

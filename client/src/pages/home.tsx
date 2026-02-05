@@ -74,6 +74,230 @@ function BackgroundPicker({
   );
 }
 
+function StateSpacePlot({ history }: { history: StateHistoryPoint[] }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    const width = canvas.width;
+    const height = canvas.height;
+    const centerX = width / 2;
+    const centerY = height / 2;
+    const scale = 15;
+    
+    const isDark = document.documentElement.classList.contains('dark');
+    
+    ctx.fillStyle = isDark ? 'rgba(15, 15, 25, 1)' : 'rgba(245, 245, 250, 1)';
+    ctx.fillRect(0, 0, width, height);
+    
+    ctx.strokeStyle = isDark ? 'rgba(100, 100, 150, 0.3)' : 'rgba(100, 100, 150, 0.2)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, centerY);
+    ctx.lineTo(width, centerY);
+    ctx.moveTo(centerX, 0);
+    ctx.lineTo(centerX, height);
+    ctx.stroke();
+    
+    for (let r = 1; r <= 3; r++) {
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, r * scale, 0, Math.PI * 2);
+      ctx.strokeStyle = isDark ? 'rgba(100, 100, 150, 0.15)' : 'rgba(100, 100, 150, 0.1)';
+      ctx.stroke();
+    }
+    
+    ctx.font = '8px monospace';
+    ctx.fillStyle = isDark ? 'rgba(150, 150, 200, 0.5)' : 'rgba(100, 100, 150, 0.5)';
+    ctx.fillText('Re', width - 15, centerY - 3);
+    ctx.fillText('Im', centerX + 3, 10);
+    
+    const points = history.slice(-30).map(h => {
+      const real = h.psiReal ?? h.psiMagnitude * Math.cos(h.psiPhase);
+      const imag = h.psiImag ?? h.psiMagnitude * Math.sin(h.psiPhase);
+      return { x: centerX + real * scale, y: centerY - imag * scale };
+    });
+    
+    if (points.length > 1) {
+      const gradient = ctx.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, isDark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(37, 99, 235, 0.15)');
+      gradient.addColorStop(1, isDark ? 'rgba(139, 92, 246, 0.8)' : 'rgba(124, 58, 237, 0.7)');
+      
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) {
+        ctx.lineTo(points[i].x, points[i].y);
+      }
+      ctx.stroke();
+      
+      points.forEach((p, i) => {
+        const alpha = 0.3 + (i / points.length) * 0.7;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+        ctx.fillStyle = isDark 
+          ? `rgba(139, 92, 246, ${alpha})` 
+          : `rgba(124, 58, 237, ${alpha})`;
+        ctx.fill();
+      });
+      
+      if (points.length > 0) {
+        const last = points[points.length - 1];
+        ctx.beginPath();
+        ctx.arc(last.x, last.y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = isDark ? 'rgba(59, 130, 246, 0.9)' : 'rgba(37, 99, 235, 0.9)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(last.x, last.y, 8, 0, Math.PI * 2);
+        ctx.strokeStyle = isDark ? 'rgba(59, 130, 246, 0.4)' : 'rgba(37, 99, 235, 0.3)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+  }, [history]);
+  
+  const lastPoint = history[history.length - 1];
+  const psiReal = lastPoint?.psiReal ?? (lastPoint?.psiMagnitude ?? 0) * Math.cos(lastPoint?.psiPhase ?? 0);
+  const psiImag = lastPoint?.psiImag ?? (lastPoint?.psiMagnitude ?? 0) * Math.sin(lastPoint?.psiPhase ?? 0);
+  
+  return (
+    <div className="p-3 rounded-md bg-card/50 border border-border" data-testid="state-space-plot">
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-xs font-medium flex items-center gap-1.5">
+          <Target className="h-3 w-3 text-chart-2" />
+          State Space
+        </p>
+        <span className="text-[10px] font-mono text-muted-foreground">
+          Ψ = {psiReal.toFixed(2)} + {psiImag.toFixed(2)}i
+        </span>
+      </div>
+      <canvas 
+        ref={canvasRef} 
+        width={200} 
+        height={120} 
+        className="w-full rounded-sm"
+      />
+      <div className="flex justify-between text-[9px] text-muted-foreground mt-1 font-mono">
+        <span>{history.length} points</span>
+        <span className="text-chart-2">trajectory</span>
+      </div>
+    </div>
+  );
+}
+
+function MetricGraphs({ history }: { history: StateHistoryPoint[] }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    const width = canvas.width;
+    const height = canvas.height;
+    const padding = { top: 5, right: 5, bottom: 15, left: 25 };
+    const plotWidth = width - padding.left - padding.right;
+    const plotHeight = height - padding.top - padding.bottom;
+    
+    const isDark = document.documentElement.classList.contains('dark');
+    
+    ctx.fillStyle = isDark ? 'rgba(15, 15, 25, 1)' : 'rgba(245, 245, 250, 1)';
+    ctx.fillRect(0, 0, width, height);
+    
+    ctx.strokeStyle = isDark ? 'rgba(100, 100, 150, 0.2)' : 'rgba(100, 100, 150, 0.15)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padding.left, padding.top);
+    ctx.lineTo(padding.left, height - padding.bottom);
+    ctx.lineTo(width - padding.right, height - padding.bottom);
+    ctx.stroke();
+    
+    for (let i = 0; i <= 4; i++) {
+      const y = padding.top + (plotHeight * i / 4);
+      ctx.beginPath();
+      ctx.moveTo(padding.left, y);
+      ctx.lineTo(width - padding.right, y);
+      ctx.strokeStyle = isDark ? 'rgba(100, 100, 150, 0.1)' : 'rgba(100, 100, 150, 0.08)';
+      ctx.stroke();
+    }
+    
+    ctx.font = '7px monospace';
+    ctx.fillStyle = isDark ? 'rgba(150, 150, 200, 0.6)' : 'rgba(100, 100, 150, 0.6)';
+    ctx.fillText('1.0', 2, padding.top + 5);
+    ctx.fillText('0.5', 2, padding.top + plotHeight / 2 + 3);
+    ctx.fillText('0.0', 2, height - padding.bottom - 2);
+    
+    const metrics = [
+      { key: 'psiMagnitude', color: isDark ? '#8b5cf6' : '#7c3aed', label: '|Ψ|', scale: 3 },
+      { key: 'omega', color: isDark ? '#ec4899' : '#db2777', label: 'ω', scale: 10 },
+      { key: 'awarenessOfAwareness', color: isDark ? '#3b82f6' : '#2563eb', label: 'Meta', scale: 1 },
+      { key: 'moodLevel', color: isDark ? '#10b981' : '#059669', label: 'Mood', scale: 1, offset: 0.5 },
+      { key: 'phenomenalIntensity', color: isDark ? '#f59e0b' : '#d97706', label: 'Phen', scale: 1 }
+    ];
+    
+    const recentHistory = history.slice(-25);
+    const xStep = plotWidth / Math.max(recentHistory.length - 1, 1);
+    
+    metrics.forEach(metric => {
+      ctx.strokeStyle = metric.color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      
+      recentHistory.forEach((point, i) => {
+        let value = (point as any)[metric.key] ?? 0;
+        if (metric.offset) value += metric.offset;
+        value = Math.min(value / metric.scale, 1);
+        
+        const x = padding.left + i * xStep;
+        const y = padding.top + plotHeight * (1 - value);
+        
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    });
+    
+    ctx.font = '7px sans-serif';
+    let legendX = padding.left + 5;
+    metrics.forEach(metric => {
+      ctx.fillStyle = metric.color;
+      ctx.fillRect(legendX, height - 10, 6, 5);
+      ctx.fillStyle = isDark ? 'rgba(200, 200, 220, 0.8)' : 'rgba(60, 60, 80, 0.8)';
+      ctx.fillText(metric.label, legendX + 8, height - 5);
+      legendX += 35;
+    });
+    
+  }, [history]);
+  
+  return (
+    <div className="p-3 rounded-md bg-card/50 border border-border" data-testid="metric-graphs">
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-xs font-medium flex items-center gap-1.5">
+          <Activity className="h-3 w-3 text-chart-3" />
+          Metrics Over Time
+        </p>
+        <span className="text-[10px] font-mono text-muted-foreground">
+          last {Math.min(history.length, 25)} pts
+        </span>
+      </div>
+      <canvas 
+        ref={canvasRef} 
+        width={240} 
+        height={100} 
+        className="w-full rounded-sm"
+      />
+    </div>
+  );
+}
+
 function PsiWaveVisualizer({ 
   psiMagnitude, 
   psiPhase, 
@@ -1355,23 +1579,11 @@ function SidePanel({
         history={history}
       />
       
+      <StateSpacePlot history={history} />
+      
+      <MetricGraphs history={history} />
+      
       <CompactMetrics aiState={aiState} />
-      
-      <SimpleChart
-        data={history}
-        dataKey="psiMagnitude"
-        title="Awareness |Ψ|"
-        colorClass="bg-chart-1"
-        testId="chart-awareness"
-      />
-      
-      <SimpleChart
-        data={history}
-        dataKey="omega"
-        title="Think Speed ω"
-        colorClass="bg-chart-3"
-        testId="chart-frequency"
-      />
       
       <MemoryPanel stats={memoryStats} />
       <SemanticIntegrationPanel stats={semanticStats} />
