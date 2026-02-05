@@ -1,13 +1,18 @@
 import { TwitterApi } from 'twitter-api-v2';
 
-const client = new TwitterApi({
-  appKey: process.env.X_API_KEY || '',
-  appSecret: process.env.X_API_SECRET || '',
-  accessToken: process.env.X_ACCESS_TOKEN || '',
-  accessSecret: process.env.X_ACCESS_SECRET || ''
-});
+let cachedClient: TwitterApi | null = null;
 
-const rwClient = client.readWrite;
+function getClient(): TwitterApi {
+  if (!cachedClient) {
+    cachedClient = new TwitterApi({
+      appKey: process.env.X_API_KEY || '',
+      appSecret: process.env.X_API_SECRET || '',
+      accessToken: process.env.X_ACCESS_TOKEN || '',
+      accessSecret: process.env.X_ACCESS_SECRET || ''
+    });
+  }
+  return cachedClient;
+}
 
 export function isXConfigured(): boolean {
   return !!(
@@ -21,7 +26,7 @@ export function isXConfigured(): boolean {
 export async function getUsername(): Promise<string | null> {
   if (!isXConfigured()) return null;
   try {
-    const user = await rwClient.v2.me();
+    const user = await getClient().readWrite.v2.me();
     return user.data.username;
   } catch (error: any) {
     console.error('[X] Failed to get username:', error.message);
@@ -43,7 +48,8 @@ export async function postTweet(text: string): Promise<{
   }
 
   try {
-    const tweet = await rwClient.v2.tweet(text);
+    console.log('[X] Attempting to post tweet...');
+    const tweet = await getClient().readWrite.v2.tweet(text);
     console.log('[X] Posted tweet:', tweet.data.id);
     return { success: true, tweetId: tweet.data.id };
   } catch (error: any) {
@@ -66,7 +72,7 @@ export async function replyToTweet(text: string, replyToId: string): Promise<{
   }
 
   try {
-    const tweet = await rwClient.v2.reply(text, replyToId);
+    const tweet = await getClient().readWrite.v2.reply(text, replyToId);
     console.log('[X] Posted reply:', tweet.data.id);
     return { success: true, tweetId: tweet.data.id };
   } catch (error: any) {
