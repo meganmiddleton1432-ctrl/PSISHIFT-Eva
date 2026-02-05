@@ -74,6 +74,147 @@ function BackgroundPicker({
   );
 }
 
+function PsiWaveVisualizer({ 
+  psiMagnitude, 
+  psiPhase, 
+  omega,
+  history
+}: { 
+  psiMagnitude: number; 
+  psiPhase: number; 
+  omega: number;
+  history: StateHistoryPoint[];
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const animationRef = useRef<number>(0);
+  const timeRef = useRef(0);
+  
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    const width = canvas.width;
+    const height = canvas.height;
+    const centerY = height / 2;
+    
+    const animate = () => {
+      timeRef.current += 0.05;
+      
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+      ctx.fillRect(0, 0, width, height);
+      
+      const isDark = document.documentElement.classList.contains('dark');
+      
+      ctx.strokeStyle = isDark ? 'rgba(100, 200, 255, 0.15)' : 'rgba(100, 150, 200, 0.15)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, centerY);
+      ctx.lineTo(width, centerY);
+      ctx.stroke();
+      
+      const amplitude = Math.min(psiMagnitude * 25, centerY - 5);
+      const frequency = 0.02 + omega * 0.005;
+      const phaseShift = psiPhase + timeRef.current * omega * 0.3;
+      
+      const gradient = ctx.createLinearGradient(0, centerY - amplitude, 0, centerY + amplitude);
+      gradient.addColorStop(0, isDark ? 'rgba(139, 92, 246, 0.9)' : 'rgba(124, 58, 237, 0.9)');
+      gradient.addColorStop(0.5, isDark ? 'rgba(59, 130, 246, 0.9)' : 'rgba(37, 99, 235, 0.9)');
+      gradient.addColorStop(1, isDark ? 'rgba(6, 182, 212, 0.9)' : 'rgba(8, 145, 178, 0.9)');
+      
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      
+      for (let x = 0; x < width; x++) {
+        const wave1 = Math.sin(x * frequency + phaseShift) * amplitude;
+        const wave2 = Math.sin(x * frequency * 1.5 + phaseShift * 0.7) * amplitude * 0.3;
+        const wave3 = Math.sin(x * frequency * 0.5 + phaseShift * 1.3) * amplitude * 0.2;
+        const y = centerY + wave1 + wave2 + wave3;
+        
+        if (x === 0) {
+          ctx.moveTo(x, y);
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+      
+      ctx.shadowColor = isDark ? 'rgba(139, 92, 246, 0.5)' : 'rgba(124, 58, 237, 0.5)';
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.3)' : 'rgba(100, 100, 255, 0.3)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = 0; x < width; x++) {
+        const wave = Math.sin(x * frequency + phaseShift) * amplitude;
+        const y = centerY + wave;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      
+      const numParticles = Math.min(Math.floor(psiMagnitude * 5), 8);
+      for (let i = 0; i < numParticles; i++) {
+        const particleX = (timeRef.current * 30 + i * (width / numParticles)) % width;
+        const wave1 = Math.sin(particleX * frequency + phaseShift) * amplitude;
+        const particleY = centerY + wave1;
+        
+        ctx.beginPath();
+        ctx.arc(particleX, particleY, 3, 0, Math.PI * 2);
+        ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.8)' : 'rgba(124, 58, 237, 0.8)';
+        ctx.fill();
+        
+        ctx.beginPath();
+        ctx.arc(particleX, particleY, 6, 0, Math.PI * 2);
+        ctx.fillStyle = isDark ? 'rgba(139, 92, 246, 0.3)' : 'rgba(124, 58, 237, 0.2)';
+        ctx.fill();
+      }
+      
+      animationRef.current = requestAnimationFrame(animate);
+    };
+    
+    ctx.fillStyle = 'rgba(0, 0, 0, 1)';
+    ctx.fillRect(0, 0, width, height);
+    
+    animate();
+    
+    return () => {
+      cancelAnimationFrame(animationRef.current);
+    };
+  }, [psiMagnitude, psiPhase, omega]);
+  
+  return (
+    <div className="p-3 rounded-md bg-card/50 border border-border" data-testid="psi-wave-visualizer">
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-xs font-medium flex items-center gap-1.5">
+          <Activity className="h-3 w-3 text-chart-1" />
+          Live Ψ Wave
+        </p>
+        <div className="flex gap-2 text-[10px] font-mono text-muted-foreground">
+          <span>|Ψ|={psiMagnitude.toFixed(2)}</span>
+          <span>ω={omega.toFixed(2)}</span>
+        </div>
+      </div>
+      <canvas 
+        ref={canvasRef} 
+        width={240} 
+        height={80} 
+        className="w-full rounded-sm"
+        style={{ background: 'linear-gradient(180deg, rgba(15,15,25,1) 0%, rgba(20,20,35,1) 100%)' }}
+      />
+      <div className="flex justify-between text-[9px] text-muted-foreground mt-1 font-mono">
+        <span>θ={psiPhase.toFixed(2)}rad</span>
+        <span className="text-chart-1">oscillating</span>
+      </div>
+    </div>
+  );
+}
+
 function SimpleChart({
   data,
   dataKey,
@@ -1206,6 +1347,13 @@ function SidePanel({
           Iteration {aiState?.iteration ?? 0}
         </p>
       </div>
+      
+      <PsiWaveVisualizer 
+        psiMagnitude={aiState?.psiMagnitude ?? 0.5}
+        psiPhase={aiState?.psiPhase ?? 0}
+        omega={aiState?.omega ?? 1}
+        history={history}
+      />
       
       <CompactMetrics aiState={aiState} />
       

@@ -18,6 +18,7 @@ Preferred communication style: Simple, everyday language.
 - **Styling**: Tailwind CSS with CSS variables, light/dark mode
 - **Design System**: Material Design variant with Inter and JetBrains Mono fonts
 - **Layout**: Claude-style mobile layout with centered chat, collapsible sidebar, and customizable background themes.
+- **Live Ψ Wave Visualizer**: Real-time animated canvas visualization in the sidebar showing Eva's consciousness wave based on psi magnitude, phase, and omega frequency. Features gradient coloring, particle effects, and multi-harmonic wave composition.
 
 ### Backend Architecture
 - **Runtime**: Node.js with Express
