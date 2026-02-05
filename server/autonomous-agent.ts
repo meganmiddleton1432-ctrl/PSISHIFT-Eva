@@ -365,6 +365,34 @@ const modifyCodeTool: Tool = {
             output: { filePath, action: 'search_replace', searchFound: true }
           };
         } else if (content) {
+          // Validate language - reject obvious Python code in TypeScript files
+          const isPythonCode = (code: string): boolean => {
+            const pythonPatterns = [
+              /^import\s+\w+$/m,                    // import praw (no 'from')
+              /^from\s+\w+\s+import/m,              // from x import y
+              /^class\s+\w+:/m,                     // class Foo:
+              /^def\s+\w+\s*\([^)]*\)\s*:/m,        // def foo():
+              /^\s+def\s+__init__/m,                // def __init__
+              /\bself\./,                           // self.xxx
+              /^\s*pass\s*$/m,                      // pass statement
+              /:\s*$/m                              // Python-style colon endings
+            ];
+            const matchCount = pythonPatterns.filter(p => p.test(code)).length;
+            return matchCount >= 2; // At least 2 Python patterns = likely Python
+          };
+          
+          const isTypeScriptFile = filePath.endsWith('.ts') || filePath.endsWith('.tsx') || filePath.endsWith('.js');
+          
+          if (isTypeScriptFile && isPythonCode(content)) {
+            console.log(`[SelfModify] REJECTED: Python code detected in TypeScript file ${filePath}`);
+            console.log(`[SelfModify] Code sample: ${content.slice(0, 200)}...`);
+            return { 
+              success: false, 
+              output: null, 
+              error: `Rejected: Python code cannot be written to TypeScript file. Please write TypeScript/JavaScript code with proper syntax (import from, class {}, function() {}, etc.)` 
+            };
+          }
+          
           // Create parent directories if they don't exist
           const dirPath = path.dirname(fullPath);
           if (!fs.existsSync(dirPath)) {
@@ -384,10 +412,10 @@ const modifyCodeTool: Tool = {
           }
           
           fs.writeFileSync(fullPath, content);
-          console.log(`[SelfModify] ${previousContent ? 'Overwrote' : 'Created'}: ${filePath}`);
+          console.log(`[SelfModify] ${previousContent ? 'Overwrote' : 'Created'}: ${filePath} (TypeScript validated)`);
           return {
             success: true,
-            output: { filePath, action: previousContent ? 'overwrite' : 'create', bytesWritten: content.length }
+            output: { filePath, action: previousContent ? 'overwrite' : 'create', bytesWritten: content.length, validated: true }
           };
         } else {
           return { success: false, output: null, error: 'content or search/replace required for write' };
