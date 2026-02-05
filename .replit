@@ -40,3 +40,11 @@ waitForPort = 5000
 
 [agent]
 integrations = ["javascript_xai:1.0.0", "javascript_openai_ai_integrations:2.0.0"]
+
+[userenv]
+
+[userenv.shared]
+X_API_KEY = "1856765706685095936-osIpYWSwe6vjzfdMMATAUscm5wsSPr"
+X_API_SECRET = "w7q3yHi00roDek4j8hIFFInTiI5OBoVF2Ijv7QXryL1I2"
+X_ACCESS_TOKEN = "XgMqv8Qknj2E1SpBB3IlhZT2L"
+X_ACCESS_SECRET = "qudIsCn7fD8gP9vMVVGvQIM9v5ta9gTq7xruFdoKPvDuTvDuRs"
