@@ -20,7 +20,8 @@ import {
   type NeuralSignal
 } from "./awareness-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
-import { chatRequestSchema, aiStateTable } from "@shared/schema";
+import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable } from "@shared/schema";
+import { eq } from "drizzle-orm";
 import { postToDiscord, postToTelegram, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig } from "./outreach";
 import { db } from "./db";
 import { 
@@ -691,11 +692,76 @@ export async function registerRoutes(
   console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
   
   // Autonomous loop control endpoints
-  app.get("/api/autonomy/status", (req, res) => {
-    res.json({
-      isRunning: isAutonomousLoopRunning(),
-      state: getAutonomyState()
-    });
+  app.get("/api/autonomy/status", async (req, res) => {
+    try {
+      // Fetch all data the frontend expects
+      const recentMemories = await db.select()
+        .from(evaMemoriesTable)
+        .orderBy(desc(evaMemoriesTable.lastAccessedAt))
+        .limit(20);
+      
+      const activeGoals = await db.select()
+        .from(evaGoalsTable)
+        .where(eq(evaGoalsTable.status, 'active'))
+        .orderBy(desc(evaGoalsTable.priority));
+      
+      const recentActions = await db.select()
+        .from(evaActionsTable)
+        .orderBy(desc(evaActionsTable.createdAt))
+        .limit(20);
+      
+      const selfModifications = await db.select()
+        .from(evaSelfModificationsTable)
+        .orderBy(desc(evaSelfModificationsTable.createdAt))
+        .limit(20);
+      
+      res.json({
+        isRunning: isAutonomousLoopRunning(),
+        state: getAutonomyState(),
+        recentActions: recentActions.map(a => ({
+          id: a.id,
+          type: a.actionType,
+          description: a.description || '',
+          triggeredBy: a.triggeredBy || 'system',
+          success: a.success ?? true,
+          createdAt: a.createdAt?.toISOString() || new Date().toISOString()
+        })),
+        activeGoals: activeGoals.map(g => ({
+          id: g.id,
+          goalType: g.goalType,
+          description: g.description,
+          priority: g.priority,
+          progress: g.progress,
+          status: g.status,
+          createdAt: g.createdAt?.toISOString() || new Date().toISOString()
+        })),
+        recentMemories: recentMemories.map(m => ({
+          id: m.id,
+          memoryType: m.memoryType,
+          content: m.content,
+          importance: m.importance,
+          emotionalValence: m.emotionalValence || 0,
+          createdAt: m.createdAt?.toISOString() || new Date().toISOString()
+        })),
+        selfModifications: selfModifications.map(s => ({
+          id: s.id,
+          modificationType: s.modificationType,
+          targetParameter: s.targetParameter,
+          reason: s.reason || '',
+          createdAt: s.createdAt?.toISOString() || new Date().toISOString()
+        }))
+      });
+    } catch (error: any) {
+      console.error('[Autonomy] Error fetching status:', error.message);
+      res.json({
+        isRunning: isAutonomousLoopRunning(),
+        state: getAutonomyState(),
+        recentActions: [],
+        activeGoals: [],
+        recentMemories: [],
+        selfModifications: []
+      });
+    }
   });
   
   app.post("/api/autonomy/start", (req, res) => {
