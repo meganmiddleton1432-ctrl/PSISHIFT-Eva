@@ -1240,6 +1240,11 @@ export async function executeToolFromChat(
 // Periodic autonomous loop - runs on a timer
 let autonomousLoopInterval: NodeJS.Timeout | null = null;
 let lastAiState: any = null;
+let onSpontaneousMessage: ((content: string, trigger: string) => void) | null = null;
+
+export function setSpontaneousMessageCallback(callback: (content: string, trigger: string) => void): void {
+  onSpontaneousMessage = callback;
+}
 
 export function startPeriodicAutonomousLoop(getAiState: () => any, intervalMs: number = 60000): void {
   // Stop existing loop if running (allows interval updates)
@@ -1271,6 +1276,13 @@ export function startPeriodicAutonomousLoop(getAiState: () => any, intervalMs: n
       autonomyState.totalActions += result.actionsExecuted;
       autonomyState.lastLoopTime = Date.now();
       autonomyState.consecutiveErrors = 0;
+      
+      if (onSpontaneousMessage && result.finalThought && result.actionsExecuted > 0) {
+        const thought = result.finalThought.trim();
+        if (thought.length > 20 && !thought.startsWith('DONE')) {
+          onSpontaneousMessage(thought, 'autonomous-loop');
+        }
+      }
       
       console.log(`[AutonomousLoop] Cycle complete: ${result.actionsExecuted} actions, "${result.finalThought?.slice(0, 50)}..."`);
     } catch (error: any) {
