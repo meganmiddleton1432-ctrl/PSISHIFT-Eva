@@ -23,6 +23,7 @@ import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfS
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig } from "./outreach";
+import { submitChallengeCode } from "./outreach/instagram";
 import { db } from "./db";
 import { 
   TOOLS, 
@@ -2039,6 +2040,20 @@ Respond in this exact JSON format only:
         return res.status(400).json({ error: "Message is required" });
       }
       const result = await postToInstagram(message);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Submit Instagram challenge verification code
+  app.post("/api/outreach/instagram/challenge", async (req, res) => {
+    try {
+      const { code } = req.body;
+      if (!code) {
+        return res.status(400).json({ error: "Verification code is required" });
+      }
+      const result = await submitChallengeCode(String(code));
       res.json(result);
     } catch (error: any) {
       res.status(500).json({ error: error.message });

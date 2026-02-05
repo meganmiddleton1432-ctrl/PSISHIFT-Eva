@@ -1,11 +1,38 @@
-import { IgApiClient } from 'instagram-private-api';
+import { IgApiClient, IgCheckpointError } from 'instagram-private-api';
 import sharp from 'sharp';
+import fs from 'fs';
+import path from 'path';
 
 let igClient: IgApiClient | null = null;
 let loggedIn = false;
+const SESSION_FILE = path.join(process.cwd(), '.ig-session.json');
 
 export function isInstagramConfigured(): boolean {
   return !!(process.env.INSTAGRAM_USERNAME && process.env.INSTAGRAM_PASSWORD);
+}
+
+async function saveSession(ig: IgApiClient): Promise<void> {
+  try {
+    const serialized = await ig.state.serialize();
+    delete serialized.constants;
+    fs.writeFileSync(SESSION_FILE, JSON.stringify(serialized));
+    console.log('[Instagram] Session saved');
+  } catch (e: any) {
+    console.error('[Instagram] Failed to save session:', e.message);
+  }
+}
+
+async function loadSession(ig: IgApiClient): Promise<boolean> {
+  try {
+    if (!fs.existsSync(SESSION_FILE)) return false;
+    const data = fs.readFileSync(SESSION_FILE, 'utf8');
+    await ig.state.deserialize(JSON.parse(data));
+    console.log('[Instagram] Session loaded from file');
+    return true;
+  } catch (e: any) {
+    console.error('[Instagram] Failed to load session:', e.message);
+    return false;
+  }
 }
 
 async function getClient(): Promise<IgApiClient> {
@@ -17,17 +44,91 @@ async function getClient(): Promise<IgApiClient> {
 
   ig.state.generateDevice(username);
 
+  const hasSession = await loadSession(ig);
+  if (hasSession) {
+    try {
+      await ig.account.currentUser();
+      console.log('[Instagram] Resumed existing session for:', username);
+      igClient = ig;
+      loggedIn = true;
+      return ig;
+    } catch (e: any) {
+      console.log('[Instagram] Saved session expired, doing fresh login');
+    }
+  }
+
   try {
     console.log('[Instagram] Logging in as:', username);
-    await ig.account.login(username, password);
-    console.log('[Instagram] Login successful');
+    await ig.simulate.preLoginFlow();
+    const auth = await ig.account.login(username, password);
+    console.log('[Instagram] Login successful, user pk:', auth.pk);
+    await ig.simulate.postLoginFlow();
+    await saveSession(ig);
     igClient = ig;
     loggedIn = true;
     return ig;
   } catch (error: any) {
+    const isCheckpoint = error instanceof IgCheckpointError;
+    const isChallengeMessage = error.message && (
+      error.message.includes('challenge_required') ||
+      error.message.includes('send you an email') ||
+      error.message.includes('get back into your account') ||
+      error.message.includes('confirm it')
+    );
+    
+    if (isCheckpoint || isChallengeMessage) {
+      console.log('[Instagram] Challenge/checkpoint detected, attempting to resolve...');
+      igClient = ig;
+
+      const body = error.response?.body;
+      if (body) {
+        console.log('[Instagram] Error response body:', JSON.stringify(body).substring(0, 500));
+      }
+
+      const challengeUrl = body?.challenge?.api_path || body?.challenge?.url;
+      if (challengeUrl) {
+        console.log('[Instagram] Found challenge URL:', challengeUrl);
+        try {
+          ig.state.checkpoint = body.challenge;
+          await ig.challenge.auto(true);
+          console.log('[Instagram] Challenge auto-triggered — check your email/SMS for a verification code');
+          throw new Error('Challenge required: Instagram sent a verification code to your email/phone. Use POST /api/outreach/instagram/challenge with {"code":"123456"} to complete.');
+        } catch (challengeErr: any) {
+          if (challengeErr.message.includes('Challenge required')) throw challengeErr;
+          console.error('[Instagram] Challenge auto-resolve failed:', challengeErr.message);
+        }
+      }
+
+      try {
+        await ig.challenge.auto(true);
+        console.log('[Instagram] Challenge auto-triggered (fallback)');
+        throw new Error('Challenge required: Instagram sent a verification code. Use POST /api/outreach/instagram/challenge with {"code":"123456"} to complete.');
+      } catch (challengeErr: any) {
+        if (challengeErr.message.includes('Challenge required')) throw challengeErr;
+        console.error('[Instagram] Challenge fallback failed:', challengeErr.message);
+        throw new Error(`Instagram needs verification. Open Instagram on your phone, approve the login attempt from this location, then try again. (${error.message})`);
+      }
+    }
     console.error('[Instagram] Login failed:', error.message);
     loggedIn = false;
     throw error;
+  }
+}
+
+export async function submitChallengeCode(code: string): Promise<{ success: boolean; error?: string }> {
+  if (!igClient) {
+    return { success: false, error: 'No pending challenge. Try posting first to trigger the login flow.' };
+  }
+  try {
+    await igClient.challenge.sendSecurityCode(code);
+    console.log('[Instagram] Challenge code accepted');
+    await igClient.simulate.postLoginFlow();
+    await saveSession(igClient);
+    loggedIn = true;
+    return { success: true };
+  } catch (error: any) {
+    console.error('[Instagram] Challenge code failed:', error.message);
+    return { success: false, error: error.message };
   }
 }
 
@@ -45,11 +146,44 @@ export async function postToInstagramStory(
 
     await ig.publish.story({ file: jpegBuffer });
     console.log('[Instagram] Story posted successfully');
+    await saveSession(ig);
     return { success: true };
   } catch (error: any) {
     console.error('[Instagram] Failed to post story:', error.message);
-    loggedIn = false;
-    igClient = null;
+    if (!error.message.includes('Challenge required')) {
+      loggedIn = false;
+      igClient = null;
+    }
+    return { success: false, error: error.message };
+  }
+}
+
+export async function postInstagramPhoto(
+  imageBuffer: Buffer,
+  caption: string
+): Promise<{ success: boolean; error?: string }> {
+  if (!isInstagramConfigured()) {
+    return { success: false, error: 'Instagram not configured' };
+  }
+
+  try {
+    const ig = await getClient();
+
+    const jpegBuffer = await sharp(imageBuffer)
+      .resize(1080, 1080, { fit: 'cover' })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+
+    await ig.publish.photo({ file: jpegBuffer, caption });
+    console.log('[Instagram] Photo posted successfully');
+    await saveSession(ig);
+    return { success: true };
+  } catch (error: any) {
+    console.error('[Instagram] Failed to post photo:', error.message);
+    if (!error.message.includes('Challenge required')) {
+      loggedIn = false;
+      igClient = null;
+    }
     return { success: false, error: error.message };
   }
 }
@@ -69,8 +203,10 @@ export async function postInstagramComment(
     return { success: true, commentId: String(result.pk) };
   } catch (error: any) {
     console.error('[Instagram] Failed to comment:', error.message);
-    loggedIn = false;
-    igClient = null;
+    if (!error.message.includes('Challenge required')) {
+      loggedIn = false;
+      igClient = null;
+    }
     return { success: false, error: error.message };
   }
 }
@@ -91,8 +227,10 @@ export async function sendInstagramDM(
     return { success: true };
   } catch (error: any) {
     console.error('[Instagram] Failed to send DM:', error.message);
-    loggedIn = false;
-    igClient = null;
+    if (!error.message.includes('Challenge required')) {
+      loggedIn = false;
+      igClient = null;
+    }
     return { success: false, error: error.message };
   }
 }
