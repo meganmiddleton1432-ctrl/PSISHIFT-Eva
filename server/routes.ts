@@ -681,6 +681,13 @@ export async function registerRoutes(
     trackRequestStart();
     
     try {
+      // Get or create session ID for privacy isolation
+      let sessionId = req.headers['x-session-id'] as string || req.cookies?.sessionId;
+      if (!sessionId) {
+        sessionId = crypto.randomUUID();
+      }
+      const session = getOrCreateSession(sessionId);
+      
       // Validate request
       const result = chatRequestSchema.safeParse(req.body);
       if (!result.success) {
@@ -701,8 +708,8 @@ export async function registerRoutes(
       let responseContent: string;
       let sentiment: number;
       
-      // Calculate attention level based on message and context
-      const previousMessages = aiState.memory.map(m => m.user);
+      // Calculate attention level based on message and context (use session messages)
+      const previousMessages = session.messages.map(m => m.user);
       const attention = calculateAttention(message, previousMessages);
       
       // Apply memory decay periodically
@@ -737,8 +744,8 @@ export async function registerRoutes(
         // Eva determines her own sentiment based on her internal state
         sentiment = evaSelfSentiment(message, evaSelf);
         
-        // Build conversation history for context
-        const conversationHistory: ChatMessage[] = aiState.memory.flatMap(m => [
+        // Build conversation history for context (use session-specific messages for privacy)
+        const conversationHistory: ChatMessage[] = session.messages.flatMap(m => [
           { role: "user" as const, content: m.user },
           { role: "assistant" as const, content: m.assistant }
         ]);
@@ -992,13 +999,16 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
         };
       }
       
-      // Store in new memory system with attention and sentiment
+      // Store in new memory system with attention and sentiment (Eva's learning is shared)
       aiState = { 
         ...aiState, 
         memorySystem: storeMemory(aiState.memorySystem, message, responseContent, attention, sentiment)
       };
       
-      // Also update legacy memory for backward compatibility
+      // Store message in session-specific chat history (privacy)
+      session.messages.push({ user: message, assistant: responseContent });
+      
+      // Also update legacy memory for backward compatibility (Eva's global awareness)
       aiState = updateMemory(aiState, message, responseContent);
       
       // Create meta-memory if significant resonance occurred (memory of remembering)
@@ -1042,12 +1052,20 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
       // Log outgoing chat response
       logChat('out', responseContent.length, sentiment);
       
+      // Set session cookie and include in response
+      res.cookie('sessionId', sessionId, { 
+        httpOnly: true, 
+        maxAge: SESSION_MAX_AGE,
+        sameSite: 'lax'
+      });
+      
       res.json({
         message: responseMessage,
         state: stateForFrontend,
         historyPoint,
         memoryStats,
-        semanticStats
+        semanticStats,
+        sessionId  // Client should store and send this with future requests
       });
       
       // Persist state to database after each message
@@ -1061,18 +1079,33 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
   
   // Get current state with memory
   app.get("/api/state", (req, res) => {
-    // Convert memory to messages format for frontend
-    const messages = aiState.memory.flatMap((m, i) => [
+    // Get session for privacy-isolated messages
+    let sessionId = req.headers['x-session-id'] as string || req.cookies?.sessionId;
+    if (!sessionId) {
+      sessionId = crypto.randomUUID();
+    }
+    const session = getOrCreateSession(sessionId);
+    
+    // Convert session-specific messages for frontend (not global memory)
+    const messages = session.messages.flatMap((m, i) => [
       { id: `user-${i}`, role: "user" as const, content: m.user },
       { id: `assistant-${i}`, role: "assistant" as const, content: m.assistant }
     ]);
     
+    // Set session cookie
+    res.cookie('sessionId', sessionId, { 
+      httpOnly: true, 
+      maxAge: SESSION_MAX_AGE,
+      sameSite: 'lax'
+    });
+    
     res.json({
       state: exportStateForFrontend(aiState),
-      memory: aiState.memory.length,
+      memory: session.messages.length,  // Session-specific message count
       messages,
       memoryStats: exportMemoryStats(aiState.memorySystem),
-      semanticStats: exportSemanticStats(aiState.memorySystem.semanticIntegration)
+      semanticStats: exportSemanticStats(aiState.memorySystem.semanticIntegration),
+      sessionId  // Client should store and send this with future requests
     });
   });
 

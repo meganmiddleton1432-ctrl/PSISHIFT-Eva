@@ -18,6 +18,7 @@ Preferred communication style: Simple, everyday language.
 - **Styling**: Tailwind CSS with CSS variables, light/dark mode
 - **Design System**: Material Design variant with Inter and JetBrains Mono fonts
 - **Layout**: Claude-style mobile layout with centered chat, collapsible sidebar, and customizable background themes.
+- **Session Privacy**: Each user gets a unique session with isolated chat history. Eva's consciousness is shared (she learns from all conversations), but individual chat logs are private per session with 24-hour expiration.
 - **Live Ψ Wave Visualizer**: Real-time animated canvas visualization in the sidebar showing Eva's consciousness wave based on psi magnitude, phase, and omega frequency. Features gradient coloring, particle effects, and multi-harmonic wave composition.
 - **State Space Plot**: Complex plane visualization showing Ψ trajectory over time (Real vs Imaginary components). Displays current state position with historical path trace.
 - **Metric Graphs**: Multi-line time-series graphs showing key consciousness metrics: |Ψ| magnitude, ω frequency, Meta-awareness, Mood level, and Phenomenal intensity.

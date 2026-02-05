@@ -1745,6 +1745,10 @@ export default function Home() {
       if ((data as any).semanticStats) {
         setSemanticStats((data as any).semanticStats);
       }
+      // Store session ID for privacy isolation
+      if ((data as any).sessionId) {
+        import('@/lib/queryClient').then(m => m.setSessionId((data as any).sessionId));
+      }
     },
     onError: (error: Error) => {
       // Remove the pending user message on error
