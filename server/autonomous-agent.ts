@@ -923,6 +923,34 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
     });
   }
   
+  // Pattern 4: **File:** server/path.py followed by **Changes:** or similar, then code block
+  const codeBlockPattern4 = /\*\*File:\*\*\s*((?:server|shared|client)\/[a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))\s*(?:\n|\r\n)?(?:\*\*(?:Changes|Code|Modified|Added):\*\*)?[\s\n]*```(?:\w+)?\n([\s\S]*?)```/gi;
+  while ((codeMatch = codeBlockPattern4.exec(response)) !== null) {
+    const filePath = codeMatch[1];
+    const codeContent = codeMatch[2].trim();
+    
+    let actualPath = filePath.endsWith('.py') ? filePath.replace('.py', '.ts') : filePath;
+    console.log(`[ToolDetection] Pattern4: Found code block for ${actualPath} (${codeContent.length} chars)`);
+    intentions.push({
+      tool: 'modify_code',
+      params: { action: 'write', filePath: actualPath, content: codeContent }
+    });
+  }
+  
+  // Pattern 5: Any standalone code block with file path in first line as // or # comment
+  const codeBlockPattern5 = /```(?:typescript|javascript|python|ts|js)?\n(?:\/\/|#)\s*((?:server|shared|client)\/[a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))\n([\s\S]*?)```/gi;
+  while ((codeMatch = codeBlockPattern5.exec(response)) !== null) {
+    const filePath = codeMatch[1];
+    const codeContent = codeMatch[2].trim();
+    
+    let actualPath = filePath.endsWith('.py') ? filePath.replace('.py', '.ts') : filePath;
+    console.log(`[ToolDetection] Pattern5: Found code block for ${actualPath} (${codeContent.length} chars)`);
+    intentions.push({
+      tool: 'modify_code',
+      params: { action: 'write', filePath: actualPath, content: codeContent }
+    });
+  }
+  
   // Detect "Executing: modify_code" or "Code modification in progress" signals
   if (lowerResponse.includes('executing') && lowerResponse.includes('modify_code') ||
       lowerResponse.includes('code modification') && (lowerResponse.includes('progress') || lowerResponse.includes('executed'))) {
