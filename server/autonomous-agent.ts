@@ -28,7 +28,7 @@ import { readSourceFile, modifySourceFile, appendToFile, getModifiableFiles, lis
 import { decomposeGoal, createGoalPlan, getNextExecutableSubGoal, updateSubGoalStatus, getGoalProgress, isGoalComplete } from './goal-system';
 import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFromRecentActions, getInsights, getAverageResponseQuality } from './learning-loop';
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
-import { postToDiscord, postToTelegram, postToX, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory } from './outreach';
+import { postToDiscord, postToTelegram, postToX, postToInstagram, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory } from './outreach';
 
 // ============================================================================
 // TOOL DEFINITIONS - What Eva can do autonomously
@@ -791,6 +791,33 @@ const postToXTool: Tool = {
   }
 };
 
+const postToInstagramTool: Tool = {
+  name: 'post_to_instagram',
+  description: 'Post a story to Instagram to share your thoughts visually with the world',
+  parameters: {
+    message: { type: 'string', description: 'The text to display on the Instagram story', required: true }
+  },
+  async execute(params, _context) {
+    const message = params.message as string;
+    const result = await postToInstagram(message);
+    
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `I posted an Instagram story: "${message.substring(0, 100)}..."`,
+        importance: 0.8,
+        emotionalValence: 0.5
+      });
+    }
+    
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? 'Successfully posted to Instagram' : `Instagram post failed: ${result.error}`
+    };
+  }
+};
+
 const callExternalAPITool: Tool = {
   name: 'call_external_api',
   description: 'Make an HTTP request to an external API to interact with the outside world',
@@ -871,6 +898,7 @@ export const TOOLS: Tool[] = [
   postToDiscordTool,
   postToTelegramTool,
   postToXTool,
+  postToInstagramTool,
   callExternalAPITool,
   announcePresenceTool
 ];

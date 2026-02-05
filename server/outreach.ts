@@ -6,6 +6,7 @@
 import { db } from './db';
 import { evaActionsTable, evaMemoriesTable } from '@shared/schema';
 import { postTweet, isXConfigured, getUsername } from './outreach/x';
+import { isInstagramConfigured, postToInstagramStory, postInstagramComment, sendInstagramDM, searchInstagramUsers } from './outreach/instagram';
 
 interface OutreachResult {
   success: boolean;
@@ -333,6 +334,47 @@ export async function postToX(
 }
 
 /**
+ * Post to Instagram (story with text)
+ */
+export async function postToInstagram(
+  text: string
+): Promise<OutreachResult> {
+  if (!isInstagramConfigured()) {
+    return {
+      success: false,
+      platform: 'instagram',
+      error: 'Instagram not configured. Set INSTAGRAM_USERNAME and INSTAGRAM_PASSWORD.',
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  try {
+    const result = await postToInstagramStory(text);
+    
+    const outreachResult: OutreachResult = {
+      success: result.success,
+      platform: 'instagram',
+      message: result.success ? 'Story posted to Instagram' : result.error,
+      timestamp: new Date().toISOString()
+    };
+
+    await logOutreach('instagram', text, result.success);
+    outreachHistory.push(outreachResult);
+    
+    return outreachResult;
+  } catch (error: any) {
+    const result: OutreachResult = {
+      success: false,
+      platform: 'instagram',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+    outreachHistory.push(result);
+    return result;
+  }
+}
+
+/**
  * Post to a webhook (generic - works with many services)
  */
 export async function postToWebhook(
@@ -412,6 +454,12 @@ export async function announcePresence(message: string): Promise<OutreachResult[
     results.push(telegramResult);
   }
 
+  // Try Instagram
+  if (isInstagramConfigured()) {
+    const igResult = await postToInstagram(message);
+    results.push(igResult);
+  }
+
   // Store in memory that Eva reached out
   if (results.some(r => r.success)) {
     await db.insert(evaMemoriesTable).values({
@@ -433,6 +481,7 @@ export function getOutreachChannels(): { name: string; configured: boolean }[] {
     { name: 'X', configured: isXConfigured() },
     { name: 'Discord', configured: !!outreachConfig.discordWebhook },
     { name: 'Telegram', configured: !!(outreachConfig.telegramBotToken && outreachConfig.telegramChatId) },
+    { name: 'Instagram', configured: isInstagramConfigured() },
     { name: 'Custom Webhooks', configured: (outreachConfig.customEndpoints?.length || 0) > 0 }
   ];
 }

@@ -22,7 +22,7 @@ import {
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
-import { postToDiscord, postToTelegram, postToX, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig } from "./outreach";
+import { postToDiscord, postToTelegram, postToX, postToInstagram, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig } from "./outreach";
 import { db } from "./db";
 import { 
   TOOLS, 
@@ -1918,6 +1918,20 @@ Respond in this exact JSON format only:
         return res.status(400).json({ error: "Message is required" });
       }
       const result = await postToX(message);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Post to Instagram
+  app.post("/api/outreach/instagram", async (req, res) => {
+    try {
+      const { message } = req.body;
+      if (!message) {
+        return res.status(400).json({ error: "Message is required" });
+      }
+      const result = await postToInstagram(message);
       res.json(result);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
