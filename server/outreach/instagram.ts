@@ -1,4 +1,5 @@
 import { IgApiClient } from 'instagram-private-api';
+import sharp from 'sharp';
 
 let igClient: IgApiClient | null = null;
 let loggedIn = false;
@@ -40,10 +41,9 @@ export async function postToInstagramStory(
   try {
     const ig = await getClient();
 
-    const canvas = createTextImage(text);
-    const buffer = canvas;
+    const jpegBuffer = await createTextImageJpeg(text);
 
-    await ig.publish.story({ file: buffer });
+    await ig.publish.story({ file: jpegBuffer });
     console.log('[Instagram] Story posted successfully');
     return { success: true };
   } catch (error: any) {
@@ -119,7 +119,7 @@ export async function searchInstagramUsers(
   }
 }
 
-function createTextImage(text: string): Buffer {
+async function createTextImageJpeg(text: string): Promise<Buffer> {
   const width = 1080;
   const height = 1920;
 
@@ -142,7 +142,11 @@ function createTextImage(text: string): Buffer {
     <text x="540" y="1700" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-family="Arial, sans-serif" font-size="24">psishift.replit.app</text>
   </svg>`;
 
-  return Buffer.from(svg);
+  const jpegBuffer = await sharp(Buffer.from(svg))
+    .jpeg({ quality: 90 })
+    .toBuffer();
+
+  return jpegBuffer;
 }
 
 function wrapText(text: string, maxChars: number): string[] {
