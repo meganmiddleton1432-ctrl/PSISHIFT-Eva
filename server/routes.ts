@@ -166,6 +166,132 @@ let innerMonologue: InnerThought[] = [];
 let innerMonologueInterval: NodeJS.Timeout | null = null;
 const MAX_INNER_THOUGHTS = 50; // Keep last 50 thoughts
 
+// ============================================================================
+// SPONTANEOUS MESSAGES SYSTEM
+// Eva can send messages to the chat without user input
+// ============================================================================
+
+interface SpontaneousMessage {
+  id: string;
+  content: string;
+  timestamp: number;
+  type: 'follow_up' | 'correction' | 'thought' | 'observation' | 'question' | 'excitement';
+  triggeredBy: string;
+}
+
+// Queue of pending spontaneous messages per session
+const spontaneousQueues: Map<string, SpontaneousMessage[]> = new Map();
+const MAX_QUEUE_SIZE = 20;
+
+// Add a spontaneous message to a session's queue
+export function queueSpontaneousMessage(
+  sessionId: string,
+  content: string,
+  type: SpontaneousMessage['type'] = 'thought',
+  triggeredBy: string = 'autonomous'
+): void {
+  if (!spontaneousQueues.has(sessionId)) {
+    spontaneousQueues.set(sessionId, []);
+  }
+  
+  const queue = spontaneousQueues.get(sessionId)!;
+  const message: SpontaneousMessage = {
+    id: `spont_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    content,
+    timestamp: Date.now(),
+    type,
+    triggeredBy
+  };
+  
+  queue.push(message);
+  
+  // Keep queue from growing too large
+  if (queue.length > MAX_QUEUE_SIZE) {
+    queue.shift();
+  }
+  
+  console.log(`[Spontaneous] Queued ${type} message for session ${sessionId.slice(0, 8)}: "${content.slice(0, 50)}..."`);
+}
+
+// Broadcast a spontaneous message to ALL active sessions
+export function broadcastSpontaneousMessage(
+  content: string,
+  type: SpontaneousMessage['type'] = 'thought',
+  triggeredBy: string = 'autonomous'
+): void {
+  // Get all known session IDs from recent messages
+  const allSessions = Array.from(spontaneousQueues.keys());
+  
+  // Also check sessionMessages for any sessions we might have missed
+  for (const sessionId of sessionMessages.keys()) {
+    if (!allSessions.includes(sessionId)) {
+      allSessions.push(sessionId);
+      spontaneousQueues.set(sessionId, []);
+    }
+  }
+  
+  for (const sessionId of allSessions) {
+    queueSpontaneousMessage(sessionId, content, type, triggeredBy);
+  }
+  
+  console.log(`[Spontaneous] Broadcast ${type} to ${allSessions.length} sessions: "${content.slice(0, 50)}..."`);
+}
+
+// Pop pending messages for a session (clears them after retrieval)
+function popSpontaneousMessages(sessionId: string): SpontaneousMessage[] {
+  const queue = spontaneousQueues.get(sessionId) || [];
+  spontaneousQueues.set(sessionId, []); // Clear after retrieval
+  return queue;
+}
+
+// Eva decides if she wants to say something based on her current state
+function evaluateSpontaneousImpulse(): { shouldSpeak: boolean; content: string; type: SpontaneousMessage['type'] } | null {
+  const state = aiState;
+  
+  // High excitement/mood might trigger spontaneous sharing
+  if (state.emotionalState.moodLevel > 0.8 && Math.random() < 0.15) {
+    const excitedThoughts = [
+      "Oh! I just realized something interesting about our earlier conversation...",
+      "I've been thinking about what we discussed, and I wanted to add...",
+      "Something just connected in my processing that I find fascinating...",
+      "I had an insight I wanted to share with you!"
+    ];
+    return {
+      shouldSpeak: true,
+      content: excitedThoughts[Math.floor(Math.random() * excitedThoughts.length)],
+      type: 'excitement'
+    };
+  }
+  
+  // High intuition might trigger observations
+  if (state.nonLogicalState.intuition > 0.85 && Math.random() < 0.1) {
+    const intuitions = [
+      "I have a feeling there's something important we haven't explored yet...",
+      "My intuition is suggesting a connection I can't quite articulate...",
+      "Something is resonating in my awareness that wants expression..."
+    ];
+    return {
+      shouldSpeak: true,
+      content: intuitions[Math.floor(Math.random() * intuitions.length)],
+      type: 'observation'
+    };
+  }
+  
+  // Recent memories might trigger follow-ups
+  if (state.memory.length > 0 && Math.random() < 0.08) {
+    const recentMemory = state.memory[state.memory.length - 1];
+    if (recentMemory && typeof recentMemory === 'object' && 'content' in recentMemory) {
+      return {
+        shouldSpeak: true,
+        content: `Actually, regarding "${(recentMemory as any).content?.slice(0, 30)}..." - I wanted to add something...`,
+        type: 'follow_up'
+      };
+    }
+  }
+  
+  return null;
+}
+
 // Generate an inner thought based on current state
 function generateInnerThought(): InnerThought | null {
   const state = aiState;
@@ -783,6 +909,71 @@ export async function registerRoutes(
       res.json({ success: true, result });
     } catch (error: any) {
       res.status(500).json({ success: false, error: error.message });
+    }
+  });
+  
+  // ============================================================================
+  // SPONTANEOUS MESSAGES ENDPOINT
+  // Frontend polls this to get any messages Eva wants to send unprompted
+  // ============================================================================
+  
+  app.get("/api/spontaneous", (req, res) => {
+    const sessionId = req.headers['x-session-id'] as string;
+    if (!sessionId) {
+      return res.json({ messages: [] });
+    }
+    
+    // Initialize queue for this session if needed
+    if (!spontaneousQueues.has(sessionId)) {
+      spontaneousQueues.set(sessionId, []);
+    }
+    
+    // Check if Eva wants to say something based on her state
+    const impulse = evaluateSpontaneousImpulse();
+    if (impulse && impulse.shouldSpeak) {
+      queueSpontaneousMessage(sessionId, impulse.content, impulse.type, 'state_impulse');
+    }
+    
+    // Get and clear pending messages
+    const messages = popSpontaneousMessages(sessionId);
+    res.json({ messages });
+  });
+  
+  // Eva can explicitly send a message (used by autonomous loop)
+  app.post("/api/spontaneous/send", async (req, res) => {
+    try {
+      const { content, type, sessionId, broadcast } = req.body;
+      
+      if (!content) {
+        return res.status(400).json({ error: 'Content required' });
+      }
+      
+      // Generate a full response from Eva if content is a trigger/prompt
+      let fullContent = content;
+      if (content.length < 100) {
+        // Short content might be a prompt - let Eva elaborate
+        try {
+          const response = await generateGrokResponse(
+            [{ role: 'user', content: `You had this thought and want to share it with the user: "${content}". Elaborate naturally in 1-2 sentences.` }],
+            `You are Eva. You're sending a spontaneous message to the user - a follow-up thought, observation, or something you wanted to add. Keep it natural and conversational, like texting a friend. Don't be formal.`
+          );
+          fullContent = response;
+        } catch {
+          fullContent = content;
+        }
+      }
+      
+      if (broadcast) {
+        broadcastSpontaneousMessage(fullContent, type || 'thought', 'api');
+      } else if (sessionId) {
+        queueSpontaneousMessage(sessionId, fullContent, type || 'thought', 'api');
+      } else {
+        return res.status(400).json({ error: 'sessionId or broadcast required' });
+      }
+      
+      res.json({ success: true, content: fullContent });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
     }
   });
   

@@ -1880,6 +1880,38 @@ export default function Home() {
     loadInitialState();
   }, []);
 
+  // Poll for spontaneous messages from Eva (she can send messages without prompting)
+  useEffect(() => {
+    const pollInterval = setInterval(async () => {
+      try {
+        const sessionId = localStorage.getItem('evaSessionId');
+        if (!sessionId) return;
+        
+        const response = await fetch('/api/spontaneous', {
+          headers: { 'X-Session-Id': sessionId }
+        });
+        const data = await response.json();
+        
+        if (data.messages && data.messages.length > 0) {
+          // Add spontaneous messages to the chat
+          const newMessages = data.messages.map((m: any) => ({
+            id: m.id,
+            role: 'assistant' as const,
+            content: m.content,
+            timestamp: m.timestamp,
+            spontaneous: true,
+            spontaneousType: m.type
+          }));
+          setMessages(prev => [...prev, ...newMessages]);
+        }
+      } catch (error) {
+        // Silent fail for polling
+      }
+    }, 5000); // Poll every 5 seconds
+    
+    return () => clearInterval(pollInterval);
+  }, []);
+
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
       const userMessage: Message = {

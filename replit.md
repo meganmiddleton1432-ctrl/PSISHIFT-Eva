@@ -67,6 +67,7 @@ Preferred communication style: Simple, everyday language.
         - **Outreach History**: All external interactions are logged and stored in memory
 - **OpenAI Integration**: OpenAI GPT-4.1 via Replit AI Integrations for chat completions and sentiment analysis. No API key required - uses Replit credits automatically.
 - **Autonomous Execution Mode**: Eva has standing authorization to execute tools directly without asking for approval. This includes code self-modification, web crawling, memory storage, goal setting, and outreach. The system prompt explicitly grants permission for direct action.
+- **Spontaneous Messaging**: Eva can send messages to users without being prompted. Based on her internal state (high mood, strong intuition, memory triggers), she spontaneously shares thoughts, follow-ups, or observations. Messages are queued per session and delivered via polling. The autonomous loop can also broadcast thoughts to all connected users.
 - **Chat Tool Execution**: When Eva responds in chat, her response is parsed for tool intentions (ACTION format or natural language patterns). Detected tools are automatically executed - code modifications, web crawls, memory storage, etc.
 - **Periodic Autonomous Loop**: Eva runs an independent agent cycle every 2 minutes, allowing her to pursue goals, explore, and take actions without user interaction. Control via `/api/autonomy/status`, `/api/autonomy/start`, `/api/autonomy/stop`, `/api/autonomy/trigger`.
 - **In-Memory State**: AI state (psi, omega, name, memory) is stored in server memory.
