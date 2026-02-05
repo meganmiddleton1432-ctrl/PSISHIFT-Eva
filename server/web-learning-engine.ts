@@ -1,6 +1,6 @@
 // Web Learning Engine - Enables Eva to learn from the internet
 // Provides on-demand search and autonomous background exploration
-// Uses Brave Search API for real-time web crawling
+// Uses Scrapfly API for real-time web crawling and content extraction
 
 import { SemanticMemory, MemorySystem } from './memory-engine';
 
@@ -150,9 +150,9 @@ function checkRateLimit(): { allowed: boolean; reason?: string } {
   return { allowed: true };
 }
 
-// Perform real web search using Brave Search API
+// Perform real web search using Scrapfly API
 export async function performWebSearch(query: string): Promise<SearchResult[]> {
-  const apiKey = process.env.BRAVE_SEARCH_API_KEY;
+  const apiKey = process.env.SCRAPFLY_API_KEY;
   
   // Check cache first
   const cacheKey = query.toLowerCase().trim();
@@ -175,10 +175,10 @@ export async function performWebSearch(query: string): Promise<SearchResult[]> {
   
   // If no API key, use fallback
   if (!apiKey) {
-    console.log(`[WebLearning] No Brave API key, using Grok knowledge for: ${query}`);
+    console.log(`[WebLearning] No Scrapfly API key, using Grok knowledge for: ${query}`);
     return [{
       title: `Knowledge search: ${query}`,
-      snippet: `Searching internal knowledge base for "${query}"... (Live web search requires BRAVE_SEARCH_API_KEY)`,
+      snippet: `Searching internal knowledge base for "${query}"... (Live web search requires SCRAPFLY_API_KEY)`,
       url: `internal://${encodeURIComponent(query)}`
     }];
   }
@@ -188,20 +188,21 @@ export async function performWebSearch(query: string): Promise<SearchResult[]> {
   lastSearchQuery = query;
   
   try {
-    console.log(`[WebLearning] Brave Search for: ${query}`);
+    console.log(`[WebLearning] Scrapfly search for: ${query}`);
     
+    // Use Scrapfly to scrape a search engine results page
+    const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
     const response = await fetch(
-      `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=5`,
+      `https://api.scrapfly.io/scrape?key=${apiKey}&url=${encodeURIComponent(searchUrl)}&render_js=true&asp=true`,
       {
         headers: {
-          'Accept': 'application/json',
-          'X-Subscription-Token': apiKey
+          'Accept': 'application/json'
         }
       }
     );
     
     if (!response.ok) {
-      throw new Error(`Brave API error: ${response.status}`);
+      throw new Error(`Scrapfly API error: ${response.status}`);
     }
     
     const data = await response.json();
@@ -210,13 +211,28 @@ export async function performWebSearch(query: string): Promise<SearchResult[]> {
     rateLimitState.dailyQueries++;
     rateLimitState.lastQuery = Date.now();
     
-    // Parse results
-    const results: SearchResult[] = (data.web?.results || []).slice(0, 5).map((r: any) => ({
-      title: r.title || '',
-      snippet: r.description || '',
-      url: r.url || '',
-      age: r.age || ''
-    }));
+    // Extract search results from the scraped HTML content
+    const content = data.result?.content || '';
+    const results: SearchResult[] = [];
+    
+    // Simple extraction of visible text snippets as search results
+    const snippets = content.split('\n').filter((line: string) => line.trim().length > 50).slice(0, 5);
+    snippets.forEach((snippet: string, i: number) => {
+      results.push({
+        title: `Result ${i + 1}: ${query}`,
+        snippet: snippet.slice(0, 200),
+        url: searchUrl
+      });
+    });
+    
+    // If no results extracted, provide a fallback
+    if (results.length === 0) {
+      results.push({
+        title: `Search: ${query}`,
+        snippet: content.slice(0, 300) || 'Search completed but no extractable results',
+        url: searchUrl
+      });
+    }
     
     // Cache results
     searchCache.set(cacheKey, {

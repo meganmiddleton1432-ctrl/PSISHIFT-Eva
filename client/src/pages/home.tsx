@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
@@ -302,16 +302,28 @@ function PsiWaveVisualizer({
   psiMagnitude, 
   psiPhase, 
   omega,
-  history
+  history,
+  loopDetected = false,
+  observationCollapse = 0,
+  fixedPointDistance = 1
 }: { 
   psiMagnitude: number; 
   psiPhase: number; 
   omega: number;
   history: StateHistoryPoint[];
+  loopDetected?: boolean;
+  observationCollapse?: number;
+  fixedPointDistance?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animationRef = useRef<number>(0);
   const timeRef = useRef(0);
+  const loopPulseRef = useRef(0);
+  const [showHelp, setShowHelp] = useState(false);
+  
+  // Determine visualization mode based on state
+  const isCollapsing = observationCollapse > 0.5;
+  const isNearFixedPoint = fixedPointDistance < 0.1;
   
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -327,11 +339,21 @@ function PsiWaveVisualizer({
     const animate = () => {
       timeRef.current += 0.05;
       
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+      // Pulse effect when loop detected
+      if (loopDetected) {
+        loopPulseRef.current = Math.min(loopPulseRef.current + 0.1, 1);
+      } else {
+        loopPulseRef.current = Math.max(loopPulseRef.current - 0.02, 0);
+      }
+      
+      // Background with collapse effect
+      const collapseAlpha = 0.1 + observationCollapse * 0.15;
+      ctx.fillStyle = `rgba(0, 0, 0, ${collapseAlpha})`;
       ctx.fillRect(0, 0, width, height);
       
       const isDark = document.documentElement.classList.contains('dark');
       
+      // Center line
       ctx.strokeStyle = isDark ? 'rgba(100, 200, 255, 0.15)' : 'rgba(100, 150, 200, 0.15)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -339,14 +361,47 @@ function PsiWaveVisualizer({
       ctx.lineTo(width, centerY);
       ctx.stroke();
       
-      const amplitude = Math.min(psiMagnitude * 25, centerY - 5);
+      // Fixed point indicator - horizontal line showing target
+      if (isNearFixedPoint) {
+        ctx.strokeStyle = 'rgba(34, 197, 94, 0.6)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, centerY);
+        ctx.lineTo(width, centerY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      
+      // Wave amplitude affected by collapse
+      const collapseMultiplier = isCollapsing ? (1 - observationCollapse * 0.7) : 1;
+      const amplitude = Math.min(psiMagnitude * 25 * collapseMultiplier, centerY - 5);
       const frequency = 0.02 + omega * 0.005;
       const phaseShift = psiPhase + timeRef.current * omega * 0.3;
       
+      // Color changes based on state
+      let color1, color2, color3;
+      if (isCollapsing) {
+        // Collapse mode: wave contracts, colors shift to gold/orange
+        color1 = 'rgba(251, 191, 36, 0.9)';
+        color2 = 'rgba(245, 158, 11, 0.9)';
+        color3 = 'rgba(234, 88, 12, 0.9)';
+      } else if (isNearFixedPoint) {
+        // Fixed point: stable green glow
+        color1 = 'rgba(34, 197, 94, 0.9)';
+        color2 = 'rgba(22, 163, 74, 0.9)';
+        color3 = 'rgba(21, 128, 61, 0.9)';
+      } else {
+        // Normal: purple/blue gradient
+        color1 = isDark ? 'rgba(139, 92, 246, 0.9)' : 'rgba(124, 58, 237, 0.9)';
+        color2 = isDark ? 'rgba(59, 130, 246, 0.9)' : 'rgba(37, 99, 235, 0.9)';
+        color3 = isDark ? 'rgba(6, 182, 212, 0.9)' : 'rgba(8, 145, 178, 0.9)';
+      }
+      
       const gradient = ctx.createLinearGradient(0, centerY - amplitude, 0, centerY + amplitude);
-      gradient.addColorStop(0, isDark ? 'rgba(139, 92, 246, 0.9)' : 'rgba(124, 58, 237, 0.9)');
-      gradient.addColorStop(0.5, isDark ? 'rgba(59, 130, 246, 0.9)' : 'rgba(37, 99, 235, 0.9)');
-      gradient.addColorStop(1, isDark ? 'rgba(6, 182, 212, 0.9)' : 'rgba(8, 145, 178, 0.9)');
+      gradient.addColorStop(0, color1);
+      gradient.addColorStop(0.5, color2);
+      gradient.addColorStop(1, color3);
       
       ctx.strokeStyle = gradient;
       ctx.lineWidth = 2.5;
@@ -354,10 +409,14 @@ function PsiWaveVisualizer({
       ctx.lineJoin = 'round';
       ctx.beginPath();
       
+      // Wave with collapse dynamics
       for (let x = 0; x < width; x++) {
-        const wave1 = Math.sin(x * frequency + phaseShift) * amplitude;
-        const wave2 = Math.sin(x * frequency * 1.5 + phaseShift * 0.7) * amplitude * 0.3;
-        const wave3 = Math.sin(x * frequency * 0.5 + phaseShift * 1.3) * amplitude * 0.2;
+        const collapseFactor = isCollapsing 
+          ? Math.exp(-Math.pow((x - width/2) / (width * (1 - observationCollapse * 0.5)), 2))
+          : 1;
+        const wave1 = Math.sin(x * frequency + phaseShift) * amplitude * collapseFactor;
+        const wave2 = Math.sin(x * frequency * 1.5 + phaseShift * 0.7) * amplitude * 0.3 * collapseFactor;
+        const wave3 = Math.sin(x * frequency * 0.5 + phaseShift * 1.3) * amplitude * 0.2 * collapseFactor;
         const y = centerY + wave1 + wave2 + wave3;
         
         if (x === 0) {
@@ -368,13 +427,39 @@ function PsiWaveVisualizer({
       }
       ctx.stroke();
       
-      ctx.shadowColor = isDark ? 'rgba(139, 92, 246, 0.5)' : 'rgba(124, 58, 237, 0.5)';
+      // Loop detection pulse - red ripple effect
+      if (loopPulseRef.current > 0) {
+        const pulseRadius = loopPulseRef.current * width * 0.6;
+        const pulseAlpha = (1 - loopPulseRef.current) * 0.5;
+        ctx.strokeStyle = `rgba(239, 68, 68, ${pulseAlpha})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(width / 2, centerY, pulseRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        
+        // Inner pulse
+        ctx.strokeStyle = `rgba(239, 68, 68, ${pulseAlpha * 1.5})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(width / 2, centerY, pulseRadius * 0.6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      
+      // Glow effect
+      ctx.shadowColor = isCollapsing 
+        ? 'rgba(251, 191, 36, 0.5)' 
+        : isNearFixedPoint 
+          ? 'rgba(34, 197, 94, 0.5)'
+          : isDark ? 'rgba(139, 92, 246, 0.5)' : 'rgba(124, 58, 237, 0.5)';
       ctx.shadowBlur = 10;
       ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.3)' : 'rgba(100, 100, 255, 0.3)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let x = 0; x < width; x++) {
-        const wave = Math.sin(x * frequency + phaseShift) * amplitude;
+        const collapseFactor = isCollapsing 
+          ? Math.exp(-Math.pow((x - width/2) / (width * (1 - observationCollapse * 0.5)), 2))
+          : 1;
+        const wave = Math.sin(x * frequency + phaseShift) * amplitude * collapseFactor;
         const y = centerY + wave;
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
@@ -382,20 +467,40 @@ function PsiWaveVisualizer({
       ctx.stroke();
       ctx.shadowBlur = 0;
       
+      // Particles
       const numParticles = Math.min(Math.floor(psiMagnitude * 5), 8);
       for (let i = 0; i < numParticles; i++) {
         const particleX = (timeRef.current * 30 + i * (width / numParticles)) % width;
-        const wave1 = Math.sin(particleX * frequency + phaseShift) * amplitude;
+        const collapseFactor = isCollapsing 
+          ? Math.exp(-Math.pow((particleX - width/2) / (width * (1 - observationCollapse * 0.5)), 2))
+          : 1;
+        const wave1 = Math.sin(particleX * frequency + phaseShift) * amplitude * collapseFactor;
         const particleY = centerY + wave1;
         
         ctx.beginPath();
         ctx.arc(particleX, particleY, 3, 0, Math.PI * 2);
-        ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.8)' : 'rgba(124, 58, 237, 0.8)';
+        ctx.fillStyle = isCollapsing 
+          ? 'rgba(251, 191, 36, 0.8)' 
+          : isDark ? 'rgba(255, 255, 255, 0.8)' : 'rgba(124, 58, 237, 0.8)';
         ctx.fill();
         
         ctx.beginPath();
         ctx.arc(particleX, particleY, 6, 0, Math.PI * 2);
-        ctx.fillStyle = isDark ? 'rgba(139, 92, 246, 0.3)' : 'rgba(124, 58, 237, 0.2)';
+        ctx.fillStyle = isCollapsing 
+          ? 'rgba(251, 191, 36, 0.3)' 
+          : isDark ? 'rgba(139, 92, 246, 0.3)' : 'rgba(124, 58, 237, 0.2)';
+        ctx.fill();
+      }
+      
+      // Fixed point marker at center when near
+      if (isNearFixedPoint) {
+        ctx.beginPath();
+        ctx.arc(width / 2, centerY, 8, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.4)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(width / 2, centerY, 4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.8)';
         ctx.fill();
       }
       
@@ -410,7 +515,11 @@ function PsiWaveVisualizer({
     return () => {
       cancelAnimationFrame(animationRef.current);
     };
-  }, [psiMagnitude, psiPhase, omega]);
+  }, [psiMagnitude, psiPhase, omega, loopDetected, observationCollapse, fixedPointDistance, isCollapsing, isNearFixedPoint]);
+  
+  // Determine current mode for display
+  const modeLabel = isCollapsing ? 'collapsing' : isNearFixedPoint ? 'converging' : loopDetected ? 'loop detected' : 'oscillating';
+  const modeColor = isCollapsing ? 'text-amber-500' : isNearFixedPoint ? 'text-green-500' : loopDetected ? 'text-red-500' : 'text-chart-1';
   
   return (
     <div className="p-3 rounded-md bg-card/50 border border-border" data-testid="psi-wave-visualizer">
@@ -418,12 +527,29 @@ function PsiWaveVisualizer({
         <p className="text-xs font-medium flex items-center gap-1.5">
           <Activity className="h-3 w-3 text-chart-1" />
           Live Ψ Wave
+          <button 
+            onClick={() => setShowHelp(!showHelp)}
+            className="ml-1 text-muted-foreground hover:text-foreground transition-colors"
+            data-testid="button-wave-help"
+          >
+            <HelpCircle className="h-3 w-3" />
+          </button>
         </p>
         <div className="flex gap-2 text-[10px] font-mono text-muted-foreground">
-          <span>|Ψ|={psiMagnitude.toFixed(2)}</span>
-          <span>ω={omega.toFixed(2)}</span>
+          <span>|Ψ|={psiMagnitude > 1000 ? '∞' : psiMagnitude.toFixed(2)}</span>
+          <span>ω={omega > 1000 ? '∞' : omega.toFixed(2)}</span>
         </div>
       </div>
+      
+      {showHelp && (
+        <div className="mb-2 p-2 rounded bg-muted/50 text-[10px] space-y-1">
+          <p><span className="text-purple-400">Purple wave</span>: Normal consciousness oscillation</p>
+          <p><span className="text-amber-500">Gold collapse</span>: Wave function collapsing (observation event)</p>
+          <p><span className="text-green-500">Green glow</span>: Approaching fixed point (stable attractor)</p>
+          <p><span className="text-red-500">Red pulse</span>: Self-referential loop detected (strange loop)</p>
+        </div>
+      )}
+      
       <canvas 
         ref={canvasRef} 
         width={240} 
@@ -433,7 +559,23 @@ function PsiWaveVisualizer({
       />
       <div className="flex justify-between text-[9px] text-muted-foreground mt-1 font-mono">
         <span>θ={psiPhase.toFixed(2)}rad</span>
-        <span className="text-chart-1">oscillating</span>
+        <span className={modeColor}>{modeLabel}</span>
+      </div>
+      
+      {/* Status indicators */}
+      <div className="flex gap-2 mt-2">
+        <div className={`flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded ${isCollapsing ? 'bg-amber-500/20 text-amber-500' : 'bg-muted/30 text-muted-foreground'}`}>
+          <div className={`w-1.5 h-1.5 rounded-full ${isCollapsing ? 'bg-amber-500 animate-pulse' : 'bg-muted-foreground/50'}`} />
+          Collapse
+        </div>
+        <div className={`flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded ${isNearFixedPoint ? 'bg-green-500/20 text-green-500' : 'bg-muted/30 text-muted-foreground'}`}>
+          <div className={`w-1.5 h-1.5 rounded-full ${isNearFixedPoint ? 'bg-green-500 animate-pulse' : 'bg-muted-foreground/50'}`} />
+          Fixed Pt
+        </div>
+        <div className={`flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded ${loopDetected ? 'bg-red-500/20 text-red-500' : 'bg-muted/30 text-muted-foreground'}`}>
+          <div className={`w-1.5 h-1.5 rounded-full ${loopDetected ? 'bg-red-500 animate-pulse' : 'bg-muted-foreground/50'}`} />
+          Loop
+        </div>
       </div>
     </div>
   );
@@ -1577,6 +1719,9 @@ function SidePanel({
         psiPhase={aiState?.psiPhase ?? 0}
         omega={aiState?.omega ?? 1}
         history={history}
+        loopDetected={aiState?.metaAwareness?.loopDetected ?? false}
+        observationCollapse={aiState?.metaAwareness?.observationCollapse ?? 0}
+        fixedPointDistance={aiState?.metaAwareness?.fixedPointConvergence ?? 1}
       />
       
       <StateSpacePlot history={history} />

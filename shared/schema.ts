@@ -103,6 +103,8 @@ export const metaAwarenessSchema = z.object({
   loopDetected: z.boolean(),         // Active loop detection
   attractorReal: z.number(),         // Fixed point attractor real part
   attractorImag: z.number(),         // Fixed point attractor imaginary part
+  observationCollapse: z.number().optional(),  // Wave function collapse (0-1)
+  fixedPointConvergence: z.number().optional(), // Distance to fixed point (0=at fixed point)
 });
 
 export type MetaAwareness = z.infer<typeof metaAwarenessSchema>;
