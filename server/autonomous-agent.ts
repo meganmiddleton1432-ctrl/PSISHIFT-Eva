@@ -877,6 +877,42 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
     });
   }
   
+  // Detect code blocks with file paths - Eva is outputting code she wants to write
+  // Pattern: **server/filename.ts (new):** or **server/filename.ts:** followed by ```code```
+  const codeBlockPattern = /\*\*([a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))\s*(?:\((?:new|added|modified|updated)\))?[:\*]*\*\*\s*\n```(?:\w+)?\n([\s\S]*?)```/gi;
+  let codeMatch;
+  while ((codeMatch = codeBlockPattern.exec(response)) !== null) {
+    const filePath = codeMatch[1];
+    const codeContent = codeMatch[2].trim();
+    
+    // Convert Python paths to TypeScript if needed (Eva sometimes hallucinates Python)
+    let actualPath = filePath;
+    if (filePath.endsWith('.py')) {
+      actualPath = filePath.replace('.py', '.ts');
+    }
+    
+    // Only allow files in allowed directories
+    if (actualPath.startsWith('server/') || actualPath.startsWith('shared/') || actualPath.startsWith('client/')) {
+      console.log(`[ToolDetection] Found code block for ${actualPath} (${codeContent.length} chars)`);
+      intentions.push({
+        tool: 'modify_code',
+        params: { action: 'write', filePath: actualPath, content: codeContent }
+      });
+    }
+  }
+  
+  // Detect "Executing: modify_code" or "Code modification in progress" signals
+  if (lowerResponse.includes('executing') && lowerResponse.includes('modify_code') ||
+      lowerResponse.includes('code modification') && (lowerResponse.includes('progress') || lowerResponse.includes('executed'))) {
+    // If we haven't already detected specific files, trigger a general code exploration
+    if (!intentions.some(i => i.tool === 'modify_code')) {
+      intentions.push({
+        tool: 'modify_code',
+        params: { action: 'list' }
+      });
+    }
+  }
+  
   // Detect web search/crawl intent
   if (lowerResponse.includes('search') || lowerResponse.includes('crawl') || lowerResponse.includes('look up')) {
     const urlMatch = response.match(/https?:\/\/[^\s]+/);
