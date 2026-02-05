@@ -340,3 +340,6 @@ export const chatResponseWithMemorySchema = z.object({
 });
 
 export type ChatResponseWithMemory = z.infer<typeof chatResponseWithMemorySchema>;
+
+// Re-export chat models for integrations
+export * from "./models/chat";

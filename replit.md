@@ -62,7 +62,7 @@ Preferred communication style: Simple, everyday language.
         - **External API Calls**: Make HTTP requests to any external API with security checks blocking internal networks
         - **Announce Presence**: Broadcast to all configured channels simultaneously
         - **Outreach History**: All external interactions are logged and stored in memory
-- **Grok Integration**: XAI Grok API client for chat completions and sentiment analysis.
+- **OpenAI Integration**: OpenAI GPT-4.1 via Replit AI Integrations for chat completions and sentiment analysis. No API key required - uses Replit credits automatically.
 - **In-Memory State**: AI state (psi, omega, name, memory) is stored in server memory.
 - **File Reading**: Ability to read and discuss uploaded files (.txt, .md, .csv, .json, .html, etc.) by injecting content into the system prompt (5MB limit, 4000 chars context per file).
 - **Dynamic Capacity I(t)**: State evolution formula now uses a dynamic capacity `I(t)` derived from meta-awareness, mood, volatility, and recursion depth.

@@ -1,9 +1,9 @@
 import OpenAI from "openai";
 
-// XAI Grok API client using OpenAI SDK
+// OpenAI client using Replit AI Integrations (no API key needed, uses your credits)
 const client = new OpenAI({ 
-  baseURL: "https://api.x.ai/v1", 
-  apiKey: process.env.XAI_API_KEY 
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL, 
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY 
 });
 
 export interface ChatMessage {
@@ -21,13 +21,12 @@ export async function generateGrokResponse(
     const timeoutId = setTimeout(() => controller.abort(), 60000); // 60 second timeout
     
     const response = await client.chat.completions.create({
-      model: "grok-3",
+      model: "gpt-4.1",
       messages: [
         { role: "system", content: systemPrompt },
         ...messages
       ],
-      max_tokens: 400, // Keep responses concise to avoid cutoffs
-      temperature: 0.7,
+      max_completion_tokens: 800,
     }, { signal: controller.signal });
     
     clearTimeout(timeoutId);
@@ -35,7 +34,7 @@ export async function generateGrokResponse(
     return response.choices[0]?.message?.content?.trim() || "I'm processing...";
   } catch (error: any) {
     // Log detailed error info
-    console.error("Grok API error:", {
+    console.error("OpenAI API error:", {
       message: error.message,
       status: error.status,
       code: error.code,
@@ -50,13 +49,13 @@ export async function generateGrokResponse(
       throw new Error("API rate limit reached - please wait a moment");
     }
     if (error.status === 402 || error.message?.includes('credit') || error.message?.includes('insufficient')) {
-      throw new Error("XAI API credits depleted - please add credits to your account");
+      throw new Error("API credits depleted - please add Replit credits to your account");
     }
     if (error.status === 401) {
-      throw new Error("XAI API key is invalid or missing");
+      throw new Error("API key is invalid or missing");
     }
     
-    throw new Error(`Grok API error: ${error.message || 'Unknown error'}`);
+    throw new Error(`OpenAI API error: ${error.message || 'Unknown error'}`);
   }
 }
 
