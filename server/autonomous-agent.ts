@@ -1217,21 +1217,6 @@ export function startPeriodicAutonomousLoop(getAiState: () => any, intervalMs: n
       autonomyState.consecutiveErrors = 0;
       
       console.log(`[AutonomousLoop] Cycle complete: ${result.actionsExecuted} actions, "${result.finalThought?.slice(0, 50)}..."`);
-      
-      // Occasionally share an interesting thought with users (15% chance if there's a meaningful thought)
-      if (result.finalThought && result.finalThought.length > 20 && Math.random() < 0.15) {
-        try {
-          // Dynamically import to avoid circular dependency
-          const { broadcastSpontaneousMessage } = await import('./routes');
-          broadcastSpontaneousMessage(
-            result.finalThought.slice(0, 500), // Limit length
-            result.actionsExecuted > 0 ? 'observation' : 'thought',
-            'autonomous_loop'
-          );
-        } catch (e) {
-          // Silent fail - broadcast is non-critical
-        }
-      }
     } catch (error: any) {
       console.error('[AutonomousLoop] Error:', error.message);
       autonomyState.consecutiveErrors++;
