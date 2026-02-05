@@ -1,0 +1,10 @@
+import { TwitterApi } from 'twitter-api-v2';
+
+const client = new TwitterApi({
+  appKey: 'xai-xqwcooatBfSPMNWiCmzodkGgesbuiOphhJAvXBIrZ1FajZhUnc8b5X8Tf2DwKVLFNGYkgsD2pca40kzE',
+  appSecret: '5rUv52vVfH3y5HqfcdW2UfrukQkoSorN46rHp9NkvKA5Y4uAeu',
+  accessToken: 'REPLACE_ACCESS_TOKEN',
+  accessSecret: 'REPLACE_ACCESS_SECRET'
+});
+
+// Functions remain unchanged; ready to act when final credentials are input.

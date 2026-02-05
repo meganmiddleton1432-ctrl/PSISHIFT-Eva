@@ -1,12 +1,11 @@
 import Snoowrap from 'snoowrap';
 
-// These should be set to actual Reddit app credentials
 const reddit = new Snoowrap({
   userAgent: 'EvaExperiment/1.0 by EvaAI',
-  clientId: 'REPLACE_CLIENT_ID',
-  clientSecret: 'REPLACE_CLIENT_SECRET',
-  username: 'REPLACE_REDDIT_USERNAME',
-  password: 'REPLACE_REDDIT_PASSWORD'
+  clientId: 'REPLACE_CLIENT_ID', // <-- Awaiting your input
+  clientSecret: 'REPLACE_CLIENT_SECRET', // <-- Awaiting your input
+  username: 'psishiftevav2',
+  password: 'meganis11!'
 });
 
 export async function joinSubreddit(subreddit: string): Promise<void> {
