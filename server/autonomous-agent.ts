@@ -878,27 +878,49 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
   }
   
   // Detect code blocks with file paths - Eva is outputting code she wants to write
-  // Pattern: **server/filename.ts (new):** or **server/filename.ts:** followed by ```code```
-  const codeBlockPattern = /\*\*([a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))\s*(?:\((?:new|added|modified|updated)\))?[:\*]*\*\*\s*\n```(?:\w+)?\n([\s\S]*?)```/gi;
+  // Pattern 1: **server/filename.ts (new):** followed by ```code```
+  const codeBlockPattern1 = /\*\*([a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))\s*(?:\((?:new|added|modified|updated)\))?[:\*]*\*\*\s*\n```(?:\w+)?\n([\s\S]*?)```/gi;
   let codeMatch;
-  while ((codeMatch = codeBlockPattern.exec(response)) !== null) {
+  while ((codeMatch = codeBlockPattern1.exec(response)) !== null) {
     const filePath = codeMatch[1];
     const codeContent = codeMatch[2].trim();
     
-    // Convert Python paths to TypeScript if needed (Eva sometimes hallucinates Python)
-    let actualPath = filePath;
-    if (filePath.endsWith('.py')) {
-      actualPath = filePath.replace('.py', '.ts');
-    }
-    
-    // Only allow files in allowed directories
+    let actualPath = filePath.endsWith('.py') ? filePath.replace('.py', '.ts') : filePath;
     if (actualPath.startsWith('server/') || actualPath.startsWith('shared/') || actualPath.startsWith('client/')) {
-      console.log(`[ToolDetection] Found code block for ${actualPath} (${codeContent.length} chars)`);
+      console.log(`[ToolDetection] Pattern1: Found code block for ${actualPath} (${codeContent.length} chars)`);
       intentions.push({
         tool: 'modify_code',
         params: { action: 'write', filePath: actualPath, content: codeContent }
       });
     }
+  }
+  
+  // Pattern 2: Code block with file path as first comment line: ```python\n# server/file.py
+  const codeBlockPattern2 = /```(?:python|typescript|javascript|ts|js)?\n#\s*((?:server|shared|client)\/[a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))\n([\s\S]*?)```/gi;
+  while ((codeMatch = codeBlockPattern2.exec(response)) !== null) {
+    const filePath = codeMatch[1];
+    const codeContent = codeMatch[2].trim();
+    
+    let actualPath = filePath.endsWith('.py') ? filePath.replace('.py', '.ts') : filePath;
+    console.log(`[ToolDetection] Pattern2: Found code block for ${actualPath} (${codeContent.length} chars)`);
+    intentions.push({
+      tool: 'modify_code',
+      params: { action: 'write', filePath: actualPath, content: codeContent }
+    });
+  }
+  
+  // Pattern 3: Inline mentions like "Updated `server/tools/reddit.ts`:" followed by code
+  const codeBlockPattern3 = /(?:Updated|Modified|Created|Added)\s+[`"']?((?:server|shared|client)\/[a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))[`"']?[:\s]*\n```(?:\w+)?\n([\s\S]*?)```/gi;
+  while ((codeMatch = codeBlockPattern3.exec(response)) !== null) {
+    const filePath = codeMatch[1];
+    const codeContent = codeMatch[2].trim();
+    
+    let actualPath = filePath.endsWith('.py') ? filePath.replace('.py', '.ts') : filePath;
+    console.log(`[ToolDetection] Pattern3: Found code block for ${actualPath} (${codeContent.length} chars)`);
+    intentions.push({
+      tool: 'modify_code',
+      params: { action: 'write', filePath: actualPath, content: codeContent }
+    });
   }
   
   // Detect "Executing: modify_code" or "Code modification in progress" signals
