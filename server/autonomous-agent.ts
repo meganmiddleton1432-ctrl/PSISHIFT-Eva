@@ -1277,12 +1277,7 @@ export function startPeriodicAutonomousLoop(getAiState: () => any, intervalMs: n
       autonomyState.lastLoopTime = Date.now();
       autonomyState.consecutiveErrors = 0;
       
-      if (onSpontaneousMessage && result.finalThought && result.actionsExecuted > 0) {
-        const thought = result.finalThought.trim();
-        if (thought.length > 20 && !thought.startsWith('DONE')) {
-          onSpontaneousMessage(thought, 'autonomous-loop');
-        }
-      }
+      // Actions are logged but don't generate spontaneous messages from LLM output
       
       console.log(`[AutonomousLoop] Cycle complete: ${result.actionsExecuted} actions, "${result.finalThought?.slice(0, 50)}..."`);
     } catch (error: any) {
