@@ -1840,8 +1840,24 @@ export default function Home() {
   useEffect(() => {
     const loadInitialState = async () => {
       try {
-        const response = await fetch('/api/state');
+        // Include session ID header for message persistence
+        const sessionId = localStorage.getItem('evaSessionId');
+        const headers: Record<string, string> = {};
+        if (sessionId) {
+          headers['X-Session-Id'] = sessionId;
+        }
+        
+        const response = await fetch('/api/state', {
+          credentials: 'include',
+          headers
+        });
         const data = await response.json();
+        
+        // Store session ID if server returns one
+        if (data.sessionId) {
+          localStorage.setItem('evaSessionId', data.sessionId);
+        }
+        
         if (data.state) {
           setAiState(data.state);
         }
