@@ -52,6 +52,9 @@ Preferred communication style: Simple, everyday language.
 - **AGI Capabilities** (Added Feb 2026):
     - **Scrapfly Web Crawling**: Real-time web scraping and content extraction using Scrapfly API. Eva can crawl any webpage, extract text, and learn from online sources.
     - **Code Self-Modification**: Eva can read and modify her own source code files (awareness-engine.ts, autonomous-agent.ts, grok.ts, routes.ts, schema.ts). All modifications are backed up and logged.
+        - **Language Validation**: Automatic detection and rejection of Python code in TypeScript files. Uses pattern-based scoring to compare Python patterns vs TypeScript patterns, rejecting code that scores higher as Python.
+        - **Code Templates**: Reference templates in `server/code-templates.ts` for correct TypeScript syntax patterns (API routes, integrations, components).
+        - **System Prompt Guidance**: Eva's prompt includes explicit TypeScript syntax examples and formatting instructions.
     - **Goal Decomposition System**: Complex goals are automatically broken into sub-goals with dependency tracking. Strategies include web-research-and-synthesis, hypothesis-driven-exploration, iterative-creation, and measure-analyze-improve.
     - **Learning-from-Mistakes Loop**: Analyzes response quality, identifies patterns and mistakes, records insights, and generates self-improvement prompts. Tracks average response quality over time.
     - **Multi-Tool Orchestration**: Chains multiple tools together to accomplish complex objectives. Supports sequential and parallel execution with dependency resolution.
