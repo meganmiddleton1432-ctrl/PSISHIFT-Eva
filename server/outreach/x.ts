@@ -1,17 +1,12 @@
 import { TwitterApi } from 'twitter-api-v2';
 
-let cachedClient: TwitterApi | null = null;
-
 function getClient(): TwitterApi {
-  if (!cachedClient) {
-    cachedClient = new TwitterApi({
-      appKey: process.env.X_API_KEY || '',
-      appSecret: process.env.X_API_SECRET || '',
-      accessToken: process.env.X_ACCESS_TOKEN || '',
-      accessSecret: process.env.X_ACCESS_SECRET || ''
-    });
-  }
-  return cachedClient;
+  return new TwitterApi({
+    appKey: process.env.X_API_KEY || '',
+    appSecret: process.env.X_API_SECRET || '',
+    accessToken: process.env.X_ACCESS_TOKEN || '',
+    accessSecret: process.env.X_ACCESS_SECRET || ''
+  });
 }
 
 export function isXConfigured(): boolean {
@@ -48,12 +43,19 @@ export async function postTweet(text: string): Promise<{
   }
 
   try {
+    const apiKey = process.env.X_API_KEY || '';
+    const accessToken = process.env.X_ACCESS_TOKEN || '';
     console.log('[X] Attempting to post tweet...');
+    console.log('[X] API Key starts with:', apiKey.substring(0, 5) + '...');
+    console.log('[X] Access Token starts with:', accessToken.substring(0, 10) + '...');
     const tweet = await getClient().readWrite.v2.tweet(text);
     console.log('[X] Posted tweet:', tweet.data.id);
     return { success: true, tweetId: tweet.data.id };
   } catch (error: any) {
     console.error('[X] Failed to post tweet:', error.message);
+    if (error.data) {
+      console.error('[X] Error details:', JSON.stringify(error.data));
+    }
     return { success: false, error: error.message };
   }
 }
