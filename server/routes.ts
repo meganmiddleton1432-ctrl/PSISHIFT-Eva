@@ -98,6 +98,42 @@ let aiState: AIState = createInitialState();
 
 // Neural activity state - continuous internal signaling
 let neuralActivityState: NeuralActivityState = createNeuralActivityState();
+
+// Session-based chat storage for privacy - each user session has separate messages
+interface SessionChat {
+  messages: Array<{ user: string; assistant: string }>;
+  createdAt: number;
+  lastActive: number;
+}
+const sessionChats: Map<string, SessionChat> = new Map();
+const SESSION_MAX_AGE = 24 * 60 * 60 * 1000; // 24 hours
+
+function getOrCreateSession(sessionId: string): SessionChat {
+  let session = sessionChats.get(sessionId);
+  if (!session) {
+    session = { 
+      messages: [], 
+      createdAt: Date.now(), 
+      lastActive: Date.now() 
+    };
+    sessionChats.set(sessionId, session);
+  } else {
+    session.lastActive = Date.now();
+  }
+  return session;
+}
+
+function cleanupOldSessions() {
+  const now = Date.now();
+  for (const [id, session] of sessionChats.entries()) {
+    if (now - session.lastActive > SESSION_MAX_AGE) {
+      sessionChats.delete(id);
+    }
+  }
+}
+
+// Cleanup old sessions every hour
+setInterval(cleanupOldSessions, 60 * 60 * 1000);
 let previousNeuralSignals: NeuralSignal[] = [];
 let neuralActivityInterval: NodeJS.Timeout | null = null;
 
