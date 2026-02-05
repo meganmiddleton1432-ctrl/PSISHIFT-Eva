@@ -351,6 +351,52 @@ const modifyCodeTool: Tool = {
           reversible: true
         });
         
+        // Shared language validation function for both full write and search/replace
+        const validateCodeLanguage = (code: string, targetFile: string): { valid: boolean; reason: string } => {
+          const isTypeScriptFile = targetFile.endsWith('.ts') || targetFile.endsWith('.tsx') || targetFile.endsWith('.js');
+          if (!isTypeScriptFile) return { valid: true, reason: 'Non-TS file' };
+          
+          // Strong Python indicators (high confidence patterns)
+          const strongPythonPatterns = [
+            /^from\s+[\w.]+\s+import\s+\w+/m,     // from x import y
+            /^def\s+\w+\s*\([^)]*\)\s*:\s*$/m,   // def foo():  (with line-ending colon)
+            /^class\s+\w+\s*(?:\([^)]*\))?\s*:\s*$/m, // class Foo: or class Foo(Base):
+            /^\s+def\s+__\w+__\s*\(/m,           // def __init__
+            /\bself\.\w+/,                        // self.attribute
+            /^\s*pass\s*$/m,                      // pass statement alone on line
+            /^import\s+\w+\s*$/m,                 // import praw (bare import, no from)
+            /if\s+__name__\s*==\s*['"]__main__['"]\s*:/m // if __name__ == "__main__":
+          ];
+          
+          // TypeScript/JavaScript positive indicators
+          const tsPatterns = [
+            /import\s+{[^}]+}\s+from\s+['"][^'"]+['"]/m,  // import { x } from 'y'
+            /import\s+\w+\s+from\s+['"][^'"]+['"]/m,       // import x from 'y'
+            /export\s+(const|function|class|interface|type)\s+/m, // export declarations
+            /function\s+\w+\s*\([^)]*\)\s*{/m,            // function foo() {
+            /const\s+\w+\s*[=:]/m,                        // const x = or const x:
+            /let\s+\w+\s*[=:]/m,                          // let x = or let x:
+            /:\s*(string|number|boolean|void|any|unknown|object)\b/m, // TS type annotations
+            /interface\s+\w+\s*{/m,                       // interface Foo {
+            /=>\s*{/m                                      // arrow functions
+          ];
+          
+          const pythonScore = strongPythonPatterns.filter(p => p.test(code)).length;
+          const tsScore = tsPatterns.filter(p => p.test(code)).length;
+          
+          // If definite Python (multiple strong patterns, no TS patterns)
+          if (pythonScore >= 2 && tsScore === 0) {
+            return { valid: false, reason: `Python code detected (${pythonScore} Python patterns, 0 TypeScript patterns)` };
+          }
+          
+          // If mixed/ambiguous but more Python than TS
+          if (pythonScore > tsScore && pythonScore >= 2) {
+            return { valid: false, reason: `Likely Python code (${pythonScore} Python vs ${tsScore} TypeScript patterns)` };
+          }
+          
+          return { valid: true, reason: `Validated (${tsScore} TS patterns, ${pythonScore} Python patterns)` };
+        };
+        
         if (search && replace) {
           if (!previousContent) {
             return { success: false, output: null, error: `File not found: ${filePath}` };
@@ -358,40 +404,40 @@ const modifyCodeTool: Tool = {
           if (!previousContent.includes(search)) {
             return { success: false, output: null, error: 'Search text not found in file' };
           }
-          const newContent = previousContent.replace(search, replace);
-          fs.writeFileSync(fullPath, newContent);
-          return {
-            success: true,
-            output: { filePath, action: 'search_replace', searchFound: true }
-          };
-        } else if (content) {
-          // Validate language - reject obvious Python code in TypeScript files
-          const isPythonCode = (code: string): boolean => {
-            const pythonPatterns = [
-              /^import\s+\w+$/m,                    // import praw (no 'from')
-              /^from\s+\w+\s+import/m,              // from x import y
-              /^class\s+\w+:/m,                     // class Foo:
-              /^def\s+\w+\s*\([^)]*\)\s*:/m,        // def foo():
-              /^\s+def\s+__init__/m,                // def __init__
-              /\bself\./,                           // self.xxx
-              /^\s*pass\s*$/m,                      // pass statement
-              /:\s*$/m                              // Python-style colon endings
-            ];
-            const matchCount = pythonPatterns.filter(p => p.test(code)).length;
-            return matchCount >= 2; // At least 2 Python patterns = likely Python
-          };
           
-          const isTypeScriptFile = filePath.endsWith('.ts') || filePath.endsWith('.tsx') || filePath.endsWith('.js');
-          
-          if (isTypeScriptFile && isPythonCode(content)) {
-            console.log(`[SelfModify] REJECTED: Python code detected in TypeScript file ${filePath}`);
-            console.log(`[SelfModify] Code sample: ${content.slice(0, 200)}...`);
+          // Validate the replacement text for Python code
+          const replaceValidation = validateCodeLanguage(replace, filePath);
+          if (!replaceValidation.valid) {
+            console.log(`[SelfModify] REJECTED search/replace: ${replaceValidation.reason}`);
             return { 
               success: false, 
               output: null, 
-              error: `Rejected: Python code cannot be written to TypeScript file. Please write TypeScript/JavaScript code with proper syntax (import from, class {}, function() {}, etc.)` 
+              error: `Rejected replacement: ${replaceValidation.reason}. Use TypeScript syntax.` 
             };
           }
+          
+          const newContent = previousContent.replace(search, replace);
+          fs.writeFileSync(fullPath, newContent);
+          console.log(`[SelfModify] Search/replace in ${filePath} (${replaceValidation.reason})`);
+          return {
+            success: true,
+            output: { filePath, action: 'search_replace', searchFound: true, validated: true }
+          };
+        } else if (content) {
+          // Use shared validateCodeLanguage function defined above
+          const validation = validateCodeLanguage(content, filePath);
+          
+          if (!validation.valid) {
+            console.log(`[SelfModify] REJECTED: ${validation.reason} in ${filePath}`);
+            console.log(`[SelfModify] Code sample: ${content.slice(0, 300)}...`);
+            return { 
+              success: false, 
+              output: null, 
+              error: `Rejected: ${validation.reason}. Please write TypeScript/JavaScript code with proper syntax (import { x } from 'y', function foo() {}, const x =, etc.)` 
+            };
+          }
+          
+          console.log(`[SelfModify] Language check: ${validation.reason}`);
           
           // Create parent directories if they don't exist
           const dirPath = path.dirname(fullPath);
