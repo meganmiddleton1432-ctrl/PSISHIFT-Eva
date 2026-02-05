@@ -365,10 +365,29 @@ const modifyCodeTool: Tool = {
             output: { filePath, action: 'search_replace', searchFound: true }
           };
         } else if (content) {
+          // Create parent directories if they don't exist
+          const dirPath = path.dirname(fullPath);
+          if (!fs.existsSync(dirPath)) {
+            fs.mkdirSync(dirPath, { recursive: true });
+            console.log(`[SelfModify] Created directory: ${dirPath}`);
+          }
+          
+          // Backup existing file if it exists
+          if (previousContent) {
+            const backupDir = path.join(process.cwd(), '.eva-backups');
+            if (!fs.existsSync(backupDir)) {
+              fs.mkdirSync(backupDir, { recursive: true });
+            }
+            const backupName = `${path.basename(filePath)}.${Date.now()}.backup`;
+            fs.writeFileSync(path.join(backupDir, backupName), previousContent);
+            console.log(`[SelfModify] Backed up: ${backupName}`);
+          }
+          
           fs.writeFileSync(fullPath, content);
+          console.log(`[SelfModify] ${previousContent ? 'Overwrote' : 'Created'}: ${filePath}`);
           return {
             success: true,
-            output: { filePath, action: 'full_write', bytesWritten: content.length }
+            output: { filePath, action: previousContent ? 'overwrite' : 'create', bytesWritten: content.length }
           };
         } else {
           return { success: false, output: null, error: 'content or search/replace required for write' };

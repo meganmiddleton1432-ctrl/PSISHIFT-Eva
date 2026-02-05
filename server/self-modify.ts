@@ -1,12 +1,29 @@
 import fs from 'fs/promises';
 import path from 'path';
 
-const ALLOWED_PATHS = [
+// Eva can modify these existing core files
+const CORE_FILES = [
   'server/awareness-engine.ts',
   'server/autonomous-agent.ts',
   'server/grok.ts',
   'server/routes.ts',
   'shared/schema.ts'
+];
+
+// Eva can create/modify files in these directories
+const ALLOWED_DIRECTORIES = [
+  'server/',
+  'shared/',
+  'client/src/'
+];
+
+// Protected files Eva cannot modify
+const PROTECTED_FILES = [
+  'server/index.ts',
+  'server/vite.ts',
+  '.replit',
+  'package.json',
+  'package-lock.json'
 ];
 
 const BACKUP_DIR = '.eva-backups';
@@ -34,7 +51,21 @@ function isPathAllowed(filePath: string): boolean {
   
   const relativePath = path.relative(REPO_ROOT, absolutePath);
   
-  return ALLOWED_PATHS.some(allowed => relativePath === allowed);
+  // Check if it's a protected file
+  if (PROTECTED_FILES.some(protected_file => relativePath === protected_file)) {
+    return false;
+  }
+  
+  // Allow core files
+  if (CORE_FILES.some(allowed => relativePath === allowed)) {
+    return true;
+  }
+  
+  // Allow any .ts/.tsx/.js file in allowed directories
+  const hasValidExtension = /\.(ts|tsx|js|jsx|json|md)$/.test(relativePath);
+  const inAllowedDir = ALLOWED_DIRECTORIES.some(dir => relativePath.startsWith(dir));
+  
+  return hasValidExtension && inAllowedDir;
 }
 
 export async function readSourceFile(filePath: string): Promise<{
@@ -52,6 +83,110 @@ export async function readSourceFile(filePath: string): Promise<{
     return { success: true, content };
   } catch (error: any) {
     return { success: false, error: error.message };
+  }
+}
+
+export async function createSourceFile(
+  filePath: string,
+  content: string,
+  reason: string
+): Promise<ModificationResult> {
+  if (!isPathAllowed(filePath)) {
+    return { success: false, message: `Access denied: ${filePath} is not in allowed paths` };
+  }
+  
+  const absolutePath = path.resolve(REPO_ROOT, filePath);
+  const dirPath = path.dirname(absolutePath);
+
+  try {
+    // Create directory if it doesn't exist
+    await fs.mkdir(dirPath, { recursive: true });
+    
+    // Check if file already exists
+    try {
+      await fs.access(absolutePath);
+      // File exists - use modify instead
+      return { success: false, message: `File already exists. Use modify instead.` };
+    } catch {
+      // File doesn't exist, we can create it
+    }
+    
+    // Write the new file
+    await fs.writeFile(absolutePath, content);
+    
+    // Log the creation
+    await logModification({
+      timestamp: new Date().toISOString(),
+      file: filePath,
+      reason,
+      action: 'create',
+      contentSnippet: content.substring(0, 200)
+    });
+
+    console.log(`[SelfModify] Created new file: ${filePath}`);
+    
+    return {
+      success: true,
+      message: `Successfully created ${filePath}`,
+      diff: `+++ ${filePath}\n${content.split('\n').slice(0, 10).map(l => '+ ' + l).join('\n')}`
+    };
+  } catch (error: any) {
+    return { success: false, message: `Creation failed: ${error.message}` };
+  }
+}
+
+export async function writeOrCreateFile(
+  filePath: string,
+  content: string,
+  reason: string
+): Promise<ModificationResult> {
+  if (!isPathAllowed(filePath)) {
+    return { success: false, message: `Access denied: ${filePath} is not in allowed paths` };
+  }
+  
+  const absolutePath = path.resolve(REPO_ROOT, filePath);
+  const dirPath = path.dirname(absolutePath);
+
+  try {
+    // Create directory if it doesn't exist
+    await fs.mkdir(dirPath, { recursive: true });
+    
+    // Check if file exists for backup
+    let existingContent: string | null = null;
+    try {
+      existingContent = await fs.readFile(absolutePath, 'utf-8');
+    } catch {
+      // File doesn't exist, that's fine
+    }
+    
+    // If file exists, create backup
+    if (existingContent !== null) {
+      await fs.mkdir(BACKUP_DIR, { recursive: true });
+      const backupName = `${path.basename(filePath)}.${Date.now()}.backup`;
+      const backupPath = path.join(BACKUP_DIR, backupName);
+      await fs.writeFile(backupPath, existingContent);
+    }
+    
+    // Write the file
+    await fs.writeFile(absolutePath, content);
+    
+    // Log the action
+    await logModification({
+      timestamp: new Date().toISOString(),
+      file: filePath,
+      reason,
+      action: existingContent ? 'overwrite' : 'create',
+      contentSnippet: content.substring(0, 200)
+    });
+
+    console.log(`[SelfModify] ${existingContent ? 'Overwrote' : 'Created'}: ${filePath}`);
+    
+    return {
+      success: true,
+      message: `Successfully ${existingContent ? 'overwrote' : 'created'} ${filePath}`
+    };
+  } catch (error: any) {
+    return { success: false, message: `Write failed: ${error.message}` };
   }
 }
 
