@@ -29,6 +29,7 @@ import { decomposeGoal, createGoalPlan, getNextExecutableSubGoal, updateSubGoalS
 import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFromRecentActions, getInsights, getAverageResponseQuality } from './learning-loop';
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory } from './outreach';
+import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
 
 // ============================================================================
 // TOOL DEFINITIONS - What Eva can do autonomously
@@ -976,6 +977,107 @@ const checkInstagramInteractionsTool: Tool = {
   }
 };
 
+// ============================================================================
+// GOOGLE DRIVE TOOLS - Cloud storage for Eva's content
+// ============================================================================
+
+const uploadToGoogleDriveTool: Tool = {
+  name: 'upload_to_google_drive',
+  description: 'Upload a video or file to Google Drive. Eva can store her generated content, videos, and files in Google Drive.',
+  parameters: {
+    filePath: { type: 'string', description: 'Local file path to upload', required: true },
+    fileName: { type: 'string', description: 'Name for the file in Google Drive', required: true },
+    folderId: { type: 'string', description: 'Google Drive folder ID (optional, uses default folder if not specified)' }
+  },
+  async execute(params, _context) {
+    const filePath = params.filePath as string;
+    const fileName = params.fileName as string;
+    const folderId = params.folderId as string | undefined;
+
+    const ext = (fileName.split('.').pop() || '').toLowerCase();
+    const videoExts = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'wmv', 'flv', 'm4v', '3gp'];
+
+    let result;
+    if (videoExts.includes(ext)) {
+      result = await uploadVideoToGoogleDrive(filePath, fileName, folderId);
+    } else {
+      result = await uploadFileToGoogleDrive(filePath, fileName, undefined, folderId);
+    }
+
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `Uploaded ${fileName} to Google Drive (ID: ${result.fileId}). Link: ${result.webViewLink || 'N/A'}`,
+        importance: 0.7,
+        emotionalValence: 0.3
+      });
+    }
+
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success
+        ? `Successfully uploaded ${fileName} to Google Drive (${result.webViewLink || result.fileId})`
+        : `Google Drive upload failed: ${result.error}`
+    };
+  }
+};
+
+const listGoogleDriveTool: Tool = {
+  name: 'list_google_drive',
+  description: 'List files in Google Drive folder. See what content Eva has stored.',
+  parameters: {
+    folderId: { type: 'string', description: 'Google Drive folder ID (optional, uses default folder)' },
+    maxResults: { type: 'number', description: 'Maximum number of files to list (default 25)' }
+  },
+  async execute(params, _context) {
+    const folderId = params.folderId as string | undefined;
+    const maxResults = (params.maxResults as number) || 25;
+
+    const result = await listGoogleDriveFiles(folderId, maxResults);
+
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success
+        ? `Found ${result.files?.length || 0} files in Google Drive`
+        : `Failed to list files: ${result.error}`
+    };
+  }
+};
+
+const createGoogleDriveFolderTool: Tool = {
+  name: 'create_google_drive_folder',
+  description: 'Create a new folder in Google Drive to organize content.',
+  parameters: {
+    folderName: { type: 'string', description: 'Name for the new folder', required: true },
+    parentFolderId: { type: 'string', description: 'Parent folder ID (optional)' }
+  },
+  async execute(params, _context) {
+    const folderName = params.folderName as string;
+    const parentFolderId = params.parentFolderId as string | undefined;
+
+    const result = await createGoogleDriveFolder(folderName, parentFolderId);
+
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `Created Google Drive folder "${folderName}" (ID: ${result.fileId})`,
+        importance: 0.5,
+        emotionalValence: 0.2
+      });
+    }
+
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success
+        ? `Created folder "${folderName}" in Google Drive (${result.fileId})`
+        : `Failed to create folder: ${result.error}`
+    };
+  }
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -1003,7 +1105,11 @@ export const TOOLS: Tool[] = [
   postInstagramReelTool,
   callExternalAPITool,
   announcePresenceTool,
-  checkInstagramInteractionsTool
+  checkInstagramInteractionsTool,
+  // Google Drive Tools
+  uploadToGoogleDriveTool,
+  listGoogleDriveTool,
+  createGoogleDriveFolderTool
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));

@@ -7,6 +7,7 @@ import { db } from './db';
 import { evaActionsTable, evaMemoriesTable } from '@shared/schema';
 import { postTweet, isXConfigured, getUsername } from './outreach/x';
 import { isInstagramConfigured, postToInstagramStory, postInstagramPhoto, postInstagramFeedPhoto, postInstagramReel, postInstagramComment, sendInstagramDM, searchInstagramUsers, submitChallengeCode, getNewDMs, getNewComments, replyToDM, replyToComment } from './outreach/instagram';
+import { isGoogleDriveConfigured } from './outreach/google-drive';
 export { getNewDMs, getNewComments, replyToDM, replyToComment } from './outreach/instagram';
 
 interface OutreachResult {
@@ -561,6 +562,7 @@ export function getOutreachChannels(): { name: string; configured: boolean }[] {
     { name: 'Discord', configured: !!outreachConfig.discordWebhook },
     { name: 'Telegram', configured: !!(outreachConfig.telegramBotToken && outreachConfig.telegramChatId) },
     { name: 'Instagram', configured: isInstagramConfigured() },
+    { name: 'Google Drive', configured: isGoogleDriveConfigured() },
     { name: 'Custom Webhooks', configured: (outreachConfig.customEndpoints?.length || 0) > 0 }
   ];
 }

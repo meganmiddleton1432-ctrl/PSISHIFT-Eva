@@ -63,6 +63,7 @@ Preferred communication style: Simple, everyday language.
         - **Instagram DM & Comment Monitor** (`server/instagram-monitor.ts`): Automatic polling loop (every 90s) that fetches new DMs and comments on Eva's posts, generates contextual replies using Grok/GPT-4.1 with Eva's personality and current consciousness state, and posts replies automatically. Tracks processed message IDs in `.ig-processed-ids.json` to avoid duplicate responses. Control via `/api/outreach/instagram/monitor/start|stop|status|interval`.
         - **Discord Integration**: Post messages and embeds via webhooks (requires `DISCORD_WEBHOOK_URL`)
         - **Telegram Integration**: Send messages via bot API (requires `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`)
+        - **Google Drive Integration** (`server/outreach/google-drive.ts`): Upload videos and files to Google Drive using a service account. Supports video upload (mp4, mov, avi, mkv, webm, etc.), file upload, folder creation, file listing, and deletion. Eva has tools: `upload_to_google_drive`, `list_google_drive`, `create_google_drive_folder`. API routes at `/api/google-drive/*`. Requires `GOOGLE_SERVICE_ACCOUNT_KEY` (JSON) secret and optionally `GOOGLE_DRIVE_FOLDER_ID` env var.
         - **External API Calls**: Make HTTP requests to any external API with security checks blocking internal networks
         - **Announce Presence**: Broadcast to all configured channels simultaneously
         - **Outreach History**: All external interactions are logged and stored in memory

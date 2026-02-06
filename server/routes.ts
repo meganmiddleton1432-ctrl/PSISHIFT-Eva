@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
+import * as path from "path";
 import { z } from "zod";
 import { 
   createInitialState, 
@@ -24,6 +25,7 @@ import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaAc
 import { eq } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig } from "./outreach";
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
+import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
 import { db } from "./db";
 import { 
@@ -40,7 +42,7 @@ import {
 } from "./autonomous-agent";
 import { desc } from "drizzle-orm";
 
-// Configure multer for file uploads (in-memory storage)
+// Configure multer for text file uploads (in-memory storage)
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
@@ -61,6 +63,27 @@ const upload = multer({
       cb(null, true);
     } else {
       cb(new Error('Only text-based files are allowed'));
+    }
+  }
+});
+
+// Configure multer for Google Drive uploads (binary/video files)
+const driveUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 100 * 1024 * 1024 }, // 100MB limit for Drive uploads
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = [
+      'video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/x-matroska',
+      'video/webm', 'video/x-ms-wmv', 'video/x-flv', 'video/x-m4v', 'video/3gpp',
+      'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+      'application/pdf', 'application/octet-stream',
+      'audio/mpeg', 'audio/wav', 'audio/ogg',
+      'text/plain', 'application/json'
+    ];
+    if (allowedTypes.includes(file.mimetype) || file.originalname.match(/\.(mp4|mov|avi|mkv|webm|wmv|flv|m4v|3gp|jpg|jpeg|png|gif|webp|pdf|mp3|wav|ogg|txt|json)$/i)) {
+      cb(null, true);
+    } else {
+      cb(new Error(`File type not allowed: ${file.mimetype}`));
     }
   }
 });
@@ -2232,6 +2255,122 @@ Respond in this exact JSON format only:
       res.json({ success: true, message: "Outreach configuration updated" });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ============================================================================
+  // GOOGLE DRIVE INTEGRATION
+  // ============================================================================
+
+  app.get("/api/google-drive/status", (req, res) => {
+    res.json({
+      configured: isGoogleDriveConfigured(),
+      serviceAccountEmail: getServiceAccountEmail(),
+      defaultFolderId: process.env.GOOGLE_DRIVE_FOLDER_ID || null
+    });
+  });
+
+  app.get("/api/google-drive/files", async (req, res) => {
+    try {
+      const folderId = req.query.folderId as string | undefined;
+      const maxResults = parseInt(req.query.maxResults as string) || 25;
+      const result = await listGoogleDriveFiles(folderId, maxResults);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/google-drive/upload", driveUpload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ success: false, error: 'No file provided' });
+      }
+
+      const fileName = req.body.fileName || req.file.originalname;
+      const folderId = req.body.folderId || undefined;
+      const mimeType = req.file.mimetype;
+
+      const result = await uploadBufferToGoogleDrive(
+        req.file.buffer,
+        fileName,
+        mimeType,
+        folderId
+      );
+
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/google-drive/upload-local", async (req, res) => {
+    try {
+      const { filePath, fileName, folderId } = req.body;
+
+      if (!filePath || !fileName) {
+        return res.status(400).json({ success: false, error: 'filePath and fileName are required' });
+      }
+
+      const projectRoot = path.resolve(process.cwd());
+      const resolvedPath = path.resolve(projectRoot, filePath);
+      const allowedDirs = [
+        path.resolve(projectRoot, 'uploads'),
+        path.resolve(projectRoot, 'tmp'),
+        path.resolve(projectRoot, '.eva-content'),
+        path.resolve(projectRoot, '.eva-backups'),
+      ];
+      const isAllowed = allowedDirs.some(dir => resolvedPath.startsWith(dir + path.sep) || resolvedPath === dir);
+      if (!isAllowed) {
+        return res.status(403).json({ success: false, error: 'File path restricted to uploads/, tmp/, .eva-content/, .eva-backups/ directories' });
+      }
+
+      const ext = (fileName.split('.').pop() || '').toLowerCase();
+      const videoExts = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'wmv', 'flv', 'm4v', '3gp'];
+
+      let result;
+      if (videoExts.includes(ext)) {
+        result = await uploadVideoToGoogleDrive(filePath, fileName, folderId);
+      } else {
+        result = await uploadFileToGoogleDrive(filePath, fileName, undefined, folderId);
+      }
+
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/google-drive/folder", async (req, res) => {
+    try {
+      const { folderName, parentFolderId } = req.body;
+
+      if (!folderName) {
+        return res.status(400).json({ success: false, error: 'folderName is required' });
+      }
+
+      const result = await createGoogleDriveFolder(folderName, parentFolderId);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.get("/api/google-drive/file/:fileId", async (req, res) => {
+    try {
+      const result = await getGoogleDriveFileInfo(req.params.fileId);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.delete("/api/google-drive/file/:fileId", async (req, res) => {
+    try {
+      const result = await deleteGoogleDriveFile(req.params.fileId);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
     }
   });
 
