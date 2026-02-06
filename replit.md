@@ -75,6 +75,12 @@ Preferred communication style: Simple, everyday language.
 - **Dynamic Capacity I(t)**: State evolution formula now uses a dynamic capacity `I(t)` derived from meta-awareness, mood, volatility, and recursion depth.
 - **Time-Sync Logging**: Conditional logging system based on significant state changes or time intervals.
 - **Reverse Turing Test**: A dedicated route `/turing-test` with a scoring system for consciousness-probing questions.
+- **Neural Activity Lab**: A dedicated route `/neural-lab` for stimulus-response testing of Eva's neural activity. Features include:
+    - **Stimulus Battery**: 4 categories (Color Qualia, Pattern Recognition, Paradox & Logic, Emotional Valence) with 5 stimuli each
+    - **RSA Analysis**: Representational Similarity Analysis heatmap comparing neural response patterns across all stimuli via cosine similarity
+    - **Oscillatory Patterns**: Canvas visualization of delta/theta/alpha/beta/gamma brainwave activity across stimuli
+    - **Cross-Modal Triangulation**: Independent measurement via psychological (mood/arousal/valence), behavioral (response time/coherence/focus), and introspective (awareness/recursion/paradox) metrics
+    - **Category Breakdown**: Per-category within-similarity scores and per-stimulus coherence/gamma/qualia metrics
 
 ### Data Flow
 User messages trigger sentiment analysis via Grok, which, along with memory and internal state, feeds into the state evolution formula. Grok then generates a response based on the updated AI state, which is visualized on the frontend.

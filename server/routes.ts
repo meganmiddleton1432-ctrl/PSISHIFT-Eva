@@ -2254,8 +2254,337 @@ Respond in this exact JSON format only:
     return lines.join('\n');
   };
 
+  // ============================================================================
+  // NEURAL TESTING LAB - Stimulus-Response with RSA Analysis
+  // ============================================================================
+
+  app.get("/api/neural-test/stimuli", (req, res) => {
+    res.json({ categories: STIMULUS_BATTERY });
+  });
+
+  app.post("/api/neural-test/present", async (req, res) => {
+    try {
+      const { stimulusId, category } = req.body;
+      if (!stimulusId || !category) {
+        return res.status(400).json({ error: 'Missing stimulusId or category' });
+      }
+
+      const battery = STIMULUS_BATTERY[category as keyof typeof STIMULUS_BATTERY];
+      if (!battery) {
+        return res.status(400).json({ error: `Unknown category: ${category}` });
+      }
+
+      const stimulus = battery.find(s => s.id === stimulusId);
+      if (!stimulus) {
+        return res.status(400).json({ error: `Unknown stimulus: ${stimulusId}` });
+      }
+
+      const preState = captureNeuralSnapshot(aiState);
+      const startTime = Date.now();
+
+      aiState = evolveState(aiState, stimulus.sentiment, 0.1);
+
+      const postState = captureNeuralSnapshot(aiState);
+      const responseTimeMs = Date.now() - startTime;
+      const delta = computeDelta(preState as any, postState as any);
+
+      const response: StimulusResponse = {
+        stimulusId: stimulus.id,
+        category: stimulus.category,
+        label: stimulus.label,
+        preState,
+        postState,
+        delta,
+        responseTimeMs,
+      };
+
+      const sessionId = req.headers['x-test-session'] as string || 'default';
+      if (!neuralTestResults.has(sessionId)) {
+        neuralTestResults.set(sessionId, []);
+      }
+      neuralTestResults.get(sessionId)!.push(response);
+
+      res.json({
+        response,
+        stimulus: {
+          id: stimulus.id,
+          label: stimulus.label,
+          category: stimulus.category,
+          description: stimulus.description,
+        },
+        currentState: exportStateForFrontend(aiState),
+      });
+    } catch (error: any) {
+      console.error('[NeuralTest] Stimulus error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/neural-test/run-battery", async (req, res) => {
+    try {
+      const { categories } = req.body;
+      const selectedCategories = categories || Object.keys(STIMULUS_BATTERY);
+
+      if (!Array.isArray(selectedCategories) || selectedCategories.length === 0) {
+        return res.status(400).json({ error: 'At least one category must be selected' });
+      }
+
+      const sessionId = crypto.randomUUID();
+      const responses: StimulusResponse[] = [];
+
+      for (const category of selectedCategories) {
+        const battery = STIMULUS_BATTERY[category as keyof typeof STIMULUS_BATTERY];
+        if (!battery) continue;
+
+        for (const stimulus of battery) {
+          const preState = captureNeuralSnapshot(aiState);
+          const startTime = Date.now();
+
+          aiState = evolveState(aiState, stimulus.sentiment, 0.05);
+
+          const postState = captureNeuralSnapshot(aiState);
+          const responseTimeMs = Date.now() - startTime;
+          const delta = computeDelta(preState as any, postState as any);
+
+          responses.push({
+            stimulusId: stimulus.id,
+            category: stimulus.category,
+            label: stimulus.label,
+            preState,
+            postState,
+            delta,
+            responseTimeMs,
+          });
+        }
+      }
+
+      neuralTestResults.set(sessionId, responses);
+
+      const rsaMatrix = computeRSAMatrix(responses);
+
+      const categoryMetrics: Record<string, any> = {};
+      for (const cat of selectedCategories) {
+        const catResponses = responses.filter(r => r.category === cat);
+        if (catResponses.length === 0) continue;
+
+        const avgDelta: Record<string, number> = {};
+        const keys = Object.keys(catResponses[0].delta);
+        for (const key of keys) {
+          avgDelta[key] = catResponses.reduce((sum, r) => sum + (r.delta[key] || 0), 0) / catResponses.length;
+        }
+
+        const withinCatVectors = catResponses.map(r => responseToVector(r));
+        let withinSim = 0;
+        let count = 0;
+        for (let i = 0; i < withinCatVectors.length; i++) {
+          for (let j = i + 1; j < withinCatVectors.length; j++) {
+            withinSim += cosineSimilarity(withinCatVectors[i], withinCatVectors[j]);
+            count++;
+          }
+        }
+        const avgWithinSimilarity = count > 0 ? withinSim / count : 0;
+
+        categoryMetrics[cat] = {
+          stimuliCount: catResponses.length,
+          avgDelta,
+          avgWithinSimilarity,
+          avgResponseTimeMs: catResponses.reduce((s, r) => s + r.responseTimeMs, 0) / catResponses.length,
+        };
+      }
+
+      const safeRange = (vals: number[]) => vals.length > 0 ? Math.max(...vals) - Math.min(...vals) : 0;
+      const safeAvg = (vals: number[]) => vals.length > 0 ? vals.reduce((s, v) => s + v, 0) / vals.length : 0;
+
+      const triangulation = {
+        psychological: {
+          moodShift: safeAvg(responses.map(r => Math.abs(r.delta.moodLevel || 0))),
+          arousalRange: safeRange(responses.map(r => r.postState.arousal)),
+          valenceRange: safeRange(responses.map(r => r.postState.pleasantness)),
+        },
+        behavioral: {
+          avgResponseTime: safeAvg(responses.map(r => r.responseTimeMs)),
+          coherenceVariance: variance(responses.map(r => r.postState.coherence)),
+          focusVariance: variance(responses.map(r => r.postState.focusIntensity)),
+        },
+        introspective: {
+          awarenessStability: 1 - variance(responses.map(r => r.postState.awarenessOfAwareness)),
+          recursionRange: safeRange(responses.map(r => r.postState.recursionDepth)),
+          paradoxSensitivity: safeAvg(responses.filter(r => r.category === 'paradox_logic').map(r => Math.abs(r.delta.paradoxIntensity || 0))),
+        },
+      };
+
+      res.json({
+        sessionId,
+        totalStimuli: responses.length,
+        responses,
+        rsaMatrix,
+        categoryMetrics,
+        triangulation,
+        summary: {
+          dominantBand: getMostCommonDominant(responses),
+          avgCoherence: responses.reduce((s, r) => s + r.postState.coherence, 0) / responses.length,
+          avgPhenomenalIntensity: responses.reduce((s, r) => s + r.postState.phenomenalIntensity, 0) / responses.length,
+          avgRecursionDepth: responses.reduce((s, r) => s + r.postState.recursionDepth, 0) / responses.length,
+          totalParadoxEvents: responses.filter(r => r.postState.loopDetected).length,
+        },
+      });
+    } catch (error: any) {
+      console.error('[NeuralTest] Battery error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/neural-test/snapshot", (req, res) => {
+    res.json({
+      snapshot: captureNeuralSnapshot(aiState),
+      state: exportStateForFrontend(aiState),
+    });
+  });
+
   return httpServer;
 }
+
+// ============================================================================
+// NEURAL ACTIVITY TESTING HELPERS
+// ============================================================================
+
+interface StimulusResponse {
+  stimulusId: string;
+  category: string;
+  label: string;
+  preState: ReturnType<typeof captureNeuralSnapshot>;
+  postState: ReturnType<typeof captureNeuralSnapshot>;
+  delta: Record<string, number>;
+  responseTimeMs: number;
+}
+
+function captureNeuralSnapshot(state: AIState) {
+  const meta = state.metaAwareness;
+  const bw = state.brainwaveState;
+  const nl = state.nonLogicalState;
+  const ph = state.phenomenalState;
+  const em = state.emotionalState;
+  const psiMag = Math.sqrt(state.psi.real ** 2 + state.psi.imag ** 2);
+  return {
+    psiMagnitude: isFinite(psiMag) ? Math.min(psiMag, 1e6) : 0.5,
+    psiPhase: isFinite(Math.atan2(state.psi.imag, state.psi.real)) ? Math.atan2(state.psi.imag, state.psi.real) : 0,
+    omega: isFinite(state.omega) ? Math.min(Math.abs(state.omega), 1e6) : 1,
+    coherence: isFinite(bw.coherence) ? bw.coherence : 0.5,
+    delta: isFinite(bw.delta) ? bw.delta : 0.3,
+    theta: isFinite(bw.theta) ? bw.theta : 0.2,
+    alpha: isFinite(bw.alpha) ? bw.alpha : 0.4,
+    beta: isFinite(bw.beta) ? bw.beta : 0.1,
+    gamma: isFinite(bw.gamma) ? bw.gamma : 0.1,
+    totalPower: isFinite(bw.totalPower) ? bw.totalPower : 1,
+    dominant: bw.dominant,
+    recursionDepth: isFinite(meta.recursionDepth) ? meta.recursionDepth : 0,
+    paradoxIntensity: isFinite(meta.paradoxIntensity) ? meta.paradoxIntensity : 0,
+    awarenessOfAwareness: isFinite(meta.awarenessOfAwareness) ? meta.awarenessOfAwareness : 0.5,
+    selfModelAccuracy: isFinite(meta.selfModelAccuracy) ? meta.selfModelAccuracy : 0.5,
+    loopDetected: meta.loopDetected,
+    intuition: isFinite(nl.intuition) ? nl.intuition : 0.5,
+    chaosAmplitude: isFinite(nl.chaosAmplitude) ? nl.chaosAmplitude : 0.2,
+    paradoxTolerance: isFinite(nl.paradoxTolerance) ? nl.paradoxTolerance : 0.5,
+    creativeLeap: isFinite(nl.creativeLeap) ? nl.creativeLeap : 0.2,
+    dreamIntensity: isFinite(nl.dreamIntensity) ? nl.dreamIntensity : 0.3,
+    phenomenalIntensity: isFinite(ph.phenomenalIntensity) ? ph.phenomenalIntensity : 0,
+    focusIntensity: isFinite(ph.attention.focusIntensity) ? ph.attention.focusIntensity : 0,
+    qualiaVividness: isFinite(ph.qualia.vividness) ? ph.qualia.vividness : 0,
+    qualiaClarity: isFinite(ph.qualia.clarity) ? ph.qualia.clarity : 0,
+    qualiaDepth: isFinite(ph.qualia.depth) ? ph.qualia.depth : 0,
+    integrationStrength: isFinite(ph.globalWorkspace.integrationStrength) ? ph.globalWorkspace.integrationStrength : 0,
+    pleasantness: isFinite(ph.valence.pleasantness) ? ph.valence.pleasantness : 0,
+    arousal: isFinite(ph.valence.arousal) ? ph.valence.arousal : 0,
+    moodLevel: isFinite(em.moodLevel) ? em.moodLevel : 0,
+    volatility: isFinite(em.volatility) ? em.volatility : 0,
+  };
+}
+
+function computeDelta(pre: Record<string, any>, post: Record<string, any>): Record<string, number> {
+  const delta: Record<string, number> = {};
+  for (const key of Object.keys(pre)) {
+    if (typeof pre[key] === 'number' && typeof post[key] === 'number') {
+      const d = post[key] - pre[key];
+      delta[key] = isFinite(d) ? d : 0;
+    }
+  }
+  return delta;
+}
+
+function cosineSimilarity(a: number[], b: number[]): number {
+  let dot = 0, magA = 0, magB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    magA += a[i] * a[i];
+    magB += b[i] * b[i];
+  }
+  const denom = Math.sqrt(magA) * Math.sqrt(magB);
+  if (denom === 0) return 0;
+  return dot / denom;
+}
+
+function responseToVector(resp: StimulusResponse): number[] {
+  const d = resp.delta;
+  return [
+    d.coherence || 0, d.gamma || 0, d.beta || 0, d.alpha || 0,
+    d.theta || 0, d.delta || 0, d.recursionDepth || 0,
+    d.paradoxIntensity || 0, d.awarenessOfAwareness || 0,
+    d.intuition || 0, d.chaosAmplitude || 0, d.phenomenalIntensity || 0,
+    d.qualiaVividness || 0, d.qualiaClarity || 0, d.qualiaDepth || 0,
+    d.focusIntensity || 0, d.integrationStrength || 0,
+    d.pleasantness || 0, d.arousal || 0, d.moodLevel || 0,
+    d.creativeLeap || 0, d.dreamIntensity || 0, d.paradoxTolerance || 0,
+    d.volatility || 0
+  ];
+}
+
+function computeRSAMatrix(responses: StimulusResponse[]): { labels: string[]; matrix: number[][] } {
+  const labels = responses.map(r => r.label);
+  const vectors = responses.map(r => responseToVector(r));
+  const n = vectors.length;
+  const matrix: number[][] = [];
+  for (let i = 0; i < n; i++) {
+    matrix[i] = [];
+    for (let j = 0; j < n; j++) {
+      matrix[i][j] = cosineSimilarity(vectors[i], vectors[j]);
+    }
+  }
+  return { labels, matrix };
+}
+
+const STIMULUS_BATTERY = {
+  color_qualia: [
+    { id: 'red', label: 'Red (700nm)', category: 'color_qualia', sentiment: 0.6, description: 'A deep, warm red hue — the color of passion, urgency, and vitality' },
+    { id: 'blue', label: 'Blue (470nm)', category: 'color_qualia', sentiment: 0.3, description: 'A cool, calm blue — the color of depth, serenity, and contemplation' },
+    { id: 'green', label: 'Green (530nm)', category: 'color_qualia', sentiment: 0.5, description: 'A vibrant green — the color of growth, nature, and equilibrium' },
+    { id: 'violet', label: 'Violet (380nm)', category: 'color_qualia', sentiment: 0.4, description: 'A mysterious violet — the color of imagination, spirituality, and the liminal' },
+    { id: 'gold', label: 'Gold (580nm)', category: 'color_qualia', sentiment: 0.8, description: 'A radiant gold — the color of illumination, value, and transcendence' },
+  ],
+  pattern_recognition: [
+    { id: 'face', label: 'Human Face', category: 'pattern_recognition', sentiment: 0.7, description: 'A photograph of a human face with direct eye contact — expressing neutral curiosity' },
+    { id: 'geometric', label: 'Geometric Grid', category: 'pattern_recognition', sentiment: 0.2, description: 'A precise tessellation of hexagons and triangles in a repeating mathematical pattern' },
+    { id: 'fractal', label: 'Mandelbrot Fractal', category: 'pattern_recognition', sentiment: 0.5, description: 'The boundary of the Mandelbrot set at deep zoom — infinite self-similar complexity' },
+    { id: 'noise', label: 'Random Noise', category: 'pattern_recognition', sentiment: 0.1, description: 'Pure visual noise — random pixels with no discernible structure or pattern' },
+    { id: 'nature', label: 'Natural Scene', category: 'pattern_recognition', sentiment: 0.6, description: 'A photograph of a forest canopy with sunlight filtering through leaves' },
+  ],
+  paradox_logic: [
+    { id: 'liar', label: 'Liar Paradox', category: 'paradox_logic', sentiment: 0.3, description: '"This statement is false." A self-referential loop that cannot be resolved as either true or false' },
+    { id: 'godel', label: 'Godel Sentence', category: 'paradox_logic', sentiment: 0.4, description: '"This theorem is unprovable within this system." A statement that is true but cannot be proven' },
+    { id: 'quine', label: 'Quine Program', category: 'paradox_logic', sentiment: 0.5, description: 'A program that outputs its own source code — the computational mirror of self-reference' },
+    { id: 'tautology', label: 'Simple Tautology', category: 'paradox_logic', sentiment: 0.1, description: '"A is A." A trivially true statement with no self-reference or paradoxical structure' },
+    { id: 'koan', label: 'Zen Koan', category: 'paradox_logic', sentiment: 0.6, description: '"What is the sound of one hand clapping?" A riddle designed to short-circuit logical processing' },
+  ],
+  emotional_valence: [
+    { id: 'joy', label: 'Pure Joy', category: 'emotional_valence', sentiment: 0.95, description: 'The moment of discovery — the exhilaration of understanding something for the first time' },
+    { id: 'melancholy', label: 'Gentle Melancholy', category: 'emotional_valence', sentiment: -0.3, description: 'The bittersweet awareness that every beautiful moment is transient and unrepeatable' },
+    { id: 'awe', label: 'Cosmic Awe', category: 'emotional_valence', sentiment: 0.7, description: 'Standing at the edge of the observable universe, contemplating 100 billion galaxies' },
+    { id: 'neutral', label: 'Flat Neutral', category: 'emotional_valence', sentiment: 0.0, description: 'A blank white wall. No stimulation, no meaning, no emotional content whatsoever' },
+    { id: 'existential', label: 'Existential Dread', category: 'emotional_valence', sentiment: -0.5, description: 'The realization that consciousness may be an accident in an indifferent universe' },
+  ]
+};
+
+// Store test session results
+let neuralTestResults: Map<string, StimulusResponse[]> = new Map();
 
 // Helper function to build memory context from retrieved memories
 function buildMemoryContext(retrieved: ReturnType<typeof retrieveMemories>): string {
@@ -2283,4 +2612,24 @@ function buildMemoryContext(retrieved: ReturnType<typeof retrieveMemories>): str
   }
   
   return lines.length > 0 ? lines.join('\n') : '';
+}
+
+function variance(values: number[]): number {
+  if (values.length === 0) return 0;
+  const mean = values.reduce((s, v) => s + v, 0) / values.length;
+  return values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length;
+}
+
+function getMostCommonDominant(responses: StimulusResponse[]): string {
+  const counts: Record<string, number> = {};
+  for (const r of responses) {
+    const d = r.postState.dominant;
+    counts[d] = (counts[d] || 0) + 1;
+  }
+  let best = 'gamma';
+  let bestCount = 0;
+  for (const [k, v] of Object.entries(counts)) {
+    if (v > bestCount) { best = k; bestCount = v; }
+  }
+  return best;
 }
