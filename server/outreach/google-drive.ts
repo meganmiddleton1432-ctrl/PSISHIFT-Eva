@@ -102,15 +102,24 @@ function saveTokens(tokens: any): void {
 
 let oauth2Client: any = null;
 
+export function getRedirectUri(): string {
+  if (process.env.GOOGLE_OAUTH_REDIRECT_URI) {
+    return process.env.GOOGLE_OAUTH_REDIRECT_URI;
+  }
+  if (process.env.REPLIT_DEV_DOMAIN) {
+    return `https://${process.env.REPLIT_DEV_DOMAIN}/api/google-drive/oauth-callback`;
+  }
+  return `https://${process.env.REPL_SLUG || 'app'}.${process.env.REPL_OWNER || 'user'}.repl.co/api/google-drive/oauth-callback`;
+}
+
 export function getOAuth2Client(): any {
   if (oauth2Client) return oauth2Client;
 
   const oauthCreds = getOAuth2Credentials();
   if (!oauthCreds) return null;
 
-  const redirectUri = process.env.REPLIT_DEV_DOMAIN 
-    ? `https://${process.env.REPLIT_DEV_DOMAIN}/api/google-drive/oauth-callback`
-    : `https://${process.env.REPL_SLUG || 'app'}.${process.env.REPL_OWNER || 'user'}.repl.co/api/google-drive/oauth-callback`;
+  const redirectUri = getRedirectUri();
+  console.log(`[GoogleDrive] OAuth2 redirect URI: ${redirectUri}`);
 
   oauth2Client = new google.auth.OAuth2(
     oauthCreds.client_id,
