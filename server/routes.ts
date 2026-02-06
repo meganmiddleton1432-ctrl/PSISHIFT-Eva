@@ -23,7 +23,7 @@ import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfS
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig } from "./outreach";
-import { submitChallengeCode } from "./outreach/instagram";
+import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { db } from "./db";
 import { 
   TOOLS, 
@@ -2054,6 +2054,30 @@ Respond in this exact JSON format only:
         return res.status(400).json({ error: "Verification code is required" });
       }
       const result = await submitChallengeCode(String(code));
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Import Instagram session from browser cookies
+  app.post("/api/outreach/instagram/import-session", async (req, res) => {
+    try {
+      const { sessionid, ds_user_id, csrftoken, mid, ig_did } = req.body;
+      if (!sessionid || !ds_user_id) {
+        return res.status(400).json({ error: "At least sessionid and ds_user_id are required. Get these from your browser's Instagram cookies." });
+      }
+      const result = await importSession({ sessionid, ds_user_id, csrftoken, mid, ig_did });
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Retry Instagram login after email approval
+  app.post("/api/outreach/instagram/retry-login", async (req, res) => {
+    try {
+      const result = await retryLogin();
       res.json(result);
     } catch (error: any) {
       res.status(500).json({ error: error.message });

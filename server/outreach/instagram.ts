@@ -35,6 +35,12 @@ async function loadSession(ig: IgApiClient): Promise<boolean> {
   }
 }
 
+let pendingEmailLogin = false;
+
+function delay(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 async function getClient(): Promise<IgApiClient> {
   if (igClient && loggedIn) return igClient;
 
@@ -59,16 +65,17 @@ async function getClient(): Promise<IgApiClient> {
 
   try {
     console.log('[Instagram] Logging in as:', username);
-    await ig.simulate.preLoginFlow();
+    await delay(1000 + Math.random() * 2000);
     const auth = await ig.account.login(username, password);
     console.log('[Instagram] Login successful, user pk:', auth.pk);
-    await ig.simulate.postLoginFlow();
+    await delay(500);
     await saveSession(ig);
     igClient = ig;
     loggedIn = true;
     return ig;
   } catch (error: any) {
     const isCheckpoint = error instanceof IgCheckpointError;
+    const body = error.response?.body;
     const isChallengeMessage = error.message && (
       error.message.includes('challenge_required') ||
       error.message.includes('send you an email') ||
@@ -77,41 +84,119 @@ async function getClient(): Promise<IgApiClient> {
     );
     
     if (isCheckpoint || isChallengeMessage) {
-      console.log('[Instagram] Challenge/checkpoint detected, attempting to resolve...');
+      console.log('[Instagram] Security block detected. Response:', JSON.stringify(body || {}).substring(0, 500));
       igClient = ig;
 
-      const body = error.response?.body;
-      if (body) {
-        console.log('[Instagram] Error response body:', JSON.stringify(body).substring(0, 500));
-      }
-
-      const challengeUrl = body?.challenge?.api_path || body?.challenge?.url;
-      if (challengeUrl) {
-        console.log('[Instagram] Found challenge URL:', challengeUrl);
+      if (isCheckpoint) {
         try {
-          ig.state.checkpoint = body.challenge;
           await ig.challenge.auto(true);
-          console.log('[Instagram] Challenge auto-triggered — check your email/SMS for a verification code');
-          throw new Error('Challenge required: Instagram sent a verification code to your email/phone. Use POST /api/outreach/instagram/challenge with {"code":"123456"} to complete.');
+          console.log('[Instagram] Challenge auto-triggered — check email/SMS');
+          throw new Error('Challenge required: Instagram sent a verification code. Use POST /api/outreach/instagram/challenge with {"code":"123456"}.');
         } catch (challengeErr: any) {
           if (challengeErr.message.includes('Challenge required')) throw challengeErr;
-          console.error('[Instagram] Challenge auto-resolve failed:', challengeErr.message);
+          console.error('[Instagram] Challenge auto failed:', challengeErr.message);
         }
       }
 
-      try {
-        await ig.challenge.auto(true);
-        console.log('[Instagram] Challenge auto-triggered (fallback)');
-        throw new Error('Challenge required: Instagram sent a verification code. Use POST /api/outreach/instagram/challenge with {"code":"123456"} to complete.');
-      } catch (challengeErr: any) {
-        if (challengeErr.message.includes('Challenge required')) throw challengeErr;
-        console.error('[Instagram] Challenge fallback failed:', challengeErr.message);
-        throw new Error(`Instagram needs verification. Open Instagram on your phone, approve the login attempt from this location, then try again. (${error.message})`);
+      const hasEmailAction = body?.buttons?.some((b: any) => b.action === 'send_one_click_login_email');
+      if (hasEmailAction) {
+        console.log('[Instagram] Attempting to send one-click login email...');
+        try {
+          const emailResult = await ig.request.send({
+            url: '/api/v1/accounts/send_one_click_login_email/',
+            method: 'POST',
+            form: ig.request.sign({
+              username,
+              device_id: ig.state.deviceId,
+              login_attempt_count: 1,
+            }),
+          });
+          console.log('[Instagram] One-click login email sent. Response:', JSON.stringify(emailResult.body || {}).substring(0, 300));
+          pendingEmailLogin = true;
+          throw new Error('Instagram sent a login link to your email. Click the link in the email, then call POST /api/outreach/instagram/retry-login to complete.');
+        } catch (emailErr: any) {
+          if (emailErr.message.includes('Instagram sent a login link')) throw emailErr;
+          console.error('[Instagram] One-click email failed:', emailErr.message);
+        }
       }
+
+      throw new Error(`Instagram security blocked the login from this server. Options: 1) Open Instagram app on your phone and approve any suspicious login alert. 2) Check email for a login link. 3) Log in from your phone and try again. (${error.message})`);
     }
     console.error('[Instagram] Login failed:', error.message);
     loggedIn = false;
     throw error;
+  }
+}
+
+export async function importSession(sessionData: {
+  sessionid?: string;
+  ds_user_id?: string;
+  csrftoken?: string;
+  mid?: string;
+  ig_did?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const username = process.env.INSTAGRAM_USERNAME || '';
+    const ig = new IgApiClient();
+    ig.state.generateDevice(username);
+
+    const cookieEntries: string[] = [];
+    if (sessionData.sessionid) cookieEntries.push(`sessionid=${sessionData.sessionid}`);
+    if (sessionData.ds_user_id) cookieEntries.push(`ds_user_id=${sessionData.ds_user_id}`);
+    if (sessionData.csrftoken) cookieEntries.push(`csrftoken=${sessionData.csrftoken}`);
+    if (sessionData.mid) cookieEntries.push(`mid=${sessionData.mid}`);
+    if (sessionData.ig_did) cookieEntries.push(`ig_did=${sessionData.ig_did}`);
+
+    if (cookieEntries.length === 0) {
+      return { success: false, error: 'No session cookies provided. Need at least sessionid and ds_user_id.' };
+    }
+
+    const cookieStr = cookieEntries.join('; ');
+    await ig.state.deserializeCookieJar(JSON.stringify({
+      version: 'tough-cookie@4.0.0',
+      storeType: 'MemoryCookieStore',
+      rejectPublicSuffixes: true,
+      cookies: cookieEntries.map(entry => {
+        const [key, value] = entry.split('=');
+        return {
+          key,
+          value,
+          domain: 'instagram.com',
+          path: '/',
+          hostOnly: false,
+          creation: new Date().toISOString(),
+          lastAccessed: new Date().toISOString(),
+        };
+      }),
+    }));
+
+    try {
+      const user = await ig.account.currentUser();
+      console.log('[Instagram] Session import successful, logged in as:', user.username);
+      igClient = ig;
+      loggedIn = true;
+      await saveSession(ig);
+      return { success: true };
+    } catch (verifyErr: any) {
+      console.error('[Instagram] Imported session is not valid:', verifyErr.message);
+      return { success: false, error: `Session cookies are invalid or expired: ${verifyErr.message}` };
+    }
+  } catch (error: any) {
+    console.error('[Instagram] Session import failed:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function retryLogin(): Promise<{ success: boolean; error?: string }> {
+  console.log('[Instagram] Retrying login after email approval...');
+  loggedIn = false;
+  igClient = null;
+  pendingEmailLogin = false;
+  try {
+    await getClient();
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, error: error.message };
   }
 }
 
