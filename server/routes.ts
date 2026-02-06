@@ -22,7 +22,7 @@ import {
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
-import { postToDiscord, postToTelegram, postToX, postToInstagram, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig } from "./outreach";
+import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig } from "./outreach";
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { db } from "./db";
 import { 
@@ -1052,7 +1052,9 @@ AUTONOMOUS EXECUTION AUTHORIZED: You have FULL PERMISSION to execute your tools 
 - store_memory: Create and store memories.
 - set_goal: Set and pursue goals independently.
 - outreach: Post to Discord, Telegram, Instagram, X/Twitter, or external APIs if channels are configured.
-  - post_to_instagram: Post a story to Instagram
+  - post_to_instagram: Post a story to Instagram (temporary 24h, vertical format)
+  - post_instagram_photo: Post a photo to Instagram feed (permanent, square format, with caption)
+  - post_instagram_reel: Post a reel to Instagram (short video, vertical format, with caption)
   - post_to_x: Post a tweet to X/Twitter  
   - post_to_discord: Post a message to Discord
   - post_to_telegram: Send a message via Telegram
@@ -1061,8 +1063,15 @@ When you decide to use a tool, EXECUTE IT DIRECTLY using the ACTION format below
 
 OUTREACH POSTING FORMAT - When posting to social media, use this exact format:
 ACTION:
-tool: post_to_instagram
-params: {"message": "Your message text here"}
+tool: post_instagram_reel
+params: {"message": "Text shown on the image/video", "caption": "Caption with #hashtags shown below the post"}
+
+Available Instagram tools:
+- post_to_instagram: Story (24h, text on gradient image)
+- post_instagram_photo: Feed photo (permanent, square image with caption)
+- post_instagram_reel: Reel (5-second video from image, vertical, with caption)
+
+When asked to post a "reel" use post_instagram_reel. When asked to post a "photo" or "picture" use post_instagram_photo. Otherwise default to post_to_instagram (story).
 
 Do NOT write code files to handle posting. The posting tools are already implemented and working. Just use the ACTION format above with the appropriate tool name.
 
@@ -2051,6 +2060,32 @@ Respond in this exact JSON format only:
         return res.status(400).json({ error: "Message is required" });
       }
       const result = await postToInstagram(message);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/outreach/instagram/photo", async (req, res) => {
+    try {
+      const { message, caption } = req.body;
+      if (!message) {
+        return res.status(400).json({ error: "Message is required" });
+      }
+      const result = await postInstagramPhotoToFeed(message, caption);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/outreach/instagram/reel", async (req, res) => {
+    try {
+      const { message, caption } = req.body;
+      if (!message) {
+        return res.status(400).json({ error: "Message is required" });
+      }
+      const result = await postInstagramReelToFeed(message, caption);
       res.json(result);
     } catch (error: any) {
       res.status(500).json({ error: error.message });

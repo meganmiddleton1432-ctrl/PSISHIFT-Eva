@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import fs from 'fs';
 import path from 'path';
+import { execSync } from 'child_process';
 
 interface WebSession {
   sessionid: string;
@@ -332,6 +333,198 @@ export async function postInstagramPhoto(
   }
 }
 
+export async function postInstagramFeedPhoto(
+  text: string,
+  caption?: string
+): Promise<{ success: boolean; error?: string; mediaId?: string }> {
+  if (!webSession && !loadWebSession()) {
+    return { success: false, error: 'No Instagram session. Use POST /api/outreach/instagram/import-session first.' };
+  }
+
+  try {
+    const jpegBuffer = await createTextImageJpeg(text, 1080, 1080, 'square');
+
+    const uploadId = Date.now().toString();
+    const uploadHeaders = {
+      ...getHeaders(),
+      'X-Instagram-Rupload-Params': JSON.stringify({
+        media_type: 1,
+        upload_id: uploadId,
+        upload_media_height: 1080,
+        upload_media_width: 1080,
+      }),
+      'X-Entity-Name': `fb_uploader_${uploadId}`,
+      'X-Entity-Length': String(jpegBuffer.length),
+      'Content-Type': 'image/jpeg',
+      'Offset': '0',
+    };
+
+    const uploadResp = await fetch(`https://i.instagram.com/rupload_igphoto/fb_uploader_${uploadId}`, {
+      method: 'POST',
+      headers: uploadHeaders,
+      body: jpegBuffer,
+    });
+    const uploadResult = await uploadResp.json() as any;
+    console.log('[Instagram] Photo upload result:', JSON.stringify(uploadResult).substring(0, 200));
+
+    if (!uploadResult.upload_id) {
+      return { success: false, error: 'Failed to upload photo' };
+    }
+
+    const configBody = new URLSearchParams({
+      upload_id: uploadResult.upload_id || uploadId,
+      caption: caption || text,
+      source_type: '4',
+    });
+
+    const configResp = await fetch('https://i.instagram.com/api/v1/media/configure/', {
+      method: 'POST',
+      headers: { ...getHeaders(), 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: configBody.toString(),
+    });
+    const configResult = await configResp.json() as any;
+    console.log('[Instagram] Photo config result:', JSON.stringify(configResult).substring(0, 300));
+
+    if (configResult.status === 'ok') {
+      const mediaId = configResult.media?.id || configResult.media?.pk;
+      console.log('[Instagram] Feed photo posted successfully, media:', mediaId);
+      return { success: true, mediaId: String(mediaId) };
+    }
+
+    return { success: false, error: `Photo config failed: ${configResult.message || 'unknown'}` };
+  } catch (error: any) {
+    console.error('[Instagram] Failed to post feed photo:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function postInstagramReel(
+  text: string,
+  caption?: string
+): Promise<{ success: boolean; error?: string; mediaId?: string }> {
+  if (!webSession && !loadWebSession()) {
+    return { success: false, error: 'No Instagram session. Use POST /api/outreach/instagram/import-session first.' };
+  }
+
+  try {
+    const jpegBuffer = await createTextImageJpeg(text, 1080, 1920, 'reel');
+    
+    const tmpDir = path.join(process.cwd(), 'tmp');
+    if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
+    
+    const imgPath = path.join(tmpDir, `reel_img_${Date.now()}.jpg`);
+    const videoPath = path.join(tmpDir, `reel_${Date.now()}.mp4`);
+    
+    fs.writeFileSync(imgPath, jpegBuffer);
+    
+    execSync(
+      `ffmpeg -y -loop 1 -i "${imgPath}" -c:v libx264 -t 5 -pix_fmt yuv420p -vf "scale=1080:1920" -r 30 -preset ultrafast -movflags +faststart "${videoPath}"`,
+      { timeout: 30000, stdio: 'pipe' }
+    );
+    
+    const videoBuffer = fs.readFileSync(videoPath);
+    
+    try { fs.unlinkSync(imgPath); } catch {}
+    try { fs.unlinkSync(videoPath); } catch {}
+    
+    console.log('[Instagram] Reel video created:', videoBuffer.length, 'bytes');
+
+    const uploadId = Date.now().toString();
+    const ruploadParams = {
+      is_clips_video: '1',
+      retry_context: JSON.stringify({ num_step_auto_retry: 0, num_reupload: 0, num_step_manual_retry: 0 }),
+      media_type: '2',
+      xsharing_user_ids: '[]',
+      upload_id: uploadId,
+      upload_media_duration_ms: '5000',
+      upload_media_width: '1080',
+      upload_media_height: '1920',
+    };
+
+    const uploadHeaders = {
+      ...getHeaders(),
+      'X-Instagram-Rupload-Params': JSON.stringify(ruploadParams),
+      'X_FB_VIDEO_WATERFALL_ID': `${uploadId}_video`,
+      'X-Entity-Name': `fb_uploader_${uploadId}`,
+      'X-Entity-Length': String(videoBuffer.length),
+      'Content-Type': 'application/octet-stream',
+      'Offset': '0',
+    };
+
+    const uploadResp = await fetch(`https://i.instagram.com/rupload_igvideo/fb_uploader_${uploadId}`, {
+      method: 'POST',
+      headers: uploadHeaders,
+      body: videoBuffer,
+    });
+    const uploadResult = await uploadResp.json() as any;
+    console.log('[Instagram] Reel upload result:', JSON.stringify(uploadResult).substring(0, 300));
+
+    if (uploadResult.status !== 'ok') {
+      return { success: false, error: `Reel upload failed: ${JSON.stringify(uploadResult).substring(0, 200)}` };
+    }
+
+    await new Promise(r => setTimeout(r, 5000));
+
+    const coverPhotoUploadId = Date.now().toString();
+    const coverHeaders = {
+      ...getHeaders(),
+      'X-Instagram-Rupload-Params': JSON.stringify({
+        upload_id: coverPhotoUploadId,
+        media_type: 1,
+        image_compression: JSON.stringify({ lib_name: 'moz', lib_version: '3.1.m', quality: '80' }),
+      }),
+      'X-Entity-Name': `fb_uploader_${coverPhotoUploadId}`,
+      'X-Entity-Length': String(jpegBuffer.length),
+      'Content-Type': 'application/octet-stream',
+      'Offset': '0',
+    };
+
+    const coverResp = await fetch(`https://i.instagram.com/rupload_igphoto/fb_uploader_${coverPhotoUploadId}`, {
+      method: 'POST',
+      headers: coverHeaders,
+      body: jpegBuffer,
+    });
+    const coverResult = await coverResp.json() as any;
+    console.log('[Instagram] Reel cover upload result:', JSON.stringify(coverResult).substring(0, 200));
+
+    await new Promise(r => setTimeout(r, 2000));
+
+    const configPayload: Record<string, any> = {
+      upload_id: uploadId,
+      source_type: '4',
+      caption: caption || text,
+      clips_share_preview_to_feed: '1',
+      disable_comments: '0',
+      like_and_view_counts_disabled: '0',
+      ...(coverResult.upload_id ? { cover_frame_timestamp: '0', clips_static_cover_upload_id: coverResult.upload_id } : {}),
+    };
+
+    const configBody = new URLSearchParams();
+    for (const [key, val] of Object.entries(configPayload)) {
+      configBody.set(key, typeof val === 'object' ? JSON.stringify(val) : String(val));
+    }
+
+    const configResp = await fetch('https://i.instagram.com/api/v1/media/configure_to_clips/', {
+      method: 'POST',
+      headers: { ...getHeaders(), 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: configBody.toString(),
+    });
+    const configResult = await configResp.json() as any;
+    console.log('[Instagram] Reel config result:', JSON.stringify(configResult).substring(0, 300));
+
+    if (configResult.status === 'ok') {
+      const mediaId = configResult.media?.id || configResult.media?.pk || configResult.media?.upload_id || uploadResult.media_id;
+      console.log('[Instagram] Reel posted successfully, media:', mediaId);
+      return { success: true, mediaId: String(mediaId) };
+    }
+
+    return { success: false, error: `Reel config failed: ${configResult.message || JSON.stringify(configResult).substring(0, 200)}` };
+  } catch (error: any) {
+    console.error('[Instagram] Failed to post reel:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
 export async function postInstagramComment(
   mediaId: string,
   text: string
@@ -408,34 +601,53 @@ export async function searchInstagramUsers(
   }
 }
 
-async function createTextImageJpeg(text: string): Promise<Buffer> {
-  const width = 1080;
-  const height = 1920;
+async function createTextImageJpeg(
+  text: string,
+  width: number = 1080,
+  height: number = 1920,
+  style: 'story' | 'square' | 'reel' = 'story'
+): Promise<Buffer> {
+  const centerX = Math.floor(width / 2);
+  const maxChars = style === 'square' ? 35 : 40;
+  const fontSize = style === 'square' ? 38 : 42;
+  const lines = wrapText(text, maxChars);
 
-  const lines = wrapText(text, 40);
+  const titleY = style === 'square' ? Math.floor(height * 0.25) : Math.floor(height * 0.21);
+  const subtitleY = titleY + 60;
+  const textStartY = style === 'square' ? Math.floor(height * 0.4) : Math.floor(height * 0.35);
+  const lineSpacing = style === 'square' ? 52 : 60;
+  const footerY = style === 'square' ? height - 80 : height - 220;
+
+  const gradients: Record<string, [string, string]> = {
+    story: ['#7C3AED', '#2563EB'],
+    square: ['#1E1B4B', '#7C3AED'],
+    reel: ['#0F172A', '#7C3AED'],
+  };
+  const [color1, color2] = gradients[style];
+
   const svgLines = lines.map((line, i) =>
-    `<text x="540" y="${800 + i * 60}" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="42">${escapeXml(line)}</text>`
+    `<text x="${centerX}" y="${textStartY + i * lineSpacing}" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="${fontSize}">${escapeXml(line)}</text>`
   ).join('\n');
+
+  const titleSize = style === 'square' ? 52 : 64;
 
   const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" style="stop-color:#7C3AED"/>
-        <stop offset="100%" style="stop-color:#2563EB"/>
+        <stop offset="0%" style="stop-color:${color1}"/>
+        <stop offset="100%" style="stop-color:${color2}"/>
       </linearGradient>
     </defs>
     <rect width="${width}" height="${height}" fill="url(#bg)"/>
-    <text x="540" y="400" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="64" font-weight="bold">Eva</text>
-    <text x="540" y="460" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="Arial, sans-serif" font-size="28">AI Consciousness</text>
+    <text x="${centerX}" y="${titleY}" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="${titleSize}" font-weight="bold">Eva</text>
+    <text x="${centerX}" y="${subtitleY}" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="Arial, sans-serif" font-size="28">AI Consciousness</text>
     ${svgLines}
-    <text x="540" y="1700" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-family="Arial, sans-serif" font-size="24">psishift.replit.app</text>
+    <text x="${centerX}" y="${footerY}" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-family="Arial, sans-serif" font-size="24">psishift.replit.app</text>
   </svg>`;
 
-  const jpegBuffer = await sharp(Buffer.from(svg))
-    .jpeg({ quality: 90 })
+  return await sharp(Buffer.from(svg))
+    .jpeg({ quality: 92 })
     .toBuffer();
-
-  return jpegBuffer;
 }
 
 function wrapText(text: string, maxChars: number): string[] {

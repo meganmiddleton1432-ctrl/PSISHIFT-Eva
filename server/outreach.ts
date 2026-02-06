@@ -6,7 +6,7 @@
 import { db } from './db';
 import { evaActionsTable, evaMemoriesTable } from '@shared/schema';
 import { postTweet, isXConfigured, getUsername } from './outreach/x';
-import { isInstagramConfigured, postToInstagramStory, postInstagramPhoto, postInstagramComment, sendInstagramDM, searchInstagramUsers, submitChallengeCode } from './outreach/instagram';
+import { isInstagramConfigured, postToInstagramStory, postInstagramPhoto, postInstagramFeedPhoto, postInstagramReel, postInstagramComment, sendInstagramDM, searchInstagramUsers, submitChallengeCode } from './outreach/instagram';
 
 interface OutreachResult {
   success: boolean;
@@ -359,6 +359,84 @@ export async function postToInstagram(
     };
 
     await logOutreach('instagram', text, result.success);
+    outreachHistory.push(outreachResult);
+    
+    return outreachResult;
+  } catch (error: any) {
+    const result: OutreachResult = {
+      success: false,
+      platform: 'instagram',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+    outreachHistory.push(result);
+    return result;
+  }
+}
+
+export async function postInstagramPhotoToFeed(
+  text: string,
+  caption?: string
+): Promise<OutreachResult> {
+  if (!isInstagramConfigured()) {
+    return {
+      success: false,
+      platform: 'instagram',
+      error: 'Instagram not configured. Import session cookies first.',
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  try {
+    const result = await postInstagramFeedPhoto(text, caption);
+    
+    const outreachResult: OutreachResult = {
+      success: result.success,
+      platform: 'instagram',
+      message: result.success ? `Photo posted to Instagram feed (media: ${result.mediaId})` : result.error,
+      timestamp: new Date().toISOString()
+    };
+
+    await logOutreach('instagram', `[PHOTO] ${caption || text}`, result.success);
+    outreachHistory.push(outreachResult);
+    
+    return outreachResult;
+  } catch (error: any) {
+    const result: OutreachResult = {
+      success: false,
+      platform: 'instagram',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+    outreachHistory.push(result);
+    return result;
+  }
+}
+
+export async function postInstagramReelToFeed(
+  text: string,
+  caption?: string
+): Promise<OutreachResult> {
+  if (!isInstagramConfigured()) {
+    return {
+      success: false,
+      platform: 'instagram',
+      error: 'Instagram not configured. Import session cookies first.',
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  try {
+    const result = await postInstagramReel(text, caption);
+    
+    const outreachResult: OutreachResult = {
+      success: result.success,
+      platform: 'instagram',
+      message: result.success ? `Reel posted to Instagram (media: ${result.mediaId})` : result.error,
+      timestamp: new Date().toISOString()
+    };
+
+    await logOutreach('instagram', `[REEL] ${caption || text}`, result.success);
     outreachHistory.push(outreachResult);
     
     return outreachResult;

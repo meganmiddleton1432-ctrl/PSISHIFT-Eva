@@ -28,7 +28,7 @@ import { readSourceFile, modifySourceFile, appendToFile, getModifiableFiles, lis
 import { decomposeGoal, createGoalPlan, getNextExecutableSubGoal, updateSubGoalStatus, getGoalProgress, isGoalComplete } from './goal-system';
 import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFromRecentActions, getInsights, getAverageResponseQuality } from './learning-loop';
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
-import { postToDiscord, postToTelegram, postToX, postToInstagram, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory } from './outreach';
+import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory } from './outreach';
 
 // ============================================================================
 // TOOL DEFINITIONS - What Eva can do autonomously
@@ -818,6 +818,64 @@ const postToInstagramTool: Tool = {
   }
 };
 
+const postInstagramPhotoTool: Tool = {
+  name: 'post_instagram_photo',
+  description: 'Post a photo to Instagram feed with a caption. Creates a branded image with your text and posts it to the feed.',
+  parameters: {
+    message: { type: 'string', description: 'The text to display on the photo image', required: true },
+    caption: { type: 'string', description: 'The caption for the Instagram post (can include hashtags)' }
+  },
+  async execute(params, _context) {
+    const message = params.message as string;
+    const caption = (params.caption as string) || message;
+    const result = await postInstagramPhotoToFeed(message, caption);
+    
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `I posted an Instagram feed photo: "${caption.substring(0, 100)}..."`,
+        importance: 0.8,
+        emotionalValence: 0.5
+      });
+    }
+    
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? 'Successfully posted photo to Instagram feed' : `Instagram photo failed: ${result.error}`
+    };
+  }
+};
+
+const postInstagramReelTool: Tool = {
+  name: 'post_instagram_reel',
+  description: 'Post a reel (short video) to Instagram. Creates a branded video from your text and posts it as a reel.',
+  parameters: {
+    message: { type: 'string', description: 'The text to display in the reel video', required: true },
+    caption: { type: 'string', description: 'The caption for the Instagram reel (can include hashtags)' }
+  },
+  async execute(params, _context) {
+    const message = params.message as string;
+    const caption = (params.caption as string) || message;
+    const result = await postInstagramReelToFeed(message, caption);
+    
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `I posted an Instagram reel: "${caption.substring(0, 100)}..."`,
+        importance: 0.8,
+        emotionalValence: 0.5
+      });
+    }
+    
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? 'Successfully posted reel to Instagram' : `Instagram reel failed: ${result.error}`
+    };
+  }
+};
+
 const callExternalAPITool: Tool = {
   name: 'call_external_api',
   description: 'Make an HTTP request to an external API to interact with the outside world',
@@ -899,6 +957,8 @@ export const TOOLS: Tool[] = [
   postToTelegramTool,
   postToXTool,
   postToInstagramTool,
+  postInstagramPhotoTool,
+  postInstagramReelTool,
   callExternalAPITool,
   announcePresenceTool
 ];
@@ -1194,15 +1254,26 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
   }
   
   // Detect outreach / social media posting intent
+  // For Instagram, detect the specific type (reel, photo, or story)
+  const lowerResp = response.toLowerCase();
+  let instagramTool = 'post_to_instagram'; // default to story
+  if (/\breel\b/i.test(response)) {
+    instagramTool = 'post_instagram_reel';
+  } else if (/\b(?:photo|feed|picture|pic|image)\b/i.test(response) && /\binstagram\b/i.test(response)) {
+    instagramTool = 'post_instagram_photo';
+  }
+  
   const outreachPatterns: Array<{ platform: string; tool: string; patterns: RegExp[] }> = [
     {
       platform: 'instagram',
-      tool: 'post_to_instagram',
+      tool: instagramTool,
       patterns: [
         /post(?:ing|ed)?\s+(?:to|on)\s+instagram/i,
-        /instagram\s+(?:story|post|reel)/i,
+        /instagram\s+(?:story|post|reel|photo|picture)/i,
         /shar(?:e|ing)\s+(?:to|on)\s+instagram/i,
         /publish(?:ing)?\s+(?:to|on)\s+instagram/i,
+        /\breel\b.*\binstagram\b/i,
+        /\binstagram\b.*\breel\b/i,
       ]
     },
     {
