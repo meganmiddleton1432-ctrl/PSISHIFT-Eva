@@ -53,10 +53,14 @@ export async function postTweet(text: string): Promise<{
     return { success: true, tweetId: tweet.data.id };
   } catch (error: any) {
     console.error('[X] Failed to post tweet:', error.message);
+    let errorMessage = error.message;
     if (error.data) {
       console.error('[X] Error details:', JSON.stringify(error.data));
+      if (error.data.title === 'CreditsDepleted' || error.code === 402) {
+        errorMessage = 'X/Twitter API credits are depleted. The account needs more API credits to post tweets. Visit developer.x.com to add credits.';
+      }
     }
-    return { success: false, error: error.message };
+    return { success: false, error: errorMessage };
   }
 }
 

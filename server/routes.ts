@@ -1229,6 +1229,10 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
             
             if (result.success && result.thoughts) {
               responseContent += `\n\n[Tool executed: ${intention.tool}] ${result.thoughts}`;
+            } else if (!result.success) {
+              const errorMsg = result.output?.message || result.output?.error || 'Unknown error';
+              console.log(`[ChatTools] Tool failed: ${intention.tool} - ${errorMsg}`);
+              responseContent += `\n\n[Tool failed: ${intention.tool}] ${errorMsg}`;
             }
           }
           
