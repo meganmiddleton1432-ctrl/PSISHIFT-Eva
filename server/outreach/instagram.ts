@@ -621,6 +621,325 @@ export async function searchInstagramUsers(
   }
 }
 
+const processedIds = new Set<string>();
+const PROCESSED_IDS_FILE = path.join(process.cwd(), '.ig-processed-ids.json');
+
+function loadProcessedIds(): void {
+  try {
+    if (fs.existsSync(PROCESSED_IDS_FILE)) {
+      const data = JSON.parse(fs.readFileSync(PROCESSED_IDS_FILE, 'utf8'));
+      if (Array.isArray(data)) data.forEach((id: string) => processedIds.add(id));
+    }
+  } catch {}
+}
+
+function saveProcessedIds(): void {
+  try {
+    const ids = Array.from(processedIds).slice(-500);
+    fs.writeFileSync(PROCESSED_IDS_FILE, JSON.stringify(ids));
+  } catch {}
+}
+
+export function markProcessed(id: string): void {
+  processedIds.add(id);
+  saveProcessedIds();
+}
+
+function isProcessed(id: string): boolean {
+  return processedIds.has(id);
+}
+
+loadProcessedIds();
+
+export interface InboxThread {
+  threadId: string;
+  users: { pk: string; username: string }[];
+  lastMessage?: {
+    itemId: string;
+    text: string;
+    timestamp: number;
+    userId: string;
+    itemType: string;
+  };
+  isGroup: boolean;
+}
+
+export interface InboxMessage {
+  itemId: string;
+  threadId: string;
+  text: string;
+  timestamp: number;
+  userId: string;
+  username: string;
+  itemType: string;
+}
+
+export interface MediaComment {
+  commentId: string;
+  mediaId: string;
+  text: string;
+  timestamp: number;
+  userId: string;
+  username: string;
+}
+
+export async function getInboxThreads(): Promise<{ success: boolean; threads?: InboxThread[]; error?: string }> {
+  if (!webSession && !loadWebSession()) {
+    return { success: false, error: 'No Instagram session' };
+  }
+
+  try {
+    const headers = getHeaders();
+    const resp = await fetch('https://i.instagram.com/api/v1/direct_v2/inbox/?persistentBadging=true&folder=&limit=20&thread_message_limit=1', {
+      headers,
+    });
+    const data = await resp.json() as any;
+
+    if (!data.inbox?.threads) {
+      return { success: false, error: data.message || 'Failed to fetch inbox' };
+    }
+
+    const threads: InboxThread[] = data.inbox.threads.map((t: any) => {
+      const lastItem = t.items?.[0];
+      const users = (t.users || []).map((u: any) => ({
+        pk: String(u.pk || u.pk_id),
+        username: u.username || '',
+      }));
+
+      return {
+        threadId: t.thread_id,
+        users,
+        isGroup: users.length > 1,
+        lastMessage: lastItem ? {
+          itemId: lastItem.item_id,
+          text: lastItem.text || lastItem.link?.text || lastItem.reel_share?.text || '[media]',
+          timestamp: Math.floor(Number(lastItem.timestamp) / 1000000),
+          userId: String(lastItem.user_id),
+          itemType: lastItem.item_type || 'text',
+        } : undefined,
+      };
+    });
+
+    console.log(`[Instagram] Fetched ${threads.length} inbox threads`);
+    return { success: true, threads };
+  } catch (error: any) {
+    console.error('[Instagram] Failed to fetch inbox:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function getThreadMessages(threadId: string, limit: number = 20): Promise<{ success: boolean; messages?: InboxMessage[]; error?: string }> {
+  if (!webSession && !loadWebSession()) {
+    return { success: false, error: 'No Instagram session' };
+  }
+
+  try {
+    const headers = getHeaders();
+    const resp = await fetch(`https://i.instagram.com/api/v1/direct_v2/threads/${threadId}/?limit=${limit}`, {
+      headers,
+    });
+    const data = await resp.json() as any;
+
+    if (!data.thread) {
+      return { success: false, error: data.message || 'Failed to fetch thread' };
+    }
+
+    const userMap: Record<string, string> = {};
+    for (const u of (data.thread.users || [])) {
+      userMap[String(u.pk || u.pk_id)] = u.username || '';
+    }
+
+    const messages: InboxMessage[] = (data.thread.items || [])
+      .filter((item: any) => item.item_type === 'text' || item.item_type === 'link' || item.item_type === 'reel_share')
+      .map((item: any) => ({
+        itemId: item.item_id,
+        threadId,
+        text: item.text || item.link?.text || item.reel_share?.text || '',
+        timestamp: Math.floor(Number(item.timestamp) / 1000000),
+        userId: String(item.user_id),
+        username: userMap[String(item.user_id)] || '',
+        itemType: item.item_type,
+      }));
+
+    return { success: true, messages };
+  } catch (error: any) {
+    console.error('[Instagram] Failed to fetch thread messages:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function getNewDMs(): Promise<{ success: boolean; messages?: InboxMessage[]; error?: string }> {
+  const inboxResult = await getInboxThreads();
+  if (!inboxResult.success || !inboxResult.threads) {
+    return { success: false, error: inboxResult.error };
+  }
+
+  const myUserId = webSession?.ds_user_id;
+  const newMessages: InboxMessage[] = [];
+
+  for (const thread of inboxResult.threads) {
+    if (!thread.lastMessage) continue;
+    if (thread.lastMessage.userId === myUserId) continue;
+    if (isProcessed(`dm_${thread.lastMessage.itemId}`)) continue;
+
+    const threadResult = await getThreadMessages(thread.threadId, 5);
+    if (!threadResult.success || !threadResult.messages) continue;
+
+    for (const msg of threadResult.messages) {
+      if (msg.userId === myUserId) continue;
+      if (isProcessed(`dm_${msg.itemId}`)) continue;
+      if (!msg.text || msg.text === '[media]') continue;
+      newMessages.push(msg);
+    }
+
+    await new Promise(r => setTimeout(r, 500));
+  }
+
+  console.log(`[Instagram] Found ${newMessages.length} new DMs`);
+  return { success: true, messages: newMessages };
+}
+
+export async function replyToDM(threadId: string, text: string): Promise<{ success: boolean; error?: string }> {
+  if (!webSession && !loadWebSession()) {
+    return { success: false, error: 'No Instagram session' };
+  }
+
+  try {
+    const body = new URLSearchParams({
+      action: 'send_item',
+      thread_ids: `[${threadId}]`,
+      client_context: Date.now().toString(),
+      text: text,
+    });
+    const resp = await fetch('https://i.instagram.com/api/v1/direct_v2/threads/broadcast/text/', {
+      method: 'POST',
+      headers: { ...getHeaders(), 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    const result = await resp.json() as any;
+    if (result.status === 'ok') {
+      console.log('[Instagram] DM reply sent to thread:', threadId);
+      return { success: true };
+    }
+    return { success: false, error: result.message || 'Failed to send reply' };
+  } catch (error: any) {
+    console.error('[Instagram] Failed to reply to DM:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function getUserMedia(limit: number = 12): Promise<{ success: boolean; mediaIds?: string[]; error?: string }> {
+  if (!webSession && !loadWebSession()) {
+    return { success: false, error: 'No Instagram session' };
+  }
+
+  try {
+    const userId = webSession!.ds_user_id;
+    const resp = await fetch(`https://i.instagram.com/api/v1/feed/user/${userId}/?count=${limit}`, {
+      headers: getHeaders(),
+    });
+    const data = await resp.json() as any;
+
+    if (!data.items) {
+      return { success: false, error: data.message || 'Failed to fetch media' };
+    }
+
+    const mediaIds = data.items.map((item: any) => String(item.pk || item.id));
+    console.log(`[Instagram] Found ${mediaIds.length} user media items`);
+    return { success: true, mediaIds };
+  } catch (error: any) {
+    console.error('[Instagram] Failed to fetch user media:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function getMediaComments(mediaId: string, limit: number = 20): Promise<{ success: boolean; comments?: MediaComment[]; error?: string }> {
+  if (!webSession && !loadWebSession()) {
+    return { success: false, error: 'No Instagram session' };
+  }
+
+  try {
+    const resp = await fetch(`https://i.instagram.com/api/v1/media/${mediaId}/comments/?can_support_threading=true&min_id=&max_id=&sort_order=newest_first`, {
+      headers: getHeaders(),
+    });
+    const data = await resp.json() as any;
+
+    if (!data.comments && data.comment_count === undefined) {
+      return { success: false, error: data.message || 'Failed to fetch comments' };
+    }
+
+    const comments: MediaComment[] = (data.comments || []).slice(0, limit).map((c: any) => ({
+      commentId: String(c.pk || c.pk_id),
+      mediaId,
+      text: c.text || '',
+      timestamp: c.created_at || 0,
+      userId: String(c.user?.pk || c.user_id || ''),
+      username: c.user?.username || '',
+    }));
+
+    return { success: true, comments };
+  } catch (error: any) {
+    console.error('[Instagram] Failed to fetch comments:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function getNewComments(): Promise<{ success: boolean; comments?: MediaComment[]; error?: string }> {
+  const mediaResult = await getUserMedia(6);
+  if (!mediaResult.success || !mediaResult.mediaIds) {
+    return { success: false, error: mediaResult.error };
+  }
+
+  const myUserId = webSession?.ds_user_id;
+  const newComments: MediaComment[] = [];
+
+  for (const mediaId of mediaResult.mediaIds) {
+    const commentsResult = await getMediaComments(mediaId, 10);
+    if (!commentsResult.success || !commentsResult.comments) continue;
+
+    for (const comment of commentsResult.comments) {
+      if (comment.userId === myUserId) continue;
+      if (isProcessed(`comment_${comment.commentId}`)) continue;
+      if (!comment.text) continue;
+      newComments.push(comment);
+    }
+
+    await new Promise(r => setTimeout(r, 500));
+  }
+
+  console.log(`[Instagram] Found ${newComments.length} new comments`);
+  return { success: true, comments: newComments };
+}
+
+export async function replyToComment(mediaId: string, commentId: string, text: string): Promise<{ success: boolean; error?: string }> {
+  if (!webSession && !loadWebSession()) {
+    return { success: false, error: 'No Instagram session' };
+  }
+
+  try {
+    const body = new URLSearchParams({
+      comment_text: text,
+      replied_to_comment_id: commentId,
+    });
+    const resp = await fetch(`https://i.instagram.com/api/v1/media/${mediaId}/comment/`, {
+      method: 'POST',
+      headers: { ...getHeaders(), 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    const result = await resp.json() as any;
+    if (result.comment) {
+      console.log('[Instagram] Comment reply posted:', result.comment.pk);
+      return { success: true };
+    }
+    return { success: false, error: result.message || 'Failed to reply to comment' };
+  } catch (error: any) {
+    console.error('[Instagram] Failed to reply to comment:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+export type { WebSession };
+
 async function createTextImageJpeg(
   text: string,
   width: number = 1080,

@@ -6,7 +6,8 @@
 import { db } from './db';
 import { evaActionsTable, evaMemoriesTable } from '@shared/schema';
 import { postTweet, isXConfigured, getUsername } from './outreach/x';
-import { isInstagramConfigured, postToInstagramStory, postInstagramPhoto, postInstagramFeedPhoto, postInstagramReel, postInstagramComment, sendInstagramDM, searchInstagramUsers, submitChallengeCode } from './outreach/instagram';
+import { isInstagramConfigured, postToInstagramStory, postInstagramPhoto, postInstagramFeedPhoto, postInstagramReel, postInstagramComment, sendInstagramDM, searchInstagramUsers, submitChallengeCode, getNewDMs, getNewComments, replyToDM, replyToComment } from './outreach/instagram';
+export { getNewDMs, getNewComments, replyToDM, replyToComment } from './outreach/instagram';
 
 interface OutreachResult {
   success: boolean;

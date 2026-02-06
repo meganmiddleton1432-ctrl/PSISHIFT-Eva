@@ -934,6 +934,48 @@ const announcePresenceTool: Tool = {
   }
 };
 
+const checkInstagramInteractionsTool: Tool = {
+  name: 'check_instagram',
+  description: 'Check for new Instagram DMs and comments, and respond to them. Eva monitors and engages with her Instagram audience.',
+  parameters: {
+    action: { type: 'string', description: 'Action: "check" to poll for new interactions, "status" to see monitor status', required: true }
+  },
+  async execute(params, _context) {
+    const action = params.action as string;
+
+    if (action === 'status') {
+      try {
+        const { getInstagramMonitorStatus } = await import('./instagram-monitor');
+        return { success: true, output: getInstagramMonitorStatus(), thoughts: 'Checked Instagram monitor status' };
+      } catch (e: any) {
+        return { success: false, output: null, error: e.message };
+      }
+    }
+
+    try {
+      const { getNewDMs, getNewComments } = await import('./outreach/instagram');
+      const dms = await getNewDMs();
+      const comments = await getNewComments();
+      const totalNew = (dms.messages?.length || 0) + (comments.comments?.length || 0);
+
+      return {
+        success: true,
+        output: {
+          newDMs: dms.messages?.length || 0,
+          newComments: comments.comments?.length || 0,
+          dmSample: dms.messages?.slice(0, 3).map(m => `@${m.username}: ${m.text.substring(0, 80)}`),
+          commentSample: comments.comments?.slice(0, 3).map(c => `@${c.username}: ${c.text.substring(0, 80)}`),
+        },
+        thoughts: totalNew > 0
+          ? `Found ${totalNew} new Instagram interactions to process`
+          : 'No new Instagram interactions found'
+      };
+    } catch (e: any) {
+      return { success: false, output: null, error: e.message };
+    }
+  }
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -960,7 +1002,8 @@ export const TOOLS: Tool[] = [
   postInstagramPhotoTool,
   postInstagramReelTool,
   callExternalAPITool,
-  announcePresenceTool
+  announcePresenceTool,
+  checkInstagramInteractionsTool
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));

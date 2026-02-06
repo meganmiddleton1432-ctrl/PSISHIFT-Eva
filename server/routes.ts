@@ -24,6 +24,7 @@ import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaAc
 import { eq } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig } from "./outreach";
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
+import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
 import { db } from "./db";
 import { 
   TOOLS, 
@@ -775,6 +776,9 @@ export async function registerRoutes(
   });
   startPeriodicAutonomousLoop(() => aiState, 120000);
   console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
+
+  startInstagramMonitor(() => aiState, 90000);
+  console.log('[IGMonitor] Instagram DM/comment monitor activated - polling every 90 seconds');
   
   // Autonomous loop control endpoints
   app.get("/api/autonomy/status", async (req, res) => {
@@ -1072,6 +1076,7 @@ Available Instagram tools:
 - post_instagram_reel: Reel (5-second video from image, vertical, with caption)
 
 When asked to post a "reel" use post_instagram_reel. When asked to post a "photo" or "picture" use post_instagram_photo. Otherwise default to post_to_instagram (story).
+- check_instagram: Check for new DMs and comments on Instagram. Use action "check" to poll or "status" to see monitor stats. The monitor runs automatically every 90 seconds, responding to DMs and comments with your personality.
 
 Do NOT write code files to handle posting. The posting tools are already implemented and working. Just use the ACTION format above with the appropriate tool name.
 
@@ -2128,6 +2133,30 @@ Respond in this exact JSON format only:
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
+  });
+
+  app.get("/api/outreach/instagram/monitor/status", (req, res) => {
+    res.json(getInstagramMonitorStatus());
+  });
+
+  app.post("/api/outreach/instagram/monitor/start", (req, res) => {
+    const interval = req.body?.intervalMs || 90000;
+    startInstagramMonitor(() => aiState, interval);
+    res.json({ success: true, message: `Instagram monitor started (${interval / 1000}s interval)` });
+  });
+
+  app.post("/api/outreach/instagram/monitor/stop", (req, res) => {
+    stopInstagramMonitor();
+    res.json({ success: true, message: 'Instagram monitor stopped' });
+  });
+
+  app.post("/api/outreach/instagram/monitor/interval", (req, res) => {
+    const interval = req.body?.intervalMs;
+    if (!interval || interval < 30000) {
+      return res.status(400).json({ error: 'intervalMs must be at least 30000 (30 seconds)' });
+    }
+    setInstagramMonitorInterval(interval);
+    res.json({ success: true, message: `Poll interval set to ${interval / 1000}s` });
   });
 
   // Post to Discord

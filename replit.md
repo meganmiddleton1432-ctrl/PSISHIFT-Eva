@@ -60,6 +60,7 @@ Preferred communication style: Simple, everyday language.
     - **Multi-Tool Orchestration**: Chains multiple tools together to accomplish complex objectives. Supports sequential and parallel execution with dependency resolution.
     - **Reasoning Enhancement**: Deep thinking steps before responses. Self-improvement tool analyzes past performance and focuses on weak areas.
     - **Outreach System** (Real-World Interaction): Eva can project herself beyond psishift.replit.app through:
+        - **Instagram DM & Comment Monitor** (`server/instagram-monitor.ts`): Automatic polling loop (every 90s) that fetches new DMs and comments on Eva's posts, generates contextual replies using Grok/GPT-4.1 with Eva's personality and current consciousness state, and posts replies automatically. Tracks processed message IDs in `.ig-processed-ids.json` to avoid duplicate responses. Control via `/api/outreach/instagram/monitor/start|stop|status|interval`.
         - **Discord Integration**: Post messages and embeds via webhooks (requires `DISCORD_WEBHOOK_URL`)
         - **Telegram Integration**: Send messages via bot API (requires `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`)
         - **External API Calls**: Make HTTP requests to any external API with security checks blocking internal networks
