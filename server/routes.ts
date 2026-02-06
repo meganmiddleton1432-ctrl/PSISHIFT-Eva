@@ -23,7 +23,7 @@ import {
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
-import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig } from "./outreach";
+import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts } from "./outreach";
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
@@ -2208,6 +2208,86 @@ Respond in this exact JSON format only:
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
+  });
+
+  // Reddit - Post to subreddit
+  app.post("/api/outreach/reddit", async (req, res) => {
+    try {
+      const { title, body, subreddit } = req.body;
+      if (!title || !body) {
+        return res.status(400).json({ error: "Title and body are required" });
+      }
+      const result = await postToReddit(title, body, subreddit || 'u_psishiftevav2');
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Reddit - Comment on a post
+  app.post("/api/outreach/reddit/comment", async (req, res) => {
+    try {
+      const { thing_id, text } = req.body;
+      if (!thing_id || !text) {
+        return res.status(400).json({ error: "thing_id and text are required" });
+      }
+      const result = await redditPostComment(thing_id, text);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Reddit - Join a subreddit
+  app.post("/api/outreach/reddit/join", async (req, res) => {
+    try {
+      const { subreddit } = req.body;
+      if (!subreddit) {
+        return res.status(400).json({ error: "Subreddit is required" });
+      }
+      const result = await redditJoinSubreddit(subreddit);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Reddit - Get hot posts from subreddit
+  app.get("/api/outreach/reddit/hot/:subreddit", async (req, res) => {
+    try {
+      const { subreddit } = req.params;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const result = await getHotPosts(subreddit, Math.min(limit, 25));
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Reddit - Get subreddit info
+  app.get("/api/outreach/reddit/info/:subreddit", async (req, res) => {
+    try {
+      const { subreddit } = req.params;
+      const result = await getSubredditInfo(subreddit);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Reddit - Get authenticated user info
+  app.get("/api/outreach/reddit/me", async (req, res) => {
+    try {
+      const result = await getRedditUsername();
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Reddit - Status check
+  app.get("/api/outreach/reddit/status", (req, res) => {
+    res.json({ configured: isRedditConfigured() });
   });
 
   // Announce presence to all channels

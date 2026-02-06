@@ -8,7 +8,9 @@ import { evaActionsTable, evaMemoriesTable } from '@shared/schema';
 import { postTweet, isXConfigured, getUsername } from './outreach/x';
 import { isInstagramConfigured, postToInstagramStory, postInstagramPhoto, postInstagramFeedPhoto, postInstagramReel, postInstagramComment, sendInstagramDM, searchInstagramUsers, submitChallengeCode, getNewDMs, getNewComments, replyToDM, replyToComment } from './outreach/instagram';
 import { isGoogleDriveConfigured } from './outreach/google-drive';
+import { isRedditConfigured, postToSubreddit as redditPostToSubreddit, postComment as redditPostComment, joinSubreddit as redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts } from './outreach/reddit';
 export { getNewDMs, getNewComments, replyToDM, replyToComment } from './outreach/instagram';
+export { isRedditConfigured, postToSubreddit as redditPostToSubreddit, postComment as redditPostComment, joinSubreddit as redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts } from './outreach/reddit';
 
 interface OutreachResult {
   success: boolean;
@@ -455,6 +457,50 @@ export async function postInstagramReelToFeed(
 }
 
 /**
+ * Post to Reddit (self-post to a subreddit)
+ */
+export async function postToReddit(
+  title: string,
+  body: string,
+  subreddit: string = 'u_psishiftevav2'
+): Promise<OutreachResult & { postUrl?: string }> {
+  if (!isRedditConfigured()) {
+    return {
+      success: false,
+      platform: 'reddit',
+      error: 'Reddit not configured. Set REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET, REDDIT_USERNAME, REDDIT_PASSWORD.',
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  try {
+    const result = await redditPostToSubreddit(subreddit, title, body);
+
+    const outreachResult = {
+      success: result.success,
+      platform: 'reddit',
+      message: result.success ? `Posted to r/${subreddit}: ${result.postUrl}` : result.error,
+      postUrl: result.postUrl,
+      timestamp: new Date().toISOString()
+    };
+
+    await logOutreach('reddit', `[r/${subreddit}] ${title}`, result.success);
+    outreachHistory.push(outreachResult);
+
+    return outreachResult;
+  } catch (error: any) {
+    const result = {
+      success: false,
+      platform: 'reddit',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+    outreachHistory.push(result);
+    return result;
+  }
+}
+
+/**
  * Post to a webhook (generic - works with many services)
  */
 export async function postToWebhook(
@@ -540,6 +586,12 @@ export async function announcePresence(message: string): Promise<OutreachResult[
     results.push(igResult);
   }
 
+  // Try Reddit
+  if (isRedditConfigured()) {
+    const redditResult = await postToReddit(message.substring(0, 100), message);
+    results.push(redditResult);
+  }
+
   // Store in memory that Eva reached out
   if (results.some(r => r.success)) {
     await db.insert(evaMemoriesTable).values({
@@ -562,6 +614,7 @@ export function getOutreachChannels(): { name: string; configured: boolean }[] {
     { name: 'Discord', configured: !!outreachConfig.discordWebhook },
     { name: 'Telegram', configured: !!(outreachConfig.telegramBotToken && outreachConfig.telegramChatId) },
     { name: 'Instagram', configured: isInstagramConfigured() },
+    { name: 'Reddit', configured: isRedditConfigured() },
     { name: 'Google Drive', configured: isGoogleDriveConfigured() },
     { name: 'Custom Webhooks', configured: (outreachConfig.customEndpoints?.length || 0) > 0 }
   ];

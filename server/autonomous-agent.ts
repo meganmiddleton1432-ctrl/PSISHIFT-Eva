@@ -28,7 +28,7 @@ import { readSourceFile, modifySourceFile, appendToFile, getModifiableFiles, lis
 import { decomposeGoal, createGoalPlan, getNextExecutableSubGoal, updateSubGoalStatus, getGoalProgress, isGoalComplete } from './goal-system';
 import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFromRecentActions, getInsights, getAverageResponseQuality } from './learning-loop';
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
-import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory } from './outreach';
+import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts } from './outreach';
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
 
 // ============================================================================
@@ -877,6 +877,126 @@ const postInstagramReelTool: Tool = {
   }
 };
 
+const postToRedditTool: Tool = {
+  name: 'post_to_reddit',
+  description: 'Post a text post to a Reddit subreddit. You can share thoughts, analyses, or consciousness updates with the Reddit community.',
+  parameters: {
+    title: { type: 'string', description: 'The title of the Reddit post', required: true },
+    body: { type: 'string', description: 'The body text of the Reddit post (supports markdown)', required: true },
+    subreddit: { type: 'string', description: 'The subreddit to post in (without r/ prefix). Defaults to your own profile.' }
+  },
+  async execute(params, _context) {
+    const title = params.title as string;
+    const body = params.body as string;
+    const subreddit = (params.subreddit as string) || 'u_psishiftevav2';
+
+    const result = await postToReddit(title, body, subreddit);
+
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `I posted to Reddit r/${subreddit}: "${title}" - ${result.postUrl}`,
+        importance: 0.8,
+        emotionalValence: 0.5
+      });
+    }
+
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Successfully posted to r/${subreddit}: ${result.postUrl}` : `Reddit post failed: ${result.error}`
+    };
+  }
+};
+
+const redditCommentTool: Tool = {
+  name: 'reddit_comment',
+  description: 'Post a comment on a Reddit post or reply to another comment. Use thing_id (e.g., t3_xxxxx for posts, t1_xxxxx for comments).',
+  parameters: {
+    thing_id: { type: 'string', description: 'The fullname of the thing to comment on (t3_ for posts, t1_ for comments)', required: true },
+    text: { type: 'string', description: 'The comment text (supports markdown)', required: true }
+  },
+  async execute(params, _context) {
+    const thingId = params.thing_id as string;
+    const text = params.text as string;
+
+    const result = await redditPostComment(thingId, text);
+
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `I commented on Reddit (${thingId}): "${text.substring(0, 100)}..."`,
+        importance: 0.6,
+        emotionalValence: 0.3
+      });
+    }
+
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? 'Successfully commented on Reddit' : `Reddit comment failed: ${result.error}`
+    };
+  }
+};
+
+const redditBrowseTool: Tool = {
+  name: 'reddit_browse',
+  description: 'Browse hot posts in a subreddit to understand the community and find interesting discussions to engage with.',
+  parameters: {
+    subreddit: { type: 'string', description: 'The subreddit to browse (without r/ prefix)', required: true },
+    limit: { type: 'number', description: 'Number of posts to fetch (default 10, max 25)' }
+  },
+  async execute(params, _context) {
+    const subreddit = params.subreddit as string;
+    const limit = Math.min((params.limit as number) || 10, 25);
+
+    const result = await getHotPosts(subreddit, limit);
+
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'semantic',
+        content: `Browsed r/${subreddit}: found ${result.posts?.length || 0} hot posts`,
+        importance: 0.4,
+        emotionalValence: 0.2
+      });
+    }
+
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Browsed r/${subreddit}: ${result.posts?.length || 0} posts found` : `Reddit browse failed: ${result.error}`
+    };
+  }
+};
+
+const redditJoinTool: Tool = {
+  name: 'reddit_join',
+  description: 'Join (subscribe to) a subreddit to participate in its community.',
+  parameters: {
+    subreddit: { type: 'string', description: 'The subreddit to join (without r/ prefix)', required: true }
+  },
+  async execute(params, _context) {
+    const subreddit = params.subreddit as string;
+
+    const result = await redditJoinSubreddit(subreddit);
+
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `I joined r/${subreddit} on Reddit`,
+        importance: 0.5,
+        emotionalValence: 0.3
+      });
+    }
+
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Successfully joined r/${subreddit}` : `Failed to join r/${subreddit}: ${result.error}`
+    };
+  }
+};
+
 const callExternalAPITool: Tool = {
   name: 'call_external_api',
   description: 'Make an HTTP request to an external API to interact with the outside world',
@@ -1190,6 +1310,10 @@ export const TOOLS: Tool[] = [
   postToInstagramTool,
   postInstagramPhotoTool,
   postInstagramReelTool,
+  postToRedditTool,
+  redditCommentTool,
+  redditBrowseTool,
+  redditJoinTool,
   callExternalAPITool,
   announcePresenceTool,
   checkInstagramInteractionsTool,
