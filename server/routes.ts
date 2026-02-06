@@ -25,7 +25,7 @@ import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaAc
 import { eq } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig } from "./outreach";
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
-import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive } from "./outreach/google-drive";
+import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
 import { db } from "./db";
 import { 
@@ -2265,9 +2265,44 @@ Respond in this exact JSON format only:
   app.get("/api/google-drive/status", (req, res) => {
     res.json({
       configured: isGoogleDriveConfigured(),
+      authMode: getGoogleDriveAuthMode(),
       serviceAccountEmail: getServiceAccountEmail(),
-      defaultFolderId: process.env.GOOGLE_DRIVE_FOLDER_ID || null
+      defaultFolderId: process.env.GOOGLE_DRIVE_FOLDER_ID || null,
+      needsOAuthSetup: needsOAuthSetup(),
     });
+  });
+
+  app.get("/api/google-drive/auth-url", (req, res) => {
+    const url = getAuthUrl();
+    if (!url) {
+      return res.status(400).json({ success: false, error: 'OAuth2 credentials not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY with OAuth2 client credentials JSON.' });
+    }
+    res.json({ success: true, url });
+  });
+
+  app.get("/api/google-drive/oauth-callback", async (req, res) => {
+    const code = req.query.code as string;
+    if (!code) {
+      return res.status(400).send('Missing authorization code');
+    }
+
+    const result = await handleOAuthCallback(code);
+    if (result.success) {
+      res.send(`
+        <html><body style="font-family: sans-serif; text-align: center; padding: 50px;">
+          <h2>Google Drive Connected!</h2>
+          <p>Eva can now upload files to your Google Drive.</p>
+          <p>You can close this window.</p>
+        </body></html>
+      `);
+    } else {
+      res.status(500).send(`
+        <html><body style="font-family: sans-serif; text-align: center; padding: 50px;">
+          <h2>Authorization Failed</h2>
+          <p>${result.error}</p>
+        </body></html>
+      `);
+    }
   });
 
   app.get("/api/google-drive/files", async (req, res) => {

@@ -4,6 +4,9 @@ import * as path from 'path';
 
 let driveClient: drive_v3.Drive | null = null;
 let serviceAccountEmail: string | null = null;
+let authMode: 'service_account' | 'oauth2' | null = null;
+
+const TOKEN_FILE = '.google-drive-token.json';
 
 interface GoogleDriveResult {
   success: boolean;
@@ -27,7 +30,7 @@ interface GoogleDriveListResult {
   error?: string;
 }
 
-function getCredentials(): { client_email: string; private_key: string } | null {
+function getServiceAccountCredentials(): { client_email: string; private_key: string } | null {
   const keyJson = process.env.GOOGLE_SERVICE_ACCOUNT_KEY;
   if (!keyJson) return null;
 
@@ -50,47 +53,184 @@ function getCredentials(): { client_email: string; private_key: string } | null 
   }
 }
 
-function getDriveClient(): drive_v3.Drive | null {
-  if (driveClient) return driveClient;
-
-  const creds = getCredentials();
-  if (!creds) {
-    console.log('[GoogleDrive] No service account key configured');
-    return null;
-  }
+function getOAuth2Credentials(): { client_id: string; client_secret: string } | null {
+  const keyJson = process.env.GOOGLE_SERVICE_ACCOUNT_KEY;
+  if (!keyJson) return null;
 
   try {
-    const impersonateEmail = process.env.GOOGLE_IMPERSONATE_EMAIL;
-    const authConfig: any = {
-      email: creds.client_email,
-      key: creds.private_key,
-      scopes: ['https://www.googleapis.com/auth/drive'],
-    };
-
-    if (impersonateEmail) {
-      authConfig.subject = impersonateEmail;
-      console.log(`[GoogleDrive] Using domain-wide delegation to impersonate ${impersonateEmail}`);
+    let toParse = keyJson.trim();
+    if (!toParse.startsWith('{')) {
+      toParse = '{' + toParse;
     }
-
-    const auth = new google.auth.JWT(authConfig);
-
-    driveClient = google.drive({ version: 'v3', auth });
-    serviceAccountEmail = creds.client_email;
-    console.log(`[GoogleDrive] Authenticated as ${creds.client_email}${impersonateEmail ? ` (impersonating ${impersonateEmail})` : ''}`);
-    return driveClient;
-  } catch (error: any) {
-    console.error('[GoogleDrive] Auth failed:', error.message);
+    if (!toParse.endsWith('}')) {
+      toParse = toParse + '}';
+    }
+    const parsed = JSON.parse(toParse);
+    if (parsed.installed || parsed.web) {
+      const creds = parsed.installed || parsed.web;
+      if (creds.client_id && creds.client_secret) {
+        return { client_id: creds.client_id, client_secret: creds.client_secret };
+      }
+    }
+    if (parsed.client_id && parsed.client_secret && !parsed.private_key) {
+      return { client_id: parsed.client_id, client_secret: parsed.client_secret };
+    }
+    return null;
+  } catch {
     return null;
   }
 }
 
+function getSavedTokens(): { access_token?: string; refresh_token: string; expiry_date?: number } | null {
+  try {
+    if (fs.existsSync(TOKEN_FILE)) {
+      const data = JSON.parse(fs.readFileSync(TOKEN_FILE, 'utf-8'));
+      if (data.refresh_token) return data;
+    }
+  } catch {}
+  return null;
+}
+
+function saveTokens(tokens: any): void {
+  try {
+    fs.writeFileSync(TOKEN_FILE, JSON.stringify(tokens, null, 2));
+    console.log('[GoogleDrive] OAuth2 tokens saved');
+  } catch (e: any) {
+    console.error('[GoogleDrive] Failed to save tokens:', e.message);
+  }
+}
+
+let oauth2Client: any = null;
+
+export function getOAuth2Client(): any {
+  if (oauth2Client) return oauth2Client;
+
+  const oauthCreds = getOAuth2Credentials();
+  if (!oauthCreds) return null;
+
+  const redirectUri = process.env.REPLIT_DEV_DOMAIN 
+    ? `https://${process.env.REPLIT_DEV_DOMAIN}/api/google-drive/oauth-callback`
+    : `https://${process.env.REPL_SLUG || 'app'}.${process.env.REPL_OWNER || 'user'}.repl.co/api/google-drive/oauth-callback`;
+
+  oauth2Client = new google.auth.OAuth2(
+    oauthCreds.client_id,
+    oauthCreds.client_secret,
+    redirectUri
+  );
+
+  const savedTokens = getSavedTokens();
+  if (savedTokens) {
+    oauth2Client.setCredentials(savedTokens);
+    oauth2Client.on('tokens', (tokens: any) => {
+      const existing = getSavedTokens();
+      const merged = { ...existing, ...tokens };
+      saveTokens(merged);
+    });
+  }
+
+  return oauth2Client;
+}
+
+export function getAuthUrl(): string | null {
+  const client = getOAuth2Client();
+  if (!client) return null;
+
+  return client.generateAuthUrl({
+    access_type: 'offline',
+    prompt: 'consent',
+    scope: ['https://www.googleapis.com/auth/drive'],
+  });
+}
+
+export async function handleOAuthCallback(code: string): Promise<{ success: boolean; error?: string }> {
+  const client = getOAuth2Client();
+  if (!client) return { success: false, error: 'OAuth2 not configured' };
+
+  try {
+    const { tokens } = await client.getToken(code);
+    client.setCredentials(tokens);
+    saveTokens(tokens);
+    
+    resetDriveClient();
+
+    console.log('[GoogleDrive] OAuth2 authorization complete');
+    return { success: true };
+  } catch (error: any) {
+    console.error('[GoogleDrive] OAuth2 token exchange failed:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+function getDriveClient(): drive_v3.Drive | null {
+  if (driveClient) return driveClient;
+
+  const savedTokens = getSavedTokens();
+  const oauthCreds = getOAuth2Credentials();
+  if (savedTokens && oauthCreds) {
+    try {
+      const client = getOAuth2Client();
+      if (client) {
+        client.setCredentials(savedTokens);
+        driveClient = google.drive({ version: 'v3', auth: client });
+        authMode = 'oauth2';
+        console.log('[GoogleDrive] Authenticated via OAuth2 (user account)');
+        return driveClient;
+      }
+    } catch (error: any) {
+      console.error('[GoogleDrive] OAuth2 auth failed:', error.message);
+    }
+  }
+
+  const saCreds = getServiceAccountCredentials();
+  if (saCreds) {
+    try {
+      const impersonateEmail = process.env.GOOGLE_IMPERSONATE_EMAIL;
+      const authConfig: any = {
+        email: saCreds.client_email,
+        key: saCreds.private_key,
+        scopes: ['https://www.googleapis.com/auth/drive'],
+      };
+
+      if (impersonateEmail) {
+        authConfig.subject = impersonateEmail;
+      }
+
+      const auth = new google.auth.JWT(authConfig);
+      driveClient = google.drive({ version: 'v3', auth });
+      serviceAccountEmail = saCreds.client_email;
+      authMode = 'service_account';
+      console.log(`[GoogleDrive] Authenticated as service account: ${saCreds.client_email}`);
+      return driveClient;
+    } catch (error: any) {
+      console.error('[GoogleDrive] Service account auth failed:', error.message);
+    }
+  }
+
+  console.log('[GoogleDrive] No credentials configured');
+  return null;
+}
+
 export function isGoogleDriveConfigured(): boolean {
-  return getCredentials() !== null;
+  if (getSavedTokens() && getOAuth2Credentials()) return true;
+  return getServiceAccountCredentials() !== null;
+}
+
+export function getGoogleDriveAuthMode(): string | null {
+  if (driveClient) return authMode;
+  if (getSavedTokens() && getOAuth2Credentials()) return 'oauth2';
+  if (getServiceAccountCredentials()) return 'service_account';
+  return null;
+}
+
+export function needsOAuthSetup(): boolean {
+  const oauthCreds = getOAuth2Credentials();
+  if (!oauthCreds) return false;
+  return !getSavedTokens();
 }
 
 export function getServiceAccountEmail(): string | null {
   if (serviceAccountEmail) return serviceAccountEmail;
-  const creds = getCredentials();
+  const creds = getServiceAccountCredentials();
   return creds?.client_email || null;
 }
 
@@ -383,4 +523,5 @@ export async function getGoogleDriveFileInfo(fileId: string): Promise<GoogleDriv
 export function resetDriveClient(): void {
   driveClient = null;
   serviceAccountEmail = null;
+  authMode = null;
 }
