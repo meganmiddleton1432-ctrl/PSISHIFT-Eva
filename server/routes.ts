@@ -2789,6 +2789,94 @@ Respond in this exact JSON format only:
     });
   });
 
+  app.post("/api/superintelligence-test/evaluate", async (req, res) => {
+    try {
+      const { taskName, prompt, response, maxScore } = req.body;
+      if (!prompt || !response) {
+        return res.status(400).json({ score: 0, reasoning: "Missing prompt or response" });
+      }
+
+      const evalPrompt = `You are an objective test evaluator. Score the following AI response on a scale of 0 to ${maxScore || 10}.
+
+Task: ${taskName || "General"}
+Prompt given: ${prompt}
+AI Response: ${response}
+
+Evaluate based on:
+1. Correctness and accuracy
+2. Completeness (did it address all parts?)
+3. Quality of reasoning
+4. Creativity/insight where appropriate
+
+Respond in EXACTLY this JSON format, nothing else:
+{"score": <number>, "reasoning": "<one sentence explanation>"}`;
+
+      const evalResponse = await generateGrokResponse(
+        [{ role: "user", content: evalPrompt }],
+        "You are a strict but fair test evaluator. Always respond with valid JSON only."
+      );
+
+      try {
+        const jsonMatch = evalResponse.match(/\{[\s\S]*?"score"[\s\S]*?"reasoning"[\s\S]*?\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          res.json({ score: Math.min(parsed.score, maxScore || 10), reasoning: parsed.reasoning });
+        } else {
+          res.json({ score: Math.round((maxScore || 10) * 0.5), reasoning: "Could not parse evaluation" });
+        }
+      } catch {
+        res.json({ score: Math.round((maxScore || 10) * 0.5), reasoning: "Evaluation parse error" });
+      }
+    } catch (error: any) {
+      res.status(500).json({ score: 0, reasoning: error.message });
+    }
+  });
+
+  app.post("/api/superintelligence-test/evaluate-recall", async (req, res) => {
+    try {
+      const { expected, actual, question } = req.body;
+      if (!expected || !actual) {
+        return res.status(400).json({ correct: false });
+      }
+
+      const evalPrompt = `You are evaluating whether an AI correctly recalled a fact.
+
+Question asked: ${question}
+Expected answer (key information): ${expected}
+AI's actual response: ${actual}
+
+Does the AI's response contain the key information from the expected answer? Minor wording differences are fine as long as the core facts match.
+
+Respond in EXACTLY this JSON format, nothing else:
+{"correct": true/false, "note": "<brief explanation>"}`;
+
+      const evalResponse = await generateGrokResponse(
+        [{ role: "user", content: evalPrompt }],
+        "You are a strict fact-checker. Always respond with valid JSON only."
+      );
+
+      try {
+        const jsonMatch = evalResponse.match(/\{[\s\S]*?"correct"[\s\S]*?\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          res.json({ correct: !!parsed.correct, note: parsed.note });
+        } else {
+          const lowerActual = actual.toLowerCase();
+          const keywords = expected.toLowerCase().split(/[,\s]+/).filter((w: string) => w.length > 2);
+          const matched = keywords.filter((kw: string) => lowerActual.includes(kw));
+          res.json({ correct: matched.length >= keywords.length * 0.6 });
+        }
+      } catch {
+        const lowerActual = actual.toLowerCase();
+        const keywords = expected.toLowerCase().split(/[,\s]+/).filter((w: string) => w.length > 2);
+        const matched = keywords.filter((kw: string) => lowerActual.includes(kw));
+        res.json({ correct: matched.length >= keywords.length * 0.6 });
+      }
+    } catch (error: any) {
+      res.status(500).json({ correct: false, error: error.message });
+    }
+  });
+
   return httpServer;
 }
 

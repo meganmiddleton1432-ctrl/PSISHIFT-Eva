@@ -2122,6 +2122,12 @@ export default function Home() {
               <span className="hidden sm:inline">Autonomy</span>
             </Button>
           </Link>
+          <Link href="/si-test">
+            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-si-test">
+              <Sparkles className="h-3 w-3" />
+              <span className="hidden sm:inline">SI Test</span>
+            </Button>
+          </Link>
           <BackgroundPicker bgColor={bgColor} setBgColor={setBgColor} />
           <ThemeToggle />
           <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
