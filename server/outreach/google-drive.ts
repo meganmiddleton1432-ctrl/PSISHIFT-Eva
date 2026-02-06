@@ -32,12 +32,20 @@ function getCredentials(): { client_email: string; private_key: string } | null 
   if (!keyJson) return null;
 
   try {
-    const parsed = JSON.parse(keyJson);
+    let toParse = keyJson.trim();
+    if (!toParse.startsWith('{')) {
+      toParse = '{' + toParse;
+    }
+    if (!toParse.endsWith('}')) {
+      toParse = toParse + '}';
+    }
+    const parsed = JSON.parse(toParse);
     if (parsed.client_email && parsed.private_key) {
       return parsed;
     }
     return null;
-  } catch {
+  } catch (e: any) {
+    console.error('[GoogleDrive] Failed to parse service account key:', e.message?.substring(0, 100));
     return null;
   }
 }
