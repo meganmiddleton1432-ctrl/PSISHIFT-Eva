@@ -2281,9 +2281,28 @@ Respond in this exact JSON format only:
   });
 
   app.get("/api/google-drive/oauth-callback", async (req, res) => {
+    const error = req.query.error as string;
+    if (error) {
+      const errorDesc = req.query.error_description as string || error;
+      console.error(`[GoogleDrive] OAuth2 error: ${error} - ${errorDesc}`);
+      return res.status(400).send(`
+        <html><body style="font-family: sans-serif; text-align: center; padding: 50px;">
+          <h2>Google Authorization Error</h2>
+          <p><strong>${error}</strong></p>
+          <p>${errorDesc}</p>
+          <p>Please check your OAuth2 configuration in Google Cloud Console and try again.</p>
+        </body></html>
+      `);
+    }
+
     const code = req.query.code as string;
     if (!code) {
-      return res.status(400).send('Missing authorization code');
+      return res.status(400).send(`
+        <html><body style="font-family: sans-serif; text-align: center; padding: 50px;">
+          <h2>Missing Authorization Code</h2>
+          <p>No authorization code was received from Google. Please try the authorization link again.</p>
+        </body></html>
+      `);
     }
 
     const result = await handleOAuthCallback(code);
