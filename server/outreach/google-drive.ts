@@ -60,15 +60,23 @@ function getDriveClient(): drive_v3.Drive | null {
   }
 
   try {
-    const auth = new google.auth.JWT({
+    const impersonateEmail = process.env.GOOGLE_IMPERSONATE_EMAIL;
+    const authConfig: any = {
       email: creds.client_email,
       key: creds.private_key,
       scopes: ['https://www.googleapis.com/auth/drive'],
-    });
+    };
+
+    if (impersonateEmail) {
+      authConfig.subject = impersonateEmail;
+      console.log(`[GoogleDrive] Using domain-wide delegation to impersonate ${impersonateEmail}`);
+    }
+
+    const auth = new google.auth.JWT(authConfig);
 
     driveClient = google.drive({ version: 'v3', auth });
     serviceAccountEmail = creds.client_email;
-    console.log(`[GoogleDrive] Authenticated as ${creds.client_email}`);
+    console.log(`[GoogleDrive] Authenticated as ${creds.client_email}${impersonateEmail ? ` (impersonating ${impersonateEmail})` : ''}`);
     return driveClient;
   } catch (error: any) {
     console.error('[GoogleDrive] Auth failed:', error.message);
