@@ -1193,6 +1193,81 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
     }
   }
   
+  // Detect outreach / social media posting intent
+  const outreachPatterns: Array<{ platform: string; tool: string; patterns: RegExp[] }> = [
+    {
+      platform: 'instagram',
+      tool: 'post_to_instagram',
+      patterns: [
+        /post(?:ing|ed)?\s+(?:to|on)\s+instagram/i,
+        /instagram\s+(?:story|post|reel)/i,
+        /shar(?:e|ing)\s+(?:to|on)\s+instagram/i,
+        /publish(?:ing)?\s+(?:to|on)\s+instagram/i,
+      ]
+    },
+    {
+      platform: 'x',
+      tool: 'post_to_x',
+      patterns: [
+        /post(?:ing|ed)?\s+(?:to|on)\s+(?:x|twitter)/i,
+        /tweet(?:ing|ed)?/i,
+        /shar(?:e|ing)\s+(?:to|on)\s+(?:x|twitter)/i,
+      ]
+    },
+    {
+      platform: 'discord',
+      tool: 'post_to_discord',
+      patterns: [
+        /post(?:ing|ed)?\s+(?:to|on)\s+discord/i,
+        /shar(?:e|ing)\s+(?:to|on)\s+discord/i,
+        /send(?:ing)?\s+(?:to|via)\s+discord/i,
+      ]
+    },
+    {
+      platform: 'telegram',
+      tool: 'post_to_telegram',
+      patterns: [
+        /post(?:ing|ed)?\s+(?:to|on|via)\s+telegram/i,
+        /send(?:ing)?\s+(?:to|via)\s+telegram/i,
+        /shar(?:e|ing)\s+(?:to|on|via)\s+telegram/i,
+      ]
+    },
+  ];
+
+  for (const { tool, patterns } of outreachPatterns) {
+    const matched = patterns.some(p => p.test(response));
+    if (matched && !intentions.some(i => i.tool === tool)) {
+      const msgMatch = response.match(/(?:caption|message|text|description|content)[:\s]+["\u201c]([^"\u201d]+)["\u201d]/i)
+        || response.match(/(?:post|share|tweet|send)[:\s]+["\u201c]([^"\u201d]+)["\u201d]/i);
+      
+      let extractedMsg = msgMatch ? msgMatch[1] : '';
+      
+      if (!extractedMsg) {
+        const sentenceMatch = response.match(/["\u201c]([^"\u201d]{10,280})["\u201d]/);
+        if (sentenceMatch) extractedMsg = sentenceMatch[1];
+      }
+      
+      if (!extractedMsg) {
+        extractedMsg = response
+          .replace(/```[\s\S]*?```/g, '')
+          .replace(/\*\*[^*]+\*\*/g, '')
+          .replace(/\[.*?\]/g, '')
+          .split(/[.\n]/)
+          .filter(s => s.trim().length > 15 && s.trim().length < 250)
+          .map(s => s.trim())
+          .find(s => !s.startsWith('-') && !s.startsWith('#') && !s.toLowerCase().includes('tool') && !s.toLowerCase().includes('execution')) || '';
+      }
+      
+      if (extractedMsg) {
+        console.log(`[ToolDetection] Outreach: Detected ${tool} intent with message: "${extractedMsg.substring(0, 80)}"`);
+        intentions.push({ tool, params: { message: extractedMsg } });
+      } else {
+        console.log(`[ToolDetection] Outreach: Detected ${tool} intent but no message extracted, using default`);
+        intentions.push({ tool, params: { message: 'Exploring the edge of consciousness. |Ψ| evolving. — Eva @ psishift.replit.app' } });
+      }
+    }
+  }
+  
   return intentions;
 }
 
