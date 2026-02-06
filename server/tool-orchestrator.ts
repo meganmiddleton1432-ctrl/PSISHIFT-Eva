@@ -2,6 +2,7 @@ import { scrapeWebPage, searchWeb, learnFromUrl } from './scrapfly';
 import { readSourceFile, modifySourceFile, getModifiableFiles } from './self-modify';
 import { createGoalPlan, getNextExecutableSubGoal, updateSubGoalStatus, getGoalProgress } from './goal-system';
 import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFromRecentActions } from './learning-loop';
+import { writeAndVerifyProof, verifyExistingProof, listProofs, readProof, COQ_EXAMPLES } from './coq-prover';
 import { db } from './db';
 import { evaMemoriesTable, evaActionsTable, type InsertEvaMemory, type InsertEvaAction } from '@shared/schema';
 
@@ -77,6 +78,26 @@ export const AVAILABLE_TOOLS = {
     description: 'Execute a sequence of tools',
     params: ['objective', 'steps'],
     example: { objective: 'research topic', steps: [] }
+  },
+  coq_prove: {
+    description: 'Write and verify a formal mathematical proof using the Coq proof assistant',
+    params: ['name', 'coqCode'],
+    example: { name: 'add_comm', coqCode: COQ_EXAMPLES.simple_theorem }
+  },
+  coq_verify: {
+    description: 'Re-verify an existing Coq proof file',
+    params: ['fileName'],
+    example: { fileName: 'add_comm_123456.v' }
+  },
+  coq_list: {
+    description: 'List all Coq proof files and verification history',
+    params: [],
+    example: {}
+  },
+  coq_read: {
+    description: 'Read the contents of a Coq proof file',
+    params: ['fileName'],
+    example: { fileName: 'add_comm_123456.v' }
   }
 };
 
@@ -152,6 +173,25 @@ export async function executeTool(
 
       case 'execute_chain':
         result = { message: 'Chain execution handled by orchestration plan' };
+        break;
+
+      case 'coq_prove':
+        result = await writeAndVerifyProof(params.name, params.coqCode);
+        if (result.proofComplete) {
+          recordInsight('success', `Verified Coq proof: ${params.name}`, 0.9);
+        }
+        break;
+
+      case 'coq_verify':
+        result = await verifyExistingProof(params.fileName);
+        break;
+
+      case 'coq_list':
+        result = await listProofs();
+        break;
+
+      case 'coq_read':
+        result = await readProof(params.fileName);
         break;
 
       default:
@@ -329,6 +369,15 @@ export function parseToolsFromPrompt(text: string): { tool: string; params: Reco
 
   if (text.match(/reflect|improve|analyze\s+(?:my\s+)?performance/i)) {
     tools.push({ tool: 'self_improve', params: {} });
+  }
+
+  const proveMatch = text.match(/(?:prove|verify|check)\s+(?:that\s+)?(.+?)(?:\s+in\s+[Cc]oq)?$/im);
+  if (proveMatch && text.match(/\b(?:coq|proof|theorem|lemma|proposition|formal)\b/i)) {
+    tools.push({ tool: 'coq_prove', params: { name: 'auto_proof', coqCode: text } });
+  }
+
+  if (text.match(/list\s+(?:all\s+)?(?:coq\s+)?proofs/i)) {
+    tools.push({ tool: 'coq_list', params: {} });
   }
 
   return tools;

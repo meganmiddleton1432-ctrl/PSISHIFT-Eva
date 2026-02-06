@@ -1,0 +1,13 @@
+DIGEST c4c8ee87133a2d3d8f7f3ca01597f451
+Fmodus_ponens_1770378367873
+prf 8:19 <> modus_ponens
+binder 30:30 <> P:1
+binder 32:32 <> Q:2
+R43:46 Coq.Init.Logic <> ::type_scope:x_'->'_x not
+R42:42 modus_ponens_1770378367873 <> P:1 var
+R47:47 Coq.Init.Logic <> ::type_scope:x_'->'_x not
+R54:58 Coq.Init.Logic <> ::type_scope:x_'->'_x not
+R49:52 Coq.Init.Logic <> ::type_scope:x_'->'_x not
+R48:48 modus_ponens_1770378367873 <> P:1 var
+R53:53 modus_ponens_1770378367873 <> Q:2 var
+R59:59 modus_ponens_1770378367873 <> Q:2 var

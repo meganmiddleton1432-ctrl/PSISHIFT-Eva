@@ -1,0 +1,9 @@
+DIGEST 920077d4d887fcf7c1a2a68dbb5528d4
+Fbad_proof_1770378386170
+prf 8:10 <> bad
+R25:27 Coq.Init.Datatypes <> nat ind
+binder 21:21 <> n:1
+R31:33 Coq.Init.Logic <> ::type_scope:x_'='_x not
+R30:30 bad_proof_1770378386170 <> n:1 var
+R35:37 Coq.Init.Peano <> ::nat_scope:x_'+'_x not
+R34:34 bad_proof_1770378386170 <> n:1 var

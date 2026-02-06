@@ -1078,6 +1078,93 @@ const createGoogleDriveFolderTool: Tool = {
   }
 };
 
+// Coq Proof Assistant Tools
+const coqProveTool: Tool = {
+  name: 'coq_prove',
+  description: 'Write and verify a formal mathematical proof using the Coq proof assistant. Coq is a rigorous proof checker - if it accepts the proof, the theorem is mathematically certain.',
+  parameters: {
+    name: { type: 'string', description: 'Name for the proof/theorem', required: true },
+    coqCode: { type: 'string', description: 'Complete Coq source code with theorem and proof', required: true }
+  },
+  async execute(params, _context) {
+    const { writeAndVerifyProof } = await import('./coq-prover');
+    const name = params.name as string;
+    const coqCode = params.coqCode as string;
+
+    const result = await writeAndVerifyProof(name, coqCode);
+
+    if (result.proofComplete) {
+      await storeMemory({
+        memoryType: 'semantic',
+        content: `Verified Coq proof: "${name}" - ${coqCode.substring(0, 200)}`,
+        importance: 0.9,
+        emotionalValence: 0.8
+      });
+    }
+
+    return {
+      success: result.success && result.proofComplete,
+      output: result,
+      thoughts: result.proofComplete
+        ? `Successfully verified formal proof "${name}" in Coq. Mathematical certainty achieved.`
+        : `Proof "${name}" failed verification: ${result.errors.join('; ')}`
+    };
+  }
+};
+
+const coqVerifyTool: Tool = {
+  name: 'coq_verify',
+  description: 'Re-verify an existing Coq proof file to confirm it still checks.',
+  parameters: {
+    fileName: { type: 'string', description: 'The .v file name to verify', required: true }
+  },
+  async execute(params, _context) {
+    const { verifyExistingProof } = await import('./coq-prover');
+    const result = await verifyExistingProof(params.fileName as string);
+    return {
+      success: result.success && result.proofComplete,
+      output: result,
+      thoughts: result.proofComplete
+        ? `Proof ${params.fileName} re-verified successfully.`
+        : `Re-verification failed: ${result.errors.join('; ')}`
+    };
+  }
+};
+
+const coqListTool: Tool = {
+  name: 'coq_list',
+  description: 'List all Coq proof files and their verification history.',
+  parameters: {},
+  async execute(_params, _context) {
+    const { listProofs } = await import('./coq-prover');
+    const result = await listProofs();
+    return {
+      success: true,
+      output: result,
+      thoughts: `Found ${result.files.length} proof files. ${result.totalVerified} verified, ${result.totalFailed} failed.`
+    };
+  }
+};
+
+const coqReadTool: Tool = {
+  name: 'coq_read',
+  description: 'Read the source code of an existing Coq proof file.',
+  parameters: {
+    fileName: { type: 'string', description: 'The .v file name to read', required: true }
+  },
+  async execute(params, _context) {
+    const { readProof } = await import('./coq-prover');
+    const result = await readProof(params.fileName as string);
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success
+        ? `Read proof file ${params.fileName}`
+        : `Could not read: ${result.error}`
+    };
+  }
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -1109,7 +1196,12 @@ export const TOOLS: Tool[] = [
   // Google Drive Tools
   uploadToGoogleDriveTool,
   listGoogleDriveTool,
-  createGoogleDriveFolderTool
+  createGoogleDriveFolderTool,
+  // Coq Proof Assistant Tools
+  coqProveTool,
+  coqVerifyTool,
+  coqListTool,
+  coqReadTool
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));

@@ -2428,6 +2428,77 @@ Respond in this exact JSON format only:
     }
   });
 
+  // ============================================================================
+  // COQ PROOF ASSISTANT - Formal Mathematical Proofs
+  // ============================================================================
+
+  app.post("/api/coq/prove", async (req, res) => {
+    try {
+      const { name, coqCode } = req.body;
+      if (!name || !coqCode) {
+        return res.status(400).json({ success: false, error: 'Missing name or coqCode' });
+      }
+      const { writeAndVerifyProof } = await import('./coq-prover');
+      const result = await writeAndVerifyProof(name, coqCode);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/coq/verify", async (req, res) => {
+    try {
+      const { fileName } = req.body;
+      if (!fileName) {
+        return res.status(400).json({ success: false, error: 'Missing fileName' });
+      }
+      const { verifyExistingProof } = await import('./coq-prover');
+      const result = await verifyExistingProof(fileName);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.get("/api/coq/proofs", async (req, res) => {
+    try {
+      const { listProofs } = await import('./coq-prover');
+      const result = await listProofs();
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.get("/api/coq/proof/:fileName", async (req, res) => {
+    try {
+      const { readProof } = await import('./coq-prover');
+      const result = await readProof(req.params.fileName);
+      if (result.success) {
+        res.json(result);
+      } else {
+        res.status(404).json(result);
+      }
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.delete("/api/coq/proof/:fileName", async (req, res) => {
+    try {
+      const { deleteProof } = await import('./coq-prover');
+      const result = await deleteProof(req.params.fileName);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.get("/api/coq/examples", async (req, res) => {
+    const { COQ_EXAMPLES } = await import('./coq-prover');
+    res.json({ success: true, examples: COQ_EXAMPLES });
+  });
+
   // Export function to get file context for chat
   (global as any).getUploadedFilesContext = () => {
     if (uploadedFiles.length === 0) return '';

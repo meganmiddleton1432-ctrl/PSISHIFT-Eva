@@ -1,0 +1,20 @@
+DIGEST a593763b0a75681328258cc5e6d0a53f
+Fadd_commutative_1770378379150
+R15:19 Coq.Arith.Arith <> <> lib
+prf 30:37 <> add_comm
+R54:56 Coq.Init.Datatypes <> nat ind
+binder 48:48 <> n:1
+binder 50:50 <> m:2
+R64:66 Coq.Init.Logic <> ::type_scope:x_'='_x not
+R60:62 Coq.Init.Peano <> ::nat_scope:x_'+'_x not
+R59:59 add_commutative_1770378379150 <> n:1 var
+R63:63 add_commutative_1770378379150 <> m:2 var
+R68:70 Coq.Init.Peano <> ::nat_scope:x_'+'_x not
+R67:67 add_commutative_1770378379150 <> m:2 var
+R71:71 add_commutative_1770378379150 <> n:1 var
+R144:154 Coq.Arith.PeanoNat Nat add_0_r thm
+R144:154 Coq.Arith.PeanoNat Nat add_0_r thm
+R144:154 Coq.Arith.PeanoNat Nat add_0_r thm
+R203:216 Coq.Arith.PeanoNat Nat add_succ_r thm
+R203:216 Coq.Arith.PeanoNat Nat add_succ_r thm
+R203:216 Coq.Arith.PeanoNat Nat add_succ_r thm

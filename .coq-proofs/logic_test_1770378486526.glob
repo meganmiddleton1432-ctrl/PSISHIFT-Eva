@@ -1,0 +1,7 @@
+DIGEST c1ea8d683fbfc577ba8f5fae3d1032c8
+Flogic_test_1770378486526
+prf 8:15 <> identity
+binder 26:26 <> P:1
+R37:40 Coq.Init.Logic <> ::type_scope:x_'->'_x not
+R36:36 logic_test_1770378486526 <> P:1 var
+R41:41 logic_test_1770378486526 <> P:1 var
