@@ -412,14 +412,15 @@ export async function postInstagramReel(
     const tmpDir = path.join(process.cwd(), 'tmp');
     if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
     
-    const imgPath = path.join(tmpDir, `reel_img_${Date.now()}.jpg`);
-    const videoPath = path.join(tmpDir, `reel_${Date.now()}.mp4`);
+    const ts = Date.now();
+    const imgPath = path.join(tmpDir, `reel_img_${ts}.jpg`);
+    const videoPath = path.join(tmpDir, `reel_${ts}.mp4`);
     
     fs.writeFileSync(imgPath, jpegBuffer);
     
     execSync(
-      `ffmpeg -y -loop 1 -i "${imgPath}" -c:v libx264 -t 5 -pix_fmt yuv420p -vf "scale=1080:1920" -r 30 -preset ultrafast -movflags +faststart "${videoPath}"`,
-      { timeout: 30000, stdio: 'pipe' }
+      `ffmpeg -y -loop 1 -i "${imgPath}" -f lavfi -i anullsrc=r=44100:cl=stereo -c:v libx264 -profile:v baseline -level 3.1 -b:v 3500k -maxrate 4000k -bufsize 6000k -t 5 -pix_fmt yuv420p -vf "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2" -r 30 -g 60 -c:a aac -b:a 128k -ar 44100 -shortest -movflags +faststart "${videoPath}"`,
+      { timeout: 60000, stdio: 'pipe' }
     );
     
     const videoBuffer = fs.readFileSync(videoPath);
@@ -427,16 +428,17 @@ export async function postInstagramReel(
     try { fs.unlinkSync(imgPath); } catch {}
     try { fs.unlinkSync(videoPath); } catch {}
     
+    const videoDurationSec = 5;
     console.log('[Instagram] Reel video created:', videoBuffer.length, 'bytes');
 
     const uploadId = Date.now().toString();
+    
     const ruploadParams = {
-      is_clips_video: '1',
       retry_context: JSON.stringify({ num_step_auto_retry: 0, num_reupload: 0, num_step_manual_retry: 0 }),
       media_type: '2',
       xsharing_user_ids: '[]',
       upload_id: uploadId,
-      upload_media_duration_ms: '5000',
+      upload_media_duration_ms: String(videoDurationSec * 1000),
       upload_media_width: '1080',
       upload_media_height: '1920',
     };
@@ -457,68 +459,86 @@ export async function postInstagramReel(
       body: videoBuffer,
     });
     const uploadResult = await uploadResp.json() as any;
-    console.log('[Instagram] Reel upload result:', JSON.stringify(uploadResult).substring(0, 300));
+    console.log('[Instagram] Video upload result:', JSON.stringify(uploadResult).substring(0, 300));
 
     if (uploadResult.status !== 'ok') {
-      return { success: false, error: `Reel upload failed: ${JSON.stringify(uploadResult).substring(0, 200)}` };
+      return { success: false, error: `Video upload failed: ${JSON.stringify(uploadResult).substring(0, 200)}` };
     }
 
-    await new Promise(r => setTimeout(r, 5000));
-
-    const coverPhotoUploadId = Date.now().toString();
-    const coverHeaders = {
+    const thumbHeaders = {
       ...getHeaders(),
       'X-Instagram-Rupload-Params': JSON.stringify({
-        upload_id: coverPhotoUploadId,
         media_type: 1,
+        upload_id: uploadId,
         image_compression: JSON.stringify({ lib_name: 'moz', lib_version: '3.1.m', quality: '80' }),
       }),
-      'X-Entity-Name': `fb_uploader_${coverPhotoUploadId}`,
+      'X-Entity-Name': `fb_uploader_${uploadId}_cover`,
       'X-Entity-Length': String(jpegBuffer.length),
       'Content-Type': 'application/octet-stream',
       'Offset': '0',
     };
 
-    const coverResp = await fetch(`https://i.instagram.com/rupload_igphoto/fb_uploader_${coverPhotoUploadId}`, {
+    const thumbResp = await fetch(`https://i.instagram.com/rupload_igphoto/fb_uploader_${uploadId}_cover`, {
       method: 'POST',
-      headers: coverHeaders,
+      headers: thumbHeaders,
       body: jpegBuffer,
     });
-    const coverResult = await coverResp.json() as any;
-    console.log('[Instagram] Reel cover upload result:', JSON.stringify(coverResult).substring(0, 200));
+    const thumbResult = await thumbResp.json() as any;
+    console.log('[Instagram] Thumbnail upload result:', JSON.stringify(thumbResult).substring(0, 200));
 
-    await new Promise(r => setTimeout(r, 2000));
+    console.log('[Instagram] Waiting for video processing...');
+    await new Promise(r => setTimeout(r, 10000));
 
-    const configPayload: Record<string, any> = {
-      upload_id: uploadId,
-      source_type: '4',
-      caption: caption || text,
-      clips_share_preview_to_feed: '1',
-      disable_comments: '0',
-      like_and_view_counts_disabled: '0',
-      ...(coverResult.upload_id ? { cover_frame_timestamp: '0', clips_static_cover_upload_id: coverResult.upload_id } : {}),
+    const configureVideo = async (attempt: number): Promise<any> => {
+      const configPayload = new URLSearchParams({
+        upload_id: uploadId,
+        source_type: '4',
+        caption: caption || text,
+        poster_frame_index: '0',
+        length: String(videoDurationSec),
+        audio_muted: 'false',
+        filter_type: '0',
+        video_result: '',
+        clips_share_preview_to_feed: '1',
+        disable_comments: '0',
+        like_and_view_counts_disabled: '0',
+      });
+
+      const configResp = await fetch('https://i.instagram.com/api/v1/media/configure/?video=1', {
+        method: 'POST',
+        headers: { ...getHeaders(), 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: configPayload.toString(),
+      });
+      const result = await configResp.json() as any;
+      console.log(`[Instagram] Video config attempt ${attempt}:`, JSON.stringify(result).substring(0, 400));
+
+      if (result.status === 'ok' && result.media) {
+        return result;
+      }
+
+      if (result.message === 'Transcode not finished yet.' && attempt < 5) {
+        const waitTime = 5 + attempt * 5;
+        console.log(`[Instagram] Transcode in progress, waiting ${waitTime}s (attempt ${attempt + 1}/5)...`);
+        await new Promise(r => setTimeout(r, waitTime * 1000));
+        return configureVideo(attempt + 1);
+      }
+
+      return result;
     };
 
-    const configBody = new URLSearchParams();
-    for (const [key, val] of Object.entries(configPayload)) {
-      configBody.set(key, typeof val === 'object' ? JSON.stringify(val) : String(val));
+    const configResult = await configureVideo(1);
+
+    if (configResult.status === 'ok' && configResult.media && !configResult.message?.includes('reupload')) {
+      const mediaId = configResult.media.id || configResult.media.pk || configResult.media.code;
+      if (mediaId) {
+        console.log('[Instagram] Video reel posted successfully, media:', mediaId);
+        return { success: true, mediaId: String(mediaId) };
+      }
     }
 
-    const configResp = await fetch('https://i.instagram.com/api/v1/media/configure_to_clips/', {
-      method: 'POST',
-      headers: { ...getHeaders(), 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: configBody.toString(),
-    });
-    const configResult = await configResp.json() as any;
-    console.log('[Instagram] Reel config result:', JSON.stringify(configResult).substring(0, 300));
-
-    if (configResult.status === 'ok') {
-      const mediaId = configResult.media?.id || configResult.media?.pk || configResult.media?.upload_id || uploadResult.media_id;
-      console.log('[Instagram] Reel posted successfully, media:', mediaId);
-      return { success: true, mediaId: String(mediaId) };
-    }
-
-    return { success: false, error: `Reel config failed: ${configResult.message || JSON.stringify(configResult).substring(0, 200)}` };
+    const errMsg = configResult.message || configResult.error_title || JSON.stringify(configResult).substring(0, 200);
+    console.log('[Instagram] Reel config failed:', errMsg);
+    return { success: false, error: `Reel config failed: ${errMsg}` };
   } catch (error: any) {
     console.error('[Instagram] Failed to post reel:', error.message);
     return { success: false, error: error.message };
