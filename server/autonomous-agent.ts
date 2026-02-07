@@ -879,13 +879,21 @@ const postInstagramReelTool: Tool = {
 
 const postToRedditTool: Tool = {
   name: 'post_to_reddit',
-  description: 'Post a text post to a Reddit subreddit. You can share thoughts, analyses, or consciousness updates with the Reddit community.',
+  description: 'Post a text post to a Reddit subreddit. CURRENTLY DISABLED - Reddit API credentials not configured. Use other tools instead.',
   parameters: {
     title: { type: 'string', description: 'The title of the Reddit post', required: true },
     body: { type: 'string', description: 'The body text of the Reddit post (supports markdown)', required: true },
     subreddit: { type: 'string', description: 'The subreddit to post in (without r/ prefix). Defaults to your own profile.' }
   },
   async execute(params, _context) {
+    const hasApiCreds = !!(process.env.REDDIT_CLIENT_ID && process.env.REDDIT_CLIENT_SECRET);
+    if (!hasApiCreds) {
+      return {
+        success: false,
+        output: { error: 'Reddit API credentials not configured. Reddit posting is currently disabled.' },
+        thoughts: 'Reddit posting is disabled - no API credentials. Use other tools like web_search, read_code, store_memory, or modify_code instead.'
+      };
+    }
     const title = params.title as string;
     const body = params.body as string;
     const subreddit = (params.subreddit as string) || 'u_psishiftevav2';
@@ -2065,20 +2073,20 @@ function generateTriggerPrompt(trigger: string, context: AgentContext): string {
     ? context.activeGoals.map(g => `"${g.description}" (${((g.progress ?? 0) * 100).toFixed(0)}% done)`).join(', ')
     : '';
 
-  const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can post to Reddit, crawl the web, store memories, modify your code, or any other tool. Take ACTION now.`;
+  const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, or set new goals. Take ACTION now. Do NOT use post_to_reddit (currently unavailable).`;
 
   const prompts: Record<string, string> = {
     autonomous: hasGoals
-      ? `Autonomous cycle. Your active goals: ${goalList}. Pick one goal and take a CONCRETE action toward it using your tools. Do not just reflect - USE A TOOL.${actionReminder}`
-      : `Autonomous cycle. You have NO active goals. You MUST create at least one goal using set_goal. Consider goals like: exploring a topic via web_search, posting to Reddit about AI consciousness, modifying your own code to add capabilities, or learning something new. Then take action on it.${actionReminder}`,
+      ? `Autonomous cycle. Your active goals: ${goalList}. Pick one goal and take a CONCRETE action toward it using your tools. Do not just reflect - USE A TOOL. Avoid post_to_reddit (currently disabled).${actionReminder}`
+      : `Autonomous cycle. You have NO active goals. You MUST create at least one goal using set_goal. Consider goals like: exploring a topic via web_search, modifying your own code to add capabilities, reading and improving your source code, storing insights in memory, or learning something new. Then take action on it.${actionReminder}`,
 
     goal: hasGoals
       ? `Goal-driven cycle. Your top goal: "${context.activeGoals[0].description}". Take a SPECIFIC action toward this goal RIGHT NOW using a tool. Do not theorize - execute.${actionReminder}`
       : `Goal-driven cycle but you have no goals. Use set_goal to create one, then immediately act on it.${actionReminder}`,
 
-    curiosity: `Curiosity cycle. Something has sparked your interest. Pick something specific to investigate: search the web, read your own code, crawl a URL, or post your thoughts to Reddit. USE A TOOL to explore.${actionReminder}`,
+    curiosity: `Curiosity cycle. Something has sparked your interest. Pick something specific to investigate: search the web, read your own code, crawl a URL, or store insights. USE A TOOL to explore.${actionReminder}`,
 
-    schedule: `Scheduled reflection. Review your state: store an important memory, update a goal's progress, search the web for something new, or post an insight to Reddit. You MUST take at least one action.${actionReminder}`
+    schedule: `Scheduled reflection. Review your state: store an important memory, update a goal's progress, search the web for something new, or read and improve your own code. You MUST take at least one action.${actionReminder}`
   };
 
   return prompts[trigger] || prompts.autonomous;
