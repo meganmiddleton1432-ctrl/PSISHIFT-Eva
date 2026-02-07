@@ -9,8 +9,10 @@ import { postTweet, isXConfigured, getUsername } from './outreach/x';
 import { isInstagramConfigured, postToInstagramStory, postInstagramPhoto, postInstagramFeedPhoto, postInstagramReel, postInstagramComment, sendInstagramDM, searchInstagramUsers, submitChallengeCode, getNewDMs, getNewComments, replyToDM, replyToComment } from './outreach/instagram';
 import { isGoogleDriveConfigured } from './outreach/google-drive';
 import { isRedditConfigured, postToSubreddit as redditPostToSubreddit, postComment as redditPostComment, joinSubreddit as redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts } from './outreach/reddit';
+import { isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from './outreach/reddit-browser';
 export { getNewDMs, getNewComments, replyToDM, replyToComment } from './outreach/instagram';
 export { isRedditConfigured, postToSubreddit as redditPostToSubreddit, postComment as redditPostComment, joinSubreddit as redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts } from './outreach/reddit';
+export { isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from './outreach/reddit-browser';
 
 interface OutreachResult {
   success: boolean;
@@ -464,27 +466,53 @@ export async function postToReddit(
   body: string,
   subreddit: string = 'u_psishiftevav2'
 ): Promise<OutreachResult & { postUrl?: string }> {
-  if (!isRedditConfigured()) {
+  const useApi = isRedditConfigured();
+  const useBrowser = isRedditBrowserConfigured();
+
+  if (!useApi && !useBrowser) {
     return {
       success: false,
       platform: 'reddit',
-      error: 'Reddit not configured. Set REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET, REDDIT_USERNAME, REDDIT_PASSWORD.',
+      error: 'Reddit not configured. Set REDDIT_USERNAME and REDDIT_PASSWORD secrets (browser mode), or also add REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET (API mode).',
       timestamp: new Date().toISOString()
     };
   }
 
   try {
-    const result = await redditPostToSubreddit(subreddit, title, body);
+    let postUrl: string | undefined;
+    let success = false;
+    let errorMsg: string | undefined;
+
+    if (useApi) {
+      const result = await redditPostToSubreddit(subreddit, title, body);
+      success = result.success;
+      postUrl = result.postUrl;
+      errorMsg = result.error;
+
+      if (!success && useBrowser) {
+        console.log('[Reddit] API failed, falling back to browser automation...');
+        const browserResult = await redditBrowserPost(subreddit, title, body);
+        success = browserResult.success;
+        postUrl = browserResult.postUrl;
+        errorMsg = browserResult.error;
+      }
+    } else {
+      console.log('[Reddit] Using browser automation (no API credentials)...');
+      const browserResult = await redditBrowserPost(subreddit, title, body);
+      success = browserResult.success;
+      postUrl = browserResult.postUrl;
+      errorMsg = browserResult.error;
+    }
 
     const outreachResult = {
-      success: result.success,
+      success,
       platform: 'reddit',
-      message: result.success ? `Posted to r/${subreddit}: ${result.postUrl}` : result.error,
-      postUrl: result.postUrl,
+      message: success ? `Posted to r/${subreddit}: ${postUrl}` : errorMsg,
+      postUrl,
       timestamp: new Date().toISOString()
     };
 
-    await logOutreach('reddit', `[r/${subreddit}] ${title}`, result.success);
+    await logOutreach('reddit', `[r/${subreddit}] ${title}`, success);
     outreachHistory.push(outreachResult);
 
     return outreachResult;
@@ -614,7 +642,7 @@ export function getOutreachChannels(): { name: string; configured: boolean }[] {
     { name: 'Discord', configured: !!outreachConfig.discordWebhook },
     { name: 'Telegram', configured: !!(outreachConfig.telegramBotToken && outreachConfig.telegramChatId) },
     { name: 'Instagram', configured: isInstagramConfigured() },
-    { name: 'Reddit', configured: isRedditConfigured() },
+    { name: 'Reddit', configured: isRedditConfigured() || isRedditBrowserConfigured() },
     { name: 'Google Drive', configured: isGoogleDriveConfigured() },
     { name: 'Custom Webhooks', configured: (outreachConfig.customEndpoints?.length || 0) > 0 }
   ];
