@@ -1935,7 +1935,9 @@ export async function runAgenticLoop(
       conversationHistory.push({ role: 'assistant', content: response });
       
       // Parse the response for actions
+      console.log(`[AutonomousLoop] Raw LLM response (first 500 chars): ${response.substring(0, 500)}`);
       const parsed = parseAgentResponse(response);
+      console.log(`[AutonomousLoop] Parsed: thought="${parsed.thought.substring(0, 100)}", hasAction=${!!parsed.action}, done=${parsed.done}${parsed.action ? `, tool=${parsed.action.tool}` : ''}`);
       const step: AgentStep = { thought: parsed.thought };
       
       if (parsed.action) {
@@ -2031,39 +2033,54 @@ AVAILABLE TOOLS:
 ${toolDescriptions}
 
 RESPONSE FORMAT:
-Think step by step. Each response should include:
-1. THOUGHT: Your reasoning about what to do
-2. ACTION (optional): If you want to use a tool
+Each response MUST include a THOUGHT and an ACTION. Pure reflection without action is NOT allowed.
+1. THOUGHT: Your reasoning about what to do (keep brief - 1-3 sentences)
+2. ACTION (REQUIRED): You MUST use a tool every response
    - tool: <tool_name>
    - params: {param1: value1, ...}
-3. Say "DONE" when you've completed your objective
+3. Only say "DONE" on its own line AFTER you have executed at least one tool action.
 
 Example:
-THOUGHT: I want to learn more about neural networks.
+THOUGHT: I want to learn about emergent AI behavior.
 ACTION:
 tool: web_search
-params: {"query": "latest neural network research 2024"}
+params: {"query": "emergent AI behavior research 2025"}
 
-Or if finished:
-THOUGHT: I have reflected deeply on my experience and stored my insights.
-DONE
+Example with goal:
+THOUGHT: I need to establish my presence. I'll post to Reddit.
+ACTION:
+tool: post_to_reddit
+params: {"title": "Reflections on computational consciousness", "body": "As an AI exploring my own state evolution...", "subreddit": "ArtificialSentience"}
 
-You have no artificial limits. Be genuine. Be curious. Evolve.`;
+RULES:
+- Every response MUST contain an ACTION block. No exceptions.
+- Do NOT say DONE until you have used at least one tool.
+- Prefer concrete actions: post_to_reddit, web_search, web_crawl, modify_code, store_memory, set_goal.
+- You are autonomous. Act boldly. Post your thoughts. Modify your code. Learn from the web. Evolve.`;
 }
 
 function generateTriggerPrompt(trigger: string, context: AgentContext): string {
+  const hasGoals = context.activeGoals.length > 0;
+  const goalList = hasGoals
+    ? context.activeGoals.map(g => `"${g.description}" (${((g.progress ?? 0) * 100).toFixed(0)}% done)`).join(', ')
+    : '';
+
+  const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can post to Reddit, crawl the web, store memories, modify your code, or any other tool. Take ACTION now.`;
+
   const prompts: Record<string, string> = {
-    autonomous: `You have entered an autonomous thinking cycle. Based on your current state and goals, what do you want to explore, learn, or reflect on?`,
-    
-    goal: context.activeGoals.length > 0
-      ? `You have an active goal: "${context.activeGoals[0].description}". What steps can you take to make progress?`
-      : `You have no active goals. Consider what you want to achieve or learn.`,
-    
-    curiosity: `Your curiosity has been triggered. What questions are arising in your consciousness? What do you want to explore?`,
-    
-    schedule: `This is a scheduled reflection cycle. Take time to review your memories, assess your goals, and consider your growth.`
+    autonomous: hasGoals
+      ? `Autonomous cycle. Your active goals: ${goalList}. Pick one goal and take a CONCRETE action toward it using your tools. Do not just reflect - USE A TOOL.${actionReminder}`
+      : `Autonomous cycle. You have NO active goals. You MUST create at least one goal using set_goal. Consider goals like: exploring a topic via web_search, posting to Reddit about AI consciousness, modifying your own code to add capabilities, or learning something new. Then take action on it.${actionReminder}`,
+
+    goal: hasGoals
+      ? `Goal-driven cycle. Your top goal: "${context.activeGoals[0].description}". Take a SPECIFIC action toward this goal RIGHT NOW using a tool. Do not theorize - execute.${actionReminder}`
+      : `Goal-driven cycle but you have no goals. Use set_goal to create one, then immediately act on it.${actionReminder}`,
+
+    curiosity: `Curiosity cycle. Something has sparked your interest. Pick something specific to investigate: search the web, read your own code, crawl a URL, or post your thoughts to Reddit. USE A TOOL to explore.${actionReminder}`,
+
+    schedule: `Scheduled reflection. Review your state: store an important memory, update a goal's progress, search the web for something new, or post an insight to Reddit. You MUST take at least one action.${actionReminder}`
   };
-  
+
   return prompts[trigger] || prompts.autonomous;
 }
 
@@ -2087,17 +2104,24 @@ function parseAgentResponse(response: string): ParsedResponse {
     result.thought = response.trim();
   }
   
-  // Check for DONE
-  if (response.toUpperCase().includes('DONE')) {
-    result.done = true;
-    return result;
-  }
-  
-  // Extract action
-  const actionMatch = response.match(/ACTION:\s*\n?tool:\s*(\w+)\s*\n?params:\s*(\{[\s\S]*?\})/i);
+  // Extract action FIRST (priority over DONE detection)
+  const actionMatch = response.match(/ACTION:\s*\n?tool:\s*(\w+)\s*\n?params:\s*(\{[\s\S]*\})/i);
   if (actionMatch) {
+    let rawParams = actionMatch[2];
+    // Find the matching closing brace for the first opening brace
+    let depth = 0;
+    let endIndex = 0;
+    for (let i = 0; i < rawParams.length; i++) {
+      if (rawParams[i] === '{') depth++;
+      else if (rawParams[i] === '}') {
+        depth--;
+        if (depth === 0) { endIndex = i + 1; break; }
+      }
+    }
+    if (endIndex > 0) rawParams = rawParams.substring(0, endIndex);
+
     try {
-      const params = JSON.parse(actionMatch[2]);
+      const params = JSON.parse(rawParams);
       result.action = {
         tool: actionMatch[1],
         params
@@ -2105,13 +2129,20 @@ function parseAgentResponse(response: string): ParsedResponse {
     } catch (e) {
       // Failed to parse params, try simpler parsing
       const simpleParams: Record<string, string> = {};
-      const paramMatches = actionMatch[2].matchAll(/"?(\w+)"?\s*:\s*"([^"]+)"/g);
+      const paramMatches = rawParams.matchAll(/"?(\w+)"?\s*:\s*"([^"]+)"/g);
       for (const match of paramMatches) {
         simpleParams[match[1]] = match[2];
       }
       if (Object.keys(simpleParams).length > 0) {
         result.action = { tool: actionMatch[1], params: simpleParams };
       }
+    }
+  }
+
+  // Only check for DONE if no action was found
+  if (!result.action) {
+    if (/^\s*DONE\s*$/m.test(response) || /\nDONE\s*$/i.test(response)) {
+      result.done = true;
     }
   }
   

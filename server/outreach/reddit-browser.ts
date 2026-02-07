@@ -35,6 +35,139 @@ async function delay(ms: number) {
   return new Promise(res => setTimeout(res, ms));
 }
 
+async function attemptLogin(page: any, username: string, password: string): Promise<{ success: boolean; error?: string }> {
+  // Reddit uses shadow DOM/web components, inputs are NOT in regular DOM
+  // Strategy: Use keyboard tab navigation to find and fill fields
+
+  // First try standard selectors (in case Reddit reverts)
+  const selectorStrategies = [
+    { user: '#loginUsername', pass: '#loginPassword', submit: 'button[type="submit"]' },
+    { user: 'input[name="username"]', pass: 'input[name="password"]', submit: 'button[type="submit"]' },
+    { user: 'input[type="text"]', pass: 'input[type="password"]', submit: 'button[type="submit"]' },
+  ];
+
+  for (const selectors of selectorStrategies) {
+    const userField = await page.$(selectors.user);
+    const passField = await page.$(selectors.pass);
+    if (userField && passField) {
+      console.log(`[Reddit-Browser] Found login form with selector: ${selectors.user}`);
+      await userField.click({ clickCount: 3 });
+      await page.keyboard.type(username, { delay: 40 });
+      await passField.click({ clickCount: 3 });
+      await page.keyboard.type(password, { delay: 40 });
+      await delay(500);
+      const submitBtn = await page.$(selectors.submit);
+      if (submitBtn) await submitBtn.click();
+      else await page.keyboard.press('Enter');
+      try { await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 15000 }); } catch {}
+      await delay(3000);
+      const url = page.url();
+      if (!url.includes('/login')) return { success: true };
+    }
+  }
+
+  // Shadow DOM strategy: use keyboard Tab to navigate to input fields
+  console.log('[Reddit-Browser] Standard selectors failed. Trying keyboard Tab navigation for shadow DOM...');
+  try {
+    // Look for text containing "Email or username" and click near it
+    const clicked = await page.evaluate(() => {
+      // Find all text on page that says "Email or username"
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const text = walker.currentNode.textContent?.trim();
+        if (text === 'Email or username') {
+          // Click the parent element - it's likely the label/container for the input
+          const parent = walker.currentNode.parentElement;
+          if (parent) {
+            parent.click();
+            return 'clicked-label';
+          }
+        }
+      }
+      return 'not-found';
+    });
+    console.log(`[Reddit-Browser] Shadow DOM label click result: ${clicked}`);
+
+    // After clicking label, use Tab to get to the actual input
+    if (clicked === 'clicked-label') {
+      await delay(300);
+      await page.keyboard.type(username, { delay: 40 });
+      await page.keyboard.press('Tab');
+      await delay(300);
+      await page.keyboard.type(password, { delay: 40 });
+      await delay(300);
+      await page.keyboard.press('Enter');
+
+      try { await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 15000 }); } catch {}
+      await delay(3000);
+      const url = page.url();
+      console.log(`[Reddit-Browser] Post shadow-DOM login URL: ${url}`);
+      if (!url.includes('/login')) return { success: true };
+    }
+
+    // Alternative: just Tab from the top of the page to find inputs
+    console.log('[Reddit-Browser] Trying Tab-based input navigation...');
+    // Click on the body first to ensure focus is on the page
+    await page.click('body');
+    await delay(200);
+
+    // Tab several times to find the username field
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Tab');
+      await delay(100);
+    }
+    // Type username
+    await page.keyboard.type(username, { delay: 40 });
+    await page.keyboard.press('Tab');
+    await delay(200);
+    // Type password
+    await page.keyboard.type(password, { delay: 40 });
+    await delay(300);
+    await page.keyboard.press('Enter');
+
+    try { await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 15000 }); } catch {}
+    await delay(3000);
+    const url = page.url();
+    console.log(`[Reddit-Browser] Post Tab-nav login URL: ${url}`);
+    if (!url.includes('/login')) return { success: true };
+  } catch (err: any) {
+    console.log(`[Reddit-Browser] Shadow DOM login attempt failed: ${err.message}`);
+  }
+
+  // Try old.reddit.com as fallback (no shadow DOM)
+  console.log('[Reddit-Browser] Trying old.reddit.com login...');
+  try {
+    await page.goto('https://old.reddit.com/login', { waitUntil: 'networkidle2', timeout: 20000 });
+    await delay(3000);
+
+    const oldUserField = await page.$('#user_login') || await page.$('input[name="user"]');
+    const oldPassField = await page.$('#passwd_login') || await page.$('input[name="passwd"]');
+
+    if (oldUserField && oldPassField) {
+      console.log('[Reddit-Browser] Found old.reddit.com login form');
+      await oldUserField.click({ clickCount: 3 });
+      await page.keyboard.type(username, { delay: 40 });
+      await oldPassField.click({ clickCount: 3 });
+      await page.keyboard.type(password, { delay: 40 });
+      await delay(500);
+      const loginBtn = await page.$('button[type="submit"]') || await page.$('#login-button');
+      if (loginBtn) await loginBtn.click();
+      else await page.keyboard.press('Enter');
+      try { await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 15000 }); } catch {}
+      await delay(3000);
+      const url = page.url();
+      console.log(`[Reddit-Browser] Old reddit post-login URL: ${url}`);
+      if (!url.includes('/login')) return { success: true };
+    }
+  } catch (oldErr: any) {
+    console.log(`[Reddit-Browser] Old reddit login failed: ${oldErr.message}`);
+  }
+
+  const bodyText = await page.evaluate(() => document.body.innerText);
+  console.log('[Reddit-Browser] All login strategies failed. Page text:', bodyText.substring(0, 300));
+  return { success: false, error: 'Reddit login failed - shadow DOM inputs not accessible or captcha required.' };
+}
+
 export async function redditBrowserPost(
   subreddit: string,
   title: string,
@@ -75,36 +208,11 @@ export async function redditBrowserPost(
 
     console.log('[Reddit-Browser] Navigating to Reddit login...');
     await page.goto('https://www.reddit.com/login/', { waitUntil: 'networkidle2', timeout: 30000 });
-    await delay(4000);
+    await delay(5000);
 
-    const userSelector = '#loginUsername';
-    const passSelector = '#loginPassword';
-    const loginSelector = 'button[type="submit"]';
-
-    const userExists = await page.$(userSelector);
-    if (!userExists) {
-      const bodyText = await page.evaluate(() => document.body.innerText);
-      console.log('[Reddit-Browser] No login form found. Page text:', bodyText.substring(0, 500));
-      return { success: false, error: 'Reddit login form not found - may be blocked by captcha or anti-bot measures.' };
-    }
-
-    console.log('[Reddit-Browser] Filling login form...');
-    await page.type(userSelector, username, { delay: 50 });
-    await page.type(passSelector, password, { delay: 50 });
-    await page.click(loginSelector);
-
-    try {
-      await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 20000 });
-    } catch {
-      console.log('[Reddit-Browser] Navigation timeout after login, continuing...');
-    }
-    await delay(3000);
-
-    const currentUrl = page.url();
-    console.log(`[Reddit-Browser] Post-login URL: ${currentUrl}`);
-
-    if (currentUrl.includes('/login')) {
-      return { success: false, error: 'Reddit login failed - check credentials or captcha requirement.' };
+    const loginResult = await attemptLogin(page, username, password);
+    if (!loginResult.success) {
+      return { success: false, error: loginResult.error || 'Reddit login failed.' };
     }
 
     console.log(`[Reddit-Browser] Navigating to r/${sub}/submit...`);
@@ -224,21 +332,12 @@ export async function redditBrowserComment(
 
     console.log('[Reddit-Browser] Logging in for comment...');
     await page.goto('https://www.reddit.com/login/', { waitUntil: 'networkidle2', timeout: 30000 });
-    await delay(4000);
+    await delay(5000);
 
-    const userExists = await page.$('#loginUsername');
-    if (!userExists) {
-      return { success: false, error: 'Reddit login form not found for commenting.' };
+    const loginResult = await attemptLogin(page, username, password);
+    if (!loginResult.success) {
+      return { success: false, error: loginResult.error || 'Reddit login failed for commenting.' };
     }
-
-    await page.type('#loginUsername', username, { delay: 50 });
-    await page.type('#loginPassword', password, { delay: 50 });
-    await page.click('button[type="submit"]');
-
-    try {
-      await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 20000 });
-    } catch {}
-    await delay(3000);
 
     console.log(`[Reddit-Browser] Navigating to post: ${postUrl}`);
     await page.goto(postUrl, { waitUntil: 'networkidle2', timeout: 20000 });
