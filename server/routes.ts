@@ -2644,6 +2644,78 @@ Respond in this exact JSON format only:
     res.json({ success: true, examples: COQ_EXAMPLES });
   });
 
+  // MATHEMATICS - Riemann Hypothesis & Advanced Math
+  app.post("/api/math/zeta", async (req, res) => {
+    try {
+      const { sigma, t, terms } = req.body;
+      const { zetaApprox } = await import('./riemann-math');
+      const result = zetaApprox(sigma || 0.5, t || 14.134725, terms || 1000);
+      res.json({ success: true, s: { sigma, t }, ...result });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/math/scan-critical-line", async (req, res) => {
+    try {
+      const { tStart, tEnd, steps } = req.body;
+      const { scanCriticalLine } = await import('./riemann-math');
+      const results = scanCriticalLine(tStart || 10, tEnd || 50, steps || 200);
+      res.json({ success: true, results });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.get("/api/math/zeta-zeros", async (req, res) => {
+    try {
+      const { getZetaZeros, zetaZeroSpacings } = await import('./riemann-math');
+      const count = parseInt(req.query.count as string) || 100;
+      res.json({ success: true, zeros: getZetaZeros(count), spacings: zetaZeroSpacings() });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.get("/api/math/riemann-data", async (req, res) => {
+    try {
+      const { RIEMANN_HYPOTHESIS_DATA } = await import('./riemann-math');
+      const section = req.query.section as string || 'all';
+      if (section === 'all') {
+        res.json({ success: true, data: RIEMANN_HYPOTHESIS_DATA });
+      } else {
+        const data = (RIEMANN_HYPOTHESIS_DATA as any)[section] || (RIEMANN_HYPOTHESIS_DATA as any).knownFacts;
+        res.json({ success: true, data });
+      }
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/math/compute", async (req, res) => {
+    try {
+      const { expression } = req.body;
+      const { mathjsCompute } = await import('./riemann-math');
+      const result = mathjsCompute(expression);
+      res.json({ success: true, expression, result });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/math/prime-analysis", async (req, res) => {
+    try {
+      const { x } = req.body;
+      const { primeCountingPi, logIntegralLi, riemannR } = await import('./riemann-math');
+      const piX = primeCountingPi(x || 100);
+      const liX = logIntegralLi(x || 100);
+      const rX = riemannR(x || 100);
+      res.json({ success: true, x, piX, liX, riemannR: rX, errors: { liError: piX - liX, rError: piX - rX } });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   // Export function to get file context for chat
   (global as any).getUploadedFilesContext = () => {
     if (uploadedFiles.length === 0) return '';

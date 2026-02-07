@@ -31,6 +31,7 @@ import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFro
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts } from './outreach';
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
+import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
 
 // ============================================================================
 // TOOL DEFINITIONS - What Eva can do autonomously
@@ -1316,6 +1317,203 @@ const coqReadTool: Tool = {
   }
 };
 
+// ============================================================================
+// MATHEMATICS TOOLS - Riemann Hypothesis & Advanced Math
+// ============================================================================
+
+const zetaComputeTool: Tool = {
+  name: 'zeta_compute',
+  description: 'Compute the Riemann zeta function ζ(s) at any complex point s = σ + it. Returns real part, imaginary part, magnitude, and phase. Use for exploring the critical strip, verifying zero locations, and studying zeta behavior.',
+  parameters: {
+    sigma: { type: 'number', description: 'Real part σ of s (e.g., 0.5 for critical line)', required: true },
+    t: { type: 'number', description: 'Imaginary part t of s', required: true },
+    terms: { type: 'number', description: 'Number of Dirichlet series terms (default 1000, higher = more accurate)' }
+  },
+  async execute(params) {
+    const sigma = params.sigma as number;
+    const t = params.t as number;
+    const terms = (params.terms as number) || 1000;
+    const result = zetaApprox(sigma, t, terms);
+    return {
+      success: true,
+      output: { s: { sigma, t }, ...result, onCriticalLine: sigma === 0.5 },
+      thoughts: `Computed ζ(${sigma} + ${t}i) = ${result.real.toFixed(8)} + ${result.imag.toFixed(8)}i, |ζ| = ${result.magnitude.toFixed(8)}`
+    };
+  }
+};
+
+const scanCriticalLineTool: Tool = {
+  name: 'scan_critical_line',
+  description: 'Scan a range of the critical line Re(s)=1/2 computing |ζ(1/2+it)|, Hardy Z(t), and Riemann-Siegel Z(t). Useful for finding zeros, studying oscillation patterns, and identifying near-miss Lehmer phenomena.',
+  parameters: {
+    tStart: { type: 'number', description: 'Start of imaginary range', required: true },
+    tEnd: { type: 'number', description: 'End of imaginary range', required: true },
+    steps: { type: 'number', description: 'Number of sample points (default 200)' }
+  },
+  async execute(params) {
+    const tStart = params.tStart as number;
+    const tEnd = params.tEnd as number;
+    const steps = (params.steps as number) || 200;
+    const results = scanCriticalLine(tStart, tEnd, steps);
+    const nearZeros = results.filter(r => r.zetaMag < 0.5);
+    return {
+      success: true,
+      output: { range: { tStart, tEnd }, steps, results, nearZeros, nearZeroCount: nearZeros.length },
+      thoughts: `Scanned critical line from t=${tStart} to t=${tEnd}. Found ${nearZeros.length} near-zero points where |ζ| < 0.5.`
+    };
+  }
+};
+
+const zetaZerosTool: Tool = {
+  name: 'zeta_zeros',
+  description: 'Access the first 100 verified non-trivial zeros of ζ(s) on the critical line. Includes zero spacings, normalized spacings, pair correlation, and comparison with GUE random matrix predictions. Real mathematical data from published tables.',
+  parameters: {
+    analysis: { type: 'string', description: 'Type: "list" (raw zeros), "spacings" (gap analysis), "pair_correlation" (Montgomery conjecture), "nearest_neighbor" (Wigner-Dyson comparison), "statistics" (summary stats)', required: true },
+    count: { type: 'number', description: 'Number of zeros to use (max 100)' }
+  },
+  async execute(params) {
+    const analysis = params.analysis as string;
+    const count = Math.min((params.count as number) || 100, 100);
+    const zeros = getZetaZeros(count);
+
+    switch (analysis) {
+      case 'list':
+        return { success: true, output: { zeros, count: zeros.length }, thoughts: `Retrieved first ${zeros.length} zeta zeros. First: ${zeros[0]}, last: ${zeros[zeros.length - 1]}` };
+      case 'spacings':
+        const spacings = zetaZeroSpacings();
+        return { success: true, output: { spacings: spacings.slice(0, count) }, thoughts: `Computed ${spacings.length} zero spacings. Mean normalized spacing ~ 1.0 confirms density theorem.` };
+      case 'pair_correlation': {
+        const pc = pairCorrelation(zeros);
+        const gue = pc.map(p => ({ ...p, guePrediction: gueCorrelation(p.r) }));
+        return { success: true, output: { pairCorrelation: gue }, thoughts: `Computed pair correlation for ${zeros.length} zeros. Montgomery conjecture predicts agreement with GUE: 1 - (sin(πr)/πr)².` };
+      }
+      case 'nearest_neighbor': {
+        const nn = nearestNeighborSpacings(zeros);
+        return { success: true, output: { spacings: nn }, thoughts: `Computed nearest-neighbor spacings. Wigner-Dyson distribution (πs/2)exp(-πs²/4) should match — zero repulsion from random matrix theory.` };
+      }
+      case 'statistics': {
+        const sp = zetaZeroSpacings();
+        const norms = sp.map(s => s.normalizedSpacing);
+        const mean = norms.reduce((a, b) => a + b, 0) / norms.length;
+        const variance = norms.reduce((a, b) => a + (b - mean) ** 2, 0) / norms.length;
+        return {
+          success: true,
+          output: { totalZeros: zeros.length, firstZero: zeros[0], lastZero: zeros[zeros.length - 1], meanNormalizedSpacing: mean, variance, gueVariancePrediction: 0.178, gramPoints: getGramPoints(10) },
+          thoughts: `Zero statistics: mean normalized spacing = ${mean.toFixed(4)}, variance = ${variance.toFixed(4)} (GUE predicts 0.178). ${Math.abs(variance - 0.178) < 0.05 ? 'Excellent' : 'Good'} agreement with random matrix theory.`
+        };
+      }
+      default:
+        return { success: false, output: null, error: 'Unknown analysis type. Use: list, spacings, pair_correlation, nearest_neighbor, statistics' };
+    }
+  }
+};
+
+const primeAnalysisTool: Tool = {
+  name: 'prime_analysis',
+  description: 'Analyze prime distribution and its connection to the Riemann Hypothesis. Compute π(x), Li(x), R(x), Chebyshev ψ(x), and the explicit formula connecting primes to zeta zeros.',
+  parameters: {
+    function: { type: 'string', description: 'Function: "prime_counting" (π(x)), "log_integral" (Li(x)), "riemann_R" (R(x)), "chebyshev_psi" (ψ(x)), "explicit_formula", "compare_all"', required: true },
+    x: { type: 'number', description: 'The value of x to evaluate at', required: true },
+    numZeros: { type: 'number', description: 'Number of zeta zeros to use in explicit formula (default 50)' }
+  },
+  async execute(params) {
+    const fn = params.function as string;
+    const x = params.x as number;
+    const numZeros = (params.numZeros as number) || 50;
+
+    switch (fn) {
+      case 'prime_counting':
+        const pi = primeCountingPi(x);
+        const li = logIntegralLi(x);
+        return { success: true, output: { x, piX: pi, liX: li, error: pi - li, relativeError: (pi - li) / pi }, thoughts: `π(${x}) = ${pi}, Li(${x}) = ${li.toFixed(4)}. Error: ${(pi - li).toFixed(4)}. RH bounds this error by O(√x log x).` };
+      case 'log_integral':
+        return { success: true, output: { x, liX: logIntegralLi(x) }, thoughts: `Li(${x}) = ${logIntegralLi(x).toFixed(6)}` };
+      case 'riemann_R':
+        const r = riemannR(x);
+        return { success: true, output: { x, rX: r, piX: primeCountingPi(x) }, thoughts: `R(${x}) = ${r.toFixed(4)}. Riemann's refined prime counting approximation.` };
+      case 'chebyshev_psi':
+        const psi = chebyshevPsi(x);
+        return { success: true, output: { x, psiX: psi, expected: x }, thoughts: `ψ(${x}) = ${psi.toFixed(4)}. PNT predicts ψ(x) ~ x. Error: ${(psi - x).toFixed(4)}` };
+      case 'explicit_formula':
+        const ef = explicitFormula(x, numZeros);
+        return { success: true, output: { x, explicitFormula: ef, chebyshevPsi: chebyshevPsi(x), numZerosUsed: numZeros }, thoughts: `Explicit formula with ${numZeros} zeros: ${ef.toFixed(4)}. This uses the actual zeta zeros to reconstruct prime distribution.` };
+      case 'compare_all': {
+        const piVal = primeCountingPi(x);
+        const liVal = logIntegralLi(x);
+        const rVal = riemannR(x);
+        return { success: true, output: { x, piX: piVal, liX: liVal, riemannR: rVal, errors: { liError: piVal - liVal, rError: piVal - rVal } }, thoughts: `Comparison at x=${x}: π(x)=${piVal}, Li(x)=${liVal.toFixed(2)}, R(x)=${rVal.toFixed(2)}. R(x) is typically the best approximation.` };
+      }
+      default:
+        return { success: false, output: null, error: 'Unknown function. Use: prime_counting, log_integral, riemann_R, chebyshev_psi, explicit_formula, compare_all' };
+    }
+  }
+};
+
+const mathjsComputeTool: Tool = {
+  name: 'math_compute',
+  description: 'Evaluate any mathematical expression using mathjs. Supports linear algebra (matrices, eigenvalues, determinants), calculus (derivatives, integrals), complex numbers, statistics, units, and symbolic computation. Examples: "det([1,2;3,4])", "derivative(x^3, x)", "sqrt(-1)", "combinations(10,3)".',
+  parameters: {
+    expression: { type: 'string', description: 'Math expression to evaluate (mathjs syntax)', required: true }
+  },
+  async execute(params) {
+    const expr = params.expression as string;
+    const result = mathjsCompute(expr);
+    if (result && result.error) {
+      return { success: false, output: null, error: result.error };
+    }
+    return { success: true, output: { expression: expr, result: typeof result === 'object' ? JSON.parse(JSON.stringify(result)) : result }, thoughts: `Computed: ${expr} = ${typeof result === 'object' ? JSON.stringify(result) : result}` };
+  }
+};
+
+const complexMathTool: Tool = {
+  name: 'complex_math',
+  description: 'Perform complex number arithmetic with high precision. Operations: add, sub, mul, div, exp, log, sin, cos, sqrt, pow, conjugate, abs.',
+  parameters: {
+    operation: { type: 'string', description: 'Operation: add, sub, mul, div, exp, log, sin, cos, sqrt, pow, conjugate, abs', required: true },
+    a: { type: 'object', description: 'First complex number {re: number, im: number}', required: true },
+    b: { type: 'object', description: 'Second complex number {re: number, im: number} (for binary ops)' }
+  },
+  async execute(params) {
+    const op = params.operation as string;
+    const a = params.a as { re: number; im: number };
+    const b = params.b as { re: number; im: number } | undefined;
+    const result = complexArithmetic(op, a, b);
+    return { success: true, output: result, thoughts: `${op}(${a.re}+${a.im}i${b ? `, ${b.re}+${b.im}i` : ''}) = ${result.re.toFixed(8)}+${result.im.toFixed(8)}i` };
+  }
+};
+
+const riemannDataTool: Tool = {
+  name: 'riemann_data',
+  description: 'Access comprehensive Riemann Hypothesis reference data: known facts, equivalent statements, connections to prime distribution and random matrix theory, recent progress (Rodgers-Tao 2018, Guth-Maynard 2024), Lehmer phenomena, and numerical statistics. A complete mathematical knowledge base.',
+  parameters: {
+    section: { type: 'string', description: 'Section: "all", "statement", "known_facts", "connections", "equivalent_statements", "recent_progress", "numerical_data", "lehmer"', required: true }
+  },
+  async execute(params) {
+    const section = params.section as string;
+    const data = RIEMANN_HYPOTHESIS_DATA;
+    switch (section) {
+      case 'all':
+        return { success: true, output: data, thoughts: 'Retrieved complete Riemann Hypothesis knowledge base.' };
+      case 'statement':
+        return { success: true, output: { statement: data.statement, status: data.status }, thoughts: data.statement };
+      case 'known_facts':
+        return { success: true, output: data.knownFacts, thoughts: `Key facts: ${data.knownFacts.zerosVerified}` };
+      case 'connections':
+        return { success: true, output: data.connections, thoughts: `RH connects to: PNT, random matrix theory (GUE), quantum chaos (Berry-Keating), Hilbert-Polya conjecture.` };
+      case 'equivalent_statements':
+        return { success: true, output: data.equivalentStatements, thoughts: `${data.equivalentStatements.length} equivalent formulations of RH.` };
+      case 'recent_progress':
+        return { success: true, output: data.recentProgress, thoughts: `Latest: Guth & Maynard (2024) improved zero-free region — first advance since 1958.` };
+      case 'numerical_data':
+        return { success: true, output: data.numericalData, thoughts: `Numerical data: ${data.numericalData.first100Zeros.length} zeros, ${data.numericalData.gramPoints.length} Gram points, Lehmer phenomena examples.` };
+      case 'lehmer':
+        return { success: true, output: data.numericalData.lehmerPhenomenon, thoughts: `Lehmer phenomenon: near-violations where zeros almost fail to be on the critical line. Example at zero #7005.` };
+      default:
+        return { success: false, output: null, error: 'Unknown section. Use: all, statement, known_facts, connections, equivalent_statements, recent_progress, numerical_data, lehmer' };
+    }
+  }
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -1357,7 +1555,15 @@ export const TOOLS: Tool[] = [
   coqProveTool,
   coqVerifyTool,
   coqListTool,
-  coqReadTool
+  coqReadTool,
+  // Mathematics Tools - Riemann Hypothesis & Advanced Math
+  zetaComputeTool,
+  scanCriticalLineTool,
+  zetaZerosTool,
+  primeAnalysisTool,
+  mathjsComputeTool,
+  complexMathTool,
+  riemannDataTool
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));
