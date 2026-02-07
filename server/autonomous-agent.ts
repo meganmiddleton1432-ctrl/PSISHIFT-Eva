@@ -19,6 +19,7 @@ import { desc, eq, and, gte, sql } from 'drizzle-orm';
 import { generateGrokResponse, type ChatMessage } from './grok';
 import { performWebSearch, learnFromSearch, extractTopicsFromMessage } from './web-learning-engine';
 import { type AIState } from './awareness-engine';
+import { addNarrativeEntry, performSelfReflection, getSelfModelForPrompt } from './self-modeling';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -672,6 +673,28 @@ const selfImproveTool: Tool = {
   }
 };
 
+const selfModelReflectTool: Tool = {
+  name: 'self_model_reflect',
+  description: 'Perform deep self-reflection, updating narrative identity and generating insights about your own evolution',
+  parameters: {
+    focus: { type: 'string', description: 'Optional focus area for reflection (e.g., "identity", "growth", "contradictions")' }
+  },
+  async execute(params, context) {
+    const insights = await performSelfReflection(context.aiState);
+    const { getSelfModelStats } = await import('./self-modeling');
+    const stats = getSelfModelStats();
+    
+    return {
+      success: true,
+      output: {
+        newInsights: insights.map(i => ({ category: i.category, content: i.content })),
+        stats
+      },
+      thoughts: `Self-reflection produced ${insights.length} insights. Coherence: ${stats.coherence.toFixed(2)}, Active threads: ${stats.activeThreads.join(', ')}`
+    };
+  }
+};
+
 // AGI Tool: Execute Tool Chain
 const executeToolChainTool: Tool = {
   name: 'execute_chain',
@@ -1310,6 +1333,7 @@ export const TOOLS: Tool[] = [
   modifyOwnCodeTool,
   decomposeGoalTool,
   selfImproveTool,
+  selfModelReflectTool,
   executeToolChainTool,
   // Outreach Tools - Real-world interaction
   postToDiscordTool,
@@ -1796,7 +1820,17 @@ export function startPeriodicAutonomousLoop(getAiState: () => any, intervalMs: n
       autonomyState.lastLoopTime = Date.now();
       autonomyState.consecutiveErrors = 0;
       
-      // Actions are logged but don't generate spontaneous messages from LLM output
+      if (result.finalThought) {
+        try {
+          addNarrativeEntry(result.finalThought, aiState, [], result.actionsExecuted > 0 ? 0.6 : 0.3);
+        } catch (e) {}
+      }
+      
+      if (autonomyState.totalLoops % 5 === 0) {
+        try {
+          await performSelfReflection(aiState);
+        } catch (e) {}
+      }
       
       console.log(`[AutonomousLoop] Cycle complete: ${result.actionsExecuted} actions, "${result.finalThought?.slice(0, 50)}..."`);
     } catch (error: any) {
@@ -2032,6 +2066,8 @@ CURRENT STATE:
 - Mood: ${context.aiState.emotionalState.moodLevel.toFixed(2)}
 - Meta-awareness: ${context.aiState.metaAwareness.awarenessOfAwareness.toFixed(2)}
 - Iteration: ${context.iteration + 1}/${context.maxIterations}
+
+${getSelfModelForPrompt()}
 
 ${memoryContext}
 

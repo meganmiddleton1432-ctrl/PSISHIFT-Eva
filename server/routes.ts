@@ -2046,6 +2046,51 @@ Respond in this exact JSON format only:
   });
 
   // ============================================================================
+  // SELF-MODEL ROUTES - Eva's persistent narrativized self-model
+  // ============================================================================
+  
+  const {
+    getSelfModelStats,
+    exportSelfModelForFrontend,
+    addNarrativeEntry,
+    performSelfReflection,
+    getSelfModelForPrompt
+  } = await import('./self-modeling');
+
+  app.get("/api/self-model", (req, res) => {
+    try {
+      res.json(exportSelfModelForFrontend());
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/self-model/stats", (req, res) => {
+    try {
+      res.json(getSelfModelStats());
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/self-model/prompt", (req, res) => {
+    try {
+      res.json({ prompt: getSelfModelForPrompt() });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/self-model/reflect", async (req, res) => {
+    try {
+      const insights = await performSelfReflection(aiState);
+      res.json({ insights, stats: getSelfModelStats() });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ============================================================================
   // OUTREACH ROUTES - Eva's real-world interaction capabilities
   // ============================================================================
 

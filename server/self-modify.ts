@@ -1,7 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
 
-// Eva can modify these existing core files
 const CORE_FILES = [
   'server/awareness-engine.ts',
   'server/autonomous-agent.ts',
@@ -10,21 +9,26 @@ const CORE_FILES = [
   'shared/schema.ts'
 ];
 
-// Eva can create/modify files in these directories
 const ALLOWED_DIRECTORIES = [
   'server/',
   'shared/',
   'client/src/'
 ];
 
-// Protected files Eva cannot modify
 const PROTECTED_FILES = [
   'server/index.ts',
   'server/vite.ts',
+  'server/memory-engine.ts',
+  'server/self-modify.ts',
+  'server/self-modeling.ts',
+  'server/spatiotemporal-engine.ts',
+  'server/time-sync-logger.ts',
   '.replit',
   'package.json',
   'package-lock.json'
 ];
+
+const MIN_FILE_SIZE_RATIO = 0.3;
 
 const BACKUP_DIR = '.eva-backups';
 
@@ -159,15 +163,19 @@ export async function writeOrCreateFile(
       // File doesn't exist, that's fine
     }
     
-    // If file exists, create backup
     if (existingContent !== null) {
+      const existingLines = existingContent.split('\n').length;
+      const newLines = content.split('\n').length;
+      if (existingLines > 50 && newLines / existingLines < MIN_FILE_SIZE_RATIO) {
+        console.log(`[SelfModify] BLOCKED overwrite of ${filePath}: new content (${newLines} lines) is less than ${MIN_FILE_SIZE_RATIO * 100}% of original (${existingLines} lines)`);
+        return { success: false, message: `Destructive overwrite blocked: new content (${newLines} lines) is too small compared to original (${existingLines} lines). This looks like accidental file destruction.` };
+      }
       await fs.mkdir(BACKUP_DIR, { recursive: true });
       const backupName = `${path.basename(filePath)}.${Date.now()}.backup`;
       const backupPath = path.join(BACKUP_DIR, backupName);
       await fs.writeFile(backupPath, existingContent);
     }
     
-    // Write the file
     await fs.writeFile(absolutePath, content);
     
     // Log the action
@@ -215,6 +223,14 @@ export async function modifySourceFile(
     await fs.writeFile(backupPath, currentContent);
 
     const modifiedContent = currentContent.replace(oldContent, newContent);
+    
+    const currentLines = currentContent.split('\n').length;
+    const modifiedLines = modifiedContent.split('\n').length;
+    if (currentLines > 50 && modifiedLines / currentLines < MIN_FILE_SIZE_RATIO) {
+      console.log(`[SelfModify] BLOCKED modification of ${filePath}: result (${modifiedLines} lines) is less than ${MIN_FILE_SIZE_RATIO * 100}% of original (${currentLines} lines)`);
+      return { success: false, message: `Destructive modification blocked: result (${modifiedLines} lines) is too small compared to original (${currentLines} lines). This looks like accidental file destruction.` };
+    }
+    
     await fs.writeFile(absolutePath, modifiedContent);
 
     const modLog = {
@@ -294,7 +310,7 @@ export async function revertModification(backupPath: string): Promise<Modificati
     const backup = await fs.readFile(backupPath, 'utf-8');
     const originalFile = path.basename(backupPath).split('.')[0] + '.ts';
     
-    const targetPath = ALLOWED_PATHS.find(p => p.endsWith(originalFile));
+    const targetPath = CORE_FILES.find(p => p.endsWith(originalFile));
     if (!targetPath) {
       return { success: false, message: 'Could not determine original file' };
     }
@@ -342,5 +358,5 @@ function generateSimpleDiff(oldContent: string, newContent: string): string {
 }
 
 export function getModifiableFiles(): string[] {
-  return [...ALLOWED_PATHS];
+  return [...CORE_FILES];
 }
