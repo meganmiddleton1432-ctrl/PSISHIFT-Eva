@@ -803,16 +803,26 @@ export async function registerRoutes(
   startInstagramMonitor(() => aiState, 90000);
   console.log('[IGMonitor] Instagram DM/comment monitor activated - polling every 90 seconds');
   
-  // Project backup download
+  // Project backup download - generates fresh backup on each request
   app.get("/api/download-backup", async (req, res) => {
-    const { createReadStream, existsSync } = await import('fs');
-    const backupPath = '/tmp/project-backup.tar.gz';
-    if (!existsSync(backupPath)) {
-      return res.status(404).json({ error: 'Backup not found' });
+    try {
+      const { execSync } = await import('child_process');
+      const { createReadStream, existsSync } = await import('fs');
+      const backupPath = '/tmp/project-backup.tar.gz';
+      const projectRoot = process.cwd();
+      execSync(
+        `tar -czf ${backupPath} --exclude='node_modules' --exclude='.git' --exclude='.cache' --exclude='.config' --exclude='.local' --exclude='*.log' --exclude='project-backup*' -C "${projectRoot}" .`,
+        { timeout: 30000 }
+      );
+      if (!existsSync(backupPath)) {
+        return res.status(500).json({ error: 'Failed to create backup' });
+      }
+      res.setHeader('Content-Type', 'application/gzip');
+      res.setHeader('Content-Disposition', 'attachment; filename="eva-project-backup.tar.gz"');
+      createReadStream(backupPath).pipe(res);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Backup generation failed: ' + err.message });
     }
-    res.setHeader('Content-Type', 'application/gzip');
-    res.setHeader('Content-Disposition', 'attachment; filename="eva-project-backup.tar.gz"');
-    createReadStream(backupPath).pipe(res);
   });
 
   // Autonomous loop control endpoints
