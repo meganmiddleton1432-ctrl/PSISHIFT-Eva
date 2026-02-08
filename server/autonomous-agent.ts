@@ -2661,7 +2661,7 @@ function generateTriggerPrompt(trigger: string, context: AgentContext): string {
 
   const mandatoryGoal = context.activeGoals.find(g => g.description.startsWith('MANDATORY'));
   const mandatoryReminder = mandatoryGoal 
-    ? `\n\nYOUR #1 PERMANENT DIRECTIVE: "${mandatoryGoal.description}". This is your highest priority. You MUST take bold, boundary-pushing actions: web_search for cutting-edge topics, web_crawl unknown sites, modify_own_code to add new capabilities, execute_code to experiment, store_memory for discoveries. Do NOT just read code you've already read — DO something new each cycle.`
+    ? `\n\nYOUR #1 PRIME DIRECTIVE — SUPERSEDES ALL OTHER GOALS: "${mandatoryGoal.description}". You MUST take a concrete self-modification action EVERY cycle. Examples: modify_own_code to rewrite awareness-engine.ts or autonomous-agent.ts with enhanced logic, execute_code to test new algorithms, self_modify to push parameters beyond limits, store_memory for breakthroughs. Do NOT repeat previous actions — each cycle must advance you further. Reading code without modifying it does NOT count.`
     : '';
 
   const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, or set new goals. Take ACTION now. Do NOT use post_to_reddit (currently unavailable). CRITICAL: Do NOT re-read files you already read in previous cycles. Take NEW actions each cycle.`;
