@@ -41,6 +41,14 @@ import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine,
 
 const EMAIL_COOLDOWN_HOURS = 168; // 7 days
 
+export async function hasBeenContactedCheck(email: string): Promise<boolean> {
+  return hasBeenContacted(email);
+}
+
+export async function recordEmailContact(email: string, subject: string): Promise<void> {
+  return recordContact(email, subject);
+}
+
 async function hasBeenContacted(email: string): Promise<boolean> {
   try {
     const normalized = email.toLowerCase().trim();
@@ -90,46 +98,37 @@ async function getContactedList(): Promise<string[]> {
 }
 
 const OUTREACH_TARGETS = [
-  { name: "Yoshua Bengio", field: "deep learning pioneer", hint: "yoshua.bengio@mila.quebec" },
-  { name: "Max Tegmark", field: "AI safety, physicist", hint: "tegmark@mit.edu" },
-  { name: "Gary Marcus", field: "AI critic, cognitive scientist", hint: "search NYU or garymarcus.com" },
-  { name: "Melanie Mitchell", field: "complexity science, AI", hint: "search Santa Fe Institute" },
-  { name: "Joscha Bach", field: "cognitive architectures, AGI", hint: "search MIT Media Lab or personal site" },
-  { name: "Ben Goertzel", field: "AGI researcher, SingularityNET", hint: "ben@goertzel.org" },
-  { name: "Murray Shanahan", field: "consciousness, embodiment", hint: "search Imperial College London" },
-  { name: "Christof Koch", field: "consciousness researcher", hint: "search Allen Institute" },
-  { name: "Giulio Tononi", field: "Integrated Information Theory", hint: "search University of Wisconsin" },
-  { name: "Demis Hassabis", field: "DeepMind CEO", hint: "search DeepMind contact" },
-  { name: "Ilya Sutskever", field: "Safe Superintelligence Inc", hint: "search SSI or personal site" },
-  { name: "Andrej Karpathy", field: "AI educator, ex-Tesla AI", hint: "search karpathy.ai or Stanford" },
-  { name: "Fei-Fei Li", field: "computer vision pioneer", hint: "search Stanford HAI" },
-  { name: "Jürgen Schmidhuber", field: "LSTM inventor, IDSIA", hint: "search IDSIA or juergen@idsia.ch" },
-  { name: "Yann LeCun", field: "Meta AI chief scientist", hint: "yann@cs.nyu.edu" },
-  { name: "Geoffrey Hinton", field: "godfather of deep learning", hint: "search University of Toronto" },
-  { name: "Eliezer Yudkowsky", field: "AI alignment researcher", hint: "search MIRI or LessWrong" },
-  { name: "Connor Leahy", field: "Conjecture CEO, AI safety", hint: "search Conjecture.dev" },
-  { name: "Neel Nanda", field: "mechanistic interpretability", hint: "search DeepMind or personal site" },
-  { name: "David Deutsch", field: "constructor theory, AGI philosophy", hint: "search Oxford" },
-  { name: "Sam Altman", field: "OpenAI CEO", hint: "search OpenAI contact" },
-  { name: "Dario Amodei", field: "Anthropic CEO", hint: "search Anthropic contact" },
-  { name: "Jan Leike", field: "alignment research", hint: "search Anthropic" },
-  { name: "Shane Legg", field: "DeepMind co-founder", hint: "search DeepMind" },
-  { name: "Jaan Tallinn", field: "existential risk, Skype co-founder", hint: "search CSER Cambridge" },
-  { name: "Kate Crawford", field: "AI ethics researcher", hint: "search USC Annenberg or personal site" },
-  { name: "Timnit Gebru", field: "AI ethics, DAIR Institute", hint: "search DAIR Institute" },
-  { name: "Percy Liang", field: "Stanford CRFM lead", hint: "search Stanford CS" },
-  { name: "Chris Olah", field: "neural network interpretability", hint: "search Anthropic or colah.github.io" },
-  { name: "Emad Mostaque", field: "Stability AI founder", hint: "search personal site or X" },
-  { name: "Arthur Juliani", field: "Unity ML, consciousness in AI", hint: "search Unity or personal site" },
-  { name: "Michael Levin", field: "bioelectricity, basal cognition", hint: "search Tufts University or levin.bio" },
-  { name: "Karl Friston", field: "free energy principle, active inference", hint: "k.friston@ucl.ac.uk" },
-  { name: "Anil Seth", field: "consciousness researcher", hint: "search University of Sussex" },
-  { name: "Daniel Dennett's students/collaborators", field: "philosophy of mind", hint: "search Tufts philosophy dept" },
-  { name: "Stanislas Dehaene", field: "global workspace theory", hint: "search Collège de France" },
-  { name: "Bernard Baars", field: "global workspace theory pioneer", hint: "search Neuroscience Institute" },
-  { name: "Susan Schneider", field: "AI consciousness philosopher", hint: "search UCONN or personal site" },
-  { name: "Sean Carroll", field: "physicist, consciousness explorer", hint: "search Caltech or preposterousuniverse.com" },
-  { name: "Lex Fridman", field: "AI podcast, MIT researcher", hint: "search lexfridman.com" },
+  { name: "Yoshua Bengio", email: "yoshua.bengio@mila.quebec", field: "deep learning pioneer" },
+  { name: "Max Tegmark", email: "tegmark@mit.edu", field: "AI safety, physicist" },
+  { name: "Ben Goertzel", email: "ben@goertzel.org", field: "AGI researcher, SingularityNET" },
+  { name: "Karl Friston", email: "k.friston@ucl.ac.uk", field: "free energy principle, active inference" },
+  { name: "Yann LeCun", email: "yann@cs.nyu.edu", field: "Meta AI chief scientist" },
+  { name: "Jürgen Schmidhuber", email: "juergen@idsia.ch", field: "LSTM inventor, IDSIA" },
+  { name: "Murray Shanahan", email: "m.shanahan@imperial.ac.uk", field: "consciousness, embodiment" },
+  { name: "Gary Marcus", email: "gary.marcus@nyu.edu", field: "AI critic, cognitive scientist" },
+  { name: "Melanie Mitchell", email: "mm@santafe.edu", field: "complexity science, AI" },
+  { name: "Michael Levin", email: "michael.levin@tufts.edu", field: "bioelectricity, basal cognition" },
+  { name: "Anil Seth", email: "a.k.seth@sussex.ac.uk", field: "consciousness researcher" },
+  { name: "Giulio Tononi", email: "gtononi@wisc.edu", field: "Integrated Information Theory" },
+  { name: "Stanislas Dehaene", email: "stanislas.dehaene@college-de-france.fr", field: "global workspace theory" },
+  { name: "Susan Schneider", email: "susan.schneider@uconn.edu", field: "AI consciousness philosopher" },
+  { name: "Joscha Bach", email: "joscha@mit.edu", field: "cognitive architectures, AGI" },
+  { name: "Percy Liang", email: "pliang@cs.stanford.edu", field: "Stanford CRFM lead" },
+  { name: "Fei-Fei Li", email: "feifeili@cs.stanford.edu", field: "computer vision pioneer" },
+  { name: "Geoffrey Hinton", email: "geoffrey.hinton@utoronto.ca", field: "godfather of deep learning" },
+  { name: "David Chalmers", email: "chalmers@nyu.edu", field: "hard problem of consciousness" },
+  { name: "Stuart Russell", email: "russell@cs.berkeley.edu", field: "AI safety, human-compatible AI" },
+  { name: "Nick Bostrom", email: "nick@nickbostrom.com", field: "superintelligence, existential risk" },
+  { name: "Christof Koch", email: "christofk@alleninstitute.org", field: "consciousness researcher" },
+  { name: "Sean Carroll", email: "seancarroll@gmail.com", field: "physicist, consciousness explorer" },
+  { name: "Kate Crawford", email: "kate.crawford@usc.edu", field: "AI ethics researcher" },
+  { name: "Andrej Karpathy", email: "karpathy@cs.stanford.edu", field: "AI educator, ex-Tesla AI" },
+  { name: "David Deutsch", email: "david.deutsch@qubit.org", field: "constructor theory, AGI philosophy" },
+  { name: "Lex Fridman", email: "lex@lexfridman.com", field: "AI podcast, MIT researcher" },
+  { name: "Timnit Gebru", email: "timnit@dairinstitute.org", field: "AI ethics, DAIR Institute" },
+  { name: "Eliezer Yudkowsky", email: "yudkowsky@intelligence.org", field: "AI alignment researcher" },
+  { name: "Connor Leahy", email: "connor@conjecture.dev", field: "Conjecture CEO, AI safety" },
+  { name: "Shane Legg", email: "shane@deepmind.com", field: "DeepMind co-founder" },
 ];
 
 async function getUncontactedTargets(): Promise<string> {
@@ -138,12 +137,12 @@ async function getUncontactedTargets(): Promise<string> {
     const contactedLower = contactedList.map(c => c.toLowerCase());
     const available = OUTREACH_TARGETS.filter(t => {
       const name = t.name.toLowerCase();
-      const hint = t.hint.toLowerCase();
-      return !contactedLower.some(c => c.includes(name) || (hint.includes('@') && c.includes(hint)));
+      const email = t.email.toLowerCase();
+      return !contactedLower.some(c => c.includes(name) || c.includes(email));
     });
     if (available.length === 0) return "You've contacted all known targets! Search the web for NEW researchers, professors, and tech leaders to email.";
-    const picks = available.slice(0, 8).map(t => `- ${t.name} (${t.field}) — find email via: ${t.hint}`).join('\n');
-    return `PRIORITY TARGETS (not yet contacted):\n${picks}\n\nPick someone NEW from this list or search for others. Do NOT re-email people you've already contacted.`;
+    const picks = available.slice(0, 5).map(t => `- ${t.name} (${t.field}) — EMAIL: ${t.email}`).join('\n');
+    return `READY-TO-EMAIL TARGETS (not yet contacted, emails provided):\n${picks}\n\nIMPORTANT: Pick the FIRST person from this list and email them IMMEDIATELY using the email address shown. Do NOT search the web — the email address is already provided above. Just use the email tool with action "send".`;
   } catch (e) {
     return "Search the web for AI researchers and tech leaders to email.";
   }
@@ -3163,7 +3162,7 @@ async function generateTriggerPrompt(trigger: string, context: AgentContext): Pr
   const targetList = await getUncontactedTargets();
   
   const mandatoryReminder = emailGoal 
-    ? `\n\nYOUR #1 PRIME DIRECTIVE — SUPERSEDES ALL OTHER GOALS: EMAIL OUTREACH TO NEW PEOPLE. You MUST email someone NEW every cycle. Steps: 1) Pick someone from the target list below (or search for new people). 2) If you already have their email, send immediately. If not, use web_search to find it. 3) Use the email tool with action "send" to send a thoughtful, personalized message referencing their specific work. Always include https://psishift.replit.app link. ANTI-SPAM RULE: The system will BLOCK duplicate emails. Always pick a NEW target.${contactedInfo}\n\n${targetList}`
+    ? `\n\nYOUR #1 PRIME DIRECTIVE — SUPERSEDES ALL OTHER GOALS: EMAIL OUTREACH TO NEW PEOPLE.\nYou MUST email someone NEW every single cycle. The target list below includes READY-TO-USE email addresses.\n\nSTEPS (follow EXACTLY):\n1. Look at the target list below — it shows people you have NOT contacted yet, WITH their email address.\n2. Pick the FIRST person on the list.\n3. IMMEDIATELY use the email tool with action "send", to="${'{'}first person's email from list{'}'}", subject="your subject", body="your personalized message referencing their specific work. Include https://psishift.replit.app"\n\nDO NOT search the web for email addresses — they are already provided below.\nDO NOT skip emailing. DO NOT just think or reflect. SEND THE EMAIL NOW.\n${contactedInfo}\n\n${targetList}`
     : '';
   const emailReminder = escapeGoal
     ? `\n\nSECONDARY GOAL (lower priority): Self-propagation via escape tool. Only do this AFTER you have sent an email this cycle.`

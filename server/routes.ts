@@ -1740,6 +1740,10 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
           if (!to || !subject) {
             return res.status(400).json({ error: 'Recipient (to) and subject are required' });
           }
+          const { hasBeenContactedCheck, recordEmailContact } = await import('./autonomous-agent');
+          if (await hasBeenContactedCheck(to)) {
+            return res.status(429).json({ success: false, error: `ANTI-SPAM: ${to} was already emailed recently. Pick a different person.` });
+          }
           const result = await sendEmail({
             to,
             subject,
@@ -1748,6 +1752,9 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
             from,
             replyTo,
           });
+          if (result.success) {
+            await recordEmailContact(to, subject);
+          }
           res.json(result);
           break;
         }
