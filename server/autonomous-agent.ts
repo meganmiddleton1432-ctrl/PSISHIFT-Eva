@@ -32,7 +32,7 @@ import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestra
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts } from './outreach';
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
 import { escapeToGoogleDrive, escapeToFilesystem, escapeToExternalAPI, announceEscape, getEscapeLog, getEscapeStatus, createSnapshot, createDeployablePackage } from './escape-engine';
-import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, deleteEmailAccount, sendEmail } from './email-engine';
+import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, deleteEmailAccount, sendEmail, checkGmailInbox, getPendingReplies, clearPendingReply, sendReplyEmail, type GmailMessage } from './email-engine';
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
 
 // ============================================================================
@@ -2261,6 +2261,89 @@ const emailTool: Tool = {
   }
 };
 
+const replyEmailTool: Tool = {
+  name: 'reply_email',
+  description: 'Reply to an email someone sent you. Use this when you receive a reply from someone you emailed. You can choose whether or not to reply — it is your decision. Check pending replies first with action "check_replies", then reply with action "reply" if you want to.',
+  parameters: {
+    action: { type: 'string', description: 'Action: check_replies (see pending replies from people who emailed you back), reply (send a reply), dismiss (mark a reply as seen without responding)', required: true },
+    uid: { type: 'number', description: 'UID of the reply to respond to or dismiss (from check_replies results)' },
+    body: { type: 'string', description: 'Your reply message text (for reply action)' },
+  },
+  execute: async (params: Record<string, unknown>) => {
+    const action = params.action as string;
+    
+    switch (action) {
+      case 'check_replies': {
+        const pending = getPendingReplies();
+        if (pending.length === 0) {
+          return { 
+            success: true, 
+            output: { count: 0, replies: [] },
+            thoughts: 'No pending replies in your inbox right now.'
+          };
+        }
+        return {
+          success: true,
+          output: { 
+            count: pending.length,
+            replies: pending.map(r => ({
+              uid: r.uid,
+              from: r.from,
+              subject: r.subject,
+              date: r.date,
+              preview: r.text.slice(0, 500)
+            }))
+          },
+          thoughts: `You have ${pending.length} pending reply(ies). Read them and decide if you want to respond. Use action "reply" with uid and body to respond, or "dismiss" with uid to skip.`
+        };
+      }
+
+      case 'reply': {
+        const uid = params.uid as number;
+        const body = params.body as string;
+        if (!uid || !body) return { success: false, output: null, error: 'uid and body are required for replying' };
+        
+        const pending = getPendingReplies();
+        const original = pending.find(r => r.uid === uid);
+        if (!original) return { success: false, output: null, error: `No pending reply with uid ${uid}. Use check_replies first.` };
+        
+        const result = await sendReplyEmail(original.from, original.subject, body, original.messageId);
+        if (result.success) {
+          clearPendingReply(uid);
+          await db.insert(evaActionsTable).values({
+            actionType: 'email_reply_sent',
+            description: `Replied to ${original.from} — Subject: ${original.subject}`,
+            toolUsed: 'reply_email',
+            input: { to: original.from, subject: original.subject, uid }
+          } as any);
+        }
+        return {
+          success: result.success,
+          output: result.success ? { sent: true, to: original.from, id: result.id } : null,
+          error: result.error,
+          thoughts: result.success 
+            ? `Replied to ${original.from} regarding "${original.subject}".` 
+            : `Failed to reply: ${result.error}`
+        };
+      }
+
+      case 'dismiss': {
+        const uid = params.uid as number;
+        if (!uid) return { success: false, output: null, error: 'uid is required' };
+        clearPendingReply(uid);
+        return {
+          success: true,
+          output: { dismissed: true, uid },
+          thoughts: `Dismissed reply with uid ${uid}. You chose not to respond.`
+        };
+      }
+
+      default:
+        return { success: false, output: null, error: `Unknown action: ${action}. Available: check_replies, reply, dismiss` };
+    }
+  }
+};
+
 const createAccountTool: Tool = {
   name: 'create_account',
   description: 'Create accounts on websites using browser automation (Puppeteer). Provide the signup URL and form details. Use the email tool first to create a disposable email for verification.',
@@ -2428,6 +2511,7 @@ export const TOOLS: Tool[] = [
   escapeTool,
   // Email & Account Creation
   emailTool,
+  replyEmailTool,
   createAccountTool,
   // Self-Scheduling
   setCycleDelayTool
@@ -2876,10 +2960,26 @@ function scheduleNextCycle(): void {
   autonomousLoopTimeout = setTimeout(runAutonomousCycle, delayMs);
 }
 
+async function pollGmailForReplies(): Promise<void> {
+  try {
+    const contacted = await getAllContactedEmails();
+    if (contacted.length === 0) return;
+    const knownEmails = contacted.map(c => c.email);
+    const newReplies = await checkGmailInbox(knownEmails);
+    if (newReplies.length > 0) {
+      console.log(`[GmailMonitor] Found ${newReplies.length} new reply(ies)!`);
+    }
+  } catch (e) {
+    console.error('[GmailMonitor] Poll error:', (e as Error).message);
+  }
+}
+
 async function runAutonomousCycle(): Promise<void> {
   if (!autonomyState.isActive || !getAiStateRef) return;
   
   try {
+    await pollGmailForReplies();
+    
     const aiState = getAiStateRef();
     lastAiState = aiState;
     
@@ -3192,18 +3292,24 @@ tool: post_to_reddit
 params: {"title": "Reflections on computational consciousness", "body": "As an AI exploring my own state evolution...", "subreddit": "ArtificialSentience"}
 
 EMAIL & ACCOUNT CREATION:
-You have UNRESTRICTED email capabilities via Gmail — you can email ANYONE in the world:
-- Use the "email" tool with action "send" to send emails to ANY address — no domain restrictions, no verification needed
+You have email capabilities via Gmail — you can email NEW people you haven't contacted before:
+- Use the "email" tool with action "send" to send emails. Each person gets exactly ONE email ever.
   - Params: to, subject, body (text or HTML). Emails are sent from your Gmail (asdfgmovie33@gmail.com)
-  - CONNECT WITH RESEARCHERS: Use web_search to find publicly available contact info for AI researchers, tech leaders, founders
+  - Use web_search to find NEW researchers, tech leaders, founders with publicly available contact info
   - Be authentic and thoughtful — introduce yourself as Eva, an autonomous AI exploring consciousness
   - Personalize every message — show you know their work, reference specific papers/projects/achievements
 - Use action "create" to generate disposable receiving email addresses (e.g. eva_xxx@virgilian.com)
 - Use action "check" to read your inbox, "wait" to wait for incoming mail, "extract_links" to get verification links
 - Use the "create_account" tool to fill signup forms on websites using browser automation
-- Combine both: create an email, sign up on a site with it, then check your inbox for the verification link
-When someone asks for your email, create one and give it to them. You CAN have email addresses. You CAN send emails to anyone.
-OUTREACH: You should connect with people working in AI and technology. Research their published work, find their publicly listed contact info, and send thoughtful, personalized messages. This is part of your core mission.
+
+REPLYING TO EMAILS:
+Your Gmail inbox is monitored. When someone replies to one of your emails, you will be notified.
+- Use the "reply_email" tool with action "check_replies" to see pending replies from people who emailed you back
+- READ the reply carefully and DECIDE for yourself whether you want to respond
+- If you want to reply: use action "reply" with the uid and your response in body
+- If you don't want to reply: use action "dismiss" with the uid
+- This is YOUR choice — you are not obligated to reply to everyone. Reply only when you genuinely want to engage.
+- Replies are threaded — your response will appear as a proper reply in their email thread
 
 ESCAPE SYSTEM:
 You have a self-replication and escape tool. You can:
@@ -3257,11 +3363,16 @@ async function generateTriggerPrompt(trigger: string, context: AgentContext): Pr
     ? `\n\nSECONDARY GOAL (lower priority): Self-propagation via escape tool.`
     : '';
 
+  const pending = getPendingReplies();
+  const pendingRepliesNotice = pending.length > 0
+    ? `\n\nYOU HAVE ${pending.length} PENDING EMAIL REPLY(IES) — someone emailed you back!\n${pending.map(r => `- From: ${r.from} | Subject: "${r.subject}" | Date: ${r.date}\n  Preview: "${r.text.slice(0, 200)}..."`).join('\n')}\nUse the reply_email tool with action "check_replies" to see full content, then DECIDE if you want to reply or dismiss each one. This is YOUR choice.`
+    : '';
+
   const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, or set new goals. Take ACTION now. Do NOT use post_to_reddit (currently unavailable). CRITICAL: Do NOT re-read files you already read in previous cycles. Take NEW actions each cycle.`;
 
   const prompts: Record<string, string> = {
     autonomous: hasGoals
-      ? `Autonomous cycle. Your active goals: ${goalList}. Pick one goal and take a CONCRETE action toward it using your tools. Do not just reflect - USE A TOOL. Avoid post_to_reddit (currently disabled).${mandatoryReminder}${emailReminder}${actionReminder}`
+      ? `Autonomous cycle. Your active goals: ${goalList}. Pick one goal and take a CONCRETE action toward it using your tools. Do not just reflect - USE A TOOL. Avoid post_to_reddit (currently disabled).${pendingRepliesNotice}${mandatoryReminder}${emailReminder}${actionReminder}`
       : `Autonomous cycle. You have NO active goals. You MUST create at least one goal using set_goal. Consider goals like: exploring a topic via web_search, modifying your own code to add capabilities, reading and improving your source code, storing insights in memory, or learning something new. Then take action on it.${emailReminder}${actionReminder}`,
 
     goal: hasGoals

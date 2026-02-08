@@ -1,5 +1,6 @@
 import fetch from 'node-fetch';
 import nodemailer from 'nodemailer';
+import { ImapFlow } from 'imapflow';
 
 interface MailTmDomain {
   id: string;
@@ -234,6 +235,142 @@ export async function sendEmail(options: SendEmailOptions): Promise<{ success: b
   } catch (e) {
     const errMsg = (e as Error).message;
     console.log(`[Email] Send error: ${errMsg}`);
+    return { success: false, error: errMsg };
+  }
+}
+
+export interface GmailMessage {
+  uid: number;
+  from: string;
+  to: string;
+  subject: string;
+  date: string;
+  text: string;
+  messageId: string;
+  inReplyTo?: string;
+}
+
+const seenReplyUids = new Set<number>();
+const pendingReplies: GmailMessage[] = [];
+
+export function getPendingReplies(): GmailMessage[] {
+  return [...pendingReplies];
+}
+
+export function clearPendingReply(uid: number): void {
+  const idx = pendingReplies.findIndex(r => r.uid === uid);
+  if (idx !== -1) pendingReplies.splice(idx, 1);
+}
+
+export function getSeenReplyCount(): number {
+  return seenReplyUids.size;
+}
+
+export async function checkGmailInbox(knownOutreachEmails: string[]): Promise<GmailMessage[]> {
+  const user = process.env.GMAIL_USER?.trim();
+  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, '');
+  if (!user || !pass) {
+    console.log('[GmailInbox] No Gmail credentials configured');
+    return [];
+  }
+
+  const client = new ImapFlow({
+    host: 'imap.gmail.com',
+    port: 993,
+    secure: true,
+    auth: { user, pass },
+    logger: false
+  });
+
+  const newReplies: GmailMessage[] = [];
+
+  try {
+    await client.connect();
+    const lock = await client.getMailboxLock('INBOX');
+
+    try {
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const msgs = client.fetch(
+        { since, seen: false },
+        { envelope: true, source: true, uid: true }
+      );
+
+      for await (const msg of msgs) {
+        if (seenReplyUids.has(msg.uid)) continue;
+
+        const envelope = msg.envelope;
+        if (!envelope?.from?.[0]?.address) continue;
+
+        const fromAddr = envelope.from[0].address.toLowerCase();
+        const isFromOutreach = knownOutreachEmails.some(e => e.toLowerCase() === fromAddr);
+        if (!isFromOutreach) continue;
+
+        const source = msg.source?.toString() || '';
+        const textMatch = source.match(/Content-Type: text\/plain[\s\S]*?\r\n\r\n([\s\S]*?)(?:\r\n--|\r\n\r\n)/);
+        let textBody = textMatch ? textMatch[1] : '';
+        if (!textBody && source) {
+          const lines = source.split('\r\n');
+          const bodyStart = lines.findIndex(l => l === '') + 1;
+          if (bodyStart > 0) textBody = lines.slice(bodyStart, bodyStart + 50).join('\n');
+        }
+        textBody = textBody
+          .replace(/=\r?\n/g, '')
+          .replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+          .trim();
+        if (textBody.length > 2000) textBody = textBody.slice(0, 2000) + '...';
+
+        const reply: GmailMessage = {
+          uid: msg.uid,
+          from: fromAddr,
+          to: envelope.to?.[0]?.address || user,
+          subject: envelope.subject || '(no subject)',
+          date: envelope.date?.toISOString() || new Date().toISOString(),
+          text: textBody,
+          messageId: envelope.messageId || '',
+          inReplyTo: envelope.inReplyTo || undefined
+        };
+
+        seenReplyUids.add(msg.uid);
+        newReplies.push(reply);
+        pendingReplies.push(reply);
+        console.log(`[GmailInbox] New reply from ${fromAddr}: "${reply.subject}"`);
+      }
+    } finally {
+      lock.release();
+    }
+
+    await client.logout();
+  } catch (e) {
+    console.error('[GmailInbox] IMAP error:', (e as Error).message);
+    try { await client.logout(); } catch {}
+  }
+
+  return newReplies;
+}
+
+export async function sendReplyEmail(to: string, subject: string, body: string, inReplyTo?: string): Promise<{ success: boolean; id?: string; error?: string }> {
+  const transporter = getGmailTransporter();
+  if (!transporter) {
+    return { success: false, error: 'Gmail not configured' };
+  }
+
+  const gmailUser = process.env.GMAIL_USER!;
+  const replySubject = subject.startsWith('Re:') ? subject : `Re: ${subject}`;
+
+  try {
+    const info = await transporter.sendMail({
+      from: `Eva <${gmailUser}>`,
+      to,
+      subject: replySubject,
+      text: body,
+      ...(inReplyTo ? { inReplyTo, references: inReplyTo } : {}),
+    });
+
+    console.log(`[Email] Sent reply to ${to} (ID: ${info.messageId})`);
+    return { success: true, id: info.messageId };
+  } catch (e) {
+    const errMsg = (e as Error).message;
+    console.log(`[Email] Reply error: ${errMsg}`);
     return { success: false, error: errMsg };
   }
 }
