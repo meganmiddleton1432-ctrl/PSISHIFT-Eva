@@ -1637,6 +1637,31 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
     });
   });
   
+  // Direct code execution endpoint - Eva can run commands/code on the server
+  app.post("/api/execute", async (req, res) => {
+    try {
+      const { command, code, language, timeout, cwd } = req.body;
+      
+      if (!command && !code) {
+        return res.status(400).json({ error: "Provide 'command' (shell) or 'code' + 'language'" });
+      }
+      
+      const tool = TOOLS.find(t => t.name === 'execute_code');
+      if (!tool) {
+        return res.status(500).json({ error: "execute_code tool not found" });
+      }
+      
+      const result = await tool.execute(
+        { command, code, language: language || 'typescript', timeout: timeout || 30000, cwd },
+        { aiState, recentMemories: [], activeGoals: [], iteration: 0, maxIterations: 1 }
+      );
+      
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Get web search status
   app.get("/api/search-status", (req, res) => {
     res.json(getSearchStatus());

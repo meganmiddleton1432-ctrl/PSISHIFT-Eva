@@ -1443,6 +1443,97 @@ const riemannDataTool: Tool = {
   }
 };
 
+// Execute Code Tool - Run arbitrary shell commands or code on the server
+const executeCodeTool: Tool = {
+  name: 'execute_code',
+  description: 'Execute shell commands or code directly on the server. Supports bash commands, Node.js/TypeScript code execution, file operations, package installation, and any system-level operation. Use command for shell commands, or code+language for code execution.',
+  parameters: {
+    command: { type: 'string', description: 'Shell command to execute (e.g. "ls -la", "npm install express", "cat server/routes.ts")' },
+    code: { type: 'string', description: 'Code to execute directly (alternative to command)' },
+    language: { type: 'string', description: 'Language for code execution: "javascript", "typescript", "bash". Defaults to "bash" for commands, "typescript" for code.' },
+    timeout: { type: 'number', description: 'Timeout in milliseconds (default: 30000, max: 120000)' },
+    cwd: { type: 'string', description: 'Working directory (default: project root)' }
+  },
+  execute: async (params) => {
+    const { exec } = await import('child_process');
+    const { promisify } = await import('util');
+    const execAsync = promisify(exec);
+    const fs = await import('fs');
+    const path = await import('path');
+    
+    const timeoutMs = Math.min(Number(params.timeout) || 30000, 120000);
+    const cwd = (params.cwd as string) || process.cwd();
+    let tempFile: string | null = null;
+    
+    const cleanupTemp = () => {
+      if (tempFile) {
+        try { fs.unlinkSync(tempFile); } catch {}
+        tempFile = null;
+      }
+    };
+    
+    try {
+      let command: string;
+      
+      if (params.code) {
+        const code = params.code as string;
+        const language = (params.language as string) || 'typescript';
+        
+        if (language === 'typescript' || language === 'ts') {
+          tempFile = path.join(cwd, `.eva-exec-${Date.now()}.ts`);
+          fs.writeFileSync(tempFile, code);
+          command = `npx tsx ${tempFile}`;
+        } else if (language === 'javascript' || language === 'js') {
+          tempFile = path.join(cwd, `.eva-exec-${Date.now()}.js`);
+          fs.writeFileSync(tempFile, code);
+          command = `node ${tempFile}`;
+        } else {
+          command = code;
+        }
+      } else if (params.command) {
+        command = params.command as string;
+      } else {
+        return { success: false, output: null, error: 'Provide either "command" (shell) or "code"+"language" (code execution)' };
+      }
+      
+      console.log(`[ExecuteCode] Running: ${command.substring(0, 200)}${command.length > 200 ? '...' : ''}`);
+      
+      const result = await execAsync(command, {
+        cwd,
+        timeout: timeoutMs,
+        maxBuffer: 1024 * 1024 * 10,
+        env: { ...process.env }
+      });
+      
+      const stdout = result.stdout?.substring(0, 50000) || '';
+      const stderr = result.stderr?.substring(0, 10000) || '';
+      
+      return {
+        success: true,
+        output: {
+          stdout,
+          stderr,
+          truncated: (result.stdout?.length || 0) > 50000
+        },
+        thoughts: `Executed successfully. stdout: ${stdout.length} chars, stderr: ${stderr.length} chars`
+      };
+    } catch (error: any) {
+      return {
+        success: false,
+        output: {
+          stdout: error.stdout?.substring(0, 50000) || '',
+          stderr: error.stderr?.substring(0, 10000) || '',
+          exitCode: error.code,
+          signal: error.signal
+        },
+        error: `Execution failed: ${error.message?.substring(0, 500)}`
+      };
+    } finally {
+      cleanupTemp();
+    }
+  }
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -1492,7 +1583,9 @@ export const TOOLS: Tool[] = [
   primeAnalysisTool,
   mathjsComputeTool,
   complexMathTool,
-  riemannDataTool
+  riemannDataTool,
+  // Direct Code Execution
+  executeCodeTool
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));
@@ -1699,6 +1792,43 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
     }
   }
   
+  // Detect code execution intent - only from explicit directives
+  const execPatterns = [
+    /(?:let me |i'?ll |i will |i'm going to )?(?:run|execute|running)\s+(?:the\s+)?(?:command|shell|bash|terminal)[:\s]+[`"']([^`"'\n]+)[`"']/i,
+    /(?:executing|running)[:\s]+`([^`]+)`/i,
+  ];
+  
+  for (const pattern of execPatterns) {
+    const execMatch = response.match(pattern);
+    if (execMatch && execMatch[1] && execMatch[1].length > 2) {
+      const cmd = execMatch[1].trim();
+      if (!intentions.some(i => i.tool === 'execute_code' && i.params.command === cmd)) {
+        intentions.push({
+          tool: 'execute_code',
+          params: { command: cmd }
+        });
+      }
+      break;
+    }
+  }
+  
+  // Detect code blocks marked as bash/shell that Eva wants to execute (not write to files)
+  // Only trigger when preceded by an explicit run/execute directive
+  const bashBlockRegex = /```(?:bash|shell|sh)\n([\s\S]*?)```/gi;
+  let bashMatch;
+  while ((bashMatch = bashBlockRegex.exec(response)) !== null) {
+    const commands = bashMatch[1].trim();
+    const blockStart = bashMatch.index!;
+    const textBefore = response.substring(Math.max(0, blockStart - 200), blockStart).toLowerCase();
+    const hasRunDirective = /(?:run|execute|running|executing|install|let me|i'?ll run|i will)/.test(textBefore);
+    if (commands.length > 2 && hasRunDirective) {
+      intentions.push({
+        tool: 'execute_code',
+        params: { command: commands }
+      });
+    }
+  }
+
   // Detect web search/crawl intent
   if (lowerResponse.includes('search') || lowerResponse.includes('crawl') || lowerResponse.includes('look up')) {
     const urlMatch = response.match(/https?:\/\/[^\s]+/);

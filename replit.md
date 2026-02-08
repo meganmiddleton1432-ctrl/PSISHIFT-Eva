@@ -54,6 +54,7 @@ Preferred communication style: Simple, everyday language.
 - **In-Memory State**: AI state (psi, omega, name, memory) is stored in server memory.
 - **File Reading**: Ability to read and discuss uploaded files (5MB limit, 4000 chars context).
 - **Dynamic Capacity I(t)**: State evolution formula uses a dynamic capacity derived from meta-awareness, mood, volatility, and recursion depth.
+- **Direct Code Execution**: `execute_code` tool and `/api/execute` endpoint allow Eva to run arbitrary shell commands, TypeScript, and JavaScript code directly on the server. Supports timeouts, working directory control, and temp file cleanup. Detected in chat via bash code blocks and natural language patterns.
 - **Reverse Turing Test**: A dedicated route `/turing-test` with a scoring system.
 - **Neural Activity Lab**: A dedicated route `/neural-lab` for stimulus-response testing and analysis of Eva's neural activity.
 
