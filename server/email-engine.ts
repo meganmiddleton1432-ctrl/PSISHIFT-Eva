@@ -190,8 +190,8 @@ export async function deleteEmailAccount(address: string): Promise<boolean> {
 }
 
 function getGmailTransporter(): nodemailer.Transporter | null {
-  const user = process.env.GMAIL_USER;
-  const pass = process.env.GMAIL_APP_PASSWORD;
+  const user = process.env.GMAIL_USER?.trim();
+  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, '');
   if (!user || !pass) return null;
   return nodemailer.createTransport({
     service: 'gmail',
