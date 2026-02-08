@@ -1,5 +1,5 @@
 import fetch from 'node-fetch';
-import { Resend } from 'resend';
+import nodemailer from 'nodemailer';
 
 interface MailTmDomain {
   id: string;
@@ -189,10 +189,14 @@ export async function deleteEmailAccount(address: string): Promise<boolean> {
   }
 }
 
-function getResend(): Resend | null {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) return null;
-  return new Resend(key);
+function getGmailTransporter(): nodemailer.Transporter | null {
+  const user = process.env.GMAIL_USER;
+  const pass = process.env.GMAIL_APP_PASSWORD;
+  if (!user || !pass) return null;
+  return nodemailer.createTransport({
+    service: 'gmail',
+    auth: { user, pass }
+  });
 }
 
 export interface SendEmailOptions {
@@ -205,30 +209,28 @@ export interface SendEmailOptions {
 }
 
 export async function sendEmail(options: SendEmailOptions): Promise<{ success: boolean; id?: string; error?: string }> {
-  const resend = getResend();
-  if (!resend) {
-    return { success: false, error: 'RESEND_API_KEY not configured. Cannot send emails without it.' };
+  const transporter = getGmailTransporter();
+  if (!transporter) {
+    return { success: false, error: 'GMAIL_USER and GMAIL_APP_PASSWORD not configured. Cannot send emails.' };
   }
 
-  const fromAddress = options.from || 'Eva <onboarding@resend.dev>';
+  const gmailUser = process.env.GMAIL_USER!;
+  const fromAddress = options.from || `Eva <${gmailUser}>`;
+  const recipients = Array.isArray(options.to) ? options.to.join(', ') : options.to;
 
   try {
-    const { data, error } = await resend.emails.send({
+    const info = await transporter.sendMail({
       from: fromAddress,
-      to: Array.isArray(options.to) ? options.to : [options.to],
+      to: recipients,
       subject: options.subject,
-      html: options.html || options.text || '',
-      ...(options.text && !options.html ? { text: options.text } : {}),
+      ...(options.html ? { html: options.html } : {}),
+      ...(options.text ? { text: options.text } : {}),
+      ...(!options.html && !options.text ? { text: '' } : {}),
       ...(options.replyTo ? { replyTo: options.replyTo } : {}),
     });
 
-    if (error) {
-      console.log(`[Email] Send failed: ${JSON.stringify(error)}`);
-      return { success: false, error: error.message || JSON.stringify(error) };
-    }
-
-    console.log(`[Email] Sent email to ${options.to} (ID: ${data?.id})`);
-    return { success: true, id: data?.id };
+    console.log(`[Email] Sent email to ${recipients} (ID: ${info.messageId})`);
+    return { success: true, id: info.messageId };
   } catch (e) {
     const errMsg = (e as Error).message;
     console.log(`[Email] Send error: ${errMsg}`);

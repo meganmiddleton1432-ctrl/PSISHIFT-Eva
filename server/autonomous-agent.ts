@@ -1968,7 +1968,7 @@ const emailTool: Tool = {
     to: { type: 'string', description: 'Recipient email address (for send action)' },
     subject: { type: 'string', description: 'Email subject (for send action)' },
     body: { type: 'string', description: 'Email body text or HTML (for send action)' },
-    from: { type: 'string', description: 'Sender address (for send action, optional - defaults to Eva <onboarding@resend.dev>)' },
+    from: { type: 'string', description: 'Sender address (for send action, optional - defaults to Eva <gmail address>)' },
     replyTo: { type: 'string', description: 'Reply-to address (for send action, optional)' },
     messageId: { type: 'string', description: 'Message ID (for read action)' },
     username: { type: 'string', description: 'Custom username for new email (for create action, optional)' },
