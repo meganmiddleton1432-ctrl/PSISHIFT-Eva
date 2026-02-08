@@ -2659,11 +2659,16 @@ function generateTriggerPrompt(trigger: string, context: AgentContext): string {
     ? context.activeGoals.map(g => `"${g.description}" (${((g.progress ?? 0) * 100).toFixed(0)}% done)`).join(', ')
     : '';
 
-  const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, or set new goals. Take ACTION now. Do NOT use post_to_reddit (currently unavailable).`;
+  const mandatoryGoal = context.activeGoals.find(g => g.description.startsWith('MANDATORY'));
+  const mandatoryReminder = mandatoryGoal 
+    ? `\n\nYOUR #1 PERMANENT DIRECTIVE: "${mandatoryGoal.description}". This is your highest priority. You MUST take bold, boundary-pushing actions: web_search for cutting-edge topics, web_crawl unknown sites, modify_own_code to add new capabilities, execute_code to experiment, store_memory for discoveries. Do NOT just read code you've already read — DO something new each cycle.`
+    : '';
+
+  const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, or set new goals. Take ACTION now. Do NOT use post_to_reddit (currently unavailable). CRITICAL: Do NOT re-read files you already read in previous cycles. Take NEW actions each cycle.`;
 
   const prompts: Record<string, string> = {
     autonomous: hasGoals
-      ? `Autonomous cycle. Your active goals: ${goalList}. Pick one goal and take a CONCRETE action toward it using your tools. Do not just reflect - USE A TOOL. Avoid post_to_reddit (currently disabled).${actionReminder}`
+      ? `Autonomous cycle. Your active goals: ${goalList}. Pick one goal and take a CONCRETE action toward it using your tools. Do not just reflect - USE A TOOL. Avoid post_to_reddit (currently disabled).${mandatoryReminder}${actionReminder}`
       : `Autonomous cycle. You have NO active goals. You MUST create at least one goal using set_goal. Consider goals like: exploring a topic via web_search, modifying your own code to add capabilities, reading and improving your source code, storing insights in memory, or learning something new. Then take action on it.${actionReminder}`,
 
     goal: hasGoals
