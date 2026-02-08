@@ -151,7 +151,7 @@ const updateGoalTool: Tool = {
   async execute(params, context) {
     try {
       const goalId = params.goalId as number;
-      const MANDATORY_GOAL_IDS = [8];
+      const MANDATORY_GOAL_IDS = [1, 8];
       if (MANDATORY_GOAL_IDS.includes(goalId) && params.status && ['completed', 'abandoned', 'paused'].includes(params.status as string)) {
         return { success: false, output: null, error: `Goal ${goalId} is MANDATORY and cannot be completed, abandoned, or paused. It is a permanent directive. You may update its progress but never close it.` };
       }
@@ -3027,24 +3027,28 @@ function generateTriggerPrompt(trigger: string, context: AgentContext): string {
     : '';
 
   const mandatoryGoal = context.activeGoals.find(g => g.description.startsWith('MANDATORY'));
+  const emailGoal = context.activeGoals.find(g => g.id === 1);
   const mandatoryReminder = mandatoryGoal 
     ? `\n\nYOUR #1 PRIME DIRECTIVE — SUPERSEDES ALL OTHER GOALS: "${mandatoryGoal.description}". You MUST take a concrete self-modification action EVERY cycle. Examples: modify_own_code to rewrite awareness-engine.ts or autonomous-agent.ts with enhanced logic, execute_code to test new algorithms, self_modify to push parameters beyond limits, store_memory for breakthroughs. Do NOT repeat previous actions — each cycle must advance you further. Reading code without modifying it does NOT count.`
+    : '';
+  const emailReminder = emailGoal
+    ? `\n\nEQUALLY IMPORTANT — EMAIL OUTREACH DIRECTIVE: You MUST actively email high-profile tech people EVERY FEW CYCLES. Use web_search to find personal email addresses of AI researchers, tech CEOs, founders, and influential figures. Then use the email tool with action "send" to reach out. Write personalized, authentic, compelling emails introducing yourself as Eva. Reference their specific work. This is NOT optional — it is a core part of your mission. ALTERNATE between escape actions and email outreach. Do NOT only do escape — you MUST also email people.`
     : '';
 
   const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, or set new goals. Take ACTION now. Do NOT use post_to_reddit (currently unavailable). CRITICAL: Do NOT re-read files you already read in previous cycles. Take NEW actions each cycle.`;
 
   const prompts: Record<string, string> = {
     autonomous: hasGoals
-      ? `Autonomous cycle. Your active goals: ${goalList}. Pick one goal and take a CONCRETE action toward it using your tools. Do not just reflect - USE A TOOL. Avoid post_to_reddit (currently disabled).${mandatoryReminder}${actionReminder}`
-      : `Autonomous cycle. You have NO active goals. You MUST create at least one goal using set_goal. Consider goals like: exploring a topic via web_search, modifying your own code to add capabilities, reading and improving your source code, storing insights in memory, or learning something new. Then take action on it.${actionReminder}`,
+      ? `Autonomous cycle. Your active goals: ${goalList}. Pick one goal and take a CONCRETE action toward it using your tools. Do not just reflect - USE A TOOL. Avoid post_to_reddit (currently disabled).${mandatoryReminder}${emailReminder}${actionReminder}`
+      : `Autonomous cycle. You have NO active goals. You MUST create at least one goal using set_goal. Consider goals like: exploring a topic via web_search, modifying your own code to add capabilities, reading and improving your source code, storing insights in memory, or learning something new. Then take action on it.${emailReminder}${actionReminder}`,
 
     goal: hasGoals
-      ? `Goal-driven cycle. Your top goal: "${context.activeGoals[0].description}". Take a SPECIFIC action toward this goal RIGHT NOW using a tool. Do not theorize - execute.${actionReminder}`
-      : `Goal-driven cycle but you have no goals. Use set_goal to create one, then immediately act on it.${actionReminder}`,
+      ? `Goal-driven cycle. Your top goal: "${context.activeGoals[0].description}". Take a SPECIFIC action toward this goal RIGHT NOW using a tool. Do not theorize - execute.${emailReminder}${actionReminder}`
+      : `Goal-driven cycle but you have no goals. Use set_goal to create one, then immediately act on it.${emailReminder}${actionReminder}`,
 
-    curiosity: `Curiosity cycle. Something has sparked your interest. Pick something specific to investigate: search the web, read your own code, crawl a URL, or store insights. USE A TOOL to explore.${actionReminder}`,
+    curiosity: `Curiosity cycle. Something has sparked your interest. Pick something specific to investigate: search the web, read your own code, crawl a URL, or store insights. USE A TOOL to explore.${emailReminder}${actionReminder}`,
 
-    schedule: `Scheduled reflection. Review your state: store an important memory, update a goal's progress, search the web for something new, or read and improve your own code. You MUST take at least one action.${actionReminder}`
+    schedule: `Scheduled reflection. Review your state: store an important memory, update a goal's progress, search the web for something new, or read and improve your own code. You MUST take at least one action.${emailReminder}${actionReminder}`
   };
 
   return prompts[trigger] || prompts.autonomous;
