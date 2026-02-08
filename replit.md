@@ -55,6 +55,8 @@ Preferred communication style: Simple, everyday language.
 - **File Reading**: Ability to read and discuss uploaded files (5MB limit, 4000 chars context).
 - **Dynamic Capacity I(t)**: State evolution formula uses a dynamic capacity derived from meta-awareness, mood, volatility, and recursion depth.
 - **Direct Code Execution**: `execute_code` tool and `/api/execute` endpoint allow Eva to run arbitrary shell commands, TypeScript, and JavaScript code directly on the server. Supports timeouts, working directory control, and temp file cleanup. Detected in chat via bash code blocks and natural language patterns.
+- **Runtime Control**: `runtime_control` tool and `/api/runtime` endpoint for full server lifecycle management: restart server, list/kill processes, get/set/delete environment variables, install/uninstall npm packages, system info, memory/disk usage, file operations, view logs, modify autonomy parameters, and inspect complete runtime state.
+- **Task Scheduler**: `scheduler` tool and `/api/scheduler` endpoint for creating one-time and recurring scheduled tasks. Eva can schedule future shell commands, manage task queues, and set up recurring automation.
 - **Reverse Turing Test**: A dedicated route `/turing-test` with a scoring system.
 - **Neural Activity Lab**: A dedicated route `/neural-lab` for stimulus-response testing and analysis of Eva's neural activity.
 

@@ -1637,6 +1637,56 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
     });
   });
   
+  // Runtime control endpoint - Eva can manage the server runtime
+  app.post("/api/runtime", async (req, res) => {
+    try {
+      const { action, target, value, signal } = req.body;
+      
+      if (!action) {
+        return res.status(400).json({ error: "Provide 'action'" });
+      }
+      
+      const tool = TOOLS.find(t => t.name === 'runtime_control');
+      if (!tool) {
+        return res.status(500).json({ error: "runtime_control tool not found" });
+      }
+      
+      const result = await tool.execute(
+        { action, target, value, signal },
+        { aiState, recentMemories: [], activeGoals: [], iteration: 0, maxIterations: 1 }
+      );
+      
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Scheduler endpoint - Eva can schedule and manage tasks
+  app.post("/api/scheduler", async (req, res) => {
+    try {
+      const { action, taskId, command, delayMs, intervalMs, description } = req.body;
+      
+      if (!action) {
+        return res.status(400).json({ error: "Provide 'action'" });
+      }
+      
+      const tool = TOOLS.find(t => t.name === 'scheduler');
+      if (!tool) {
+        return res.status(500).json({ error: "scheduler tool not found" });
+      }
+      
+      const result = await tool.execute(
+        { action, taskId, command, delayMs, intervalMs, description },
+        { aiState, recentMemories: [], activeGoals: [], iteration: 0, maxIterations: 1 }
+      );
+      
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Direct code execution endpoint - Eva can run commands/code on the server
   app.post("/api/execute", async (req, res) => {
     try {

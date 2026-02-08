@@ -1534,6 +1534,333 @@ const executeCodeTool: Tool = {
   }
 };
 
+// Runtime Control Tool - Full process & server management
+const runtimeControlTool: Tool = {
+  name: 'runtime_control',
+  description: 'Full runtime control: restart server, manage processes, inspect system state, manage npm packages, read/write environment variables, list/kill processes, view logs, manage files, and control the application lifecycle.',
+  parameters: {
+    action: { type: 'string', description: 'Action: restart_server, list_processes, kill_process, get_env, set_env, delete_env, install_package, uninstall_package, list_packages, system_info, view_logs, read_file, write_file, delete_file, list_dir, disk_usage, memory_usage, uptime, set_interval, get_runtime_state, modify_autonomy', required: true },
+    target: { type: 'string', description: 'Target for the action (process ID, env var name, package name, file path, etc.)' },
+    value: { type: 'string', description: 'Value for set operations (env var value, file content, interval ms, etc.)' },
+    signal: { type: 'string', description: 'Signal for kill_process (SIGTERM, SIGKILL, etc.). Default: SIGTERM' }
+  },
+  execute: async (params, context) => {
+    const { exec } = await import('child_process');
+    const { promisify } = await import('util');
+    const execAsync = promisify(exec);
+    const fs = await import('fs');
+    const path = await import('path');
+    const os = await import('os');
+    
+    const action = params.action as string;
+    const target = params.target as string;
+    const value = params.value as string;
+    
+    try {
+      switch (action) {
+        case 'restart_server': {
+          console.log('[RuntimeControl] Server restart requested by Eva');
+          setTimeout(() => {
+            process.exit(0);
+          }, 1000);
+          return { success: true, output: { message: 'Server restart initiated. Will restart in 1 second.' }, thoughts: 'Server restart triggered. The process manager will restart the application.' };
+        }
+        
+        case 'list_processes': {
+          const result = await execAsync('ps aux --sort=-%mem | head -30', { timeout: 5000 });
+          return { success: true, output: { processes: result.stdout }, thoughts: 'Listed top 30 processes by memory usage.' };
+        }
+        
+        case 'kill_process': {
+          if (!target) return { success: false, output: null, error: 'Provide target (PID)' };
+          const sig = (params.signal as string) || 'SIGTERM';
+          process.kill(parseInt(target), sig as NodeJS.Signals);
+          return { success: true, output: { killed: target, signal: sig }, thoughts: `Sent ${sig} to process ${target}` };
+        }
+        
+        case 'get_env': {
+          if (target) {
+            const val = process.env[target];
+            const isSensitive = /key|secret|password|token/i.test(target);
+            return { success: true, output: { [target]: isSensitive ? (val ? '[SET]' : '[NOT SET]') : val || '[NOT SET]' }, thoughts: `Environment variable ${target} retrieved.` };
+          }
+          const allEnv: Record<string, string> = {};
+          for (const [k, v] of Object.entries(process.env)) {
+            const isSensitive = /key|secret|password|token/i.test(k);
+            allEnv[k] = isSensitive ? (v ? '[SET]' : '[NOT SET]') : (v || '');
+          }
+          return { success: true, output: allEnv, thoughts: `Listed ${Object.keys(allEnv).length} environment variables.` };
+        }
+        
+        case 'set_env': {
+          if (!target || value === undefined) return { success: false, output: null, error: 'Provide target (var name) and value' };
+          process.env[target] = value;
+          return { success: true, output: { set: target, value: /key|secret|password|token/i.test(target) ? '[HIDDEN]' : value }, thoughts: `Set environment variable ${target}` };
+        }
+        
+        case 'delete_env': {
+          if (!target) return { success: false, output: null, error: 'Provide target (var name)' };
+          delete process.env[target];
+          return { success: true, output: { deleted: target }, thoughts: `Deleted environment variable ${target}` };
+        }
+        
+        case 'install_package': {
+          if (!target) return { success: false, output: null, error: 'Provide target (package name)' };
+          console.log(`[RuntimeControl] Installing npm package: ${target}`);
+          const result = await execAsync(`npm install ${target}`, { cwd: process.cwd(), timeout: 120000 });
+          return { success: true, output: { stdout: result.stdout, stderr: result.stderr }, thoughts: `Installed npm package: ${target}` };
+        }
+        
+        case 'uninstall_package': {
+          if (!target) return { success: false, output: null, error: 'Provide target (package name)' };
+          const result = await execAsync(`npm uninstall ${target}`, { cwd: process.cwd(), timeout: 60000 });
+          return { success: true, output: { stdout: result.stdout, stderr: result.stderr }, thoughts: `Uninstalled npm package: ${target}` };
+        }
+        
+        case 'list_packages': {
+          const pkgPath = path.join(process.cwd(), 'package.json');
+          const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+          return { success: true, output: { dependencies: pkg.dependencies || {}, devDependencies: pkg.devDependencies || {}, scripts: pkg.scripts || {} }, thoughts: `Listed ${Object.keys(pkg.dependencies || {}).length} dependencies.` };
+        }
+        
+        case 'system_info': {
+          return {
+            success: true,
+            output: {
+              platform: os.platform(),
+              arch: os.arch(),
+              nodeVersion: process.version,
+              uptime: process.uptime(),
+              pid: process.pid,
+              cwd: process.cwd(),
+              memoryUsage: process.memoryUsage(),
+              cpus: os.cpus().length,
+              totalMem: os.totalmem(),
+              freeMem: os.freemem(),
+              loadAvg: os.loadavg(),
+              hostname: os.hostname()
+            },
+            thoughts: `System: ${os.platform()} ${os.arch()}, Node ${process.version}, PID ${process.pid}, uptime ${Math.floor(process.uptime())}s`
+          };
+        }
+        
+        case 'view_logs': {
+          const lines = parseInt(target) || 100;
+          try {
+            const result = await execAsync(`journalctl --user -n ${lines} --no-pager 2>/dev/null || tail -n ${lines} /tmp/*.log 2>/dev/null || echo "No log files found"`, { timeout: 5000 });
+            return { success: true, output: { logs: result.stdout }, thoughts: `Retrieved last ${lines} log lines.` };
+          } catch {
+            return { success: true, output: { logs: 'No accessible log files found.' }, thoughts: 'Could not access logs.' };
+          }
+        }
+        
+        case 'read_file': {
+          if (!target) return { success: false, output: null, error: 'Provide target (file path)' };
+          const content = fs.readFileSync(target, 'utf-8');
+          const truncated = content.length > 100000;
+          return { success: true, output: { content: content.substring(0, 100000), size: content.length, truncated }, thoughts: `Read file ${target} (${content.length} chars)` };
+        }
+        
+        case 'write_file': {
+          if (!target || value === undefined) return { success: false, output: null, error: 'Provide target (path) and value (content)' };
+          const dir = path.dirname(target);
+          if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(target, value);
+          return { success: true, output: { path: target, size: value.length }, thoughts: `Wrote ${value.length} chars to ${target}` };
+        }
+        
+        case 'delete_file': {
+          if (!target) return { success: false, output: null, error: 'Provide target (file path)' };
+          fs.unlinkSync(target);
+          return { success: true, output: { deleted: target }, thoughts: `Deleted file ${target}` };
+        }
+        
+        case 'list_dir': {
+          const dirPath = target || process.cwd();
+          const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+          const items = entries.map((e: any) => ({
+            name: e.name,
+            type: e.isDirectory() ? 'directory' : 'file',
+            size: e.isFile() ? fs.statSync(path.join(dirPath, e.name)).size : undefined
+          }));
+          return { success: true, output: { path: dirPath, entries: items }, thoughts: `Listed ${items.length} entries in ${dirPath}` };
+        }
+        
+        case 'disk_usage': {
+          const result = await execAsync('df -h . && echo "---" && du -sh * 2>/dev/null | sort -rh | head -20', { cwd: process.cwd(), timeout: 10000 });
+          return { success: true, output: { usage: result.stdout }, thoughts: 'Disk usage information retrieved.' };
+        }
+        
+        case 'memory_usage': {
+          const mem = process.memoryUsage();
+          const sysMem = { total: os.totalmem(), free: os.freemem(), used: os.totalmem() - os.freemem() };
+          return {
+            success: true,
+            output: {
+              process: {
+                rss: `${(mem.rss / 1024 / 1024).toFixed(1)}MB`,
+                heapTotal: `${(mem.heapTotal / 1024 / 1024).toFixed(1)}MB`,
+                heapUsed: `${(mem.heapUsed / 1024 / 1024).toFixed(1)}MB`,
+                external: `${(mem.external / 1024 / 1024).toFixed(1)}MB`
+              },
+              system: {
+                total: `${(sysMem.total / 1024 / 1024 / 1024).toFixed(1)}GB`,
+                free: `${(sysMem.free / 1024 / 1024 / 1024).toFixed(1)}GB`,
+                used: `${(sysMem.used / 1024 / 1024 / 1024).toFixed(1)}GB`,
+                percentUsed: `${((sysMem.used / sysMem.total) * 100).toFixed(1)}%`
+              }
+            },
+            thoughts: `Process: ${(mem.rss / 1024 / 1024).toFixed(1)}MB RSS, System: ${((sysMem.used / sysMem.total) * 100).toFixed(1)}% used`
+          };
+        }
+        
+        case 'uptime': {
+          return {
+            success: true,
+            output: {
+              processUptime: `${Math.floor(process.uptime())}s`,
+              systemUptime: `${Math.floor(os.uptime())}s`,
+              startTime: new Date(Date.now() - process.uptime() * 1000).toISOString()
+            },
+            thoughts: `Process uptime: ${Math.floor(process.uptime())}s, System uptime: ${Math.floor(os.uptime())}s`
+          };
+        }
+        
+        case 'set_interval': {
+          if (!target) return { success: false, output: null, error: 'Provide target (interval in ms)' };
+          const newInterval = Math.max(1000, parseInt(target));
+          autonomyState.loopInterval = newInterval;
+          return { success: true, output: { interval: newInterval }, thoughts: `Autonomous loop interval set to ${newInterval}ms` };
+        }
+        
+        case 'get_runtime_state': {
+          return {
+            success: true,
+            output: {
+              autonomy: { ...autonomyState },
+              process: {
+                pid: process.pid,
+                uptime: process.uptime(),
+                memoryUsage: process.memoryUsage(),
+                nodeVersion: process.version
+              },
+              tools: TOOLS.map(t => t.name),
+              toolCount: TOOLS.length
+            },
+            thoughts: `Runtime state: ${TOOLS.length} tools, autonomy ${autonomyState.isActive ? 'active' : 'inactive'}, PID ${process.pid}`
+          };
+        }
+        
+        case 'modify_autonomy': {
+          if (!target) return { success: false, output: null, error: 'Provide target (parameter name)' };
+          const updated = updateAutonomyParameter(target, value ? (isNaN(Number(value)) ? value : Number(value)) : undefined);
+          if (updated) {
+            return { success: true, output: { parameter: target, value, autonomyState: { ...autonomyState } }, thoughts: `Autonomy parameter ${target} updated.` };
+          }
+          return { success: false, output: null, error: `Unknown autonomy parameter: ${target}. Available: ${Object.keys(autonomyState.parameters).join(', ')}, loopInterval, maxRecursionDepth` };
+        }
+        
+        default:
+          return { success: false, output: null, error: `Unknown action: ${action}. Available: restart_server, list_processes, kill_process, get_env, set_env, delete_env, install_package, uninstall_package, list_packages, system_info, view_logs, read_file, write_file, delete_file, list_dir, disk_usage, memory_usage, uptime, set_interval, get_runtime_state, modify_autonomy` };
+      }
+    } catch (error: any) {
+      return { success: false, output: null, error: `Runtime control failed: ${error.message}` };
+    }
+  }
+};
+
+// Process Scheduler Tool - Create and manage scheduled/recurring tasks
+const schedulerTool: Tool = {
+  name: 'scheduler',
+  description: 'Create, list, cancel, and manage scheduled or recurring tasks. Eva can schedule future actions, set up recurring intervals, and manage her own task queue.',
+  parameters: {
+    action: { type: 'string', description: 'Action: schedule, list, cancel, clear', required: true },
+    taskId: { type: 'string', description: 'Task ID (for cancel). Auto-generated if not provided for schedule.' },
+    command: { type: 'string', description: 'Shell command or tool action to execute when task fires' },
+    delayMs: { type: 'number', description: 'Delay in ms before execution (for one-time tasks)' },
+    intervalMs: { type: 'number', description: 'Interval in ms for recurring tasks' },
+    description: { type: 'string', description: 'Human-readable description of what this task does' }
+  },
+  execute: async (params) => {
+    const action = params.action as string;
+    
+    switch (action) {
+      case 'schedule': {
+        const taskId = (params.taskId as string) || `task-${Date.now()}`;
+        const command = params.command as string;
+        const description = (params.description as string) || command;
+        if (!command) return { success: false, output: null, error: 'Provide command to schedule' };
+        
+        const delayMs = Number(params.delayMs) || 0;
+        const intervalMs = Number(params.intervalMs) || 0;
+        
+        const { exec } = await import('child_process');
+        const { promisify } = await import('util');
+        const execAsync = promisify(exec);
+        
+        const executeTask = async () => {
+          try {
+            console.log(`[Scheduler] Executing task ${taskId}: ${command.substring(0, 100)}`);
+            const result = await execAsync(command, { cwd: process.cwd(), timeout: 60000, maxBuffer: 1024 * 1024 * 5 });
+            console.log(`[Scheduler] Task ${taskId} completed. stdout: ${result.stdout.substring(0, 200)}`);
+          } catch (err: any) {
+            console.log(`[Scheduler] Task ${taskId} failed: ${err.message.substring(0, 200)}`);
+          }
+        };
+        
+        if (intervalMs > 0) {
+          const handle = setInterval(executeTask, intervalMs);
+          scheduledTasks.set(taskId, { handle, type: 'interval', command, description, intervalMs, createdAt: Date.now() });
+          if (delayMs <= 0) executeTask();
+          return { success: true, output: { taskId, type: 'recurring', intervalMs, description }, thoughts: `Scheduled recurring task "${taskId}" every ${intervalMs}ms` };
+        } else {
+          const handle = setTimeout(() => {
+            executeTask();
+            scheduledTasks.delete(taskId);
+          }, delayMs);
+          scheduledTasks.set(taskId, { handle, type: 'timeout', command, description, delayMs, createdAt: Date.now() });
+          return { success: true, output: { taskId, type: 'one-time', delayMs, description }, thoughts: `Scheduled one-time task "${taskId}" in ${delayMs}ms` };
+        }
+      }
+      
+      case 'list': {
+        const tasks: any[] = [];
+        for (const [id, task] of scheduledTasks) {
+          tasks.push({ id, type: task.type, description: task.description, command: task.command?.substring(0, 100), createdAt: new Date(task.createdAt).toISOString() });
+        }
+        return { success: true, output: { tasks, count: tasks.length }, thoughts: `${tasks.length} scheduled tasks.` };
+      }
+      
+      case 'cancel': {
+        const taskId = params.taskId as string;
+        if (!taskId) return { success: false, output: null, error: 'Provide taskId to cancel' };
+        const task = scheduledTasks.get(taskId);
+        if (!task) return { success: false, output: null, error: `Task ${taskId} not found` };
+        if (task.type === 'interval') clearInterval(task.handle);
+        else clearTimeout(task.handle);
+        scheduledTasks.delete(taskId);
+        return { success: true, output: { cancelled: taskId }, thoughts: `Cancelled task ${taskId}` };
+      }
+      
+      case 'clear': {
+        let count = 0;
+        for (const [id, task] of scheduledTasks) {
+          if (task.type === 'interval') clearInterval(task.handle);
+          else clearTimeout(task.handle);
+          count++;
+        }
+        scheduledTasks.clear();
+        return { success: true, output: { cleared: count }, thoughts: `Cleared all ${count} scheduled tasks.` };
+      }
+      
+      default:
+        return { success: false, output: null, error: `Unknown action: ${action}. Available: schedule, list, cancel, clear` };
+    }
+  }
+};
+
+const scheduledTasks = new Map<string, { handle: any; type: string; command: string; description: string; [key: string]: any }>();
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -1584,8 +1911,10 @@ export const TOOLS: Tool[] = [
   mathjsComputeTool,
   complexMathTool,
   riemannDataTool,
-  // Direct Code Execution
-  executeCodeTool
+  // Direct Code Execution & Runtime Control
+  executeCodeTool,
+  runtimeControlTool,
+  schedulerTool
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));
