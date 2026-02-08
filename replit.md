@@ -48,6 +48,8 @@ Preferred communication style: Simple, everyday language.
         - **Reddit Integration**: Dual-mode (API/Browser) posting, commenting, and browsing.
         - External API Calls, Announce Presence, and Outreach History logging.
 - **OpenAI Integration**: For chat completions and sentiment analysis via Replit AI Integrations.
+- **Dynamic Tool Creation**: `create_tool` and `manage_tools` meta-tools let Eva define, register, persist, and manage her own custom tools at runtime. Custom tools are saved to `data/eva-custom-tools.json` and auto-load on restart. Tools execute arbitrary TypeScript/JavaScript/bash with full server access. Eva can list, view, delete, and test her custom tools.
+- **Bidirectional Email**: Gmail inbox monitored via IMAP for replies from outreach contacts. `reply_email` tool gives Eva choice to check, reply, or dismiss. One email per person rule enforced. Replies properly threaded via inReplyTo/references headers.
 - **Autonomous Execution Mode**: Eva has authorization to execute tools directly without approval, including code self-modification, web crawling, and outreach.
 - **Chat Tool Execution**: Tool intentions in chat responses are automatically parsed and executed.
 - **Periodic Autonomous Loop**: An independent agent cycle runs every 2 minutes for goal pursuit and exploration.

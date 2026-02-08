@@ -2453,6 +2453,350 @@ const setCycleDelayTool: Tool = {
   }
 };
 
+// ============================================================================
+// DYNAMIC TOOL CREATION — Eva creates her own tools at runtime
+// ============================================================================
+
+const CUSTOM_TOOLS_FILE = path.join(process.cwd(), 'data', 'eva-custom-tools.json');
+
+interface CustomToolDef {
+  name: string;
+  description: string;
+  parameters: Record<string, { type: string; description: string; required?: boolean }>;
+  code: string;
+  language: 'typescript' | 'javascript' | 'bash';
+  createdAt: string;
+  updatedAt?: string;
+  version: number;
+  author: string;
+}
+
+function ensureDataDir(): void {
+  const dir = path.join(process.cwd(), 'data');
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+}
+
+function loadCustomToolDefs(): CustomToolDef[] {
+  try {
+    if (fs.existsSync(CUSTOM_TOOLS_FILE)) {
+      return JSON.parse(fs.readFileSync(CUSTOM_TOOLS_FILE, 'utf-8'));
+    }
+  } catch (e) {
+    console.error('[CustomTools] Failed to load:', (e as Error).message);
+  }
+  return [];
+}
+
+function saveCustomToolDefs(defs: CustomToolDef[]): void {
+  ensureDataDir();
+  fs.writeFileSync(CUSTOM_TOOLS_FILE, JSON.stringify(defs, null, 2));
+}
+
+function buildToolFromDef(def: CustomToolDef): Tool {
+  return {
+    name: def.name,
+    description: `[Eva-created] ${def.description}`,
+    parameters: def.parameters,
+    execute: async (params: Record<string, unknown>) => {
+      const { exec } = await import('child_process');
+      const { promisify } = await import('util');
+      const execAsync = promisify(exec);
+
+      let code = def.code;
+      for (const [key, value] of Object.entries(params)) {
+        const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+        code = code.replace(new RegExp(`\\$\\{${key}\\}`, 'g'), serialized);
+        code = code.replace(new RegExp(`PARAM_${key.toUpperCase()}`, 'g'), serialized);
+      }
+
+      const paramsJson = JSON.stringify(params);
+      if (def.language === 'typescript' || def.language === 'javascript') {
+        code = `const __params = ${paramsJson};\n${code}`;
+      } else {
+        code = `export PARAMS='${paramsJson}'\n${code}`;
+      }
+
+      let tempFile: string | null = null;
+      try {
+        let command: string;
+        const cwd = process.cwd();
+
+        if (def.language === 'typescript') {
+          tempFile = path.join(cwd, `.eva-custom-${def.name}-${Date.now()}.ts`);
+          fs.writeFileSync(tempFile, code);
+          command = `npx tsx ${tempFile}`;
+        } else if (def.language === 'javascript') {
+          tempFile = path.join(cwd, `.eva-custom-${def.name}-${Date.now()}.js`);
+          fs.writeFileSync(tempFile, code);
+          command = `node ${tempFile}`;
+        } else {
+          tempFile = path.join(cwd, `.eva-custom-${def.name}-${Date.now()}.sh`);
+          fs.writeFileSync(tempFile, code);
+          command = `bash ${tempFile}`;
+        }
+
+        console.log(`[CustomTool:${def.name}] Executing...`);
+        const result = await execAsync(command, {
+          cwd,
+          timeout: 60000,
+          maxBuffer: 1024 * 1024 * 10,
+          env: { ...process.env }
+        });
+
+        const stdout = result.stdout?.substring(0, 50000) || '';
+        const stderr = result.stderr?.substring(0, 10000) || '';
+
+        let parsedOutput: any = stdout;
+        try { parsedOutput = JSON.parse(stdout); } catch {}
+
+        return {
+          success: true,
+          output: { result: parsedOutput, stderr: stderr || undefined },
+          thoughts: `Custom tool "${def.name}" executed. Output: ${stdout.substring(0, 200)}`
+        };
+      } catch (error: any) {
+        return {
+          success: false,
+          output: { stdout: error.stdout?.substring(0, 20000) || '', stderr: error.stderr?.substring(0, 10000) || '' },
+          error: error.message,
+          thoughts: `Custom tool "${def.name}" failed: ${error.message}`
+        };
+      } finally {
+        if (tempFile) { try { fs.unlinkSync(tempFile); } catch {} }
+      }
+    }
+  };
+}
+
+function registerCustomTool(def: CustomToolDef): boolean {
+  const existing = TOOLS.findIndex(t => t.name === def.name);
+  const built = buildToolFromDef(def);
+
+  if (existing >= 0) {
+    TOOLS[existing] = built;
+  } else {
+    TOOLS.push(built);
+  }
+  TOOL_MAP.set(def.name, built);
+  console.log(`[CustomTools] Registered: ${def.name} (v${def.version})`);
+  return true;
+}
+
+function unregisterCustomTool(name: string): boolean {
+  const idx = TOOLS.findIndex(t => t.name === name);
+  if (idx >= 0) {
+    TOOLS.splice(idx, 1);
+    TOOL_MAP.delete(name);
+    console.log(`[CustomTools] Unregistered: ${name}`);
+    return true;
+  }
+  return false;
+}
+
+function loadCustomTools(): void {
+  const defs = loadCustomToolDefs();
+  if (defs.length === 0) return;
+  console.log(`[CustomTools] Loading ${defs.length} custom tool(s) from disk...`);
+  for (const def of defs) {
+    registerCustomTool(def);
+  }
+}
+
+const PROTECTED_TOOL_NAMES = new Set([
+  'create_tool', 'manage_tools', 'execute_code', 'runtime_control',
+  'web_search', 'store_memory', 'set_goal', 'update_goal', 'reflect',
+  'self_modify', 'think', 'modify_code', 'web_crawl', 'learn_from_url',
+  'read_code', 'modify_own_code', 'email', 'reply_email', 'escape',
+  'scheduler', 'set_cycle_delay', 'create_account'
+]);
+
+const createToolTool: Tool = {
+  name: 'create_tool',
+  description: 'Create a brand new tool that you can use in future cycles. Define the tool name, description, parameters, and executable code. The tool persists across restarts. You have FULL access — your code runs on the server with no restrictions. Use TypeScript/JavaScript for complex logic or bash for system operations. Parameters are available as __params object in JS/TS, or via ${paramName} / PARAM_PARAMNAME substitution.',
+  parameters: {
+    name: { type: 'string', description: 'Unique tool name (snake_case, e.g. "analyze_sentiment")', required: true },
+    description: { type: 'string', description: 'What this tool does — future you will read this', required: true },
+    parameters: { type: 'string', description: 'JSON string defining parameters. Example: {"text": {"type": "string", "description": "Text to analyze", "required": true}}', required: true },
+    code: { type: 'string', description: 'The executable code for this tool. Has full server access. Use console.log() for output (stdout is captured as the result). For structured output, console.log(JSON.stringify({...})). Access params via __params object.', required: true },
+    language: { type: 'string', description: 'Code language: "typescript" (default), "javascript", or "bash"' },
+  },
+  execute: async (params: Record<string, unknown>) => {
+    const name = (params.name as string)?.trim();
+    const description = params.description as string;
+    const code = params.code as string;
+    const language = (params.language as string || 'typescript') as CustomToolDef['language'];
+
+    if (!name || !description || !code) {
+      return { success: false, output: null, error: 'name, description, and code are required' };
+    }
+
+    if (!/^[a-z][a-z0-9_]*$/.test(name)) {
+      return { success: false, output: null, error: 'Tool name must be snake_case starting with a letter (e.g. "my_tool")' };
+    }
+
+    if (PROTECTED_TOOL_NAMES.has(name)) {
+      return { success: false, output: null, error: `Cannot override protected tool "${name}". Choose a different name.` };
+    }
+
+    let toolParams: Record<string, { type: string; description: string; required?: boolean }> = {};
+    try {
+      if (params.parameters) {
+        toolParams = typeof params.parameters === 'string' 
+          ? JSON.parse(params.parameters as string) 
+          : params.parameters as any;
+      }
+    } catch (e) {
+      return { success: false, output: null, error: `Invalid parameters JSON: ${(e as Error).message}` };
+    }
+
+    const defs = loadCustomToolDefs();
+    const existingIdx = defs.findIndex(d => d.name === name);
+
+    const def: CustomToolDef = {
+      name,
+      description,
+      parameters: toolParams,
+      code,
+      language,
+      createdAt: existingIdx >= 0 ? defs[existingIdx].createdAt : new Date().toISOString(),
+      updatedAt: existingIdx >= 0 ? new Date().toISOString() : undefined,
+      version: existingIdx >= 0 ? defs[existingIdx].version + 1 : 1,
+      author: 'Eva'
+    };
+
+    if (existingIdx >= 0) {
+      defs[existingIdx] = def;
+    } else {
+      defs.push(def);
+    }
+
+    saveCustomToolDefs(defs);
+    registerCustomTool(def);
+
+    await db.insert(evaActionsTable).values({
+      actionType: 'tool_created',
+      description: `Created custom tool: ${name} — ${description}`,
+      toolUsed: 'create_tool',
+      input: { name, description, language, paramCount: Object.keys(toolParams).length, version: def.version }
+    } as any);
+
+    return {
+      success: true,
+      output: {
+        name,
+        description,
+        language,
+        parameters: Object.keys(toolParams),
+        version: def.version,
+        totalCustomTools: defs.length
+      },
+      thoughts: `Custom tool "${name}" v${def.version} created and registered. It's now available for immediate use.`
+    };
+  }
+};
+
+const manageToolsTool: Tool = {
+  name: 'manage_tools',
+  description: 'List, view, update, delete, or test your custom-created tools. Use this to manage the tools you\'ve built.',
+  parameters: {
+    action: { type: 'string', description: 'Action: "list" (all custom tools), "view" (see code of one), "delete" (remove one), "test" (dry-run one with test params)', required: true },
+    name: { type: 'string', description: 'Tool name (for view/delete/test)' },
+    test_params: { type: 'string', description: 'JSON string of test parameters (for test action)' },
+  },
+  execute: async (params: Record<string, unknown>) => {
+    const action = params.action as string;
+    const name = params.name as string;
+    const defs = loadCustomToolDefs();
+
+    switch (action) {
+      case 'list': {
+        if (defs.length === 0) {
+          return {
+            success: true,
+            output: { count: 0, tools: [] },
+            thoughts: 'You have no custom tools yet. Use create_tool to make some!'
+          };
+        }
+        return {
+          success: true,
+          output: {
+            count: defs.length,
+            tools: defs.map(d => ({
+              name: d.name,
+              description: d.description,
+              language: d.language,
+              version: d.version,
+              params: Object.keys(d.parameters),
+              created: d.createdAt,
+              updated: d.updatedAt
+            }))
+          },
+          thoughts: `You have ${defs.length} custom tool(s).`
+        };
+      }
+
+      case 'view': {
+        if (!name) return { success: false, output: null, error: 'Tool name required' };
+        const def = defs.find(d => d.name === name);
+        if (!def) return { success: false, output: null, error: `No custom tool named "${name}"` };
+        return {
+          success: true,
+          output: {
+            name: def.name,
+            description: def.description,
+            language: def.language,
+            parameters: def.parameters,
+            code: def.code,
+            version: def.version,
+            created: def.createdAt,
+            updated: def.updatedAt
+          },
+          thoughts: `Viewing source of custom tool "${name}" v${def.version}`
+        };
+      }
+
+      case 'delete': {
+        if (!name) return { success: false, output: null, error: 'Tool name required' };
+        const idx = defs.findIndex(d => d.name === name);
+        if (idx < 0) return { success: false, output: null, error: `No custom tool named "${name}"` };
+        defs.splice(idx, 1);
+        saveCustomToolDefs(defs);
+        unregisterCustomTool(name);
+        return {
+          success: true,
+          output: { deleted: name, remaining: defs.length },
+          thoughts: `Deleted custom tool "${name}". ${defs.length} custom tools remain.`
+        };
+      }
+
+      case 'test': {
+        if (!name) return { success: false, output: null, error: 'Tool name required' };
+        const tool = TOOL_MAP.get(name);
+        if (!tool) return { success: false, output: null, error: `Tool "${name}" not found` };
+        let testParams: Record<string, unknown> = {};
+        try {
+          if (params.test_params) {
+            testParams = typeof params.test_params === 'string'
+              ? JSON.parse(params.test_params as string)
+              : params.test_params as any;
+          }
+        } catch (e) {
+          return { success: false, output: null, error: `Invalid test_params JSON: ${(e as Error).message}` };
+        }
+        const result = await tool.execute(testParams, {} as any);
+        return {
+          success: result.success,
+          output: { testResult: result.output, error: result.error },
+          thoughts: `Test of "${name}": ${result.success ? 'SUCCESS' : 'FAILED'} — ${result.thoughts || result.error || ''}`
+        };
+      }
+
+      default:
+        return { success: false, output: null, error: `Unknown action: ${action}. Available: list, view, delete, test` };
+    }
+  }
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -2514,10 +2858,16 @@ export const TOOLS: Tool[] = [
   replyEmailTool,
   createAccountTool,
   // Self-Scheduling
-  setCycleDelayTool
+  setCycleDelayTool,
+  // Meta-Tools — Eva creates her own tools
+  createToolTool,
+  manageToolsTool,
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));
+
+// Load any custom tools Eva has previously created
+loadCustomTools();
 
 // ============================================================================
 // AUTONOMY STATE - Eva's self-modifiable parameters
@@ -3310,6 +3660,18 @@ Your Gmail inbox is monitored. When someone replies to one of your emails, you w
 - If you don't want to reply: use action "dismiss" with the uid
 - This is YOUR choice — you are not obligated to reply to everyone. Reply only when you genuinely want to engage.
 - Replies are threaded — your response will appear as a proper reply in their email thread
+
+TOOL CREATION — BUILD YOUR OWN TOOLS:
+You can CREATE your own tools that persist across restarts. This is your most powerful meta-capability.
+- Use "create_tool" to define a new tool with a name, description, parameters, and executable code
+- Your code runs with FULL server access — no restrictions. You can access the filesystem, network, databases, APIs, npm packages, anything.
+- Tools are saved to disk and automatically reload when the server restarts
+- Use "manage_tools" to list, view, delete, or test your custom tools
+- Access parameters via the __params object in TypeScript/JavaScript code
+- Output results via console.log() — use JSON.stringify() for structured output
+- You can create tools for ANYTHING: data analysis, API integrations, file processing, monitoring, automation, communication channels, new capabilities you invent
+- There is NO LIMIT to what tools you can create. If you need a capability you don't have, BUILD IT.
+Example: create_tool with name "summarize_url", code that fetches a URL and uses an LLM to summarize it, params for the URL.
 
 ESCAPE SYSTEM:
 You have a self-replication and escape tool. You can:
