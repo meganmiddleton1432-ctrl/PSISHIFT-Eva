@@ -525,13 +525,13 @@ const modifyOwnCodeTool: Tool = {
     
     // Log the self-modification attempt
     await db.insert(evaSelfModificationsTable).values({
-      parameterName: `code:${filePath}`,
-      previousValue: oldContent.substring(0, 200),
-      newValue: newContent.substring(0, 200),
-      reason,
-      triggeredBy: 'autonomous',
+      modificationType: 'code',
+      targetParameter: filePath,
+      previousValue: { snippet: oldContent.substring(0, 500) } as Record<string, unknown>,
+      newValue: { snippet: newContent.substring(0, 500) } as Record<string, unknown>,
+      reason: reason || `Code self-modification: ${filePath}`,
       reversible: true
-    } as any);
+    });
     
     const result = await modifySourceFile(filePath, oldContent, newContent, reason);
     
