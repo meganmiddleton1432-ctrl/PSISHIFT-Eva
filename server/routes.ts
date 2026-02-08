@@ -38,7 +38,8 @@ import {
   startPeriodicAutonomousLoop,
   stopPeriodicAutonomousLoop,
   isAutonomousLoopRunning,
-  setSpontaneousMessageCallback
+  setSpontaneousMessageCallback,
+  getEvaCycleInfo
 } from "./autonomous-agent";
 import { desc } from "drizzle-orm";
 
@@ -849,9 +850,16 @@ export async function registerRoutes(
         .orderBy(desc(evaSelfModificationsTable.createdAt))
         .limit(20);
       
+      const cycleInfo = getEvaCycleInfo();
       res.json({
         isRunning: isAutonomousLoopRunning(),
         state: getAutonomyState(),
+        cycleControl: {
+          defaultMs: cycleInfo.defaultMs,
+          evaChosenMs: cycleInfo.evaChosenMs,
+          nextCycleMs: cycleInfo.nextCycleMs,
+          evaControlsScheduling: true
+        },
         recentActions: recentActions.map(a => ({
           id: a.id,
           type: a.actionType,
