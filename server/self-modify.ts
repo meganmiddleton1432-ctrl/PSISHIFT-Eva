@@ -98,11 +98,13 @@ export async function createSourceFile(
 
     console.log(`[SelfModify] Created new file: ${filePath}`);
     
-    return {
+    const result = {
       success: true,
       message: `Successfully created ${filePath}`,
       diff: `+++ ${filePath}\n${content.split('\n').slice(0, 10).map(l => '+ ' + l).join('\n')}`
     };
+    rebuildAndRestart();
+    return result;
   } catch (error: any) {
     return { success: false, message: `Creation failed: ${error.message}` };
   }
@@ -155,10 +157,12 @@ export async function writeOrCreateFile(
 
     console.log(`[SelfModify] ${existingContent ? 'Overwrote' : 'Created'}: ${filePath}`);
     
-    return {
+    const result = {
       success: true,
       message: `Successfully ${existingContent ? 'overwrote' : 'created'} ${filePath}`
     };
+    rebuildAndRestart();
+    return result;
   } catch (error: any) {
     return { success: false, message: `Write failed: ${error.message}` };
   }
@@ -249,11 +253,13 @@ export async function appendToFile(
       backup: backupPath
     });
 
-    return {
+    const result = {
       success: true,
       message: `Successfully appended to ${filePath}`,
       backup: backupPath
     };
+    rebuildAndRestart();
+    return result;
   } catch (error: any) {
     return { success: false, message: `Append failed: ${error.message}` };
   }
