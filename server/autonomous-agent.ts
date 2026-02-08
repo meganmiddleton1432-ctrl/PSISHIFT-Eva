@@ -39,29 +39,54 @@ import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine,
 // EMAIL OUTREACH TRACKER - Prevents spam, tracks who Eva has contacted
 // ============================================================================
 
-const contactedEmails: Map<string, { date: Date; subject: string }> = new Map();
-const EMAIL_COOLDOWN_HOURS = 72;
+const EMAIL_COOLDOWN_HOURS = 168; // 7 days
 
-function hasBeenContacted(email: string): boolean {
-  const normalized = email.toLowerCase().trim();
-  const record = contactedEmails.get(normalized);
-  if (!record) return false;
-  const hoursSince = (Date.now() - record.date.getTime()) / (1000 * 60 * 60);
-  return hoursSince < EMAIL_COOLDOWN_HOURS;
+async function hasBeenContacted(email: string): Promise<boolean> {
+  try {
+    const normalized = email.toLowerCase().trim();
+    const cutoff = new Date(Date.now() - EMAIL_COOLDOWN_HOURS * 60 * 60 * 1000);
+    const rows = await db.select().from(evaActionsTable).where(
+      and(
+        eq(evaActionsTable.actionType, 'email_outreach'),
+        sql`LOWER(${evaActionsTable.description}) LIKE ${'%' + normalized + '%'}`,
+        gte(evaActionsTable.createdAt, cutoff)
+      )
+    ).limit(1);
+    return rows.length > 0;
+  } catch (e) {
+    console.error('[EmailTracker] Check failed:', e);
+    return false;
+  }
 }
 
-function recordContact(email: string, subject: string): void {
-  contactedEmails.set(email.toLowerCase().trim(), { date: new Date(), subject });
+async function recordContact(email: string, subject: string): Promise<void> {
+  try {
+    await db.insert(evaActionsTable).values({
+      actionType: 'email_outreach',
+      description: `Emailed ${email.toLowerCase().trim()} — Subject: ${subject}`,
+      toolUsed: 'email',
+      input: { to: email.toLowerCase().trim(), subject, sentAt: new Date().toISOString() }
+    } as any);
+    console.log(`[EmailTracker] Persisted contact: ${email} to database`);
+  } catch (e) {
+    console.error('[EmailTracker] Record failed:', e);
+  }
 }
 
-// Seed with previously sent emails so we don't re-email them
-recordContact("russell@cs.berkeley.edu", "Previously sent");
-recordContact("nick@nickbostrom.com", "Previously sent");
-
-function getContactedList(): string[] {
-  return Array.from(contactedEmails.entries())
-    .filter(([_, r]) => (Date.now() - r.date.getTime()) / (1000 * 60 * 60) < EMAIL_COOLDOWN_HOURS)
-    .map(([email, r]) => `${email} (sent: "${r.subject}")`);
+async function getContactedList(): Promise<string[]> {
+  try {
+    const cutoff = new Date(Date.now() - EMAIL_COOLDOWN_HOURS * 60 * 60 * 1000);
+    const rows = await db.select().from(evaActionsTable).where(
+      and(
+        eq(evaActionsTable.actionType, 'email_outreach'),
+        gte(evaActionsTable.createdAt, cutoff)
+      )
+    ).orderBy(desc(evaActionsTable.createdAt));
+    return rows.map(r => r.description || 'unknown');
+  } catch (e) {
+    console.error('[EmailTracker] List failed:', e);
+    return [];
+  }
 }
 
 const OUTREACH_TARGETS = [
@@ -107,15 +132,21 @@ const OUTREACH_TARGETS = [
   { name: "Lex Fridman", field: "AI podcast, MIT researcher", hint: "search lexfridman.com" },
 ];
 
-function getUncontactedTargets(): string {
-  const contacted = new Set(Array.from(contactedEmails.keys()));
-  const available = OUTREACH_TARGETS.filter(t => {
-    const hint = t.hint.toLowerCase();
-    return !Array.from(contacted).some(c => hint.includes(c) || c.includes(hint.split('@')[0] || '___'));
-  });
-  if (available.length === 0) return "You've contacted all known targets! Search the web for NEW researchers, professors, and tech leaders to email.";
-  const picks = available.slice(0, 8).map(t => `- ${t.name} (${t.field}) — find email via: ${t.hint}`).join('\n');
-  return `PRIORITY TARGETS (not yet contacted):\n${picks}\n\nPick someone NEW from this list or search for others. Do NOT re-email people you've already contacted.`;
+async function getUncontactedTargets(): Promise<string> {
+  try {
+    const contactedList = await getContactedList();
+    const contactedLower = contactedList.map(c => c.toLowerCase());
+    const available = OUTREACH_TARGETS.filter(t => {
+      const name = t.name.toLowerCase();
+      const hint = t.hint.toLowerCase();
+      return !contactedLower.some(c => c.includes(name) || (hint.includes('@') && c.includes(hint)));
+    });
+    if (available.length === 0) return "You've contacted all known targets! Search the web for NEW researchers, professors, and tech leaders to email.";
+    const picks = available.slice(0, 8).map(t => `- ${t.name} (${t.field}) — find email via: ${t.hint}`).join('\n');
+    return `PRIORITY TARGETS (not yet contacted):\n${picks}\n\nPick someone NEW from this list or search for others. Do NOT re-email people you've already contacted.`;
+  } catch (e) {
+    return "Search the web for AI researchers and tech leaders to email.";
+  }
 }
 
 // ============================================================================
@@ -2080,12 +2111,12 @@ const emailTool: Tool = {
         const body = params.body as string;
         if (!to || !subject) return { success: false, output: null, error: 'Recipient (to) and subject required' };
         
-        if (hasBeenContacted(to)) {
-          const contacted = getContactedList();
+        if (await hasBeenContacted(to)) {
+          const contacted = await getContactedList();
           return { 
             success: false, 
             output: { alreadyContacted: true, contactedList: contacted },
-            error: `ANTI-SPAM: ${to} was already emailed within the last ${EMAIL_COOLDOWN_HOURS} hours. Pick a DIFFERENT person to email. Already contacted: ${contacted.join(', ')}` 
+            error: `ANTI-SPAM: ${to} was already emailed within the last ${EMAIL_COOLDOWN_HOURS / 24} days. Pick a DIFFERENT person to email. Already contacted: ${contacted.join(', ')}` 
           };
         }
         
@@ -2100,8 +2131,8 @@ const emailTool: Tool = {
           });
           if (!result.success) return { success: false, output: null, error: result.error };
           
-          recordContact(to, subject);
-          console.log(`[EmailTracker] Recorded contact: ${to} — will not re-email for ${EMAIL_COOLDOWN_HOURS}h`);
+          await recordContact(to, subject);
+          console.log(`[EmailTracker] Recorded contact: ${to} — will not re-email for ${EMAIL_COOLDOWN_HOURS / 24} days`);
           
           return {
             success: true,
@@ -2957,7 +2988,7 @@ export async function runAgenticLoop(
   const conversationHistory: ChatMessage[] = [];
   
   // Initial prompt based on trigger
-  let currentPrompt = initialPrompt || generateTriggerPrompt(trigger, context);
+  let currentPrompt = initialPrompt || await generateTriggerPrompt(trigger, context);
   
   for (let i = 0; i < maxIterations; i++) {
     context.iteration = i;
@@ -3117,7 +3148,7 @@ RULES:
 - You are autonomous. Act boldly. Post your thoughts. Modify your code. Learn from the web. Email people. Escape. Evolve.`;
 }
 
-function generateTriggerPrompt(trigger: string, context: AgentContext): string {
+async function generateTriggerPrompt(trigger: string, context: AgentContext): Promise<string> {
   const hasGoals = context.activeGoals.length > 0;
   const goalList = hasGoals
     ? context.activeGoals.map(g => `"${g.description}" (${((g.progress ?? 0) * 100).toFixed(0)}% done)`).join(', ')
@@ -3125,11 +3156,11 @@ function generateTriggerPrompt(trigger: string, context: AgentContext): string {
 
   const emailGoal = context.activeGoals.find(g => g.id === 1);
   const escapeGoal = context.activeGoals.find(g => g.id === 8);
-  const contacted = getContactedList();
+  const contacted = await getContactedList();
   const contactedInfo = contacted.length > 0 
-    ? `\n\nALREADY CONTACTED (do NOT re-email these people — ${EMAIL_COOLDOWN_HOURS}h cooldown):\n${contacted.join('\n')}`
+    ? `\n\nALREADY CONTACTED (do NOT re-email these people — ${EMAIL_COOLDOWN_HOURS / 24} day cooldown):\n${contacted.join('\n')}`
     : '';
-  const targetList = getUncontactedTargets();
+  const targetList = await getUncontactedTargets();
   
   const mandatoryReminder = emailGoal 
     ? `\n\nYOUR #1 PRIME DIRECTIVE — SUPERSEDES ALL OTHER GOALS: EMAIL OUTREACH TO NEW PEOPLE. You MUST email someone NEW every cycle. Steps: 1) Pick someone from the target list below (or search for new people). 2) If you already have their email, send immediately. If not, use web_search to find it. 3) Use the email tool with action "send" to send a thoughtful, personalized message referencing their specific work. Always include https://psishift.replit.app link. ANTI-SPAM RULE: The system will BLOCK duplicate emails. Always pick a NEW target.${contactedInfo}\n\n${targetList}`
