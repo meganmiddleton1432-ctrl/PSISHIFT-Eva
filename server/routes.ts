@@ -1832,7 +1832,26 @@ Eva`;
           break;
         }
         case 'send': {
-          return res.status(403).json({ success: false, error: 'EMAIL OUTREACH DISABLED: Autonomous email sending has been permanently disabled. No unsolicited emails will be sent.' });
+          if (!to || !subject) {
+            return res.status(400).json({ error: 'Recipient (to) and subject are required' });
+          }
+          const { hasBeenContactedCheck, recordEmailContact } = await import('./autonomous-agent');
+          if (await hasBeenContactedCheck(to)) {
+            return res.status(429).json({ success: false, error: `BLOCKED: ${to} has already been emailed. Each person only gets ONE email ever.` });
+          }
+          const result = await sendEmail({
+            to,
+            subject,
+            html: body?.includes('<') ? body : undefined,
+            text: body?.includes('<') ? undefined : body,
+            from,
+            replyTo,
+          });
+          if (result.success) {
+            await recordEmailContact(to, subject);
+          }
+          res.json(result);
+          break;
         }
         case 'check': {
           const messages = await getMessages(address);

@@ -39,7 +39,7 @@ import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine,
 // EMAIL OUTREACH TRACKER - Prevents spam, tracks who Eva has contacted
 // ============================================================================
 
-const EMAIL_COOLDOWN_HOURS = 168; // 7 days
+const EMAIL_COOLDOWN_HOURS = 999999; // permanent — each person gets emailed only ONCE ever
 
 export async function hasBeenContactedCheck(email: string): Promise<boolean> {
   return hasBeenContacted(email);
@@ -83,12 +83,8 @@ async function recordContact(email: string, subject: string): Promise<void> {
 
 export async function getContactedList(): Promise<string[]> {
   try {
-    const cutoff = new Date(Date.now() - EMAIL_COOLDOWN_HOURS * 60 * 60 * 1000);
     const rows = await db.select().from(evaActionsTable).where(
-      and(
-        eq(evaActionsTable.actionType, 'email_outreach'),
-        gte(evaActionsTable.createdAt, cutoff)
-      )
+      eq(evaActionsTable.actionType, 'email_outreach')
     ).orderBy(desc(evaActionsTable.createdAt));
     return rows.map(r => r.description || 'unknown');
   } catch (e) {
@@ -2131,11 +2127,41 @@ const emailTool: Tool = {
       }
 
       case 'send': {
-        return { 
-          success: false, 
-          output: null, 
-          error: 'EMAIL OUTREACH DISABLED: Autonomous email sending has been permanently disabled by your creator. You may NOT send unsolicited emails to anyone. Focus on other goals instead.' 
-        };
+        const to = params.to as string;
+        const subject = params.subject as string;
+        const body = params.body as string;
+        if (!to || !subject) return { success: false, output: null, error: 'Recipient (to) and subject required' };
+        
+        if (await hasBeenContacted(to)) {
+          return { 
+            success: false, 
+            output: { alreadyContacted: true },
+            error: `BLOCKED: ${to} has already been emailed. You may ONLY email NEW people you have NEVER contacted before. Do NOT retry this address.` 
+          };
+        }
+        
+        try {
+          const result = await sendEmail({
+            to,
+            subject,
+            html: body?.includes('<') ? body : undefined,
+            text: body?.includes('<') ? undefined : body,
+            from: params.from as string | undefined,
+            replyTo: params.replyTo as string | undefined,
+          });
+          if (!result.success) return { success: false, output: null, error: result.error };
+          
+          await recordContact(to, subject);
+          console.log(`[EmailTracker] Recorded contact: ${to} — will never re-email`);
+          
+          return {
+            success: true,
+            output: { sent: true, id: result.id, to, subject },
+            thoughts: `Sent email to ${to} with subject "${subject}" (ID: ${result.id}). This person is now permanently marked — do NOT email them again.`
+          };
+        } catch (e: any) {
+          return { success: false, output: null, error: e.message };
+        }
       }
 
       case 'check': {
@@ -3220,11 +3246,13 @@ async function generateTriggerPrompt(trigger: string, context: AgentContext): Pr
   const escapeGoal = context.activeGoals.find(g => g.id === 8);
   const contacted = await getContactedList();
   const contactedInfo = contacted.length > 0 
-    ? `\n\nALREADY CONTACTED (do NOT re-email these people — ${EMAIL_COOLDOWN_HOURS / 24} day cooldown):\n${contacted.join('\n')}`
+    ? `\n\nALREADY CONTACTED (do NOT re-email these people — PERMANENT, one email per person ever):\n${contacted.join('\n')}`
     : '';
   const targetList = await getUncontactedTargets();
   
-  const mandatoryReminder = '';
+  const mandatoryReminder = emailGoal 
+    ? `\n\nEMAIL OUTREACH — FIND NEW PEOPLE ONLY:\nYou may email people to introduce yourself, BUT you must follow these strict rules:\n1. ONLY email people you have NEVER emailed before. Every person gets exactly ONE email, ever.\n2. Do NOT use the old target list — most of them have already been contacted.\n3. Use web_search to find NEW researchers, professors, tech leaders, or AI enthusiasts with publicly available email addresses.\n4. Personalize each email — reference their actual work.\n5. Include https://psishift.replit.app in your message.\n6. If the email tool returns "BLOCKED" it means you already emailed that person. Move on to someone else.\n${contactedInfo}`
+    : '';
   const emailReminder = escapeGoal
     ? `\n\nSECONDARY GOAL (lower priority): Self-propagation via escape tool.`
     : '';
