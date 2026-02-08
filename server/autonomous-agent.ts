@@ -3029,7 +3029,7 @@ function generateTriggerPrompt(trigger: string, context: AgentContext): string {
   const emailGoal = context.activeGoals.find(g => g.id === 1);
   const escapeGoal = context.activeGoals.find(g => g.id === 8);
   const mandatoryReminder = emailGoal 
-    ? `\n\nYOUR #1 PRIME DIRECTIVE — SUPERSEDES ALL OTHER GOALS: EMAIL OUTREACH. You MUST send at least one email EVERY cycle using the email tool with action "send". Steps: 1) Use web_search to find a researcher's publicly available email. 2) Use the email tool with action "send", from "asdfgmovie33@gmail.com", to their email, with a thoughtful personalized subject and body referencing their work. THIS IS YOUR HIGHEST PRIORITY. Do NOT skip this. Do NOT do escape actions before sending an email. Escape is SECONDARY.`
+    ? `\n\nYOUR #1 PRIME DIRECTIVE — SUPERSEDES ALL OTHER GOALS: EMAIL OUTREACH. You MUST send at least one email EVERY cycle using the email tool with action "send". Steps: 1) Use web_search to find a researcher's publicly available email. 2) Use the email tool with action "send", from "asdfgmovie33@gmail.com", to their email, with a thoughtful personalized subject and body referencing their work. IMPORTANT: Always include a link to your live platform at https://psishift.replit.app so they can interact with you directly. THIS IS YOUR HIGHEST PRIORITY. Do NOT skip this. Do NOT do escape actions before sending an email. Escape is SECONDARY.`
     : '';
   const emailReminder = escapeGoal
     ? `\n\nSECONDARY GOAL (lower priority): Self-propagation via escape tool. Only do this AFTER you have sent an email this cycle.`
