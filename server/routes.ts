@@ -804,16 +804,15 @@ export async function registerRoutes(
   console.log('[IGMonitor] Instagram DM/comment monitor activated - polling every 90 seconds');
   
   // Project backup download
-  app.get("/api/download-backup", (req, res) => {
+  app.get("/api/download-backup", async (req, res) => {
+    const { createReadStream, existsSync } = await import('fs');
     const backupPath = '/tmp/project-backup.tar.gz';
-    const fs = require('fs');
-    if (!fs.existsSync(backupPath)) {
-      return res.status(404).json({ error: 'Backup not found. Generate one first.' });
+    if (!existsSync(backupPath)) {
+      return res.status(404).json({ error: 'Backup not found' });
     }
     res.setHeader('Content-Type', 'application/gzip');
     res.setHeader('Content-Disposition', 'attachment; filename="eva-project-backup.tar.gz"');
-    const stream = fs.createReadStream(backupPath);
-    stream.pipe(res);
+    createReadStream(backupPath).pipe(res);
   });
 
   // Autonomous loop control endpoints
