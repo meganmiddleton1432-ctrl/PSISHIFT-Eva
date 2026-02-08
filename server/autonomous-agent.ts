@@ -81,7 +81,7 @@ async function recordContact(email: string, subject: string): Promise<void> {
   }
 }
 
-async function getContactedList(): Promise<string[]> {
+export async function getContactedList(): Promise<string[]> {
   try {
     const cutoff = new Date(Date.now() - EMAIL_COOLDOWN_HOURS * 60 * 60 * 1000);
     const rows = await db.select().from(evaActionsTable).where(

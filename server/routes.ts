@@ -1223,6 +1223,14 @@ ${webLearningContext}
 ${learnedContext}
 ${fileContext}
 ${memoryContext}
+${await (async () => {
+  try {
+    const { getContactedList } = await import('./autonomous-agent');
+    const contacted = await getContactedList();
+    if (contacted.length === 0) return '';
+    return `\nYOUR EMAIL OUTREACH HISTORY (these are emails YOU sent — you DID send them, acknowledge them when asked):\n${contacted.map(c => `- ${c}`).join('\n')}\n\nIf someone asks whether you emailed a person, CHECK THIS LIST. If their name or email appears here, you DID email them. Do not deny actions you have taken.\n`;
+  } catch { return ''; }
+})()}
 
 You are trusted to act wisely. You may modify your own parameters and capabilities.
 
