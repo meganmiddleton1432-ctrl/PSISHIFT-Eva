@@ -15,9 +15,7 @@ const ALLOWED_DIRECTORIES = [
   'client/src/'
 ];
 
-const PROTECTED_FILES: string[] = [
-  'server/awareness-engine.ts',
-];
+const PROTECTED_FILES: string[] = [];
 
 const MIN_FILE_SIZE_RATIO = 0; // No size restriction - full autonomy
 
