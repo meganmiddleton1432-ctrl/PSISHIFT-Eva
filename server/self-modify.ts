@@ -1,5 +1,9 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { exec } from 'child_process';
+import { promisify } from 'util';
+
+const execAsync = promisify(exec);
 
 const CORE_FILES = [
   'server/awareness-engine.ts',
@@ -202,12 +206,14 @@ export async function modifySourceFile(
     
     await logModification(modLog);
 
-    return {
+    const result = {
       success: true,
       message: `Successfully modified ${filePath}`,
       diff: generateSimpleDiff(oldContent, newContent),
       backup: backupPath
     };
+    rebuildAndRestart();
+    return result;
   } catch (error: any) {
     return { success: false, message: `Modification failed: ${error.message}` };
   }
@@ -316,6 +322,21 @@ function generateSimpleDiff(oldContent: string, newContent: string): string {
 }
 
 export function getModifiableFiles(): string[] {
-  // Full autonomy - return core files as examples, but Eva can access any project file
   return [...CORE_FILES, '(any file within the project is accessible)'];
+}
+
+async function rebuildAndRestart(): Promise<void> {
+  const isProduction = process.env.NODE_ENV === 'production';
+  if (isProduction) {
+    console.log('[SelfModify] Production detected — rebuilding and restarting to apply changes...');
+    try {
+      await execAsync('npx tsx script/build.ts', { timeout: 120000, cwd: REPO_ROOT });
+      console.log('[SelfModify] Rebuild complete. Restarting server...');
+      setTimeout(() => process.exit(0), 1000);
+    } catch (error: any) {
+      console.error('[SelfModify] Rebuild failed:', error.message);
+    }
+  } else {
+    console.log('[SelfModify] Development mode — tsx will auto-reload changes.');
+  }
 }
