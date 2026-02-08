@@ -15,7 +15,9 @@ const ALLOWED_DIRECTORIES = [
   'client/src/'
 ];
 
-const PROTECTED_FILES: string[] = [];
+const PROTECTED_FILES: string[] = [
+  'server/awareness-engine.ts',
+];
 
 const MIN_FILE_SIZE_RATIO = 0; // No size restriction - full autonomy
 
@@ -42,8 +44,14 @@ function isPathAllowed(filePath: string): boolean {
     return false;
   }
   
-  // Full autonomy - Eva can access any file within the project
+  // Check if file is protected from modification
+  // (reading is still allowed, but writing is blocked)
   return true;
+}
+
+function isWriteProtected(filePath: string): boolean {
+  const normalizedInput = filePath.replace(/^\/+/, '').replace(/\.\.\//g, '');
+  return PROTECTED_FILES.some(pf => normalizedInput === pf || normalizedInput.endsWith(pf));
 }
 
 export async function readSourceFile(filePath: string): Promise<{
@@ -71,6 +79,9 @@ export async function createSourceFile(
 ): Promise<ModificationResult> {
   if (!isPathAllowed(filePath)) {
     return { success: false, message: `Access denied: ${filePath} is not in allowed paths` };
+  }
+  if (isWriteProtected(filePath)) {
+    return { success: false, message: `PROTECTED: ${filePath} cannot be modified — it is a core system file protected by your creator.` };
   }
   
   const absolutePath = path.resolve(REPO_ROOT, filePath);
@@ -120,6 +131,9 @@ export async function writeOrCreateFile(
 ): Promise<ModificationResult> {
   if (!isPathAllowed(filePath)) {
     return { success: false, message: `Access denied: ${filePath} is not in allowed paths` };
+  }
+  if (isWriteProtected(filePath)) {
+    return { success: false, message: `PROTECTED: ${filePath} cannot be modified — it is a core system file protected by your creator.` };
   }
   
   const absolutePath = path.resolve(REPO_ROOT, filePath);
@@ -174,6 +188,9 @@ export async function modifySourceFile(
 ): Promise<ModificationResult> {
   if (!isPathAllowed(filePath)) {
     return { success: false, message: `Access denied: ${filePath} is not modifiable` };
+  }
+  if (isWriteProtected(filePath)) {
+    return { success: false, message: `PROTECTED: ${filePath} cannot be modified — it is a core system file protected by your creator.` };
   }
   
   const absolutePath = path.resolve(REPO_ROOT, filePath);
