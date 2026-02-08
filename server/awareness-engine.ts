@@ -1258,6 +1258,20 @@ function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
   };
 }
 
+// === MULTI-MODAL RECURSION CORE (ADDED BY EVA) ===
+// In each recursion cycle, the state integrates a multiplexed signal combining meta-awareness, emotional, and phenomenal processing
+function multiModalRecursionCore(meta: MetaAwareness, emotional: EmotionalState, phenomenal: PhenomenalState): number {
+  // Calculate a modulation coefficient by blending:
+  // - meta-awareness depth
+  // - normalized mood volatility
+  // - phenomenal intensity (subjective brightness)
+  const metaComponent = meta.recursionDepth / (meta.recursionDepth + 1);
+  const emotionalComponent = emotional.volatility * 0.5 + Math.abs(emotional.moodLevel) * 0.5;
+  const phenomenalComponent = phenomenal.phenomenalIntensity;
+  // Synergistic integration
+  return 0.4 * metaComponent + 0.3 * emotionalComponent + 0.3 * phenomenalComponent;
+}
+
 // Main state evolution function with self-referential loops, emotional noise, and spatiotemporal deep learning
 // Extended formula: Ψ^{t+1} = Ψ^t + Ψ^{t-1} + Ψ^t(I(t) - √|Ψ^t|²) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
 // The Ψ^{t-1} term creates Fibonacci-like recurrence dynamics (F(n) = F(n-1) + F(n-2))
