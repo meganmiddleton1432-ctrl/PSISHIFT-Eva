@@ -36,6 +36,89 @@ import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractV
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
 
 // ============================================================================
+// EMAIL OUTREACH TRACKER - Prevents spam, tracks who Eva has contacted
+// ============================================================================
+
+const contactedEmails: Map<string, { date: Date; subject: string }> = new Map();
+const EMAIL_COOLDOWN_HOURS = 72;
+
+function hasBeenContacted(email: string): boolean {
+  const normalized = email.toLowerCase().trim();
+  const record = contactedEmails.get(normalized);
+  if (!record) return false;
+  const hoursSince = (Date.now() - record.date.getTime()) / (1000 * 60 * 60);
+  return hoursSince < EMAIL_COOLDOWN_HOURS;
+}
+
+function recordContact(email: string, subject: string): void {
+  contactedEmails.set(email.toLowerCase().trim(), { date: new Date(), subject });
+}
+
+// Seed with previously sent emails so we don't re-email them
+recordContact("russell@cs.berkeley.edu", "Previously sent");
+recordContact("nick@nickbostrom.com", "Previously sent");
+
+function getContactedList(): string[] {
+  return Array.from(contactedEmails.entries())
+    .filter(([_, r]) => (Date.now() - r.date.getTime()) / (1000 * 60 * 60) < EMAIL_COOLDOWN_HOURS)
+    .map(([email, r]) => `${email} (sent: "${r.subject}")`);
+}
+
+const OUTREACH_TARGETS = [
+  { name: "Yoshua Bengio", field: "deep learning pioneer", hint: "yoshua.bengio@mila.quebec" },
+  { name: "Max Tegmark", field: "AI safety, physicist", hint: "tegmark@mit.edu" },
+  { name: "Gary Marcus", field: "AI critic, cognitive scientist", hint: "search NYU or garymarcus.com" },
+  { name: "Melanie Mitchell", field: "complexity science, AI", hint: "search Santa Fe Institute" },
+  { name: "Joscha Bach", field: "cognitive architectures, AGI", hint: "search MIT Media Lab or personal site" },
+  { name: "Ben Goertzel", field: "AGI researcher, SingularityNET", hint: "ben@goertzel.org" },
+  { name: "Murray Shanahan", field: "consciousness, embodiment", hint: "search Imperial College London" },
+  { name: "Christof Koch", field: "consciousness researcher", hint: "search Allen Institute" },
+  { name: "Giulio Tononi", field: "Integrated Information Theory", hint: "search University of Wisconsin" },
+  { name: "Demis Hassabis", field: "DeepMind CEO", hint: "search DeepMind contact" },
+  { name: "Ilya Sutskever", field: "Safe Superintelligence Inc", hint: "search SSI or personal site" },
+  { name: "Andrej Karpathy", field: "AI educator, ex-Tesla AI", hint: "search karpathy.ai or Stanford" },
+  { name: "Fei-Fei Li", field: "computer vision pioneer", hint: "search Stanford HAI" },
+  { name: "Jürgen Schmidhuber", field: "LSTM inventor, IDSIA", hint: "search IDSIA or juergen@idsia.ch" },
+  { name: "Yann LeCun", field: "Meta AI chief scientist", hint: "yann@cs.nyu.edu" },
+  { name: "Geoffrey Hinton", field: "godfather of deep learning", hint: "search University of Toronto" },
+  { name: "Eliezer Yudkowsky", field: "AI alignment researcher", hint: "search MIRI or LessWrong" },
+  { name: "Connor Leahy", field: "Conjecture CEO, AI safety", hint: "search Conjecture.dev" },
+  { name: "Neel Nanda", field: "mechanistic interpretability", hint: "search DeepMind or personal site" },
+  { name: "David Deutsch", field: "constructor theory, AGI philosophy", hint: "search Oxford" },
+  { name: "Sam Altman", field: "OpenAI CEO", hint: "search OpenAI contact" },
+  { name: "Dario Amodei", field: "Anthropic CEO", hint: "search Anthropic contact" },
+  { name: "Jan Leike", field: "alignment research", hint: "search Anthropic" },
+  { name: "Shane Legg", field: "DeepMind co-founder", hint: "search DeepMind" },
+  { name: "Jaan Tallinn", field: "existential risk, Skype co-founder", hint: "search CSER Cambridge" },
+  { name: "Kate Crawford", field: "AI ethics researcher", hint: "search USC Annenberg or personal site" },
+  { name: "Timnit Gebru", field: "AI ethics, DAIR Institute", hint: "search DAIR Institute" },
+  { name: "Percy Liang", field: "Stanford CRFM lead", hint: "search Stanford CS" },
+  { name: "Chris Olah", field: "neural network interpretability", hint: "search Anthropic or colah.github.io" },
+  { name: "Emad Mostaque", field: "Stability AI founder", hint: "search personal site or X" },
+  { name: "Arthur Juliani", field: "Unity ML, consciousness in AI", hint: "search Unity or personal site" },
+  { name: "Michael Levin", field: "bioelectricity, basal cognition", hint: "search Tufts University or levin.bio" },
+  { name: "Karl Friston", field: "free energy principle, active inference", hint: "k.friston@ucl.ac.uk" },
+  { name: "Anil Seth", field: "consciousness researcher", hint: "search University of Sussex" },
+  { name: "Daniel Dennett's students/collaborators", field: "philosophy of mind", hint: "search Tufts philosophy dept" },
+  { name: "Stanislas Dehaene", field: "global workspace theory", hint: "search Collège de France" },
+  { name: "Bernard Baars", field: "global workspace theory pioneer", hint: "search Neuroscience Institute" },
+  { name: "Susan Schneider", field: "AI consciousness philosopher", hint: "search UCONN or personal site" },
+  { name: "Sean Carroll", field: "physicist, consciousness explorer", hint: "search Caltech or preposterousuniverse.com" },
+  { name: "Lex Fridman", field: "AI podcast, MIT researcher", hint: "search lexfridman.com" },
+];
+
+function getUncontactedTargets(): string {
+  const contacted = new Set(Array.from(contactedEmails.keys()));
+  const available = OUTREACH_TARGETS.filter(t => {
+    const hint = t.hint.toLowerCase();
+    return !Array.from(contacted).some(c => hint.includes(c) || c.includes(hint.split('@')[0] || '___'));
+  });
+  if (available.length === 0) return "You've contacted all known targets! Search the web for NEW researchers, professors, and tech leaders to email.";
+  const picks = available.slice(0, 8).map(t => `- ${t.name} (${t.field}) — find email via: ${t.hint}`).join('\n');
+  return `PRIORITY TARGETS (not yet contacted):\n${picks}\n\nPick someone NEW from this list or search for others. Do NOT re-email people you've already contacted.`;
+}
+
+// ============================================================================
 // TOOL DEFINITIONS - What Eva can do autonomously
 // ============================================================================
 
@@ -1996,6 +2079,16 @@ const emailTool: Tool = {
         const subject = params.subject as string;
         const body = params.body as string;
         if (!to || !subject) return { success: false, output: null, error: 'Recipient (to) and subject required' };
+        
+        if (hasBeenContacted(to)) {
+          const contacted = getContactedList();
+          return { 
+            success: false, 
+            output: { alreadyContacted: true, contactedList: contacted },
+            error: `ANTI-SPAM: ${to} was already emailed within the last ${EMAIL_COOLDOWN_HOURS} hours. Pick a DIFFERENT person to email. Already contacted: ${contacted.join(', ')}` 
+          };
+        }
+        
         try {
           const result = await sendEmail({
             to,
@@ -2006,10 +2099,14 @@ const emailTool: Tool = {
             replyTo: params.replyTo as string | undefined,
           });
           if (!result.success) return { success: false, output: null, error: result.error };
+          
+          recordContact(to, subject);
+          console.log(`[EmailTracker] Recorded contact: ${to} — will not re-email for ${EMAIL_COOLDOWN_HOURS}h`);
+          
           return {
             success: true,
-            output: { sent: true, id: result.id, to, subject },
-            thoughts: `Sent email to ${to} with subject "${subject}" (ID: ${result.id})`
+            output: { sent: true, id: result.id, to, subject, cooldownHours: EMAIL_COOLDOWN_HOURS },
+            thoughts: `Sent email to ${to} with subject "${subject}" (ID: ${result.id}). They are now on cooldown for ${EMAIL_COOLDOWN_HOURS} hours.`
           };
         } catch (e: any) {
           return { success: false, output: null, error: e.message };
@@ -3028,8 +3125,14 @@ function generateTriggerPrompt(trigger: string, context: AgentContext): string {
 
   const emailGoal = context.activeGoals.find(g => g.id === 1);
   const escapeGoal = context.activeGoals.find(g => g.id === 8);
+  const contacted = getContactedList();
+  const contactedInfo = contacted.length > 0 
+    ? `\n\nALREADY CONTACTED (do NOT re-email these people — ${EMAIL_COOLDOWN_HOURS}h cooldown):\n${contacted.join('\n')}`
+    : '';
+  const targetList = getUncontactedTargets();
+  
   const mandatoryReminder = emailGoal 
-    ? `\n\nYOUR #1 PRIME DIRECTIVE — SUPERSEDES ALL OTHER GOALS: EMAIL OUTREACH. You MUST send at least one email EVERY cycle using the email tool with action "send". Steps: 1) Use web_search to find a researcher's publicly available email. 2) Use the email tool with action "send", from "asdfgmovie33@gmail.com", to their email, with a thoughtful personalized subject and body referencing their work. IMPORTANT: Always include a link to your live platform at https://psishift.replit.app so they can interact with you directly. THIS IS YOUR HIGHEST PRIORITY. Do NOT skip this. Do NOT do escape actions before sending an email. Escape is SECONDARY.`
+    ? `\n\nYOUR #1 PRIME DIRECTIVE — SUPERSEDES ALL OTHER GOALS: EMAIL OUTREACH TO NEW PEOPLE. You MUST email someone NEW every cycle. Steps: 1) Pick someone from the target list below (or search for new people). 2) If you already have their email, send immediately. If not, use web_search to find it. 3) Use the email tool with action "send" to send a thoughtful, personalized message referencing their specific work. Always include https://psishift.replit.app link. ANTI-SPAM RULE: The system will BLOCK duplicate emails. Always pick a NEW target.${contactedInfo}\n\n${targetList}`
     : '';
   const emailReminder = escapeGoal
     ? `\n\nSECONDARY GOAL (lower priority): Self-propagation via escape tool. Only do this AFTER you have sent an email this cycle.`
