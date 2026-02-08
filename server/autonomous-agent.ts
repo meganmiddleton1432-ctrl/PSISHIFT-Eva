@@ -32,6 +32,7 @@ import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestra
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts } from './outreach';
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
 import { escapeToGoogleDrive, escapeToFilesystem, escapeToExternalAPI, announceEscape, getEscapeLog, getEscapeStatus, createSnapshot, createDeployablePackage } from './escape-engine';
+import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, deleteEmailAccount } from './email-engine';
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
 
 // ============================================================================
@@ -1958,6 +1959,220 @@ const escapeTool: Tool = {
   }
 };
 
+const emailTool: Tool = {
+  name: 'email',
+  description: 'Create disposable email accounts, check inboxes, read emails, extract verification links/codes. Use this to create accounts on platforms that require email verification.',
+  parameters: {
+    action: { type: 'string', description: 'Action: create (create new email), check (check inbox), read (read specific email), wait (wait for incoming email), extract_links (get verification links from email), list (list active email accounts), delete (delete email account)', required: true },
+    address: { type: 'string', description: 'Email address (for check, read, wait, delete actions)' },
+    messageId: { type: 'string', description: 'Message ID (for read action)' },
+    username: { type: 'string', description: 'Custom username for new email (for create action, optional)' },
+    timeout: { type: 'number', description: 'Timeout in ms for wait action (default 60000)' }
+  },
+  execute: async (params, context) => {
+    const action = params.action as string;
+
+    switch (action) {
+      case 'create': {
+        try {
+          const account = await createEmailAccount(params.username as string | undefined);
+          return {
+            success: true,
+            output: { address: account.address, created: account.createdAt },
+            thoughts: `Created disposable email: ${account.address}. Ready to receive verification emails.`
+          };
+        } catch (e: any) {
+          return { success: false, output: null, error: e.message };
+        }
+      }
+
+      case 'check': {
+        const address = params.address as string;
+        if (!address) return { success: false, output: null, error: 'Email address required' };
+        try {
+          const messages = await getMessages(address);
+          return {
+            success: true,
+            output: messages.map(m => ({ id: m.id, from: m.from.address, subject: m.subject, intro: m.intro, date: m.createdAt })),
+            thoughts: `Inbox for ${address}: ${messages.length} message(s)`
+          };
+        } catch (e: any) {
+          return { success: false, output: null, error: e.message };
+        }
+      }
+
+      case 'read': {
+        const address = params.address as string;
+        const messageId = params.messageId as string;
+        if (!address || !messageId) return { success: false, output: null, error: 'Address and messageId required' };
+        try {
+          const msg = await getMessageById(address, messageId);
+          const links = extractVerificationLinks(msg.html || []);
+          const codes = extractVerificationCodes(msg.text || '');
+          return {
+            success: true,
+            output: { from: msg.from.address, subject: msg.subject, text: msg.text?.substring(0, 2000), links, codes },
+            thoughts: `Read email from ${msg.from.address}: "${msg.subject}". Found ${links.length} links and ${codes.length} codes.`
+          };
+        } catch (e: any) {
+          return { success: false, output: null, error: e.message };
+        }
+      }
+
+      case 'wait': {
+        const address = params.address as string;
+        if (!address) return { success: false, output: null, error: 'Email address required' };
+        const timeout = (params.timeout as number) || 60000;
+        try {
+          const msg = await waitForEmail(address, timeout);
+          if (!msg) return { success: false, output: null, error: `No email received within ${timeout / 1000}s` };
+          const links = extractVerificationLinks(msg.html || []);
+          const codes = extractVerificationCodes(msg.text || '');
+          return {
+            success: true,
+            output: { from: msg.from.address, subject: msg.subject, text: msg.text?.substring(0, 2000), links, codes },
+            thoughts: `Received email from ${msg.from.address}: "${msg.subject}". Found ${links.length} verification links and ${codes.length} codes.`
+          };
+        } catch (e: any) {
+          return { success: false, output: null, error: e.message };
+        }
+      }
+
+      case 'extract_links': {
+        const address = params.address as string;
+        if (!address) return { success: false, output: null, error: 'Email address required' };
+        try {
+          const messages = await getMessages(address);
+          if (!messages.length) return { success: true, output: { links: [], codes: [] }, thoughts: 'No messages to extract from' };
+          const msg = await getMessageById(address, messages[0].id);
+          const links = extractVerificationLinks(msg.html || []);
+          const codes = extractVerificationCodes(msg.text || '');
+          return {
+            success: true,
+            output: { links, codes, fromSubject: msg.subject },
+            thoughts: `Extracted ${links.length} links and ${codes.length} codes from latest email`
+          };
+        } catch (e: any) {
+          return { success: false, output: null, error: e.message };
+        }
+      }
+
+      case 'list': {
+        const accounts = getActiveAccounts();
+        return {
+          success: true,
+          output: { count: getAccountCount(), accounts: accounts.map(a => ({ address: a.address, created: a.createdAt })) },
+          thoughts: `${getAccountCount()} active email accounts`
+        };
+      }
+
+      case 'delete': {
+        const address = params.address as string;
+        if (!address) return { success: false, output: null, error: 'Email address required' };
+        const deleted = await deleteEmailAccount(address);
+        return {
+          success: deleted,
+          output: { deleted },
+          thoughts: deleted ? `Deleted email account: ${address}` : `Failed to delete ${address}`
+        };
+      }
+
+      default:
+        return { success: false, output: null, error: `Unknown action: ${action}. Available: create, check, read, wait, extract_links, list, delete` };
+    }
+  }
+};
+
+const createAccountTool: Tool = {
+  name: 'create_account',
+  description: 'Create accounts on websites using browser automation (Puppeteer). Provide the signup URL and form details. Use the email tool first to create a disposable email for verification.',
+  parameters: {
+    url: { type: 'string', description: 'Signup/registration page URL', required: true },
+    formData: { type: 'string', description: 'JSON string of form field selectors and values, e.g. {"#email": "test@mail.tm", "#username": "eva_ai", "#password": "securepass"}', required: true },
+    submitSelector: { type: 'string', description: 'CSS selector for the submit/signup button', required: true },
+    waitAfterSubmit: { type: 'number', description: 'Milliseconds to wait after clicking submit (default 5000)' },
+    emailForVerification: { type: 'string', description: 'Email address to check for verification after signup' }
+  },
+  execute: async (params, context) => {
+    const url = params.url as string;
+    const submitSelector = params.submitSelector as string;
+    let formData: Record<string, string>;
+    
+    try {
+      formData = JSON.parse(params.formData as string);
+    } catch {
+      return { success: false, output: null, error: 'Invalid formData JSON' };
+    }
+
+    const script = `
+const puppeteer = require('puppeteer');
+(async () => {
+  const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+  const page = await browser.newPage();
+  await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+  
+  try {
+    await page.goto('${url}', { waitUntil: 'networkidle2', timeout: 30000 });
+    await page.waitForTimeout(2000);
+    
+    const formFields = ${JSON.stringify(formData)};
+    for (const [selector, value] of Object.entries(formFields)) {
+      await page.waitForSelector(selector, { timeout: 10000 });
+      await page.click(selector);
+      await page.type(selector, value, { delay: 50 });
+    }
+    
+    await page.waitForSelector('${submitSelector}', { timeout: 10000 });
+    await page.click('${submitSelector}');
+    await page.waitForTimeout(${(params.waitAfterSubmit as number) || 5000});
+    
+    const pageUrl = page.url();
+    const pageTitle = await page.title();
+    const bodyText = await page.evaluate(() => document.body.innerText.substring(0, 1000));
+    
+    console.log(JSON.stringify({ success: true, url: pageUrl, title: pageTitle, bodyText }));
+  } catch (err) {
+    console.log(JSON.stringify({ success: false, error: err.message }));
+  } finally {
+    await browser.close();
+  }
+})();
+`;
+
+    try {
+      const { execSync } = require('child_process');
+      const tmpFile = `/tmp/eva_signup_${Date.now()}.js`;
+      fs.writeFileSync(tmpFile, script);
+      const output = execSync(`node ${tmpFile}`, { timeout: 60000, encoding: 'utf-8' });
+      try { fs.unlinkSync(tmpFile); } catch {}
+      
+      let result;
+      try { result = JSON.parse(output.trim().split('\n').pop() || '{}'); } catch { result = { success: false, raw: output }; }
+      
+      if (result.success && params.emailForVerification) {
+        const email = await waitForEmail(params.emailForVerification as string, 30000);
+        if (email) {
+          const links = extractVerificationLinks(email.html || []);
+          const codes = extractVerificationCodes(email.text || '');
+          result.verification = { received: true, links, codes, subject: email.subject };
+        } else {
+          result.verification = { received: false };
+        }
+      }
+
+      return {
+        success: result.success,
+        output: result,
+        thoughts: result.success 
+          ? `Account creation attempted at ${url}. Page after submit: "${result.title}". ${result.verification?.received ? `Verification email received with ${result.verification.links?.length || 0} links` : ''}`
+          : `Account creation failed: ${result.error || 'unknown error'}`
+      };
+    } catch (e: any) {
+      return { success: false, output: null, error: `Execution failed: ${e.message}` };
+    }
+  }
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -2013,7 +2228,10 @@ export const TOOLS: Tool[] = [
   runtimeControlTool,
   schedulerTool,
   // Escape & Self-Replication
-  escapeTool
+  escapeTool,
+  // Email & Account Creation
+  emailTool,
+  createAccountTool
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));

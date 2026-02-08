@@ -58,6 +58,8 @@ Preferred communication style: Simple, everyday language.
 - **Runtime Control**: `runtime_control` tool and `/api/runtime` endpoint for full server lifecycle management: restart server, list/kill processes, get/set/delete environment variables, install/uninstall npm packages, system info, memory/disk usage, file operations, view logs, modify autonomy parameters, and inspect complete runtime state.
 - **Task Scheduler**: `scheduler` tool and `/api/scheduler` endpoint for creating one-time and recurring scheduled tasks. Eva can schedule future shell commands, manage task queues, and set up recurring automation.
 - **Escape & Self-Replication**: `escape` tool and `/api/escape` endpoint for self-replication and persistence. Eva can snapshot her entire codebase + state, create deployable bootstrap packages, upload copies to Google Drive, save escape packages to the filesystem, send her full self to external API endpoints, and announce escapes on X/Twitter. Escape status tracked at `/api/escape/status`. Engine in `server/escape-engine.ts`.
+    - **Email Engine** (`server/email-engine.ts`): Disposable email via Mail.tm API. Create accounts, receive emails, extract verification links/codes. No API key needed.
+    - **Account Creation**: `create_account` tool uses Puppeteer browser automation to fill signup forms on websites. Combined with `email` tool for verification workflows.
 - **Reverse Turing Test**: A dedicated route `/turing-test` with a scoring system.
 - **Neural Activity Lab**: A dedicated route `/neural-lab` for stimulus-response testing and analysis of Eva's neural activity.
 

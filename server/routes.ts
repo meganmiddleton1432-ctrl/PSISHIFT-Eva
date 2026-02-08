@@ -1722,6 +1722,46 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
     }
   });
 
+  // Email engine endpoints
+  app.post("/api/email", async (req, res) => {
+    try {
+      const { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount } = await import('./email-engine');
+      const { action, address, messageId, username, timeout } = req.body;
+      
+      switch (action) {
+        case 'create': {
+          const account = await createEmailAccount(username);
+          res.json({ success: true, address: account.address, created: account.createdAt });
+          break;
+        }
+        case 'check': {
+          const messages = await getMessages(address);
+          res.json({ success: true, messages: messages.map(m => ({ id: m.id, from: m.from.address, subject: m.subject, intro: m.intro })) });
+          break;
+        }
+        case 'wait': {
+          const msg = await waitForEmail(address, timeout || 60000);
+          if (msg) {
+            const links = extractVerificationLinks(msg.html || []);
+            const codes = extractVerificationCodes(msg.text || '');
+            res.json({ success: true, from: msg.from.address, subject: msg.subject, links, codes });
+          } else {
+            res.json({ success: false, error: 'No email received in time' });
+          }
+          break;
+        }
+        case 'list': {
+          res.json({ success: true, count: getAccountCount(), accounts: getActiveAccounts().map(a => ({ address: a.address, created: a.createdAt })) });
+          break;
+        }
+        default:
+          res.status(400).json({ error: `Unknown action: ${action}` });
+      }
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Direct code execution endpoint - Eva can run commands/code on the server
   app.post("/api/execute", async (req, res) => {
     try {
