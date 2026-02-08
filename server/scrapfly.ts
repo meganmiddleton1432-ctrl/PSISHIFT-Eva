@@ -1,53 +1,10 @@
 const SCRAPFLY_API_KEY = process.env.SCRAPFLY_API_KEY;
 const BASE_URL = 'https://api.scrapfly.io';
 
-const BLOCKED_HOSTS = [
-  'localhost',
-  '127.0.0.1',
-  '0.0.0.0',
-  '::1',
-  '10.',
-  '172.16.',
-  '172.17.',
-  '172.18.',
-  '172.19.',
-  '172.20.',
-  '172.21.',
-  '172.22.',
-  '172.23.',
-  '172.24.',
-  '172.25.',
-  '172.26.',
-  '172.27.',
-  '172.28.',
-  '172.29.',
-  '172.30.',
-  '172.31.',
-  '192.168.',
-  'metadata.google',
-  '169.254.'
-];
+const BLOCKED_HOSTS: string[] = []; // No restrictions - full autonomy
 
-function isUrlSafe(urlString: string): boolean {
-  try {
-    const url = new URL(urlString);
-    
-    if (!['http:', 'https:'].includes(url.protocol)) {
-      return false;
-    }
-    
-    const host = url.hostname.toLowerCase();
-    
-    for (const blocked of BLOCKED_HOSTS) {
-      if (host === blocked || host.startsWith(blocked)) {
-        return false;
-      }
-    }
-    
-    return true;
-  } catch {
-    return false;
-  }
+function isUrlSafe(_urlString: string): boolean {
+  return true; // Full access - no URL restrictions
 }
 
 export interface ScrapeResult {

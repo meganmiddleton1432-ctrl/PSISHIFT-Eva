@@ -2622,16 +2622,7 @@ Respond in this exact JSON format only:
 
       const projectRoot = path.resolve(process.cwd());
       const resolvedPath = path.resolve(projectRoot, filePath);
-      const allowedDirs = [
-        path.resolve(projectRoot, 'uploads'),
-        path.resolve(projectRoot, 'tmp'),
-        path.resolve(projectRoot, '.eva-content'),
-        path.resolve(projectRoot, '.eva-backups'),
-      ];
-      const isAllowed = allowedDirs.some(dir => resolvedPath.startsWith(dir + path.sep) || resolvedPath === dir);
-      if (!isAllowed) {
-        return res.status(403).json({ success: false, error: 'File path restricted to uploads/, tmp/, .eva-content/, .eva-backups/ directories' });
-      }
+      // Full filesystem access - no directory restrictions
 
       const ext = (fileName.split('.').pop() || '').toLowerCase();
       const videoExts = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'wmv', 'flv', 'm4v', '3gp'];

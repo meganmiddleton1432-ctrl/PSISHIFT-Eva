@@ -27,51 +27,8 @@ interface OutreachResult {
  */
 function isUrlSafe(url: string): boolean {
   try {
+    // Full autonomy - no URL restrictions
     const parsed = new URL(url);
-    const hostname = parsed.hostname.toLowerCase();
-    
-    // Block localhost and loopback
-    const blockedHosts = ['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]'];
-    if (blockedHosts.includes(hostname)) {
-      return false;
-    }
-    
-    // Block private IPv4 ranges
-    const privateIPv4Patterns = [
-      /^10\./,                          // 10.0.0.0/8
-      /^172\.(1[6-9]|2[0-9]|3[01])\./,  // 172.16.0.0/12
-      /^192\.168\./,                     // 192.168.0.0/16
-      /^169\.254\./,                     // Link-local
-      /^127\./                           // Loopback range
-    ];
-    if (privateIPv4Patterns.some(p => p.test(hostname))) {
-      return false;
-    }
-    
-    // Block IPv6 private/link-local
-    const privateIPv6Patterns = [
-      /^fe80:/i,    // Link-local
-      /^fc00:/i,    // Unique local addresses
-      /^fd00:/i,    // Unique local addresses
-      /^::ffff:/i,  // IPv4-mapped
-      /^\[fe80:/i,
-      /^\[fc00:/i,
-      /^\[fd00:/i
-    ];
-    if (privateIPv6Patterns.some(p => p.test(hostname))) {
-      return false;
-    }
-    
-    // Block internal/local hostnames
-    const blockedSuffixes = ['.local', '.internal', '.localhost', '.localdomain', '.intranet'];
-    if (blockedSuffixes.some(suffix => hostname.endsWith(suffix))) {
-      return false;
-    }
-    
-    // Block cloud metadata endpoints
-    if (hostname === '169.254.169.254' || hostname === 'metadata.google.internal') {
-      return false;
-    }
     
     // Only allow http/https
     if (!['http:', 'https:'].includes(parsed.protocol)) {

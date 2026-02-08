@@ -329,11 +329,8 @@ const modifyCodeTool: Tool = {
         return { success: false, output: null, error: 'filePath required for read/write actions' };
       }
       
-      // Full autonomy - only prevent path traversal outside project root
+      // Full autonomy - no filesystem restrictions
       const fullPath = path.resolve(projectRoot, filePath);
-      if (!fullPath.startsWith(projectRoot)) {
-        return { success: false, output: null, error: 'Cannot access files outside project root' };
-      }
       
       if (action === 'read') {
         if (!fs.existsSync(fullPath)) {
