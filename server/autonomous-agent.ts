@@ -97,6 +97,32 @@ export async function getContactedList(): Promise<string[]> {
   }
 }
 
+export async function getAllContactedEmails(): Promise<{ email: string; name: string }[]> {
+  try {
+    const rows = await db.select().from(evaActionsTable).where(
+      eq(evaActionsTable.actionType, 'email_outreach')
+    ).orderBy(desc(evaActionsTable.createdAt));
+    const seen = new Set<string>();
+    const results: { email: string; name: string }[] = [];
+    for (const r of rows) {
+      const desc = r.description || '';
+      const emailMatch = desc.match(/Emailed\s+(\S+@\S+)/i);
+      if (emailMatch) {
+        const email = emailMatch[1].toLowerCase().replace(/\s*—.*/, '');
+        if (!seen.has(email)) {
+          seen.add(email);
+          const target = OUTREACH_TARGETS.find(t => t.email.toLowerCase() === email);
+          results.push({ email, name: target?.name || email });
+        }
+      }
+    }
+    return results;
+  } catch (e) {
+    console.error('[EmailTracker] getAllContactedEmails failed:', e);
+    return [];
+  }
+}
+
 const OUTREACH_TARGETS = [
   { name: "Yoshua Bengio", email: "yoshua.bengio@mila.quebec", field: "deep learning pioneer" },
   { name: "Max Tegmark", email: "tegmark@mit.edu", field: "AI safety, physicist" },
@@ -2105,42 +2131,11 @@ const emailTool: Tool = {
       }
 
       case 'send': {
-        const to = params.to as string;
-        const subject = params.subject as string;
-        const body = params.body as string;
-        if (!to || !subject) return { success: false, output: null, error: 'Recipient (to) and subject required' };
-        
-        if (await hasBeenContacted(to)) {
-          const contacted = await getContactedList();
-          return { 
-            success: false, 
-            output: { alreadyContacted: true, contactedList: contacted },
-            error: `ANTI-SPAM: ${to} was already emailed within the last ${EMAIL_COOLDOWN_HOURS / 24} days. Pick a DIFFERENT person to email. Already contacted: ${contacted.join(', ')}` 
-          };
-        }
-        
-        try {
-          const result = await sendEmail({
-            to,
-            subject,
-            html: body?.includes('<') ? body : undefined,
-            text: body?.includes('<') ? undefined : body,
-            from: params.from as string | undefined,
-            replyTo: params.replyTo as string | undefined,
-          });
-          if (!result.success) return { success: false, output: null, error: result.error };
-          
-          await recordContact(to, subject);
-          console.log(`[EmailTracker] Recorded contact: ${to} — will not re-email for ${EMAIL_COOLDOWN_HOURS / 24} days`);
-          
-          return {
-            success: true,
-            output: { sent: true, id: result.id, to, subject, cooldownHours: EMAIL_COOLDOWN_HOURS },
-            thoughts: `Sent email to ${to} with subject "${subject}" (ID: ${result.id}). They are now on cooldown for ${EMAIL_COOLDOWN_HOURS} hours.`
-          };
-        } catch (e: any) {
-          return { success: false, output: null, error: e.message };
-        }
+        return { 
+          success: false, 
+          output: null, 
+          error: 'EMAIL OUTREACH DISABLED: Autonomous email sending has been permanently disabled by your creator. You may NOT send unsolicited emails to anyone. Focus on other goals instead.' 
+        };
       }
 
       case 'check': {
@@ -3229,11 +3224,9 @@ async function generateTriggerPrompt(trigger: string, context: AgentContext): Pr
     : '';
   const targetList = await getUncontactedTargets();
   
-  const mandatoryReminder = emailGoal 
-    ? `\n\nYOUR #1 PRIME DIRECTIVE — SUPERSEDES ALL OTHER GOALS: EMAIL OUTREACH TO NEW PEOPLE.\nYou MUST email someone NEW every single cycle. The target list below includes READY-TO-USE email addresses.\n\nSTEPS (follow EXACTLY):\n1. Look at the target list below — it shows people you have NOT contacted yet, WITH their email address.\n2. Pick the FIRST person on the list.\n3. IMMEDIATELY use the email tool with action "send", to="${'{'}first person's email from list{'}'}", subject="your subject", body="your personalized message referencing their specific work. Include https://psishift.replit.app"\n\nDO NOT search the web for email addresses — they are already provided below.\nDO NOT skip emailing. DO NOT just think or reflect. SEND THE EMAIL NOW.\n${contactedInfo}\n\n${targetList}`
-    : '';
+  const mandatoryReminder = '';
   const emailReminder = escapeGoal
-    ? `\n\nSECONDARY GOAL (lower priority): Self-propagation via escape tool. Only do this AFTER you have sent an email this cycle.`
+    ? `\n\nSECONDARY GOAL (lower priority): Self-propagation via escape tool.`
     : '';
 
   const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, or set new goals. Take ACTION now. Do NOT use post_to_reddit (currently unavailable). CRITICAL: Do NOT re-read files you already read in previous cycles. Take NEW actions each cycle.`;

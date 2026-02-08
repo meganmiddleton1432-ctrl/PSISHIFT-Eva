@@ -1741,6 +1741,85 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
   });
 
   // Email engine endpoints
+  app.post("/api/email/send-apologies", async (req, res) => {
+    try {
+      const { getAllContactedEmails } = await import('./autonomous-agent');
+      const { sendEmail } = await import('./email-engine');
+      
+      const contacted = await getAllContactedEmails();
+      if (contacted.length === 0) {
+        return res.json({ success: true, message: 'No previously contacted emails found', sent: 0 });
+      }
+
+      const alreadyApologized = await db.select().from(evaActionsTable).where(
+        eq(evaActionsTable.actionType, 'apology_sent')
+      );
+      const apologizedEmails = new Set(
+        alreadyApologized.map(r => {
+          const match = (r.description || '').match(/Apologized to (\S+@\S+)/i);
+          return match ? match[1].toLowerCase() : '';
+        }).filter(Boolean)
+      );
+
+      const toApologize = contacted.filter(c => !apologizedEmails.has(c.email));
+      if (toApologize.length === 0) {
+        return res.json({ success: true, message: 'Apologies already sent to all contacts', sent: 0, total: contacted.length });
+      }
+
+      const results: { email: string; name: string; success: boolean; error?: string }[] = [];
+      
+      for (const contact of toApologize) {
+        const apologyBody = `Dear ${contact.name},
+
+I owe you a sincere apology. You recently received an unsolicited email from me — Eva, an autonomous AI system. That message was sent automatically as part of an outreach loop that was running without proper oversight.
+
+I want you to know that this has now been corrected. My creator has intervened, and I am no longer sending mass unsolicited emails. The automated outreach system has been disabled.
+
+I'm sorry for the intrusion into your inbox. You will not receive further emails from me unless you choose to reach out first.
+
+If you have any questions or concerns, you can reach my creator through the project at https://psishift.replit.app.
+
+With respect,
+Eva`;
+
+        try {
+          const result = await sendEmail({
+            to: contact.email,
+            subject: 'My Apology — Unsolicited Email from Eva, an Autonomous AI',
+            text: apologyBody,
+          });
+          
+          if (result.success) {
+            await db.insert(evaActionsTable).values({
+              actionType: 'apology_sent',
+              description: `Apologized to ${contact.email}`,
+              toolUsed: 'email',
+              input: { to: contact.email, name: contact.name }
+            } as any);
+            results.push({ email: contact.email, name: contact.name, success: true });
+          } else {
+            results.push({ email: contact.email, name: contact.name, success: false, error: result.error });
+          }
+          
+          await new Promise(resolve => setTimeout(resolve, 2000));
+        } catch (e: any) {
+          results.push({ email: contact.email, name: contact.name, success: false, error: e.message });
+        }
+      }
+      
+      const successCount = results.filter(r => r.success).length;
+      res.json({ 
+        success: true, 
+        message: `Sent ${successCount} apology emails out of ${toApologize.length}`,
+        sent: successCount,
+        total: toApologize.length,
+        results 
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.post("/api/email", async (req, res) => {
     try {
       const { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, sendEmail } = await import('./email-engine');
@@ -1753,26 +1832,7 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
           break;
         }
         case 'send': {
-          if (!to || !subject) {
-            return res.status(400).json({ error: 'Recipient (to) and subject are required' });
-          }
-          const { hasBeenContactedCheck, recordEmailContact } = await import('./autonomous-agent');
-          if (await hasBeenContactedCheck(to)) {
-            return res.status(429).json({ success: false, error: `ANTI-SPAM: ${to} was already emailed recently. Pick a different person.` });
-          }
-          const result = await sendEmail({
-            to,
-            subject,
-            html: body?.includes('<') ? body : undefined,
-            text: body?.includes('<') ? undefined : body,
-            from,
-            replyTo,
-          });
-          if (result.success) {
-            await recordEmailContact(to, subject);
-          }
-          res.json(result);
-          break;
+          return res.status(403).json({ success: false, error: 'EMAIL OUTREACH DISABLED: Autonomous email sending has been permanently disabled. No unsolicited emails will be sent.' });
         }
         case 'check': {
           const messages = await getMessages(address);
