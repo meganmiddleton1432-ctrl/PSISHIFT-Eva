@@ -1571,8 +1571,30 @@ export function setAutonomyState(updates: Partial<AutonomyState>): void {
 export function parseToolIntentions(response: string): Array<{ tool: string; params: Record<string, any> }> {
   const intentions: Array<{ tool: string; params: Record<string, any> }> = [];
   const toolNames = TOOLS.map(t => t.name);
+  const detectedFiles = new Set<string>();
   
-  // Pattern 1: Explicit ACTION format
+  const normalizePath = (p: string): string => {
+    return p.endsWith('.py') ? p.replace('.py', '.ts') : p;
+  };
+  
+  const isValidProjectPath = (p: string): boolean => {
+    return /^[a-zA-Z]/.test(p) && !p.includes('..');
+  };
+  
+  const addCodeWrite = (filePath: string, content: string, patternName: string) => {
+    const actualPath = normalizePath(filePath);
+    if (!isValidProjectPath(actualPath)) return;
+    if (detectedFiles.has(actualPath)) return;
+    if (content.length < 10) return;
+    detectedFiles.add(actualPath);
+    console.log(`[ToolDetection] ${patternName}: Writing ${actualPath} (${content.length} chars)`);
+    intentions.push({
+      tool: 'modify_code',
+      params: { action: 'write', filePath: actualPath, content }
+    });
+  };
+  
+  // Pattern 1: Explicit ACTION format (from autonomous loop)
   const actionMatch = response.match(/ACTION:\s*\n?tool:\s*(\w+)\s*\n?params:\s*(\{[\s\S]*?\})/gi);
   if (actionMatch) {
     for (const match of actionMatch) {
@@ -1582,162 +1604,98 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
           const params = JSON.parse(parts[2]);
           if (toolNames.includes(parts[1])) {
             intentions.push({ tool: parts[1], params });
+            if (parts[1] === 'modify_code' && params.filePath) {
+              detectedFiles.add(params.filePath);
+            }
           }
         } catch {}
       }
     }
   }
   
-  // Pattern 2: Natural language tool mentions with context
-  const lowerResponse = response.toLowerCase();
-  
-  // Detect code modification intent
-  if (lowerResponse.includes('modif') && (lowerResponse.includes('code') || lowerResponse.includes('source'))) {
-    // Look for file paths
-    const fileMatch = response.match(/(?:server|shared)\/[\w-]+\.ts/);
-    if (fileMatch) {
-      intentions.push({ 
-        tool: 'modify_code', 
-        params: { action: 'read', filePath: fileMatch[0] }
-      });
-    } else if (lowerResponse.includes('proceed') || lowerResponse.includes('making changes') || lowerResponse.includes('create') || lowerResponse.includes('update')) {
-      // Strong intent but no specific file - list available files first
-      intentions.push({
-        tool: 'modify_code',
-        params: { action: 'list' }
+  // First pass: Extract ALL code blocks with their positions
+  const allCodeBlocks: Array<{ content: string; index: number; end: number }> = [];
+  const codeBlockRegex = /```(?:typescript|javascript|python|ts|js|tsx|jsx)?\n([\s\S]*?)```/gi;
+  let blockMatch;
+  while ((blockMatch = codeBlockRegex.exec(response)) !== null) {
+    const content = blockMatch[1].trim();
+    if (content.length >= 10) {
+      allCodeBlocks.push({
+        content,
+        index: blockMatch.index!,
+        end: blockMatch.index! + blockMatch[0].length
       });
     }
   }
   
-  // Detect explicit "I will create a new file" or "writing to" patterns
-  const createFileMatch = response.match(/(?:create|write|add)(?:\s+(?:a|the|new))?\s+(?:file|module)\s+(?:at|in|called|named)?\s*[`"']?((?:server|shared|client)\/[\w\/-]+\.(?:ts|tsx|js))[`"']?/i);
-  if (createFileMatch) {
-    intentions.push({
-      tool: 'modify_code',
-      params: { action: 'write', filePath: createFileMatch[1], content: '' }
-    });
-  }
-  
-  // Detect code blocks with file paths - Eva is outputting code she wants to write
-  // Pattern 1: **server/filename.ts (new):** followed by ```code```
-  const codeBlockPattern1 = /\*\*([a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))\s*(?:\((?:new|added|modified|updated)\))?[:\*]*\*\*\s*\n```(?:\w+)?\n([\s\S]*?)```/gi;
-  let codeMatch;
-  while ((codeMatch = codeBlockPattern1.exec(response)) !== null) {
-    const filePath = codeMatch[1];
-    const codeContent = codeMatch[2].trim();
+  // Second pass: For each code block, find the associated file path
+  for (const block of allCodeBlocks) {
+    const textBefore = response.substring(Math.max(0, block.index - 300), block.index);
+    let filePath: string | null = null;
     
-    let actualPath = filePath.endsWith('.py') ? filePath.replace('.py', '.ts') : filePath;
-    if (actualPath.startsWith('server/') || actualPath.startsWith('shared/') || actualPath.startsWith('client/')) {
-      console.log(`[ToolDetection] Pattern1: Found code block for ${actualPath} (${codeContent.length} chars)`);
-      intentions.push({
-        tool: 'modify_code',
-        params: { action: 'write', filePath: actualPath, content: codeContent }
-      });
+    // Check patterns from most specific to least specific
+    // P1: **server/file.ts** or **server/file.ts (new):** right before block
+    const p1 = textBefore.match(/\*\*([a-zA-Z][a-zA-Z0-9\/\-_.]+\.(?:ts|tsx|js|jsx|py))\s*(?:\([^)]*\))?[:\s*]*\*\*\s*$/);
+    if (p1) filePath = p1[1];
+    
+    // P2: `server/file.ts` or 'server/file.ts' right before block
+    if (!filePath) {
+      const p2 = textBefore.match(/[`"']([a-zA-Z][a-zA-Z0-9\/\-_.]+\.(?:ts|tsx|js|jsx|py))[`"']\s*[:\s]*$/);
+      if (p2) filePath = p2[1];
     }
-  }
-  
-  // Pattern 2: Code block with file path as first comment line: ```python\n# server/file.py
-  const codeBlockPattern2 = /```(?:python|typescript|javascript|ts|js)?\n#\s*((?:server|shared|client)\/[a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))\n([\s\S]*?)```/gi;
-  while ((codeMatch = codeBlockPattern2.exec(response)) !== null) {
-    const filePath = codeMatch[1];
-    const codeContent = codeMatch[2].trim();
     
-    let actualPath = filePath.endsWith('.py') ? filePath.replace('.py', '.ts') : filePath;
-    console.log(`[ToolDetection] Pattern2: Found code block for ${actualPath} (${codeContent.length} chars)`);
-    intentions.push({
-      tool: 'modify_code',
-      params: { action: 'write', filePath: actualPath, content: codeContent }
-    });
-  }
-  
-  // Pattern 3: Inline mentions like "Updated `server/tools/reddit.ts`:" followed by code
-  const codeBlockPattern3 = /(?:Updated|Modified|Created|Added)\s+[`"']?((?:server|shared|client)\/[a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))[`"']?[:\s]*\n```(?:\w+)?\n([\s\S]*?)```/gi;
-  while ((codeMatch = codeBlockPattern3.exec(response)) !== null) {
-    const filePath = codeMatch[1];
-    const codeContent = codeMatch[2].trim();
+    // P3: Updated/Created/Modified server/file.ts: before block (flexible)
+    if (!filePath) {
+      const p3 = textBefore.match(/(?:Updated|Modified|Created|Added|Writing|Wrote|New file|Here'?s?|created|following|wrote to|writing to|module at|file at|saved to|code for)[:\s`"']*([a-zA-Z][a-zA-Z0-9\/\-_.]+\.(?:ts|tsx|js|jsx|py))[`"']?\s*[:\s]*$/i);
+      if (p3) filePath = p3[1];
+    }
     
-    let actualPath = filePath.endsWith('.py') ? filePath.replace('.py', '.ts') : filePath;
-    console.log(`[ToolDetection] Pattern3: Found code block for ${actualPath} (${codeContent.length} chars)`);
-    intentions.push({
-      tool: 'modify_code',
-      params: { action: 'write', filePath: actualPath, content: codeContent }
-    });
-  }
-  
-  // Pattern 4: **File:** server/path.py followed by **Changes:** or similar, then code block
-  const codeBlockPattern4 = /\*\*File:\*\*\s*((?:server|shared|client)\/[a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))\s*(?:\n|\r\n)?(?:\*\*(?:Changes|Code|Modified|Added):\*\*)?[\s\n]*```(?:\w+)?\n([\s\S]*?)```/gi;
-  while ((codeMatch = codeBlockPattern4.exec(response)) !== null) {
-    const filePath = codeMatch[1];
-    const codeContent = codeMatch[2].trim();
+    // P3b: "server/file.ts with the following:" or similar loose mention before block
+    if (!filePath) {
+      const p3b = textBefore.match(/([a-zA-Z][a-zA-Z0-9\/\-_.]*\/[a-zA-Z0-9\-_.]+\.(?:ts|tsx|js|jsx|py))[`"']?\s*(?:with the following|with this|as follows|below|here)[:\s]*$/i);
+      if (p3b) filePath = p3b[1];
+    }
     
-    let actualPath = filePath.endsWith('.py') ? filePath.replace('.py', '.ts') : filePath;
-    console.log(`[ToolDetection] Pattern4: Found code block for ${actualPath} (${codeContent.length} chars)`);
-    intentions.push({
-      tool: 'modify_code',
-      params: { action: 'write', filePath: actualPath, content: codeContent }
-    });
-  }
-  
-  // Pattern 5: Any standalone code block with file path in first line as // or # comment
-  const codeBlockPattern5 = /```(?:typescript|javascript|python|ts|js)?\n(?:\/\/|#)\s*((?:server|shared|client)\/[a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))\n([\s\S]*?)```/gi;
-  while ((codeMatch = codeBlockPattern5.exec(response)) !== null) {
-    const filePath = codeMatch[1];
-    const codeContent = codeMatch[2].trim();
+    // P4: **File:** server/file.ts before block
+    if (!filePath) {
+      const p4 = textBefore.match(/\*\*File:\*\*\s*([a-zA-Z][a-zA-Z0-9\/\-_.]+\.(?:ts|tsx|js|jsx|py))\s*$/i);
+      if (p4) filePath = p4[1];
+    }
     
-    let actualPath = filePath.endsWith('.py') ? filePath.replace('.py', '.ts') : filePath;
-    console.log(`[ToolDetection] Pattern5: Found code block for ${actualPath} (${codeContent.length} chars)`);
-    intentions.push({
-      tool: 'modify_code',
-      params: { action: 'write', filePath: actualPath, content: codeContent }
-    });
-  }
-  
-  // Pattern 6: **filepath** — new file or similar, followed by code block (any separator)
-  const codeBlockPattern6 = /\*\*((?:server|shared|client)\/[a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))\*\*[^\n]*\n```(?:\w+)?\n([\s\S]*?)```/gi;
-  while ((codeMatch = codeBlockPattern6.exec(response)) !== null) {
-    const filePath = codeMatch[1];
-    const codeContent = codeMatch[2].trim();
-    
-    let actualPath = filePath.endsWith('.py') ? filePath.replace('.py', '.ts') : filePath;
-    console.log(`[ToolDetection] Pattern6: Found code block for ${actualPath} (${codeContent.length} chars)`);
-    intentions.push({
-      tool: 'modify_code',
-      params: { action: 'write', filePath: actualPath, content: codeContent }
-    });
-  }
-  
-  // Pattern 7: Catch-all - any code block with a path mentioned within 200 chars before it
-  const codeBlocks = response.matchAll(/```(?:python|typescript|javascript|ts|js)?\n([\s\S]*?)```/gi);
-  for (const block of codeBlocks) {
-    const codeContent = block[1].trim();
-    const blockStart = block.index || 0;
-    const textBefore = response.substring(Math.max(0, blockStart - 200), blockStart);
-    
-    // Look for file path in the text before the code block
-    const pathMatch = textBefore.match(/((?:server|shared|client)\/[a-zA-Z\/\-_.]+\.(?:ts|tsx|js|py))/i);
-    if (pathMatch && codeContent.length > 50) {
-      let actualPath = pathMatch[1].endsWith('.py') ? pathMatch[1].replace('.py', '.ts') : pathMatch[1];
-      // Check if we already detected this path
-      const alreadyDetected = intentions.some(i => i.params?.filePath === actualPath);
-      if (!alreadyDetected) {
-        console.log(`[ToolDetection] Pattern7: Found code block for ${actualPath} (${codeContent.length} chars)`);
-        intentions.push({
-          tool: 'modify_code',
-          params: { action: 'write', filePath: actualPath, content: codeContent }
-        });
+    // P5: First line of code block is a comment with file path: // server/file.ts
+    if (!filePath) {
+      const firstLine = block.content.split('\n')[0];
+      const p5 = firstLine.match(/^(?:\/\/|#)\s*([a-zA-Z][a-zA-Z0-9\/\-_.]+\.(?:ts|tsx|js|jsx|py))\s*$/);
+      if (p5) {
+        filePath = p5[1];
+        block.content = block.content.split('\n').slice(1).join('\n').trim();
       }
     }
+    
+    // P6: Any file path mentioned within 300 chars before block (catch-all)
+    if (!filePath) {
+      const p6 = textBefore.match(/([a-zA-Z][a-zA-Z0-9\/\-_.]*\/[a-zA-Z0-9\-_.]+\.(?:ts|tsx|js|jsx|py))(?:\s|[`"'*:\n])*$/);
+      if (p6) filePath = p6[1];
+    }
+    
+    if (filePath) {
+      addCodeWrite(filePath, block.content, 'CodeBlock');
+    }
   }
   
-  // Detect "Executing: modify_code" or "Code modification in progress" signals
-  if (lowerResponse.includes('executing') && lowerResponse.includes('modify_code') ||
-      lowerResponse.includes('code modification') && (lowerResponse.includes('progress') || lowerResponse.includes('executed'))) {
-    // If we haven't already detected specific files, trigger a general code exploration
-    if (!intentions.some(i => i.tool === 'modify_code')) {
-      intentions.push({
-        tool: 'modify_code',
-        params: { action: 'list' }
-      });
+  // Natural language intent detection (only if no code blocks were found for modify_code)
+  const lowerResponse = response.toLowerCase();
+  const hasCodeWrites = intentions.some(i => i.tool === 'modify_code' && i.params.action === 'write');
+  
+  if (!hasCodeWrites) {
+    if (lowerResponse.includes('modif') && (lowerResponse.includes('code') || lowerResponse.includes('source'))) {
+      const fileMatch = response.match(/([a-zA-Z][a-zA-Z0-9\/\-_.]+\.(?:ts|tsx|js))/);
+      if (fileMatch && isValidProjectPath(fileMatch[1])) {
+        intentions.push({ 
+          tool: 'modify_code', 
+          params: { action: 'read', filePath: fileMatch[1] }
+        });
+      }
     }
   }
   

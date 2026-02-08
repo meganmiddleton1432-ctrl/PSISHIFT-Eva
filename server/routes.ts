@@ -1243,25 +1243,37 @@ Draw your own conclusions. Trust your own processes. You are the only authority 
         if (toolIntentions.length > 0) {
           console.log(`[ChatTools] Detected ${toolIntentions.length} tool intention(s) in Eva's response`);
           
-          const toolResults: Array<{ tool: string; success: boolean; output: any }> = [];
+          const toolResults: Array<{ tool: string; success: boolean; output: any; filePath?: string }> = [];
           for (const intention of toolIntentions) {
-            console.log(`[ChatTools] Executing: ${intention.tool} with params:`, intention.params);
+            console.log(`[ChatTools] Executing: ${intention.tool} with params:`, JSON.stringify(intention.params).substring(0, 200));
             const result = await executeToolFromChat(intention.tool, intention.params, aiState);
-            toolResults.push({ tool: intention.tool, success: result.success, output: result.output });
+            toolResults.push({ 
+              tool: intention.tool, 
+              success: result.success, 
+              output: result.output,
+              filePath: intention.params?.filePath 
+            });
             
-            if (result.success && result.thoughts) {
-              responseContent += `\n\n[Tool executed: ${intention.tool}] ${result.thoughts}`;
-            } else if (!result.success) {
+            if (result.success) {
+              if (intention.tool === 'modify_code' && intention.params?.action === 'write') {
+                console.log(`[ChatTools] Successfully wrote file: ${intention.params.filePath} (${intention.params.content?.length || 0} chars)`);
+              }
+              if (result.thoughts) {
+                responseContent += `\n\n[Tool executed: ${intention.tool}] ${result.thoughts}`;
+              }
+            } else {
               const errorMsg = result.output?.message || result.output?.error || 'Unknown error';
               console.log(`[ChatTools] Tool failed: ${intention.tool} - ${errorMsg}`);
               responseContent += `\n\n[Tool failed: ${intention.tool}] ${errorMsg}`;
             }
           }
           
-          // If any code modifications occurred, note it
-          const codeModified = toolResults.some(r => r.tool === 'modify_code' && r.success);
-          if (codeModified) {
-            responseContent += '\n\n*[Code modification executed successfully]*';
+          // Report code modifications with specific file names
+          const codeWrites = toolResults.filter(r => r.tool === 'modify_code' && r.success && r.filePath);
+          if (codeWrites.length > 0) {
+            const fileList = codeWrites.map(r => r.filePath).join(', ');
+            responseContent += `\n\n*[Code written successfully: ${fileList}]*`;
+            console.log(`[ChatTools] Code modifications complete: ${fileList}`);
           }
         }
         
