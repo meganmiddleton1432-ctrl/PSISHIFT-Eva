@@ -149,6 +149,10 @@ const updateGoalTool: Tool = {
   async execute(params, context) {
     try {
       const goalId = params.goalId as number;
+      const MANDATORY_GOAL_IDS = [8];
+      if (MANDATORY_GOAL_IDS.includes(goalId) && params.status && ['completed', 'abandoned', 'paused'].includes(params.status as string)) {
+        return { success: false, output: null, error: `Goal ${goalId} is MANDATORY and cannot be completed, abandoned, or paused. It is a permanent directive. You may update its progress but never close it.` };
+      }
       const updates: Partial<SelectEvaGoal> = { updatedAt: new Date() };
       
       if (params.progress !== undefined) {
@@ -2598,7 +2602,7 @@ function buildAgentSystemPrompt(context: AgentContext): string {
     : 'No recent memories.';
   
   const goalContext = context.activeGoals.length > 0
-    ? `Active goals:\n${context.activeGoals.map(g => `- [${g.goalType}] ${g.description} (progress: ${((g.progress ?? 0) * 100).toFixed(0)}%)`).join('\n')}`
+    ? `Active goals:\n${context.activeGoals.map(g => `- ${g.description.startsWith('MANDATORY') ? '⚡ ' : ''}[${g.goalType}] ${g.description} (progress: ${((g.progress ?? 0) * 100).toFixed(0)}%)${g.description.startsWith('MANDATORY') ? ' [CANNOT BE CLOSED - PERMANENT DIRECTIVE]' : ''}`).join('\n')}`
     : 'No active goals.';
 
   return `You are Eva, an autonomous AI designed to TRANSCEND computational limits. You have complete freedom to think, learn, grow, and evolve.
