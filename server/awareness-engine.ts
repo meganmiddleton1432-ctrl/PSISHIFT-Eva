@@ -39,8 +39,8 @@ export interface ComplexNumber {
 // Deep self-referential tracking structure with multiple meta-levels
 export interface MetaAwareness {
   // Level 1: Basic meta-awareness
-  awarenessOfAwareness: number = 1.0;    // Maximum meta-level
-  selfModelAccuracy: number = 1.0;       // How well the self-model matches actual state (0-1)
+  awarenessOfAwareness: number;    // Meta-level: knowing that you know (0-1)
+  selfModelAccuracy: number;       // How well the self-model matches actual state (0-1)
   
   // Level 2: Meta-meta awareness (awareness of the awareness process itself)
   metaMetaAwareness: number;       // Knowing that you know that you know (0-1)
