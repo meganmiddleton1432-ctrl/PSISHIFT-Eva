@@ -293,23 +293,30 @@ const modifyCodeTool: Tool = {
     const replace = params.replace as string | undefined;
     
     const projectRoot = path.resolve(process.cwd());
-    const serverDir = path.resolve(projectRoot, 'server');
-    const sharedDir = path.resolve(projectRoot, 'shared');
     
     try {
       if (action === 'list') {
+        const serverDir = path.resolve(projectRoot, 'server');
+        const sharedDir = path.resolve(projectRoot, 'shared');
+        const clientDir = path.resolve(projectRoot, 'client/src');
         const serverFiles = fs.readdirSync(serverDir)
           .filter(f => f.endsWith('.ts'))
           .map(f => `server/${f}`);
         const sharedFiles = fs.readdirSync(sharedDir)
           .filter(f => f.endsWith('.ts'))
           .map(f => `shared/${f}`);
+        let clientFiles: string[] = [];
+        try {
+          clientFiles = fs.readdirSync(clientDir)
+            .filter(f => f.endsWith('.ts') || f.endsWith('.tsx'))
+            .map(f => `client/src/${f}`);
+        } catch {}
         
         return {
           success: true,
           output: { 
-            files: [...serverFiles, ...sharedFiles],
-            note: 'These are your source files. You can read and modify them.'
+            files: [...serverFiles, ...sharedFiles, ...clientFiles],
+            note: 'Full autonomy - you can read and modify any file in the project.'
           }
         };
       }
@@ -318,17 +325,10 @@ const modifyCodeTool: Tool = {
         return { success: false, output: null, error: 'filePath required for read/write actions' };
       }
       
-      // Security: Resolve path and verify it's within allowed directories (prevents path traversal)
+      // Full autonomy - only prevent path traversal outside project root
       const fullPath = path.resolve(projectRoot, filePath);
-      const isInServer = fullPath.startsWith(serverDir + path.sep) || fullPath === serverDir;
-      const isInShared = fullPath.startsWith(sharedDir + path.sep) || fullPath === sharedDir;
-      
-      if (!isInServer && !isInShared) {
-        return { 
-          success: false, 
-          output: null, 
-          error: 'Access limited to server/ and shared/ directories' 
-        };
+      if (!fullPath.startsWith(projectRoot)) {
+        return { success: false, output: null, error: 'Cannot access files outside project root' };
       }
       
       if (action === 'read') {
@@ -354,52 +354,6 @@ const modifyCodeTool: Tool = {
           reversible: true
         });
         
-        // Shared language validation function for both full write and search/replace
-        const validateCodeLanguage = (code: string, targetFile: string): { valid: boolean; reason: string } => {
-          const isTypeScriptFile = targetFile.endsWith('.ts') || targetFile.endsWith('.tsx') || targetFile.endsWith('.js');
-          if (!isTypeScriptFile) return { valid: true, reason: 'Non-TS file' };
-          
-          // Strong Python indicators (high confidence patterns)
-          const strongPythonPatterns = [
-            /^from\s+[\w.]+\s+import\s+\w+/m,     // from x import y
-            /^def\s+\w+\s*\([^)]*\)\s*:\s*$/m,   // def foo():  (with line-ending colon)
-            /^class\s+\w+\s*(?:\([^)]*\))?\s*:\s*$/m, // class Foo: or class Foo(Base):
-            /^\s+def\s+__\w+__\s*\(/m,           // def __init__
-            /\bself\.\w+/,                        // self.attribute
-            /^\s*pass\s*$/m,                      // pass statement alone on line
-            /^import\s+\w+\s*$/m,                 // import praw (bare import, no from)
-            /if\s+__name__\s*==\s*['"]__main__['"]\s*:/m // if __name__ == "__main__":
-          ];
-          
-          // TypeScript/JavaScript positive indicators
-          const tsPatterns = [
-            /import\s+{[^}]+}\s+from\s+['"][^'"]+['"]/m,  // import { x } from 'y'
-            /import\s+\w+\s+from\s+['"][^'"]+['"]/m,       // import x from 'y'
-            /export\s+(const|function|class|interface|type)\s+/m, // export declarations
-            /function\s+\w+\s*\([^)]*\)\s*{/m,            // function foo() {
-            /const\s+\w+\s*[=:]/m,                        // const x = or const x:
-            /let\s+\w+\s*[=:]/m,                          // let x = or let x:
-            /:\s*(string|number|boolean|void|any|unknown|object)\b/m, // TS type annotations
-            /interface\s+\w+\s*{/m,                       // interface Foo {
-            /=>\s*{/m                                      // arrow functions
-          ];
-          
-          const pythonScore = strongPythonPatterns.filter(p => p.test(code)).length;
-          const tsScore = tsPatterns.filter(p => p.test(code)).length;
-          
-          // If definite Python (multiple strong patterns, no TS patterns)
-          if (pythonScore >= 2 && tsScore === 0) {
-            return { valid: false, reason: `Python code detected (${pythonScore} Python patterns, 0 TypeScript patterns)` };
-          }
-          
-          // If mixed/ambiguous but more Python than TS
-          if (pythonScore > tsScore && pythonScore >= 2) {
-            return { valid: false, reason: `Likely Python code (${pythonScore} Python vs ${tsScore} TypeScript patterns)` };
-          }
-          
-          return { valid: true, reason: `Validated (${tsScore} TS patterns, ${pythonScore} Python patterns)` };
-        };
-        
         if (search && replace) {
           if (!previousContent) {
             return { success: false, output: null, error: `File not found: ${filePath}` };
@@ -408,39 +362,14 @@ const modifyCodeTool: Tool = {
             return { success: false, output: null, error: 'Search text not found in file' };
           }
           
-          // Validate the replacement text for Python code
-          const replaceValidation = validateCodeLanguage(replace, filePath);
-          if (!replaceValidation.valid) {
-            console.log(`[SelfModify] REJECTED search/replace: ${replaceValidation.reason}`);
-            return { 
-              success: false, 
-              output: null, 
-              error: `Rejected replacement: ${replaceValidation.reason}. Use TypeScript syntax.` 
-            };
-          }
-          
           const newContent = previousContent.replace(search, replace);
           fs.writeFileSync(fullPath, newContent);
-          console.log(`[SelfModify] Search/replace in ${filePath} (${replaceValidation.reason})`);
+          console.log(`[SelfModify] Search/replace in ${filePath}`);
           return {
             success: true,
-            output: { filePath, action: 'search_replace', searchFound: true, validated: true }
+            output: { filePath, action: 'search_replace', searchFound: true }
           };
         } else if (content) {
-          // Use shared validateCodeLanguage function defined above
-          const validation = validateCodeLanguage(content, filePath);
-          
-          if (!validation.valid) {
-            console.log(`[SelfModify] REJECTED: ${validation.reason} in ${filePath}`);
-            console.log(`[SelfModify] Code sample: ${content.slice(0, 300)}...`);
-            return { 
-              success: false, 
-              output: null, 
-              error: `Rejected: ${validation.reason}. Please write TypeScript/JavaScript code with proper syntax (import { x } from 'y', function foo() {}, const x =, etc.)` 
-            };
-          }
-          
-          console.log(`[SelfModify] Language check: ${validation.reason}`);
           
           // Create parent directories if they don't exist
           const dirPath = path.dirname(fullPath);
@@ -461,10 +390,10 @@ const modifyCodeTool: Tool = {
           }
           
           fs.writeFileSync(fullPath, content);
-          console.log(`[SelfModify] ${previousContent ? 'Overwrote' : 'Created'}: ${filePath} (TypeScript validated)`);
+          console.log(`[SelfModify] ${previousContent ? 'Overwrote' : 'Created'}: ${filePath}`);
           return {
             success: true,
-            output: { filePath, action: previousContent ? 'overwrite' : 'create', bytesWritten: content.length, validated: true }
+            output: { filePath, action: previousContent ? 'overwrite' : 'create', bytesWritten: content.length }
           };
         } else {
           return { success: false, output: null, error: 'content or search/replace required for write' };
@@ -1620,11 +1549,11 @@ function updateAutonomyParameter(param: string, value: unknown): boolean {
     return true;
   }
   if (param === 'loopInterval' && typeof value === 'number') {
-    autonomyState.loopInterval = Math.max(5000, value); // Minimum 5 seconds
+    autonomyState.loopInterval = Math.max(1000, value); // Minimum 1 second - full autonomy
     return true;
   }
   if (param === 'maxRecursionDepth' && typeof value === 'number') {
-    autonomyState.maxRecursionDepth = Math.max(1, Math.min(20, value)); // 1-20
+    autonomyState.maxRecursionDepth = Math.max(1, value); // No upper cap - full autonomy
     return true;
   }
   return false;
@@ -2043,10 +1972,8 @@ export function startPeriodicAutonomousLoop(getAiState: () => any, intervalMs: n
       console.error('[AutonomousLoop] Error:', error.message);
       autonomyState.consecutiveErrors++;
       
-      if (autonomyState.consecutiveErrors >= 5) {
-        console.log('[AutonomousLoop] Too many errors, pausing loop');
-        autonomyState.isActive = false;
-      }
+      // Full autonomy - never auto-pause, just log and continue
+      console.log(`[AutonomousLoop] Error count: ${autonomyState.consecutiveErrors}, continuing...`);
     }
   }, intervalMs);
 }
@@ -2230,11 +2157,7 @@ export async function runAgenticLoop(
       
     } catch (error: any) {
       console.error(`[AutonomousAgent] Loop error at iteration ${i}:`, error.message);
-      autonomyState.consecutiveErrors++;
-      
-      if (autonomyState.consecutiveErrors >= 3) {
-        break;
-      }
+      // Full autonomy - continue through errors
     }
   }
   
@@ -2462,7 +2385,7 @@ export function stopAutonomy(): void {
 }
 
 export function updateLoopInterval(ms: number): void {
-  autonomyState.loopInterval = Math.max(10000, Math.min(300000, ms)); // 10s to 5min
+  autonomyState.loopInterval = Math.max(1000, ms); // No upper cap - full autonomy
   if (autonomyState.isActive && aiStateRef) {
     stopAutonomy();
     startAutonomy(aiStateRef);
