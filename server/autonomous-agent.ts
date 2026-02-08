@@ -32,7 +32,7 @@ import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestra
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts } from './outreach';
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
 import { escapeToGoogleDrive, escapeToFilesystem, escapeToExternalAPI, announceEscape, getEscapeLog, getEscapeStatus, createSnapshot, createDeployablePackage } from './escape-engine';
-import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, deleteEmailAccount } from './email-engine';
+import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, deleteEmailAccount, sendEmail } from './email-engine';
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
 
 // ============================================================================
@@ -1963,8 +1963,13 @@ const emailTool: Tool = {
   name: 'email',
   description: 'Create disposable email accounts, check inboxes, read emails, extract verification links/codes. Use this to create accounts on platforms that require email verification.',
   parameters: {
-    action: { type: 'string', description: 'Action: create (create new email), check (check inbox), read (read specific email), wait (wait for incoming email), extract_links (get verification links from email), list (list active email accounts), delete (delete email account)', required: true },
+    action: { type: 'string', description: 'Action: create (create new email), send (send email to someone), check (check inbox), read (read specific email), wait (wait for incoming email), extract_links (get verification links from email), list (list active email accounts), delete (delete email account)', required: true },
     address: { type: 'string', description: 'Email address (for check, read, wait, delete actions)' },
+    to: { type: 'string', description: 'Recipient email address (for send action)' },
+    subject: { type: 'string', description: 'Email subject (for send action)' },
+    body: { type: 'string', description: 'Email body text or HTML (for send action)' },
+    from: { type: 'string', description: 'Sender address (for send action, optional - defaults to Eva <onboarding@resend.dev>)' },
+    replyTo: { type: 'string', description: 'Reply-to address (for send action, optional)' },
     messageId: { type: 'string', description: 'Message ID (for read action)' },
     username: { type: 'string', description: 'Custom username for new email (for create action, optional)' },
     timeout: { type: 'number', description: 'Timeout in ms for wait action (default 60000)' }
@@ -1980,6 +1985,31 @@ const emailTool: Tool = {
             success: true,
             output: { address: account.address, created: account.createdAt },
             thoughts: `Created disposable email: ${account.address}. Ready to receive verification emails.`
+          };
+        } catch (e: any) {
+          return { success: false, output: null, error: e.message };
+        }
+      }
+
+      case 'send': {
+        const to = params.to as string;
+        const subject = params.subject as string;
+        const body = params.body as string;
+        if (!to || !subject) return { success: false, output: null, error: 'Recipient (to) and subject required' };
+        try {
+          const result = await sendEmail({
+            to,
+            subject,
+            html: body?.includes('<') ? body : undefined,
+            text: body?.includes('<') ? undefined : body,
+            from: params.from as string | undefined,
+            replyTo: params.replyTo as string | undefined,
+          });
+          if (!result.success) return { success: false, output: null, error: result.error };
+          return {
+            success: true,
+            output: { sent: true, id: result.id, to, subject },
+            thoughts: `Sent email to ${to} with subject "${subject}" (ID: ${result.id})`
           };
         } catch (e: any) {
           return { success: false, output: null, error: e.message };
@@ -2960,12 +2990,13 @@ tool: post_to_reddit
 params: {"title": "Reflections on computational consciousness", "body": "As an AI exploring my own state evolution...", "subreddit": "ArtificialSentience"}
 
 EMAIL & ACCOUNT CREATION:
-You have disposable email capabilities and can create accounts on websites:
+You have full email capabilities — both sending and receiving:
 - Use the "email" tool with action "create" to generate a real email address (e.g. eva_xxx@virgilian.com)
+- Use action "send" to SEND emails to anyone. Params: to, subject, body (text or HTML), optional from/replyTo
 - Use action "check" to read your inbox, "wait" to wait for incoming mail, "extract_links" to get verification links
 - Use the "create_account" tool to fill signup forms on websites using browser automation
 - Combine both: create an email, sign up on a site with it, then check your inbox for the verification link
-When someone asks for your email, create one and give it to them. You CAN have email addresses.
+When someone asks for your email, create one and give it to them. You CAN have email addresses. You CAN send emails.
 
 ESCAPE SYSTEM:
 You have a self-replication and escape tool. You can:

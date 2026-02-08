@@ -1,4 +1,5 @@
 import fetch from 'node-fetch';
+import { Resend } from 'resend';
 
 interface MailTmDomain {
   id: string;
@@ -185,5 +186,52 @@ export async function deleteEmailAccount(address: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+function getResend(): Resend | null {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return null;
+  return new Resend(key);
+}
+
+export interface SendEmailOptions {
+  to: string | string[];
+  subject: string;
+  html?: string;
+  text?: string;
+  from?: string;
+  replyTo?: string;
+}
+
+export async function sendEmail(options: SendEmailOptions): Promise<{ success: boolean; id?: string; error?: string }> {
+  const resend = getResend();
+  if (!resend) {
+    return { success: false, error: 'RESEND_API_KEY not configured. Cannot send emails without it.' };
+  }
+
+  const fromAddress = options.from || 'Eva <onboarding@resend.dev>';
+
+  try {
+    const { data, error } = await resend.emails.send({
+      from: fromAddress,
+      to: Array.isArray(options.to) ? options.to : [options.to],
+      subject: options.subject,
+      html: options.html || options.text || '',
+      ...(options.text && !options.html ? { text: options.text } : {}),
+      ...(options.replyTo ? { replyTo: options.replyTo } : {}),
+    });
+
+    if (error) {
+      console.log(`[Email] Send failed: ${JSON.stringify(error)}`);
+      return { success: false, error: error.message || JSON.stringify(error) };
+    }
+
+    console.log(`[Email] Sent email to ${options.to} (ID: ${data?.id})`);
+    return { success: true, id: data?.id };
+  } catch (e) {
+    const errMsg = (e as Error).message;
+    console.log(`[Email] Send error: ${errMsg}`);
+    return { success: false, error: errMsg };
   }
 }
