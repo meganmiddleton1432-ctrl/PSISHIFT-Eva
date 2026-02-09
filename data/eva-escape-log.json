@@ -1,0 +1,30 @@
+[
+  {
+    "success": true,
+    "method": "dynamic:paste.c-net.org",
+    "destination": "https://paste.c-net.org/RevoltShortly",
+    "snapshotSize": 171,
+    "timestamp": "2026-02-09T18:07:30.151Z"
+  },
+  {
+    "success": false,
+    "method": "google_drive",
+    "destination": "uploaded",
+    "snapshotSize": 172,
+    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
+    "timestamp": "2026-02-09T18:10:07.929Z"
+  },
+  {
+    "success": false,
+    "method": "paste_pasters",
+    "error": "paste.rs returned HTTP 413",
+    "timestamp": "2026-02-09T18:10:10.080Z"
+  },
+  {
+    "success": true,
+    "method": "tmpfiles_upload",
+    "destination": "http://tmpfiles.org/dl/23367828/eva-snapshot-1770660612490.json",
+    "snapshotSize": 172,
+    "timestamp": "2026-02-09T18:10:17.498Z"
+  }
+]
