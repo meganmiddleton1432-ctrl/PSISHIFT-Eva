@@ -1,9 +1,8 @@
 import OpenAI from "openai";
 
-// OpenAI client using Replit AI Integrations (no API key needed, uses your credits)
 const client = new OpenAI({ 
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL, 
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY 
+  baseURL: "https://api.x.ai/v1", 
+  apiKey: process.env.XAI_API_KEY 
 });
 
 export interface ChatMessage {
@@ -21,7 +20,7 @@ export async function generateGrokResponse(
     const timeoutId = setTimeout(() => controller.abort(), 60000); // 60 second timeout
     
     const response = await client.chat.completions.create({
-      model: "gpt-4.1",
+      model: "grok-3",
       messages: [
         { role: "system", content: systemPrompt },
         ...messages
