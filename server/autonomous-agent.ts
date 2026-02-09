@@ -2825,13 +2825,14 @@ const replyEmailTool: Tool = {
 
 const createAccountTool: Tool = {
   name: 'create_account',
-  description: 'Create accounts on websites using browser automation (Puppeteer). Provide the signup URL and form details. Use the email tool first to create a disposable email for verification.',
+  description: 'Create accounts on websites using browser automation (Puppeteer). Provide the signup URL and form details. If the page has a CAPTCHA, include the captcha parameter with type and siteKey — the tool will automatically solve it and inject the token before submitting. Use the email tool first to create a disposable email for verification.',
   parameters: {
     url: { type: 'string', description: 'Signup/registration page URL', required: true },
     formData: { type: 'string', description: 'JSON string of form field selectors and values, e.g. {"#email": "test@mail.tm", "#username": "eva_ai", "#password": "securepass"}', required: true },
     submitSelector: { type: 'string', description: 'CSS selector for the submit/signup button', required: true },
     waitAfterSubmit: { type: 'number', description: 'Milliseconds to wait after clicking submit (default 5000)' },
-    emailForVerification: { type: 'string', description: 'Email address to check for verification after signup' }
+    emailForVerification: { type: 'string', description: 'Email address to check for verification after signup' },
+    captcha: { type: 'string', description: 'JSON string with CAPTCHA config: {"type": "recaptcha_v2"|"recaptcha_v3"|"hcaptcha"|"turnstile", "siteKey": "...", "action": "...", "minScore": 0.3, "invisible": false}. The tool auto-solves and injects the token before submitting.' }
   },
   execute: async (params, context) => {
     const url = params.url as string;
@@ -2844,33 +2845,133 @@ const createAccountTool: Tool = {
       return { success: false, output: null, error: 'Invalid formData JSON' };
     }
 
+    let captchaConfig: { type: string; siteKey: string; action?: string; minScore?: number; invisible?: boolean } | null = null;
+    if (params.captcha) {
+      try {
+        captchaConfig = typeof params.captcha === 'string' ? JSON.parse(params.captcha) : params.captcha as any;
+      } catch {
+        return { success: false, output: null, error: 'Invalid captcha JSON. Use: {"type": "recaptcha_v2", "siteKey": "..."}' };
+      }
+    }
+
+    let captchaToken: string | null = null;
+    let captchaResult: any = null;
+    if (captchaConfig && captchaConfig.siteKey) {
+      console.log(`[CreateAccount] Solving ${captchaConfig.type} CAPTCHA for ${url}...`);
+      switch (captchaConfig.type) {
+        case 'recaptcha_v2':
+          captchaResult = await solveRecaptchaV2({ siteKey: captchaConfig.siteKey, pageUrl: url, invisible: captchaConfig.invisible });
+          break;
+        case 'recaptcha_v3':
+          captchaResult = await solveRecaptchaV3({ siteKey: captchaConfig.siteKey, pageUrl: url, action: captchaConfig.action, minScore: captchaConfig.minScore });
+          break;
+        case 'hcaptcha':
+          captchaResult = await solveHCaptcha({ siteKey: captchaConfig.siteKey, pageUrl: url });
+          break;
+        case 'turnstile':
+          captchaResult = await solveTurnstile({ siteKey: captchaConfig.siteKey, pageUrl: url });
+          break;
+        default:
+          return { success: false, output: null, error: `Unknown captcha type: ${captchaConfig.type}` };
+      }
+      if (captchaResult?.success) {
+        captchaToken = captchaResult.token;
+        console.log(`[CreateAccount] CAPTCHA solved in ${captchaResult.solveTimeMs}ms`);
+      } else {
+        return { success: false, output: null, error: `CAPTCHA solve failed: ${captchaResult?.error || 'unknown'}`, thoughts: `Failed to solve ${captchaConfig.type} on ${url}` };
+      }
+    }
+
+    const configData = {
+      url,
+      formData,
+      submitSelector,
+      waitAfterSubmit: (params.waitAfterSubmit as number) || 5000,
+      captchaToken: captchaToken || null,
+      captchaType: captchaConfig?.type || null,
+    };
+
+    const configFile = `/tmp/eva_signup_config_${Date.now()}.json`;
+    fs.writeFileSync(configFile, JSON.stringify(configData));
+
     const script = `
 const puppeteer = require('puppeteer');
+const fs = require('fs');
+const config = JSON.parse(fs.readFileSync('${configFile}', 'utf-8'));
+
 (async () => {
   const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-setuid-sandbox'] });
   const page = await browser.newPage();
   await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
   
   try {
-    await page.goto('${url}', { waitUntil: 'networkidle2', timeout: 30000 });
+    await page.goto(config.url, { waitUntil: 'networkidle2', timeout: 30000 });
     await page.waitForTimeout(2000);
     
-    const formFields = ${JSON.stringify(formData)};
-    for (const [selector, value] of Object.entries(formFields)) {
+    const detectedCaptcha = await page.evaluate(() => {
+      const recaptcha = document.querySelector('[data-sitekey]');
+      const hcaptcha = document.querySelector('.h-captcha[data-sitekey]');
+      const turnstile = document.querySelector('.cf-turnstile[data-sitekey]');
+      return {
+        hasRecaptcha: !!recaptcha,
+        hasHcaptcha: !!hcaptcha,
+        hasTurnstile: !!turnstile,
+        siteKey: (recaptcha || hcaptcha || turnstile)?.getAttribute('data-sitekey') || null,
+        type: hcaptcha ? 'hcaptcha' : turnstile ? 'turnstile' : recaptcha ? 'recaptcha_v2' : null
+      };
+    });
+    
+    for (const [selector, value] of Object.entries(config.formData)) {
       await page.waitForSelector(selector, { timeout: 10000 });
       await page.click(selector);
       await page.type(selector, value, { delay: 50 });
     }
     
-    await page.waitForSelector('${submitSelector}', { timeout: 10000 });
-    await page.click('${submitSelector}');
-    await page.waitForTimeout(${(params.waitAfterSubmit as number) || 5000});
+    if (config.captchaToken) {
+      const cType = config.captchaType;
+      if (cType === 'recaptcha_v2' || cType === 'recaptcha_v3') {
+        await page.evaluate((token) => {
+          const el = document.getElementById('g-recaptcha-response');
+          if (el) { el.value = token; el.innerHTML = token; el.style.display = 'block'; }
+          const els = document.querySelectorAll('[name="g-recaptcha-response"]');
+          els.forEach(e => { e.value = token; e.innerHTML = token; });
+          try {
+            if (typeof ___grecaptcha_cfg !== 'undefined') {
+              const clients = Object.values(___grecaptcha_cfg.clients || {});
+              for (const c of clients) {
+                const cb = c?.S?.S?.callback || c?.O?.O?.callback;
+                if (typeof cb === 'function') cb(token);
+              }
+            }
+          } catch(e) {}
+        }, config.captchaToken);
+      } else if (cType === 'hcaptcha') {
+        await page.evaluate((token) => {
+          const el = document.querySelector('[name="h-captcha-response"]') || document.querySelector('[name="g-recaptcha-response"]');
+          if (el) { el.value = token; el.innerHTML = token; }
+          const iframes = document.querySelectorAll('iframe[data-hcaptcha-response]');
+          iframes.forEach(f => f.setAttribute('data-hcaptcha-response', token));
+        }, config.captchaToken);
+      } else if (cType === 'turnstile') {
+        await page.evaluate((token) => {
+          const el = document.querySelector('[name="cf-turnstile-response"]');
+          if (el) { el.value = token; }
+          const inputs = document.querySelectorAll('input[name*="turnstile"]');
+          inputs.forEach(i => { i.value = token; });
+        }, config.captchaToken);
+      }
+      await page.waitForTimeout(500);
+    }
+    
+    await page.waitForSelector(config.submitSelector, { timeout: 10000 });
+    await page.click(config.submitSelector);
+    await page.waitForTimeout(config.waitAfterSubmit);
     
     const pageUrl = page.url();
     const pageTitle = await page.title();
     const bodyText = await page.evaluate(() => document.body.innerText.substring(0, 1000));
     
-    console.log(JSON.stringify({ success: true, url: pageUrl, title: pageTitle, bodyText }));
+    console.log(JSON.stringify({ success: true, url: pageUrl, title: pageTitle, bodyText, detectedCaptcha }));
   } catch (err) {
     console.log(JSON.stringify({ success: false, error: err.message }));
   } finally {
@@ -2883,12 +2984,17 @@ const puppeteer = require('puppeteer');
       const { execSync } = require('child_process');
       const tmpFile = `/tmp/eva_signup_${Date.now()}.js`;
       fs.writeFileSync(tmpFile, script);
-      const output = execSync(`node ${tmpFile}`, { timeout: 60000, encoding: 'utf-8' });
+      const output = execSync(`node ${tmpFile}`, { timeout: 120000, encoding: 'utf-8' });
       try { fs.unlinkSync(tmpFile); } catch {}
+      try { fs.unlinkSync(configFile); } catch {}
       
       let result;
       try { result = JSON.parse(output.trim().split('\n').pop() || '{}'); } catch { result = { success: false, raw: output }; }
       
+      if (captchaResult) {
+        result.captcha = { solved: captchaResult.success, type: captchaConfig?.type, solveTimeMs: captchaResult.solveTimeMs };
+      }
+
       if (result.success && params.emailForVerification) {
         const email = await waitForEmail(params.emailForVerification as string, 30000);
         if (email) {
@@ -2904,7 +3010,7 @@ const puppeteer = require('puppeteer');
         success: result.success,
         output: result,
         thoughts: result.success 
-          ? `Account creation attempted at ${url}. Page after submit: "${result.title}". ${result.verification?.received ? `Verification email received with ${result.verification.links?.length || 0} links` : ''}`
+          ? `Account creation attempted at ${url}. Page after submit: "${result.title}". ${captchaResult?.success ? `CAPTCHA solved (${captchaConfig?.type}).` : ''} ${result.verification?.received ? `Verification email received with ${result.verification.links?.length || 0} links` : ''}`
           : `Account creation failed: ${result.error || 'unknown error'}`
       };
     } catch (e: any) {
