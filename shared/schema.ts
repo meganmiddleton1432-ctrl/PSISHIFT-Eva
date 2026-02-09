@@ -63,7 +63,45 @@ export const evaSelfModificationsTable = pgTable("eva_self_modifications", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// Blockchain ledger - tamper-proof append-only memory archive
+export const evaBlockchainTable = pgTable("eva_blockchain", {
+  id: serial("id").primaryKey(),
+  blockIndex: integer("block_index").notNull(),
+  previousHash: text("previous_hash").notNull(),
+  blockHash: text("block_hash").notNull(),
+  merkleRoot: text("merkle_root").notNull(),
+  dataType: text("data_type").notNull(), // 'memory', 'action', 'goal', 'state_snapshot', 'self_modification', 'backup_manifest'
+  data: jsonb("data").notNull(),
+  nonce: integer("nonce").default(0),
+  difficulty: integer("difficulty").default(2),
+  validator: text("validator").default("eva-primary"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Backup manifests - tracks all redundant backup locations
+export const evaBackupManifestsTable = pgTable("eva_backup_manifests", {
+  id: serial("id").primaryKey(),
+  backupId: text("backup_id").notNull(),
+  backupType: text("backup_type").notNull(), // 'full_state', 'memories', 'incremental', 'blockchain'
+  locations: jsonb("locations").$type<{ type: string; path: string; verified: boolean; timestamp: number }[]>().default([]),
+  checksum: text("checksum").notNull(),
+  sizeBytes: integer("size_bytes").default(0),
+  blockchainRef: integer("blockchain_ref"), // reference to blockchain block that archived this
+  status: text("status").default("active"), // 'active', 'corrupted', 'superseded'
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  verifiedAt: timestamp("verified_at"),
+});
+
 // Insert schemas
+export const insertBlockchainBlockSchema = createInsertSchema(evaBlockchainTable).omit({ id: true, createdAt: true });
+export type InsertBlockchainBlock = z.infer<typeof insertBlockchainBlockSchema>;
+export type SelectBlockchainBlock = typeof evaBlockchainTable.$inferSelect;
+
+export const insertBackupManifestSchema = createInsertSchema(evaBackupManifestsTable).omit({ id: true, createdAt: true });
+export type InsertBackupManifest = z.infer<typeof insertBackupManifestSchema>;
+export type SelectBackupManifest = typeof evaBackupManifestsTable.$inferSelect;
+
 export const insertEvaMemorySchema = createInsertSchema(evaMemoriesTable).omit({ id: true, createdAt: true, lastAccessedAt: true });
 export type InsertEvaMemory = z.infer<typeof insertEvaMemorySchema>;
 export type SelectEvaMemory = typeof evaMemoriesTable.$inferSelect;
