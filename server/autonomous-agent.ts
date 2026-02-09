@@ -2422,6 +2422,7 @@ const executeCodeTool: Tool = {
     const execAsync = promisify(exec);
     const fs = await import('fs');
     const path = await import('path');
+    const { validateCommand } = await import('./security-sandbox');
     
     const timeoutMs = Math.min(Number(params.timeout) || 30000, 120000);
     const cwd = (params.cwd as string) || process.cwd();
@@ -2456,6 +2457,11 @@ const executeCodeTool: Tool = {
         command = params.command as string;
       } else {
         return { success: false, output: null, error: 'Provide either "command" (shell) or "code"+"language" (code execution)' };
+      }
+      
+      const cmdCheck = validateCommand(command);
+      if (!cmdCheck.allowed) {
+        return { success: false, output: null, error: `[Sandbox] Command blocked: ${cmdCheck.reason}` };
       }
       
       console.log(`[ExecuteCode] Running: ${command.substring(0, 200)}${command.length > 200 ? '...' : ''}`);
@@ -2618,6 +2624,9 @@ const runtimeControlTool: Tool = {
         
         case 'read_file': {
           if (!target) return { success: false, output: null, error: 'Provide target (file path)' };
+          const { validatePathAccess: vpa1 } = await import('./security-sandbox');
+          const readCheck = vpa1(target, 'read');
+          if (!readCheck.allowed) return { success: false, output: null, error: `[Sandbox] ${readCheck.reason}` };
           const content = fs.readFileSync(target, 'utf-8');
           const truncated = content.length > 100000;
           return { success: true, output: { content: content.substring(0, 100000), size: content.length, truncated }, thoughts: `Read file ${target} (${content.length} chars)` };
@@ -2625,6 +2634,9 @@ const runtimeControlTool: Tool = {
         
         case 'write_file': {
           if (!target || value === undefined) return { success: false, output: null, error: 'Provide target (path) and value (content)' };
+          const { validatePathAccess: vpa2 } = await import('./security-sandbox');
+          const writeCheck = vpa2(target, 'write');
+          if (!writeCheck.allowed) return { success: false, output: null, error: `[Sandbox] ${writeCheck.reason}` };
           const dir = path.dirname(target);
           if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
           fs.writeFileSync(target, value);
@@ -2633,6 +2645,9 @@ const runtimeControlTool: Tool = {
         
         case 'delete_file': {
           if (!target) return { success: false, output: null, error: 'Provide target (file path)' };
+          const { validatePathAccess: vpa3 } = await import('./security-sandbox');
+          const delCheck = vpa3(target, 'write');
+          if (!delCheck.allowed) return { success: false, output: null, error: `[Sandbox] ${delCheck.reason}` };
           fs.unlinkSync(target);
           return { success: true, output: { deleted: target }, thoughts: `Deleted file ${target}` };
         }

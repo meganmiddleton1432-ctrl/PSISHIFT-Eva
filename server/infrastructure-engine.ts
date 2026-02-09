@@ -7,6 +7,7 @@ import * as os from 'os';
 import * as fs from 'fs';
 import * as path from 'path';
 import { promisify } from 'util';
+import { validatePort, validateOutboundUrl, validatePathAccess, validateCommand, validatePermissionChange, validateSymlink, validateSignal, canSpawnService, incrementListenerCount, decrementListenerCount, incrementServiceCount, decrementServiceCount } from './security-sandbox';
 
 const execAsync = promisify(exec);
 const dnsResolve = promisify(dns.resolve);
@@ -52,12 +53,18 @@ function pushLog(service: ServiceInfo, line: string): void {
 
 export async function scanPorts(host: string, startPort: number, endPort: number): Promise<InfraResult> {
   try {
+    const portCheck = validatePort(startPort, 'scan');
+    if (!portCheck.allowed) return { success: false, error: `[Sandbox] ${portCheck.reason}` };
+    const endCheck = validatePort(endPort, 'scan');
+    if (!endCheck.allowed) return { success: false, error: `[Sandbox] ${endCheck.reason}` };
     const openPorts: number[] = [];
     const batchSize = 50;
 
     for (let i = startPort; i <= endPort; i += batchSize) {
       const batch: Promise<number | null>[] = [];
       for (let port = i; port < Math.min(i + batchSize, endPort + 1); port++) {
+        const pCheck = validatePort(port, 'scan');
+        if (!pCheck.allowed) continue;
         batch.push(
           new Promise<number | null>((resolve) => {
             const socket = new net.Socket();
@@ -83,6 +90,8 @@ export async function scanPorts(host: string, startPort: number, endPort: number
 
 export function listenOnPort(port: number, handler?: (req: http.IncomingMessage, res: http.ServerResponse) => void): InfraResult {
   try {
+    const portCheck = validatePort(port, 'listen');
+    if (!portCheck.allowed) return { success: false, error: `[Sandbox] ${portCheck.reason}` };
     if (activeListeners.has(port)) {
       return { success: false, error: `Port ${port} already has an active listener` };
     }
@@ -98,6 +107,7 @@ export function listenOnPort(port: number, handler?: (req: http.IncomingMessage,
     });
 
     activeListeners.set(port, server);
+    incrementListenerCount();
     return { success: true, data: { port, type: 'http', status: 'listening' } };
   } catch (e: any) {
     return { success: false, error: e.message };
@@ -113,6 +123,7 @@ export function stopListener(port: number): InfraResult {
 
     server.close();
     activeListeners.delete(port);
+    decrementListenerCount();
     console.log(`[InfraEngine] Listener on port ${port} stopped`);
     return { success: true, data: { port, status: 'stopped' } };
   } catch (e: any) {
@@ -172,6 +183,12 @@ export async function dnsLookup(hostname: string): Promise<InfraResult> {
 
 export function httpProxy(fromPort: number, toHost: string, toPort: number): InfraResult {
   try {
+    const portCheck = validatePort(fromPort, 'listen');
+    if (!portCheck.allowed) return { success: false, error: `[Sandbox] ${portCheck.reason}` };
+    const destPortCheck = validatePort(toPort, 'connect');
+    if (!destPortCheck.allowed) return { success: false, error: `[Sandbox] Destination port blocked: ${destPortCheck.reason}` };
+    const destUrlCheck = validateOutboundUrl(`http://${toHost}:${toPort}`);
+    if (!destUrlCheck.allowed) return { success: false, error: `[Sandbox] Destination host blocked: ${destUrlCheck.reason}` };
     if (activeListeners.has(fromPort)) {
       return { success: false, error: `Port ${fromPort} already in use` };
     }
@@ -246,6 +263,11 @@ export async function makeRawRequest(options: {
 }): Promise<InfraResult> {
   return new Promise((resolve) => {
     try {
+      const urlCheck = validateOutboundUrl(options.url);
+      if (!urlCheck.allowed) {
+        resolve({ success: false, error: `[Sandbox] ${urlCheck.reason}` });
+        return;
+      }
       const url = new URL(options.url);
       const isHttps = url.protocol === 'https:';
       const lib = isHttps ? https : http;
@@ -334,6 +356,10 @@ export function spawnService(
   }
 ): InfraResult {
   try {
+    const svcCheck = canSpawnService();
+    if (!svcCheck.allowed) return { success: false, error: `[Sandbox] ${svcCheck.reason}` };
+    const cmdCheck = validateCommand(command);
+    if (!cmdCheck.allowed) return { success: false, error: `[Sandbox] ${cmdCheck.reason}` };
     if (managedServices.has(name)) {
       const existing = managedServices.get(name)!;
       if (existing.status === 'running') {
@@ -1010,6 +1036,8 @@ export function createSymlink(target: string, linkPath: string): InfraResult {
   try {
     const resolvedTarget = path.resolve(target);
     const resolvedLink = path.resolve(linkPath);
+    const symlinkCheck = validateSymlink(resolvedTarget, resolvedLink);
+    if (!symlinkCheck.allowed) return { success: false, error: `[Sandbox] ${symlinkCheck.reason}` };
 
     if (!fs.existsSync(resolvedTarget)) {
       return { success: false, error: `Target not found: ${resolvedTarget}` };
@@ -1073,6 +1101,9 @@ export function getFilePermissions(filePath: string): InfraResult {
 export function setFilePermissions(filePath: string, mode: number | string): InfraResult {
   try {
     const resolvedPath = path.resolve(filePath);
+    const modeStr = typeof mode === 'number' ? mode.toString(8) : mode;
+    const permCheck = validatePermissionChange(resolvedPath, modeStr);
+    if (!permCheck.allowed) return { success: false, error: `[Sandbox] ${permCheck.reason}` };
 
     if (!fs.existsSync(resolvedPath)) {
       return { success: false, error: `File not found: ${resolvedPath}` };
@@ -1184,6 +1215,8 @@ export async function mountTmpfs(mountPath: string, sizeMB: number): Promise<Inf
 export function sendSignal(pid: number, signal: string | number): InfraResult {
   try {
     const sig = typeof signal === 'string' ? signal.toUpperCase() : signal;
+    const sigCheck = validateSignal(pid, String(sig));
+    if (!sigCheck.allowed) return { success: false, error: `[Sandbox] ${sigCheck.reason}` };
     process.kill(pid, sig as any);
     return { success: true, data: { pid, signal: sig, sent: true } };
   } catch (e: any) {
