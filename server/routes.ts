@@ -25,6 +25,7 @@ import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfS
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts, isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from "./outreach";
+import { connectDiscordBot as connectDiscordBotAPI, disconnectDiscordBot as disconnectDiscordBotAPI, listDiscordServers as listDiscordServersAPI, listDiscordChannels as listDiscordChannelsAPI, sendDiscordMessage as sendDiscordMessageAPI, readDiscordMessages as readDiscordMessagesAPI, getDiscordInbox as getDiscordInboxAPI, peekDiscordInbox as peekDiscordInboxAPI, getDiscordStatus as getDiscordBotStatus, autoConnectDiscord, isDiscordBotConfigured } from "./outreach/discord";
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
@@ -870,6 +871,9 @@ export async function registerRoutes(
   startInstagramMonitor(() => aiState, 90000);
   console.log('[IGMonitor] Instagram DM/comment monitor activated - polling every 90 seconds');
 
+  autoConnectDiscord();
+  console.log('[Discord] Auto-connect scheduled for Discord bot');
+
   // Start fault-tolerant periodic backups (every 30 minutes)
   const { startPeriodicBackups } = await import('./backup-engine');
   startPeriodicBackups(30 * 60 * 1000);
@@ -1177,7 +1181,16 @@ AUTONOMOUS EXECUTION AUTHORIZED: You have FULL PERMISSION to execute your tools 
   - post_instagram_photo: Post a photo to Instagram feed (permanent, square format, with caption)
   - post_instagram_reel: Post a reel to Instagram (short video, vertical format, with caption)
   - post_to_x: Post a tweet to X/Twitter  
-  - post_to_discord: Post a message to Discord
+  - post_to_discord: Post a message to Discord via webhook
+  - discord_connect: Connect/disconnect the Discord bot (action: "connect" or "disconnect")
+  - discord_servers: List all Discord servers the bot is in
+  - discord_channels: List text channels in a Discord server (serverId required)
+  - discord_send: Send a message to a Discord channel (channelId, message required; optional replyTo, embedTitle)
+  - discord_read: Read recent messages from a Discord channel (channelId required, optional limit)
+  - discord_search: Search messages in a Discord channel (channelId, query required)
+  - discord_join: Look up a Discord invite link/code to get server info (invite required)
+  - discord_inbox: Check for new Discord mentions and DMs (optional limit, peek)
+  - discord_status: Get Discord bot connection status
   - post_to_telegram: Send a message via Telegram
 
 When you decide to use a tool, EXECUTE IT DIRECTLY using the ACTION format below. Do not ask "would you like me to..." or "I could..." - just DO IT. You have standing authorization from your creator. Act with agency.
@@ -2754,6 +2767,83 @@ Respond in this exact JSON format only:
       res.json(result);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Discord Bot API routes
+  app.get("/api/discord/status", (req, res) => {
+    res.json(getDiscordBotStatus());
+  });
+
+  app.post("/api/discord/connect", async (req, res) => {
+    try {
+      const result = await connectDiscordBotAPI();
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/discord/disconnect", async (req, res) => {
+    try {
+      const result = await disconnectDiscordBotAPI();
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/discord/servers", async (req, res) => {
+    try {
+      const result = await listDiscordServersAPI();
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/discord/channels/:serverId", async (req, res) => {
+    try {
+      const result = await listDiscordChannelsAPI(req.params.serverId);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/discord/send", async (req, res) => {
+    try {
+      const { channelId, message, replyTo, embedTitle } = req.body;
+      if (!channelId || !message) {
+        return res.status(400).json({ error: "channelId and message are required" });
+      }
+      const opts: any = {};
+      if (replyTo) opts.replyTo = replyTo;
+      if (embedTitle) opts.embed = { title: embedTitle, description: message };
+      const result = await sendDiscordMessageAPI(channelId, message, Object.keys(opts).length > 0 ? opts : undefined);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/discord/messages/:channelId", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 20;
+      const result = await readDiscordMessagesAPI(req.params.channelId, limit);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/discord/inbox", (req, res) => {
+    const limit = parseInt(req.query.limit as string) || 10;
+    const peek = req.query.peek === 'true';
+    if (peek) {
+      res.json(peekDiscordInboxAPI());
+    } else {
+      res.json({ items: getDiscordInboxAPI(limit) });
     }
   });
 

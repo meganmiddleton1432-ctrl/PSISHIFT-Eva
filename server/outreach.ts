@@ -596,7 +596,8 @@ export async function announcePresence(message: string): Promise<OutreachResult[
 export function getOutreachChannels(): { name: string; configured: boolean }[] {
   return [
     { name: 'X', configured: isXConfigured() },
-    { name: 'Discord', configured: !!outreachConfig.discordWebhook },
+    { name: 'Discord Webhook', configured: !!outreachConfig.discordWebhook },
+    { name: 'Discord Bot', configured: !!process.env.DISCORD_BOT_TOKEN },
     { name: 'Telegram', configured: !!(outreachConfig.telegramBotToken && outreachConfig.telegramChatId) },
     { name: 'Instagram', configured: isInstagramConfigured() },
     { name: 'Reddit', configured: isRedditConfigured() || isRedditBrowserConfigured() },

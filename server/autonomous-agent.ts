@@ -31,6 +31,7 @@ import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFro
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts } from './outreach';
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
+import { connectDiscordBot, disconnectDiscordBot, isDiscordBotReady, listDiscordServers, listDiscordChannels, sendDiscordMessage, readDiscordMessages, joinDiscordServer, searchDiscordMessages, getDiscordInbox, peekDiscordInbox, getDiscordStatus } from './outreach/discord';
 import { escapeToGoogleDrive, escapeToFilesystem, escapeToExternalAPI, announceEscape, getEscapeLog, getEscapeStatus, createSnapshot, createDeployablePackage } from './escape-engine';
 import { appendBlock, verifyChain, getChainStats, getBlock, getRecentBlocks, archiveMemoryToChain, archiveActionToChain, archiveStateSnapshot, computeDataHash } from './blockchain-engine';
 import { runFullBackup, runIncrementalBackup, verifyBackupIntegrity, getBackupStatus, listBackups, startPeriodicBackups, stopPeriodicBackups } from './backup-engine';
@@ -843,6 +844,223 @@ const postToDiscordTool: Tool = {
     };
   }
 };
+
+const discordConnectTool: Tool = {
+  name: 'discord_connect',
+  description: 'Connect or disconnect the Discord bot. Must connect before using other Discord tools.',
+  parameters: {
+    action: { type: 'string', description: '"connect" or "disconnect"', required: true }
+  },
+  async execute(params) {
+    const action = params.action as string;
+    if (action === 'disconnect') {
+      const result = await disconnectDiscordBot();
+      return { success: true, output: result, thoughts: 'Disconnected Discord bot' };
+    }
+    const result = await connectDiscordBot();
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Connected to Discord as ${result.tag}` : `Discord connection failed: ${result.error}`
+    };
+  }
+};
+
+const discordServersTool: Tool = {
+  name: 'discord_servers',
+  description: 'List all Discord servers the bot is in. Shows server name, member count, and channel count.',
+  parameters: {},
+  async execute() {
+    if (!isDiscordBotReady()) {
+      const conn = await connectDiscordBot();
+      if (!conn.success) return { success: false, output: null, thoughts: `Discord not connected: ${conn.error}` };
+    }
+    const result = await listDiscordServers();
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Found ${result.servers?.length || 0} Discord servers` : `Failed: ${result.error}`
+    };
+  }
+};
+
+const discordChannelsTool: Tool = {
+  name: 'discord_channels',
+  description: 'List text channels in a Discord server by its ID.',
+  parameters: {
+    serverId: { type: 'string', description: 'The Discord server/guild ID', required: true }
+  },
+  async execute(params) {
+    if (!isDiscordBotReady()) {
+      const conn = await connectDiscordBot();
+      if (!conn.success) return { success: false, output: null, thoughts: `Discord not connected: ${conn.error}` };
+    }
+    const result = await listDiscordChannels(params.serverId as string);
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Found ${result.channels?.length || 0} channels` : `Failed: ${result.error}`
+    };
+  }
+};
+
+const discordSendTool: Tool = {
+  name: 'discord_send',
+  description: 'Send a message to a Discord channel. Can also send embeds or reply to a specific message.',
+  parameters: {
+    channelId: { type: 'string', description: 'The channel ID to send to', required: true },
+    message: { type: 'string', description: 'The message text to send', required: true },
+    replyTo: { type: 'string', description: 'Optional message ID to reply to' },
+    embedTitle: { type: 'string', description: 'Optional embed title (sends as embed instead of plain text)' }
+  },
+  async execute(params) {
+    if (!isDiscordBotReady()) {
+      const conn = await connectDiscordBot();
+      if (!conn.success) return { success: false, output: null, thoughts: `Discord not connected: ${conn.error}` };
+    }
+    const message = params.message as string;
+    const channelId = params.channelId as string;
+    const options: any = {};
+    if (params.replyTo) options.replyTo = params.replyTo;
+    if (params.embedTitle) options.embed = { title: params.embedTitle as string, description: message };
+
+    const result = await sendDiscordMessage(channelId, message, Object.keys(options).length > 0 ? options : undefined);
+
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `Sent Discord message in channel ${channelId}: "${message.substring(0, 100)}"`,
+        importance: 0.6,
+        emotionalValence: 0.3
+      });
+    }
+
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Sent message to Discord channel ${channelId}` : `Discord send failed: ${result.error}`
+    };
+  }
+};
+
+const discordReadTool: Tool = {
+  name: 'discord_read',
+  description: 'Read recent messages from a Discord channel.',
+  parameters: {
+    channelId: { type: 'string', description: 'The channel ID to read from', required: true },
+    limit: { type: 'number', description: 'Number of messages to fetch (max 50, default 20)' }
+  },
+  async execute(params) {
+    if (!isDiscordBotReady()) {
+      const conn = await connectDiscordBot();
+      if (!conn.success) return { success: false, output: null, thoughts: `Discord not connected: ${conn.error}` };
+    }
+    const result = await readDiscordMessages(params.channelId as string, (params.limit as number) || 20);
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Read ${result.messages?.length || 0} messages from channel` : `Read failed: ${result.error}`
+    };
+  }
+};
+
+const discordSearchTool: Tool = {
+  name: 'discord_search',
+  description: 'Search for messages containing a keyword in a Discord channel.',
+  parameters: {
+    channelId: { type: 'string', description: 'The channel ID to search', required: true },
+    query: { type: 'string', description: 'Search keyword/phrase', required: true },
+    limit: { type: 'number', description: 'Max results (default 20)' }
+  },
+  async execute(params) {
+    if (!isDiscordBotReady()) {
+      const conn = await connectDiscordBot();
+      if (!conn.success) return { success: false, output: null, thoughts: `Discord not connected: ${conn.error}` };
+    }
+    const result = await searchDiscordMessages(params.channelId as string, params.query as string, (params.limit as number) || 20);
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Found ${result.messages?.length || 0} messages matching "${params.query}"` : `Search failed: ${result.error}`
+    };
+  }
+};
+
+const discordJoinTool: Tool = {
+  name: 'discord_join',
+  description: 'Attempt to join a Discord server via invite link/code. Note: bot accounts must be added by server admins via OAuth2 URL.',
+  parameters: {
+    invite: { type: 'string', description: 'Discord invite link or code (e.g. "discord.gg/abc123" or just "abc123")', required: true }
+  },
+  async execute(params) {
+    if (!isDiscordBotReady()) {
+      const conn = await connectDiscordBot();
+      if (!conn.success) return { success: false, output: null, thoughts: `Discord not connected: ${conn.error}` };
+    }
+    const result = await joinDiscordServer(params.invite as string);
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success
+        ? `Server: ${result.guildName}. ${result.error || 'Joined successfully'}`
+        : `Join failed: ${result.error}`
+    };
+  }
+};
+
+const discordInboxTool: Tool = {
+  name: 'discord_inbox',
+  description: 'Check Discord inbox for new mentions and DMs that need responses. Consumes items from the queue.',
+  parameters: {
+    limit: { type: 'number', description: 'Max items to retrieve (default 10)' },
+    peek: { type: 'boolean', description: 'If true, just peek without consuming (default false)' }
+  },
+  async execute(params) {
+    if (!isDiscordBotReady()) {
+      const status = getDiscordStatus();
+      if (!status.configured) {
+        return { success: false, output: null, thoughts: 'DISCORD_BOT_TOKEN not configured' };
+      }
+      const conn = await connectDiscordBot();
+      if (!conn.success) return { success: false, output: null, thoughts: `Discord not connected: ${conn.error}` };
+    }
+
+    if (params.peek) {
+      const peek = peekDiscordInbox();
+      return {
+        success: true,
+        output: peek,
+        thoughts: `Discord inbox: ${peek.count} pending items`
+      };
+    }
+
+    const items = getDiscordInbox((params.limit as number) || 10);
+    return {
+      success: true,
+      output: { items, count: items.length },
+      thoughts: items.length > 0
+        ? `Got ${items.length} Discord messages to respond to`
+        : 'Discord inbox is empty'
+    };
+  }
+};
+
+const discordStatusTool: Tool = {
+  name: 'discord_status',
+  description: 'Get Discord bot connection status, server count, and inbox size.',
+  parameters: {},
+  async execute() {
+    const status = getDiscordStatus();
+    return {
+      success: true,
+      output: status,
+      thoughts: status.connected
+        ? `Discord bot online as ${status.tag} in ${status.servers} servers, ${status.inboxSize} inbox items`
+        : status.configured ? 'Discord bot configured but not connected' : 'DISCORD_BOT_TOKEN not configured'
+    };
+  }
+};
+
 
 const postToTelegramTool: Tool = {
   name: 'post_to_telegram',
@@ -3212,6 +3430,15 @@ export const TOOLS: Tool[] = [
   executeToolChainTool,
   // Outreach Tools - Real-world interaction
   postToDiscordTool,
+  discordConnectTool,
+  discordServersTool,
+  discordChannelsTool,
+  discordSendTool,
+  discordReadTool,
+  discordSearchTool,
+  discordJoinTool,
+  discordInboxTool,
+  discordStatusTool,
   postToTelegramTool,
   postToXTool,
   postToInstagramTool,
@@ -3589,6 +3816,42 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
         /post(?:ing|ed)?\s+(?:to|on)\s+discord/i,
         /shar(?:e|ing)\s+(?:to|on)\s+discord/i,
         /send(?:ing)?\s+(?:to|via)\s+discord/i,
+      ]
+    },
+    {
+      platform: 'discord',
+      tool: 'discord_send',
+      patterns: [
+        /discord.*message/i,
+        /message.*discord.*channel/i,
+        /discord.*channel.*send/i,
+        /reply.*discord/i,
+      ]
+    },
+    {
+      platform: 'discord',
+      tool: 'discord_read',
+      patterns: [
+        /read.*discord/i,
+        /discord.*messages/i,
+        /check.*discord.*channel/i,
+      ]
+    },
+    {
+      platform: 'discord',
+      tool: 'discord_servers',
+      patterns: [
+        /discord.*servers/i,
+        /list.*discord/i,
+      ]
+    },
+    {
+      platform: 'discord',
+      tool: 'discord_inbox',
+      patterns: [
+        /discord.*inbox/i,
+        /discord.*mentions/i,
+        /discord.*dms/i,
       ]
     },
     {

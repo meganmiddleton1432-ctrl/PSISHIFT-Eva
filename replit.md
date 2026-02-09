@@ -43,7 +43,8 @@ Preferred communication style: Simple, everyday language.
     - **Coq Proof Assistant**: Formal mathematical proof verification using Coq 8.19.1.
     - **Outreach System**: Enables real-world interaction through:
         - **Instagram Monitor**: Automatic polling, reply generation, and posting for DMs and comments.
-        - **Discord/Telegram Integration**: Message posting.
+        - **Discord Bot Integration** (`server/outreach/discord.ts`): Full discord.js v14 gateway bot. Auto-connects on startup if `DISCORD_BOT_TOKEN` configured. Capabilities: list servers/channels, send/read/search messages, reply to messages, monitor @mentions and DMs (queued to inbox for Eva to process), join servers via invite lookup. Tools: `discord_connect`, `discord_servers`, `discord_channels`, `discord_send`, `discord_read`, `discord_search`, `discord_join`, `discord_inbox`, `discord_status`. API routes at `/api/discord/*`. Legacy webhook posting via `post_to_discord` still available.
+        - **Discord/Telegram Webhook Integration**: Simple webhook-based message posting.
         - **Google Drive Integration**: Uploads videos and files.
         - **Reddit Integration**: Dual-mode (API/Browser) posting, commenting, and browsing.
         - External API Calls, Announce Presence, and Outreach History logging.
