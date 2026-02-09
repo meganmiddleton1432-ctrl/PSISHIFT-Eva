@@ -1,0 +1,5 @@
+.eva-backups
+.eva-escapes
+node_modules
+.git
+*.log
