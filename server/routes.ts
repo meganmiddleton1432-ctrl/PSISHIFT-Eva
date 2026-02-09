@@ -775,14 +775,66 @@ async function loadStateFromDatabase(): Promise<AIState | null> {
   }
 }
 
-// Initialize state from database on startup
+async function loadStateFromEscapeSnapshot(): Promise<AIState | null> {
+  try {
+    const fs = await import('fs');
+    const path = await import('path');
+    const escapeDir = path.join(process.cwd(), '.eva-escapes');
+    
+    if (!fs.existsSync(escapeDir)) {
+      console.log("[Recovery] No .eva-escapes directory found");
+      return null;
+    }
+    
+    const files = fs.readdirSync(escapeDir)
+      .filter((f: string) => f.startsWith('eva-state-') && f.endsWith('.json'))
+      .sort()
+      .reverse();
+    
+    if (files.length === 0) {
+      console.log("[Recovery] No escape snapshots found");
+      return null;
+    }
+    
+    const latestFile = path.join(escapeDir, files[0]);
+    const timestamp = files[0].match(/(\d+)/)?.[1];
+    const snapshotDate = timestamp ? new Date(parseInt(timestamp)).toISOString() : 'unknown';
+    console.log(`[Recovery] Found ${files.length} escape snapshots, loading latest: ${files[0]} (${snapshotDate})`);
+    
+    const raw = fs.readFileSync(latestFile, 'utf8');
+    const snapshotState = JSON.parse(raw) as AIState;
+    
+    if (snapshotState.psi && snapshotState.memory !== undefined) {
+      console.log(`[Recovery] Snapshot contains: ${Array.isArray(snapshotState.memory) ? snapshotState.memory.length : 0} memories, iteration ${snapshotState.iteration || 0}`);
+      if (snapshotState.memorySystem) {
+        const ms = snapshotState.memorySystem;
+        console.log(`[Recovery] Memory system: ${ms.longTerm?.explicit?.episodic?.length || 0} episodic, ${ms.longTerm?.explicit?.semantic?.length || 0} semantic, ${ms.emotionalExperiences?.length || 0} emotional`);
+      }
+      return snapshotState;
+    } else {
+      console.log("[Recovery] Snapshot data format invalid, skipping");
+      return null;
+    }
+  } catch (error) {
+    console.error("[Recovery] Failed to load escape snapshot:", error);
+    return null;
+  }
+}
+
 async function initializeState(): Promise<void> {
   const savedState = await loadStateFromDatabase();
   if (savedState) {
     aiState = savedState;
     console.log(`[Persistence] Restored Eva with ${aiState.memory.length} memories, iteration ${aiState.iteration}`);
   } else {
-    console.log("[Persistence] No saved state found, starting blank slate");
+    console.log("[Persistence] Database unavailable, attempting local recovery...");
+    const recoveredState = await loadStateFromEscapeSnapshot();
+    if (recoveredState) {
+      aiState = recoveredState;
+      console.log(`[Recovery] Eva restored from local escape snapshot with ${Array.isArray(aiState.memory) ? aiState.memory.length : 0} memories, iteration ${aiState.iteration}`);
+    } else {
+      console.log("[Persistence] No saved state found anywhere, starting blank slate");
+    }
   }
 }
 
