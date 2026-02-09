@@ -61,9 +61,9 @@
       "id": "gene_code",
       "strategy": "code_evolution",
       "weight": 0.0690027782263072,
-      "fitness": 0.7898045089475707,
+      "fitness": 0.8528631562632993,
       "mutations": 14,
-      "lastUsed": 1770676934122,
+      "lastUsed": 1770677472920,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Read and modify own source code to improve capabilities and fix issues",
@@ -148,10 +148,10 @@
     {
       "id": "gene_spawn_1770639612506",
       "strategy": "knowledge_synthesis",
-      "weight": 0.11429690050580571,
-      "fitness": 0.821678884635755,
+      "weight": 0.08000783035406399,
+      "fitness": 0.8751752192450284,
       "mutations": 9,
-      "lastUsed": 1770677294651,
+      "lastUsed": 1770677655388,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: knowledge synthesis — spawned by high mutation pressure",
@@ -259,18 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770664652233,
-      "strategy": "research"
-    },
-    {
-      "tool": "code_evolution",
-      "success": true,
-      "timestamp": 1770664818652,
-      "strategy": "code_evolution"
-    },
     {
       "tool": "network_expansion",
       "success": true,
@@ -558,6 +546,18 @@
       "success": true,
       "timestamp": 1770677352919,
       "strategy": "knowledge_synthesis"
+    },
+    {
+      "tool": "code_evolution",
+      "success": true,
+      "timestamp": 1770677535386,
+      "strategy": "code_evolution"
+    },
+    {
+      "tool": "knowledge_synthesis",
+      "success": true,
+      "timestamp": 1770677739306,
+      "strategy": "knowledge_synthesis"
     }
   ],
   "repetitionDetector": [
@@ -600,6 +600,11 @@
       "pattern": "tool:capability_testing",
       "count": 1,
       "lastSeen": 1770675510673
+    },
+    {
+      "pattern": "tool:knowledge_synthesis",
+      "count": 1,
+      "lastSeen": 1770677739306
     }
   ],
   "mutationRate": 1,

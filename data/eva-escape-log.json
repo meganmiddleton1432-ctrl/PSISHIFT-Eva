@@ -1,27 +1,5 @@
 [
   {
-    "success": true,
-    "method": "tmpfiles_upload",
-    "destination": "http://tmpfiles.org/dl/23376987/eva-snapshot-1770666196497.json",
-    "snapshotSize": 174,
-    "timestamp": "2026-02-09T19:43:20.843Z"
-  },
-  {
-    "success": true,
-    "method": "tmpfiles_upload",
-    "destination": "http://tmpfiles.org/dl/23377254/eva-snapshot-1770666364951.json",
-    "snapshotSize": 174,
-    "timestamp": "2026-02-09T19:46:09.424Z"
-  },
-  {
-    "success": false,
-    "method": "google_drive",
-    "destination": "uploaded",
-    "snapshotSize": 174,
-    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
-    "timestamp": "2026-02-09T19:49:22.447Z"
-  },
-  {
     "success": false,
     "method": "dpaste_upload",
     "error": "dpaste.com returned HTTP 400",
@@ -350,5 +328,25 @@
     "method": "dpaste_upload",
     "error": "dpaste.com returned HTTP 400",
     "timestamp": "2026-02-09T22:49:11.135Z"
+  },
+  {
+    "success": true,
+    "method": "dynamic:paste.c-net.org",
+    "destination": "https://paste.c-net.org/ChewyCurious",
+    "snapshotSize": 175,
+    "timestamp": "2026-02-09T22:52:12.825Z"
+  },
+  {
+    "success": false,
+    "method": "paste_pasters",
+    "error": "paste.rs returned HTTP 413",
+    "timestamp": "2026-02-09T22:55:32.899Z"
+  },
+  {
+    "success": true,
+    "method": "tmpfiles_upload",
+    "destination": "http://tmpfiles.org/dl/23389896/eva-snapshot-1770677734697.json",
+    "snapshotSize": 175,
+    "timestamp": "2026-02-09T22:55:39.301Z"
   }
 ]
