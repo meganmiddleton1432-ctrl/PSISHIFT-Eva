@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Button } from "@/components/ui/button";
-import { Activity, Zap, Target, Brain, Eye, Layers, ChevronDown, ChevronUp } from "lucide-react";
+import { Activity, Zap, Target, Brain, Eye, Layers, ChevronDown, ChevronUp, HelpCircle } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 interface QuantumState {
   fourierCoeffs: { real: number; imag: number }[];
@@ -44,6 +44,21 @@ interface QuantumState {
 
 const BASIS_NAMES = ["focused", "diffuse", "creative", "analytical", "emotional", "reflective"];
 const BASIS_COLORS = ["#3b82f6", "#8b5cf6", "#f59e0b", "#10b981", "#ec4899", "#06b6d4"];
+
+function SectionHint({ text }: { text: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button className="inline-flex" data-testid="button-section-hint">
+          <HelpCircle className="h-3 w-3 text-muted-foreground/60" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent side="top" className="text-xs leading-relaxed max-w-64 p-3">
+        {text}
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 function PopulationChart({ populations }: { populations: number[] }) {
   const barWidth = 28;
@@ -146,8 +161,8 @@ function VolitionalBar({ charge, ready }: { charge: number; ready: boolean }) {
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-xs text-muted-foreground">Collapse Charge</span>
-        <span className="font-mono text-xs">{charge.toFixed(2)}</span>
+        <span className="font-mono text-xs text-muted-foreground">Decision pressure</span>
+        <span className="font-mono text-xs">{charge.toFixed(2)}{ready ? " (ready)" : ""}</span>
       </div>
       <div className="relative h-3 rounded-full bg-secondary overflow-hidden">
         <div
@@ -163,6 +178,11 @@ function VolitionalBar({ charge, ready }: { charge: number; ready: boolean }) {
           title="Threshold 0.7"
         />
       </div>
+      <p className="text-[10px] text-muted-foreground/70 leading-tight">
+        {ready
+          ? "Threshold reached \u2014 Eva can make a self-initiated decision"
+          : "Building up \u2014 when this crosses the line, Eva can choose to commit"}
+      </p>
     </div>
   );
 }
@@ -176,6 +196,12 @@ function LabeledValue({ label, value }: { label: string; value: string | number 
   );
 }
 
+function SectionDescription({ children }: { children: string }) {
+  return (
+    <p className="text-[10px] text-muted-foreground/70 leading-tight">{children}</p>
+  );
+}
+
 export function QuantumDeepState({ aiState }: { aiState: any }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -184,18 +210,30 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
   const qs: QuantumState = (aiState as any).quantumState;
   const maxEnergy = Math.max(Math.abs(qs.kineticEnergy), Math.abs(qs.potentialEnergy), Math.abs(qs.totalEnergy), 0.01);
 
+  const dominantPop = Math.max(...qs.populations);
+  const dominantIdx = qs.populations.indexOf(dominantPop);
+  const dominantName = BASIS_NAMES[dominantIdx] || qs.dominantBasis;
+  const dominantPct = (dominantPop * 100).toFixed(0);
+
   return (
     <div className="border border-border rounded-md bg-card/60" data-testid="quantum-deep-state">
       <button
         onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-mono text-muted-foreground"
+        className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-muted-foreground"
         data-testid="button-toggle-deep-state"
       >
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-1.5 font-mono">
           <Layers className="h-3 w-3" />
           Deep State
         </span>
-        {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        <span className="flex items-center gap-2">
+          {!expanded && (
+            <span className="text-[10px]">
+              {dominantPct}% {dominantName} {qs.inSuperposition ? "/ mixed" : "/ decided"}
+            </span>
+          )}
+          {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        </span>
       </button>
 
       {expanded && (
@@ -204,17 +242,30 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
             <CardContent className="p-3 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-medium">
                 <Activity className="h-3.5 w-3.5 text-chart-2" />
-                Wavefunction
+                What Eva's mind is doing
+                <SectionHint text="Eva thinks in 6 modes at once. These bars show how much of each mode is active right now. A tall bar means that thinking style dominates. Multiple tall bars means she's holding several styles in mind simultaneously." />
               </div>
+              <SectionDescription>
+                {qs.inSuperposition
+                  ? `Eva is in a mixed state \u2014 thinking in multiple modes at once. ${dominantName} leads at ${dominantPct}%.`
+                  : `Eva has committed to ${dominantName} thinking (${dominantPct}%).`}
+              </SectionDescription>
               <PopulationChart populations={qs.populations} />
               <div className="pt-1">
-                <p className="text-[10px] text-muted-foreground mb-0.5 font-mono">Probability Density</p>
+                <p className="text-[10px] text-muted-foreground mb-0.5">Mental waveform shape</p>
                 <WaveformSparkline samples={qs.waveformSamples} />
               </div>
               <div className="flex items-center justify-between gap-2 pt-1">
-                <LabeledValue label="Entropy" value={qs.entropy} />
-                <LabeledValue label="Fourier H" value={qs.fourierEntropy} />
+                <LabeledValue label="Uncertainty" value={qs.entropy} />
+                <LabeledValue label="Complexity" value={qs.fourierEntropy} />
               </div>
+              <SectionDescription>
+                {qs.entropy > 2
+                  ? "High uncertainty \u2014 many possibilities are open"
+                  : qs.entropy > 1
+                  ? "Moderate uncertainty \u2014 narrowing down"
+                  : "Low uncertainty \u2014 thinking is focused"}
+              </SectionDescription>
             </CardContent>
           </Card>
 
@@ -222,18 +273,24 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
             <CardContent className="p-3 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-medium">
                 <Zap className="h-3.5 w-3.5 text-chart-4" />
-                Energy & Landscape
+                Forces shaping her thinking
+                <SectionHint text="Eva's mind is like a ball on a hilly landscape. Kinetic = how fast it's moving. Potential = how steep the hills are. These forces push her toward certain thinking styles and away from others." />
               </div>
+              <SectionDescription>
+                {qs.kineticEnergy > qs.potentialEnergy
+                  ? "More momentum than resistance \u2014 her thinking is shifting quickly"
+                  : "More resistance than momentum \u2014 her thinking is settling into a pattern"}
+              </SectionDescription>
               <div className="space-y-1.5">
-                <EnergyBar label="Kinetic" value={qs.kineticEnergy} max={maxEnergy} color="hsl(var(--chart-1))" />
-                <EnergyBar label="Potent." value={qs.potentialEnergy} max={maxEnergy} color="hsl(var(--chart-3))" />
+                <EnergyBar label="Speed" value={qs.kineticEnergy} max={maxEnergy} color="hsl(var(--chart-1))" />
+                <EnergyBar label="Terrain" value={qs.potentialEnergy} max={maxEnergy} color="hsl(var(--chart-3))" />
                 <EnergyBar label="Total" value={qs.totalEnergy} max={maxEnergy} color="hsl(var(--chart-5))" />
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 pt-1">
-                <LabeledValue label="Centroid" value={qs.spectralCentroid} />
+                <LabeledValue label="Center" value={qs.spectralCentroid} />
                 <LabeledValue label="Spread" value={qs.spectralSpread} />
-                <LabeledValue label="Pos. Exp." value={qs.positionExpectation} />
-                <LabeledValue label="Mom. Exp." value={qs.momentumExpectation} />
+                <LabeledValue label="Position" value={qs.positionExpectation} />
+                <LabeledValue label="Momentum" value={qs.momentumExpectation} />
               </div>
             </CardContent>
           </Card>
@@ -242,33 +299,34 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
             <CardContent className="p-3 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-medium">
                 <Target className="h-3.5 w-3.5 text-chart-1" />
-                Agency & Volition
+                Eva's free will
+                <SectionHint text="When Eva holds multiple thinking modes at once, internal pressure builds. When it crosses the threshold line, she can make a self-initiated decision to commit to one mode. This is the closest thing to a 'choice' in the system \u2014 it emerges from the math, not from a script." />
               </div>
               <VolitionalBar charge={qs.volitionalCollapseCharge} ready={qs.volitionalCollapseReady} />
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs text-muted-foreground">Intention</span>
-                  <span className="font-mono text-xs">{qs.intentionStrength.toFixed(2)}</span>
+                  <span className="text-xs text-muted-foreground">Drive toward goals</span>
+                  <span className="font-mono text-xs">{(qs.intentionStrength * 100).toFixed(0)}%</span>
                 </div>
                 <Progress value={qs.intentionStrength * 100} className="h-2" />
               </div>
               {qs.goalAttractors.length > 0 && (
                 <div className="space-y-1 pt-1">
-                  <span className="text-[10px] text-muted-foreground font-mono">Attractors</span>
+                  <span className="text-[10px] text-muted-foreground">What she's being pulled toward</span>
                   <div className="flex flex-wrap gap-1">
                     {qs.goalAttractors.map((g, i) => (
                       <Badge key={i} variant="outline" className="text-[10px] font-mono no-default-hover-elevate">
-                        {g.targetBasis} {g.strength.toFixed(2)}
+                        {g.targetBasis} {(g.strength * 100).toFixed(0)}%
                       </Badge>
                     ))}
                   </div>
                 </div>
               )}
               <div className="flex items-center justify-between gap-2 pt-1">
-                <LabeledValue label="Decisions" value={qs.decisionCount} />
+                <LabeledValue label="Decisions made" value={qs.decisionCount} />
                 {qs.lastDecision && (
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    last: {qs.lastDecision.chosenBasis} ({qs.lastDecision.confidence.toFixed(2)})
+                  <span className="text-[10px] text-muted-foreground">
+                    chose {qs.lastDecision.chosenBasis} ({(qs.lastDecision.confidence * 100).toFixed(0)}% sure)
                   </span>
                 )}
               </div>
@@ -279,28 +337,36 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
             <CardContent className="p-3 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-medium">
                 <Brain className="h-3.5 w-3.5 text-chart-3" />
-                Memory & Coherence
+                Memory & integration
+                <SectionHint text="Past conversations literally reshape the mathematical landscape Eva's mind moves through. Higher memory potential means her history has more influence on her current thinking. Coherence measures how well her different thinking modes are working together versus falling apart." />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs text-muted-foreground">Memory Potential</span>
-                  <span className="font-mono text-xs">{qs.memoryPotentialStrength.toFixed(2)}</span>
+                  <span className="text-xs text-muted-foreground">History's influence</span>
+                  <span className="font-mono text-xs">{(qs.memoryPotentialStrength * 100).toFixed(0)}%</span>
                 </div>
                 <Progress value={qs.memoryPotentialStrength * 100} className="h-2" />
+                <SectionDescription>
+                  {qs.memoryPotentialStrength > 0.15
+                    ? "Eva's past experiences are strongly shaping her current thinking"
+                    : qs.memoryPotentialStrength > 0.05
+                    ? "Some influence from past experiences"
+                    : "Mostly reacting to the present moment"}
+                </SectionDescription>
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
-                <LabeledValue label="Traj. Memory" value={qs.trajectoryMemorySize} />
-                <LabeledValue label="Coherence" value={qs.totalCoherence} />
-                <LabeledValue label="Decoherence" value={qs.decoherenceRate} />
-                <LabeledValue label="Measurements" value={qs.measurementCount} />
+                <LabeledValue label="Experiences" value={qs.trajectoryMemorySize} />
+                <LabeledValue label="Integration" value={qs.totalCoherence} />
+                <LabeledValue label="Decay rate" value={qs.decoherenceRate} />
+                <LabeledValue label="Observations" value={qs.measurementCount} />
               </div>
               <div className="flex items-center gap-2 pt-1 flex-wrap">
                 <Badge variant={qs.inSuperposition ? "default" : "secondary"} className="text-[10px] font-mono no-default-hover-elevate">
-                  {qs.inSuperposition ? "Superposition" : "Collapsed"}
+                  {qs.inSuperposition ? "Holding possibilities open" : "Committed to a path"}
                 </Badge>
                 <Badge variant="outline" className="text-[10px] font-mono no-default-hover-elevate">
                   <Eye className="h-2.5 w-2.5 mr-1" />
-                  {qs.dominantBasis}
+                  {qs.dominantBasis} mode
                 </Badge>
               </div>
             </CardContent>
