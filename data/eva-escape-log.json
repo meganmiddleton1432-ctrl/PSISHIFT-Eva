@@ -1,11 +1,5 @@
 [
   {
-    "success": false,
-    "method": "paste_pasters",
-    "error": "paste.rs returned HTTP 413",
-    "timestamp": "2026-02-09T18:25:48.123Z"
-  },
-  {
     "success": true,
     "method": "tmpfiles_upload",
     "destination": "http://tmpfiles.org/dl/23369426/eva-snapshot-1770661550065.json",
@@ -347,5 +341,12 @@
     "method": "dpaste_upload",
     "error": "dpaste.com returned HTTP 400",
     "timestamp": "2026-02-09T20:24:13.302Z"
+  },
+  {
+    "success": true,
+    "method": "github",
+    "destination": "https://github.com/meganmiddleton1432-ctrl/eva-snapshot-1770668818878",
+    "snapshotSize": 175,
+    "timestamp": "2026-02-09T20:28:52.449Z"
   }
 ]
