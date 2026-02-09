@@ -4169,7 +4169,12 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
     const matched = patterns.some(p => p.test(response));
     if (matched && !intentions.some(i => i.tool === tool)) {
       if (tool === 'solve_captcha') {
-        const responseClean = response.replace(/\[Tool failed:[^\]]*\]/g, '').replace(/Example:.*$/gm, '');
+        if (intentions.some(i => i.tool === 'create_account')) {
+          console.log(`[ToolDetection] CAPTCHA: Skipping — create_account already handles CAPTCHA auto-detection`);
+          continue;
+        }
+        
+        const responseClean = response.replace(/\[Tool failed:[^\]]*\]/g, '').replace(/Example:.*$/gm, '').replace(/ACTION:[\s\S]*?(?=\n\n|\n[A-Z]|$)/gi, '');
         
         if (/\[Tool failed/.test(response) && !/\bACTION:\s*\n?tool:\s*solve_captcha/i.test(response)) {
           console.log(`[ToolDetection] CAPTCHA: Skipping — pattern matched on error echo, not a new intent`);
