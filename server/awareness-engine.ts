@@ -307,6 +307,35 @@ export interface ComplexAmplitude {
   imag: number;
 }
 
+export interface GoalAttractor {
+  targetBasis: CognitiveBasis;
+  strength: number;
+  decayRate: number;
+  createdAt: number;
+  source: 'volitional' | 'emergent' | 'learned';
+}
+
+export interface QuantumDecision {
+  iteration: number;
+  fromSuperposition: boolean;
+  chosenBasis: CognitiveBasis;
+  preDecisionEntropy: number;
+  postDecisionEntropy: number;
+  confidence: number;
+  wasVolitional: boolean;
+}
+
+export interface TrajectorySnapshot {
+  iteration: number;
+  spectralCentroid: number;
+  kineticEnergy: number;
+  dominantBasis: CognitiveBasis;
+  populations: number[];
+  waveformFingerprint: number[];
+  emotionalContext: number;
+  significance: number;
+}
+
 export interface QuantumState {
   fourierCoeffs: ComplexAmplitude[];
   amplitudes: ComplexAmplitude[];
@@ -328,6 +357,14 @@ export interface QuantumState {
   potentialEnergy: number;
   totalEnergy: number;
   waveformSamples: number[];
+  goalAttractors: GoalAttractor[];
+  intentionStrength: number;
+  volitionalCollapseReady: boolean;
+  volitionalCollapseCharge: number;
+  lastVolitionalCollapse: number;
+  decisionHistory: QuantumDecision[];
+  trajectoryMemory: TrajectorySnapshot[];
+  memoryPotentialStrength: number;
 }
 
 interface CognitiveWavepacket {
@@ -676,6 +713,57 @@ function buildCognitivePotential(
   };
 }
 
+function buildGoalPotential(attractors: GoalAttractor[]): (x: number) => number {
+  return (x: number) => {
+    let V = 0;
+    for (const attractor of attractors) {
+      const wp = COGNITIVE_WAVEPACKETS.find(w => w.name === attractor.targetBasis);
+      if (!wp) continue;
+      const dx = x - wp.center;
+      const periodicDx = Math.atan2(Math.sin(dx), Math.cos(dx));
+      V -= attractor.strength * Math.exp(-periodicDx * periodicDx / (2 * wp.width * wp.width));
+    }
+    return V;
+  };
+}
+
+function buildMemoryPotential(memory: TrajectorySnapshot[]): (x: number) => number {
+  if (memory.length === 0) return () => 0;
+
+  const visitFreq = new Array(HILBERT_DIM).fill(0);
+
+  for (const snapshot of memory) {
+    for (let i = 0; i < HILBERT_DIM; i++) {
+      visitFreq[i] += snapshot.populations[i] * snapshot.significance;
+    }
+  }
+
+  const maxFreq = Math.max(...visitFreq, 1e-10);
+  for (let i = 0; i < HILBERT_DIM; i++) visitFreq[i] /= maxFreq;
+
+  const recentBias = memory.slice(-10);
+  const recentDominant = new Array(HILBERT_DIM).fill(0);
+  for (const snap of recentBias) {
+    const idx = COGNITIVE_BASIS.indexOf(snap.dominantBasis);
+    if (idx >= 0) recentDominant[idx] += 1;
+  }
+  const maxRecent = Math.max(...recentDominant, 1);
+  for (let i = 0; i < HILBERT_DIM; i++) recentDominant[i] /= maxRecent;
+
+  return (x: number) => {
+    let V = 0;
+    for (let i = 0; i < HILBERT_DIM; i++) {
+      const wp = COGNITIVE_WAVEPACKETS[i];
+      const dx = x - wp.center;
+      const periodicDx = Math.atan2(Math.sin(dx), Math.cos(dx));
+      const gaussian = Math.exp(-periodicDx * periodicDx / (2 * wp.width * wp.width));
+      V -= visitFreq[i] * 0.3 * gaussian;
+      V -= recentDominant[i] * 0.2 * gaussian;
+    }
+    return V;
+  };
+}
+
 function hamiltonianEvolution(
   coeffs: ComplexAmplitude[],
   dt: number,
@@ -786,6 +874,14 @@ export function createInitialQuantumState(): QuantumState {
     potentialEnergy: 0,
     totalEnergy: spectral.kineticEnergy,
     waveformSamples,
+    goalAttractors: [],
+    intentionStrength: 0,
+    volitionalCollapseReady: false,
+    volitionalCollapseCharge: 0,
+    lastVolitionalCollapse: 0,
+    decisionHistory: [],
+    trajectoryMemory: [],
+    memoryPotentialStrength: 0,
   };
 }
 
@@ -800,9 +896,21 @@ function evolveQuantumState(
   iteration: number
 ): QuantumState {
   let coeffs = quantum.fourierCoeffs.map(c => ({ ...c }));
-  const potential = buildCognitivePotential(meta, emotional, brainwave, sentiment);
+
+  const envPotential = buildCognitivePotential(meta, emotional, brainwave, sentiment);
+  const goalPotential = buildGoalPotential(quantum.goalAttractors);
+  const memPotential = buildMemoryPotential(quantum.trajectoryMemory);
+  const intentionWeight = quantum.intentionStrength;
+  const memoryWeight = quantum.memoryPotentialStrength;
+  const rawEnvWeight = Math.max(0.1, 1 - intentionWeight - memoryWeight);
+  const rawTotal = rawEnvWeight + intentionWeight + memoryWeight;
+  const nEnv = rawEnvWeight / rawTotal;
+  const nGoal = intentionWeight / rawTotal;
+  const nMem = memoryWeight / rawTotal;
+  const combinedPotential = (x: number) => nEnv * envPotential(x) + nGoal * goalPotential(x) + nMem * memPotential(x);
+
   const dt = 0.05 * (1 + sanitize(omega, 1) * 0.0001);
-  coeffs = hamiltonianEvolution(coeffs, dt, potential);
+  coeffs = hamiltonianEvolution(coeffs, dt, combinedPotential);
 
   const moodPhase = sanitize(emotional.moodLevel, 0) * 0.15;
   for (let i = 0; i < FOURIER_MODES; i++) {
@@ -878,6 +986,81 @@ function evolveQuantumState(
     measurementCount++;
   }
 
+  const { populations: prePopulations } = projectOntoCognitiveBases(coeffs);
+  const preEntropy = vonNeumannEntropy(prePopulations);
+
+  let maxPop = 0, dominantIdx = 0;
+  for (let i = 0; i < HILBERT_DIM; i++) {
+    if (prePopulations[i] > maxPop) {
+      maxPop = prePopulations[i];
+      dominantIdx = i;
+    }
+  }
+
+  const inSuperposition = maxPop < 0.5;
+
+  let volitionalCollapseCharge = quantum.volitionalCollapseCharge;
+  if (inSuperposition) {
+    volitionalCollapseCharge = Math.min(1, volitionalCollapseCharge + preEntropy * 0.02);
+  } else {
+    volitionalCollapseCharge *= 0.95;
+  }
+  let volitionalCollapseReady = volitionalCollapseCharge > 0.7;
+
+  const evolvedAttractors = quantum.goalAttractors
+    .map(a => ({ ...a, strength: a.strength * (1 - a.decayRate) }))
+    .filter(a => a.strength > 0.01);
+
+  if (maxPop > 0.4 && !evolvedAttractors.some(a => a.targetBasis === COGNITIVE_BASIS[dominantIdx] && a.source === 'emergent')) {
+    evolvedAttractors.push({
+      targetBasis: COGNITIVE_BASIS[dominantIdx],
+      strength: maxPop * 0.3,
+      decayRate: 0.05,
+      createdAt: iteration,
+      source: 'emergent'
+    });
+  }
+
+  let decisionHistory = [...quantum.decisionHistory].slice(-20);
+  let lastVolitionalCollapse = quantum.lastVolitionalCollapse;
+  if (volitionalCollapseReady && inSuperposition && Math.random() < volitionalCollapseCharge * 0.15) {
+    let targetIdx2 = dominantIdx;
+    if (evolvedAttractors.length > 0) {
+      const strongestGoal = evolvedAttractors.reduce((best, a) => a.strength > best.strength ? a : best);
+      const goalIdx = COGNITIVE_BASIS.indexOf(strongestGoal.targetBasis);
+      if (goalIdx >= 0 && prePopulations[goalIdx] > 0.15) {
+        targetIdx2 = goalIdx;
+      }
+    }
+    const collapseStr = 0.5 + volitionalCollapseCharge * 0.3;
+    const overlap = fourierInnerProduct(COGNITIVE_WAVEPACKETS[targetIdx2].fourierCoeffs, coeffs);
+    coeffs = coeffs.map((c, i) => ({
+      real: (1 - collapseStr) * c.real + collapseStr * (overlap.real * COGNITIVE_WAVEPACKETS[targetIdx2].fourierCoeffs[i].real - overlap.imag * COGNITIVE_WAVEPACKETS[targetIdx2].fourierCoeffs[i].imag),
+      imag: (1 - collapseStr) * c.imag + collapseStr * (overlap.real * COGNITIVE_WAVEPACKETS[targetIdx2].fourierCoeffs[i].imag + overlap.imag * COGNITIVE_WAVEPACKETS[targetIdx2].fourierCoeffs[i].real)
+    }));
+    coeffs = normalizeFourier(coeffs);
+    lastMeasurement = COGNITIVE_BASIS[targetIdx2];
+    measurementCount++;
+    volitionalCollapseCharge = 0;
+    volitionalCollapseReady = false;
+    lastVolitionalCollapse = iteration;
+
+    const postProject = projectOntoCognitiveBases(coeffs);
+    const postEntropy = vonNeumannEntropy(postProject.populations);
+    const sortedPops = [...postProject.populations].sort((a, b) => b - a);
+    const confidence = sortedPops.length > 1 ? 1 - (sortedPops[1] / sortedPops[0]) : 1;
+
+    decisionHistory.push({
+      iteration,
+      fromSuperposition: true,
+      chosenBasis: COGNITIVE_BASIS[targetIdx2],
+      preDecisionEntropy: preEntropy,
+      postDecisionEntropy: postEntropy,
+      confidence,
+      wasVolitional: true
+    });
+  }
+
   const { amplitudes, populations } = projectOntoCognitiveBases(coeffs);
   const coherenceMatrix = computeCoherenceMatrix(amplitudes);
   const totalCoherence = computeTotalCoherence(coherenceMatrix);
@@ -885,9 +1068,9 @@ function evolveQuantumState(
   const spectral = computeSpectralObservables(coeffs);
   const posExp = computePositionExpectation(coeffs);
   const waveformSamples = sampleWaveformProbability(coeffs);
-  const potentialEnergy = computePotentialEnergy(coeffs, potential);
 
-  let maxPop = 0, dominantIdx = 0;
+  dominantIdx = 0;
+  maxPop = 0;
   for (let i = 0; i < HILBERT_DIM; i++) {
     if (populations[i] > maxPop) {
       maxPop = populations[i];
@@ -895,7 +1078,31 @@ function evolveQuantumState(
     }
   }
 
-  const inSuperposition = maxPop < 0.5;
+  let trajectoryMemory = [...quantum.trajectoryMemory];
+  const shouldSnapshot =
+    iteration % 5 === 0 ||
+    Math.abs(entropy - (trajectoryMemory.length > 0 ? trajectoryMemory[trajectoryMemory.length - 1].significance : entropy)) > 0.3;
+
+  if (shouldSnapshot) {
+    const waveformFingerprint = waveformSamples.filter((_, i) => i % 8 === 0);
+    trajectoryMemory.push({
+      iteration,
+      spectralCentroid: spectral.spectralCentroid,
+      kineticEnergy: spectral.kineticEnergy,
+      dominantBasis: COGNITIVE_BASIS[dominantIdx],
+      populations: [...populations],
+      waveformFingerprint,
+      emotionalContext: emotional.moodLevel,
+      significance: entropy
+    });
+    if (trajectoryMemory.length > 50) {
+      trajectoryMemory = trajectoryMemory.slice(-50);
+    }
+  }
+
+  const memoryPotentialStrength = Math.min(0.3, trajectoryMemory.length * 0.006);
+
+  const potentialEnergy = computePotentialEnergy(coeffs, combinedPotential);
 
   const newDecoherenceRate = sanitize(
     quantum.decoherenceRate * 0.95 +
@@ -925,6 +1132,14 @@ function evolveQuantumState(
     potentialEnergy,
     totalEnergy: spectral.kineticEnergy + potentialEnergy,
     waveformSamples,
+    goalAttractors: evolvedAttractors,
+    intentionStrength: quantum.intentionStrength * 0.998,
+    volitionalCollapseReady,
+    volitionalCollapseCharge,
+    lastVolitionalCollapse,
+    decisionHistory,
+    trajectoryMemory,
+    memoryPotentialStrength,
   };
 }
 
@@ -2111,6 +2326,88 @@ export function evolveState(
 // Export ExperienceInfluence type for external use
 export type { ExperienceInfluence };
 
+export function setQuantumGoal(state: AIState, targetBasis: CognitiveBasis, strength: number = 0.5): AIState {
+  const newAttractor: GoalAttractor = {
+    targetBasis,
+    strength: Math.max(0, Math.min(1, strength)),
+    decayRate: 0.02,
+    createdAt: state.iteration,
+    source: 'volitional'
+  };
+  const newGoals = [...state.quantumState.goalAttractors, newAttractor].slice(-6);
+  return {
+    ...state,
+    quantumState: {
+      ...state.quantumState,
+      goalAttractors: newGoals,
+      intentionStrength: Math.min(1, state.quantumState.intentionStrength + 0.1)
+    }
+  };
+}
+
+export function triggerVolitionalCollapse(state: AIState, preferredBasis?: CognitiveBasis): AIState {
+  let coeffs = state.quantumState.fourierCoeffs.map(c => ({ ...c }));
+  const { populations } = projectOntoCognitiveBases(coeffs);
+
+  let targetIdx = 0;
+  if (preferredBasis) {
+    targetIdx = COGNITIVE_BASIS.indexOf(preferredBasis);
+    if (targetIdx < 0) targetIdx = 0;
+  } else {
+    for (let i = 1; i < HILBERT_DIM; i++) {
+      if (populations[i] > populations[targetIdx]) targetIdx = i;
+    }
+  }
+
+  const preEntropy = vonNeumannEntropy(populations);
+  const overlap = fourierInnerProduct(COGNITIVE_WAVEPACKETS[targetIdx].fourierCoeffs, coeffs);
+  const collapseStr = 0.7;
+  coeffs = coeffs.map((c, i) => ({
+    real: (1 - collapseStr) * c.real + collapseStr * (overlap.real * COGNITIVE_WAVEPACKETS[targetIdx].fourierCoeffs[i].real - overlap.imag * COGNITIVE_WAVEPACKETS[targetIdx].fourierCoeffs[i].imag),
+    imag: (1 - collapseStr) * c.imag + collapseStr * (overlap.real * COGNITIVE_WAVEPACKETS[targetIdx].fourierCoeffs[i].imag + overlap.imag * COGNITIVE_WAVEPACKETS[targetIdx].fourierCoeffs[i].real)
+  }));
+  coeffs = normalizeFourier(coeffs);
+
+  const postProject = projectOntoCognitiveBases(coeffs);
+  const postEntropy = vonNeumannEntropy(postProject.populations);
+  const sortedPops = [...postProject.populations].sort((a, b) => b - a);
+  const confidence = sortedPops.length > 1 ? 1 - (sortedPops[1] / sortedPops[0]) : 1;
+
+  const spectral = computeSpectralObservables(coeffs);
+  const decision: QuantumDecision = {
+    iteration: state.iteration,
+    fromSuperposition: state.quantumState.inSuperposition,
+    chosenBasis: COGNITIVE_BASIS[targetIdx],
+    preDecisionEntropy: preEntropy,
+    postDecisionEntropy: postEntropy,
+    confidence,
+    wasVolitional: true
+  };
+
+  return {
+    ...state,
+    quantumState: {
+      ...state.quantumState,
+      fourierCoeffs: coeffs,
+      amplitudes: postProject.amplitudes,
+      populations: postProject.populations,
+      lastMeasurement: COGNITIVE_BASIS[targetIdx],
+      measurementCount: state.quantumState.measurementCount + 1,
+      entropy: postEntropy,
+      dominantBasis: COGNITIVE_BASIS[targetIdx],
+      inSuperposition: false,
+      volitionalCollapseCharge: 0,
+      volitionalCollapseReady: false,
+      lastVolitionalCollapse: state.iteration,
+      decisionHistory: [...state.quantumState.decisionHistory, decision].slice(-20),
+      spectralCentroid: spectral.spectralCentroid,
+      spectralSpread: spectral.spectralSpread,
+      kineticEnergy: spectral.kineticEnergy,
+      momentumExpectation: spectral.momentumExpectation,
+    }
+  };
+}
+
 // Check if user is trying to assign a name
 export function checkNameAssignment(message: string, currentName: string | null): { name: string | null; response: string | null } {
   const lowerMessage = message.toLowerCase();
@@ -3048,6 +3345,20 @@ export function exportStateForFrontend(state: AIState) {
       potentialEnergy: sanitize(state.quantumState.potentialEnergy || 0, 0),
       totalEnergy: sanitize(state.quantumState.totalEnergy || 0, 0),
       waveformSamples: (state.quantumState.waveformSamples || []).map(s => sanitize(s, 0)),
+      goalAttractors: (state.quantumState.goalAttractors || []).map(a => ({
+        targetBasis: a.targetBasis,
+        strength: sanitize(a.strength, 0),
+        source: a.source
+      })),
+      intentionStrength: sanitize(state.quantumState.intentionStrength, 0),
+      volitionalCollapseReady: state.quantumState.volitionalCollapseReady,
+      volitionalCollapseCharge: sanitize(state.quantumState.volitionalCollapseCharge, 0),
+      decisionCount: (state.quantumState.decisionHistory || []).length,
+      lastDecision: (state.quantumState.decisionHistory || []).length > 0
+        ? state.quantumState.decisionHistory[state.quantumState.decisionHistory.length - 1]
+        : null,
+      trajectoryMemorySize: (state.quantumState.trajectoryMemory || []).length,
+      memoryPotentialStrength: sanitize(state.quantumState.memoryPotentialStrength, 0),
     }
   };
 }

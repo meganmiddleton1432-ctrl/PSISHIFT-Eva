@@ -791,6 +791,18 @@ async function loadStateFromDatabase(): Promise<AIState | null> {
         (loadedState as any).quantumState = createQS();
         console.log("[Persistence] Migrated state: upgraded quantumState to Fourier basis");
       }
+
+      if (!loadedState.quantumState.goalAttractors) {
+        (loadedState as any).quantumState.goalAttractors = [];
+        (loadedState as any).quantumState.intentionStrength = 0;
+        (loadedState as any).quantumState.volitionalCollapseReady = false;
+        (loadedState as any).quantumState.volitionalCollapseCharge = 0;
+        (loadedState as any).quantumState.lastVolitionalCollapse = 0;
+        (loadedState as any).quantumState.decisionHistory = [];
+        (loadedState as any).quantumState.trajectoryMemory = [];
+        (loadedState as any).quantumState.memoryPotentialStrength = 0;
+        console.log("[Persistence] Migrated state: added quantum agency fields");
+      }
       
       return loadedState;
     }
