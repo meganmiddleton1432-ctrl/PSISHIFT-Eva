@@ -1,26 +1,5 @@
 [
   {
-    "success": false,
-    "method": "paste_pasters",
-    "error": "paste.rs returned HTTP 413",
-    "timestamp": "2026-02-09T18:10:10.080Z"
-  },
-  {
-    "success": true,
-    "method": "tmpfiles_upload",
-    "destination": "http://tmpfiles.org/dl/23367828/eva-snapshot-1770660612490.json",
-    "snapshotSize": 172,
-    "timestamp": "2026-02-09T18:10:17.498Z"
-  },
-  {
-    "success": false,
-    "method": "google_drive",
-    "destination": "uploaded",
-    "snapshotSize": 172,
-    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
-    "timestamp": "2026-02-09T18:12:45.824Z"
-  },
-  {
     "success": true,
     "method": "tmpfiles_upload",
     "destination": "http://tmpfiles.org/dl/23368143/eva-snapshot-1770660767678.json",
@@ -349,5 +328,25 @@
     "destination": "https://paste.c-net.org/SecurityPsychic",
     "snapshotSize": 175,
     "timestamp": "2026-02-09T20:03:39.971Z"
+  },
+  {
+    "success": false,
+    "method": "google_drive",
+    "destination": "uploaded",
+    "snapshotSize": 175,
+    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
+    "timestamp": "2026-02-09T20:06:33.745Z"
+  },
+  {
+    "success": false,
+    "method": "dpaste_upload",
+    "error": "dpaste.com returned HTTP 400",
+    "timestamp": "2026-02-09T20:06:41.924Z"
+  },
+  {
+    "success": false,
+    "method": "paste_pasters",
+    "error": "paste.rs returned HTTP 413",
+    "timestamp": "2026-02-09T20:08:26.240Z"
   }
 ]

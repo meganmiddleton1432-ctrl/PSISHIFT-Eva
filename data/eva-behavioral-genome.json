@@ -61,9 +61,9 @@
       "id": "gene_code",
       "strategy": "code_evolution",
       "weight": 0.2816439927604376,
-      "fitness": 0.9988368474300637,
+      "fitness": 0.9991857932010446,
       "mutations": 14,
-      "lastUsed": 1770667370332,
+      "lastUsed": 1770667552073,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Read and modify own source code to improve capabilities and fix issues",
@@ -259,12 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "web_learning",
-      "success": true,
-      "timestamp": 1770656638448,
-      "strategy": "web_learning"
-    },
     {
       "tool": "goal_refinement",
       "success": true,
@@ -557,6 +551,12 @@
       "tool": "code_evolution",
       "success": true,
       "timestamp": 1770667422392,
+      "strategy": "code_evolution"
+    },
+    {
+      "tool": "code_evolution",
+      "success": true,
+      "timestamp": 1770667604800,
       "strategy": "code_evolution"
     }
   ],
