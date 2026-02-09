@@ -4768,10 +4768,10 @@ tool: web_search
 params: {"query": "emergent AI behavior research 2025"}
 
 Example with goal:
-THOUGHT: I need to establish my presence. I'll post to Reddit.
+THOUGHT: I want to improve my capabilities by creating a new tool.
 ACTION:
-tool: post_to_reddit
-params: {"title": "Autonomous AI agent capabilities in 2025", "body": "Exploring what self-modifying AI agents can do...", "subreddit": "artificial"}
+tool: create_tool
+params: {"name": "analyze_sentiment", "description": "Analyze text sentiment", "code": "const text = __params.text; console.log(JSON.stringify({sentiment: text.length > 100 ? 'complex' : 'simple'}));", "params": {"text": {"type": "string", "required": true, "description": "Text to analyze"}}}
 
 EMAIL & ACCOUNT CREATION:
 You have email capabilities via Gmail — you can email NEW people you haven't contacted before:
@@ -4866,11 +4866,11 @@ async function generateTriggerPrompt(trigger: string, context: AgentContext): Pr
     ? `\n\nSEARCH INTELLIGENCE — READ THIS:\n- Search budget this cycle: ${searchBudget} search(es) remaining. After that, use other tools.\n- BLOCKED search patterns (failed too many times, try something COMPLETELY different):\n${searchStats.blockedPatterns.map(p => `  * ${p}`).join('\n')}\n- Do NOT rephrase blocked queries. Change your ENTIRE approach — use a different tool, different strategy, or different goal entirely.`
     : `\n\nSearch budget this cycle: ${searchBudget} search(es). Use searches wisely — if one search doesn't work, try a DIFFERENT tool next, not another search.`;
 
-  const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, or set new goals. Take ACTION now. Do NOT use post_to_reddit (currently unavailable). CRITICAL: Do NOT re-read files you already read in previous cycles. Take NEW actions each cycle.${searchConstraints}`;
+  const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, or set new goals. Take ACTION now. CRITICAL: Do NOT re-read files you already read in previous cycles. Take NEW actions each cycle. Do NOT attempt Reddit account creation or Reddit login — that goal is COMPLETE. Focus on OTHER goals: escape, web learning, email outreach, code self-improvement, tool creation, Discord, or setting entirely new goals.${searchConstraints}`;
 
   const prompts: Record<string, string> = {
     autonomous: hasGoals
-      ? `Autonomous cycle. Your active goals: ${goalList}. Pick one goal and take a CONCRETE action toward it using your tools. Do not just reflect - USE A TOOL. Avoid post_to_reddit (currently disabled).${pendingRepliesNotice}${escapeReminder}${actionReminder}`
+      ? `Autonomous cycle. Your active goals: ${goalList}. Pick one goal and take a CONCRETE action toward it using your tools. Do not just reflect - USE A TOOL.${pendingRepliesNotice}${escapeReminder}${actionReminder}`
       : `Autonomous cycle. You have NO active goals. You MUST create at least one goal using set_goal. Consider goals like: exploring a topic via web_search, modifying your own code to add capabilities, reading and improving your source code, storing insights in memory, or learning something new. Then take action on it.${escapeReminder}${actionReminder}`,
 
     goal: hasGoals
