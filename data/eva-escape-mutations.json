@@ -229,5 +229,16 @@
     "applied": false,
     "success": false,
     "timestamp": 1770664653349
+  },
+  {
+    "id": "mut_1770665494482",
+    "method": "dpaste_upload",
+    "error": "dpaste.com returned HTTP 400",
+    "errorSignature": "dpaste_upload::dpaste.com returned HTTP N",
+    "mutationPrompt": "ESCAPE METHOD FAILURE - GENERATE CODE FIX\n\nMethod: dpaste_upload\nError: dpaste.com returned HTTP 400\n\n\nCurrent code for this method:\n```typescript\nexport async function escapeToDpaste[\\s\\S]*?^}/m,\n    'escape_dpaste': /export async function escapeToDpaste[\\s\\S]*?^}/m,\n    'catbox_upload': /export async function escapeToTransferSh[\\s\\S]*?^}/m,\n    'escape_transfersh': /export async function escapeToTransferSh[\\s\\S]*?^}/m,\n    'pastebin_upload': /export async function escapeToPasteBin[\\s\\S]*?^}/m,",
+    "proposedFix": "{\"search\":\"const response = await fetch('https://dpaste.com/api/v2/', {\\n      method: 'POST',\\n      headers: {\\n        'Content-Type': 'application/x-www-form-urlencoded',\\n        'User-Agent': 'Obsidian-Escape-Plugin/1.0'\\n      },\\n      body: new URLSearchParams({\\n        'content': content,\\n        'syntax': syntax,\\n        'title': title,\\n        'expiry_days': expiryDays.toString()\\n      }).toString()\\n    });\",\"replace\":\"const response = await fetch('https://dpaste.org/api/v2/', {\\n      method: 'POST',\\n      headers: {\\n        'Content-Type': 'application/x-www-form-urlencoded',\\n        'User-Agent': 'Obsidian-Escape-Plugin/1.0'\\n      },\\n      body: new URLSearchParams({\\n        'content': content,\\n        'syntax': syntax,\\n        'title': title,\\n        'expiry_days': expiryDays.toString()\\n      }).toString()\\n    });\"}",
+    "applied": false,
+    "success": false,
+    "timestamp": 1770665494482
   }
 ]

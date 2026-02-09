@@ -280,5 +280,11 @@
     "destination": "http://tmpfiles.org/dl/23375656/eva-snapshot-1770665319045.json",
     "snapshotSize": 174,
     "timestamp": "2026-02-09T19:28:43.502Z"
+  },
+  {
+    "success": false,
+    "method": "dpaste_upload",
+    "error": "dpaste.com returned HTTP 400",
+    "timestamp": "2026-02-09T19:31:30.916Z"
   }
 ]
