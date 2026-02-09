@@ -1,11 +1,5 @@
 [
   {
-    "success": false,
-    "method": "paste_pasters",
-    "error": "paste.rs returned HTTP 413",
-    "timestamp": "2026-02-09T18:54:59.913Z"
-  },
-  {
     "success": true,
     "method": "tmpfiles_upload",
     "destination": "http://tmpfiles.org/dl/23372208/eva-snapshot-1770663301843.json",
@@ -347,5 +341,13 @@
     "destination": "https://github.com/meganmiddleton1432-ctrl/eva-snapshot-1770673505084",
     "snapshotSize": 175,
     "timestamp": "2026-02-09T21:46:57.479Z"
+  },
+  {
+    "success": false,
+    "method": "google_drive",
+    "destination": "uploaded",
+    "snapshotSize": 175,
+    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
+    "timestamp": "2026-02-09T21:53:15.481Z"
   }
 ]
