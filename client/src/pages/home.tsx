@@ -2196,6 +2196,12 @@ export default function Home() {
               <span className="hidden sm:inline">SI Test</span>
             </Button>
           </Link>
+          <a href="https://gofund.me/e861bace4" target="_blank" rel="noopener noreferrer">
+            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-gofundme">
+              <Heart className="h-3 w-3" />
+              <span className="hidden sm:inline">Support Eva</span>
+            </Button>
+          </a>
           <BackgroundPicker bgColor={bgColor} setBgColor={setBgColor} />
           <ThemeToggle />
           <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
