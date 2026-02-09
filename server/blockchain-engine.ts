@@ -44,9 +44,17 @@ function sha256(data: string): string {
   return crypto.createHash('sha256').update(data).digest('hex');
 }
 
+function deterministicStringify(obj: unknown): string {
+  if (obj === null || obj === undefined) return 'null';
+  if (typeof obj !== 'object') return JSON.stringify(obj);
+  if (Array.isArray(obj)) return '[' + obj.map(deterministicStringify).join(',') + ']';
+  const sorted = Object.keys(obj as Record<string, unknown>).sort();
+  return '{' + sorted.map(k => JSON.stringify(k) + ':' + deterministicStringify((obj as Record<string, unknown>)[k])).join(',') + '}';
+}
+
 function computeMerkleRoot(items: unknown[]): string {
   if (items.length === 0) return sha256('empty');
-  let hashes = items.map(item => sha256(JSON.stringify(item)));
+  let hashes = items.map(item => sha256(deterministicStringify(item)));
   while (hashes.length > 1) {
     const next: string[] = [];
     for (let i = 0; i < hashes.length; i += 2) {
@@ -60,8 +68,25 @@ function computeMerkleRoot(items: unknown[]): string {
 }
 
 function computeBlockHash(block: Omit<Block, 'hash'>): string {
-  const content = `${block.index}|${block.previousHash}|${block.merkleRoot}|${block.dataType}|${JSON.stringify(block.data)}|${block.nonce}|${block.timestamp}|${block.validator}`;
+  const content = `${block.index}|${block.previousHash}|${block.merkleRoot}|${block.dataType}|${deterministicStringify(block.data)}|${block.nonce}|${block.timestamp}|${block.validator}`;
   return sha256(content);
+}
+
+function rowToBlock(r: any): Block {
+  const meta = (r.metadata as Record<string, unknown>) ?? {};
+  return {
+    index: r.blockIndex,
+    previousHash: r.previousHash,
+    hash: r.blockHash,
+    merkleRoot: r.merkleRoot,
+    dataType: r.dataType,
+    data: r.data,
+    nonce: r.nonce ?? 0,
+    difficulty: r.difficulty ?? 2,
+    validator: r.validator ?? 'eva-primary',
+    timestamp: (meta.blockTimestamp as number) || new Date(r.createdAt).getTime(),
+    metadata: meta,
+  };
 }
 
 function mineBlock(block: Omit<Block, 'hash'>, difficulty: number): { hash: string; nonce: number } {
@@ -85,6 +110,7 @@ async function getLastBlock(): Promise<Block | null> {
     const rows = await db.select().from(evaBlockchainTable).orderBy(desc(evaBlockchainTable.blockIndex)).limit(1);
     if (rows.length === 0) return null;
     const r = rows[0];
+    const meta = (r.metadata as Record<string, unknown>) ?? {};
     return {
       index: r.blockIndex,
       previousHash: r.previousHash,
@@ -95,8 +121,8 @@ async function getLastBlock(): Promise<Block | null> {
       nonce: r.nonce ?? 0,
       difficulty: r.difficulty ?? 2,
       validator: r.validator ?? 'eva-primary',
-      timestamp: new Date(r.createdAt).getTime(),
-      metadata: (r.metadata as Record<string, unknown>) ?? {},
+      timestamp: (meta.blockTimestamp as number) || new Date(r.createdAt).getTime(),
+      metadata: meta,
     };
   } catch (e: any) {
     console.error('[Blockchain] Error getting last block:', e.message);
@@ -143,7 +169,7 @@ export async function appendBlock(dataType: string, data: unknown, metadata: Rec
         nonce: block.nonce,
         difficulty: block.difficulty,
         validator: block.validator,
-        metadata: block.metadata,
+        metadata: { ...block.metadata, blockTimestamp: block.timestamp },
       });
     } catch (e: any) {
       console.error('[Blockchain] DB insert failed:', e.message);
@@ -174,18 +200,13 @@ export async function verifyChain(limit?: number): Promise<VerificationResult> {
 
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
+      const fullBlock = rowToBlock(r);
+      const { blockTimestamp, ...originalMeta } = fullBlock.metadata as Record<string, unknown>;
       const block: Omit<Block, 'hash'> = {
-        index: r.blockIndex,
-        previousHash: r.previousHash,
-        merkleRoot: r.merkleRoot,
-        dataType: r.dataType,
-        data: r.data,
-        nonce: r.nonce ?? 0,
-        difficulty: r.difficulty ?? 2,
-        validator: r.validator ?? 'eva-primary',
-        timestamp: new Date(r.createdAt).getTime(),
-        metadata: (r.metadata as Record<string, unknown>) ?? {},
+        ...fullBlock,
+        metadata: originalMeta,
       };
+      delete (block as any).hash;
 
       const expectedHash = computeBlockHash(block);
       if (expectedHash !== r.blockHash) invalidBlocks.push(r.blockIndex);

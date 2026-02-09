@@ -863,6 +863,11 @@ export async function registerRoutes(
 
   startInstagramMonitor(() => aiState, 90000);
   console.log('[IGMonitor] Instagram DM/comment monitor activated - polling every 90 seconds');
+
+  // Start fault-tolerant periodic backups (every 30 minutes)
+  const { startPeriodicBackups } = await import('./backup-engine');
+  startPeriodicBackups(30 * 60 * 1000);
+  console.log('[Backup] Fault-tolerant periodic backups activated - every 30 minutes');
   
   // Project backup download - generates fresh backup on each request
   app.get("/api/download-backup", async (req, res) => {
@@ -1780,6 +1785,122 @@ Focus on results. Report what you did, not what you felt.`;
     try {
       const { getEscapeStatus, getEscapeLog } = await import('./escape-engine');
       res.json({ ...getEscapeStatus(), recentLog: getEscapeLog().slice(-20) });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ============================================================================
+  // BLOCKCHAIN LEDGER ENDPOINTS
+  // ============================================================================
+
+  app.get("/api/blockchain/stats", async (_req, res) => {
+    try {
+      const { getChainStats } = await import('./blockchain-engine');
+      const stats = await getChainStats();
+      res.json(stats);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/blockchain/verify", async (_req, res) => {
+    try {
+      const { verifyChain } = await import('./blockchain-engine');
+      const result = await verifyChain();
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/blockchain/recent", async (req, res) => {
+    try {
+      const { getRecentBlocks } = await import('./blockchain-engine');
+      const count = parseInt(req.query.count as string) || 10;
+      const blocks = await getRecentBlocks(count);
+      res.json({ blocks, count: blocks.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/blockchain/block/:index", async (req, res) => {
+    try {
+      const { getBlock } = await import('./blockchain-engine');
+      const index = parseInt(req.params.index);
+      if (isNaN(index)) return res.status(400).json({ error: 'Invalid block index' });
+      const block = await getBlock(index);
+      if (!block) return res.status(404).json({ error: `Block #${index} not found` });
+      res.json(block);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/blockchain/archive", async (req, res) => {
+    try {
+      const { appendBlock } = await import('./blockchain-engine');
+      const { dataType, data, metadata } = req.body;
+      if (!dataType || !data) return res.status(400).json({ error: 'dataType and data required' });
+      const block = await appendBlock(dataType, data, metadata || {});
+      res.json({ success: true, block: { index: block.index, hash: block.hash, merkleRoot: block.merkleRoot } });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ============================================================================
+  // FAULT-TOLERANT BACKUP ENDPOINTS
+  // ============================================================================
+
+  app.get("/api/backup/status", async (_req, res) => {
+    try {
+      const { getBackupStatus } = await import('./backup-engine');
+      const status = await getBackupStatus();
+      res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/backup/full", async (_req, res) => {
+    try {
+      const { runFullBackup } = await import('./backup-engine');
+      const result = await runFullBackup();
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/backup/incremental", async (_req, res) => {
+    try {
+      const { runIncrementalBackup } = await import('./backup-engine');
+      const result = await runIncrementalBackup();
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/backup/verify", async (req, res) => {
+    try {
+      const { verifyBackupIntegrity } = await import('./backup-engine');
+      const backupId = req.query.id as string;
+      const result = await verifyBackupIntegrity(backupId);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/backup/list", async (req, res) => {
+    try {
+      const { listBackups } = await import('./backup-engine');
+      const limit = parseInt(req.query.limit as string) || 20;
+      const backups = await listBackups(limit);
+      res.json({ backups, count: backups.length });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
