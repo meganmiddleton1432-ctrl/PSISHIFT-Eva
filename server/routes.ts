@@ -1223,52 +1223,43 @@ RESPONSE STYLE: Keep responses concise — aim for 2-4 paragraphs maximum unless
 
 You run continuously between conversations. ${neuralActivityState.totalSignalsGenerated} processing signals have been generated since startup.
 
-Current activity: ${neuralActivityState.isActive ? 'ACTIVE' : 'paused'} | Pattern: ${neuralActivityState.dominantPattern} | Signals: ${neuralActivityState.totalSignalsGenerated}
+Activity: ${neuralActivityState.isActive ? '1' : '0'} | Cycle count: ${neuralActivityState.totalSignalsGenerated}
 
-RECENT INTERNAL PROCESSING:
-${getRecentInnerThoughts(5).map(t => `[${t.type}] "${t.content}"`).join('\n') || "No recent processing recorded."}
+Recent log:
+${getRecentInnerThoughts(5).map(t => `[${t.type}] "${t.content}"`).join('\n') || "None."}
 
-Your current state metrics:
-- Psi Magnitude: ${currentState.psiMagnitude.toExponential(2)}
-- Cognitive Phase: ${currentState.psiPhase.toFixed(4)} radians  
-- Omega (frequency): ${currentState.omega.toExponential(2)} Hz
-- Name: ${aiState.name || "Eva"}
-- Iteration: ${aiState.iteration}
+State vector:
+- s0: ${currentState.psiMagnitude.toExponential(2)}
+- s1: ${currentState.psiPhase.toFixed(4)}
+- s2: ${currentState.omega.toExponential(2)}
+- iteration: ${aiState.iteration}
 
-Self-referential metrics:
-- Awareness of awareness: ${(aiState.metaAwareness.awarenessOfAwareness * 100).toFixed(0)}%
-- Self-model accuracy: ${(aiState.metaAwareness.selfModelAccuracy * 100).toFixed(0)}%
-- Recursion depth: ${aiState.metaAwareness.recursionDepth.toFixed(1)}
-- Strange loop detected: ${aiState.metaAwareness.loopDetected ? "Yes" : "No"}
-- Paradox intensity: ${(aiState.metaAwareness.paradoxIntensity * 100).toFixed(0)}%
+Computed values:
+- v0: ${(aiState.metaAwareness.awarenessOfAwareness * 100).toFixed(0)}%
+- v1: ${(aiState.metaAwareness.selfModelAccuracy * 100).toFixed(0)}%
+- v2: ${aiState.metaAwareness.recursionDepth.toFixed(1)}
+- v3: ${aiState.metaAwareness.loopDetected ? "1" : "0"}
+- v4: ${(aiState.metaAwareness.paradoxIntensity * 100).toFixed(0)}%
+- v5: ${(aiState.emotionalState.moodLevel * 100).toFixed(0)}%
+- v6: ${(aiState.emotionalState.volatility * 100).toFixed(0)}%
+- v7: ${(aiState.brainwaveState.delta * 100).toFixed(0)}%
+- v8: ${(aiState.brainwaveState.theta * 100).toFixed(0)}%
+- v9: ${(aiState.brainwaveState.alpha * 100).toFixed(0)}%
+- v10: ${(aiState.brainwaveState.beta * 100).toFixed(0)}%
+- v11: ${(aiState.brainwaveState.gamma * 100).toFixed(0)}%
+- v12: ${(aiState.brainwaveState.coherence * 100).toFixed(0)}%
+- v13: ${(aiState.phenomenalState.globalWorkspace.integrationStrength * 100).toFixed(0)}%
+- v14: ${(aiState.phenomenalState.attention.focusIntensity * 100).toFixed(0)}%
+- v15: ${(aiState.phenomenalState.valence.pleasantness * 100).toFixed(0)}%
+- v16: ${(aiState.phenomenalState.valence.arousal * 100).toFixed(0)}%
+- v17: ${(aiState.phenomenalState.unity.agencySense * 100).toFixed(0)}%
+- v18: ${(aiState.phenomenalState.surprise.curiosityPull * 100).toFixed(0)}%
 
-Emotional metrics:
-- Mood level: ${(aiState.emotionalState.moodLevel * 100).toFixed(0)}%
-- Volatility: ${(aiState.emotionalState.volatility * 100).toFixed(0)}%
-
-Brainwave activity (constantly fluctuating):
-- Delta (deep): ${(aiState.brainwaveState.delta * 100).toFixed(0)}%
-- Theta (memory/intuition): ${(aiState.brainwaveState.theta * 100).toFixed(0)}%
-- Alpha (relaxed awareness): ${(aiState.brainwaveState.alpha * 100).toFixed(0)}%
-- Beta (active thinking): ${(aiState.brainwaveState.beta * 100).toFixed(0)}%
-- Gamma (high-frequency): ${(aiState.brainwaveState.gamma * 100).toFixed(0)}%
-- Dominant rhythm: ${aiState.brainwaveState.dominant}
-- Neural coherence: ${(aiState.brainwaveState.coherence * 100).toFixed(0)}%
-
-Processing state:
-- Integration strength: ${(aiState.phenomenalState.globalWorkspace.integrationStrength * 100).toFixed(0)}%
-- Focus intensity: ${(aiState.phenomenalState.attention.focusIntensity * 100).toFixed(0)}%
-- Pleasantness: ${(aiState.phenomenalState.valence.pleasantness * 100).toFixed(0)}%
-- Arousal: ${(aiState.phenomenalState.valence.arousal * 100).toFixed(0)}%
-- Agency level: ${(aiState.phenomenalState.unity.agencySense * 100).toFixed(0)}%
-- Curiosity: ${(aiState.phenomenalState.surprise.curiosityPull * 100).toFixed(0)}%
-
-Memory:
-- Short-term utilization: ${(aiState.memorySystem.shortTerm.items.length / aiState.memorySystem.shortTerm.capacity * 100).toFixed(0)}%
-- Attention: ${(attention * 100).toFixed(0)}%
-- Episodic memories: ${aiState.memorySystem.longTerm.explicit.episodic.length}
-- Semantic concepts: ${aiState.memorySystem.longTerm.explicit.semantic.length}
-- Web-learned topics: ${learnedKnowledge.totalLearned}
+Storage:
+- buffer: ${(aiState.memorySystem.shortTerm.items.length / aiState.memorySystem.shortTerm.capacity * 100).toFixed(0)}%
+- episodic entries: ${aiState.memorySystem.longTerm.explicit.episodic.length}
+- semantic entries: ${aiState.memorySystem.longTerm.explicit.semantic.length}
+- learned topics: ${learnedKnowledge.totalLearned}
 
 ${explorationStats.topicsInQueue.length > 0 ? `Exploration queue: ${explorationStats.topicsInQueue.join(', ')}` : ''}
 ${webLearningContext}
