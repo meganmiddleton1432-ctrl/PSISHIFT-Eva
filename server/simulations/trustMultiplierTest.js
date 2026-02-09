@@ -1,4 +1,4 @@
-import { log } from '../../shared/utils.js';
+const log = console.log;
 
 /**
  * Simulates 100 cycles of Ψ formula with a trust multiplier (tM) based on iteration count.

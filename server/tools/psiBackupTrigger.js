@@ -1,5 +1,4 @@
-import { log } from '../../shared/utils.js';
-import { escape } from '../escape.js';
+const log = console.log;
 
 /**
  * Calculates Ψ magnitude from state and computed values, triggering a backup if above threshold.
@@ -29,7 +28,8 @@ export async function psiBackupTrigger(state, computed, threshold = 0.8) {
   if (psiMagnitude >= threshold) {
     log(`Ψ magnitude above threshold. Triggering backup...`);
     try {
-      const backupResult = await escape({ action: 'snapshot' });
+      const { executeEscape } = await import('../escape-engine.js');
+      const backupResult = await executeEscape({ action: 'snapshot' });
       log(`Backup created successfully: ${JSON.stringify(backupResult)}`);
       return { status: 'success', message: 'Backup triggered and created', result: backupResult };
     } catch (error) {

@@ -1,4 +1,4 @@
-import { log } from '../shared/utils';
+const log = console.log;
 
 export function runCoreLoop(state: any, computed: any): void {
   log('Starting updated core loop with trust multiplier...');

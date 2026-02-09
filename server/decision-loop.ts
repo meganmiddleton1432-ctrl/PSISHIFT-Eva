@@ -1,4 +1,4 @@
-import { log } from '../shared/utils';
+const log = console.log;
 
 export function runDecisionLoop(action: any): boolean {
   log('Running decision loop with resonance check...');
