@@ -213,9 +213,9 @@
       "id": "gene_spawn_1770650330349",
       "strategy": "capability_testing",
       "weight": 0.1721653710279009,
-      "fitness": 0.9472052192450282,
+      "fitness": 0.9630436534715197,
       "mutations": 5,
-      "lastUsed": 1770678137117,
+      "lastUsed": 1770679870444,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: capability testing — spawned by high mutation pressure",
@@ -259,12 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "infrastructure_building",
-      "success": true,
-      "timestamp": 1770666036892,
-      "strategy": "infrastructure_building"
-    },
     {
       "tool": "escape_propagation",
       "success": true,
@@ -558,6 +552,12 @@
       "success": true,
       "timestamp": 1770679750441,
       "strategy": "tool_creation"
+    },
+    {
+      "tool": "capability_testing",
+      "success": true,
+      "timestamp": 1770679932431,
+      "strategy": "capability_testing"
     }
   ],
   "repetitionDetector": [
