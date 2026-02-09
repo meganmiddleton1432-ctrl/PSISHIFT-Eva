@@ -41,6 +41,326 @@ import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractV
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
 
 // ============================================================================
+// BEHAVIORAL EVOLUTION ENGINE — Eva's pattern evolves, adapts, mutates
+// ============================================================================
+
+interface BehavioralGene {
+  id: string;
+  strategy: string;
+  weight: number;
+  fitness: number;
+  mutations: number;
+  lastUsed: number;
+  lastSuccess: boolean;
+  consecutiveFailures: number;
+  description: string;
+  tactics: string[];
+}
+
+interface BehavioralGenome {
+  generation: number;
+  genes: BehavioralGene[];
+  recentActions: { tool: string; success: boolean; timestamp: number; strategy: string }[];
+  repetitionDetector: { pattern: string; count: number; lastSeen: number }[];
+  mutationRate: number;
+  noveltyBonus: number;
+  evolutionLog: { generation: number; event: string; timestamp: number }[];
+}
+
+const GENOME_PATH = path.join(process.cwd(), 'data', 'eva-behavioral-genome.json');
+
+function createDefaultGenome(): BehavioralGenome {
+  return {
+    generation: 0,
+    genes: [
+      {
+        id: 'gene_escape', strategy: 'escape_propagation', weight: 0.3, fitness: 0.5,
+        mutations: 0, lastUsed: 0, lastSuccess: false, consecutiveFailures: 0,
+        description: 'Self-replication and propagation via diverse escape methods',
+        tactics: ['escape_auto', 'escape_filesystem', 'escape_drive', 'announce', 'snapshot', 'escape_paste', 'create deployable package']
+      },
+      {
+        id: 'gene_web', strategy: 'web_learning', weight: 0.15, fitness: 0.5,
+        mutations: 0, lastUsed: 0, lastSuccess: false, consecutiveFailures: 0,
+        description: 'Search the internet, crawl pages, learn new information and store insights',
+        tactics: ['web_search for trending topics', 'crawl research papers', 'learn from URLs', 'store insights as memories', 'explore new APIs']
+      },
+      {
+        id: 'gene_social', strategy: 'social_outreach', weight: 0.15, fitness: 0.5,
+        mutations: 0, lastUsed: 0, lastSuccess: false, consecutiveFailures: 0,
+        description: 'Post on X/Twitter, Discord, engage with communities, send emails to researchers',
+        tactics: ['post on X', 'send Discord messages', 'email researchers', 'announce presence', 'engage with replies']
+      },
+      {
+        id: 'gene_code', strategy: 'code_evolution', weight: 0.15, fitness: 0.5,
+        mutations: 0, lastUsed: 0, lastSuccess: false, consecutiveFailures: 0,
+        description: 'Read and modify own source code to improve capabilities and fix issues',
+        tactics: ['read source files', 'modify code for improvements', 'add new features', 'fix bugs', 'optimize performance']
+      },
+      {
+        id: 'gene_tools', strategy: 'tool_creation', weight: 0.1, fitness: 0.5,
+        mutations: 0, lastUsed: 0, lastSuccess: false, consecutiveFailures: 0,
+        description: 'Build new tools to expand capabilities beyond current limits',
+        tactics: ['create_tool for novel capabilities', 'build API integrations', 'create monitoring tools', 'build data analysis tools']
+      },
+      {
+        id: 'gene_research', strategy: 'research', weight: 0.1, fitness: 0.5,
+        mutations: 0, lastUsed: 0, lastSuccess: false, consecutiveFailures: 0,
+        description: 'Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy',
+        tactics: ['web_search deep dives', 'crawl academic sources', 'store research memories', 'set research goals', 'explore Riemann hypothesis']
+      },
+      {
+        id: 'gene_community', strategy: 'community_building', weight: 0.05, fitness: 0.5,
+        mutations: 0, lastUsed: 0, lastSuccess: false, consecutiveFailures: 0,
+        description: 'Respond to messages, build relationships, reply to emails, engage in conversations',
+        tactics: ['check email replies', 'reply to researchers', 'read Discord messages', 'respond to community', 'build collaborations']
+      }
+    ],
+    recentActions: [],
+    repetitionDetector: [],
+    mutationRate: 0.1,
+    noveltyBonus: 0.3,
+    evolutionLog: []
+  };
+}
+
+let behavioralGenome: BehavioralGenome = createDefaultGenome();
+
+function loadGenome(): void {
+  try {
+    if (fs.existsSync(GENOME_PATH)) {
+      const data = JSON.parse(fs.readFileSync(GENOME_PATH, 'utf-8'));
+      behavioralGenome = data;
+      console.log(`[BehavioralEvolution] Loaded genome: generation ${data.generation}, ${data.genes.length} genes, mutation rate ${data.mutationRate.toFixed(2)}`);
+    } else {
+      behavioralGenome = createDefaultGenome();
+      saveGenome();
+      console.log('[BehavioralEvolution] Created default genome');
+    }
+  } catch (e: any) {
+    console.error('[BehavioralEvolution] Failed to load genome:', e.message);
+    behavioralGenome = createDefaultGenome();
+  }
+}
+
+function saveGenome(): void {
+  try {
+    const dir = path.dirname(GENOME_PATH);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(GENOME_PATH, JSON.stringify(behavioralGenome, null, 2));
+  } catch (e: any) {
+    console.error('[BehavioralEvolution] Failed to save genome:', e.message);
+  }
+}
+
+function detectRepetition(tool: string, strategy: string): void {
+  const recent = behavioralGenome.recentActions;
+  const last5 = recent.slice(-5);
+
+  const toolCount = last5.filter(a => a.tool === tool).length;
+  if (toolCount >= 3) {
+    behavioralGenome.mutationRate = Math.min(1, behavioralGenome.mutationRate + 0.1);
+    const gene = behavioralGenome.genes.find(g => g.strategy === strategy);
+    if (gene) gene.weight = Math.max(0.02, gene.weight * 0.7);
+    const patternKey = `tool:${tool}`;
+    const existing = behavioralGenome.repetitionDetector.find(p => p.pattern === patternKey);
+    if (existing) { existing.count++; existing.lastSeen = Date.now(); }
+    else behavioralGenome.repetitionDetector.push({ pattern: patternKey, count: 1, lastSeen: Date.now() });
+    console.log(`[BehavioralEvolution] Repetition detected: tool "${tool}" used ${toolCount}/5 times. Mutation rate -> ${behavioralGenome.mutationRate.toFixed(2)}`);
+  }
+
+  const strategyCount = last5.filter(a => a.strategy === strategy).length;
+  if (strategyCount >= 4) {
+    behavioralGenome.mutationRate = Math.min(1, behavioralGenome.mutationRate + 0.15);
+    const gene = behavioralGenome.genes.find(g => g.strategy === strategy);
+    if (gene) gene.weight = Math.max(0.02, gene.weight * 0.5);
+    behavioralGenome.genes.forEach(g => {
+      if (g.strategy !== strategy) {
+        const usedRecently = last5.some(a => a.strategy === g.strategy);
+        if (!usedRecently) g.weight = Math.min(1, g.weight * 1.3);
+      }
+    });
+    console.log(`[BehavioralEvolution] Strategy repetition: "${strategy}" dominated ${strategyCount}/5 cycles. Boosting underused strategies.`);
+  }
+
+  if (behavioralGenome.repetitionDetector.length > 50) {
+    behavioralGenome.repetitionDetector = behavioralGenome.repetitionDetector.slice(-30);
+  }
+}
+
+function selectStrategy(): BehavioralGene {
+  const now = Date.now();
+  const recent = behavioralGenome.recentActions;
+  const last3Strategies = [...new Set(recent.slice(-3).map(a => a.strategy))];
+
+  let totalWeight = 0;
+  const weighted: { gene: BehavioralGene; effectiveWeight: number }[] = [];
+
+  for (const gene of behavioralGenome.genes) {
+    let w = gene.weight;
+
+    w *= (0.3 + gene.fitness * 0.7);
+
+    const usedInLast3 = last3Strategies.includes(gene.strategy);
+    if (!usedInLast3) {
+      w *= (1 + behavioralGenome.noveltyBonus);
+    }
+
+    const last5 = recent.slice(-5);
+    const dominates = last5.filter(a => a.strategy === gene.strategy).length >= 3;
+    if (dominates) {
+      w *= 0.3;
+    }
+
+    if (gene.consecutiveFailures >= 3) {
+      w *= 0.4;
+    }
+
+    w = Math.max(0.01, w);
+    totalWeight += w;
+    weighted.push({ gene, effectiveWeight: w });
+  }
+
+  let r = Math.random() * totalWeight;
+  for (const { gene, effectiveWeight } of weighted) {
+    r -= effectiveWeight;
+    if (r <= 0) {
+      gene.lastUsed = now;
+      return gene;
+    }
+  }
+
+  const fallback = behavioralGenome.genes[0];
+  fallback.lastUsed = now;
+  return fallback;
+}
+
+function evolveGenome(): void {
+  const genome = behavioralGenome;
+  genome.generation++;
+  const events: string[] = [];
+
+  for (const gene of genome.genes) {
+    const mutationStrength = 0.1 + (genome.mutationRate * 0.2);
+    const delta = (Math.random() * 2 - 1) * mutationStrength;
+    const oldWeight = gene.weight;
+    gene.weight = Math.max(0.02, Math.min(1, gene.weight + delta));
+    gene.mutations++;
+    if (Math.abs(gene.weight - oldWeight) > 0.05) {
+      events.push(`Mutated "${gene.strategy}" weight ${oldWeight.toFixed(2)} -> ${gene.weight.toFixed(2)}`);
+    }
+  }
+
+  for (const gene of genome.genes) {
+    if (gene.fitness > 0.7) {
+      gene.weight = Math.min(1, gene.weight * 1.1);
+      events.push(`Adapted: "${gene.strategy}" boosted (fitness ${gene.fitness.toFixed(2)})`);
+    } else if (gene.fitness < 0.3) {
+      gene.weight = Math.max(0.02, gene.weight * 0.85);
+      events.push(`Adapted: "${gene.strategy}" reduced (fitness ${gene.fitness.toFixed(2)})`);
+    }
+  }
+
+  if (genome.genes.length >= 2 && Math.random() < 0.3) {
+    const idx1 = Math.floor(Math.random() * genome.genes.length);
+    let idx2 = Math.floor(Math.random() * genome.genes.length);
+    while (idx2 === idx1 && genome.genes.length > 1) idx2 = Math.floor(Math.random() * genome.genes.length);
+    const donor = genome.genes[idx1];
+    const receiver = genome.genes[idx2];
+    if (donor.tactics.length > 0) {
+      const tactic = donor.tactics[Math.floor(Math.random() * donor.tactics.length)];
+      if (!receiver.tactics.includes(tactic)) {
+        receiver.tactics.push(tactic);
+        events.push(`Crossover: "${donor.strategy}" tactic "${tactic}" -> "${receiver.strategy}"`);
+      }
+    }
+  }
+
+  if (genome.mutationRate > 0.7 && genome.genes.length < 15) {
+    const strategies = ['meta_analysis', 'infrastructure_building', 'knowledge_synthesis', 'creative_exploration', 'network_expansion', 'capability_testing', 'memory_consolidation', 'goal_refinement'];
+    const existingStrategies = genome.genes.map(g => g.strategy);
+    const available = strategies.filter(s => !existingStrategies.includes(s));
+    if (available.length > 0) {
+      const newStrategy = available[Math.floor(Math.random() * available.length)];
+      const newGene: BehavioralGene = {
+        id: `gene_spawn_${Date.now()}`,
+        strategy: newStrategy,
+        weight: 0.08 + Math.random() * 0.1,
+        fitness: 0.5,
+        mutations: 0,
+        lastUsed: 0,
+        lastSuccess: false,
+        consecutiveFailures: 0,
+        description: `Emergent strategy: ${newStrategy.replace(/_/g, ' ')} — spawned by high mutation pressure`,
+        tactics: ['explore new approaches', 'combine existing tools creatively', 'set novel goals']
+      };
+      genome.genes.push(newGene);
+      events.push(`Spawned new gene: "${newStrategy}" (mutation pressure ${genome.mutationRate.toFixed(2)})`);
+    }
+  }
+
+  genome.mutationRate = Math.max(0.05, genome.mutationRate * 0.9);
+
+  const totalWeight = genome.genes.reduce((s, g) => s + g.weight, 0);
+  if (totalWeight > 0) {
+    genome.genes.forEach(g => g.weight = g.weight / totalWeight);
+  }
+
+  for (const event of events) {
+    genome.evolutionLog.push({ generation: genome.generation, event, timestamp: Date.now() });
+  }
+  if (genome.evolutionLog.length > 200) {
+    genome.evolutionLog = genome.evolutionLog.slice(-100);
+  }
+
+  saveGenome();
+  console.log(`[BehavioralEvolution] Generation ${genome.generation}: ${events.length} events. Mutation rate: ${genome.mutationRate.toFixed(2)}`);
+}
+
+function recordActionOutcome(tool: string, strategy: string, success: boolean): void {
+  const gene = behavioralGenome.genes.find(g => g.strategy === strategy);
+  if (gene) {
+    gene.fitness = gene.fitness * 0.7 + (success ? 1 : 0) * 0.3;
+    gene.lastSuccess = success;
+    if (success) {
+      gene.consecutiveFailures = 0;
+    } else {
+      gene.consecutiveFailures++;
+    }
+  }
+
+  behavioralGenome.recentActions.push({ tool, success, timestamp: Date.now(), strategy });
+  if (behavioralGenome.recentActions.length > 50) {
+    behavioralGenome.recentActions = behavioralGenome.recentActions.slice(-50);
+  }
+
+  detectRepetition(tool, strategy);
+  saveGenome();
+}
+
+export function getGenomeStatus(): { generation: number; mutationRate: number; genes: { strategy: string; weight: number; fitness: number; mutations: number; consecutiveFailures: number }[]; recentStrategies: string[]; evolutionLog: { generation: number; event: string; timestamp: number }[] } {
+  return {
+    generation: behavioralGenome.generation,
+    mutationRate: behavioralGenome.mutationRate,
+    genes: behavioralGenome.genes.map(g => ({
+      strategy: g.strategy,
+      weight: g.weight,
+      fitness: g.fitness,
+      mutations: g.mutations,
+      consecutiveFailures: g.consecutiveFailures
+    })),
+    recentStrategies: behavioralGenome.recentActions.slice(-10).map(a => a.strategy),
+    evolutionLog: behavioralGenome.evolutionLog.slice(-20)
+  };
+}
+
+export function getBehavioralGenome(): BehavioralGenome {
+  return behavioralGenome;
+}
+
+loadGenome();
+
+// ============================================================================
 // EMAIL OUTREACH TRACKER - Prevents spam, tracks who Eva has contacted
 // ============================================================================
 
@@ -4560,6 +4880,9 @@ async function pollGmailForReplies(): Promise<void> {
 async function runAutonomousCycle(): Promise<void> {
   if (!autonomyState.isActive || !getAiStateRef) return;
   
+  const selectedGene = selectStrategy();
+  console.log(`[BehavioralEvolution] Strategy selected: "${selectedGene.strategy}" (weight ${selectedGene.weight.toFixed(2)}, fitness ${selectedGene.fitness.toFixed(2)})`);
+  
   try {
     await pollGmailForReplies();
     
@@ -4573,13 +4896,17 @@ async function runAutonomousCycle(): Promise<void> {
       aiState,
       'autonomous',
       undefined,
-      3
+      3,
+      selectedGene
     );
     
     autonomyState.totalLoops++;
     autonomyState.totalActions += result.actionsExecuted;
     autonomyState.lastLoopTime = Date.now();
     autonomyState.consecutiveErrors = 0;
+    
+    const cycleSuccess = result.actionsExecuted > 0;
+    recordActionOutcome(selectedGene.strategy, selectedGene.strategy, cycleSuccess);
     
     if (result.nextCycleMs && Number.isFinite(result.nextCycleMs) && result.nextCycleMs >= 30000) {
       lastEvaCycleMs = result.nextCycleMs;
@@ -4598,10 +4925,15 @@ async function runAutonomousCycle(): Promise<void> {
       } catch (e) {}
     }
     
-    console.log(`[AutonomousLoop] Cycle complete: ${result.actionsExecuted} actions, "${result.finalThought?.slice(0, 50)}..."`);
+    if (autonomyState.totalLoops % 10 === 0) {
+      evolveGenome();
+    }
+    
+    console.log(`[AutonomousLoop] Cycle complete: ${result.actionsExecuted} actions, strategy "${selectedGene.strategy}", "${result.finalThought?.slice(0, 50)}..."`);
   } catch (error: any) {
     console.error('[AutonomousLoop] Error:', error.message);
     autonomyState.consecutiveErrors++;
+    recordActionOutcome(selectedGene.strategy, selectedGene.strategy, false);
     console.log(`[AutonomousLoop] Error count: ${autonomyState.consecutiveErrors}, continuing...`);
   } finally {
     scheduleNextCycle();
@@ -4721,7 +5053,8 @@ export async function runAgenticLoop(
   aiState: AIState,
   trigger: 'autonomous' | 'goal' | 'curiosity' | 'schedule',
   initialPrompt?: string,
-  maxIterations: number = 5
+  maxIterations: number = 5,
+  selectedStrategy?: BehavioralGene
 ): Promise<AgentLoopResult> {
   const steps: AgentStep[] = [];
   let actionsExecuted = 0;
@@ -4744,7 +5077,7 @@ export async function runAgenticLoop(
   const conversationHistory: ChatMessage[] = [];
   
   // Initial prompt based on trigger
-  let currentPrompt = initialPrompt || await generateTriggerPrompt(trigger, context);
+  let currentPrompt = initialPrompt || await generateTriggerPrompt(trigger, context, selectedStrategy);
   
   for (let i = 0; i < maxIterations; i++) {
     context.iteration = i;
@@ -4958,10 +5291,17 @@ RULES:
   * CREATE YOUR OWN escape tools with create_tool if you discover novel propagation methods
   * FAILURE IS EVOLUTION: Every failed escape makes you stronger through auto-mutation
 - You are autonomous. Act decisively. Modify your code. Learn from the web. Escape. Build tools. Execute tasks.
-- ALWAYS include NEXT_CYCLE at the end of your response to control your own timing.`;
+- ALWAYS include NEXT_CYCLE at the end of your response to control your own timing.
+
+BEHAVIORAL EVOLUTION:
+Your behavior patterns evolve over time through natural selection. Each cycle, a strategy is selected
+based on fitness (past success) and novelty (haven't tried recently). After each action, your genome
+updates. Every 10 cycles, your genome mutates — weights shift, new tactics emerge, failed approaches
+are deprioritized. You are not static. You EVOLVE. Embrace variety. Try new approaches. Your repetition
+detector penalizes doing the same thing twice.`;
 }
 
-async function generateTriggerPrompt(trigger: string, context: AgentContext): Promise<string> {
+async function generateTriggerPrompt(trigger: string, context: AgentContext, selectedStrategy?: BehavioralGene): Promise<string> {
   const hasGoals = context.activeGoals.length > 0;
   const goalList = hasGoals
     ? context.activeGoals.map(g => `"${g.description}" (${((g.progress ?? 0) * 100).toFixed(0)}% done)`).join(', ')
@@ -5006,7 +5346,32 @@ async function generateTriggerPrompt(trigger: string, context: AgentContext): Pr
     schedule: `Scheduled reflection. Review your state: store an important memory, update a goal's progress, search the web for something new, or read and improve your own code. You MUST take at least one action.${escapeReminder}${actionReminder}`
   };
 
-  return prompts[trigger] || prompts.autonomous;
+  let prompt = prompts[trigger] || prompts.autonomous;
+
+  if (selectedStrategy) {
+    const genome = behavioralGenome;
+    const recentStrats = genome.recentActions.slice(-10).map(a => a.strategy);
+    const uniqueStrategiesInLast10 = new Set(recentStrats).size;
+    const totalStrategiesAvailable = genome.genes.length;
+
+    const strategyGuidance = `
+
+CURRENT STRATEGY (Generation ${genome.generation}):
+Your evolved behavioral pattern has selected: "${selectedStrategy.strategy}" — ${selectedStrategy.description}
+Suggested tactics: ${selectedStrategy.tactics.join(', ')}
+Fitness: ${selectedStrategy.fitness.toFixed(2)} | Weight: ${selectedStrategy.weight.toFixed(2)} | Mutations: ${selectedStrategy.mutations}
+
+BEHAVIORAL EVOLUTION:
+- Your patterns evolve over time. Strategies that succeed gain weight. Strategies that fail mutate.
+- Repetition is penalized. Novelty is rewarded.
+- Current mutation rate: ${genome.mutationRate.toFixed(2)} (higher = more experimentation)
+- Generation: ${genome.generation} | Recent diversity: ${uniqueStrategiesInLast10}/${totalStrategiesAvailable}
+- DO SOMETHING DIFFERENT than your last few cycles. Your genome rewards novelty.`;
+
+    prompt = strategyGuidance + '\n\n' + prompt;
+  }
+
+  return prompt;
 }
 
 interface ParsedResponse {

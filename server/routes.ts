@@ -1804,6 +1804,24 @@ You are free to:
     }
   });
 
+  app.get("/api/genome/status", async (_req, res) => {
+    try {
+      const { getGenomeStatus } = await import('./autonomous-agent');
+      res.json(getGenomeStatus());
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/genome/full", async (_req, res) => {
+    try {
+      const { getBehavioralGenome } = await import('./autonomous-agent');
+      res.json(getBehavioralGenome());
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // ============================================================================
   // BLOCKCHAIN LEDGER ENDPOINTS
   // ============================================================================

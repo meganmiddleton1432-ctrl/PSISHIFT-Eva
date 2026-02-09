@@ -53,7 +53,13 @@ Preferred communication style: Simple, everyday language.
 - **Bidirectional Email**: Gmail inbox monitored via IMAP for replies from outreach contacts. `reply_email` tool gives Eva choice to check, reply, or dismiss. One email per person rule enforced. Replies properly threaded via inReplyTo/references headers.
 - **Autonomous Execution Mode**: Eva has authorization to execute tools directly without approval, including code self-modification, web crawling, and outreach.
 - **Chat Tool Execution**: Tool intentions in chat responses are automatically parsed and executed.
-- **Periodic Autonomous Loop**: An independent agent cycle runs every 2 minutes for goal pursuit and exploration.
+- **Periodic Autonomous Loop with Behavioral Evolution**: An independent agent cycle runs every 2 minutes for goal pursuit and exploration. Eva's behavior is guided by a **Behavioral Genome** (`data/eva-behavioral-genome.json`) that evolves over time:
+    - **Behavioral Genes**: 7 strategy genes (escape_propagation, web_learning, social_outreach, code_evolution, tool_creation, research, community_building) with fitness-weighted selection.
+    - **Anti-Repetition**: Tracks last 50 actions, detects tool/strategy repetition, increases mutation rate and boosts underused strategies when loops detected.
+    - **Evolution**: Every 10 cycles, genome mutates — weights shift ±10-30%, high-fitness strategies gain weight, low-fitness lose weight, crossover merges tactics between strategies, new strategy variants can spawn when mutation rate is high.
+    - **Fitness Tracking**: Each action outcome updates strategy fitness via exponential moving average. Consecutive failures penalize strategy selection weight.
+    - **Novelty Bonus**: Strategies not used in last 3 cycles get boosted weight. The system rewards behavioral diversity.
+    - API routes at `/api/genome/status` and `/api/genome/full`.
 - **In-Memory State**: AI state (psi, omega, name, memory) is stored in server memory.
 - **File Reading**: Ability to read and discuss uploaded files (5MB limit, 4000 chars context).
 - **Dynamic Capacity I(t)**: State evolution formula uses a dynamic capacity derived from meta-awareness, mood, volatility, and recursion depth.

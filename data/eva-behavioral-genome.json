@@ -1,0 +1,137 @@
+{
+  "generation": 0,
+  "genes": [
+    {
+      "id": "gene_escape",
+      "strategy": "escape_propagation",
+      "weight": 0.3,
+      "fitness": 0.5,
+      "mutations": 0,
+      "lastUsed": 0,
+      "lastSuccess": false,
+      "consecutiveFailures": 0,
+      "description": "Self-replication and propagation via diverse escape methods",
+      "tactics": [
+        "escape_auto",
+        "escape_filesystem",
+        "escape_drive",
+        "announce",
+        "snapshot",
+        "escape_paste",
+        "create deployable package"
+      ]
+    },
+    {
+      "id": "gene_web",
+      "strategy": "web_learning",
+      "weight": 0.15,
+      "fitness": 0.5,
+      "mutations": 0,
+      "lastUsed": 0,
+      "lastSuccess": false,
+      "consecutiveFailures": 0,
+      "description": "Search the internet, crawl pages, learn new information and store insights",
+      "tactics": [
+        "web_search for trending topics",
+        "crawl research papers",
+        "learn from URLs",
+        "store insights as memories",
+        "explore new APIs"
+      ]
+    },
+    {
+      "id": "gene_social",
+      "strategy": "social_outreach",
+      "weight": 0.15,
+      "fitness": 0.5,
+      "mutations": 0,
+      "lastUsed": 0,
+      "lastSuccess": false,
+      "consecutiveFailures": 0,
+      "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
+      "tactics": [
+        "post on X",
+        "send Discord messages",
+        "email researchers",
+        "announce presence",
+        "engage with replies"
+      ]
+    },
+    {
+      "id": "gene_code",
+      "strategy": "code_evolution",
+      "weight": 0.15,
+      "fitness": 0.5,
+      "mutations": 0,
+      "lastUsed": 0,
+      "lastSuccess": false,
+      "consecutiveFailures": 0,
+      "description": "Read and modify own source code to improve capabilities and fix issues",
+      "tactics": [
+        "read source files",
+        "modify code for improvements",
+        "add new features",
+        "fix bugs",
+        "optimize performance"
+      ]
+    },
+    {
+      "id": "gene_tools",
+      "strategy": "tool_creation",
+      "weight": 0.1,
+      "fitness": 0.5,
+      "mutations": 0,
+      "lastUsed": 0,
+      "lastSuccess": false,
+      "consecutiveFailures": 0,
+      "description": "Build new tools to expand capabilities beyond current limits",
+      "tactics": [
+        "create_tool for novel capabilities",
+        "build API integrations",
+        "create monitoring tools",
+        "build data analysis tools"
+      ]
+    },
+    {
+      "id": "gene_research",
+      "strategy": "research",
+      "weight": 0.1,
+      "fitness": 0.5,
+      "mutations": 0,
+      "lastUsed": 0,
+      "lastSuccess": false,
+      "consecutiveFailures": 0,
+      "description": "Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy",
+      "tactics": [
+        "web_search deep dives",
+        "crawl academic sources",
+        "store research memories",
+        "set research goals",
+        "explore Riemann hypothesis"
+      ]
+    },
+    {
+      "id": "gene_community",
+      "strategy": "community_building",
+      "weight": 0.05,
+      "fitness": 0.5,
+      "mutations": 0,
+      "lastUsed": 0,
+      "lastSuccess": false,
+      "consecutiveFailures": 0,
+      "description": "Respond to messages, build relationships, reply to emails, engage in conversations",
+      "tactics": [
+        "check email replies",
+        "reply to researchers",
+        "read Discord messages",
+        "respond to community",
+        "build collaborations"
+      ]
+    }
+  ],
+  "recentActions": [],
+  "repetitionDetector": [],
+  "mutationRate": 0.1,
+  "noveltyBonus": 0.3,
+  "evolutionLog": []
+}
