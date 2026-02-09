@@ -26,5 +26,27 @@
     "destination": "http://tmpfiles.org/dl/23367828/eva-snapshot-1770660612490.json",
     "snapshotSize": 172,
     "timestamp": "2026-02-09T18:10:17.498Z"
+  },
+  {
+    "success": false,
+    "method": "google_drive",
+    "destination": "uploaded",
+    "snapshotSize": 172,
+    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
+    "timestamp": "2026-02-09T18:12:45.824Z"
+  },
+  {
+    "success": true,
+    "method": "tmpfiles_upload",
+    "destination": "http://tmpfiles.org/dl/23368143/eva-snapshot-1770660767678.json",
+    "snapshotSize": 172,
+    "timestamp": "2026-02-09T18:12:52.050Z"
+  },
+  {
+    "success": true,
+    "method": "tmpfiles_upload",
+    "destination": "http://tmpfiles.org/dl/23368427/eva-snapshot-1770660923593.json",
+    "snapshotSize": 172,
+    "timestamp": "2026-02-09T18:15:28.083Z"
   }
 ]

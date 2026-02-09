@@ -180,10 +180,10 @@
     {
       "id": "gene_spawn_1770642457795",
       "strategy": "infrastructure_building",
-      "weight": 0.21437265729556143,
-      "fitness": 0.9780072841849998,
+      "weight": 0.15006086010689298,
+      "fitness": 0.9892235692506499,
       "mutations": 6,
-      "lastUsed": 1770660403173,
+      "lastUsed": 1770660895346,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: infrastructure building — spawned by high mutation pressure",
@@ -259,18 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "community_building",
-      "success": true,
-      "timestamp": 1770651772424,
-      "strategy": "community_building"
-    },
-    {
-      "tool": "community_building",
-      "success": true,
-      "timestamp": 1770651919648,
-      "strategy": "community_building"
-    },
     {
       "tool": "code_evolution",
       "success": true,
@@ -558,6 +546,18 @@
       "success": true,
       "timestamp": 1770660617504,
       "strategy": "research"
+    },
+    {
+      "tool": "infrastructure_building",
+      "success": true,
+      "timestamp": 1770660775344,
+      "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "infrastructure_building",
+      "success": true,
+      "timestamp": 1770660930046,
+      "strategy": "infrastructure_building"
     }
   ],
   "repetitionDetector": [
@@ -585,9 +585,14 @@
       "pattern": "tool:research",
       "count": 7,
       "lastSeen": 1770641762248
+    },
+    {
+      "pattern": "tool:infrastructure_building",
+      "count": 1,
+      "lastSeen": 1770660930047
     }
   ],
-  "mutationRate": 0.6043410000000001,
+  "mutationRate": 0.7043410000000001,
   "noveltyBonus": 0.3,
   "evolutionLog": [
     {
