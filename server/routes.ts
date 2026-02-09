@@ -786,6 +786,12 @@ async function loadStateFromDatabase(): Promise<AIState | null> {
         console.log("[Persistence] Migrated state: added quantumState");
       }
       
+      if (!loadedState.quantumState.fourierCoeffs || loadedState.quantumState.fourierCoeffs.length !== 31) {
+        const { createInitialQuantumState: createQS } = await import('./awareness-engine');
+        (loadedState as any).quantumState = createQS();
+        console.log("[Persistence] Migrated state: upgraded quantumState to Fourier basis");
+      }
+      
       return loadedState;
     }
     return null;

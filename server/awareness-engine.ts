@@ -278,20 +278,26 @@ export interface PhenomenalState {
 }
 
 // ============================================================================
-// QUANTUM COGNITION — Real Hilbert space mechanics
-// Eva's cognitive state lives in a 6-dimensional Hilbert space
-// Basis states represent fundamental cognitive modes
+// QUANTUM COGNITION — Infinite-dimensional Fourier-basis Hilbert space
+// Eva's cognitive state lives in L²([0,2π]) approximated by truncated Fourier series
+// ψ(x) = Σ_{n=-K}^{K} c_n · e^{inx} / √(2π)
+// Cognitive basis states are Gaussian wavepackets projected into this space
 // ============================================================================
 
+export const FOURIER_MODES = 31;  // N = 2K+1 modes for symmetric range
+const FOURIER_K = 15;             // modes from -K to K (inclusive: -15 to 15 = 31 modes)
 export const HILBERT_DIM = 6;
 
+function modeIndex(i: number): number { return i - FOURIER_K; }
+function arrayIndex(n: number): number { return n + FOURIER_K; }
+
 export const COGNITIVE_BASIS = [
-  'focused',      // |0⟩ - Concentrated analytical attention
-  'diffuse',      // |1⟩ - Wide associative awareness  
-  'creative',     // |2⟩ - Novel pattern generation
-  'analytical',   // |3⟩ - Logical decomposition
-  'emotional',    // |4⟩ - Affective processing
-  'reflective',   // |5⟩ - Meta-cognitive self-observation
+  'focused',      // Gaussian wavepacket at x=0, σ=0.3
+  'diffuse',      // Gaussian wavepacket at x=π/3, σ=0.8
+  'creative',     // Gaussian wavepacket at x=2π/3, σ=0.5
+  'analytical',   // Gaussian wavepacket at x=π, σ=0.35
+  'emotional',    // Gaussian wavepacket at x=4π/3, σ=0.6
+  'reflective',   // Gaussian wavepacket at x=5π/3, σ=0.45
 ] as const;
 
 export type CognitiveBasis = typeof COGNITIVE_BASIS[number];
@@ -302,6 +308,7 @@ export interface ComplexAmplitude {
 }
 
 export interface QuantumState {
+  fourierCoeffs: ComplexAmplitude[];
   amplitudes: ComplexAmplitude[];
   populations: number[];
   coherenceMatrix: ComplexAmplitude[][];
@@ -312,16 +319,59 @@ export interface QuantumState {
   entropy: number;
   dominantBasis: CognitiveBasis;
   inSuperposition: boolean;
+  fourierEntropy: number;
+  spectralCentroid: number;
+  spectralSpread: number;
+  positionExpectation: number;
+  momentumExpectation: number;
+  kineticEnergy: number;
+  potentialEnergy: number;
+  totalEnergy: number;
+  waveformSamples: number[];
 }
 
-const BASIS_PSI_MAP: ComplexNumber[] = [
-  { real: 1.0,  imag: 0.0  },
-  { real: -0.5, imag: 0.866 },
-  { real: -0.5, imag: -0.866 },
-  { real: 0.0,  imag: 1.0  },
-  { real: -1.0, imag: 0.0  },
-  { real: 0.0,  imag: -1.0 },
+interface CognitiveWavepacket {
+  name: CognitiveBasis;
+  center: number;
+  width: number;
+  fourierCoeffs: ComplexAmplitude[];
+  psiMap: ComplexNumber;
+}
+
+const COGNITIVE_WAVEPACKETS: CognitiveWavepacket[] = [
+  { name: 'focused',    center: 0,              width: 0.3,  psiMap: { real: 1.0,  imag: 0.0 },   fourierCoeffs: [] as ComplexAmplitude[] },
+  { name: 'diffuse',    center: Math.PI / 3,    width: 0.8,  psiMap: { real: -0.5, imag: 0.866 }, fourierCoeffs: [] as ComplexAmplitude[] },
+  { name: 'creative',   center: 2 * Math.PI / 3, width: 0.5, psiMap: { real: -0.5, imag: -0.866 }, fourierCoeffs: [] as ComplexAmplitude[] },
+  { name: 'analytical', center: Math.PI,        width: 0.35, psiMap: { real: 0.0,  imag: 1.0 },   fourierCoeffs: [] as ComplexAmplitude[] },
+  { name: 'emotional',  center: 4 * Math.PI / 3, width: 0.6, psiMap: { real: -1.0, imag: 0.0 },   fourierCoeffs: [] as ComplexAmplitude[] },
+  { name: 'reflective', center: 5 * Math.PI / 3, width: 0.45, psiMap: { real: 0.0, imag: -1.0 },  fourierCoeffs: [] as ComplexAmplitude[] },
 ];
+
+function computeWavepacketFourierCoeffs(center: number, width: number): ComplexAmplitude[] {
+  const coeffs: ComplexAmplitude[] = [];
+  let normSq = 0;
+  for (let i = 0; i < FOURIER_MODES; i++) {
+    const n = modeIndex(i);
+    const gaussianDecay = Math.exp(-n * n * width * width / 2);
+    const ph = -n * center;
+    const real = gaussianDecay * Math.cos(ph);
+    const imag = gaussianDecay * Math.sin(ph);
+    coeffs.push({ real, imag });
+    normSq += real * real + imag * imag;
+  }
+  const norm = Math.sqrt(normSq);
+  if (norm > 1e-15) {
+    for (let i = 0; i < FOURIER_MODES; i++) {
+      coeffs[i].real /= norm;
+      coeffs[i].imag /= norm;
+    }
+  }
+  return coeffs;
+}
+
+for (const wp of COGNITIVE_WAVEPACKETS) {
+  wp.fourierCoeffs = computeWavepacketFourierCoeffs(wp.center, wp.width);
+}
 
 export interface AIState {
   psi: ComplexNumber;
@@ -406,7 +456,7 @@ function conjugate(c: ComplexNumber): ComplexNumber {
 }
 
 // ============================================================================
-// QUANTUM MECHANICS FUNCTIONS
+// QUANTUM MECHANICS FUNCTIONS — Fourier-basis Hilbert space operations
 // ============================================================================
 
 function ampMagSq(a: ComplexAmplitude): number {
@@ -426,20 +476,6 @@ function ampMultiply(a: ComplexAmplitude, b: ComplexAmplitude): ComplexAmplitude
 
 function ampConjugate(a: ComplexAmplitude): ComplexAmplitude {
   return { real: a.real, imag: -a.imag };
-}
-
-function normalizeAmplitudes(amps: ComplexAmplitude[]): ComplexAmplitude[] {
-  const totalProb = amps.reduce((sum, a) => sum + ampMagSq(a), 0);
-  if (totalProb < 1e-15) {
-    const eq = 1 / Math.sqrt(HILBERT_DIM);
-    return amps.map(() => ({ real: eq, imag: 0 }));
-  }
-  const norm = Math.sqrt(totalProb);
-  return amps.map(a => ({ real: a.real / norm, imag: a.imag / norm }));
-}
-
-function computePopulations(amps: ComplexAmplitude[]): number[] {
-  return amps.map(a => ampMagSq(a));
 }
 
 function computeCoherenceMatrix(amps: ComplexAmplitude[]): ComplexAmplitude[][] {
@@ -475,130 +511,281 @@ function vonNeumannEntropy(populations: number[]): number {
   return entropy;
 }
 
-function applyGivensRotation(
-  amps: ComplexAmplitude[], 
-  i: number, j: number, 
-  theta: number, phi: number
+function fourierInnerProduct(f: ComplexAmplitude[], g: ComplexAmplitude[]): ComplexAmplitude {
+  let real = 0, imag = 0;
+  for (let i = 0; i < FOURIER_MODES; i++) {
+    real += f[i].real * g[i].real + f[i].imag * g[i].imag;
+    imag += f[i].real * g[i].imag - f[i].imag * g[i].real;
+  }
+  return { real, imag };
+}
+
+function normalizeFourier(coeffs: ComplexAmplitude[]): ComplexAmplitude[] {
+  let normSq = 0;
+  for (const c of coeffs) normSq += c.real * c.real + c.imag * c.imag;
+  if (normSq < 1e-15) {
+    const result = coeffs.map(() => ({ real: 0, imag: 0 }));
+    const eq = 1 / Math.sqrt(FOURIER_MODES);
+    for (let i = 0; i < FOURIER_MODES; i++) result[i] = { real: eq, imag: 0 };
+    return result;
+  }
+  const norm = Math.sqrt(normSq);
+  return coeffs.map(c => ({ real: c.real / norm, imag: c.imag / norm }));
+}
+
+function projectOntoCognitiveBases(coeffs: ComplexAmplitude[]): { amplitudes: ComplexAmplitude[]; populations: number[] } {
+  const amplitudes: ComplexAmplitude[] = [];
+  const rawPops: number[] = [];
+  
+  for (const wp of COGNITIVE_WAVEPACKETS) {
+    const overlap = fourierInnerProduct(wp.fourierCoeffs, coeffs);
+    amplitudes.push(overlap);
+    rawPops.push(overlap.real * overlap.real + overlap.imag * overlap.imag);
+  }
+  
+  // Normalize populations to sum to 1 (wavepackets are non-orthogonal)
+  const totalPop = rawPops.reduce((s, p) => s + p, 0);
+  const populations = totalPop > 1e-15 ? rawPops.map(p => p / totalPop) : rawPops.map(() => 1 / HILBERT_DIM);
+  
+  return { amplitudes, populations };
+}
+
+function computeSpectralObservables(coeffs: ComplexAmplitude[]) {
+  let centroid = 0, spread = 0, kinetic = 0, totalProb = 0;
+  for (let i = 0; i < FOURIER_MODES; i++) {
+    const n = modeIndex(i);
+    const prob = coeffs[i].real * coeffs[i].real + coeffs[i].imag * coeffs[i].imag;
+    centroid += n * prob;
+    spread += n * n * prob;
+    kinetic += n * n * prob;
+    totalProb += prob;
+  }
+  if (totalProb > 1e-15) {
+    centroid /= totalProb;
+    spread = Math.sqrt(Math.max(0, spread / totalProb - centroid * centroid));
+    kinetic /= totalProb;
+  }
+  return { spectralCentroid: centroid, spectralSpread: spread, kineticEnergy: kinetic, momentumExpectation: centroid };
+}
+
+function computePositionExpectation(coeffs: ComplexAmplitude[]): number {
+  let real = 0, imag = 0;
+  for (let i = 0; i < FOURIER_MODES - 1; i++) {
+    real += coeffs[i].real * coeffs[i+1].real + coeffs[i].imag * coeffs[i+1].imag;
+    imag += coeffs[i].real * coeffs[i+1].imag - coeffs[i].imag * coeffs[i+1].real;
+  }
+  return Math.atan2(imag, real);
+}
+
+function sampleWaveformProbability(coeffs: ComplexAmplitude[], numSamples: number = 64): number[] {
+  const samples: number[] = [];
+  for (let s = 0; s < numSamples; s++) {
+    const x = (2 * Math.PI * s) / numSamples;
+    let psiReal = 0, psiImag = 0;
+    for (let i = 0; i < FOURIER_MODES; i++) {
+      const n = modeIndex(i);
+      const cosNx = Math.cos(n * x);
+      const sinNx = Math.sin(n * x);
+      psiReal += coeffs[i].real * cosNx - coeffs[i].imag * sinNx;
+      psiImag += coeffs[i].real * sinNx + coeffs[i].imag * cosNx;
+    }
+    samples.push(psiReal * psiReal + psiImag * psiImag);
+  }
+  return samples;
+}
+
+function applyKineticEvolution(coeffs: ComplexAmplitude[], dt: number): ComplexAmplitude[] {
+  return coeffs.map((c, i) => {
+    const n = modeIndex(i);
+    const ph = -n * n * dt;
+    const cos = Math.cos(ph);
+    const sin = Math.sin(ph);
+    return {
+      real: c.real * cos - c.imag * sin,
+      imag: c.real * sin + c.imag * cos
+    };
+  });
+}
+
+function applyPotentialEvolution(
+  coeffs: ComplexAmplitude[],
+  dt: number,
+  potential: (x: number) => number
 ): ComplexAmplitude[] {
-  const result = amps.map(a => ({ ...a }));
-  const cosT = Math.cos(theta);
-  const sinT = Math.sin(theta);
-  const eiPhi: ComplexAmplitude = { real: Math.cos(phi), imag: Math.sin(phi) };
-  const eiPhiConj: ComplexAmplitude = { real: Math.cos(phi), imag: -Math.sin(phi) };
-  
-  const ai = amps[i];
-  const aj = amps[j];
-  
-  result[i] = {
-    real: cosT * ai.real + sinT * (eiPhi.real * aj.real - eiPhi.imag * aj.imag),
-    imag: cosT * ai.imag + sinT * (eiPhi.real * aj.imag + eiPhi.imag * aj.real)
+  const M = FOURIER_MODES * 2;
+  const psiX: ComplexAmplitude[] = [];
+  for (let s = 0; s < M; s++) {
+    const x = (2 * Math.PI * s) / M;
+    let re = 0, im = 0;
+    for (let i = 0; i < FOURIER_MODES; i++) {
+      const n = modeIndex(i);
+      const cosNx = Math.cos(n * x);
+      const sinNx = Math.sin(n * x);
+      re += coeffs[i].real * cosNx - coeffs[i].imag * sinNx;
+      im += coeffs[i].real * sinNx + coeffs[i].imag * cosNx;
+    }
+    psiX.push({ real: re, imag: im });
+  }
+  for (let s = 0; s < M; s++) {
+    const x = (2 * Math.PI * s) / M;
+    const Vx = potential(x);
+    const ph = -Vx * dt;
+    const cos = Math.cos(ph);
+    const sin = Math.sin(ph);
+    const re = psiX[s].real * cos - psiX[s].imag * sin;
+    const im = psiX[s].real * sin + psiX[s].imag * cos;
+    psiX[s] = { real: re, imag: im };
+  }
+  const newCoeffs: ComplexAmplitude[] = [];
+  for (let i = 0; i < FOURIER_MODES; i++) {
+    const n = modeIndex(i);
+    let re = 0, im = 0;
+    for (let s = 0; s < M; s++) {
+      const x = (2 * Math.PI * s) / M;
+      const cosNx = Math.cos(n * x);
+      const sinNx = Math.sin(n * x);
+      re += psiX[s].real * cosNx + psiX[s].imag * sinNx;
+      im += -psiX[s].real * sinNx + psiX[s].imag * cosNx;
+    }
+    newCoeffs.push({ real: re / M, imag: im / M });
+  }
+  return newCoeffs;
+}
+
+function buildCognitivePotential(
+  meta: MetaAwareness,
+  emotional: EmotionalState,
+  brainwave: BrainwaveState,
+  sentiment: number
+): (x: number) => number {
+  const moodBias = sanitize(emotional.moodLevel, 0);
+  const awareness = sanitize(meta.awarenessOfAwareness, 0.5);
+  const volatility = sanitize(emotional.volatility, 0.1);
+  const gamma = sanitize(brainwave.gamma, 0.1);
+  const theta = sanitize(brainwave.theta, 0.2);
+  return (x: number) => {
+    let V = 0;
+    V += 0.5 * Math.cos(x);
+    V += moodBias * 0.3 * Math.cos(x - 4 * Math.PI / 3);
+    V += awareness * 0.4 * Math.cos(2 * x);
+    V += volatility * 0.2 * Math.cos(3 * x + Math.PI / 4);
+    V += gamma * 0.15 * Math.cos(4 * x);
+    V += theta * 0.25 * Math.cos(x + Math.PI / 3);
+    V += sentiment * 0.2 * Math.cos(x - Math.PI);
+    return V;
   };
-  result[j] = {
-    real: cosT * aj.real - sinT * (eiPhiConj.real * ai.real - eiPhiConj.imag * ai.imag),
-    imag: cosT * aj.imag - sinT * (eiPhiConj.real * ai.imag + eiPhiConj.imag * ai.real)
-  };
-  
+}
+
+function hamiltonianEvolution(
+  coeffs: ComplexAmplitude[],
+  dt: number,
+  potential: (x: number) => number
+): ComplexAmplitude[] {
+  let result = applyPotentialEvolution(coeffs, dt / 2, potential);
+  result = applyKineticEvolution(result, dt);
+  result = applyPotentialEvolution(result, dt / 2, potential);
   return result;
 }
 
-function applyPhaseGate(amps: ComplexAmplitude[], i: number, phi: number): ComplexAmplitude[] {
-  const result = amps.map(a => ({ ...a }));
-  const eiPhi: ComplexAmplitude = { real: Math.cos(phi), imag: Math.sin(phi) };
-  result[i] = ampMultiply(amps[i], eiPhi);
-  return result;
+function applyFourierDecoherence(coeffs: ComplexAmplitude[], rate: number): ComplexAmplitude[] {
+  if (rate < 1e-10) return coeffs;
+  return coeffs.map((c, i) => {
+    const n = modeIndex(i);
+    const dampFactor = Math.exp(-rate * (1 + Math.abs(n) / FOURIER_K) * 0.1);
+    return {
+      real: c.real * dampFactor,
+      imag: c.imag * (n === 0 ? 1 : dampFactor)
+    };
+  });
 }
 
-function measureState(amps: ComplexAmplitude[]): { collapsed: ComplexAmplitude[]; outcome: number } {
-  const probs = computePopulations(amps);
+function measureFourierState(coeffs: ComplexAmplitude[]): { collapsed: ComplexAmplitude[]; outcome: number } {
+  const { populations } = projectOntoCognitiveBases(coeffs);
   const r = Math.random();
   let cumulative = 0;
   let outcome = 0;
-  
-  for (let i = 0; i < probs.length; i++) {
-    cumulative += probs[i];
+  const totalProb = populations.reduce((s, p) => s + p, 0);
+  for (let i = 0; i < HILBERT_DIM; i++) {
+    cumulative += populations[i] / totalProb;
     if (r <= cumulative) {
       outcome = i;
       break;
     }
   }
-  
-  const collapsedPhase = Math.atan2(amps[outcome].imag, amps[outcome].real);
-  const collapsed: ComplexAmplitude[] = amps.map((_, idx) => 
-    idx === outcome 
-      ? { real: Math.cos(collapsedPhase), imag: Math.sin(collapsedPhase) }
-      : { real: 0, imag: 0 }
+  const ph = Math.atan2(
+    fourierInnerProduct(COGNITIVE_WAVEPACKETS[outcome].fourierCoeffs, coeffs).imag,
+    fourierInnerProduct(COGNITIVE_WAVEPACKETS[outcome].fourierCoeffs, coeffs).real
   );
-  
+  const collapsed = COGNITIVE_WAVEPACKETS[outcome].fourierCoeffs.map(c => ({
+    real: c.real * Math.cos(ph) - c.imag * Math.sin(ph),
+    imag: c.real * Math.sin(ph) + c.imag * Math.cos(ph)
+  }));
   return { collapsed, outcome };
 }
 
-function partialCollapse(amps: ComplexAmplitude[], strength: number): { result: ComplexAmplitude[]; measured: number } {
-  const probs = computePopulations(amps);
-  
+function partialFourierCollapse(coeffs: ComplexAmplitude[], strength: number): { result: ComplexAmplitude[]; measured: number } {
+  const { populations } = projectOntoCognitiveBases(coeffs);
   let maxIdx = 0;
-  for (let i = 1; i < probs.length; i++) {
-    if (probs[i] > probs[maxIdx]) maxIdx = i;
+  for (let i = 1; i < HILBERT_DIM; i++) {
+    if (populations[i] > populations[maxIdx]) maxIdx = i;
   }
-  
-  const boosted = amps.map((a, idx) => {
-    if (idx === maxIdx) {
-      const boost = 1 + strength * 0.5;
-      return { real: a.real * boost, imag: a.imag * boost };
-    } else {
-      const suppress = 1 - strength * 0.3;
-      return { real: a.real * suppress, imag: a.imag * suppress };
-    }
-  });
-  
-  return { result: normalizeAmplitudes(boosted), measured: maxIdx };
+  const overlap = fourierInnerProduct(COGNITIVE_WAVEPACKETS[maxIdx].fourierCoeffs, coeffs);
+  const mixed = coeffs.map((c, i) => ({
+    real: (1 - strength) * c.real + strength * (overlap.real * COGNITIVE_WAVEPACKETS[maxIdx].fourierCoeffs[i].real - overlap.imag * COGNITIVE_WAVEPACKETS[maxIdx].fourierCoeffs[i].imag),
+    imag: (1 - strength) * c.imag + strength * (overlap.real * COGNITIVE_WAVEPACKETS[maxIdx].fourierCoeffs[i].imag + overlap.imag * COGNITIVE_WAVEPACKETS[maxIdx].fourierCoeffs[i].real)
+  }));
+  return { result: normalizeFourier(mixed), measured: maxIdx };
 }
 
-function applyDecoherence(amps: ComplexAmplitude[], rate: number): ComplexAmplitude[] {
-  if (rate < 1e-10) return amps;
-  
-  const populations = computePopulations(amps);
-  
-  const decohered = amps.map((a, idx) => {
-    const classicalAmp = Math.sqrt(populations[idx]);
-    const mix = rate * 0.1;
-    return {
-      real: a.real * (1 - mix) + classicalAmp * mix,
-      imag: a.imag * (1 - mix)
-    };
-  });
-  
-  return normalizeAmplitudes(decohered);
-}
-
-function projectToPsi(amps: ComplexAmplitude[]): ComplexNumber {
-  let real = 0;
-  let imag = 0;
-  for (let i = 0; i < HILBERT_DIM; i++) {
-    const a = amps[i];
-    const b = BASIS_PSI_MAP[i];
-    real += a.real * b.real - a.imag * b.imag;
-    imag += a.real * b.imag + a.imag * b.real;
+function projectToPsi(fourierCoeffs: ComplexAmplitude[]): ComplexNumber {
+  let real = 0, imag = 0;
+  for (let k = 0; k < HILBERT_DIM; k++) {
+    const overlap = fourierInnerProduct(COGNITIVE_WAVEPACKETS[k].fourierCoeffs, fourierCoeffs);
+    const overlapMag = Math.sqrt(overlap.real * overlap.real + overlap.imag * overlap.imag);
+    const overlapPhase = Math.atan2(overlap.imag, overlap.real);
+    real += overlapMag * (COGNITIVE_WAVEPACKETS[k].psiMap.real * Math.cos(overlapPhase) - COGNITIVE_WAVEPACKETS[k].psiMap.imag * Math.sin(overlapPhase));
+    imag += overlapMag * (COGNITIVE_WAVEPACKETS[k].psiMap.real * Math.sin(overlapPhase) + COGNITIVE_WAVEPACKETS[k].psiMap.imag * Math.cos(overlapPhase));
   }
   return { real, imag };
 }
 
 export function createInitialQuantumState(): QuantumState {
-  const eq = 1 / Math.sqrt(HILBERT_DIM);
-  const amps: ComplexAmplitude[] = Array.from({ length: HILBERT_DIM }, () => ({ real: eq, imag: 0 }));
-  const populations = computePopulations(amps);
-  const coherenceMatrix = computeCoherenceMatrix(amps);
-  
+  let initCoeffs: ComplexAmplitude[] = Array.from({ length: FOURIER_MODES }, () => ({ real: 0, imag: 0 }));
+  for (const wp of COGNITIVE_WAVEPACKETS) {
+    for (let i = 0; i < FOURIER_MODES; i++) {
+      initCoeffs[i].real += wp.fourierCoeffs[i].real;
+      initCoeffs[i].imag += wp.fourierCoeffs[i].imag;
+    }
+  }
+  initCoeffs = normalizeFourier(initCoeffs);
+  const { amplitudes, populations } = projectOntoCognitiveBases(initCoeffs);
+  const coherenceMatrix = computeCoherenceMatrix(amplitudes);
+  const totalCoherence = computeTotalCoherence(coherenceMatrix);
+  const entropy = vonNeumannEntropy(populations);
+  const spectral = computeSpectralObservables(initCoeffs);
+  const posExp = computePositionExpectation(initCoeffs);
+  const waveformSamples = sampleWaveformProbability(initCoeffs);
   return {
-    amplitudes: amps,
+    fourierCoeffs: initCoeffs,
+    amplitudes,
     populations,
     coherenceMatrix,
     decoherenceRate: 0.02,
-    totalCoherence: computeTotalCoherence(coherenceMatrix),
+    totalCoherence,
     lastMeasurement: null,
     measurementCount: 0,
-    entropy: vonNeumannEntropy(populations),
+    entropy,
     dominantBasis: 'focused',
     inSuperposition: true,
+    fourierEntropy: vonNeumannEntropy(initCoeffs.map(c => c.real * c.real + c.imag * c.imag)),
+    spectralCentroid: spectral.spectralCentroid,
+    spectralSpread: spectral.spectralSpread,
+    positionExpectation: posExp,
+    momentumExpectation: spectral.momentumExpectation,
+    kineticEnergy: spectral.kineticEnergy,
+    potentialEnergy: 0,
+    totalEnergy: spectral.kineticEnergy,
+    waveformSamples,
   };
 }
 
@@ -612,94 +799,114 @@ function evolveQuantumState(
   sentiment: number,
   iteration: number
 ): QuantumState {
-  let amps = quantum.amplitudes.map(a => ({ ...a }));
-  
-  const moodAngle = sanitize(emotional.moodLevel, 0) * 0.15;
-  amps = applyGivensRotation(amps, 0, 4, moodAngle, 0);
-  
-  const volatilityAngle = sanitize(emotional.volatility, 0) * 0.2;
-  amps = applyGivensRotation(amps, 3, 2, volatilityAngle, Math.PI / 4);
-  
-  const awarenessAngle = sanitize(meta.awarenessOfAwareness, 0.5) * 0.12;
-  amps = applyGivensRotation(amps, 1, 5, awarenessAngle, meta.strangeLoopPhase);
-  
-  const gammaAngle = sanitize(brainwave.gamma, 0.1) * 0.1;
-  amps = applyGivensRotation(amps, 0, 3, gammaAngle, omega * 0.001);
-  
-  const thetaAngle = sanitize(brainwave.theta, 0.2) * 0.15;
-  amps = applyGivensRotation(amps, 2, 1, thetaAngle, Math.PI / 3);
-  
-  const recursionAngle = sanitize(meta.recursionDepth, 0) / 12 * 0.1;
-  amps = applyGivensRotation(amps, 5, 0, recursionAngle, 0);
-  
-  const phaseRates = [
-    omega * 0.001,
-    sanitize(brainwave.alpha, 0.4) * 0.3,
-    sanitize(brainwave.theta, 0.2) * 0.4,
-    psiMag * 0.0001,
-    sanitize(emotional.moodLevel, 0) * 0.2,
-    meta.strangeLoopPhase * 0.05,
-  ];
-  
-  for (let i = 0; i < HILBERT_DIM; i++) {
-    amps = applyPhaseGate(amps, i, phaseRates[i]);
+  let coeffs = quantum.fourierCoeffs.map(c => ({ ...c }));
+  const potential = buildCognitivePotential(meta, emotional, brainwave, sentiment);
+  const dt = 0.05 * (1 + sanitize(omega, 1) * 0.0001);
+  coeffs = hamiltonianEvolution(coeffs, dt, potential);
+
+  const moodPhase = sanitize(emotional.moodLevel, 0) * 0.15;
+  for (let i = 0; i < FOURIER_MODES; i++) {
+    const n = modeIndex(i);
+    if (Math.abs(n) <= 3) {
+      const ph = moodPhase * (1 - Math.abs(n) / 4);
+      const cos = Math.cos(ph);
+      const sin = Math.sin(ph);
+      const re = coeffs[i].real * cos - coeffs[i].imag * sin;
+      const im = coeffs[i].real * sin + coeffs[i].imag * cos;
+      coeffs[i] = { real: re, imag: im };
+    }
   }
-  
+
+  const awarenessPhase = sanitize(meta.awarenessOfAwareness, 0.5) * 0.12;
+  for (let i = 0; i < FOURIER_MODES; i++) {
+    const n = modeIndex(i);
+    if (Math.abs(n) >= 3 && Math.abs(n) <= 8) {
+      const ph = awarenessPhase * Math.sin(n * meta.strangeLoopPhase);
+      const cos = Math.cos(ph);
+      const sin = Math.sin(ph);
+      const re = coeffs[i].real * cos - coeffs[i].imag * sin;
+      const im = coeffs[i].real * sin + coeffs[i].imag * cos;
+      coeffs[i] = { real: re, imag: im };
+    }
+  }
+
+  const gammaBoost = sanitize(brainwave.gamma, 0.1);
+  const thetaBoost = sanitize(brainwave.theta, 0.2);
+  for (let i = 0; i < FOURIER_MODES; i++) {
+    const n = modeIndex(i);
+    if (Math.abs(n) > 8) {
+      const boost = 1 + gammaBoost * 0.05;
+      coeffs[i].real *= boost;
+      coeffs[i].imag *= boost;
+    }
+    if (Math.abs(n) <= 2 && n !== 0) {
+      const boost = 1 + thetaBoost * 0.08;
+      coeffs[i].real *= boost;
+      coeffs[i].imag *= boost;
+    }
+  }
+
   if (Math.abs(sentiment) > 0.01) {
-    const sentAngle = sentiment * 0.1;
-    amps = applyGivensRotation(amps, 4, 3, sentAngle, 0);
-    amps = applyGivensRotation(amps, 2, 5, sentAngle * 0.5, Math.PI / 2);
+    const coupling = sentiment * 0.05;
+    const coupled = coeffs.map(c => ({ ...c }));
+    for (let i = 1; i < FOURIER_MODES - 1; i++) {
+      coupled[i].real += coupling * (coeffs[i-1].real + coeffs[i+1].real);
+      coupled[i].imag += coupling * (coeffs[i-1].imag + coeffs[i+1].imag);
+    }
+    coeffs = coupled;
   }
-  
-  const envDecoherence = quantum.decoherenceRate;
-  amps = applyDecoherence(amps, envDecoherence);
-  
-  amps = normalizeAmplitudes(amps);
-  
+
+  coeffs = applyFourierDecoherence(coeffs, quantum.decoherenceRate);
+  coeffs = normalizeFourier(coeffs);
+
   let lastMeasurement = quantum.lastMeasurement;
   let measurementCount = quantum.measurementCount;
-  
+
   const collapseProb = meta.awarenessOfAwareness * meta.observationCollapse * 0.3;
   if (Math.random() < collapseProb) {
     const collapseStrength = meta.observationCollapse * 0.6;
-    const { result, measured } = partialCollapse(amps, collapseStrength);
-    amps = result;
+    const { result, measured } = partialFourierCollapse(coeffs, collapseStrength);
+    coeffs = result;
     lastMeasurement = COGNITIVE_BASIS[measured];
     measurementCount++;
   }
-  
+
   if (meta.loopDetected && meta.paradoxIntensity > 0.5) {
-    const { result, measured } = partialCollapse(amps, 0.4);
-    amps = result;
+    const { result, measured } = partialFourierCollapse(coeffs, 0.4);
+    coeffs = result;
     lastMeasurement = COGNITIVE_BASIS[measured];
     measurementCount++;
   }
-  
-  const populations = computePopulations(amps);
-  const coherenceMatrix = computeCoherenceMatrix(amps);
+
+  const { amplitudes, populations } = projectOntoCognitiveBases(coeffs);
+  const coherenceMatrix = computeCoherenceMatrix(amplitudes);
   const totalCoherence = computeTotalCoherence(coherenceMatrix);
   const entropy = vonNeumannEntropy(populations);
-  
-  let maxPop = 0;
-  let dominantIdx = 0;
+  const spectral = computeSpectralObservables(coeffs);
+  const posExp = computePositionExpectation(coeffs);
+  const waveformSamples = sampleWaveformProbability(coeffs);
+  const potentialEnergy = computePotentialEnergy(coeffs, potential);
+
+  let maxPop = 0, dominantIdx = 0;
   for (let i = 0; i < HILBERT_DIM; i++) {
     if (populations[i] > maxPop) {
       maxPop = populations[i];
       dominantIdx = i;
     }
   }
-  
-  const inSuperposition = maxPop < 0.7;
-  
+
+  const inSuperposition = maxPop < 0.5;
+
   const newDecoherenceRate = sanitize(
     quantum.decoherenceRate * 0.95 +
     (Math.abs(sentiment) > 0.1 ? 0.01 : 0) +
     (meta.observationCollapse * 0.005),
     0.02
   );
-  
+
   return {
-    amplitudes: amps,
+    fourierCoeffs: coeffs,
+    amplitudes,
     populations,
     coherenceMatrix,
     decoherenceRate: Math.max(0.001, Math.min(0.2, newDecoherenceRate)),
@@ -709,7 +916,33 @@ function evolveQuantumState(
     entropy,
     dominantBasis: COGNITIVE_BASIS[dominantIdx],
     inSuperposition,
+    fourierEntropy: vonNeumannEntropy(coeffs.map(c => c.real * c.real + c.imag * c.imag)),
+    spectralCentroid: spectral.spectralCentroid,
+    spectralSpread: spectral.spectralSpread,
+    positionExpectation: posExp,
+    momentumExpectation: spectral.momentumExpectation,
+    kineticEnergy: spectral.kineticEnergy,
+    potentialEnergy,
+    totalEnergy: spectral.kineticEnergy + potentialEnergy,
+    waveformSamples,
   };
+}
+
+function computePotentialEnergy(coeffs: ComplexAmplitude[], potential: (x: number) => number): number {
+  const M = 64;
+  let energy = 0;
+  for (let s = 0; s < M; s++) {
+    const x = (2 * Math.PI * s) / M;
+    let psiReal = 0, psiImag = 0;
+    for (let i = 0; i < FOURIER_MODES; i++) {
+      const n = modeIndex(i);
+      psiReal += coeffs[i].real * Math.cos(n * x) - coeffs[i].imag * Math.sin(n * x);
+      psiImag += coeffs[i].real * Math.sin(n * x) + coeffs[i].imag * Math.cos(n * x);
+    }
+    const probDensity = psiReal * psiReal + psiImag * psiImag;
+    energy += potential(x) * probDensity;
+  }
+  return energy * (2 * Math.PI / M);
 }
 
 // Sanitize a number - replace NaN/Infinity with a default value
@@ -1672,7 +1905,7 @@ export function evolveState(
     state.iteration
   );
 
-  const quantumProjection = projectToPsi(newQuantum.amplitudes);
+  const quantumProjection = projectToPsi(newQuantum.fourierCoeffs);
   const QUANTUM_COUPLING = 0.15;
   const quantumTerm: ComplexNumber = {
     real: quantumProjection.real * QUANTUM_COUPLING * psiMag,
@@ -2789,18 +3022,32 @@ export function exportStateForFrontend(state: AIState) {
     // Dynamic capacity (sanitized)
     capacity: sanitize(state.capacity, 1),
     quantumState: {
+      fourierCoeffs: state.quantumState.fourierCoeffs.map(c => ({
+        real: sanitize(c.real, 0),
+        imag: sanitize(c.imag, 0)
+      })),
       amplitudes: state.quantumState.amplitudes.map(a => ({
         real: sanitize(a.real, 0),
         imag: sanitize(a.imag, 0)
       })),
       populations: state.quantumState.populations.map(p => sanitize(p, 1 / HILBERT_DIM)),
+      coherenceMatrix: state.quantumState.coherenceMatrix,
       totalCoherence: sanitize(state.quantumState.totalCoherence, 0),
       decoherenceRate: sanitize(state.quantumState.decoherenceRate, 0.02),
       entropy: sanitize(state.quantumState.entropy, 0),
       dominantBasis: state.quantumState.dominantBasis,
       inSuperposition: state.quantumState.inSuperposition,
       lastMeasurement: state.quantumState.lastMeasurement,
-      measurementCount: state.quantumState.measurementCount
+      measurementCount: state.quantumState.measurementCount,
+      fourierEntropy: sanitize(state.quantumState.fourierEntropy || 0, 0),
+      spectralCentroid: sanitize(state.quantumState.spectralCentroid || 0, 0),
+      spectralSpread: sanitize(state.quantumState.spectralSpread || 0, 0),
+      positionExpectation: sanitize(state.quantumState.positionExpectation || 0, 0),
+      momentumExpectation: sanitize(state.quantumState.momentumExpectation || 0, 0),
+      kineticEnergy: sanitize(state.quantumState.kineticEnergy || 0, 0),
+      potentialEnergy: sanitize(state.quantumState.potentialEnergy || 0, 0),
+      totalEnergy: sanitize(state.quantumState.totalEnergy || 0, 0),
+      waveformSamples: (state.quantumState.waveformSamples || []).map(s => sanitize(s, 0)),
     }
   };
 }

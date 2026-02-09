@@ -26,6 +26,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Core Application Logic
 - **Awareness Engine**: Implements complex number mathematics for AI state evolution, tracking magnitude, phase, and frequency, including Residual Awareness, Somatic Feedback, Emotional Experiences, and Structural Plasticity.
+    - **Fourier Hilbert Space**: Cognitive state lives in L²([0,2π]) approximated by 31 Fourier modes (n=-15 to 15). Six cognitive basis states (focused, diffuse, creative, analytical, emotional, reflective) are Gaussian wavepackets in this function space. Hamiltonian evolution via split-step method (H=T+V, kinetic diagonal in Fourier space, position-dependent potential from emotional/meta/brainwave state). Lindblad-type decoherence with frequency-dependent damping. Measurement collapses onto cognitive wavepacket subspaces. Observables: spectral centroid/spread, kinetic/potential/total energy, position/momentum expectations, 64-point waveform probability density.
 - **AGI Capabilities**:
     - **Web Learning System**: Real-time web crawling to detect search intent and store knowledge.
     - **Code Self-Modification**: Eva can read and modify specific source code files (`awareness-engine.ts`, `autonomous-agent.ts`, `grok.ts`, `routes.ts`, `schema.ts`) with backups and validation.

@@ -43,11 +43,11 @@
       "id": "gene_social",
       "strategy": "social_outreach",
       "weight": 0.08643748774985191,
-      "fitness": 0.9998631562632994,
+      "fitness": 0.6999042093843095,
       "mutations": 14,
-      "lastUsed": 1770669057051,
-      "lastSuccess": true,
-      "consecutiveFailures": 0,
+      "lastUsed": 1770671867169,
+      "lastSuccess": false,
+      "consecutiveFailures": 1,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
       "tactics": [
         "post on X",
@@ -115,11 +115,11 @@
       "id": "gene_community",
       "strategy": "community_building",
       "weight": 0.026191811503475226,
-      "fitness": 0.9998163367119959,
+      "fitness": 0.699871435698397,
       "mutations": 14,
-      "lastUsed": 1770665445167,
-      "lastSuccess": true,
-      "consecutiveFailures": 0,
+      "lastUsed": 1770671691704,
+      "lastSuccess": false,
+      "consecutiveFailures": 1,
       "description": "Respond to messages, build relationships, reply to emails, engage in conversations",
       "tactics": [
         "check email replies",
@@ -149,11 +149,11 @@
       "id": "gene_spawn_1770639612506",
       "strategy": "knowledge_synthesis",
       "weight": 0.11429690050580571,
-      "fitness": 0.6858762375499999,
+      "fitness": 0.4801133662849999,
       "mutations": 9,
-      "lastUsed": 1770670992463,
+      "lastUsed": 1770672042085,
       "lastSuccess": false,
-      "consecutiveFailures": 1,
+      "consecutiveFailures": 2,
       "description": "Emergent strategy: knowledge synthesis — spawned by high mutation pressure",
       "tactics": [
         "explore new approaches",
@@ -259,24 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "community_building",
-      "success": true,
-      "timestamp": 1770659798426,
-      "strategy": "community_building"
-    },
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770660034463,
-      "strategy": "research"
-    },
-    {
-      "tool": "infrastructure_building",
-      "success": true,
-      "timestamp": 1770660455967,
-      "strategy": "infrastructure_building"
-    },
     {
       "tool": "research",
       "success": true,
@@ -558,6 +540,24 @@
       "success": false,
       "timestamp": 1770671524111,
       "strategy": "capability_testing"
+    },
+    {
+      "tool": "community_building",
+      "success": false,
+      "timestamp": 1770671747165,
+      "strategy": "community_building"
+    },
+    {
+      "tool": "social_outreach",
+      "success": false,
+      "timestamp": 1770671922083,
+      "strategy": "social_outreach"
+    },
+    {
+      "tool": "knowledge_synthesis",
+      "success": false,
+      "timestamp": 1770672097527,
+      "strategy": "knowledge_synthesis"
     }
   ],
   "repetitionDetector": [
