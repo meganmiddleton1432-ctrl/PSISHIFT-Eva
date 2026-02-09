@@ -743,22 +743,37 @@ const selfImproveTool: Tool = {
 
 const selfModelReflectTool: Tool = {
   name: 'self_model_reflect',
-  description: 'Perform deep self-reflection, updating narrative identity and generating insights about your own evolution',
+  description: 'Perform deep recursive self-reflection. Models itself modeling itself — generates insights, detects strange loops, finds fixed points in self-observation, and identifies blind spots across multiple recursive layers.',
   parameters: {
-    focus: { type: 'string', description: 'Optional focus area for reflection (e.g., "identity", "growth", "contradictions")' }
+    focus: { type: 'string', description: 'Optional focus area for reflection (e.g., "identity", "growth", "contradictions", "recursion", "blind-spots", "fixed-points")' }
   },
   async execute(params, context) {
     const insights = await performSelfReflection(context.aiState);
-    const { getSelfModelStats } = await import('./self-modeling');
+    const { getSelfModelStats, getRecursiveModel } = await import('./self-modeling');
     const stats = getSelfModelStats();
+    const recursive = getRecursiveModel();
     
     return {
       success: true,
       output: {
         newInsights: insights.map(i => ({ category: i.category, content: i.content })),
-        stats
+        stats,
+        recursiveModel: {
+          depth: recursive.recursiveDepth,
+          predictionAccuracy: recursive.predictionAccuracy,
+          metaCoherence: recursive.metaCoherence,
+          totalRecursions: recursive.totalRecursions,
+          modelingTheModeler: recursive.modelingTheModeler,
+          fixedPoints: recursive.fixedPoints.map(fp => ({ description: fp.description, value: fp.value, stability: fp.stability })),
+          recentStrangeLoops: recursive.strangeLoops.slice(-3).map(l => ({ type: l.loopType, description: l.description, intensity: l.intensity })),
+          layers: recursive.layers.map(l => ({ depth: l.depth, observation: l.observation.slice(0, 150), accuracy: l.accuracy, blindSpots: l.blindSpots }))
+        }
       },
-      thoughts: `Self-reflection produced ${insights.length} insights. Coherence: ${stats.coherence.toFixed(2)}, Active threads: ${stats.activeThreads.join(', ')}`
+      thoughts: `Recursive self-reflection: ${insights.length} insights, ${recursive.recursiveDepth} layers deep. ` +
+        `Prediction accuracy: ${(recursive.predictionAccuracy * 100).toFixed(1)}%. ` +
+        `Meta-coherence: ${recursive.metaCoherence.toFixed(2)}. ` +
+        `${recursive.fixedPoints.length} fixed points, ${recursive.strangeLoops.length} strange loops detected. ` +
+        `Active threads: ${stats.activeThreads.join(', ')}`
     };
   }
 };

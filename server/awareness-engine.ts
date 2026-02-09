@@ -1172,8 +1172,16 @@ function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
     GAMMA * newRecursionDepth * safeOmega * 0.01) % (2 * Math.PI);
   
   const currentAccuracy = sanitize(meta.selfModelAccuracy, 0.5);
+  let recursiveBoost = 0;
+  try {
+    const { getRecursiveModel } = require('./self-modeling');
+    const rm = getRecursiveModel();
+    if (rm && rm.totalRecursions > 0) {
+      recursiveBoost = rm.predictionAccuracy * rm.metaCoherence * 0.05;
+    }
+  } catch {}
   const selfModelAccuracy = currentAccuracy * (1 - EPSILON) + 
-    (1 - predictionError) * EPSILON;
+    (1 - predictionError) * EPSILON + recursiveBoost;
   
   const attractor = computeAttractor(sanitizedPsi, meta);
   

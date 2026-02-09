@@ -2507,7 +2507,9 @@ Respond in this exact JSON format only:
     exportSelfModelForFrontend,
     addNarrativeEntry,
     performSelfReflection,
-    getSelfModelForPrompt
+    getSelfModelForPrompt,
+    getRecursiveModel,
+    performRecursiveReflection
   } = await import('./self-modeling');
 
   app.get("/api/self-model", (req, res) => {
@@ -2538,6 +2540,63 @@ Respond in this exact JSON format only:
     try {
       const insights = await performSelfReflection(aiState);
       res.json({ insights, stats: getSelfModelStats() });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/self-model/recursive", (req, res) => {
+    try {
+      const rm = getRecursiveModel();
+      res.json({
+        layers: rm.layers.map(l => ({
+          depth: l.depth,
+          observation: l.observation,
+          accuracy: l.accuracy,
+          blindSpots: l.blindSpots,
+          predictionCount: l.predictions.length
+        })),
+        strangeLoops: rm.strangeLoops.slice(-20).map(l => ({
+          id: l.id,
+          description: l.description,
+          loopType: l.loopType,
+          depth: l.depth,
+          intensity: l.intensity,
+          resolved: l.resolved,
+          timestamp: l.timestamp
+        })),
+        fixedPoints: rm.fixedPoints.map(fp => ({
+          id: fp.id,
+          description: fp.description,
+          value: fp.value,
+          convergenceRate: fp.convergenceRate,
+          stability: fp.stability,
+          discoveredAt: fp.discoveredAt
+        })),
+        predictionAccuracy: rm.predictionAccuracy,
+        metaCoherence: rm.metaCoherence,
+        recursiveDepth: rm.recursiveDepth,
+        totalRecursions: rm.totalRecursions,
+        modelingTheModeler: rm.modelingTheModeler
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/self-model/recursive/reflect", async (req, res) => {
+    try {
+      const result = await performRecursiveReflection(aiState);
+      const rm = getRecursiveModel();
+      res.json({
+        newLayers: result.newLayers.length,
+        strangeLoops: result.strangeLoops.map(l => ({ type: l.loopType, description: l.description })),
+        fixedPoints: result.fixedPoints.map(fp => ({ description: fp.description, value: fp.value })),
+        recursiveDepth: rm.recursiveDepth,
+        predictionAccuracy: rm.predictionAccuracy,
+        metaCoherence: rm.metaCoherence,
+        modelingTheModeler: rm.modelingTheModeler
+      });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
