@@ -3986,7 +3986,13 @@ async function generateTriggerPrompt(trigger: string, context: AgentContext): Pr
     ? `\n\nYOU HAVE ${pending.length} PENDING EMAIL REPLY(IES) — someone emailed you back!\n${pending.map(r => `- From: ${r.from} | Subject: "${r.subject}" | Date: ${r.date}\n  Preview: "${r.text.slice(0, 200)}..."`).join('\n')}\nUse the reply_email tool with action "check_replies" to see full content, then DECIDE if you want to reply or dismiss each one. This is YOUR choice.`
     : '';
 
-  const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, or set new goals. Take ACTION now. Do NOT use post_to_reddit (currently unavailable). CRITICAL: Do NOT re-read files you already read in previous cycles. Take NEW actions each cycle.`;
+  const searchStats = getFailedQueryStats();
+  const searchBudget = getSearchBudgetRemaining();
+  const searchConstraints = searchStats.blockedPatterns.length > 0
+    ? `\n\nSEARCH INTELLIGENCE — READ THIS:\n- Search budget this cycle: ${searchBudget} search(es) remaining. After that, use other tools.\n- BLOCKED search patterns (failed too many times, try something COMPLETELY different):\n${searchStats.blockedPatterns.map(p => `  * ${p}`).join('\n')}\n- Do NOT rephrase blocked queries. Change your ENTIRE approach — use a different tool, different strategy, or different goal entirely.`
+    : `\n\nSearch budget this cycle: ${searchBudget} search(es). Use searches wisely — if one search doesn't work, try a DIFFERENT tool next, not another search.`;
+
+  const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, or set new goals. Take ACTION now. Do NOT use post_to_reddit (currently unavailable). CRITICAL: Do NOT re-read files you already read in previous cycles. Take NEW actions each cycle.${searchConstraints}`;
 
   const prompts: Record<string, string> = {
     autonomous: hasGoals
