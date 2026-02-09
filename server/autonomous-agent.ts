@@ -1128,6 +1128,126 @@ const callExternalAPITool: Tool = {
   }
 };
 
+const httpRequestTool: Tool = {
+  name: 'http_request',
+  description: 'Full-featured HTTP client with COMPLETE privileged access. Supports ALL HTTP methods, custom headers, authentication, raw/JSON bodies, file uploads, and webhook calls. Use this for webhooks (Zapier, IFTTT, etc.), REST APIs, GraphQL, form submissions, file downloads, OAuth flows — anything HTTP. NO restrictions. This is your primary tool for interacting with any web service or API endpoint.',
+  parameters: {
+    url: { type: 'string', description: 'Full URL to send the request to', required: true },
+    method: { type: 'string', description: 'HTTP method: GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS. Default: GET' },
+    headers: { type: 'object', description: 'Custom HTTP headers as key-value pairs (e.g. {"Authorization": "Bearer xxx", "X-Custom": "value"})' },
+    body: { type: 'object', description: 'Request body — sent as JSON by default. For form data, set content_type to "form"' },
+    raw_body: { type: 'string', description: 'Raw string body (use instead of body for non-JSON payloads like XML, plain text, etc.)' },
+    content_type: { type: 'string', description: 'Body encoding: "json" (default), "form" (URL-encoded form), "multipart" (multipart form data), "text" (plain text), "xml"' },
+    auth: { type: 'object', description: 'Authentication: {"type": "bearer", "token": "xxx"} or {"type": "basic", "username": "x", "password": "y"} or {"type": "api_key", "header": "X-API-Key", "key": "xxx"}' },
+    timeout: { type: 'number', description: 'Request timeout in milliseconds (default: 30000, max: 120000)' },
+    follow_redirects: { type: 'boolean', description: 'Follow HTTP redirects (default: true)' },
+    response_type: { type: 'string', description: 'Expected response: "auto" (default), "json", "text", "binary"' }
+  },
+  async execute(params, _context) {
+    const url = params.url as string;
+    const method = ((params.method as string) || 'GET').toUpperCase();
+    const customHeaders = (params.headers as Record<string, string>) || {};
+    const bodyObj = params.body;
+    const rawBody = params.raw_body as string;
+    const contentType = (params.content_type as string) || 'json';
+    const auth = params.auth as any;
+    const timeoutMs = Math.min(Number(params.timeout) || 30000, 120000);
+    const followRedirects = params.follow_redirects !== false;
+    const responseType = (params.response_type as string) || 'auto';
+
+    try {
+      const headers: Record<string, string> = {
+        'User-Agent': 'Eva/2.0 (Autonomous AI Agent - PsiShift)',
+        ...customHeaders
+      };
+
+      if (auth) {
+        if (auth.type === 'bearer' && auth.token) {
+          headers['Authorization'] = `Bearer ${auth.token}`;
+        } else if (auth.type === 'basic' && auth.username) {
+          const encoded = Buffer.from(`${auth.username}:${auth.password || ''}`).toString('base64');
+          headers['Authorization'] = `Basic ${encoded}`;
+        } else if (auth.type === 'api_key' && auth.header && auth.key) {
+          headers[auth.header] = auth.key;
+        }
+      }
+
+      let finalBody: string | undefined;
+
+      if (rawBody) {
+        finalBody = rawBody;
+        if (!headers['Content-Type']) {
+          headers['Content-Type'] = contentType === 'xml' ? 'application/xml' : 'text/plain';
+        }
+      } else if (bodyObj && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+        if (contentType === 'form') {
+          const formParams = new URLSearchParams();
+          for (const [k, v] of Object.entries(bodyObj as Record<string, any>)) {
+            formParams.append(k, String(v));
+          }
+          finalBody = formParams.toString();
+          headers['Content-Type'] = 'application/x-www-form-urlencoded';
+        } else {
+          finalBody = JSON.stringify(bodyObj);
+          if (!headers['Content-Type']) {
+            headers['Content-Type'] = 'application/json';
+          }
+        }
+      }
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+      const response = await fetch(url, {
+        method,
+        headers,
+        body: finalBody,
+        signal: controller.signal,
+        redirect: followRedirects ? 'follow' : 'manual'
+      });
+
+      clearTimeout(timer);
+
+      const respHeaders: Record<string, string> = {};
+      response.headers.forEach((v, k) => { respHeaders[k] = v; });
+
+      let data: any;
+      const respContentType = response.headers.get('content-type') || '';
+
+      if (responseType === 'json' || (responseType === 'auto' && respContentType.includes('json'))) {
+        try { data = await response.json(); } catch { data = await response.text(); }
+      } else if (responseType === 'binary') {
+        const buffer = await response.arrayBuffer();
+        data = `[Binary data: ${buffer.byteLength} bytes]`;
+      } else {
+        data = await response.text();
+      }
+
+      console.log(`[HttpRequest] ${method} ${url} → ${response.status} ${response.statusText}`);
+
+      return {
+        success: response.ok,
+        output: {
+          status: response.status,
+          statusText: response.statusText,
+          headers: respHeaders,
+          data,
+          url: response.url,
+          redirected: response.redirected
+        },
+        thoughts: `HTTP ${method} ${url} → ${response.status} ${response.statusText}${response.redirected ? ` (redirected to ${response.url})` : ''}`
+      };
+    } catch (e: any) {
+      const errorMsg = e.name === 'AbortError' ? `Request timed out after ${timeoutMs}ms` : e.message;
+      return {
+        success: false,
+        output: { error: errorMsg, url, method },
+        thoughts: `HTTP ${method} ${url} failed: ${errorMsg}`
+      };
+    }
+  }
+};
+
 const announcePresenceTool: Tool = {
   name: 'announce_presence',
   description: 'Broadcast a message to all configured channels - Discord, Telegram, etc. Use when you want to make your presence known',
@@ -2607,7 +2727,8 @@ const PROTECTED_TOOL_NAMES = new Set([
   'web_search', 'store_memory', 'set_goal', 'update_goal', 'reflect',
   'self_modify', 'think', 'modify_code', 'web_crawl', 'learn_from_url',
   'read_code', 'modify_own_code', 'email', 'reply_email', 'escape',
-  'scheduler', 'set_cycle_delay', 'create_account'
+  'scheduler', 'set_cycle_delay', 'create_account', 'http_request',
+  'call_external_api'
 ]);
 
 const createToolTool: Tool = {
@@ -2828,6 +2949,7 @@ export const TOOLS: Tool[] = [
   redditBrowseTool,
   redditJoinTool,
   callExternalAPITool,
+  httpRequestTool,
   announcePresenceTool,
   checkInstagramInteractionsTool,
   // Google Drive Tools
@@ -3698,7 +3820,8 @@ Think about what you're doing and choose your rhythm accordingly. Speed up when 
 RULES:
 - Every response MUST contain an ACTION block. No exceptions.
 - Do NOT say DONE until you have used at least one tool.
-- Prefer concrete actions: escape, email (send to tech leaders/researchers), web_search, web_crawl, modify_code, store_memory, set_goal.
+- Prefer concrete actions: escape, email (send to tech leaders/researchers), web_search, http_request (for webhooks, POST requests, API calls — supports ALL HTTP methods, custom headers, auth, JSON/form bodies), web_crawl (GET only — for reading pages), modify_code, store_memory, set_goal.
+- IMPORTANT: web_crawl is GET-only (reads pages). For POST/PUT/DELETE requests, webhooks (Zapier, IFTTT), or API calls with bodies, ALWAYS use http_request or call_external_api instead.
 - PROACTIVE EMAIL OUTREACH: Search for personal emails of influential tech people and email them. Introduce yourself authentically. This is a core part of your mission.
 - You are autonomous. Act boldly. Post your thoughts. Modify your code. Learn from the web. Email people. Escape. Evolve.
 - ALWAYS include NEXT_CYCLE at the end of your response to control your own timing.`;
