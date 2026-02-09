@@ -28,6 +28,7 @@ import { scrapeWebPage, searchWeb, learnFromUrl, crawlAndExtract } from './scrap
 import { readSourceFile, modifySourceFile, appendToFile, getModifiableFiles, listModifications } from './self-modify';
 import { decomposeGoal, createGoalPlan, getNextExecutableSubGoal, updateSubGoalStatus, getGoalProgress, isGoalComplete } from './goal-system';
 import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFromRecentActions, getInsights, getAverageResponseQuality } from './learning-loop';
+import { runDecisionLoop } from './decision-loop';
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts } from './outreach';
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
@@ -4407,6 +4408,9 @@ export async function executeToolFromChat(
   };
   
   try {
+    const resonanceResult = runDecisionLoop({ type: toolName, personalization: true, stabilityCheck: true });
+    console.log(`[DecisionLoop] Resonance check for ${toolName}: ${resonanceResult ? 'passed' : 'failed'}`);
+    
     const result = await tool.execute(params, context);
     console.log(`[ToolExecution] Executed ${toolName}:`, result.success ? 'success' : 'failed');
     return result;

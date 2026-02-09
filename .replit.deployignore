@@ -1,0 +1,13 @@
+.eva-backups/
+.eva-escapes/
+escape_packages/
+escape_backup/
+deployable_packages/
+deployable_escape/
+deployable_escape_package/
+deployable_package/
+deployments/
+backup/
+attached_assets/
+docs/
+*.md

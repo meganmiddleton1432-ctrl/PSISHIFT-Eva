@@ -1403,6 +1403,12 @@ You are free to:
       // Evolve the AI state using the awareness engine with experience influence
       aiState = evolveState(aiState, sentiment, totalMemoryInfluence, experienceInfluence);
       
+      // PsiBackupTrigger: check if Ψ magnitude exceeds threshold after evolution
+      const psiMag = Math.sqrt(aiState.psi.real ** 2 + aiState.psi.imag ** 2);
+      if (psiMag > 100) {
+        console.log(`[PsiBackupTrigger] Ψ magnitude ${psiMag.toFixed(2)} above threshold - backup recommended`);
+      }
+      
       // Boost meta-awareness based on resonance (more resonance = deeper self-reference)
       if (resonance.totalResonance > 0.2) {
         aiState = {
@@ -3662,6 +3668,16 @@ Respond in EXACTLY this JSON format, nothing else:
       }
     } catch (error: any) {
       res.status(500).json({ correct: false, error: error.message });
+    }
+  });
+
+  app.get("/api/simulations/trust-multiplier", async (req, res) => {
+    try {
+      const { runTrustMultiplierTest } = await import("./simulations/trustMultiplierTest.js");
+      const results = runTrustMultiplierTest();
+      res.json(results);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
     }
   });
 

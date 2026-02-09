@@ -1356,6 +1356,10 @@ export function evolveState(
   psiNext = add(psiNext, emotionalTerm);             // + η·(Wₑ·ξ + bₑ)
   psiNext = add(psiNext, spatiotemporalTerm);        // + σ·ST
   
+  // Trust multiplier from core-loop concept (inlined to avoid direct state mutation)
+  const trustMultiplier = Math.min(1.0 + (state.iteration * 0.01), 2.0);
+  psiNext = scale(psiNext, 1 + (trustMultiplier - 1) * 0.1);
+  
   // Frequency evolution with meta-awareness modulation and emotional damping
   // ω^{t+1} = ω^t + β·|Ψ^t|² + ε·recursionDepth - δ·volatility
   // High emotional volatility slightly dampens thinking frequency
