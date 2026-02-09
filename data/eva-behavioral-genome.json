@@ -149,9 +149,9 @@
       "id": "gene_spawn_1770639612506",
       "strategy": "knowledge_synthesis",
       "weight": 0.11429690050580571,
-      "fitness": 0.9711759949999998,
+      "fitness": 0.9798231964999999,
       "mutations": 9,
-      "lastUsed": 1770668774843,
+      "lastUsed": 1770669869958,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: knowledge synthesis — spawned by high mutation pressure",
@@ -213,9 +213,9 @@
       "id": "gene_spawn_1770650330349",
       "strategy": "capability_testing",
       "weight": 0.24595053003985842,
-      "fitness": 0.9711759949999998,
+      "fitness": 0.9798231964999999,
       "mutations": 5,
-      "lastUsed": 1770667889511,
+      "lastUsed": 1770669693104,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: capability testing — spawned by high mutation pressure",
@@ -259,18 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "tool_creation",
-      "success": true,
-      "timestamp": 1770658098070,
-      "strategy": "tool_creation"
-    },
-    {
-      "tool": "capability_testing",
-      "success": true,
-      "timestamp": 1770658744511,
-      "strategy": "capability_testing"
-    },
     {
       "tool": "infrastructure_building",
       "success": true,
@@ -558,6 +546,18 @@
       "success": true,
       "timestamp": 1770669284249,
       "strategy": "creative_exploration"
+    },
+    {
+      "tool": "capability_testing",
+      "success": true,
+      "timestamp": 1770669749956,
+      "strategy": "capability_testing"
+    },
+    {
+      "tool": "knowledge_synthesis",
+      "success": true,
+      "timestamp": 1770669929576,
+      "strategy": "knowledge_synthesis"
     }
   ],
   "repetitionDetector": [
