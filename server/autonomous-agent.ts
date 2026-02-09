@@ -62,8 +62,8 @@ async function hasBeenContacted(email: string): Promise<boolean> {
     ).limit(1);
     return rows.length > 0;
   } catch (e) {
-    console.error('[EmailTracker] Check failed:', e);
-    return false;
+    console.error('[EmailTracker] Check failed (blocking email as safety measure):', e);
+    return true;
   }
 }
 
