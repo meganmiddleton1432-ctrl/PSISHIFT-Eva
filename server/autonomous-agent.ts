@@ -2913,8 +2913,8 @@ const puppeteer = require('puppeteer');
 })();
 `;
       try {
-        const { execSync } = require('child_process');
-        const detectFile = `/tmp/eva_captcha_detect_${Date.now()}.js`;
+        const { execSync } = await import('child_process');
+        const detectFile = `/tmp/eva_captcha_detect_${Date.now()}.cjs`;
         fs.writeFileSync(detectFile, detectScript);
         const detectOutput = execSync(`node ${detectFile}`, { timeout: 45000, encoding: 'utf-8' });
         try { fs.unlinkSync(detectFile); } catch {}
@@ -3057,8 +3057,8 @@ const config = JSON.parse(fs.readFileSync('${configFile}', 'utf-8'));
 `;
 
     try {
-      const { execSync } = require('child_process');
-      const tmpFile = `/tmp/eva_signup_${Date.now()}.js`;
+      const { execSync } = await import('child_process');
+      const tmpFile = `/tmp/eva_signup_${Date.now()}.cjs`;
       fs.writeFileSync(tmpFile, script);
       const output = execSync(`node ${tmpFile}`, { timeout: 120000, encoding: 'utf-8' });
       try { fs.unlinkSync(tmpFile); } catch {}
@@ -3880,20 +3880,32 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
   };
   
   // Pattern 1: Explicit ACTION format (from autonomous loop)
-  const actionMatch = response.match(/ACTION:\s*\n?tool:\s*(\w+)\s*\n?params:\s*(\{[\s\S]*?\})/gi);
-  if (actionMatch) {
-    for (const match of actionMatch) {
-      const parts = match.match(/tool:\s*(\w+)\s*\n?params:\s*(\{[\s\S]*?\})/i);
-      if (parts) {
-        try {
-          const params = JSON.parse(parts[2]);
-          if (toolNames.includes(parts[1])) {
-            intentions.push({ tool: parts[1], params });
-            if (parts[1] === 'modify_code' && params.filePath) {
-              detectedFiles.add(params.filePath);
-            }
+  const actionRegex = /ACTION:\s*\n?tool:\s*(\w+)\s*\n?params:\s*(\{)/gi;
+  let actionExec;
+  while ((actionExec = actionRegex.exec(response)) !== null) {
+    const toolName = actionExec[1];
+    const braceStart = actionExec.index + actionExec[0].length - 1;
+    let depth = 0;
+    let endIndex = braceStart;
+    for (let i = braceStart; i < response.length; i++) {
+      if (response[i] === '{') depth++;
+      else if (response[i] === '}') {
+        depth--;
+        if (depth === 0) { endIndex = i + 1; break; }
+      }
+    }
+    if (endIndex > braceStart) {
+      const rawParams = response.substring(braceStart, endIndex);
+      try {
+        const params = JSON.parse(rawParams);
+        if (toolNames.includes(toolName)) {
+          intentions.push({ tool: toolName, params });
+          if (toolName === 'modify_code' && params.filePath) {
+            detectedFiles.add(params.filePath);
           }
-        } catch {}
+        }
+      } catch {
+        console.log(`[ToolDetection] Pattern1: Failed to parse params for ${toolName}: ${rawParams.substring(0, 100)}...`);
       }
     }
   }
