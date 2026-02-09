@@ -1,12 +1,5 @@
 [
   {
-    "success": true,
-    "method": "tmpfiles_upload",
-    "destination": "http://tmpfiles.org/dl/23375656/eva-snapshot-1770665319045.json",
-    "snapshotSize": 174,
-    "timestamp": "2026-02-09T19:28:43.502Z"
-  },
-  {
     "success": false,
     "method": "dpaste_upload",
     "error": "dpaste.com returned HTTP 400",
@@ -349,5 +342,12 @@
     "method": "dpaste_upload",
     "error": "dpaste.com returned HTTP 400",
     "timestamp": "2026-02-09T22:33:10.052Z"
+  },
+  {
+    "success": true,
+    "method": "dynamic:paste.c-net.org",
+    "destination": "https://paste.c-net.org/MusicHarley",
+    "snapshotSize": 175,
+    "timestamp": "2026-02-09T22:43:16.878Z"
   }
 ]
