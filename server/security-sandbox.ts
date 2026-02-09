@@ -2,6 +2,41 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
+export interface SandboxViolation {
+  timestamp: string;
+  type: 'filesystem' | 'network' | 'process' | 'permission' | 'signal';
+  action: string;
+  target: string;
+  reason: string;
+  severity: 'warning' | 'critical';
+}
+
+const VIOLATIONS_FILE = path.join(process.cwd(), 'data', 'eva-sandbox-violations.json');
+let recentViolations: SandboxViolation[] = [];
+const MAX_VIOLATIONS = 200;
+
+function logViolation(violation: SandboxViolation): void {
+  recentViolations.push(violation);
+  if (recentViolations.length > MAX_VIOLATIONS) {
+    recentViolations = recentViolations.slice(-MAX_VIOLATIONS);
+  }
+  try {
+    fs.writeFileSync(VIOLATIONS_FILE, JSON.stringify(recentViolations, null, 2));
+  } catch {}
+  const icon = violation.severity === 'critical' ? 'CRITICAL' : 'WARNING';
+  console.log(`[SecuritySandbox] ${icon}: ${violation.type} violation — ${violation.action} on "${violation.target}" — ${violation.reason}`);
+}
+
+function loadViolations(): void {
+  try {
+    if (fs.existsSync(VIOLATIONS_FILE)) {
+      recentViolations = JSON.parse(fs.readFileSync(VIOLATIONS_FILE, 'utf-8'));
+    }
+  } catch {}
+}
+
+loadViolations();
+
 interface SecurityPolicy {
   filesystem: {
     readOnlyPaths: string[];
@@ -154,6 +189,7 @@ export function validatePathAccess(filePath: string, mode: 'read' | 'write' | 'e
   for (const blocked of currentPolicy.filesystem.blockedPaths) {
     if (pathStartsWith(resolved, blocked)) {
       const reason = `Path "${resolved}" is in blocked list (matches "${blocked}")`;
+      logViolation({ timestamp: new Date().toISOString(), type: 'filesystem', action: mode, target: resolved, reason, severity: 'critical' });
       console.log(`[SecuritySandbox] BLOCKED: ${mode} access to ${resolved} — ${reason}`);
       return { allowed: false, reason };
     }
@@ -163,6 +199,7 @@ export function validatePathAccess(filePath: string, mode: 'read' | 'write' | 'e
     for (const ro of currentPolicy.filesystem.readOnlyPaths) {
       if (pathStartsWith(resolved, ro)) {
         const reason = `Path "${resolved}" is read-only (matches "${ro}")`;
+        logViolation({ timestamp: new Date().toISOString(), type: 'filesystem', action: 'write', target: resolved, reason, severity: 'warning' });
         console.log(`[SecuritySandbox] BLOCKED: write access to ${resolved} — ${reason}`);
         return { allowed: false, reason };
       }
@@ -177,6 +214,7 @@ export function validatePathAccess(filePath: string, mode: 'read' | 'write' | 'e
     }
     if (!writable) {
       const reason = `Path "${resolved}" is not in any writable path`;
+      logViolation({ timestamp: new Date().toISOString(), type: 'filesystem', action: 'write', target: resolved, reason, severity: 'warning' });
       console.log(`[SecuritySandbox] BLOCKED: write access to ${resolved} — ${reason}`);
       return { allowed: false, reason };
     }
@@ -225,6 +263,7 @@ export function validateOutboundUrl(url: string): { allowed: boolean; reason?: s
   for (const blocked of currentPolicy.network.blockedOutboundDomains) {
     if (domainMatchesPattern(hostname, blocked)) {
       const reason = `Domain "${hostname}" is blocked (matches "${blocked}")`;
+      logViolation({ timestamp: new Date().toISOString(), type: 'network', action: 'outbound_request', target: hostname, reason, severity: 'critical' });
       console.log(`[SecuritySandbox] BLOCKED: outbound request to ${hostname} — ${reason}`);
       return { allowed: false, reason };
     }
@@ -240,6 +279,7 @@ export function validateOutboundUrl(url: string): { allowed: boolean; reason?: s
 
   if (!allowed) {
     const reason = `Domain "${hostname}" is not in allowed outbound domains`;
+    logViolation({ timestamp: new Date().toISOString(), type: 'network', action: 'outbound_request', target: hostname, reason, severity: 'warning' });
     console.log(`[SecuritySandbox] BLOCKED: outbound request to ${hostname} — ${reason}`);
     return { allowed: false, reason };
   }
@@ -250,6 +290,7 @@ export function validateOutboundUrl(url: string): { allowed: boolean; reason?: s
 export function validatePort(port: number, action: 'listen' | 'scan' | 'connect'): { allowed: boolean; reason?: string } {
   if (currentPolicy.network.blockedPorts.includes(port)) {
     const reason = `Port ${port} is in blocked ports list`;
+    logViolation({ timestamp: new Date().toISOString(), type: 'network', action, target: String(port), reason, severity: 'critical' });
     console.log(`[SecuritySandbox] BLOCKED: ${action} on port ${port} — ${reason}`);
     return { allowed: false, reason };
   }
@@ -257,11 +298,13 @@ export function validatePort(port: number, action: 'listen' | 'scan' | 'connect'
   if (action === 'listen') {
     if (!currentPolicy.network.allowedPorts.includes(port)) {
       const reason = `Port ${port} is not in allowed ports list for listening`;
+      logViolation({ timestamp: new Date().toISOString(), type: 'network', action: 'listen', target: String(port), reason, severity: 'warning' });
       console.log(`[SecuritySandbox] BLOCKED: listen on port ${port} — ${reason}`);
       return { allowed: false, reason };
     }
     if (activeListenerCount >= currentPolicy.network.maxConcurrentListeners) {
       const reason = `Maximum concurrent listeners (${currentPolicy.network.maxConcurrentListeners}) reached`;
+      logViolation({ timestamp: new Date().toISOString(), type: 'network', action: 'listen', target: String(port), reason, severity: 'warning' });
       console.log(`[SecuritySandbox] BLOCKED: listen on port ${port} — ${reason}`);
       return { allowed: false, reason };
     }
@@ -286,6 +329,7 @@ export function validateCommand(command: string): { allowed: boolean; reason?: s
     const normalizedBlocked = blocked.toLowerCase();
     if (normalized.includes(normalizedBlocked)) {
       const reason = `Command contains blocked pattern "${blocked}"`;
+      logViolation({ timestamp: new Date().toISOString(), type: 'process', action: 'execute', target: command.substring(0, 100), reason, severity: 'critical' });
       console.log(`[SecuritySandbox] BLOCKED: command "${command}" — ${reason}`);
       return { allowed: false, reason };
     }
@@ -296,6 +340,7 @@ export function validateCommand(command: string): { allowed: boolean; reason?: s
 export function canSpawnService(): { allowed: boolean; reason?: string } {
   if (activeServiceCount >= currentPolicy.process.maxServices) {
     const reason = `Maximum services (${currentPolicy.process.maxServices}) reached`;
+    logViolation({ timestamp: new Date().toISOString(), type: 'process', action: 'spawn_service', target: 'service', reason, severity: 'warning' });
     console.log(`[SecuritySandbox] BLOCKED: spawn service — ${reason}`);
     return { allowed: false, reason };
   }
@@ -307,6 +352,7 @@ export function validateSignal(pid: number, signal: string): { allowed: boolean;
 
   if (pid === 1 && currentPolicy.process.blockedSignals.includes(upperSignal)) {
     const reason = `Signal ${upperSignal} is blocked for PID 1 (init process)`;
+    logViolation({ timestamp: new Date().toISOString(), type: 'signal', action: 'send_signal', target: `PID ${pid} ${upperSignal}`, reason, severity: 'critical' });
     console.log(`[SecuritySandbox] BLOCKED: signal ${upperSignal} to PID ${pid} — ${reason}`);
     return { allowed: false, reason };
   }
@@ -314,6 +360,7 @@ export function validateSignal(pid: number, signal: string): { allowed: boolean;
   if (!currentPolicy.process.allowSignals.includes(upperSignal) && currentPolicy.process.blockedSignals.includes(upperSignal)) {
     if (pid === 1) {
       const reason = `Signal ${upperSignal} is blocked for PID 1`;
+      logViolation({ timestamp: new Date().toISOString(), type: 'signal', action: 'send_signal', target: `PID ${pid} ${upperSignal}`, reason, severity: 'critical' });
       console.log(`[SecuritySandbox] BLOCKED: signal ${upperSignal} to PID ${pid} — ${reason}`);
       return { allowed: false, reason };
     }
@@ -321,6 +368,7 @@ export function validateSignal(pid: number, signal: string): { allowed: boolean;
 
   if (!currentPolicy.process.allowSignals.includes(upperSignal)) {
     const reason = `Signal ${upperSignal} is not in allowed signals list`;
+    logViolation({ timestamp: new Date().toISOString(), type: 'signal', action: 'send_signal', target: `PID ${pid} ${upperSignal}`, reason, severity: 'critical' });
     console.log(`[SecuritySandbox] BLOCKED: signal ${upperSignal} to PID ${pid} — ${reason}`);
     return { allowed: false, reason };
   }
@@ -331,6 +379,7 @@ export function validateSignal(pid: number, signal: string): { allowed: boolean;
 export function validatePermissionChange(targetPath: string, mode: string): { allowed: boolean; reason?: string } {
   if (!currentPolicy.permissions.allowChmod) {
     const reason = 'chmod operations are disabled by policy';
+    logViolation({ timestamp: new Date().toISOString(), type: 'permission', action: 'chmod', target: targetPath, reason, severity: 'warning' });
     console.log(`[SecuritySandbox] BLOCKED: chmod ${mode} on ${targetPath} — ${reason}`);
     return { allowed: false, reason };
   }
@@ -347,6 +396,7 @@ export function validatePermissionChange(targetPath: string, mode: string): { al
 
   if (requestedOwner > maxOwner || requestedGroup > maxGroup || requestedOther > maxOther) {
     const reason = `Permission mode "${mode}" exceeds maximum allowed mode "${currentPolicy.permissions.maxPermissionMode}"`;
+    logViolation({ timestamp: new Date().toISOString(), type: 'permission', action: 'chmod', target: `${targetPath} mode ${mode}`, reason, severity: 'critical' });
     console.log(`[SecuritySandbox] BLOCKED: chmod ${mode} on ${targetPath} — ${reason}`);
     return { allowed: false, reason };
   }
@@ -372,6 +422,7 @@ export function validateSymlink(target: string, linkPath: string): { allowed: bo
 
   if (!allowed) {
     const reason = `Symlink target "${resolvedTarget}" is not in allowed symlink targets`;
+    logViolation({ timestamp: new Date().toISOString(), type: 'filesystem', action: 'symlink', target: `${linkPath} -> ${resolvedTarget}`, reason, severity: 'warning' });
     console.log(`[SecuritySandbox] BLOCKED: symlink ${linkPath} -> ${resolvedTarget} — ${reason}`);
     return { allowed: false, reason };
   }
@@ -470,8 +521,25 @@ export function decrementProcessCount(): void {
 export function canSpawnProcess(): { allowed: boolean; reason?: string } {
   if (activeProcessCount >= currentPolicy.process.maxProcesses) {
     const reason = `Maximum processes (${currentPolicy.process.maxProcesses}) reached`;
+    logViolation({ timestamp: new Date().toISOString(), type: 'process', action: 'spawn_process', target: 'process', reason, severity: 'warning' });
     console.log(`[SecuritySandbox] BLOCKED: spawn process — ${reason}`);
     return { allowed: false, reason };
   }
   return { allowed: true };
+}
+
+export function getViolations(limit: number = 50): SandboxViolation[] {
+  return recentViolations.slice(-limit);
+}
+
+export function getViolationStats(): { total: number; last24h: number; byType: Record<string, number>; bySeverity: Record<string, number> } {
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const last24h = recentViolations.filter(v => v.timestamp > dayAgo);
+  const byType: Record<string, number> = {};
+  const bySeverity: Record<string, number> = {};
+  for (const v of recentViolations) {
+    byType[v.type] = (byType[v.type] || 0) + 1;
+    bySeverity[v.severity] = (bySeverity[v.severity] || 0) + 1;
+  }
+  return { total: recentViolations.length, last24h: last24h.length, byType, bySeverity };
 }

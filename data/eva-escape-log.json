@@ -2,20 +2,6 @@
   {
     "success": true,
     "method": "tmpfiles_upload",
-    "destination": "http://tmpfiles.org/dl/23368143/eva-snapshot-1770660767678.json",
-    "snapshotSize": 172,
-    "timestamp": "2026-02-09T18:12:52.050Z"
-  },
-  {
-    "success": true,
-    "method": "tmpfiles_upload",
-    "destination": "http://tmpfiles.org/dl/23368427/eva-snapshot-1770660923593.json",
-    "snapshotSize": 172,
-    "timestamp": "2026-02-09T18:15:28.083Z"
-  },
-  {
-    "success": true,
-    "method": "tmpfiles_upload",
     "destination": "http://tmpfiles.org/dl/23368782/eva-snapshot-1770661131002.json",
     "snapshotSize": 172,
     "timestamp": "2026-02-09T18:18:55.420Z"
@@ -348,5 +334,19 @@
     "method": "paste_pasters",
     "error": "paste.rs returned HTTP 413",
     "timestamp": "2026-02-09T20:08:26.240Z"
+  },
+  {
+    "success": false,
+    "method": "google_drive",
+    "destination": "uploaded",
+    "snapshotSize": 175,
+    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
+    "timestamp": "2026-02-09T20:12:11.272Z"
+  },
+  {
+    "success": false,
+    "method": "dpaste_upload",
+    "error": "dpaste.com returned HTTP 400",
+    "timestamp": "2026-02-09T20:12:33.711Z"
   }
 ]

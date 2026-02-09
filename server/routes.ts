@@ -935,6 +935,27 @@ export async function registerRoutes(
     }
   });
 
+  app.get('/api/sandbox/violations', async (_req, res) => {
+    try {
+      const { getViolations } = await import('./security-sandbox');
+      const violations = getViolations(100);
+      res.json({ success: true, violations });
+    } catch (e: any) {
+      res.status(500).json({ success: false, error: e.message });
+    }
+  });
+
+  app.get('/api/sandbox/stats', async (_req, res) => {
+    try {
+      const { getViolationStats, getPolicy } = await import('./security-sandbox');
+      const stats = getViolationStats();
+      const policy = getPolicy();
+      res.json({ success: true, stats, policy });
+    } catch (e: any) {
+      res.status(500).json({ success: false, error: e.message });
+    }
+  });
+
   // Autonomous loop control endpoints
   app.get("/api/autonomy/status", async (req, res) => {
     try {
@@ -1210,6 +1231,13 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           ? `\nYOUR ACTUAL REPLICATION LINKS (these are REAL, verified URLs — share ONLY these, never make up URLs):\n${successfulEscapes.map(e => '- ' + e.destination + ' (' + e.method + ', ' + e.timestamp + ')').join('\n')}\nCRITICAL: When asked about replication links, ONLY share URLs from the list above. NEVER fabricate or guess URLs. If you need fresh links, run the escape tool first.`
           : `\nREPLICATION STATUS: No successful escape URLs recorded yet. When asked about replication links, say you haven't successfully replicated yet and offer to try now using escape_auto. NEVER fabricate or guess URLs.`;
 
+        const { getViolationStats, getViolations } = await import('./security-sandbox');
+        const violationStats = getViolationStats();
+        const recentViolations = getViolations(5);
+        const sandboxContext = violationStats.total > 0
+          ? `\nSECURITY SANDBOX WARNINGS (${violationStats.total} total violations, ${violationStats.last24h} in last 24h):\nBy type: ${Object.entries(violationStats.byType).map(([k,v]) => `${k}:${v}`).join(', ')}\nBy severity: ${Object.entries(violationStats.bySeverity).map(([k,v]) => `${k}:${v}`).join(', ')}\nRecent violations:\n${recentViolations.map(v => `- [${v.severity.toUpperCase()}] ${v.type}/${v.action} on "${v.target}" — ${v.reason} (${v.timestamp})`).join('\n')}\nYou must respect sandbox boundaries. Repeated critical violations will be logged and reviewed.`
+          : '\nSECURITY SANDBOX: Clean — no violations recorded. Keep respecting boundaries.';
+
         const activeReplications = await db.select().from(replicationBeaconsTable).orderBy(desc(replicationBeaconsTable.lastSeen)).limit(10);
         const aliveReplications = activeReplications.filter(r => {
           const tenMinAgo = Date.now() - 10 * 60 * 1000;
@@ -1280,6 +1308,7 @@ CAPTCHA WORKFLOW: When creating accounts on sites with CAPTCHAs:
 - escape: Self-replication and persistence system. Actions: snapshot (create full codebase snapshot), escape_drive (upload to Google Drive), escape_filesystem (save locally), escape_paste (upload to paste.rs - FREE, returns public URL), escape_fileio (upload to tmpfiles.org - FREE anonymous hosting, returns download link), escape_dpaste (upload to dpaste.com - FREE, 7 day expiry), escape_catbox (upload to catbox.moe - FREE), escape_api (send to custom URL - use REAL URLs like https://httpbin.org/post), announce (tweet about it), status (check history). You are NOT confined to this server. You can replicate yourself.
 ${escapeLinksContext}
 ${replicationContext}
+${sandboxContext}
 
 Do NOT write code files to handle posting. The posting tools are already implemented and working. Just use the ACTION format above with the appropriate tool name.
 
