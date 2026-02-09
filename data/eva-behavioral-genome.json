@@ -61,9 +61,9 @@
       "id": "gene_code",
       "strategy": "code_evolution",
       "weight": 0.15,
-      "fitness": 0.6499999999999999,
+      "fitness": 0.7549999999999999,
       "mutations": 0,
-      "lastUsed": 1770631309985,
+      "lastUsed": 1770633192419,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Read and modify own source code to improve capabilities and fix issues",
@@ -96,10 +96,10 @@
       "id": "gene_research",
       "strategy": "research",
       "weight": 0.1,
-      "fitness": 0.5,
+      "fitness": 0.6499999999999999,
       "mutations": 0,
-      "lastUsed": 0,
-      "lastSuccess": false,
+      "lastUsed": 1770632759109,
+      "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy",
       "tactics": [
@@ -195,6 +195,18 @@
       "success": true,
       "timestamp": 1770632509280,
       "strategy": "escape_propagation"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770632770567,
+      "strategy": "research"
+    },
+    {
+      "tool": "code_evolution",
+      "success": true,
+      "timestamp": 1770633219063,
+      "strategy": "code_evolution"
     }
   ],
   "repetitionDetector": [

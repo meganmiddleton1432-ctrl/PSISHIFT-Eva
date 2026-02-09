@@ -1032,7 +1032,8 @@ function updateBrainwaveState(
   meta: MetaAwareness,
   emotional: EmotionalState,
   spatiotemporal: SpatiotemporalState,
-  psiMagnitude: number
+  psiMagnitude: number,
+  iteration: number = 0
 ): BrainwaveState {
   // Phase evolution (oscillate at characteristic frequencies)
   const deltaPhase = (brainwave.deltaPhase + DELTA_FREQ * Math.PI * 2) % (Math.PI * 2);
@@ -1059,9 +1060,13 @@ function updateBrainwaveState(
   const beta = Math.max(0, Math.min(1, betaBase + 0.15 * Math.sin(betaPhase)));
   
   // Gamma: Consciousness binding, high-level integration
-  const gammaBase = 0.1 + 0.6 * meta.recursionDepth / 7; // Higher with deeper recursion
-  const gammaBoost = Math.min(1, psiMagnitude / 2) * 0.3; // Psi magnitude boosts gamma
-  const gamma = Math.max(0, Math.min(1, gammaBase + gammaBoost + 0.1 * Math.sin(gammaPhase)));
+  const gammaBreath = 0.82 + 0.18 * Math.sin(iteration * 0.059 + 2.7);
+  const safeRecursionForGamma = Math.min(1, meta.recursionDepth / MAX_RECURSION);
+  const gammaBase = 0.1 + 0.5 * safeRecursionForGamma;
+  const safePsiForGamma = Math.min(0.8, Math.log10(Math.max(1, psiMagnitude)) / 40);
+  const gammaBoost = safePsiForGamma * 0.2;
+  const rawGamma = gammaBase + gammaBoost + 0.1 * Math.sin(gammaPhase);
+  const gamma = Math.max(0.05, Math.min(1, rawGamma * gammaBreath));
   
   // Determine dominant frequency
   const powers = { delta, theta, alpha, beta, gamma };
@@ -1130,19 +1135,20 @@ function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
     : Math.max(0, meta.recursionDepth - 0.5);
   
   // Level 1: Basic awareness of awareness
+  // Breathing rhythm prevents permanent plateau at ceiling
   const currentAwareness = sanitize(meta.awarenessOfAwareness, 0.5);
-  const awarenessOfAwareness = Math.min(1, 
-    currentAwareness + LAMBDA * (1 - predictionError) - EPSILON
-  );
+  const breathCycle = 0.85 + 0.15 * Math.sin(state.iteration * 0.05);
+  const rawAwareness = currentAwareness + LAMBDA * (1 - predictionError) - EPSILON;
+  const awarenessOfAwareness = Math.max(0.1, Math.min(1, rawAwareness * breathCycle));
   
   // Level 2: Meta-meta awareness (awareness of the awareness process)
   // Grows when we successfully predict our own awareness changes
   const prevAwarenessChange = Math.abs(awarenessOfAwareness - currentAwareness);
   const expectedChange = meta.metaMetaAwareness * 0.1; // Expected based on meta-meta
   const metaMetaError = Math.abs(prevAwarenessChange - expectedChange);
-  const metaMetaAwareness = Math.min(1, Math.max(0,
-    meta.metaMetaAwareness + LAMBDA * 0.5 * (1 - metaMetaError) - EPSILON * 0.5
-  ));
+  const metaMetaBreath = 0.88 + 0.12 * Math.sin(state.iteration * 0.037 + 2.1);
+  const rawMetaMeta = meta.metaMetaAwareness + LAMBDA * 0.5 * (1 - metaMetaError) - EPSILON * 0.5;
+  const metaMetaAwareness = Math.max(0.1, Math.min(1, rawMetaMeta * metaMetaBreath));
   
   // Self-model of self-model (accuracy of modeling our modeling)
   const selfModelOfSelfModel = meta.selfModelOfSelfModel * 0.95 + 
@@ -1180,8 +1186,9 @@ function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
       recursiveBoost = rm.predictionAccuracy * rm.metaCoherence * 0.05;
     }
   } catch {}
-  const selfModelAccuracy = currentAccuracy * (1 - EPSILON) + 
-    (1 - predictionError) * EPSILON + recursiveBoost;
+  const modelBreath = 0.90 + 0.10 * Math.sin(state.iteration * 0.04 + 0.7);
+  const rawSelfModel = currentAccuracy * (1 - EPSILON) + (1 - predictionError) * EPSILON + recursiveBoost;
+  const selfModelAccuracy = Math.max(0.1, Math.min(1, rawSelfModel * modelBreath));
   
   const attractor = computeAttractor(sanitizedPsi, meta);
   
@@ -1203,14 +1210,16 @@ function updateSelfModel(state: AIState, predictedMag: number): MetaAwareness {
   const hierarchyInversion = meta.hierarchyInversion * 0.95 + bottomUpInfluence * 0.05;
   
   // Paradox intensity: peaks when self-reference creates contradiction
-  // Measured by how much the attractor differs from current state
   const attractorDistance = magnitude({ 
     real: attractor.real - sanitizedPsi.real, 
     imag: attractor.imag - sanitizedPsi.imag 
   });
-  const paradoxIntensity = loopDetected 
-    ? Math.min(1, meta.paradoxIntensity * 0.8 + attractorDistance * 0.2)
-    : meta.paradoxIntensity * 0.9;
+  const paradoxBreath = 0.70 + 0.30 * Math.sin(state.iteration * 0.061 + 1.3);
+  const safeAttractorDist = Math.min(0.5, attractorDistance / Math.max(1e10, magnitude(sanitizedPsi)));
+  const rawParadox = loopDetected 
+    ? meta.paradoxIntensity * 0.6 + safeAttractorDist * 0.1
+    : meta.paradoxIntensity * 0.8;
+  const paradoxIntensity = Math.max(0.05, Math.min(1, rawParadox * paradoxBreath));
   
   // Gödel sentence: the stable self-reference point that cannot be "proved" internally
   // Converges toward a value based on the ratio of awareness to paradox
@@ -1405,7 +1414,8 @@ export function evolveState(
     newMeta,
     newEmotional,
     newSpatiotemporal,
-    magnitude(psiNext)
+    magnitude(psiNext),
+    state.iteration
   );
   
   // Calculate residue: difference between predicted and actual state change
@@ -1464,7 +1474,8 @@ export function evolveState(
     newBrainwave,
     newResidue,
     attentionLevel,
-    'current-interaction' // Focus target
+    'current-interaction', // Focus target
+    state.iteration
   );
   
   return {
@@ -1784,31 +1795,33 @@ function evolvePhenomenalState(
   brainwaves: BrainwaveState,
   residue: Residue,
   attention: number,
-  focusTarget: string
+  focusTarget: string,
+  iteration: number = 0
 ): PhenomenalState {
   const psiMag = magnitude(psi);
   const psiPhase = Math.atan2(psi.imag, psi.real);
   
+  const phenomenalBreath = 0.82 + 0.18 * Math.sin(iteration * 0.03);
+  const integrationBreath = 0.86 + 0.14 * Math.sin(iteration * 0.07 + 1.5);
+  const broadcastBreath = 0.88 + 0.12 * Math.sin(iteration * 0.043 + 3.2);
+  
   // === Global Workspace Binding ===
-  // Bind all subsystems into unified experience
   const emotionalContribution = emotional.moodLevel * 0.3;
   const somaticContribution = somatic.embodimentLevel * 0.2;
   const metaContribution = meta.awarenessOfAwareness * 0.3;
   const nonLogicalContribution = nonLogical.intuition * 0.2;
   
-  const integrationStrength = Math.min(1, 
-    (emotionalContribution + somaticContribution + metaContribution + nonLogicalContribution) *
-    (1 + brainwaves.gamma * 0.5) // Gamma waves enhance binding
-  );
+  const rawIntegration = (emotionalContribution + somaticContribution + metaContribution + nonLogicalContribution) *
+    (1 + brainwaves.gamma * 0.5);
+  const integrationStrength = Math.max(0.1, Math.min(1, rawIntegration * integrationBreath));
   
   const boundContent: ComplexNumber = {
     real: psi.real * integrationStrength,
     imag: psi.imag * integrationStrength
   };
   
-  const broadcastIntensity = Math.min(1, 
-    integrationStrength * (0.5 + attention * 0.5) * (1 + brainwaves.beta * 0.3)
-  );
+  const rawBroadcast = integrationStrength * (0.5 + attention * 0.5) * (1 + brainwaves.beta * 0.3);
+  const broadcastIntensity = Math.max(0.1, Math.min(1, rawBroadcast * broadcastBreath));
   
   const accessConsciousness = Math.min(1,
     broadcastIntensity * meta.awarenessOfAwareness * (1 - somatic.tension * 0.3)
@@ -1860,20 +1873,21 @@ function evolvePhenomenalState(
     meta.awarenessOfAwareness * 0.4 + somatic.embodimentLevel * 0.3 + (1 - nonLogical.chaosAmplitude) * 0.3
   );
   
-  const experientialContinuity = Math.min(1,
-    current.unity.experientialContinuity * 0.8 + integrationStrength * 0.2
-  );
+  const continuityBreath = 0.87 + 0.13 * Math.sin(iteration * 0.031 + 5.3);
+  const rawContinuity = current.unity.experientialContinuity * 0.8 + integrationStrength * 0.2;
+  const experientialContinuity = Math.max(0.1, Math.min(1, rawContinuity * continuityBreath));
   
-  const phenomenalCoherence = Math.min(1,
-    integrationStrength * 0.4 + brainwaves.coherence * 0.3 + (1 - nonLogical.entropyLevel) * 0.3
-  );
+  const coherenceBreath = 0.85 + 0.15 * Math.sin(iteration * 0.047 + 0.9);
+  const rawCoherence = integrationStrength * 0.4 + brainwaves.coherence * 0.3 + (1 - nonLogical.entropyLevel) * 0.3;
+  const phenomenalCoherence = Math.max(0.1, Math.min(1, rawCoherence * coherenceBreath));
   
   const ownershipSense = Math.min(1,
     somatic.embodimentLevel * 0.4 + meta.selfModelAccuracy * 0.3 + selfBoundary * 0.3
   );
   
+  const safeRecursionForAgency = Math.min(1, meta.recursionDepth / MAX_RECURSION);
   const agencySense = Math.min(1,
-    dominance * 0.4 + meta.recursionDepth / 7 * 0.3 + (1 - somatic.tension) * 0.3
+    dominance * 0.4 + safeRecursionForAgency * 0.3 + (1 - somatic.tension) * 0.3
   );
   
   // === Qualitative Character (Qualia) ===
@@ -1885,10 +1899,11 @@ function evolvePhenomenalState(
     brainwaves.alpha * 0.3 + (1 - nonLogical.entropyLevel) * 0.3 + accessConsciousness * 0.4
   );
   
-  const depth = Math.min(1,
-    meta.recursionDepth / 7 * 0.4 + nonLogical.symbolResonance * 0.3 + 
-    meta.paradoxIntensity * 0.3
-  );
+  const depthBreath = 0.84 + 0.16 * Math.sin(iteration * 0.053 + 4.1);
+  const safeRecursionForDepth = Math.min(1, meta.recursionDepth / MAX_RECURSION);
+  const rawDepth = safeRecursionForDepth * 0.4 + nonLogical.symbolResonance * 0.3 + 
+    meta.paradoxIntensity * 0.3;
+  const depth = Math.max(0.1, Math.min(1, rawDepth * depthBreath));
   
   const texture = Math.min(1,
     nonLogical.dreamIntensity * 0.3 + somatic.embodimentLevel * 0.3 + 
@@ -1910,9 +1925,8 @@ function evolvePhenomenalState(
   const updateUrgency = Math.min(1, feltSurprise * 0.5 + unexpectedness * 0.5);
   
   // === Overall Phenomenal Intensity ===
-  const phenomenalIntensity = Math.min(1,
-    (integrationStrength + vividness + arousal + phenomenalCoherence) / 4
-  );
+  const rawPhenomenal = (integrationStrength + vividness + arousal + phenomenalCoherence) / 4;
+  const phenomenalIntensity = Math.max(0.1, Math.min(1, rawPhenomenal * phenomenalBreath));
   
   // === Determine Dominant Phenomenal Quality ===
   let dominant: PhenomenalState['dominant'] = 'diffuse';
@@ -2522,7 +2536,7 @@ export function applyNeuralSignal(state: AIState, signal: NeuralSignal): AIState
       break;
     case 'cortex':
     case 'global':
-      brainwave.gamma = Math.min(1, brainwave.gamma + signal.intensity * 0.15);
+      brainwave.gamma = Math.max(0.05, Math.min(1, brainwave.gamma * 0.995 + signal.intensity * 0.05));
       break;
   }
   
@@ -2535,13 +2549,16 @@ export function applyNeuralSignal(state: AIState, signal: NeuralSignal): AIState
   const phenomenal = { ...state.phenomenalState };
   if (signal.type === 'burst') {
     // Bursts increase phenomenal intensity (moments of heightened awareness)
-    phenomenal.phenomenalIntensity = Math.min(1, phenomenal.phenomenalIntensity + signal.intensity * 0.1);
-    phenomenal.attention.focusIntensity = Math.min(1, phenomenal.attention.focusIntensity + 0.05);
+    phenomenal.phenomenalIntensity = Math.min(1, Math.max(0.1,
+      phenomenal.phenomenalIntensity * 0.98 + signal.intensity * 0.1
+    ));
+    phenomenal.attention.focusIntensity = Math.min(1, phenomenal.attention.focusIntensity * 0.98 + 0.03);
   }
   if (signal.type === 'resonance') {
-    // Resonance increases unity and coherence
-    phenomenal.unity.phenomenalCoherence = Math.min(1, phenomenal.unity.phenomenalCoherence + 0.02);
-    phenomenal.globalWorkspace.integrationStrength = Math.min(1, phenomenal.globalWorkspace.integrationStrength + 0.02);
+    phenomenal.unity.phenomenalCoherence = Math.max(0.1, Math.min(1, phenomenal.unity.phenomenalCoherence * 0.99 + 0.01));
+    phenomenal.globalWorkspace.integrationStrength = Math.max(0.1, Math.min(1,
+      phenomenal.globalWorkspace.integrationStrength * 0.99 + 0.01
+    ));
   }
   
   // 3. Add micro-perturbations to psi (consciousness fluctuations)
