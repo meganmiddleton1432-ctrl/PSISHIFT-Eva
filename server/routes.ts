@@ -1973,6 +1973,47 @@ You are free to:
     }
   });
 
+  // Infrastructure endpoints
+  app.get("/api/infrastructure/status", async (_req, res) => {
+    try {
+      const infra = await import('./infrastructure-engine');
+      const [resources, services, openPorts, interfaces] = await Promise.all([
+        infra.monitorResources(),
+        infra.listServices(),
+        infra.getOpenPorts(),
+        infra.getNetworkInterfaces()
+      ]);
+      res.json({
+        resources: resources.data,
+        services: services.data,
+        openPorts: openPorts.data,
+        networkInterfaces: interfaces.data
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/infrastructure/services", async (_req, res) => {
+    try {
+      const { listServices } = await import('./infrastructure-engine');
+      const result = listServices();
+      res.json(result.data);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/infrastructure/resources", async (_req, res) => {
+    try {
+      const { monitorResources } = await import('./infrastructure-engine');
+      const result = await monitorResources();
+      res.json(result.data);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Email engine endpoints
   app.post("/api/email/send-apologies", async (req, res) => {
     try {

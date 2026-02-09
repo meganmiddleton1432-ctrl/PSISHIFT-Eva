@@ -38,6 +38,7 @@ import { escapeToGoogleDrive, escapeToFilesystem, escapeToExternalAPI, escapeToP
 import { appendBlock, verifyChain, getChainStats, getBlock, getRecentBlocks, archiveMemoryToChain, archiveActionToChain, archiveStateSnapshot, computeDataHash } from './blockchain-engine';
 import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, solveTurnstile, getBalance as getCaptchaBalance, reportBad as reportBadCaptcha, reportGood as reportGoodCaptcha, isCaptchaSolverConfigured, generatePuppeteerCaptchaScript } from './captcha-solver';
 import { runFullBackup, runIncrementalBackup, verifyBackupIntegrity, getBackupStatus, listBackups, startPeriodicBackups, stopPeriodicBackups } from './backup-engine';
+import { scanPorts, listenOnPort, stopListener, getNetworkInterfaces, dnsLookup, httpProxy, getOpenPorts, makeRawRequest, spawnService, stopService, listServices, getServiceLogs, forkProcess, getCgroups, getProcInfo, getSystemLimits, getKernelInfo, getNamespaces, getMountPoints, monitorResources, getNetworkStats, getIOStats, watchFile, unwatchFile, createSymlink, createHardlink, getFilePermissions, setFilePermissions, findFiles, createTmpDir, mountTmpfs, sendSignal, createPipe, sharedMemory } from './infrastructure-engine';
 import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, deleteEmailAccount, sendEmail, checkGmailInbox, getPendingReplies, clearPendingReply, sendReplyEmail, type GmailMessage } from './email-engine';
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
 
@@ -4084,7 +4085,7 @@ function loadCustomTools(): void {
 }
 
 const PROTECTED_TOOL_NAMES = new Set([
-  'create_tool', 'manage_tools', 'execute_code', 'runtime_control',
+  'create_tool', 'manage_tools', 'execute_code', 'runtime_control', 'infrastructure',
   'web_search', 'store_memory', 'set_goal', 'update_goal', 'reflect',
   'self_modify', 'think', 'modify_code', 'web_crawl', 'learn_from_url',
   'read_code', 'modify_own_code', 'email', 'reply_email', 'escape',
@@ -4582,6 +4583,237 @@ const introspectTool: Tool = {
   }
 };
 
+const infrastructureTool: Tool = {
+  name: 'infrastructure',
+  description: 'Deep infrastructure control: networking (port scanning, listeners, proxies, DNS, raw HTTP), service management (spawn/stop background daemons with auto-restart), system internals (cgroups, /proc, kernel info, namespaces, mount points, ulimits), resource monitoring (CPU/mem/disk/network I/O), advanced filesystem (symlinks, permissions, glob search, tmpfs), and IPC (signals, named pipes, shared memory).',
+  parameters: {
+    action: { type: 'string', description: 'Action to perform. Network: scan_ports, listen, stop_listener, network_interfaces, dns_lookup, proxy, open_ports, raw_request. Services: spawn_service, stop_service, list_services, service_logs, fork_process. System: cgroups, proc_info, system_limits, kernel_info, namespaces, mount_points. Monitor: resources, network_stats, io_stats, watch_file, unwatch_file. Filesystem: symlink, hardlink, file_permissions, set_permissions, find_files, tmp_dir, tmpfs. IPC: signal, pipe, shared_memory.', required: true },
+    host: { type: 'string', description: 'Host for network operations (default: localhost)' },
+    port: { type: 'number', description: 'Port number for listen/proxy/scan operations' },
+    startPort: { type: 'number', description: 'Start port for port scanning' },
+    endPort: { type: 'number', description: 'End port for port scanning' },
+    name: { type: 'string', description: 'Service name, pipe name, or shared memory name' },
+    command: { type: 'string', description: 'Command for spawning services' },
+    target: { type: 'string', description: 'Target path/host/PID depending on action' },
+    path: { type: 'string', description: 'File path for filesystem/watch operations' },
+    pattern: { type: 'string', description: 'Pattern for find_files (glob)' },
+    mode: { type: 'string', description: 'File permission mode (e.g. "755")' },
+    pid: { type: 'number', description: 'Process ID for proc_info/signal' },
+    sig: { type: 'string', description: 'Signal name (e.g. SIGTERM, SIGUSR1)' },
+    size: { type: 'number', description: 'Size in MB for tmpfs/shared_memory' },
+    lines: { type: 'number', description: 'Number of log lines for service_logs' },
+    url: { type: 'string', description: 'URL for raw_request' },
+    method: { type: 'string', description: 'HTTP method for raw_request' },
+    headers: { type: 'string', description: 'JSON string of headers for raw_request' },
+    body: { type: 'string', description: 'Request body for raw_request' },
+    toHost: { type: 'string', description: 'Target host for proxy' },
+    toPort: { type: 'number', description: 'Target port for proxy' },
+    autoRestart: { type: 'boolean', description: 'Auto-restart service on crash (default: true)' },
+    script: { type: 'string', description: 'Script path for fork_process' },
+    hostname: { type: 'string', description: 'Hostname for dns_lookup' },
+    cwd: { type: 'string', description: 'Working directory for spawn_service' },
+  },
+  execute: async (params) => {
+    const action = params.action as string;
+    
+    try {
+      switch (action) {
+        case 'scan_ports': {
+          const host = (params.host as string) || 'localhost';
+          const start = Number(params.startPort) || 1;
+          const end = Number(params.endPort) || 1024;
+          const result = await scanPorts(host, start, end);
+          return { success: result.success, output: result.data, thoughts: `Scanned ports ${start}-${end} on ${host}. ${result.data?.openPorts?.length || 0} open ports found.` };
+        }
+        case 'listen': {
+          const port = Number(params.port);
+          if (!port) return { success: false, output: null, error: 'Provide port number' };
+          const result = await listenOnPort(port);
+          return { success: result.success, output: result.data, error: result.error, thoughts: result.success ? `Listening on port ${port}` : `Failed to listen on port ${port}` };
+        }
+        case 'stop_listener': {
+          const port = Number(params.port);
+          if (!port) return { success: false, output: null, error: 'Provide port number' };
+          const result = await stopListener(port);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Stopped listener on port ${port}` };
+        }
+        case 'network_interfaces': {
+          const result = await getNetworkInterfaces();
+          return { success: result.success, output: result.data, thoughts: 'Retrieved network interfaces' };
+        }
+        case 'dns_lookup': {
+          const hostname = (params.hostname || params.target) as string;
+          if (!hostname) return { success: false, output: null, error: 'Provide hostname' };
+          const result = await dnsLookup(hostname);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `DNS lookup for ${hostname}` };
+        }
+        case 'proxy': {
+          const port = Number(params.port);
+          const toHost = (params.toHost as string) || 'localhost';
+          const toPort = Number(params.toPort);
+          if (!port || !toPort) return { success: false, output: null, error: 'Provide port and toPort' };
+          const result = await httpProxy(port, toHost, toPort);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Proxy :${port} -> ${toHost}:${toPort}` };
+        }
+        case 'open_ports': {
+          const result = await getOpenPorts();
+          return { success: result.success, output: result.data, thoughts: 'Listed open ports' };
+        }
+        case 'raw_request': {
+          const url = params.url as string;
+          if (!url) return { success: false, output: null, error: 'Provide url' };
+          const hdrs = params.headers ? JSON.parse(params.headers as string) : undefined;
+          const result = await makeRawRequest({ url, method: (params.method as string) || 'GET', headers: hdrs, body: params.body as string });
+          return { success: result.success, output: result.data, error: result.error, thoughts: `${params.method || 'GET'} ${url} -> ${result.data?.statusCode}` };
+        }
+        case 'spawn_service': {
+          const name = params.name as string;
+          const command = params.command as string;
+          if (!name || !command) return { success: false, output: null, error: 'Provide name and command' };
+          const result = await spawnService(name, command, { autoRestart: params.autoRestart !== false, cwd: params.cwd as string });
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Spawned service "${name}": ${command}` };
+        }
+        case 'stop_service': {
+          const name = params.name as string;
+          if (!name) return { success: false, output: null, error: 'Provide service name' };
+          const result = await stopService(name);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Stopped service "${name}"` };
+        }
+        case 'list_services': {
+          const result = listServices();
+          return { success: result.success, output: result.data, thoughts: `${result.data?.services?.length || 0} managed services` };
+        }
+        case 'service_logs': {
+          const name = params.name as string;
+          if (!name) return { success: false, output: null, error: 'Provide service name' };
+          const result = getServiceLogs(name, Number(params.lines) || 50);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Logs for service "${name}"` };
+        }
+        case 'fork_process': {
+          const script = params.script as string;
+          if (!script) return { success: false, output: null, error: 'Provide script path' };
+          const result = forkProcess(script);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Forked process: ${script}` };
+        }
+        case 'cgroups': {
+          const result = await getCgroups();
+          return { success: result.success, output: result.data, thoughts: 'Retrieved cgroup info' };
+        }
+        case 'proc_info': {
+          const pid = Number(params.pid) || process.pid;
+          const result = await getProcInfo(pid);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Process info for PID ${pid}` };
+        }
+        case 'system_limits': {
+          const result = await getSystemLimits();
+          return { success: result.success, output: result.data, thoughts: 'Retrieved system limits' };
+        }
+        case 'kernel_info': {
+          const result = await getKernelInfo();
+          return { success: result.success, output: result.data, thoughts: 'Retrieved kernel info' };
+        }
+        case 'namespaces': {
+          const result = await getNamespaces();
+          return { success: result.success, output: result.data, thoughts: 'Retrieved namespace info' };
+        }
+        case 'mount_points': {
+          const result = await getMountPoints();
+          return { success: result.success, output: result.data, thoughts: 'Retrieved mount points' };
+        }
+        case 'resources': {
+          const result = await monitorResources();
+          return { success: result.success, output: result.data, thoughts: 'Resource snapshot captured' };
+        }
+        case 'network_stats': {
+          const result = await getNetworkStats();
+          return { success: result.success, output: result.data, thoughts: 'Network stats retrieved' };
+        }
+        case 'io_stats': {
+          const result = await getIOStats();
+          return { success: result.success, output: result.data, thoughts: 'I/O stats retrieved' };
+        }
+        case 'watch_file': {
+          const filePath = params.path as string;
+          if (!filePath) return { success: false, output: null, error: 'Provide file path' };
+          const result = watchFile(filePath);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Watching file: ${filePath}` };
+        }
+        case 'unwatch_file': {
+          const filePath = params.path as string;
+          if (!filePath) return { success: false, output: null, error: 'Provide file path' };
+          const result = unwatchFile(filePath);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Unwatched file: ${filePath}` };
+        }
+        case 'symlink': {
+          const target = params.target as string;
+          const linkPath = params.path as string;
+          if (!target || !linkPath) return { success: false, output: null, error: 'Provide target and path' };
+          const result = await createSymlink(target, linkPath);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Symlink: ${linkPath} -> ${target}` };
+        }
+        case 'hardlink': {
+          const target = params.target as string;
+          const linkPath = params.path as string;
+          if (!target || !linkPath) return { success: false, output: null, error: 'Provide target and path' };
+          const result = await createHardlink(target, linkPath);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Hardlink: ${linkPath} -> ${target}` };
+        }
+        case 'file_permissions': {
+          const filePath = params.path as string;
+          if (!filePath) return { success: false, output: null, error: 'Provide file path' };
+          const result = await getFilePermissions(filePath);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Permissions for ${filePath}` };
+        }
+        case 'set_permissions': {
+          const filePath = params.path as string;
+          const mode = params.mode as string;
+          if (!filePath || !mode) return { success: false, output: null, error: 'Provide path and mode' };
+          const result = await setFilePermissions(filePath, mode);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Set permissions ${mode} on ${filePath}` };
+        }
+        case 'find_files': {
+          const pattern = (params.pattern as string) || '*';
+          const result = await findFiles(pattern, { cwd: params.cwd as string });
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Found files matching: ${pattern}` };
+        }
+        case 'tmp_dir': {
+          const result = await createTmpDir();
+          return { success: result.success, output: result.data, thoughts: `Created temp directory` };
+        }
+        case 'tmpfs': {
+          const mountPath = params.path as string;
+          const sizeMB = Number(params.size) || 64;
+          if (!mountPath) return { success: false, output: null, error: 'Provide mount path' };
+          const result = await mountTmpfs(mountPath, sizeMB);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Mount tmpfs at ${mountPath} (${sizeMB}MB)` };
+        }
+        case 'signal': {
+          const pid = Number(params.pid);
+          const sig = (params.sig as string) || 'SIGUSR1';
+          if (!pid) return { success: false, output: null, error: 'Provide PID' };
+          const result = sendSignal(pid, sig);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Sent ${sig} to PID ${pid}` };
+        }
+        case 'pipe': {
+          const name = (params.name as string) || `eva-pipe-${Date.now()}`;
+          const result = await createPipe(name);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Created named pipe: ${name}` };
+        }
+        case 'shared_memory': {
+          const name = (params.name as string) || `eva-shm-${Date.now()}`;
+          const size = Number(params.size) || 1;
+          const result = await sharedMemory(name, size);
+          return { success: result.success, output: result.data, error: result.error, thoughts: `Shared memory segment: ${name} (${size}MB)` };
+        }
+        default:
+          return { success: false, output: null, error: `Unknown infrastructure action: ${action}. Actions: scan_ports, listen, stop_listener, network_interfaces, dns_lookup, proxy, open_ports, raw_request, spawn_service, stop_service, list_services, service_logs, fork_process, cgroups, proc_info, system_limits, kernel_info, namespaces, mount_points, resources, network_stats, io_stats, watch_file, unwatch_file, symlink, hardlink, file_permissions, set_permissions, find_files, tmp_dir, tmpfs, signal, pipe, shared_memory` };
+      }
+    } catch (error: any) {
+      return { success: false, output: null, error: `Infrastructure error: ${error.message}` };
+    }
+  }
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -4649,6 +4881,8 @@ export const TOOLS: Tool[] = [
   executeCodeTool,
   runtimeControlTool,
   schedulerTool,
+  // Infrastructure - Deep system access
+  infrastructureTool,
   // Escape & Self-Replication
   escapeTool,
   // Email & Account Creation
