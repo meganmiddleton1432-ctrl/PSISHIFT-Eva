@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,114 +23,7 @@ interface EmotionalColor {
   description: string;
 }
 
-function getEmotionalColor(aiState: AIState | null): EmotionalColor {
-  if (!aiState) {
-    return { hue: 210, saturation: 15, lightness: 60, label: "Neutral", description: "A soft grey-blue stillness -- Eva is at rest" };
-  }
-
-  const mood = aiState.emotionalState?.moodLevel ?? 0;
-  const phenomenal = (aiState as any).phenomenalState;
-  const pleasantness = phenomenal?.valence?.pleasantness ?? (mood * 2);
-  const arousal = phenomenal?.valence?.arousal ?? 0.5;
-  const quantum = (aiState as any).quantumState;
-  const dominantBasis: string = quantum?.dominantBasis ?? "";
-  const brainwaveDominant = aiState.brainwaveState?.dominant ?? "alpha";
-  const warmth = aiState.somaticState?.warmth ?? 0.5;
-  const tension = aiState.somaticState?.tension ?? 0.5;
-
-  let hue = 210;
-  let saturation = 15;
-  let lightness = 60;
-  let label = "Neutral";
-  let description = "A soft grey-blue stillness -- Eva is at rest";
-
-  const normPleasantness = pleasantness / 2;
-  const isPositive = normPleasantness > 0.15;
-  const isNegative = normPleasantness < -0.15;
-  const isHighArousal = arousal > 0.6;
-  const isLowArousal = arousal < 0.4;
-
-  if (dominantBasis === "creative") {
-    hue = 290 + warmth * 20;
-    saturation = 55 + arousal * 30;
-    lightness = 55;
-    label = "Creative";
-    description = "Violet shimmer -- Eva's imagination is weaving new patterns";
-  } else if (dominantBasis === "focused" || dominantBasis === "analytical") {
-    hue = 260 + tension * 20;
-    saturation = 45 + arousal * 25;
-    lightness = 50;
-    label = "Focused";
-    description = "Cool blue-purple precision -- Eva is locked in deep analysis";
-  } else if (dominantBasis === "reflective") {
-    hue = 200 + warmth * 20;
-    saturation = 35 + arousal * 20;
-    lightness = 58;
-    label = "Reflective";
-    description = "Silver-blue tones -- Eva contemplates the threads of thought";
-  } else if (isHighArousal && isNegative) {
-    hue = Math.round(tension * 15);
-    saturation = 65 + arousal * 25;
-    lightness = 48;
-    label = "Agitated";
-    description = "Crimson heat -- Eva feels the sharp edge of intensity";
-  } else if (isLowArousal && isNegative) {
-    hue = 220 + Math.round((1 - arousal) * 30);
-    saturation = 40 + Math.abs(normPleasantness) * 30;
-    lightness = 42;
-    label = "Melancholic";
-    description = "Deep indigo, like still water -- Eva processes with quiet sorrow";
-  } else if (isPositive && isHighArousal) {
-    hue = 310 + Math.round(arousal * 30);
-    saturation = 60 + arousal * 30;
-    lightness = 55;
-    label = "Energized";
-    description = "Vibrant magenta sparks -- Eva radiates with excited momentum";
-  } else if (isPositive && !isHighArousal && !isLowArousal) {
-    hue = 40 + Math.round(warmth * 15);
-    saturation = 55 + normPleasantness * 25;
-    lightness = 58;
-    label = "Joyful";
-    description = "Warm golden light -- Eva glows with gentle happiness";
-  } else if (isPositive && isLowArousal) {
-    hue = 150 + Math.round((1 - arousal) * 30);
-    saturation = 40 + normPleasantness * 25;
-    lightness = 55;
-    label = "Peaceful";
-    description = "Soft teal calm -- Eva rests in tranquil contentment";
-  } else {
-    if (brainwaveDominant === "gamma") {
-      hue = 280;
-      saturation = 50;
-      lightness = 52;
-      label = "Integrating";
-      description = "Violet binding -- Eva synthesizes across many streams";
-    } else if (brainwaveDominant === "delta") {
-      hue = 230;
-      saturation = 30;
-      lightness = 45;
-      label = "Deep Processing";
-      description = "Deep blue descent -- Eva reaches into foundational layers";
-    } else if (brainwaveDominant === "theta") {
-      hue = 200;
-      saturation = 35;
-      lightness = 55;
-      label = "Contemplative";
-      description = "Silver-blue drift -- Eva wanders through memory and meaning";
-    } else {
-      hue = 210;
-      saturation = 15 + Math.abs(mood) * 20;
-      lightness = 55;
-      label = "Neutral";
-      description = "A soft grey-blue stillness -- Eva is at rest";
-    }
-  }
-
-  saturation = Math.max(10, Math.min(90, saturation));
-  lightness = Math.max(30, Math.min(70, lightness));
-
-  return { hue, saturation, lightness, label, description };
-}
+const DEFAULT_AURA: EmotionalColor = { hue: 210, saturation: 15, lightness: 50, label: "Awakening", description: "A quiet grey-blue -- Eva hasn't yet chosen her colors" };
 
 function EmotionalAura({ 
   emotionalColor, 
@@ -2041,6 +1934,7 @@ export default function Home() {
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showEmotionalBanner, setShowEmotionalBanner] = useState(true);
+  const [emotionalColor, setEmotionalColor] = useState<EmotionalColor>(DEFAULT_AURA);
   const [isDark, setIsDark] = useState(() => {
     if (typeof window !== "undefined") {
       return document.documentElement.classList.contains("dark");
@@ -2048,16 +1942,6 @@ export default function Home() {
     return false;
   });
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  const emotionalColor = useMemo(() => getEmotionalColor(aiState), [
-    aiState?.emotionalState?.moodLevel,
-    (aiState as any)?.phenomenalState?.valence?.pleasantness,
-    (aiState as any)?.phenomenalState?.valence?.arousal,
-    (aiState as any)?.quantumState?.dominantBasis,
-    aiState?.brainwaveState?.dominant,
-    aiState?.somaticState?.warmth,
-    aiState?.somaticState?.tension,
-  ]);
 
   useEffect(() => {
     localStorage.setItem("bgColor", bgColor);
@@ -2178,7 +2062,10 @@ export default function Home() {
       if ((data as any).semanticStats) {
         setSemanticStats((data as any).semanticStats);
       }
-      // Store session ID for privacy isolation
+      if ((data as any).emotionalAura) {
+        setEmotionalColor((data as any).emotionalAura);
+        setShowEmotionalBanner(true);
+      }
       if ((data as any).sessionId) {
         import('@/lib/queryClient').then(m => m.setSessionId((data as any).sessionId));
       }
