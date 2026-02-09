@@ -4090,30 +4090,42 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
     const matched = patterns.some(p => p.test(response));
     if (matched && !intentions.some(i => i.tool === tool)) {
       if (tool === 'solve_captcha') {
+        const responseClean = response.replace(/\[Tool failed:[^\]]*\]/g, '').replace(/Example:.*$/gm, '');
+        
+        if (/\[Tool failed/.test(response) && !/\bACTION:\s*\n?tool:\s*solve_captcha/i.test(response)) {
+          console.log(`[ToolDetection] CAPTCHA: Skipping — pattern matched on error echo, not a new intent`);
+          continue;
+        }
+        
         const captchaParams: Record<string, any> = {};
         
-        const typeMatch = response.match(/(?:type|captcha.?type)[:\s=]+["']?(recaptcha_v2|recaptcha_v3|hcaptcha|turnstile|image|balance|report_bad|report_good)["']?/i);
+        const typeMatch = responseClean.match(/(?:type|captcha.?type)[:\s=]+["']?(recaptcha_v2|recaptcha_v3|hcaptcha|turnstile|image|balance|report_bad|report_good)["']?/i);
         if (typeMatch) captchaParams.type = typeMatch[1].toLowerCase();
-        else if (/recaptcha\s*v3/i.test(response)) captchaParams.type = 'recaptcha_v3';
-        else if (/recaptcha/i.test(response)) captchaParams.type = 'recaptcha_v2';
-        else if (/hcaptcha/i.test(response)) captchaParams.type = 'hcaptcha';
-        else if (/turnstile/i.test(response)) captchaParams.type = 'turnstile';
+        else if (/recaptcha\s*v3/i.test(responseClean)) captchaParams.type = 'recaptcha_v3';
+        else if (/recaptcha(?!\s*-response)/i.test(responseClean)) captchaParams.type = 'recaptcha_v2';
+        else if (/hcaptcha(?!\s*-response)/i.test(responseClean)) captchaParams.type = 'hcaptcha';
+        else if (/turnstile(?!\s*-response)/i.test(responseClean)) captchaParams.type = 'turnstile';
         
-        const siteKeyMatch = response.match(/(?:site.?key|data-sitekey|sitekey)[:\s=]+["']?([a-zA-Z0-9_-]{20,100})["']?/i);
+        const siteKeyMatch = responseClean.match(/(?:site.?key|data-sitekey|sitekey)[:\s=]+["']?([a-zA-Z0-9_-]{20,100})["']?/i);
         if (siteKeyMatch) captchaParams.siteKey = siteKeyMatch[1];
         
-        const urlMatch = response.match(/(?:page.?url|pageurl|url)[:\s=]+["']?(https?:\/\/[^\s"']+)["']?/i);
+        const urlMatch = responseClean.match(/(?:page.?url|pageurl|url)[:\s=]+["']?(https?:\/\/[^\s"']+)["']?/i);
         if (urlMatch) captchaParams.pageUrl = urlMatch[1];
         
         if (!captchaParams.pageUrl) {
-          const anyUrlMatch = response.match(/(https?:\/\/[^\s"'<>]+)/i);
+          const anyUrlMatch = responseClean.match(/(https?:\/\/[^\s"'<>]+)/i);
           if (anyUrlMatch) captchaParams.pageUrl = anyUrlMatch[1];
         }
         
-        const actionMatch = response.match(/(?:action)[:\s=]+["']?([a-zA-Z0-9_]+)["']?/i);
+        const actionMatch = responseClean.match(/(?:action)[:\s=]+["']?([a-zA-Z0-9_]+)["']?/i);
         if (actionMatch && captchaParams.type === 'recaptcha_v3') captchaParams.action = actionMatch[1];
         
-        if (/invisible/i.test(response)) captchaParams.invisible = true;
+        if (/invisible/i.test(responseClean)) captchaParams.invisible = true;
+        
+        if (!captchaParams.type && !captchaParams.siteKey) {
+          console.log(`[ToolDetection] CAPTCHA: Skipping — no type or siteKey could be extracted`);
+          continue;
+        }
         
         console.log(`[ToolDetection] CAPTCHA: Detected solve_captcha intent with params: ${JSON.stringify(captchaParams)}`);
         intentions.push({ tool, params: captchaParams });
