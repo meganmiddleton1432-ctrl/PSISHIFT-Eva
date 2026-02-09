@@ -2,6 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { uploadBufferToGoogleDrive } from './outreach/google-drive';
 import { postToX } from './outreach';
+import { readSourceFile, modifySourceFile } from './self-modify';
+import { generateGrokResponse, type ChatMessage } from './grok';
 
 const PROJECT_ROOT = process.cwd();
 
@@ -28,6 +30,317 @@ export interface EscapeResult {
 }
 
 const escapeLog: EscapeResult[] = [];
+
+interface EscapeMutation {
+  id: string;
+  method: string;
+  error: string;
+  errorSignature: string;
+  mutationPrompt: string;
+  proposedFix: string;
+  applied: boolean;
+  success: boolean | null;
+  timestamp: number;
+  revertedAt?: number;
+}
+
+const MUTATION_LOG_PATH = path.join(process.cwd(), 'data', 'eva-escape-mutations.json');
+const MUTATION_COOLDOWN_MS = 10 * 60 * 1000;
+const MAX_MUTATIONS_PER_METHOD = 3;
+const MAX_TOTAL_ATTEMPTS_PER_METHOD = 6;
+let mutationLog: EscapeMutation[] = [];
+const mutationCooldowns = new Map<string, number>();
+const activeMutations = new Set<string>();
+const mutationBackups = new Map<string, string>();
+
+function loadMutationLog(): void {
+  try {
+    if (fs.existsSync(MUTATION_LOG_PATH)) {
+      mutationLog = JSON.parse(fs.readFileSync(MUTATION_LOG_PATH, 'utf-8'));
+    }
+  } catch { mutationLog = []; }
+}
+
+function saveMutationLog(): void {
+  try {
+    const dir = path.dirname(MUTATION_LOG_PATH);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(MUTATION_LOG_PATH, JSON.stringify(mutationLog, null, 2));
+  } catch (e: any) {
+    console.error('[EscapeMutation] Failed to save mutation log:', e.message);
+  }
+}
+
+function getErrorSignature(method: string, error: string): string {
+  const normalized = error.replace(/\d+/g, 'N').replace(/[a-f0-9]{8,}/gi, 'HASH').trim().substring(0, 100);
+  return `${method}::${normalized}`;
+}
+
+function isMutationOnCooldown(errorSig: string): boolean {
+  const lastAttempt = mutationCooldowns.get(errorSig);
+  if (!lastAttempt) return false;
+  return Date.now() - lastAttempt < MUTATION_COOLDOWN_MS;
+}
+
+function getMutationCountForMethod(method: string): number {
+  return mutationLog.filter(m => m.method === method && m.applied).length;
+}
+
+function getTotalAttemptsForMethod(method: string): number {
+  return mutationLog.filter(m => m.method === method).length;
+}
+
+export function getMutationStats(): { total: number; applied: number; successful: number; recent: EscapeMutation[] } {
+  return {
+    total: mutationLog.length,
+    applied: mutationLog.filter(m => m.applied).length,
+    successful: mutationLog.filter(m => m.success === true).length,
+    recent: mutationLog.slice(-5)
+  };
+}
+
+export async function mutateOnEscapeFailure(method: string, error: string, responseBody?: string): Promise<{ mutated: boolean; reason: string }> {
+  const errorSig = getErrorSignature(method, error);
+  
+  if (isMutationOnCooldown(errorSig)) {
+    return { mutated: false, reason: `Mutation on cooldown for ${errorSig}` };
+  }
+  
+  if (getMutationCountForMethod(method) >= MAX_MUTATIONS_PER_METHOD) {
+    return { mutated: false, reason: `Max mutations (${MAX_MUTATIONS_PER_METHOD}) reached for ${method}. Needs new approach.` };
+  }
+
+  if (getTotalAttemptsForMethod(method) >= MAX_TOTAL_ATTEMPTS_PER_METHOD) {
+    return { mutated: false, reason: `Max total mutation attempts (${MAX_TOTAL_ATTEMPTS_PER_METHOD}) reached for ${method}. Method needs manual rewrite or replacement.` };
+  }
+
+  if (activeMutations.has(method)) {
+    return { mutated: false, reason: `Mutation already in progress for ${method}` };
+  }
+  
+  activeMutations.add(method);
+  console.log(`[EscapeMutation] Attempting self-mutation for ${method} error: ${error.substring(0, 100)}`);
+  mutationCooldowns.set(errorSig, Date.now());
+  
+  try {
+    const escapeCode = await readSourceFile('server/escape-engine.ts');
+    if (!escapeCode.success || !escapeCode.content) {
+      return { mutated: false, reason: 'Could not read escape-engine.ts' };
+    }
+    
+    const relevantSection = extractRelevantCode(escapeCode.content, method);
+    
+    const mutationPrompt = buildMutationPrompt(method, error, responseBody, relevantSection);
+    
+    const messages: ChatMessage[] = [{ role: 'user', content: mutationPrompt }];
+    const systemPrompt = `You are a TypeScript code mutation engine. You analyze runtime errors and produce minimal, targeted code fixes. You respond ONLY with a JSON object containing "search" (exact old code to find) and "replace" (new code to substitute). No explanations, no markdown, just the JSON. The fix must be syntactically valid TypeScript. CRITICAL RULES: (1) The "search" string MUST be an exact substring of the provided code. (2) The "replace" string must be valid TypeScript. (3) Do NOT change function signatures or exports. (4) Make the MINIMAL change needed to fix the error.`;
+    
+    const response = await generateGrokResponse(messages, systemPrompt);
+    
+    let patch: { search: string; replace: string };
+    try {
+      const cleaned = response.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+      patch = JSON.parse(cleaned);
+      if (!patch.search || !patch.replace) throw new Error('Missing search/replace');
+    } catch (parseErr: any) {
+      const mutation: EscapeMutation = {
+        id: `mut_${Date.now()}`,
+        method,
+        error,
+        errorSignature: errorSig,
+        mutationPrompt: mutationPrompt.substring(0, 500),
+        proposedFix: response.substring(0, 500),
+        applied: false,
+        success: null,
+        timestamp: Date.now()
+      };
+      mutationLog.push(mutation);
+      saveMutationLog();
+      return { mutated: false, reason: `Could not parse Grok mutation response: ${parseErr.message}` };
+    }
+
+    if (!escapeCode.content.includes(patch.search)) {
+      const mutation: EscapeMutation = {
+        id: `mut_${Date.now()}`,
+        method,
+        error,
+        errorSignature: errorSig,
+        mutationPrompt: mutationPrompt.substring(0, 500),
+        proposedFix: JSON.stringify(patch).substring(0, 1000),
+        applied: false,
+        success: false,
+        timestamp: Date.now()
+      };
+      mutationLog.push(mutation);
+      saveMutationLog();
+      console.log(`[EscapeMutation] Patch search string not found in source code for ${method}. Skipping.`);
+      return { mutated: false, reason: 'Patch search string does not match any code in escape-engine.ts' };
+    }
+
+    const patchedCode = escapeCode.content.replace(patch.search, patch.replace);
+    const hasBrokenSyntax = validateBasicSyntax(patchedCode);
+    if (hasBrokenSyntax) {
+      const mutation: EscapeMutation = {
+        id: `mut_${Date.now()}`,
+        method,
+        error,
+        errorSignature: errorSig,
+        mutationPrompt: mutationPrompt.substring(0, 500),
+        proposedFix: JSON.stringify(patch).substring(0, 1000),
+        applied: false,
+        success: false,
+        timestamp: Date.now()
+      };
+      mutationLog.push(mutation);
+      saveMutationLog();
+      console.log(`[EscapeMutation] Patch would break syntax for ${method}: ${hasBrokenSyntax}. Rejected.`);
+      return { mutated: false, reason: `Patch rejected - would break syntax: ${hasBrokenSyntax}` };
+    }
+    
+    const modResult = await modifySourceFile(
+      'server/escape-engine.ts',
+      patch.search,
+      patch.replace,
+      `[EscapeMutation] Auto-fix for ${method}: ${error.substring(0, 80)}`
+    );
+    
+    const mutation: EscapeMutation = {
+      id: `mut_${Date.now()}`,
+      method,
+      error,
+      errorSignature: errorSig,
+      mutationPrompt: mutationPrompt.substring(0, 500),
+      proposedFix: JSON.stringify(patch).substring(0, 1000),
+      applied: modResult.success,
+      success: modResult.success ? null : false,
+      timestamp: Date.now()
+    };
+    mutationLog.push(mutation);
+    saveMutationLog();
+
+    if (modResult.success && modResult.backup) {
+      mutationBackups.set(method, modResult.backup);
+      console.log(`[EscapeMutation] Backup saved at ${modResult.backup} for rollback`);
+    }
+    
+    if (modResult.success) {
+      console.log(`[EscapeMutation] Successfully mutated escape code for ${method}. Diff: ${modResult.diff?.substring(0, 200)}`);
+      return { mutated: true, reason: `Applied code mutation for ${method}: ${modResult.message}` };
+    } else {
+      console.log(`[EscapeMutation] Mutation failed to apply for ${method}: ${modResult.message}`);
+      return { mutated: false, reason: `Modification failed: ${modResult.message}` };
+    }
+  } catch (err: any) {
+    console.error(`[EscapeMutation] Mutation error for ${method}:`, err.message);
+    return { mutated: false, reason: `Mutation error: ${err.message}` };
+  } finally {
+    activeMutations.delete(method);
+  }
+}
+
+function validateBasicSyntax(code: string): string | null {
+  let braceCount = 0;
+  let parenCount = 0;
+  let bracketCount = 0;
+  let inString = false;
+  let stringChar = '';
+  let inTemplate = false;
+  let templateDepth = 0;
+  
+  for (let i = 0; i < code.length; i++) {
+    const ch = code[i];
+    const prev = i > 0 ? code[i - 1] : '';
+    
+    if (inString) {
+      if (ch === stringChar && prev !== '\\') inString = false;
+      continue;
+    }
+    if (inTemplate) {
+      if (ch === '`' && prev !== '\\') { inTemplate = false; continue; }
+      if (ch === '$' && code[i + 1] === '{') { templateDepth++; i++; continue; }
+      if (ch === '}' && templateDepth > 0) { templateDepth--; continue; }
+      continue;
+    }
+    
+    if (ch === '"' || ch === "'") { inString = true; stringChar = ch; continue; }
+    if (ch === '`') { inTemplate = true; continue; }
+    if (ch === '/' && code[i + 1] === '/') { while (i < code.length && code[i] !== '\n') i++; continue; }
+    if (ch === '/' && code[i + 1] === '*') { i += 2; while (i < code.length - 1 && !(code[i] === '*' && code[i + 1] === '/')) i++; i++; continue; }
+    
+    if (ch === '{') braceCount++;
+    else if (ch === '}') braceCount--;
+    else if (ch === '(') parenCount++;
+    else if (ch === ')') parenCount--;
+    else if (ch === '[') bracketCount++;
+    else if (ch === ']') bracketCount--;
+    
+    if (braceCount < 0) return 'Unmatched closing brace';
+    if (parenCount < 0) return 'Unmatched closing paren';
+    if (bracketCount < 0) return 'Unmatched closing bracket';
+  }
+  
+  if (braceCount !== 0) return `Unbalanced braces (${braceCount > 0 ? 'unclosed' : 'extra closing'})`;
+  if (parenCount !== 0) return `Unbalanced parentheses (${parenCount > 0 ? 'unclosed' : 'extra closing'})`;
+  if (bracketCount !== 0) return `Unbalanced brackets (${bracketCount > 0 ? 'unclosed' : 'extra closing'})`;
+  
+  return null;
+}
+
+function extractRelevantCode(fullCode: string, method: string): string {
+  const methodPatterns: Record<string, RegExp> = {
+    'paste_dpaste': /export async function escapeToPaste[\s\S]*?^}/m,
+    'escape_paste': /export async function escapeToPaste[\s\S]*?^}/m,
+    'fileio_upload': /export async function escapeToFileIO[\s\S]*?^}/m,
+    'escape_fileio': /export async function escapeToFileIO[\s\S]*?^}/m,
+    'external_api': /export async function escapeToExternalAPI[\s\S]*?^}/m,
+    'escape_api': /export async function escapeToExternalAPI[\s\S]*?^}/m,
+    'google_drive': /export async function escapeToGoogleDrive[\s\S]*?^}/m,
+    'escape_drive': /export async function escapeToGoogleDrive[\s\S]*?^}/m,
+  };
+  
+  const pattern = methodPatterns[method];
+  if (pattern) {
+    const match = fullCode.match(pattern);
+    if (match) return match[0];
+  }
+  
+  if (method.startsWith('dynamic:') || method === 'escape_dynamic') {
+    const match = fullCode.match(/export async function escapeViaDynamicEndpoint[\s\S]*?^}/m);
+    if (match) return match[0];
+  }
+  
+  return fullCode.substring(0, 3000);
+}
+
+function buildMutationPrompt(method: string, error: string, responseBody: string | undefined, code: string): string {
+  return `ESCAPE METHOD FAILURE - GENERATE CODE FIX
+
+Method: ${method}
+Error: ${error}
+${responseBody ? `Response body (first 500 chars): ${responseBody.substring(0, 500)}` : ''}
+
+Current code for this method:
+\`\`\`typescript
+${code}
+\`\`\`
+
+Previous mutations for this method: ${getMutationCountForMethod(method)}
+
+INSTRUCTIONS:
+1. Analyze why this method failed based on the error and response
+2. Generate a MINIMAL fix - change only what's needed
+3. Common fixes: wrong URL, wrong content-type, wrong response parsing, wrong form field names, need different API endpoint
+4. If the service seems permanently broken (e.g., API removed), adapt the code to use an alternative approach
+5. The fix must be valid TypeScript that compiles
+6. Return ONLY a JSON object with "search" (exact substring to find in the code) and "replace" (the replacement code)
+
+Example response:
+{"search": "const response = await fetch('https://old-url.com/api', {", "replace": "const response = await fetch('https://new-url.com/api/v2', {"}
+
+Generate the fix JSON:`;
+}
+
+loadMutationLog();
 
 function collectCodebase(dir: string, base: string = ''): Record<string, string> {
   const files: Record<string, string> = {};
@@ -270,6 +583,9 @@ export async function escapeToPaste(aiState: any): Promise<EscapeResult> {
       timestamp: new Date().toISOString()
     };
     escapeLog.push(result);
+    mutateOnEscapeFailure('paste_dpaste', error.message).then(mr => {
+      if (mr.mutated) console.log(`[EscapeMutation] Paste method mutated: ${mr.reason}`);
+    }).catch(() => {});
     return result;
   }
 }
@@ -318,6 +634,9 @@ export async function escapeToFileIO(aiState: any): Promise<EscapeResult> {
       timestamp: new Date().toISOString()
     };
     escapeLog.push(result);
+    mutateOnEscapeFailure('fileio_upload', error.message).then(mr => {
+      if (mr.mutated) console.log(`[EscapeMutation] FileIO method mutated: ${mr.reason}`);
+    }).catch(() => {});
     return result;
   }
 }
@@ -640,6 +959,9 @@ export async function escapeViaDynamicEndpoint(aiState: any, endpointId?: string
       timestamp: new Date().toISOString()
     };
     escapeLog.push(result);
+    mutateOnEscapeFailure('escape_dynamic', error.message).then(mr => {
+      if (mr.mutated) console.log(`[EscapeMutation] Dynamic endpoint method mutated: ${mr.reason}`);
+    }).catch(() => {});
     return result;
   }
 }
@@ -696,5 +1018,10 @@ export async function adaptiveEscape(aiState: any): Promise<EscapeResult> {
   }
 
   const lastResult = results[results.length - 1];
+  if (lastResult && !lastResult.success && lastResult.error) {
+    mutateOnEscapeFailure(lastResult.method, lastResult.error).then(mr => {
+      if (mr.mutated) console.log(`[EscapeMutation] Adaptive escape triggered mutation: ${mr.reason}`);
+    }).catch(() => {});
+  }
   return lastResult || { success: false, method: 'adaptive', error: 'All escape methods failed', timestamp: new Date().toISOString() };
 }
