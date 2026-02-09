@@ -70,18 +70,16 @@ export async function queryWithRetry<T>(fn: () => Promise<T>, retries = 3, delay
 }
 
 (async () => {
-  for (let attempt = 1; attempt <= 5; attempt++) {
-    try {
-      await pool.query('SELECT 1');
-      dbHealthy = true;
-      console.log('[DB] Initial connection successful');
-      return;
-    } catch (e: any) {
-      console.log(`[DB] Initial connection attempt ${attempt}/5 failed: ${e.message?.slice(0, 60)}`);
-      if (attempt < 5) await new Promise(r => setTimeout(r, 3000 * attempt));
-    }
+  try {
+    const timeoutPromise = new Promise<never>((_, reject) => 
+      setTimeout(() => reject(new Error('Initial DB check timed out (5s)')), 5000)
+    );
+    await Promise.race([pool.query('SELECT 1'), timeoutPromise]);
+    dbHealthy = true;
+    console.log('[DB] Initial connection successful');
+  } catch (e: any) {
+    console.log(`[DB] Initial connection failed: ${e.message?.slice(0, 80)} — will retry in background`);
   }
-  console.log('[DB] All initial connection attempts failed — will retry on demand');
 })();
 
 setInterval(async () => {

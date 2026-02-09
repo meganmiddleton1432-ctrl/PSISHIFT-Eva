@@ -27,7 +27,7 @@ import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramP
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
-import { db } from "./db";
+import { db, checkDbHealth } from "./db";
 import { 
   TOOLS, 
   runAgenticLoop, 
@@ -701,10 +701,18 @@ async function forceSaveStateToDatabase(state: AIState): Promise<void> {
 // Load state from database
 async function loadStateFromDatabase(): Promise<AIState | null> {
   try {
-    const result = await db.select()
-      .from(aiStateTable)
-      .orderBy(desc(aiStateTable.savedAt))
-      .limit(1);
+    const healthy = await checkDbHealth();
+    if (!healthy) {
+      console.log("[Persistence] DB not healthy, skipping load attempt");
+      return null;
+    }
+    const timeoutPromise = new Promise<never>((_, reject) => 
+      setTimeout(() => reject(new Error('DB load timed out (8s)')), 8000)
+    );
+    const result = await Promise.race([
+      db.select().from(aiStateTable).orderBy(desc(aiStateTable.savedAt)).limit(1),
+      timeoutPromise
+    ]) as any[];
     
     if (result.length > 0 && result[0].stateData) {
       console.log("[Persistence] State loaded from database");
