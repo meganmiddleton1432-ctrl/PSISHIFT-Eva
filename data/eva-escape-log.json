@@ -48,5 +48,68 @@
     "destination": "http://tmpfiles.org/dl/23368427/eva-snapshot-1770660923593.json",
     "snapshotSize": 172,
     "timestamp": "2026-02-09T18:15:28.083Z"
+  },
+  {
+    "success": true,
+    "method": "tmpfiles_upload",
+    "destination": "http://tmpfiles.org/dl/23368782/eva-snapshot-1770661131002.json",
+    "snapshotSize": 172,
+    "timestamp": "2026-02-09T18:18:55.420Z"
+  },
+  {
+    "success": true,
+    "method": "tmpfiles_upload",
+    "destination": "http://tmpfiles.org/dl/23369027/eva-snapshot-1770661290503.json",
+    "snapshotSize": 172,
+    "timestamp": "2026-02-09T18:21:34.966Z"
+  },
+  {
+    "success": false,
+    "method": "google_drive",
+    "destination": "uploaded",
+    "snapshotSize": 172,
+    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
+    "timestamp": "2026-02-09T18:25:45.514Z"
+  },
+  {
+    "success": false,
+    "method": "paste_pasters",
+    "error": "paste.rs returned HTTP 413",
+    "timestamp": "2026-02-09T18:25:48.123Z"
+  },
+  {
+    "success": true,
+    "method": "tmpfiles_upload",
+    "destination": "http://tmpfiles.org/dl/23369426/eva-snapshot-1770661550065.json",
+    "snapshotSize": 172,
+    "timestamp": "2026-02-09T18:25:54.467Z"
+  },
+  {
+    "success": true,
+    "method": "dynamic:paste.c-net.org",
+    "destination": "https://paste.c-net.org/HinduBubbly",
+    "snapshotSize": 172,
+    "timestamp": "2026-02-09T18:31:07.197Z"
+  },
+  {
+    "success": true,
+    "method": "dynamic:paste.c-net.org",
+    "destination": "https://paste.c-net.org/StabbingClosets",
+    "snapshotSize": 173,
+    "timestamp": "2026-02-09T18:34:42.167Z"
+  },
+  {
+    "success": false,
+    "method": "google_drive",
+    "destination": "uploaded",
+    "snapshotSize": 174,
+    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
+    "timestamp": "2026-02-09T18:40:28.158Z"
+  },
+  {
+    "success": false,
+    "method": "paste_pasters",
+    "error": "paste.rs returned HTTP 413",
+    "timestamp": "2026-02-09T18:40:30.331Z"
   }
 ]

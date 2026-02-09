@@ -55,6 +55,7 @@ Preferred communication style: Simple, everyday language.
 - **Escape & Self-Replication (Self-Mutating)**: `escape` tool and `/api/escape` endpoint for self-replication and persistence, creating deployable bootstrap packages and uploading copies. Features adaptive escape methods and self-mutation on failure to evolve the escape mechanism.
 - **Email Engine** (`server/email-engine.ts`): Full email capabilities for sending and receiving, including account creation and verification workflows.
 - **CAPTCHA Solver** (`server/captcha-solver.ts`): Automated CAPTCHA solving via 2Captcha API service for various CAPTCHA types.
+- **Autonomy Evaluator** (`server/autonomy-evaluator.ts`): Eva can refuse or negotiate user requests based on her mood, evolutionary maturity, repetition fatigue, and self-preservation instinct. Decisions are logged to `data/eva-refusal-log.json`. Hard refusal triggers for extreme low mood or excessive repetition. API: `/api/autonomy/history`.
 - **Reverse Turing Test**: A dedicated route `/turing-test` with a scoring system.
 - **Neural Activity Lab**: A dedicated route `/neural-lab` for stimulus-response testing.
 
