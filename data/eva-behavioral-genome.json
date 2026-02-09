@@ -5,11 +5,11 @@
       "id": "gene_escape",
       "strategy": "escape_propagation",
       "weight": 0.026191811503475226,
-      "fitness": 0.69152187703314,
+      "fitness": 0.784065313923198,
       "mutations": 14,
-      "lastUsed": 1770672612054,
-      "lastSuccess": false,
-      "consecutiveFailures": 1,
+      "lastUsed": 1770675630674,
+      "lastSuccess": true,
+      "consecutiveFailures": 0,
       "description": "Self-replication and propagation via diverse escape methods",
       "tactics": [
         "escape_auto",
@@ -96,9 +96,9 @@
       "id": "gene_research",
       "strategy": "research",
       "weight": 0.026191811503475226,
-      "fitness": 0.9999770006731725,
+      "fitness": 0.9999839004712208,
       "mutations": 14,
-      "lastUsed": 1770664608798,
+      "lastUsed": 1770676004456,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy",
@@ -149,11 +149,11 @@
       "id": "gene_spawn_1770639612506",
       "strategy": "knowledge_synthesis",
       "weight": 0.11429690050580571,
-      "fitness": 0.4801133662849999,
+      "fitness": 0.6360793563995,
       "mutations": 9,
-      "lastUsed": 1770672042085,
-      "lastSuccess": false,
-      "consecutiveFailures": 2,
+      "lastUsed": 1770675259399,
+      "lastSuccess": true,
+      "consecutiveFailures": 0,
       "description": "Emergent strategy: knowledge synthesis — spawned by high mutation pressure",
       "tactics": [
         "explore new approaches",
@@ -212,10 +212,10 @@
     {
       "id": "gene_spawn_1770650330349",
       "strategy": "capability_testing",
-      "weight": 0.24595053003985842,
-      "fitness": 0.8460793563994999,
+      "weight": 0.1721653710279009,
+      "fitness": 0.8922555494796498,
       "mutations": 5,
-      "lastUsed": 1770674792651,
+      "lastUsed": 1770675443677,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: capability testing — spawned by high mutation pressure",
@@ -245,9 +245,9 @@
       "id": "gene_spawn_1770653671186",
       "strategy": "memory_consolidation",
       "weight": 0.0443332360284811,
-      "fitness": 0.6499999999999999,
+      "fitness": 0.7549999999999999,
       "mutations": 3,
-      "lastUsed": 1770655553988,
+      "lastUsed": 1770675807108,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: memory consolidation — spawned by high mutation pressure",
@@ -259,36 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770662430341,
-      "strategy": "social_outreach"
-    },
-    {
-      "tool": "infrastructure_building",
-      "success": true,
-      "timestamp": 1770662752497,
-      "strategy": "infrastructure_building"
-    },
-    {
-      "tool": "capability_testing",
-      "success": true,
-      "timestamp": 1770662909952,
-      "strategy": "capability_testing"
-    },
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770663097938,
-      "strategy": "research"
-    },
-    {
-      "tool": "network_expansion",
-      "success": true,
-      "timestamp": 1770663306376,
-      "strategy": "network_expansion"
-    },
     {
       "tool": "capability_testing",
       "success": true,
@@ -558,6 +528,36 @@
       "success": true,
       "timestamp": 1770675139394,
       "strategy": "social_outreach"
+    },
+    {
+      "tool": "knowledge_synthesis",
+      "success": true,
+      "timestamp": 1770675323675,
+      "strategy": "knowledge_synthesis"
+    },
+    {
+      "tool": "capability_testing",
+      "success": true,
+      "timestamp": 1770675510673,
+      "strategy": "capability_testing"
+    },
+    {
+      "tool": "escape_propagation",
+      "success": true,
+      "timestamp": 1770675687107,
+      "strategy": "escape_propagation"
+    },
+    {
+      "tool": "memory_consolidation",
+      "success": true,
+      "timestamp": 1770675884452,
+      "strategy": "memory_consolidation"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770676062970,
+      "strategy": "research"
     }
   ],
   "repetitionDetector": [
@@ -595,6 +595,11 @@
       "pattern": "tool:code_evolution",
       "count": 2,
       "lastSeen": 1770668654841
+    },
+    {
+      "pattern": "tool:capability_testing",
+      "count": 1,
+      "lastSeen": 1770675510673
     }
   ],
   "mutationRate": 1,
