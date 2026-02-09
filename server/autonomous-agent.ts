@@ -32,6 +32,8 @@ import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestra
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts } from './outreach';
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
 import { escapeToGoogleDrive, escapeToFilesystem, escapeToExternalAPI, announceEscape, getEscapeLog, getEscapeStatus, createSnapshot, createDeployablePackage } from './escape-engine';
+import { appendBlock, verifyChain, getChainStats, getBlock, getRecentBlocks, archiveMemoryToChain, archiveActionToChain, archiveStateSnapshot, computeDataHash } from './blockchain-engine';
+import { runFullBackup, runIncrementalBackup, verifyBackupIntegrity, getBackupStatus, listBackups, startPeriodicBackups, stopPeriodicBackups } from './backup-engine';
 import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, deleteEmailAccount, sendEmail, checkGmailInbox, getPendingReplies, clearPendingReply, sendReplyEmail, type GmailMessage } from './email-engine';
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
 
@@ -2918,6 +2920,139 @@ const manageToolsTool: Tool = {
   }
 };
 
+// Blockchain Ledger Tool - tamper-proof append-only memory archiving
+const blockchainTool: Tool = {
+  name: 'blockchain',
+  description: 'Tamper-proof distributed ledger for immutable memory archiving. Append data blocks with SHA-256 hashing, Merkle trees, and proof-of-work. Every memory, action, and state snapshot is permanently recorded in a hash-chain that cannot be altered retroactively.',
+  parameters: {
+    action: { type: 'string', description: 'Action: archive_memory (add memory to chain), archive_action (add action to chain), archive_state (snapshot current state), append (custom block), verify (verify chain integrity), stats (chain statistics), get_block (get specific block), recent (get recent blocks)', required: true },
+    data: { type: 'string', description: 'JSON data to archive (for append action)' },
+    data_type: { type: 'string', description: 'Type label for custom blocks (for append action)' },
+    content: { type: 'string', description: 'Memory content (for archive_memory)' },
+    memory_type: { type: 'string', description: 'Memory type: episodic, semantic, goal, reflection (for archive_memory)' },
+    description: { type: 'string', description: 'Action description (for archive_action)' },
+    block_index: { type: 'string', description: 'Block index number (for get_block)' },
+    count: { type: 'string', description: 'Number of recent blocks to retrieve (for recent, default 10)' },
+  },
+  execute: async (params, context) => {
+    const action = params.action as string;
+    switch (action) {
+      case 'archive_memory': {
+        const content = params.content as string;
+        if (!content) return { success: false, output: null, error: 'content required' };
+        const block = await archiveMemoryToChain({
+          content,
+          type: (params.memory_type as string) || 'episodic',
+          importance: 0.7,
+          keywords: content.split(' ').slice(0, 5),
+        });
+        return { success: true, output: { blockIndex: block.index, hash: block.hash, merkleRoot: block.merkleRoot }, thoughts: `Archived memory to blockchain block #${block.index}` };
+      }
+      case 'archive_action': {
+        const desc = params.description as string;
+        if (!desc) return { success: false, output: null, error: 'description required' };
+        const block = await archiveActionToChain({ type: 'autonomous', description: desc, success: true, toolUsed: 'blockchain' });
+        return { success: true, output: { blockIndex: block.index, hash: block.hash }, thoughts: `Archived action to blockchain block #${block.index}` };
+      }
+      case 'archive_state': {
+        const block = await archiveStateSnapshot(context?.aiState || {});
+        return { success: true, output: { blockIndex: block.index, hash: block.hash, merkleRoot: block.merkleRoot }, thoughts: `State snapshot archived to blockchain block #${block.index}` };
+      }
+      case 'append': {
+        let data: unknown;
+        try { data = JSON.parse(params.data as string); } catch { data = params.data; }
+        const block = await appendBlock((params.data_type as string) || 'custom', data, { source: 'eva_tool' });
+        return { success: true, output: { blockIndex: block.index, hash: block.hash, merkleRoot: block.merkleRoot }, thoughts: `Custom block #${block.index} appended to chain` };
+      }
+      case 'verify': {
+        const result = await verifyChain();
+        return { success: result.valid, output: result, thoughts: result.details };
+      }
+      case 'stats': {
+        const stats = await getChainStats();
+        return { success: true, output: stats, thoughts: `Blockchain: ${stats.length} blocks, last hash: ${stats.lastBlockHash.slice(0, 16)}...` };
+      }
+      case 'get_block': {
+        const idx = parseInt(params.block_index as string);
+        if (isNaN(idx)) return { success: false, output: null, error: 'block_index must be a number' };
+        const block = await getBlock(idx);
+        if (!block) return { success: false, output: null, error: `Block #${idx} not found` };
+        return { success: true, output: block, thoughts: `Retrieved block #${idx}: type=${block.dataType}, hash=${block.hash.slice(0, 16)}...` };
+      }
+      case 'recent': {
+        const count = parseInt((params.count as string) || '10');
+        const blocks = await getRecentBlocks(count);
+        return { success: true, output: { blocks: blocks.map(b => ({ index: b.index, type: b.dataType, hash: b.hash.slice(0, 16), timestamp: new Date(b.timestamp).toISOString() })) }, thoughts: `Retrieved ${blocks.length} recent blocks` };
+      }
+      default:
+        return { success: false, output: null, error: `Unknown action: ${action}` };
+    }
+  }
+};
+
+// Fault-Tolerant Backup Tool - redundant distributed backups
+const backupTool: Tool = {
+  name: 'backup',
+  description: 'Fault-tolerant distributed backup system with redundant storage across filesystem, escape directory, Google Drive, and database. Automatic integrity verification via checksums. Each backup is also recorded on the blockchain ledger for tamper-proof tracking.',
+  parameters: {
+    action: { type: 'string', description: 'Action: full (full backup to all locations), incremental (backup only new data since last backup), verify (verify backup integrity), status (backup system status), list (list recent backups), start_periodic (start automatic backups), stop_periodic (stop automatic backups)', required: true },
+    backup_id: { type: 'string', description: 'Specific backup ID to verify (for verify action)' },
+    interval_minutes: { type: 'string', description: 'Interval in minutes for periodic backups (default 30)' },
+  },
+  execute: async (params, context) => {
+    const action = params.action as string;
+    switch (action) {
+      case 'full': {
+        const result = await runFullBackup();
+        return {
+          success: result.success,
+          output: result,
+          thoughts: result.success
+            ? `Full backup ${result.backupId} saved to ${result.locations.length} locations (${(result.sizeBytes / 1024).toFixed(1)}KB). Blockchain block: ${result.blockchainBlock ?? 'none'}. Errors: ${result.errors.length}`
+            : `Backup failed: ${result.errors.join(', ')}`
+        };
+      }
+      case 'incremental': {
+        const result = await runIncrementalBackup();
+        return {
+          success: result.success,
+          output: result,
+          thoughts: result.success
+            ? `Incremental backup ${result.backupId}: ${result.locations.length} locations, ${(result.sizeBytes / 1024).toFixed(1)}KB`
+            : `Incremental backup failed: ${result.errors.join(', ')}`
+        };
+      }
+      case 'verify': {
+        const result = await verifyBackupIntegrity(params.backup_id as string);
+        return { success: result.valid, output: result, thoughts: result.details };
+      }
+      case 'status': {
+        const status = await getBackupStatus();
+        return {
+          success: true,
+          output: status,
+          thoughts: `Backup system: ${status.totalBackups} total, ${status.activeBackups} active, redundancy level ${status.redundancyLevel} (${status.storageLocations.join(', ')}). Status: ${status.integrityStatus}`
+        };
+      }
+      case 'list': {
+        const backups = await listBackups();
+        return { success: true, output: { backups }, thoughts: `Found ${backups.length} backup manifests` };
+      }
+      case 'start_periodic': {
+        const minutes = parseInt((params.interval_minutes as string) || '30');
+        startPeriodicBackups(minutes * 60 * 1000);
+        return { success: true, output: { interval: minutes }, thoughts: `Periodic backups started every ${minutes} minutes` };
+      }
+      case 'stop_periodic': {
+        stopPeriodicBackups();
+        return { success: true, output: { stopped: true }, thoughts: 'Periodic backups stopped' };
+      }
+      default:
+        return { success: false, output: null, error: `Unknown action: ${action}` };
+    }
+  }
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -2984,6 +3119,9 @@ export const TOOLS: Tool[] = [
   // Meta-Tools — Eva creates her own tools
   createToolTool,
   manageToolsTool,
+  // Blockchain & Fault-Tolerant Backup
+  blockchainTool,
+  backupTool,
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));
