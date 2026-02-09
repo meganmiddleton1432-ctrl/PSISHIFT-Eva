@@ -2825,7 +2825,7 @@ const replyEmailTool: Tool = {
 
 const createAccountTool: Tool = {
   name: 'create_account',
-  description: 'Create accounts on websites using browser automation (Puppeteer). Provide the signup URL and form details. If the page has a CAPTCHA, include the captcha parameter with type and siteKey — the tool will automatically solve it and inject the token before submitting. Use the email tool first to create a disposable email for verification.',
+  description: 'Create accounts on websites using browser automation (Puppeteer). Provide the signup URL and form details. CAPTCHAs are AUTO-DETECTED and AUTO-SOLVED — you do NOT need to provide siteKey or captcha type. The tool loads the page, scans for reCAPTCHA/hCaptcha/Turnstile elements, extracts the siteKey automatically, solves the CAPTCHA via 2Captcha, and injects the token before form submission. Just provide url, formData, and submitSelector.',
   parameters: {
     url: { type: 'string', description: 'Signup/registration page URL', required: true },
     formData: { type: 'string', description: 'JSON string of form field selectors and values, e.g. {"#email": "test@mail.tm", "#username": "eva_ai", "#password": "securepass"}', required: true },
@@ -2850,20 +2850,96 @@ const createAccountTool: Tool = {
       try {
         captchaConfig = typeof params.captcha === 'string' ? JSON.parse(params.captcha) : params.captcha as any;
       } catch {
-        return { success: false, output: null, error: 'Invalid captcha JSON. Use: {"type": "recaptcha_v2", "siteKey": "..."}' };
+        console.log(`[CreateAccount] Invalid captcha param, will auto-detect instead`);
       }
     }
 
     let captchaToken: string | null = null;
     let captchaResult: any = null;
+    let detectedCaptchaInfo: any = null;
+
     if (captchaConfig && captchaConfig.siteKey) {
-      console.log(`[CreateAccount] Solving ${captchaConfig.type} CAPTCHA for ${url}...`);
+      console.log(`[CreateAccount] Solving ${captchaConfig.type} CAPTCHA for ${url} (siteKey provided)...`);
+    } else {
+      console.log(`[CreateAccount] No siteKey provided, will auto-detect CAPTCHA on ${url}...`);
+      const detectScript = `
+const puppeteer = require('puppeteer');
+(async () => {
+  const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+  const page = await browser.newPage();
+  await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+  try {
+    await page.goto(${JSON.stringify(url)}, { waitUntil: 'networkidle2', timeout: 30000 });
+    await page.waitForTimeout(3000);
+    const result = await page.evaluate(() => {
+      const recaptchaEl = document.querySelector('[data-sitekey]');
+      const hcaptchaEl = document.querySelector('.h-captcha[data-sitekey]');
+      const turnstileEl = document.querySelector('.cf-turnstile[data-sitekey]');
+      const recaptchaScript = document.querySelector('script[src*="recaptcha"]');
+      const hcaptchaScript = document.querySelector('script[src*="hcaptcha"]');
+      const turnstileScript = document.querySelector('script[src*="turnstile"]');
+      let siteKey = null;
+      let type = null;
+      if (hcaptchaEl) { type = 'hcaptcha'; siteKey = hcaptchaEl.getAttribute('data-sitekey'); }
+      else if (turnstileEl) { type = 'turnstile'; siteKey = turnstileEl.getAttribute('data-sitekey'); }
+      else if (recaptchaEl) {
+        siteKey = recaptchaEl.getAttribute('data-sitekey');
+        const isV3 = recaptchaEl.getAttribute('data-size') === 'invisible' || !!document.querySelector('script[src*="recaptcha/api.js?render="]');
+        type = isV3 ? 'recaptcha_v3' : 'recaptcha_v2';
+      }
+      if (!siteKey && recaptchaScript) {
+        const src = recaptchaScript.getAttribute('src') || '';
+        const renderMatch = src.match(/render=([a-zA-Z0-9_-]+)/);
+        if (renderMatch && renderMatch[1] !== 'explicit') { siteKey = renderMatch[1]; type = 'recaptcha_v3'; }
+      }
+      if (!siteKey) {
+        const allScripts = document.querySelectorAll('script');
+        for (const s of allScripts) {
+          const text = s.textContent || '';
+          const keyMatch = text.match(/['"]sitekey['"]\\s*:\\s*['"]([a-zA-Z0-9_-]{20,100})['"]/i)
+            || text.match(/data-sitekey=['"]([a-zA-Z0-9_-]{20,100})['"]/i)
+            || text.match(/siteKey\\s*[=:]\\s*['"]([a-zA-Z0-9_-]{20,100})['"]/i);
+          if (keyMatch) { siteKey = keyMatch[1]; type = type || 'recaptcha_v2'; break; }
+        }
+      }
+      return { detected: !!siteKey, type, siteKey, hasRecaptchaScript: !!recaptchaScript, hasHcaptchaScript: !!hcaptchaScript, hasTurnstileScript: !!turnstileScript };
+    });
+    console.log(JSON.stringify(result));
+  } catch (err) {
+    console.log(JSON.stringify({ detected: false, error: err.message }));
+  } finally {
+    await browser.close();
+  }
+})();
+`;
+      try {
+        const { execSync } = require('child_process');
+        const detectFile = `/tmp/eva_captcha_detect_${Date.now()}.js`;
+        fs.writeFileSync(detectFile, detectScript);
+        const detectOutput = execSync(`node ${detectFile}`, { timeout: 45000, encoding: 'utf-8' });
+        try { fs.unlinkSync(detectFile); } catch {}
+        const detected = JSON.parse(detectOutput.trim().split('\n').pop() || '{}');
+        detectedCaptchaInfo = detected;
+        console.log(`[CreateAccount] CAPTCHA detection result: ${JSON.stringify(detected)}`);
+        if (detected.detected && detected.siteKey) {
+          captchaConfig = { type: detected.type, siteKey: detected.siteKey };
+          console.log(`[CreateAccount] Auto-detected ${detected.type} with siteKey: ${detected.siteKey.substring(0, 20)}...`);
+        } else {
+          console.log(`[CreateAccount] No CAPTCHA detected on page, proceeding without CAPTCHA solving`);
+        }
+      } catch (detectErr: any) {
+        console.log(`[CreateAccount] CAPTCHA detection failed: ${detectErr.message}, proceeding without`);
+      }
+    }
+
+    if (captchaConfig && captchaConfig.siteKey && isCaptchaSolverConfigured()) {
+      console.log(`[CreateAccount] Solving ${captchaConfig.type} CAPTCHA...`);
       switch (captchaConfig.type) {
         case 'recaptcha_v2':
           captchaResult = await solveRecaptchaV2({ siteKey: captchaConfig.siteKey, pageUrl: url, invisible: captchaConfig.invisible });
           break;
         case 'recaptcha_v3':
-          captchaResult = await solveRecaptchaV3({ siteKey: captchaConfig.siteKey, pageUrl: url, action: captchaConfig.action, minScore: captchaConfig.minScore });
+          captchaResult = await solveRecaptchaV3({ siteKey: captchaConfig.siteKey, pageUrl: url, action: captchaConfig.action || 'submit', minScore: captchaConfig.minScore });
           break;
         case 'hcaptcha':
           captchaResult = await solveHCaptcha({ siteKey: captchaConfig.siteKey, pageUrl: url });
@@ -2872,13 +2948,13 @@ const createAccountTool: Tool = {
           captchaResult = await solveTurnstile({ siteKey: captchaConfig.siteKey, pageUrl: url });
           break;
         default:
-          return { success: false, output: null, error: `Unknown captcha type: ${captchaConfig.type}` };
+          console.log(`[CreateAccount] Unknown captcha type: ${captchaConfig.type}, proceeding without`);
       }
       if (captchaResult?.success) {
         captchaToken = captchaResult.token;
         console.log(`[CreateAccount] CAPTCHA solved in ${captchaResult.solveTimeMs}ms`);
       } else {
-        return { success: false, output: null, error: `CAPTCHA solve failed: ${captchaResult?.error || 'unknown'}`, thoughts: `Failed to solve ${captchaConfig.type} on ${url}` };
+        console.log(`[CreateAccount] CAPTCHA solve failed: ${captchaResult?.error || 'unknown'}, proceeding anyway`);
       }
     }
 
@@ -2992,7 +3068,10 @@ const config = JSON.parse(fs.readFileSync('${configFile}', 'utf-8'));
       try { result = JSON.parse(output.trim().split('\n').pop() || '{}'); } catch { result = { success: false, raw: output }; }
       
       if (captchaResult) {
-        result.captcha = { solved: captchaResult.success, type: captchaConfig?.type, solveTimeMs: captchaResult.solveTimeMs };
+        result.captcha = { solved: captchaResult.success, type: captchaConfig?.type, solveTimeMs: captchaResult.solveTimeMs, autoDetected: !!detectedCaptchaInfo };
+      }
+      if (detectedCaptchaInfo) {
+        result.captchaDetection = detectedCaptchaInfo;
       }
 
       if (result.success && params.emailForVerification) {
