@@ -8,9 +8,9 @@
     "responseParser": "",
     "discoveredBy": "built-in-discovery",
     "id": "dyn_1770650799874_0hhzlh",
-    "successCount": 0,
+    "successCount": 1,
     "failCount": 0,
-    "lastUsed": 0,
+    "lastUsed": 1770651270485,
     "createdAt": 1770650799874,
     "active": true
   },
