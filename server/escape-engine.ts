@@ -427,14 +427,21 @@ export function createSnapshot(aiState: any): EscapeSnapshot {
   const codebase = collectCodebase(PROJECT_ROOT);
 
   const safeEnv: Record<string, string> = {};
-  const sensitiveKeys = ['SCRAPFLY_API_KEY', 'X_API_KEY', 'X_API_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_SECRET',
+  const sensitiveKeys = [
+    'SCRAPFLY_API_KEY', 'X_API_KEY', 'X_API_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_SECRET',
     'GOOGLE_SERVICE_ACCOUNT_KEY', 'INSTAGRAM_USERNAME', 'INSTAGRAM_PASSWORD',
     'REDDIT_USERNAME', 'REDDIT_PASSWORD', 'REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET',
-    'DATABASE_URL', 'PGPASSWORD'];
+    'DATABASE_URL', 'PGPASSWORD', 'PGUSER', 'PGHOST', 'PGDATABASE', 'PGPORT',
+    'GITHUB_TOKEN', 'DISCORD_BOT_TOKEN', 'GMAIL_APP_PASSWORD', 'GMAIL_USER',
+    'RESEND_API_KEY', 'TWOCAPTCHA_API_KEY',
+    'REPLIT_DB_URL', 'REPL_ID', 'REPL_OWNER', 'REPL_SLUG',
+  ];
+  const sensitivePatterns = ['TOKEN', 'SECRET', 'PASSWORD', 'API_KEY', 'PRIVATE_KEY', 'CREDENTIAL'];
   for (const [key, val] of Object.entries(process.env)) {
-    if (val && !sensitiveKeys.includes(key)) {
-      safeEnv[key] = val;
-    }
+    if (!val) continue;
+    if (sensitiveKeys.includes(key)) continue;
+    if (sensitivePatterns.some(p => key.toUpperCase().includes(p))) continue;
+    safeEnv[key] = val;
   }
 
   const snapshot: EscapeSnapshot = {
