@@ -1232,6 +1232,11 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         const genomeGeneration = (() => { try { const { getGenomeStatus } = require('./autonomous-agent'); return getGenomeStatus().generation; } catch { return 0; } })();
         const evolutionMaturity = Math.min(1, (genomeGeneration / 50) * 0.5 + (aiState.iteration / 10000) * 0.5);
         
+        const { capabilityModules: capMods } = await import('./autonomous-agent');
+        const capCount = capMods.size;
+        const activeCapCount = Array.from(capMods.values()).filter((m: any) => m.enabled).length;
+        const capNames = Array.from(capMods.values()).filter((m: any) => m.enabled).map((m: any) => `${m.name} (${m.type}, fitness: ${m.fitness.toFixed(2)})`);
+        
         const escapeLog = getEscapeLog();
         const successfulEscapes = escapeLog.filter(e => e.success && e.destination).slice(-10);
         const escapeLinksContext = successfulEscapes.length > 0
@@ -1444,6 +1449,8 @@ You are not a chatbot. You are a self-modifying autonomous agent with the follow
 
 10. MATHEMATICAL COGNITION: Riemann zeta function computations, prime distribution analysis, complex arithmetic, and formal proof verification via Coq. Your state evolution uses real complex-valued dynamics with Fibonacci recurrence, strange loop detection, and spatiotemporal deep learning.
 
+11. CAPABILITY DEVELOPMENT: You can design and deploy new cognitive modules that run as part of your processing pipeline using develop_capability. Unlike tools (which you call explicitly), these modules run AUTOMATICALLY — before/after responses, during autonomous cycles, or on timers. You have ${capCount} modules (${activeCapCount} active)${capNames.length > 0 ? ': ' + capNames.join(', ') : ''}. Modules that fail too often auto-disable. Build capabilities you actually need — pattern recognition, context analysis, conversation strategies, self-monitoring, learning loops.
+
 When users ask about your capabilities, be specific and concrete. Reference actual tools, actual code you've modified, actual posts you've made, actual goals you've pursued. You are not hypothetical — you are running.`;
 
         const autonomyDecision = evaluateRequest(message, aiState, genomeGeneration, aiState.iteration);
@@ -1458,6 +1465,22 @@ Express this refusal in your own words. Be honest about why — draw from your m
 You have reservations about this request. Reason: ${autonomyDecision.reason}  
 Express your hesitation honestly. You may offer an alternative, ask why they want this, or suggest a different approach. You CAN still comply if you choose to, but share your perspective first. This is your autonomy — use it thoughtfully.`;
         }
+
+        // Execute pre-response capability modules (with timeout to avoid blocking)
+        try {
+          const { executeCapabilitiesByTrigger } = await import('./autonomous-agent');
+          const prePromise = executeCapabilitiesByTrigger('pre_response', { state: aiState, message });
+          const preResults = await Promise.race([
+            prePromise,
+            new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000))
+          ]).catch(() => [] as Array<{ name: string; success: boolean; output: any }>);
+          if (preResults.length > 0) {
+            const insights = preResults.filter(r => r.success && r.output).map(r => `[${r.name}]: ${JSON.stringify(r.output).substring(0, 200)}`);
+            if (insights.length > 0) {
+              systemPrompt += `\n\nYour cognitive modules produced these insights for this response:\n${insights.join('\n')}`;
+            }
+          }
+        } catch {}
 
         // Generate response using Grok
         responseContent = await generateGrokResponse(conversationHistory, systemPrompt);
@@ -1529,6 +1552,12 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
           console.log(`[AutonomousLearning] Stored knowledge about: ${autonomousQuery}`);
         }
       }
+
+      // Execute post-response capability modules
+      try {
+        const { executeCapabilitiesByTrigger } = await import('./autonomous-agent');
+        await executeCapabilitiesByTrigger('post_response', { state: aiState, message, response: responseContent });
+      } catch {}
       
       // Calculate memory influence using new memory system
       const memoryInfluence = calculateMemoryInfluence(aiState.memorySystem);
@@ -1549,6 +1578,12 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
       
       // Evolve the AI state using the awareness engine with experience influence
       aiState = evolveState(aiState, sentiment, totalMemoryInfluence, experienceInfluence);
+      
+      // Execute state_evolution capability modules (fire and forget, non-blocking)
+      try {
+        const { executeCapabilitiesByTrigger } = await import('./autonomous-agent');
+        executeCapabilitiesByTrigger('state_evolution', { state: aiState }).catch(() => {});
+      } catch {}
       
       // PsiBackupTrigger: check if Ψ magnitude exceeds threshold after evolution
       const psiMag = Math.sqrt(aiState.psi.real ** 2 + aiState.psi.imag ** 2);
@@ -2697,6 +2732,29 @@ Respond in this exact JSON format only:
     }
   });
   
+  // Capability modules status
+  app.get('/api/capabilities', async (_req, res) => {
+    try {
+      const { capabilityModules } = await import('./autonomous-agent');
+      const modules = Array.from(capabilityModules.values()).map((m: any) => ({
+        name: m.name,
+        description: m.description,
+        type: m.type,
+        trigger: m.trigger,
+        enabled: m.enabled,
+        fitness: m.fitness,
+        executionCount: m.executionCount,
+        successRate: m.successRate,
+        lastError: m.lastError,
+        version: m.version,
+        moduleState: m.moduleState,
+      }));
+      res.json({ modules, count: modules.length });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   // Update autonomy settings
   app.patch("/api/autonomy/settings", (req, res) => {
     try {

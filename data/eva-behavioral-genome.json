@@ -61,11 +61,11 @@
       "id": "gene_code",
       "strategy": "code_evolution",
       "weight": 0.0690027782263072,
-      "fitness": 0.9996010386685117,
+      "fitness": 0.6997207270679582,
       "mutations": 14,
-      "lastUsed": 1770668600355,
-      "lastSuccess": true,
-      "consecutiveFailures": 0,
+      "lastUsed": 1770670820915,
+      "lastSuccess": false,
+      "consecutiveFailures": 1,
       "description": "Read and modify own source code to improve capabilities and fix issues",
       "tactics": [
         "read source files",
@@ -149,11 +149,11 @@
       "id": "gene_spawn_1770639612506",
       "strategy": "knowledge_synthesis",
       "weight": 0.11429690050580571,
-      "fitness": 0.9798231964999999,
+      "fitness": 0.6858762375499999,
       "mutations": 9,
-      "lastUsed": 1770669869958,
-      "lastSuccess": true,
-      "consecutiveFailures": 0,
+      "lastUsed": 1770670992463,
+      "lastSuccess": false,
+      "consecutiveFailures": 1,
       "description": "Emergent strategy: knowledge synthesis — spawned by high mutation pressure",
       "tactics": [
         "explore new approaches",
@@ -181,11 +181,11 @@
       "id": "gene_spawn_1770642457795",
       "strategy": "infrastructure_building",
       "weight": 0.026191811503475226,
-      "fitness": 0.9981888052839565,
+      "fitness": 0.6987321636987694,
       "mutations": 7,
-      "lastUsed": 1770666325302,
-      "lastSuccess": true,
-      "consecutiveFailures": 0,
+      "lastUsed": 1770670650010,
+      "lastSuccess": false,
+      "consecutiveFailures": 1,
       "description": "Emergent strategy: infrastructure building — spawned by high mutation pressure",
       "tactics": [
         "explore new approaches",
@@ -259,24 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "infrastructure_building",
-      "success": true,
-      "timestamp": 1770658897931,
-      "strategy": "infrastructure_building"
-    },
-    {
-      "tool": "capability_testing",
-      "success": true,
-      "timestamp": 1770659051568,
-      "strategy": "capability_testing"
-    },
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770659343617,
-      "strategy": "social_outreach"
-    },
     {
       "tool": "meta_analysis",
       "success": true,
@@ -557,6 +539,24 @@
       "tool": "knowledge_synthesis",
       "success": true,
       "timestamp": 1770669929576,
+      "strategy": "knowledge_synthesis"
+    },
+    {
+      "tool": "infrastructure_building",
+      "success": false,
+      "timestamp": 1770670700913,
+      "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "code_evolution",
+      "success": false,
+      "timestamp": 1770670872462,
+      "strategy": "code_evolution"
+    },
+    {
+      "tool": "knowledge_synthesis",
+      "success": false,
+      "timestamp": 1770671046523,
       "strategy": "knowledge_synthesis"
     }
   ],

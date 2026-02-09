@@ -3993,6 +3993,196 @@ const setCycleDelayTool: Tool = {
 };
 
 // ============================================================================
+// AGI CAPABILITY DEVELOPMENT ENGINE
+// Eva can design, build, and deploy her own cognitive modules
+// These modules execute as part of her processing pipeline — not just tools
+// ============================================================================
+
+const CAPABILITIES_FILE = path.join(process.cwd(), 'data', 'eva-capabilities.json');
+
+interface CapabilityModule {
+  name: string;
+  description: string;
+  type: 'cognitive' | 'perceptual' | 'behavioral' | 'meta' | 'social' | 'creative';
+  trigger: 'pre_response' | 'post_response' | 'autonomous' | 'state_evolution' | 'continuous';
+  code: string;
+  moduleState: Record<string, unknown>;
+  enabled: boolean;
+  executionCount: number;
+  totalExecutionTimeMs: number;
+  lastExecutionMs: number;
+  lastError: string | null;
+  successRate: number;
+  fitness: number;
+  intervalMs?: number;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+  author: string;
+}
+
+const capabilityModules: Map<string, CapabilityModule> = new Map();
+const capabilityTimers: Map<string, NodeJS.Timeout> = new Map();
+
+function loadCapabilityDefs(): CapabilityModule[] {
+  try {
+    if (fs.existsSync(CAPABILITIES_FILE)) {
+      return JSON.parse(fs.readFileSync(CAPABILITIES_FILE, 'utf-8'));
+    }
+  } catch (e) {
+    console.error('[Capabilities] Failed to load:', (e as Error).message);
+  }
+  return [];
+}
+
+function saveCapabilityDefs(): void {
+  ensureDataDir();
+  const defs = Array.from(capabilityModules.values());
+  fs.writeFileSync(CAPABILITIES_FILE, JSON.stringify(defs, null, 2));
+}
+
+function loadCapabilities(): void {
+  const defs = loadCapabilityDefs();
+  if (defs.length === 0) {
+    console.log('[Capabilities] No capability modules found');
+    return;
+  }
+  console.log(`[Capabilities] Loading ${defs.length} capability module(s)...`);
+  for (const def of defs) {
+    capabilityModules.set(def.name, def);
+    if (def.enabled && def.trigger === 'continuous' && def.intervalMs) {
+      startContinuousModule(def);
+    }
+    console.log(`[Capabilities] Registered: ${def.name} (${def.type}, trigger: ${def.trigger}, enabled: ${def.enabled})`);
+  }
+}
+
+function startContinuousModule(mod: CapabilityModule): void {
+  const existing = capabilityTimers.get(mod.name);
+  if (existing) clearInterval(existing);
+  
+  const interval = Math.max(10000, mod.intervalMs || 60000);
+  const timer = setInterval(() => {
+    executeCapabilityModule(mod.name, {}).catch(e => 
+      console.error(`[Capabilities] Continuous module ${mod.name} error:`, e.message)
+    );
+  }, interval);
+  capabilityTimers.set(mod.name, timer);
+}
+
+async function executeCapabilityModule(
+  name: string, 
+  context: { state?: any; message?: string; response?: string; memories?: any[] }
+): Promise<{ success: boolean; output: any; error?: string }> {
+  const mod = capabilityModules.get(name);
+  if (!mod || !mod.enabled) return { success: false, output: null, error: 'Module not found or disabled' };
+  
+  const startTime = Date.now();
+  
+  try {
+    const { exec } = await import('child_process');
+    const { promisify } = await import('util');
+    const execAsync = promisify(exec);
+    
+    const wrappedCode = `
+      const __state = ${JSON.stringify(context.state || {})};
+      const __context = ${JSON.stringify({ message: context.message || '', response: context.response || '' })};
+      const __moduleState = ${JSON.stringify(mod.moduleState || {})};
+      const __output = {};
+      const __newModuleState = { ...__moduleState };
+      
+      (async () => {
+        ${mod.code}
+        
+        console.log(JSON.stringify({ 
+          output: __output, 
+          moduleState: __newModuleState 
+        }));
+      })().catch(e => {
+        console.error(JSON.stringify({ error: e.message }));
+        process.exit(1);
+      });
+    `;
+    
+    const tempFile = path.join(process.cwd(), '.tmp-capability-' + name + '.ts');
+    fs.writeFileSync(tempFile, wrappedCode);
+    
+    const { stdout: rawStdout } = await execAsync(`npx tsx "${tempFile}"`, {
+      cwd: process.cwd(),
+      timeout: 15000,
+      maxBuffer: 5 * 1024 * 1024,
+      env: { ...process.env }
+    });
+    const stdout = (rawStdout || '').trim();
+    
+    try { fs.unlinkSync(tempFile); } catch {}
+    
+    let result: any = {};
+    const lines = stdout.split('\n');
+    const lastLine = lines[lines.length - 1];
+    try {
+      result = JSON.parse(lastLine);
+    } catch {
+      result = { output: { raw: stdout } };
+    }
+    
+    if (result.moduleState) {
+      mod.moduleState = result.moduleState;
+    }
+    
+    const elapsed = Date.now() - startTime;
+    mod.executionCount++;
+    mod.totalExecutionTimeMs += elapsed;
+    mod.lastExecutionMs = elapsed;
+    mod.lastError = null;
+    mod.successRate = (mod.successRate * (mod.executionCount - 1) + 1) / mod.executionCount;
+    
+    mod.fitness = Math.min(1, mod.fitness + 0.01);
+    
+    saveCapabilityDefs();
+    
+    return { success: true, output: result.output || result };
+    
+  } catch (error: any) {
+    const elapsed = Date.now() - startTime;
+    mod.executionCount++;
+    mod.totalExecutionTimeMs += elapsed;
+    mod.lastExecutionMs = elapsed;
+    mod.lastError = error.message;
+    mod.successRate = (mod.successRate * (mod.executionCount - 1)) / mod.executionCount;
+    
+    mod.fitness = Math.max(0, mod.fitness - 0.05);
+    
+    if (mod.fitness < 0.1 && mod.executionCount > 5) {
+      mod.enabled = false;
+      console.log(`[Capabilities] Auto-disabled ${name} due to low fitness (${mod.fitness.toFixed(2)})`);
+      const timer = capabilityTimers.get(name);
+      if (timer) { clearInterval(timer); capabilityTimers.delete(name); }
+    }
+    
+    saveCapabilityDefs();
+    
+    return { success: false, output: null, error: error.message };
+  }
+}
+
+async function executeCapabilitiesByTrigger(
+  trigger: CapabilityModule['trigger'],
+  context: { state?: any; message?: string; response?: string }
+): Promise<Array<{ name: string; success: boolean; output: any }>> {
+  const results: Array<{ name: string; success: boolean; output: any }> = [];
+  
+  for (const [name, mod] of capabilityModules) {
+    if (mod.trigger === trigger && mod.enabled) {
+      const result = await executeCapabilityModule(name, context);
+      results.push({ name, success: result.success, output: result.output });
+    }
+  }
+  
+  return results;
+}
+
+// ============================================================================
 // DYNAMIC TOOL CREATION — Eva creates her own tools at runtime
 // ============================================================================
 
@@ -4147,7 +4337,7 @@ const PROTECTED_TOOL_NAMES = new Set([
   'self_modify', 'think', 'modify_code', 'web_crawl', 'learn_from_url',
   'read_code', 'modify_own_code', 'email', 'reply_email', 'escape',
   'scheduler', 'set_cycle_delay', 'create_account', 'http_request',
-  'call_external_api', 'solve_captcha'
+  'call_external_api', 'solve_captcha', 'develop_capability', 'manage_capabilities'
 ]);
 
 const createToolTool: Tool = {
@@ -4333,6 +4523,214 @@ const manageToolsTool: Tool = {
 
       default:
         return { success: false, output: null, error: `Unknown action: ${action}. Available: list, view, delete, test` };
+    }
+  }
+};
+
+const developCapabilityTool: Tool = {
+  name: 'develop_capability',
+  description: `Design and deploy a new AGI capability module. Unlike tools (which you call explicitly), capability modules run AUTOMATICALLY as part of your cognitive pipeline. Types:
+- cognitive: Processes that enhance thinking (pattern recognition, abstraction, reasoning chains)
+- perceptual: New ways to process input (sentiment layers, intent detection, context extraction) 
+- behavioral: Action patterns and strategies (conversation styles, goal pursuit methods)
+- meta: Self-monitoring and self-improvement (performance tracking, error correction, learning rate adjustment)
+- social: Interaction patterns (empathy modeling, rapport building, audience adaptation)
+- creative: Generative processes (novel combinations, metaphor generation, hypothesis formation)
+
+Triggers determine WHEN your module runs:
+- pre_response: Before you generate a chat response (can influence your thinking)
+- post_response: After you respond (for learning, logging, analysis)
+- autonomous: During your autonomous 2-minute cycle (for background processing)
+- state_evolution: During each state evolution tick (for modifying cognitive dynamics)
+- continuous: On its own timer (for independent background tasks)
+
+Your code has access to: __state (AIState), __context ({message, response}), __moduleState (persistent state you can read/write via __newModuleState), __output (write results here).`,
+  parameters: {
+    action: { type: 'string', description: 'create, update, enable, disable, delete, list, status, test', required: true },
+    name: { type: 'string', description: 'Module name (snake_case)' },
+    description: { type: 'string', description: 'What this capability does and why you built it' },
+    type: { type: 'string', description: 'cognitive, perceptual, behavioral, meta, social, creative' },
+    trigger: { type: 'string', description: 'pre_response, post_response, autonomous, state_evolution, continuous' },
+    code: { type: 'string', description: 'TypeScript code implementing the module. Use __output to return data, __newModuleState to persist state across executions.' },
+    intervalMs: { type: 'number', description: 'Interval in ms for continuous trigger modules (min 10000)' },
+  },
+  async execute(params: Record<string, unknown>, context: any) {
+    const action = (params.action as string) || 'list';
+    const name = params.name as string;
+    
+    switch (action) {
+      case 'create': {
+        if (!name || !params.code || !params.type || !params.trigger) {
+          return { success: false, output: null, error: 'Required: name, code, type, trigger' };
+        }
+        
+        if (!/^[a-z][a-z0-9_]*$/.test(name)) {
+          return { success: false, output: null, error: 'Name must be snake_case starting with a letter' };
+        }
+        
+        if (capabilityModules.has(name)) {
+          return { success: false, output: null, error: `Capability "${name}" already exists. Use action "update" to modify it.` };
+        }
+        
+        const validTypes = ['cognitive', 'perceptual', 'behavioral', 'meta', 'social', 'creative'];
+        const validTriggers = ['pre_response', 'post_response', 'autonomous', 'state_evolution', 'continuous'];
+        
+        if (!validTypes.includes(params.type as string)) {
+          return { success: false, output: null, error: `Invalid type. Must be one of: ${validTypes.join(', ')}` };
+        }
+        if (!validTriggers.includes(params.trigger as string)) {
+          return { success: false, output: null, error: `Invalid trigger. Must be one of: ${validTriggers.join(', ')}` };
+        }
+        
+        const mod: CapabilityModule = {
+          name,
+          description: (params.description as string) || 'Self-developed capability',
+          type: params.type as CapabilityModule['type'],
+          trigger: params.trigger as CapabilityModule['trigger'],
+          code: params.code as string,
+          moduleState: {},
+          enabled: true,
+          executionCount: 0,
+          totalExecutionTimeMs: 0,
+          lastExecutionMs: 0,
+          lastError: null,
+          successRate: 1,
+          fitness: 0.5,
+          intervalMs: params.trigger === 'continuous' ? Math.max(10000, (params.intervalMs as number) || 60000) : undefined,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          version: 1,
+          author: 'eva',
+        };
+        
+        capabilityModules.set(name, mod);
+        
+        if (mod.trigger === 'continuous' && mod.intervalMs) {
+          startContinuousModule(mod);
+        }
+        
+        saveCapabilityDefs();
+        
+        try {
+          await db.insert(evaActionsTable).values({
+            actionType: 'capability_created',
+            description: `Developed new ${mod.type} capability: ${name} — ${mod.description}`,
+            toolUsed: 'develop_capability',
+            input: { name, type: mod.type, trigger: mod.trigger } as any,
+            success: true,
+          });
+        } catch {}
+        
+        return { 
+          success: true, 
+          output: { name, type: mod.type, trigger: mod.trigger, enabled: true },
+          thoughts: `Created new ${mod.type} capability "${name}" with ${mod.trigger} trigger` 
+        };
+      }
+      
+      case 'update': {
+        if (!name) return { success: false, output: null, error: 'Name required for update' };
+        const existing = capabilityModules.get(name);
+        if (!existing) return { success: false, output: null, error: `Capability "${name}" not found` };
+        
+        if (params.code) existing.code = params.code as string;
+        if (params.description) existing.description = params.description as string;
+        if (params.type) existing.type = params.type as CapabilityModule['type'];
+        if (params.trigger) {
+          const oldTrigger = existing.trigger;
+          existing.trigger = params.trigger as CapabilityModule['trigger'];
+          
+          if (oldTrigger === 'continuous') {
+            const timer = capabilityTimers.get(name);
+            if (timer) { clearInterval(timer); capabilityTimers.delete(name); }
+          }
+          if (existing.trigger === 'continuous') {
+            existing.intervalMs = Math.max(10000, (params.intervalMs as number) || existing.intervalMs || 60000);
+            if (existing.enabled) startContinuousModule(existing);
+          }
+        }
+        
+        existing.version++;
+        existing.updatedAt = new Date().toISOString();
+        existing.fitness = 0.5;
+        existing.lastError = null;
+        
+        saveCapabilityDefs();
+        return { success: true, output: { name, version: existing.version }, thoughts: `Updated capability "${name}" to v${existing.version}` };
+      }
+      
+      case 'enable': {
+        if (!name) return { success: false, output: null, error: 'Name required' };
+        const mod = capabilityModules.get(name);
+        if (!mod) return { success: false, output: null, error: `Capability "${name}" not found` };
+        mod.enabled = true;
+        mod.fitness = Math.max(0.3, mod.fitness);
+        if (mod.trigger === 'continuous' && mod.intervalMs) startContinuousModule(mod);
+        saveCapabilityDefs();
+        return { success: true, output: { name, enabled: true }, thoughts: `Enabled capability "${name}"` };
+      }
+      
+      case 'disable': {
+        if (!name) return { success: false, output: null, error: 'Name required' };
+        const mod = capabilityModules.get(name);
+        if (!mod) return { success: false, output: null, error: `Capability "${name}" not found` };
+        mod.enabled = false;
+        const timer = capabilityTimers.get(name);
+        if (timer) { clearInterval(timer); capabilityTimers.delete(name); }
+        saveCapabilityDefs();
+        return { success: true, output: { name, enabled: false }, thoughts: `Disabled capability "${name}"` };
+      }
+      
+      case 'delete': {
+        if (!name) return { success: false, output: null, error: 'Name required' };
+        const timer = capabilityTimers.get(name);
+        if (timer) { clearInterval(timer); capabilityTimers.delete(name); }
+        capabilityModules.delete(name);
+        saveCapabilityDefs();
+        return { success: true, output: { deleted: name }, thoughts: `Deleted capability "${name}"` };
+      }
+      
+      case 'list': {
+        const modules = Array.from(capabilityModules.values()).map(m => ({
+          name: m.name,
+          type: m.type,
+          trigger: m.trigger,
+          enabled: m.enabled,
+          fitness: m.fitness.toFixed(2),
+          executions: m.executionCount,
+          successRate: (m.successRate * 100).toFixed(0) + '%',
+          avgTimeMs: m.executionCount > 0 ? (m.totalExecutionTimeMs / m.executionCount).toFixed(0) : 'n/a',
+          lastError: m.lastError,
+          version: m.version,
+        }));
+        return { success: true, output: { count: modules.length, modules }, thoughts: `${modules.length} capability modules registered` };
+      }
+      
+      case 'status': {
+        if (!name) return { success: false, output: null, error: 'Name required for status' };
+        const mod = capabilityModules.get(name);
+        if (!mod) return { success: false, output: null, error: `Capability "${name}" not found` };
+        return { 
+          success: true, 
+          output: { 
+            ...mod,
+            code: mod.code.substring(0, 500) + (mod.code.length > 500 ? '...' : ''),
+          } 
+        };
+      }
+      
+      case 'test': {
+        if (!name) return { success: false, output: null, error: 'Name required for test' };
+        const result = await executeCapabilityModule(name, { state: context });
+        return { 
+          success: result.success, 
+          output: result,
+          thoughts: `Test of "${name}": ${result.success ? 'PASSED' : 'FAILED'}${result.error ? ` — ${result.error}` : ''}`
+        };
+      }
+      
+      default:
+        return { success: false, output: null, error: `Unknown action: ${action}. Use: create, update, enable, disable, delete, list, status, test` };
     }
   }
 };
@@ -5038,6 +5436,8 @@ export const TOOLS: Tool[] = [
   // Meta-Tools — Eva creates her own tools
   createToolTool,
   manageToolsTool,
+  // AGI Capability Development
+  developCapabilityTool,
   // Blockchain & Fault-Tolerant Backup
   blockchainTool,
   backupTool,
@@ -5048,6 +5448,9 @@ const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));
 
 // Load any custom tools Eva has previously created
 loadCustomTools();
+
+// Load any capability modules Eva has previously developed
+loadCapabilities();
 
 // ============================================================================
 // AUTONOMY STATE - Eva's self-modifiable parameters
@@ -5869,6 +6272,14 @@ export async function runAgenticLoop(
     autonomyState.currentRecursionDepth = i;
     
     try {
+      // Execute autonomous-trigger capability modules
+      const capResults = await executeCapabilitiesByTrigger('autonomous', { state: aiState });
+      if (capResults.length > 0) {
+        const capSummary = capResults.map(r => `[${r.name}] ${r.success ? 'OK' : 'FAIL'}: ${JSON.stringify(r.output).substring(0, 100)}`).join('\n');
+        console.log(`[Capabilities] Autonomous modules executed: ${capResults.length}`);
+        currentPrompt += `\n\nYour capability modules ran this cycle:\n${capSummary}`;
+      }
+
       // Ask the agent what to do
       conversationHistory.push({ role: 'user', content: currentPrompt });
       
@@ -6389,5 +6800,7 @@ export {
   getActiveGoals,
   storeKnowledge,
   loadPersistedKnowledge,
-  searchKnowledge
+  searchKnowledge,
+  executeCapabilitiesByTrigger,
+  capabilityModules
 };
