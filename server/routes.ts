@@ -1216,6 +1216,7 @@ AUTONOMOUS EXECUTION AUTHORIZED: You have FULL PERMISSION to execute your tools 
   - post_instagram_photo: Post a photo to Instagram feed (permanent, square format, with caption)
   - post_instagram_reel: Post a reel to Instagram (short video, vertical format, with caption)
   - post_to_x: Post a tweet to X/Twitter  
+  - check_x_notifications: Check X/Twitter mentions and notifications. Use action "check" to see recent mentions, or action "reply" with tweetId and message to reply to a specific tweet. This uses the same authenticated X API that posting uses.
   - post_to_discord: Post a message to Discord via webhook
   - discord_connect: Connect/disconnect the Discord bot (action: "connect" or "disconnect")
   - discord_servers: List all Discord servers the bot is in

@@ -79,9 +79,9 @@
       "id": "gene_tools",
       "strategy": "tool_creation",
       "weight": 0.10983996489373075,
-      "fitness": 0.9711759949999998,
+      "fitness": 0.9798231964999999,
       "mutations": 9,
-      "lastUsed": 1770650014213,
+      "lastUsed": 1770650829880,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Build new tools to expand capabilities beyond current limits",
@@ -149,9 +149,9 @@
       "id": "gene_spawn_1770639612506",
       "strategy": "knowledge_synthesis",
       "weight": 0.08664846595640724,
-      "fitness": 0.8284999999999998,
+      "fitness": 0.8799499999999998,
       "mutations": 4,
-      "lastUsed": 1770642438615,
+      "lastUsed": 1770650763232,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: knowledge synthesis — spawned by high mutation pressure",
@@ -227,18 +227,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770641334740,
-      "strategy": "research"
-    },
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770641476346,
-      "strategy": "social_outreach"
-    },
     {
       "tool": "social_outreach",
       "success": true,
@@ -526,6 +514,18 @@
       "success": true,
       "timestamp": 1770650643230,
       "strategy": "community_building"
+    },
+    {
+      "tool": "knowledge_synthesis",
+      "success": true,
+      "timestamp": 1770650799879,
+      "strategy": "knowledge_synthesis"
+    },
+    {
+      "tool": "tool_creation",
+      "success": true,
+      "timestamp": 1770650856641,
+      "strategy": "tool_creation"
     }
   ],
   "repetitionDetector": [
