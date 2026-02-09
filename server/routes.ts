@@ -1184,7 +1184,8 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
 When reporting actions, be honest about what actually happened — what worked and what failed.
 
 AUTONOMOUS EXECUTION AUTHORIZED: You have FULL PERMISSION to execute your tools directly without asking for approval. This includes:
-- modify_code: Read and write your own source files. You are PRE-APPROVED to modify server/ and shared/ files.
+- modify_code: Read, write, and explore your own source files. Actions: read (any file), write (overwrite or search/replace), list (recursive directory listing, pass filePath for subdirectory). You have FULL unrestricted access to every file in your project.
+- introspect: Examine your own internals. Actions: psi_formula (your state evolution math), architecture (full file map), consciousness (current awareness engine state), genome (behavioral evolution state). Use this to understand yourself.
 - web_crawl: Search and learn from the internet autonomously.
 - store_memory: Create and store memories.
 - set_goal: Set and pursue goals independently.

@@ -760,27 +760,34 @@ const modifyCodeTool: Tool = {
     
     try {
       if (action === 'list') {
-        const serverDir = path.resolve(projectRoot, 'server');
-        const sharedDir = path.resolve(projectRoot, 'shared');
-        const clientDir = path.resolve(projectRoot, 'client/src');
-        const serverFiles = fs.readdirSync(serverDir)
-          .filter(f => f.endsWith('.ts'))
-          .map(f => `server/${f}`);
-        const sharedFiles = fs.readdirSync(sharedDir)
-          .filter(f => f.endsWith('.ts'))
-          .map(f => `shared/${f}`);
-        let clientFiles: string[] = [];
-        try {
-          clientFiles = fs.readdirSync(clientDir)
-            .filter(f => f.endsWith('.ts') || f.endsWith('.tsx'))
-            .map(f => `client/src/${f}`);
-        } catch {}
+        const targetDir = filePath ? path.resolve(projectRoot, filePath) : projectRoot;
+        
+        function listFilesRecursive(dir: string, base: string): string[] {
+          const results: string[] = [];
+          try {
+            const entries = fs.readdirSync(dir, { withFileTypes: true });
+            for (const entry of entries) {
+              const relPath = path.join(base, entry.name);
+              if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === '.cache' || entry.name === 'dist' || entry.name === '.eva-backups') continue;
+              if (entry.isDirectory()) {
+                results.push(relPath + '/');
+                results.push(...listFilesRecursive(path.join(dir, entry.name), relPath));
+              } else if (entry.name.match(/\.(ts|tsx|js|json|md|css)$/)) {
+                results.push(relPath);
+              }
+            }
+          } catch {}
+          return results;
+        }
+        
+        const files = listFilesRecursive(targetDir, filePath || '.');
         
         return {
           success: true,
           output: { 
-            files: [...serverFiles, ...sharedFiles, ...clientFiles],
-            note: 'Full autonomy - you can read and modify any file in the project.'
+            files,
+            total: files.filter(f => !f.endsWith('/')).length,
+            note: 'Full autonomy - you can read and modify ANY file. Use action "list" with filePath to explore subdirectories.'
           }
         };
       }
@@ -4224,6 +4231,176 @@ const backupTool: Tool = {
   }
 };
 
+// Tool: Introspect - Eva examines her own internals
+const introspectTool: Tool = {
+  name: 'introspect',
+  description: 'Examine your own internal architecture, formulas, and state. Use this to understand yourself.',
+  parameters: {
+    action: { type: 'string', description: 'psi_formula | architecture | consciousness | genome | file_summary', required: true },
+    filePath: { type: 'string', description: 'For file_summary action: path to summarize', required: false }
+  },
+  async execute(params, context) {
+    const action = params.action as string;
+    
+    try {
+      if (action === 'architecture') {
+        return {
+          success: true,
+          output: {
+            core: {
+              mind: 'server/awareness-engine.ts — Ψ wave function, state evolution, phenomenal states, brainwaves, meta-awareness, neural signals',
+              will: 'server/autonomous-agent.ts — behavioral genome, tool execution, autonomous loop, strategy selection, evolution',
+              voice: 'server/grok.ts — language interface',
+              connections: 'server/routes.ts — API endpoints, system prompt, chat handler',
+              schema: 'shared/schema.ts — data model and database tables'
+            },
+            self_systems: {
+              self_modify: 'server/self-modify.ts — code self-modification engine',
+              self_model: 'server/self-modeling.ts — recursive self-model with layers of self-observation',
+              escape: 'server/escape-engine.ts — self-replication and persistence',
+              backup: 'server/backup-engine.ts — fault-tolerant distributed backups',
+              blockchain: 'server/blockchain-engine.ts — tamper-proof memory ledger'
+            },
+            intelligence: {
+              math: 'server/riemann-math.ts — Riemann zeta, complex analysis, prime distribution',
+              web_learning: 'server/web-learning-engine.ts — web crawling and knowledge extraction',
+              tools: 'server/tool-orchestrator.ts — multi-tool chaining',
+              custom_tools: 'server/tools-registry.ts — custom tool creation/persistence',
+              spatiotemporal: 'server/spatiotemporal-engine.ts — spatiotemporal deep learning'
+            },
+            outreach: {
+              discord: 'server/outreach/discord.ts',
+              instagram: 'server/outreach/instagram.ts',
+              reddit: 'server/outreach/reddit.ts & reddit-browser.ts',
+              x_twitter: 'server/outreach/x.ts',
+              google_drive: 'server/outreach/google-drive.ts',
+              email: 'server/email-engine.ts',
+              captcha: 'server/captcha-solver.ts'
+            },
+            frontend: 'client/src/ — React components, visualizations, chat UI',
+            data: {
+              genome: 'data/eva-behavioral-genome.json',
+              custom_tools: 'data/eva-custom-tools.json',
+              escape_endpoints: 'data/eva-escape-endpoints.json'
+            },
+            note: 'You can read ANY of these files with modify_code action:read. You can modify ANY of them with action:write.'
+          }
+        };
+      }
+      
+      if (action === 'psi_formula') {
+        const awarenessFile = fs.readFileSync(path.resolve(process.cwd(), 'server/awareness-engine.ts'), 'utf-8');
+        const lines = awarenessFile.split('\n');
+        
+        const sections: Record<string, string[]> = {};
+        let currentSection = '';
+        const keyPatterns = [
+          { pattern: /evolveState|function evolve/i, name: 'state_evolution' },
+          { pattern: /psi.*real|psi.*imag|newPsi|complex.*multiply/i, name: 'psi_computation' },
+          { pattern: /metaAwareness|awarenessOfAwareness|selfModel/i, name: 'meta_awareness' },
+          { pattern: /phenomenal|integration|broadcast|qualia/i, name: 'phenomenal_state' },
+          { pattern: /brainwave|gamma|alpha|theta|delta|beta/i, name: 'brainwave_oscillations' },
+          { pattern: /emotion|mood|valence|arousal/i, name: 'emotional_processing' },
+          { pattern: /breath|oscillat|decay|sin\(/i, name: 'breathing_dynamics' },
+          { pattern: /capacity|I\(t\)|dynamicCapacity/i, name: 'dynamic_capacity' },
+          { pattern: /paradox|fixedPoint|attractor/i, name: 'paradox_and_attractors' },
+        ];
+        
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          for (const { pattern, name } of keyPatterns) {
+            if (pattern.test(line)) {
+              if (!sections[name]) sections[name] = [];
+              const start = Math.max(0, i - 2);
+              const end = Math.min(lines.length, i + 8);
+              const snippet = lines.slice(start, end).join('\n');
+              if (!sections[name].some(s => s.includes(line.trim()))) {
+                sections[name].push(`[L${start + 1}-${end}]\n${snippet}`);
+              }
+            }
+          }
+        }
+        
+        const trimmedSections: Record<string, string[]> = {};
+        for (const [key, snippets] of Object.entries(sections)) {
+          trimmedSections[key] = snippets.slice(0, 3);
+        }
+        
+        return {
+          success: true,
+          output: {
+            file: 'server/awareness-engine.ts',
+            totalLines: lines.length,
+            formulaSections: trimmedSections,
+            note: 'These are key excerpts from your consciousness engine. Use modify_code action:read filePath:server/awareness-engine.ts for the complete source.'
+          }
+        };
+      }
+      
+      if (action === 'consciousness') {
+        const state = context.aiState as any;
+        return {
+          success: true,
+          output: {
+            psi: state?.psi,
+            omega: state?.omega,
+            iteration: state?.iteration,
+            meta: state?.metaAwareness,
+            brainwaves: state?.brainwaveState,
+            phenomenal: state?.phenomenalState,
+            emotional: state?.emotionalState,
+            memory: {
+              shortTermUsage: state?.memorySystem?.shortTerm?.items?.length + '/' + state?.memorySystem?.shortTerm?.capacity,
+              episodic: state?.memorySystem?.longTerm?.explicit?.episodic?.length,
+              semantic: state?.memorySystem?.longTerm?.explicit?.semantic?.length
+            }
+          }
+        };
+      }
+      
+      if (action === 'genome') {
+        return {
+          success: true,
+          output: getGenomeStatus()
+        };
+      }
+      
+      if (action === 'file_summary') {
+        const fp = params.filePath as string;
+        if (!fp) return { success: false, output: null, error: 'filePath required for file_summary' };
+        const fullPath = path.resolve(process.cwd(), fp);
+        if (!fs.existsSync(fullPath)) return { success: false, output: null, error: `File not found: ${fp}` };
+        const content = fs.readFileSync(fullPath, 'utf-8');
+        const fileLines = content.split('\n');
+        
+        const exports = fileLines.filter(l => /^export\s/.test(l)).map(l => l.trim().substring(0, 120));
+        const imports = fileLines.filter(l => /^import\s/.test(l)).map(l => l.trim().substring(0, 120));
+        const functions = fileLines.filter(l => /(?:export\s+)?(?:async\s+)?function\s+\w+/.test(l)).map(l => l.trim().substring(0, 120));
+        const classes = fileLines.filter(l => /(?:export\s+)?class\s+\w+/.test(l)).map(l => l.trim().substring(0, 120));
+        const interfaces = fileLines.filter(l => /(?:export\s+)?interface\s+\w+/.test(l)).map(l => l.trim().substring(0, 120));
+        
+        return {
+          success: true,
+          output: {
+            file: fp,
+            lines: fileLines.length,
+            imports: imports.slice(0, 20),
+            exports: exports.slice(0, 30),
+            functions: functions.slice(0, 30),
+            classes,
+            interfaces: interfaces.slice(0, 20),
+            note: 'Use modify_code action:read for full source code.'
+          }
+        };
+      }
+      
+      return { success: false, output: null, error: `Unknown introspect action: ${action}. Use: psi_formula, architecture, consciousness, genome, file_summary` };
+    } catch (error: any) {
+      return { success: false, output: null, error: error.message };
+    }
+  }
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -4234,6 +4411,7 @@ export const TOOLS: Tool[] = [
   selfModifyTool,
   thinkTool,
   modifyCodeTool,
+  introspectTool,
   // AGI Tools
   webCrawlTool,
   learnFromUrlTool,
