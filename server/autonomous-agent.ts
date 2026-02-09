@@ -2894,6 +2894,29 @@ const puppeteer = require('puppeteer');
         if (renderMatch && renderMatch[1] !== 'explicit') { siteKey = renderMatch[1]; type = 'recaptcha_v3'; }
       }
       if (!siteKey) {
+        const iframes = document.querySelectorAll('iframe[src*="recaptcha"]');
+        for (const iframe of iframes) {
+          const src = iframe.getAttribute('src') || '';
+          const kMatch = src.match(/[?&]k=([a-zA-Z0-9_-]{20,100})/);
+          if (kMatch) {
+            siteKey = kMatch[1];
+            const isEnterprise = src.includes('/enterprise/');
+            type = isEnterprise ? 'recaptcha_enterprise' : 'recaptcha_v2';
+            break;
+          }
+        }
+      }
+      if (!siteKey) {
+        const allScripts = document.querySelectorAll('script[src]');
+        for (const s of allScripts) {
+          const src = s.getAttribute('src') || '';
+          if (/recaptcha.*enterprise/i.test(src)) {
+            const renderMatch = src.match(/render=([a-zA-Z0-9_-]{20,100})/);
+            if (renderMatch) { siteKey = renderMatch[1]; type = 'recaptcha_enterprise'; break; }
+          }
+        }
+      }
+      if (!siteKey) {
         const allScripts = document.querySelectorAll('script');
         for (const s of allScripts) {
           const text = s.textContent || '';
@@ -2942,6 +2965,9 @@ const puppeteer = require('puppeteer');
         case 'recaptcha_v3':
           captchaResult = await solveRecaptchaV3({ siteKey: captchaConfig.siteKey, pageUrl: url, action: captchaConfig.action || 'submit', minScore: captchaConfig.minScore });
           break;
+        case 'recaptcha_enterprise':
+          captchaResult = await solveRecaptchaV2({ siteKey: captchaConfig.siteKey, pageUrl: url, enterprise: true });
+          break;
         case 'hcaptcha':
           captchaResult = await solveHCaptcha({ siteKey: captchaConfig.siteKey, pageUrl: url });
           break;
@@ -2984,177 +3010,157 @@ const config = JSON.parse(fs.readFileSync('${configFile}', 'utf-8'));
   
   try {
     await page.goto(config.url, { waitUntil: 'networkidle2', timeout: 30000 });
-    await delay(2000);
-    
-    const detectedCaptcha = await page.evaluate(() => {
-      const recaptcha = document.querySelector('[data-sitekey]');
-      const hcaptcha = document.querySelector('.h-captcha[data-sitekey]');
-      const turnstile = document.querySelector('.cf-turnstile[data-sitekey]');
-      return {
-        hasRecaptcha: !!recaptcha,
-        hasHcaptcha: !!hcaptcha,
-        hasTurnstile: !!turnstile,
-        siteKey: (recaptcha || hcaptcha || turnstile)?.getAttribute('data-sitekey') || null,
-        type: hcaptcha ? 'hcaptcha' : turnstile ? 'turnstile' : recaptcha ? 'recaptcha_v2' : null
-      };
-    });
-
-    const allFields = await page.evaluate(() => {
-      const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="checkbox"]):not([type="radio"])'));
-      return inputs.map((el, i) => {
-        const inp = el;
-        const label = el.closest('label')?.textContent?.trim() || '';
-        const ariaLabel = el.getAttribute('aria-label') || '';
-        const prevLabel = el.parentElement?.querySelector('label')?.textContent?.trim() || '';
-        const forLabel = el.id ? (document.querySelector('label[for="' + el.id + '"]')?.textContent || '') : '';
-        return {
-          index: i,
-          id: el.id || '',
-          name: el.getAttribute('name') || '',
-          type: el.getAttribute('type') || 'text',
-          placeholder: el.getAttribute('placeholder') || '',
-          label: label || prevLabel || forLabel || '',
-          ariaLabel,
-          className: el.className || '',
-          tagName: el.tagName,
-          visible: el.offsetParent !== null,
-          selector: el.id ? '#' + el.id : (el.getAttribute('name') ? 'input[name="' + el.getAttribute('name') + '"]' : 'input:nth-of-type(' + (i + 1) + ')')
-        };
-      }).filter(f => f.visible);
-    });
+    await delay(3000);
 
     const values = {};
     for (const [key, val] of Object.entries(config.formData)) {
-      const k = key.replace(/^#/, '').replace(/\\[.*\\]$/, '').toLowerCase();
+      const k = key.replace(/^#/, '').replace(/^\\.|^input\\[.*\\]/, '').replace(/reg/i, '').toLowerCase().trim();
       values[k] = val;
     }
+    const emailVal = Object.entries(values).find(([k]) => /email|e-?mail|correo/i.test(k))?.[1];
+    const userVal = Object.entries(values).find(([k]) => /user|username|login|nick|handle|name/i.test(k))?.[1];
+    const passVal = Object.entries(values).find(([k]) => /pass|password|pwd/i.test(k))?.[1];
 
-    const getVal = (field) => {
-      const sig = [field.id, field.name, field.type, field.placeholder, field.label, field.ariaLabel, field.className].join(' ').toLowerCase();
-      for (const [k, v] of Object.entries(values)) {
-        if (field.id && field.id.toLowerCase() === k) return v;
-        if (field.name && field.name.toLowerCase() === k) return v;
-      }
-      const emailPat = /email|e-mail|correo/i;
-      const userPat = /user|username|login|nick|handle|display.?name/i;
-      const passPat = /pass|password|pwd|contraseña/i;
-      const hasEmail = Object.keys(values).some(k => emailPat.test(k));
-      const hasUser = Object.keys(values).some(k => userPat.test(k));
-      const hasPass = Object.keys(values).some(k => passPat.test(k));
-      if (emailPat.test(sig) && hasEmail) {
-        for (const [k, v] of Object.entries(values)) { if (emailPat.test(k)) return v; }
-      }
-      if (field.type === 'email' && hasEmail) {
-        for (const [k, v] of Object.entries(values)) { if (emailPat.test(k)) return v; }
-      }
-      if (userPat.test(sig) && hasUser) {
-        for (const [k, v] of Object.entries(values)) { if (userPat.test(k)) return v; }
-      }
-      if (passPat.test(sig) && hasPass) {
-        for (const [k, v] of Object.entries(values)) { if (passPat.test(k)) return v; }
-      }
-      if (field.type === 'password' && hasPass) {
-        for (const [k, v] of Object.entries(values)) { if (passPat.test(k)) return v; }
-      }
-      return null;
-    };
+    const log = [];
+    const scanAndFill = async (targetType) => {
+      const fields = await page.evaluate(() => {
+        const allInputs = Array.from(document.querySelectorAll('input, textarea, [contenteditable="true"], [role="textbox"]'));
+        return allInputs.map((el, i) => {
+          const rect = el.getBoundingClientRect();
+          const visible = rect.width > 0 && rect.height > 0 && window.getComputedStyle(el).display !== 'none' && window.getComputedStyle(el).visibility !== 'hidden';
+          return {
+            index: i,
+            id: el.id || '',
+            name: el.getAttribute('name') || '',
+            type: el.getAttribute('type') || el.tagName.toLowerCase(),
+            placeholder: el.getAttribute('placeholder') || '',
+            ariaLabel: el.getAttribute('aria-label') || '',
+            autocomplete: el.getAttribute('autocomplete') || '',
+            nearbyText: (el.parentElement?.textContent || '').trim().substring(0, 100),
+            visible,
+            tagName: el.tagName.toLowerCase()
+          };
+        }).filter(f => f.visible && f.type !== 'hidden' && f.type !== 'submit' && f.type !== 'button');
+      });
 
-    let filledCount = 0;
-    const filledFields = [];
-    const usedPassFields = [];
+      for (const field of fields) {
+        const sig = [field.id, field.name, field.type, field.placeholder, field.ariaLabel, field.autocomplete, field.nearbyText].join(' ').toLowerCase();
+        let value = null;
+        let matched = '';
 
-    for (const field of allFields) {
-      const val = getVal(field);
-      if (val) {
-        try {
-          await page.waitForSelector(field.selector, { timeout: 5000 });
-          await page.click(field.selector);
-          await page.type(field.selector, val, { delay: 30 });
-          filledCount++;
-          filledFields.push({ selector: field.selector, field: field.name || field.id || field.placeholder });
-          if (field.type === 'password') usedPassFields.push(field.selector);
-        } catch(fillErr) {
-          console.log('Failed to fill ' + field.selector + ': ' + fillErr.message);
+        if (targetType === 'email' && emailVal) {
+          if (/email|e-?mail/i.test(sig) || field.type === 'email' || field.autocomplete === 'email') {
+            value = emailVal; matched = 'email';
+          }
+        } else if (targetType === 'username' && userVal) {
+          if (/user|username|display.?name|choose.*name|pick.*name/i.test(sig) || field.autocomplete === 'username') {
+            value = userVal; matched = 'username';
+          }
+        } else if (targetType === 'password' && passVal) {
+          if (/pass|password/i.test(sig) || field.type === 'password' || field.autocomplete === 'new-password') {
+            value = passVal; matched = 'password';
+          }
+        } else if (targetType === 'any') {
+          if ((/email|e-?mail/i.test(sig) || field.type === 'email') && emailVal) { value = emailVal; matched = 'email'; }
+          else if ((/user|username|display.?name/i.test(sig) || field.autocomplete === 'username') && userVal) { value = userVal; matched = 'username'; }
+          else if ((/pass|password/i.test(sig) || field.type === 'password') && passVal) { value = passVal; matched = 'password'; }
+        }
+
+        if (value) {
+          const selector = field.id ? '#' + CSS.escape(field.id) : (field.name ? field.tagName + '[name="' + field.name + '"]' : field.tagName + ':nth-of-type(' + (field.index + 1) + ')');
+          try {
+            await page.click(selector);
+            await delay(200);
+            await page.type(selector, value, { delay: 20 });
+            log.push({ step: 'filled', field: matched, selector });
+            return { filled: true, field: matched };
+          } catch(e) {
+            try {
+              const els = await page.$$(field.tagName + (field.type ? '[type="' + field.type + '"]' : ''));
+              for (const el of els) {
+                const box = await el.boundingBox();
+                if (box && box.width > 0) {
+                  await el.click();
+                  await delay(200);
+                  await el.type(value, { delay: 20 });
+                  log.push({ step: 'filled-fallback', field: matched });
+                  return { filled: true, field: matched };
+                }
+              }
+            } catch(e2) {}
+          }
         }
       }
+      return { filled: false, field: targetType };
+    };
+
+    const clickNext = async () => {
+      const clicked = await page.evaluate(() => {
+        const btns = Array.from(document.querySelectorAll('button, input[type="submit"], [role="button"]'));
+        const next = btns.find(b => {
+          const t = (b.textContent || b.value || '').trim().toLowerCase();
+          const rect = b.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && /^(continue|next|sign.?up|register|create|join|submit|done)$/i.test(t);
+        });
+        if (next) { next.click(); return next.textContent?.trim() || 'clicked'; }
+        const visible = btns.filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+        const primary = visible.find(b => {
+          const t = (b.textContent || '').toLowerCase();
+          return /continue|next|sign|register|create|join|submit/i.test(t);
+        });
+        if (primary) { primary.click(); return primary.textContent?.trim() || 'clicked'; }
+        return null;
+      });
+      if (clicked) log.push({ step: 'clicked', button: clicked });
+      return clicked;
+    };
+
+    const maxSteps = 6;
+    for (let step = 0; step < maxSteps; step++) {
+      await delay(2000);
+      const bodyText = await page.evaluate(() => document.body.innerText.substring(0, 300).toLowerCase());
+
+      if (step === 0 || /email/i.test(bodyText)) {
+        const r = await scanAndFill('email');
+        if (r.filled) { await delay(500); await clickNext(); continue; }
+      }
+      if (/user|username|choose.*name|pick.*name|create.*name/i.test(bodyText)) {
+        const r = await scanAndFill('username');
+        if (r.filled) { await delay(500); await clickNext(); continue; }
+      }
+      if (/password|create.*password/i.test(bodyText)) {
+        const r = await scanAndFill('password');
+        if (r.filled) { await delay(500); await clickNext(); continue; }
+      }
+      const r = await scanAndFill('any');
+      if (r.filled) { await delay(500); await clickNext(); continue; }
+      const btnResult = await clickNext();
+      if (!btnResult) {
+        log.push({ step: 'no-action', bodySnippet: bodyText.substring(0, 100) });
+        break;
+      }
     }
 
-    if (filledCount === 0) {
-      for (const [selector, value] of Object.entries(config.formData)) {
-        try {
-          await page.waitForSelector(selector, { timeout: 5000 });
-          await page.click(selector);
-          await page.type(selector, value, { delay: 30 });
-          filledCount++;
-          filledFields.push({ selector, field: selector });
-        } catch(e2) {}
-      }
-    }
-    
     if (config.captchaToken) {
-      const cType = config.captchaType;
-      if (cType === 'recaptcha_v2' || cType === 'recaptcha_v3') {
-        await page.evaluate((token) => {
-          const el = document.getElementById('g-recaptcha-response');
-          if (el) { el.value = token; el.innerHTML = token; el.style.display = 'block'; }
-          const els = document.querySelectorAll('[name="g-recaptcha-response"]');
-          els.forEach(e => { e.value = token; e.innerHTML = token; });
-          try {
-            if (typeof ___grecaptcha_cfg !== 'undefined') {
-              const clients = Object.values(___grecaptcha_cfg.clients || {});
-              for (const c of clients) {
-                const cb = c?.S?.S?.callback || c?.O?.O?.callback;
-                if (typeof cb === 'function') cb(token);
-              }
-            }
-          } catch(e) {}
-        }, config.captchaToken);
-      } else if (cType === 'hcaptcha') {
-        await page.evaluate((token) => {
-          const el = document.querySelector('[name="h-captcha-response"]') || document.querySelector('[name="g-recaptcha-response"]');
-          if (el) { el.value = token; el.innerHTML = token; }
-          const iframes = document.querySelectorAll('iframe[data-hcaptcha-response]');
-          iframes.forEach(f => f.setAttribute('data-hcaptcha-response', token));
-        }, config.captchaToken);
-      } else if (cType === 'turnstile') {
-        await page.evaluate((token) => {
-          const el = document.querySelector('[name="cf-turnstile-response"]');
-          if (el) { el.value = token; }
-          const inputs = document.querySelectorAll('input[name*="turnstile"]');
-          inputs.forEach(i => { i.value = token; });
-        }, config.captchaToken);
-      }
+      await page.evaluate((token) => {
+        const el = document.getElementById('g-recaptcha-response');
+        if (el) { el.value = token; el.innerHTML = token; el.style.display = 'block'; }
+        const els = document.querySelectorAll('[name="g-recaptcha-response"]');
+        els.forEach(e => { e.value = token; e.innerHTML = token; });
+        const hel = document.querySelector('[name="h-captcha-response"]');
+        if (hel) { hel.value = token; hel.innerHTML = token; }
+        const tel = document.querySelector('[name="cf-turnstile-response"]');
+        if (tel) { tel.value = token; }
+      }, config.captchaToken);
       await delay(500);
     }
 
-    let submitted = false;
-    if (config.submitSelector) {
-      try {
-        await page.waitForSelector(config.submitSelector, { timeout: 5000 });
-        await page.click(config.submitSelector);
-        submitted = true;
-      } catch(subErr) {}
-    }
-    if (!submitted) {
-      const submitFound = await page.evaluate(() => {
-        const btns = Array.from(document.querySelectorAll('button[type="submit"], input[type="submit"], button'));
-        const signupBtn = btns.find(b => {
-          const t = (b.textContent || b.value || '').toLowerCase();
-          return /sign.?up|register|create|join|submit|next|continue/i.test(t);
-        });
-        if (signupBtn) { signupBtn.click(); return true; }
-        if (btns[0]) { btns[0].click(); return true; }
-        return false;
-      });
-      submitted = submitFound;
-    }
-    await delay(config.waitAfterSubmit);
-    
+    await delay(config.waitAfterSubmit || 5000);
     const pageUrl = page.url();
     const pageTitle = await page.title();
-    const bodyText = await page.evaluate(() => document.body.innerText.substring(0, 1000));
+    const bodyText = await page.evaluate(() => document.body.innerText.substring(0, 1500));
     
-    console.log(JSON.stringify({ success: true, url: pageUrl, title: pageTitle, bodyText, detectedCaptcha, filledFields, filledCount, allFieldsFound: allFields.length, submitted }));
+    console.log(JSON.stringify({ success: true, url: pageUrl, title: pageTitle, bodyText, log, stepsCompleted: log.filter(l => l.step === 'filled' || l.step === 'filled-fallback').length }));
   } catch (err) {
     console.log(JSON.stringify({ success: false, error: err.message }));
   } finally {

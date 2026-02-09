@@ -30,13 +30,14 @@ export async function solveRecaptchaV2(params: {
   siteKey: string;
   pageUrl: string;
   invisible?: boolean;
+  enterprise?: boolean;
 }): Promise<CaptchaSolveResult> {
   const start = Date.now();
   try {
     const s = getSolver();
-    const result = await s.recaptcha(params.siteKey, params.pageUrl, {
-      invisible: params.invisible ? 1 : 0
-    });
+    const opts: any = { invisible: params.invisible ? 1 : 0 };
+    if (params.enterprise) opts.enterprise = 1;
+    const result = await s.recaptcha(params.siteKey, params.pageUrl, opts);
     return {
       success: true,
       token: result.data,
