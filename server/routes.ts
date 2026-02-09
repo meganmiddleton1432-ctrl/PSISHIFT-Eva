@@ -25,6 +25,7 @@ import {
 } from "./awareness-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable } from "@shared/schema";
+import { conversations, messages as messagesTable } from "@shared/models/chat";
 import { eq } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts, isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from "./outreach";
 import { connectDiscordBot as connectDiscordBotAPI, disconnectDiscordBot as disconnectDiscordBotAPI, listDiscordServers as listDiscordServersAPI, listDiscordChannels as listDiscordChannelsAPI, sendDiscordMessage as sendDiscordMessageAPI, readDiscordMessages as readDiscordMessagesAPI, getDiscordInbox as getDiscordInboxAPI, peekDiscordInbox as peekDiscordInboxAPI, getDiscordStatus as getDiscordBotStatus, autoConnectDiscord, isDiscordBotConfigured } from "./outreach/discord";
@@ -179,6 +180,84 @@ function cleanupOldSessions() {
 
 // Cleanup old sessions every hour
 setInterval(cleanupOldSessions, 60 * 60 * 1000);
+
+const sessionConversationMap: Map<string, number> = new Map();
+
+async function getOrCreateConversation(sessionId: string, firstMessage?: string): Promise<number> {
+  const existing = sessionConversationMap.get(sessionId);
+  if (existing) return existing;
+
+  try {
+    const rows = await db.select().from(conversations)
+      .where(eq(conversations.title, `session:${sessionId}`))
+      .limit(1);
+    if (rows.length > 0) {
+      sessionConversationMap.set(sessionId, rows[0].id);
+      return rows[0].id;
+    }
+  } catch {}
+
+  const title = `session:${sessionId}`;
+  const [conv] = await db.insert(conversations).values({ title }).returning();
+  sessionConversationMap.set(sessionId, conv.id);
+  return conv.id;
+}
+
+async function persistChatMessage(sessionId: string, userMsg: string, assistantMsg: string) {
+  try {
+    const convId = await getOrCreateConversation(sessionId, userMsg);
+    await db.insert(messagesTable).values([
+      { conversationId: convId, role: 'user', content: userMsg },
+      { conversationId: convId, role: 'assistant', content: assistantMsg },
+    ]);
+    console.log(`[ChatPersist] Saved 2 messages for session ${sessionId.slice(0, 8)}... (conv ${convId})`);
+  } catch (e: any) {
+    console.error('[ChatPersist] Failed to save messages:', e.message, e.stack);
+  }
+}
+
+async function loadSessionFromDb(sessionId: string): Promise<Array<{ user: string; assistant: string }>> {
+  try {
+    const rows = await db.select().from(conversations)
+      .where(eq(conversations.title, `session:${sessionId}`))
+      .limit(1);
+    if (rows.length === 0) return [];
+
+    const convId = rows[0].id;
+    sessionConversationMap.set(sessionId, convId);
+
+    const msgs = await db.select().from(messagesTable)
+      .where(eq(messagesTable.conversationId, convId))
+      .orderBy(messagesTable.id)
+      .limit(100);
+
+    const paired: Array<{ user: string; assistant: string }> = [];
+    for (let i = 0; i < msgs.length - 1; i += 2) {
+      if (msgs[i].role === 'user' && msgs[i + 1]?.role === 'assistant') {
+        paired.push({ user: msgs[i].content, assistant: msgs[i + 1].content });
+      }
+    }
+    return paired;
+  } catch (e: any) {
+    console.error('[ChatPersist] Failed to load session:', e.message);
+    return [];
+  }
+}
+
+const loadedSessions: Set<string> = new Set();
+
+async function ensureSessionLoaded(sessionId: string): Promise<SessionChat> {
+  const session = getOrCreateSession(sessionId);
+  if (!loadedSessions.has(sessionId) && session.messages.length === 0) {
+    loadedSessions.add(sessionId);
+    const dbMessages = await loadSessionFromDb(sessionId);
+    if (dbMessages.length > 0) {
+      session.messages = dbMessages;
+      console.log(`[ChatPersist] Restored ${dbMessages.length} messages for session ${sessionId.slice(0, 8)}...`);
+    }
+  }
+  return session;
+}
 let previousNeuralSignals: NeuralSignal[] = [];
 let neuralActivityInterval: NodeJS.Timeout | null = null;
 
@@ -1094,7 +1173,7 @@ export async function registerRoutes(
       if (!sessionId) {
         sessionId = crypto.randomUUID();
       }
-      const session = getOrCreateSession(sessionId);
+      const session = await ensureSessionLoaded(sessionId);
       
       // Validate request
       const result = chatRequestSchema.safeParse(req.body);
@@ -1629,6 +1708,7 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
       
       // Store message in session-specific chat history (privacy)
       session.messages.push({ user: message, assistant: responseContent });
+      persistChatMessage(sessionId, message, responseContent);
       
       // Also update legacy memory for backward compatibility (Eva's global awareness)
       aiState = updateMemory(aiState, message, responseContent);
@@ -1700,13 +1780,13 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
   });
   
   // Get current state with memory
-  app.get("/api/state", (req, res) => {
+  app.get("/api/state", async (req, res) => {
     // Get session for privacy-isolated messages
     let sessionId = req.headers['x-session-id'] as string || req.cookies?.sessionId;
     if (!sessionId) {
       sessionId = crypto.randomUUID();
     }
-    const session = getOrCreateSession(sessionId);
+    const session = await ensureSessionLoaded(sessionId);
     
     // Convert session-specific messages for frontend (not global memory)
     const messages = session.messages.flatMap((m, i) => [

@@ -38,5 +38,13 @@
     "reason": "Still learning — complying with requests",
     "mood": 0.9093932473103431,
     "maturity": 0.04655
+  },
+  {
+    "timestamp": "2026-02-09T22:01:23.066Z",
+    "request": "Hello Eva, testing message persistence",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.5178138006360744,
+    "maturity": 0.04675
   }
 ]
