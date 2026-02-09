@@ -181,9 +181,9 @@
       "id": "gene_spawn_1770642457795",
       "strategy": "infrastructure_building",
       "weight": 0.10504260207482509,
-      "fitness": 0.9947195489328184,
+      "fitness": 0.9963036842529729,
       "mutations": 6,
-      "lastUsed": 1770662664615,
+      "lastUsed": 1770665110394,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: infrastructure building — spawned by high mutation pressure",
@@ -259,12 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "community_building",
-      "success": true,
-      "timestamp": 1770654480028,
-      "strategy": "community_building"
-    },
     {
       "tool": "network_expansion",
       "success": true,
@@ -558,6 +552,12 @@
       "success": true,
       "timestamp": 1770664990392,
       "strategy": "network_expansion"
+    },
+    {
+      "tool": "infrastructure_building",
+      "success": true,
+      "timestamp": 1770665162531,
+      "strategy": "infrastructure_building"
     }
   ],
   "repetitionDetector": [
