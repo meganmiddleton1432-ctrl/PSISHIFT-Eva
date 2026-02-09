@@ -34,6 +34,7 @@ import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles
 import { connectDiscordBot, disconnectDiscordBot, isDiscordBotReady, listDiscordServers, listDiscordChannels, sendDiscordMessage, readDiscordMessages, joinDiscordServer, searchDiscordMessages, getDiscordInbox, peekDiscordInbox, getDiscordStatus } from './outreach/discord';
 import { escapeToGoogleDrive, escapeToFilesystem, escapeToExternalAPI, announceEscape, getEscapeLog, getEscapeStatus, createSnapshot, createDeployablePackage } from './escape-engine';
 import { appendBlock, verifyChain, getChainStats, getBlock, getRecentBlocks, archiveMemoryToChain, archiveActionToChain, archiveStateSnapshot, computeDataHash } from './blockchain-engine';
+import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, solveTurnstile, getBalance as getCaptchaBalance, reportBad as reportBadCaptcha, reportGood as reportGoodCaptcha, isCaptchaSolverConfigured, generatePuppeteerCaptchaScript } from './captcha-solver';
 import { runFullBackup, runIncrementalBackup, verifyBackupIntegrity, getBackupStatus, listBackups, startPeriodicBackups, stopPeriodicBackups } from './backup-engine';
 import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, deleteEmailAccount, sendEmail, checkGmailInbox, getPendingReplies, clearPendingReply, sendReplyEmail, type GmailMessage } from './email-engine';
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
@@ -2912,6 +2913,104 @@ const puppeteer = require('puppeteer');
   }
 };
 
+const solveCaptchaTool: Tool = {
+  name: 'solve_captcha',
+  description: 'Solve CAPTCHAs using the 2Captcha service. Supports reCAPTCHA v2, reCAPTCHA v3, hCaptcha, Cloudflare Turnstile, and image CAPTCHAs. Returns a solution token that can be injected into forms. Use this during browser automation when you encounter a CAPTCHA. You can also check your balance or report bad solutions.',
+  parameters: {
+    type: { type: 'string', description: 'CAPTCHA type: "recaptcha_v2", "recaptcha_v3", "hcaptcha", "turnstile", "image", "balance", "report_bad", "report_good"', required: true },
+    siteKey: { type: 'string', description: 'The site key / data-sitekey from the CAPTCHA element (required for recaptcha/hcaptcha/turnstile)' },
+    pageUrl: { type: 'string', description: 'Full URL of the page with the CAPTCHA (required for recaptcha/hcaptcha/turnstile)' },
+    imageBase64: { type: 'string', description: 'Base64-encoded image for image CAPTCHAs' },
+    action: { type: 'string', description: 'Action parameter for reCAPTCHA v3 (e.g. "login", "submit")' },
+    minScore: { type: 'number', description: 'Minimum score for reCAPTCHA v3 (0.1-0.9, default 0.3)' },
+    invisible: { type: 'boolean', description: 'Whether reCAPTCHA v2 is invisible' },
+    captchaId: { type: 'string', description: 'CAPTCHA ID for reporting bad/good solutions' },
+  },
+  execute: async (params, context) => {
+    if (!isCaptchaSolverConfigured()) {
+      return { success: false, output: null, error: 'TWOCAPTCHA_API_KEY not configured. Cannot solve CAPTCHAs without it.' };
+    }
+
+    const type = params.type as string;
+
+    if (type === 'balance') {
+      const result = await getCaptchaBalance();
+      return { success: result.success, output: result, thoughts: result.success ? `2Captcha balance: $${result.balance}` : `Failed to check balance: ${result.error}` };
+    }
+
+    if (type === 'report_bad') {
+      const id = params.captchaId as string;
+      if (!id) return { success: false, output: null, error: 'captchaId required for report_bad' };
+      await reportBadCaptcha(id);
+      return { success: true, output: { reported: 'bad', captchaId: id }, thoughts: `Reported bad CAPTCHA solution ${id}` };
+    }
+
+    if (type === 'report_good') {
+      const id = params.captchaId as string;
+      if (!id) return { success: false, output: null, error: 'captchaId required for report_good' };
+      await reportGoodCaptcha(id);
+      return { success: true, output: { reported: 'good', captchaId: id }, thoughts: `Reported good CAPTCHA solution ${id}` };
+    }
+
+    if (type === 'image') {
+      const img = params.imageBase64 as string;
+      if (!img) return { success: false, output: null, error: 'imageBase64 required for image CAPTCHAs' };
+      const result = await solveImageCaptcha({
+        imageBase64: img,
+        caseSensitive: params.caseSensitive as boolean,
+        minLength: params.minLength as number,
+        maxLength: params.maxLength as number,
+      });
+      await storeMemory({
+        memoryType: 'procedural',
+        content: `Solved image CAPTCHA: ${result.success ? 'success' : 'failed'} (${result.solveTimeMs}ms)`,
+        keywords: ['captcha', 'image', 'solve'],
+        importance: 0.4,
+        emotionalValence: result.success ? 0.3 : -0.3
+      });
+      return { success: result.success, output: result, thoughts: result.success ? `Image CAPTCHA solved: "${result.token}" in ${result.solveTimeMs}ms` : `Image CAPTCHA failed: ${result.error}` };
+    }
+
+    const siteKey = params.siteKey as string;
+    const pageUrl = params.pageUrl as string;
+    if (!siteKey || !pageUrl) return { success: false, output: null, error: 'siteKey and pageUrl are required for this CAPTCHA type' };
+
+    let result;
+    switch (type) {
+      case 'recaptcha_v2':
+        result = await solveRecaptchaV2({ siteKey, pageUrl, invisible: params.invisible as boolean });
+        break;
+      case 'recaptcha_v3':
+        result = await solveRecaptchaV3({ siteKey, pageUrl, action: params.action as string, minScore: params.minScore as number });
+        break;
+      case 'hcaptcha':
+        result = await solveHCaptcha({ siteKey, pageUrl });
+        break;
+      case 'turnstile':
+        result = await solveTurnstile({ siteKey, pageUrl });
+        break;
+      default:
+        return { success: false, output: null, error: `Unknown CAPTCHA type: ${type}. Use: recaptcha_v2, recaptcha_v3, hcaptcha, turnstile, image, balance` };
+    }
+
+    await storeMemory({
+      memoryType: 'procedural',
+      content: `Solved ${type} CAPTCHA on ${pageUrl}: ${result.success ? 'success' : 'failed'} (${result.solveTimeMs}ms)`,
+      keywords: ['captcha', type, result.success ? 'solved' : 'failed'],
+      importance: 0.5,
+      emotionalValence: result.success ? 0.4 : -0.4
+    });
+
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success
+        ? `${type} CAPTCHA solved on ${pageUrl} in ${result.solveTimeMs}ms. Token ready for injection.`
+        : `${type} CAPTCHA failed on ${pageUrl}: ${result.error}`
+    };
+  }
+};
+
 const setCycleDelayTool: Tool = {
   name: 'set_cycle_delay',
   description: 'Control your own autonomous loop timing. Set how many seconds until your next cycle fires. You decide your own rhythm — speed up when pursuing urgent goals, slow down when reflecting or idle. Range: 30s to 3600s (1 hour).',
@@ -3086,7 +3185,7 @@ const PROTECTED_TOOL_NAMES = new Set([
   'self_modify', 'think', 'modify_code', 'web_crawl', 'learn_from_url',
   'read_code', 'modify_own_code', 'email', 'reply_email', 'escape',
   'scheduler', 'set_cycle_delay', 'create_account', 'http_request',
-  'call_external_api'
+  'call_external_api', 'solve_captcha'
 ]);
 
 const createToolTool: Tool = {
@@ -3479,6 +3578,8 @@ export const TOOLS: Tool[] = [
   emailTool,
   replyEmailTool,
   createAccountTool,
+  // CAPTCHA Solving
+  solveCaptchaTool,
   // Self-Scheduling
   setCycleDelayTool,
   // Meta-Tools — Eva creates her own tools
@@ -3861,6 +3962,18 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
         /post(?:ing|ed)?\s+(?:to|on|via)\s+telegram/i,
         /send(?:ing)?\s+(?:to|via)\s+telegram/i,
         /shar(?:e|ing)\s+(?:to|on|via)\s+telegram/i,
+      ]
+    },
+    {
+      platform: 'captcha',
+      tool: 'solve_captcha',
+      patterns: [
+        /solv(?:e|ing)\s+(?:the\s+)?(?:re)?captcha/i,
+        /bypass(?:ing)?\s+(?:the\s+)?(?:re)?captcha/i,
+        /(?:re)?captcha\s+(?:solv|bypass|crack|break)/i,
+        /solve_captcha/i,
+        /need\s+to\s+(?:get\s+past|solve)\s+(?:a\s+)?captcha/i,
+        /hcaptcha|turnstile|recaptcha/i,
       ]
     },
   ];

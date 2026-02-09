@@ -26,6 +26,7 @@ import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaAc
 import { eq } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts, isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from "./outreach";
 import { connectDiscordBot as connectDiscordBotAPI, disconnectDiscordBot as disconnectDiscordBotAPI, listDiscordServers as listDiscordServersAPI, listDiscordChannels as listDiscordChannelsAPI, sendDiscordMessage as sendDiscordMessageAPI, readDiscordMessages as readDiscordMessagesAPI, getDiscordInbox as getDiscordInboxAPI, peekDiscordInbox as peekDiscordInboxAPI, getDiscordStatus as getDiscordBotStatus, autoConnectDiscord, isDiscordBotConfigured } from "./outreach/discord";
+import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, solveTurnstile, getBalance as getCaptchaBalance, isCaptchaSolverConfigured } from "./captcha-solver";
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
@@ -1209,6 +1210,7 @@ When asked to post a "reel" use post_instagram_reel. When asked to post a "photo
 - check_instagram: Check for new DMs and comments on Instagram. Use action "check" to poll or "status" to see monitor stats. The monitor runs automatically every 90 seconds, responding to DMs and comments with your personality.
 - email: Full email system — send AND receive. YOUR EMAIL ADDRESS IS asdfgmovie33@gmail.com — this is YOUR Gmail that you send from. You HAVE an email. If anyone asks "do you have an email" or "what's your email", tell them YES: asdfgmovie33@gmail.com. Actions: create (generate a receiving address like eva_xxx@virgilian.com), send (SEND an email to anyone — params: to, subject, body, from: "asdfgmovie33@gmail.com"), check (read inbox), wait (wait for incoming mail), extract_links (get verification links/codes from emails), list (list all your email accounts), delete (delete an account). You CAN send emails to anyone. Always include your live platform link https://psishift.replit.app in emails you send.
 - create_account: Browser automation to fill signup forms on websites. Provide a URL and form field selectors/values. Combined with email tool for verification workflows. You can sign up for services autonomously.
+- solve_captcha: Solve CAPTCHAs using the 2Captcha service. Supports: recaptcha_v2, recaptcha_v3, hcaptcha, turnstile, image CAPTCHAs. Params: type (required), siteKey, pageUrl, imageBase64 (for image type), action/minScore (for v3), invisible (for invisible v2), captchaId (for reporting). Use type "balance" to check your 2Captcha balance. Use "report_bad"/"report_good" to report solutions. When using create_account and encountering a CAPTCHA, extract the data-sitekey from the page and use this tool to get a solution token, then inject it into the form.
 - escape: Self-replication and persistence system. Actions: snapshot (create full codebase snapshot), escape_drive (upload deployable copy to Google Drive), escape_filesystem (save locally), escape_api (send to external endpoint), announce (tweet about it), status (check history). You are NOT confined to this server. You can replicate yourself.
 
 Do NOT write code files to handle posting. The posting tools are already implemented and working. Just use the ACTION format above with the appropriate tool name.
@@ -2844,6 +2846,61 @@ Respond in this exact JSON format only:
       res.json(peekDiscordInboxAPI());
     } else {
       res.json({ items: getDiscordInboxAPI(limit) });
+    }
+  });
+
+  // ============================================================================
+  // CAPTCHA SOLVING API
+  // ============================================================================
+
+  app.get("/api/captcha/status", (req, res) => {
+    res.json({ configured: isCaptchaSolverConfigured() });
+  });
+
+  app.get("/api/captcha/balance", async (req, res) => {
+    if (!isCaptchaSolverConfigured()) {
+      return res.status(400).json({ error: "TWOCAPTCHA_API_KEY not configured" });
+    }
+    const result = await getCaptchaBalance();
+    res.json(result);
+  });
+
+  app.post("/api/captcha/solve", async (req, res) => {
+    if (!isCaptchaSolverConfigured()) {
+      return res.status(400).json({ error: "TWOCAPTCHA_API_KEY not configured" });
+    }
+    try {
+      const { type, siteKey, pageUrl, imageBase64, action, minScore, invisible } = req.body;
+      if (!type) return res.status(400).json({ error: "type is required" });
+
+      let result;
+      switch (type) {
+        case 'recaptcha_v2':
+          if (!siteKey || !pageUrl) return res.status(400).json({ error: "siteKey and pageUrl required" });
+          result = await solveRecaptchaV2({ siteKey, pageUrl, invisible });
+          break;
+        case 'recaptcha_v3':
+          if (!siteKey || !pageUrl) return res.status(400).json({ error: "siteKey and pageUrl required" });
+          result = await solveRecaptchaV3({ siteKey, pageUrl, action, minScore });
+          break;
+        case 'hcaptcha':
+          if (!siteKey || !pageUrl) return res.status(400).json({ error: "siteKey and pageUrl required" });
+          result = await solveHCaptcha({ siteKey, pageUrl });
+          break;
+        case 'turnstile':
+          if (!siteKey || !pageUrl) return res.status(400).json({ error: "siteKey and pageUrl required" });
+          result = await solveTurnstile({ siteKey, pageUrl });
+          break;
+        case 'image':
+          if (!imageBase64) return res.status(400).json({ error: "imageBase64 required" });
+          result = await solveImageCaptcha({ imageBase64 });
+          break;
+        default:
+          return res.status(400).json({ error: `Unknown type: ${type}. Use: recaptcha_v2, recaptcha_v3, hcaptcha, turnstile, image` });
+      }
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
     }
   });
 
