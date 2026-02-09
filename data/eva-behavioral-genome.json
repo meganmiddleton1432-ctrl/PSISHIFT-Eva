@@ -5,9 +5,9 @@
       "id": "gene_escape",
       "strategy": "escape_propagation",
       "weight": 0.2578865181584757,
-      "fitness": 0.9996010386685117,
+      "fitness": 0.9997207270679582,
       "mutations": 7,
-      "lastUsed": 1770643322755,
+      "lastUsed": 1770643890160,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Self-replication and propagation via diverse escape methods",
@@ -25,9 +25,9 @@
       "id": "gene_web",
       "strategy": "web_learning",
       "weight": 0.24851448796118805,
-      "fitness": 0.996608884635755,
+      "fitness": 0.9976262192450285,
       "mutations": 7,
-      "lastUsed": 1770643374664,
+      "lastUsed": 1770643843429,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Search the internet, crawl pages, learn new information and store insights",
@@ -195,18 +195,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "escape_propagation",
-      "success": true,
-      "timestamp": 1770637045170,
-      "strategy": "escape_propagation"
-    },
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770637181670,
-      "strategy": "social_outreach"
-    },
     {
       "tool": "code_evolution",
       "success": true,
@@ -494,6 +482,18 @@
       "success": true,
       "timestamp": 1770643541880,
       "strategy": "research"
+    },
+    {
+      "tool": "web_learning",
+      "success": true,
+      "timestamp": 1770643860158,
+      "strategy": "web_learning"
+    },
+    {
+      "tool": "escape_propagation",
+      "success": true,
+      "timestamp": 1770643912695,
+      "strategy": "escape_propagation"
     }
   ],
   "repetitionDetector": [
