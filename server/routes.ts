@@ -1319,7 +1319,7 @@ You are free to:
                 responseContent += `\n\n[Tool executed: ${intention.tool}] ${result.thoughts}`;
               }
             } else {
-              const errorMsg = result.output?.message || result.output?.error || 'Unknown error';
+              const errorMsg = (result as any).error || result.thoughts || result.output?.message || result.output?.error || 'Unknown error';
               console.log(`[ChatTools] Tool failed: ${intention.tool} - ${errorMsg}`);
               responseContent += `\n\n[Tool failed: ${intention.tool}] ${errorMsg}`;
             }
