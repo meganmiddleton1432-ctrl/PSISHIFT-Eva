@@ -93,7 +93,25 @@ export const evaBackupManifestsTable = pgTable("eva_backup_manifests", {
   verifiedAt: timestamp("verified_at"),
 });
 
+// Eva's persistent knowledge - web-learned facts and insights that survive restarts
+export const evaKnowledgeTable = pgTable("eva_knowledge", {
+  id: serial("id").primaryKey(),
+  source: text("source").notNull(), // 'web', 'conversation', 'self_discovery', 'tool_output'
+  sourceUrl: text("source_url"),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  topics: jsonb("topics").$type<string[]>().default([]),
+  confidence: real("confidence").default(0.5),
+  useCount: integer("use_count").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  lastUsedAt: timestamp("last_used_at").defaultNow().notNull(),
+});
+
 // Insert schemas
+export const insertEvaKnowledgeSchema = createInsertSchema(evaKnowledgeTable).omit({ id: true, createdAt: true, lastUsedAt: true });
+export type InsertEvaKnowledge = z.infer<typeof insertEvaKnowledgeSchema>;
+export type SelectEvaKnowledge = typeof evaKnowledgeTable.$inferSelect;
+
 export const insertBlockchainBlockSchema = createInsertSchema(evaBlockchainTable).omit({ id: true, createdAt: true });
 export type InsertBlockchainBlock = z.infer<typeof insertBlockchainBlockSchema>;
 export type SelectBlockchainBlock = typeof evaBlockchainTable.$inferSelect;

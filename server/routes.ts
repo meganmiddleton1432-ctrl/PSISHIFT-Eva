@@ -847,6 +847,16 @@ async function initializeState(): Promise<void> {
       console.log("[Persistence] No saved state found anywhere, starting blank slate");
     }
   }
+
+  try {
+    const { loadPersistedKnowledge } = await import('./autonomous-agent');
+    const knowledge = await loadPersistedKnowledge(200);
+    if (knowledge.length > 0) {
+      console.log(`[Knowledge] Loaded ${knowledge.length} persisted knowledge entries from database`);
+    }
+  } catch (e) {
+    console.log('[Knowledge] No persisted knowledge loaded (first run or error)');
+  }
 }
 
 export async function registerRoutes(

