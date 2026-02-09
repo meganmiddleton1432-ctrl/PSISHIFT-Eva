@@ -5,7 +5,8 @@
 
 import { db } from './db';
 import { evaActionsTable, evaMemoriesTable } from '@shared/schema';
-import { postTweet, isXConfigured, getUsername } from './outreach/x';
+import { postTweet, isXConfigured, getUsername, getMentions, replyToTweet } from './outreach/x';
+export { getMentions, replyToTweet } from './outreach/x';
 import { isInstagramConfigured, postToInstagramStory, postInstagramPhoto, postInstagramFeedPhoto, postInstagramReel, postInstagramComment, sendInstagramDM, searchInstagramUsers, submitChallengeCode, getNewDMs, getNewComments, replyToDM, replyToComment } from './outreach/instagram';
 import { isGoogleDriveConfigured } from './outreach/google-drive';
 import { isRedditConfigured, postToSubreddit as redditPostToSubreddit, postComment as redditPostComment, joinSubreddit as redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts } from './outreach/reddit';

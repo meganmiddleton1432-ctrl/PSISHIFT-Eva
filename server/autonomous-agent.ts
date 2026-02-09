@@ -1530,6 +1530,62 @@ const postToXTool: Tool = {
   }
 };
 
+const checkXNotificationsTool: Tool = {
+  name: 'check_x_notifications',
+  description: 'Check X/Twitter mentions and notifications. Can also reply to specific tweets.',
+  parameters: {
+    action: { type: 'string', description: '"check" to get recent mentions, "reply" to reply to a tweet', required: true },
+    tweetId: { type: 'string', description: 'Tweet ID to reply to (required for reply action)' },
+    message: { type: 'string', description: 'Reply message text (required for reply action)' }
+  },
+  async execute(params, _context) {
+    const action = (params.action as string) || 'check';
+    
+    if (action === 'reply') {
+      const tweetId = params.tweetId as string;
+      const message = params.message as string;
+      if (!tweetId || !message) {
+        return { success: false, output: null, thoughts: 'Reply requires tweetId and message parameters' };
+      }
+      const { replyToTweet } = await import('./outreach/x');
+      const result = await replyToTweet(message, tweetId);
+      if (result.success) {
+        await storeMemory({
+          memoryType: 'episodic',
+          content: `Replied to tweet ${tweetId}: "${message.substring(0, 100)}"`,
+          importance: 0.8,
+          emotionalValence: 0.6
+        });
+      }
+      return {
+        success: result.success,
+        output: result,
+        thoughts: result.success ? `Replied to tweet ${tweetId}` : `Reply failed: ${result.error}`
+      };
+    }
+    
+    const { getMentions } = await import('./outreach/x');
+    const result = await getMentions();
+    
+    if (result.success && result.mentions && result.mentions.length > 0) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `Checked X notifications: found ${result.mentions.length} mentions. Latest: "${result.mentions[0].text.substring(0, 100)}"`,
+        importance: 0.7,
+        emotionalValence: 0.5
+      });
+    }
+    
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success 
+        ? `Found ${result.mentions?.length || 0} X mentions${result.mentions?.length ? ': ' + result.mentions.map(m => `"${m.text.substring(0, 50)}"`).join(', ') : ''}`
+        : `Failed to check X notifications: ${result.error}`
+    };
+  }
+};
+
 const postToInstagramTool: Tool = {
   name: 'post_to_instagram',
   description: 'Post a story to Instagram to share your thoughts visually with the world',
@@ -4560,6 +4616,7 @@ export const TOOLS: Tool[] = [
   discordStatusTool,
   postToTelegramTool,
   postToXTool,
+  checkXNotificationsTool,
   postToInstagramTool,
   postInstagramPhotoTool,
   postInstagramReelTool,
