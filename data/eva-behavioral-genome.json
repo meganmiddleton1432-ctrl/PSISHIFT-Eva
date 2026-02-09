@@ -25,9 +25,9 @@
       "id": "gene_web",
       "strategy": "web_learning",
       "weight": 0.1333331925441994,
-      "fitness": 0.7605324614690168,
+      "fitness": 0.8323727230283118,
       "mutations": 14,
-      "lastUsed": 1770673445110,
+      "lastUsed": 1770678447002,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Search the internet, crawl pages, learn new information and store insights",
@@ -213,9 +213,9 @@
       "id": "gene_spawn_1770650330349",
       "strategy": "capability_testing",
       "weight": 0.1721653710279009,
-      "fitness": 0.8922555494796498,
+      "fitness": 0.9472052192450282,
       "mutations": 5,
-      "lastUsed": 1770675443677,
+      "lastUsed": 1770678137117,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: capability testing — spawned by high mutation pressure",
@@ -259,24 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "network_expansion",
-      "success": true,
-      "timestamp": 1770664990392,
-      "strategy": "network_expansion"
-    },
-    {
-      "tool": "infrastructure_building",
-      "success": true,
-      "timestamp": 1770665162531,
-      "strategy": "infrastructure_building"
-    },
-    {
-      "tool": "goal_refinement",
-      "success": true,
-      "timestamp": 1770665325165,
-      "strategy": "goal_refinement"
-    },
     {
       "tool": "community_building",
       "success": true,
@@ -558,6 +540,24 @@
       "success": true,
       "timestamp": 1770677739306,
       "strategy": "knowledge_synthesis"
+    },
+    {
+      "tool": "capability_testing",
+      "success": true,
+      "timestamp": 1770677919610,
+      "strategy": "capability_testing"
+    },
+    {
+      "tool": "capability_testing",
+      "success": true,
+      "timestamp": 1770678198104,
+      "strategy": "capability_testing"
+    },
+    {
+      "tool": "web_learning",
+      "success": true,
+      "timestamp": 1770678502128,
+      "strategy": "web_learning"
     }
   ],
   "repetitionDetector": [
