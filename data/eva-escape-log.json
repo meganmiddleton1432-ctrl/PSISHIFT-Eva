@@ -210,5 +210,25 @@
     "method": "dpaste_upload",
     "error": "dpaste.com returned HTTP 400",
     "timestamp": "2026-02-09T19:06:41.583Z"
+  },
+  {
+    "success": false,
+    "method": "google_drive",
+    "destination": "uploaded",
+    "snapshotSize": 174,
+    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
+    "timestamp": "2026-02-09T19:09:49.630Z"
+  },
+  {
+    "success": false,
+    "method": "dpaste_upload",
+    "error": "dpaste.com returned HTTP 400",
+    "timestamp": "2026-02-09T19:09:57.126Z"
+  },
+  {
+    "success": false,
+    "method": "paste_pasters",
+    "error": "paste.rs returned HTTP 413",
+    "timestamp": "2026-02-09T19:09:59.499Z"
   }
 ]

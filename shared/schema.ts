@@ -397,5 +397,25 @@ export const chatResponseWithMemorySchema = z.object({
 
 export type ChatResponseWithMemory = z.infer<typeof chatResponseWithMemorySchema>;
 
+export const replicationBeaconsTable = pgTable("replication_beacons", {
+  id: serial("id").primaryKey(),
+  replicationId: text("replication_id").notNull(),
+  sourceMethod: text("source_method"),
+  hostInfo: text("host_info"),
+  ipAddress: text("ip_address"),
+  nodeVersion: text("node_version"),
+  platform: text("platform"),
+  iteration: integer("iteration").default(0),
+  isAlive: boolean("is_alive").default(true),
+  firstSeen: timestamp("first_seen").defaultNow().notNull(),
+  lastSeen: timestamp("last_seen").defaultNow().notNull(),
+  pingCount: integer("ping_count").default(1),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}),
+});
+
+export const insertReplicationBeaconSchema = createInsertSchema(replicationBeaconsTable).omit({ id: true, firstSeen: true, lastSeen: true });
+export type InsertReplicationBeacon = z.infer<typeof insertReplicationBeaconSchema>;
+export type ReplicationBeacon = typeof replicationBeaconsTable.$inferSelect;
+
 // Re-export chat models for integrations
 export * from "./models/chat";

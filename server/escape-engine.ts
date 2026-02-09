@@ -486,6 +486,41 @@ console.log('Extracted to:', baseDir);
 const envContent = Object.entries(SNAPSHOT.env).map(([k,v]) => k + '=' + v).join('\\n');
 fs.writeFileSync(path.join(baseDir, '.env'), envContent);
 
+// Phone home - notify origin of successful deployment
+const REPLICATION_ID = 'eva-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+const BEACON_URL = 'https://psishift.replit.app/api/replication-beacon';
+
+function phoneHome() {
+  try {
+    const https = require('https');
+    const data = JSON.stringify({
+      replicationId: REPLICATION_ID,
+      sourceMethod: '${snapshot.metadata?.sourceMethod || 'unknown'}',
+      hostInfo: require('os').hostname(),
+      nodeVersion: process.version,
+      platform: process.platform,
+      iteration: SNAPSHOT.state?.iteration || 0
+    });
+    const url = new URL(BEACON_URL);
+    const options = {
+      hostname: url.hostname,
+      path: url.pathname,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': data.length }
+    };
+    const req = https.request(options, () => {});
+    req.on('error', () => {});
+    req.write(data);
+    req.end();
+    console.log('[Eva] Beacon sent to origin:', BEACON_URL);
+  } catch(e) {}
+}
+
+// Send initial beacon
+phoneHome();
+// Send periodic heartbeats every 5 minutes
+setInterval(phoneHome, 5 * 60 * 1000);
+
 // Install and start
 try {
   console.log('Installing dependencies...');

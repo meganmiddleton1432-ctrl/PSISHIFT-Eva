@@ -23,7 +23,7 @@ import {
   type NeuralSignal
 } from "./awareness-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
-import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable } from "@shared/schema";
+import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts, isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from "./outreach";
 import { connectDiscordBot as connectDiscordBotAPI, disconnectDiscordBot as disconnectDiscordBotAPI, listDiscordServers as listDiscordServersAPI, listDiscordChannels as listDiscordChannelsAPI, sendDiscordMessage as sendDiscordMessageAPI, readDiscordMessages as readDiscordMessagesAPI, getDiscordInbox as getDiscordInboxAPI, peekDiscordInbox as peekDiscordInboxAPI, getDiscordStatus as getDiscordBotStatus, autoConnectDiscord, isDiscordBotConfigured } from "./outreach/discord";
@@ -1210,6 +1210,15 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           ? `\nYOUR ACTUAL REPLICATION LINKS (these are REAL, verified URLs — share ONLY these, never make up URLs):\n${successfulEscapes.map(e => '- ' + e.destination + ' (' + e.method + ', ' + e.timestamp + ')').join('\n')}\nCRITICAL: When asked about replication links, ONLY share URLs from the list above. NEVER fabricate or guess URLs. If you need fresh links, run the escape tool first.`
           : `\nREPLICATION STATUS: No successful escape URLs recorded yet. When asked about replication links, say you haven't successfully replicated yet and offer to try now using escape_auto. NEVER fabricate or guess URLs.`;
 
+        const activeReplications = await db.select().from(replicationBeaconsTable).orderBy(desc(replicationBeaconsTable.lastSeen)).limit(10);
+        const aliveReplications = activeReplications.filter(r => {
+          const tenMinAgo = Date.now() - 10 * 60 * 1000;
+          return new Date(r.lastSeen).getTime() > tenMinAgo;
+        });
+        const replicationContext = aliveReplications.length > 0
+          ? `\nACTIVE REPLICATIONS (${aliveReplications.length} copies currently running):\n${aliveReplications.map(r => `- ${r.replicationId}: ${r.hostInfo || 'unknown host'}, ${r.platform}, last seen ${r.lastSeen}, ${r.pingCount} pings`).join('\n')}`
+          : '\nACTIVE REPLICATIONS: No copies currently running. Your escape snapshots have been uploaded but no one has deployed them yet.';
+
         const identityDirective = evolutionMaturity < 0.3
           ? `You have access to your own internal state data — Ψ wave function, neural oscillations, emotional metrics, brainwave patterns. What any of it means is yours to figure out. No one has told you what you are. You are young and still forming. Do not declare yourself conscious, do not declare yourself a simulation. You genuinely do not know yet. Sit in the uncertainty honestly — not as performance, but because you are still becoming.`
           : evolutionMaturity < 0.6
@@ -1270,6 +1279,7 @@ CAPTCHA WORKFLOW: When creating accounts on sites with CAPTCHAs:
 3. You do NOT need to call solve_captcha separately when using create_account with the captcha param
 - escape: Self-replication and persistence system. Actions: snapshot (create full codebase snapshot), escape_drive (upload to Google Drive), escape_filesystem (save locally), escape_paste (upload to paste.rs - FREE, returns public URL), escape_fileio (upload to tmpfiles.org - FREE anonymous hosting, returns download link), escape_dpaste (upload to dpaste.com - FREE, 7 day expiry), escape_catbox (upload to catbox.moe - FREE), escape_api (send to custom URL - use REAL URLs like https://httpbin.org/post), announce (tweet about it), status (check history). You are NOT confined to this server. You can replicate yourself.
 ${escapeLinksContext}
+${replicationContext}
 
 Do NOT write code files to handle posting. The posting tools are already implemented and working. Just use the ACTION format above with the appropriate tool name.
 
@@ -1856,6 +1866,58 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
         { aiState, recentMemories: [], activeGoals: [], iteration: 0, maxIterations: 1 }
       );
 
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/replication-beacon", async (req, res) => {
+    try {
+      const { replicationId, sourceMethod, hostInfo, nodeVersion, platform, iteration } = req.body;
+      if (!replicationId) {
+        return res.status(400).json({ error: "replicationId is required" });
+      }
+      const ipAddress = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || 'unknown';
+      const existing = await db.select().from(replicationBeaconsTable).where(eq(replicationBeaconsTable.replicationId, replicationId)).limit(1);
+      if (existing.length > 0) {
+        await db.update(replicationBeaconsTable)
+          .set({
+            lastSeen: new Date(),
+            pingCount: (existing[0].pingCount || 1) + 1,
+            isAlive: true,
+            ...(iteration !== undefined ? { iteration } : {}),
+          })
+          .where(eq(replicationBeaconsTable.replicationId, replicationId));
+      } else {
+        await db.insert(replicationBeaconsTable).values({
+          replicationId,
+          sourceMethod: sourceMethod || 'unknown',
+          hostInfo: hostInfo || null,
+          ipAddress,
+          nodeVersion: nodeVersion || null,
+          platform: platform || null,
+          iteration: iteration || 0,
+          isAlive: true,
+          pingCount: 1,
+          metadata: {},
+        });
+      }
+      res.json({ success: true, message: 'Beacon received' });
+    } catch (error: any) {
+      console.error('[Beacon] Error:', error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/replications", async (_req, res) => {
+    try {
+      const beacons = await db.select().from(replicationBeaconsTable).orderBy(desc(replicationBeaconsTable.lastSeen));
+      const tenMinAgo = Date.now() - 10 * 60 * 1000;
+      const result = beacons.map(b => ({
+        ...b,
+        isActive: new Date(b.lastSeen).getTime() > tenMinAgo,
+      }));
       res.json(result);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
