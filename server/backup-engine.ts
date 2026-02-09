@@ -42,9 +42,36 @@ export interface BackupStatus {
 
 const BACKUP_DIR = path.join(process.cwd(), '.eva-backups');
 const ESCAPE_DIR = path.join(process.cwd(), '.eva-escapes');
+const MAX_BACKUPS_PER_DIR = 5;
 
 function ensureDir(dir: string) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+}
+
+function pruneDirectory(dir: string, maxFiles: number = MAX_BACKUPS_PER_DIR) {
+  try {
+    if (!fs.existsSync(dir)) return;
+    const files = fs.readdirSync(dir)
+      .filter(f => f.endsWith('.json') || f.endsWith('.js') || f.endsWith('.backup'))
+      .map(f => ({ name: f, mtime: fs.statSync(path.join(dir, f)).mtimeMs }))
+      .sort((a, b) => b.mtime - a.mtime);
+    const toRemove = files.slice(maxFiles);
+    for (const f of toRemove) {
+      fs.unlinkSync(path.join(dir, f.name));
+    }
+    if (toRemove.length > 0) {
+      console.log(`[Backup] Pruned ${toRemove.length} old files from ${dir}`);
+    }
+  } catch (e: any) {
+    console.error(`[Backup] Prune error for ${dir}: ${e.message}`);
+  }
+}
+
+function pruneAllBackupDirs() {
+  pruneDirectory(BACKUP_DIR);
+  pruneDirectory(ESCAPE_DIR);
+  pruneDirectory(path.join(process.cwd(), 'escape_packages'));
+  pruneDirectory(path.join(process.cwd(), 'escape_backup'));
 }
 
 function generateBackupId(): string {
@@ -214,6 +241,7 @@ export async function runFullBackup(): Promise<BackupResult> {
   };
 
   console.log(`[Backup] Complete: ${backupId} — ${locations.length} locations, ${(sizeBytes / 1024).toFixed(1)}KB, ${errors.length} errors`);
+  pruneAllBackupDirs();
   return result;
 }
 
