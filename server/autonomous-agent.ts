@@ -641,14 +641,15 @@ const storeMemoryTool: Tool = {
   },
   async execute(params, context) {
     try {
+      const memContent = (params.content as string) || 'unnamed memory';
       await storeMemory({
-        memoryType: params.memoryType as string,
-        content: params.content as string,
+        memoryType: (params.memoryType as string) || 'semantic',
+        content: memContent,
         importance: (params.importance as number) || 0.5,
         emotionalValence: (params.emotionalValence as number) || 0,
-        keywords: extractTopicsFromMessage(params.content as string)
+        keywords: extractTopicsFromMessage(memContent)
       });
-      return { success: true, output: { stored: true, content: (params.content as string).slice(0, 100) } };
+      return { success: true, output: { stored: true, content: memContent.slice(0, 100) } };
     } catch (error: any) {
       return { success: false, output: null, error: error.message };
     }
@@ -769,9 +770,9 @@ const selfModifyTool: Tool = {
     reason: { type: 'string', description: 'Your reasoning for this change (for your own records)', required: true }
   },
   async execute(params, context) {
-    const parameter = params.parameter as string;
+    const parameter = (params.parameter as string) || 'unknown';
     const newValue = params.newValue;
-    const reason = params.reason as string;
+    const reason = (params.reason as string) || 'self-directed modification';
     
     // Get current value for auditing
     const currentState = getAutonomyState();
@@ -829,11 +830,11 @@ const modifyCodeTool: Tool = {
     replace: { type: 'string', description: 'Text to replace with (for targeted edits)', required: false }
   },
   async execute(params, context) {
-    const action = params.action as string;
-    const filePath = params.filePath as string | undefined;
-    const content = params.content as string | undefined;
-    const search = params.search as string | undefined;
-    const replace = params.replace as string | undefined;
+    const action = (params.action as string) || 'read';
+    const filePath = (params.filePath as string) || undefined;
+    const content = (params.content as string) || undefined;
+    const search = (params.search as string) || undefined;
+    const replace = (params.replace as string) || undefined;
     
     const projectRoot = path.resolve(process.cwd());
     
@@ -5893,9 +5894,9 @@ export async function runAgenticLoop(
           
           // Log the action
           await logAction({
-            actionType: parsed.action.tool,
-            description: parsed.thought,
-            toolUsed: parsed.action.tool,
+            actionType: parsed.action.tool || 'unknown',
+            description: parsed.thought || `Executed ${parsed.action.tool}`,
+            toolUsed: parsed.action.tool || 'unknown',
             input: parsed.action.params,
             output: result.output as Record<string, unknown>,
             success: result.success,
