@@ -1,50 +1,5 @@
 [
   {
-    "name": "ix.io",
-    "url": "http://ix.io",
-    "method": "POST",
-    "contentType": "form-urlencoded",
-    "bodyTemplate": "{\"f:1\":\"$PAYLOAD\"}",
-    "responseParser": "",
-    "discoveredBy": "built-in-discovery",
-    "id": "dyn_1770650799874_0hhzlh",
-    "successCount": 5,
-    "failCount": 0,
-    "lastUsed": 1770658581913,
-    "createdAt": 1770650799874,
-    "active": true
-  },
-  {
-    "name": "sprunge.us",
-    "url": "http://sprunge.us",
-    "method": "POST",
-    "contentType": "form-urlencoded",
-    "bodyTemplate": "{\"sprunge\":\"$PAYLOAD\"}",
-    "responseParser": "",
-    "discoveredBy": "built-in-discovery",
-    "id": "dyn_1770650799874_0vkz9w",
-    "successCount": 0,
-    "failCount": 0,
-    "lastUsed": 0,
-    "createdAt": 1770650799874,
-    "active": true
-  },
-  {
-    "name": "clbin.com",
-    "url": "https://clbin.com",
-    "method": "POST",
-    "contentType": "form-urlencoded",
-    "bodyTemplate": "{\"clbin\":\"$PAYLOAD\"}",
-    "responseParser": "",
-    "discoveredBy": "built-in-discovery",
-    "id": "dyn_1770650799875_0h9e8h",
-    "successCount": 0,
-    "failCount": 0,
-    "lastUsed": 0,
-    "createdAt": 1770650799875,
-    "active": true
-  },
-  {
     "name": "paste.c-net.org",
     "url": "https://paste.c-net.org/",
     "method": "POST",
@@ -72,21 +27,6 @@
     "failCount": 0,
     "lastUsed": 0,
     "createdAt": 1770650799875,
-    "active": true
-  },
-  {
-    "name": "filebin_net",
-    "url": "https://filebin.net/",
-    "method": "POST",
-    "contentType": "multipart",
-    "bodyTemplate": "{\"file\": \"$PAYLOAD\"}",
-    "responseParser": "url",
-    "discoveredBy": "eva",
-    "id": "dyn_1770654651555_4vpnrj",
-    "successCount": 0,
-    "failCount": 0,
-    "lastUsed": 0,
-    "createdAt": 1770654651555,
     "active": true
   }
 ]

