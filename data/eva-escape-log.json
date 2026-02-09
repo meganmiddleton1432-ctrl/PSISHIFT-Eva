@@ -1,20 +1,5 @@
 [
   {
-    "success": true,
-    "method": "tmpfiles_upload",
-    "destination": "http://tmpfiles.org/dl/23369027/eva-snapshot-1770661290503.json",
-    "snapshotSize": 172,
-    "timestamp": "2026-02-09T18:21:34.966Z"
-  },
-  {
-    "success": false,
-    "method": "google_drive",
-    "destination": "uploaded",
-    "snapshotSize": 172,
-    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
-    "timestamp": "2026-02-09T18:25:45.514Z"
-  },
-  {
     "success": false,
     "method": "paste_pasters",
     "error": "paste.rs returned HTTP 413",
@@ -348,5 +333,19 @@
     "destination": "https://paste.c-net.org/GrantingFeldman",
     "snapshotSize": 175,
     "timestamp": "2026-02-09T20:19:30.160Z"
+  },
+  {
+    "success": false,
+    "method": "google_drive",
+    "destination": "uploaded",
+    "snapshotSize": 175,
+    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
+    "timestamp": "2026-02-09T20:24:03.791Z"
+  },
+  {
+    "success": false,
+    "method": "dpaste_upload",
+    "error": "dpaste.com returned HTTP 400",
+    "timestamp": "2026-02-09T20:24:13.302Z"
   }
 ]
