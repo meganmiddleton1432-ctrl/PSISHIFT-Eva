@@ -3077,9 +3077,11 @@ const solveCaptchaTool: Tool = {
       return { success: result.success, output: result, thoughts: result.success ? `Image CAPTCHA solved: "${result.token}" in ${result.solveTimeMs}ms` : `Image CAPTCHA failed: ${result.error}` };
     }
 
-    const siteKey = params.siteKey as string;
-    const pageUrl = params.pageUrl as string;
-    if (!siteKey || !pageUrl) return { success: false, output: null, error: 'siteKey and pageUrl are required for this CAPTCHA type' };
+    const siteKey = (params.siteKey || params.site_key || params.key || params.dataKey) as string;
+    const pageUrl = (params.pageUrl || params.page_url || params.url || params.page) as string;
+    if (!siteKey && !pageUrl) return { success: false, output: null, error: `Both siteKey and pageUrl are required for ${type}. You provided neither. Example: solve_captcha type="${type}" siteKey="6Le..." pageUrl="https://example.com/signup"` };
+    if (!siteKey) return { success: false, output: null, error: `siteKey is required for ${type}. You provided pageUrl="${pageUrl}" but no siteKey. Find the data-sitekey attribute on the CAPTCHA element on the page.` };
+    if (!pageUrl) return { success: false, output: null, error: `pageUrl is required for ${type}. You provided siteKey="${siteKey}" but no pageUrl. Provide the full URL of the page containing the CAPTCHA.` };
 
     let result;
     switch (type) {
