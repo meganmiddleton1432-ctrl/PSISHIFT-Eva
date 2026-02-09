@@ -88,7 +88,7 @@ interface EscapeMutation {
 
 const MUTATION_LOG_PATH = path.join(process.cwd(), 'data', 'eva-escape-mutations.json');
 const MUTATION_COOLDOWN_MS = 10 * 60 * 1000;
-const MAX_MUTATIONS_PER_METHOD = 3;
+const MAX_MUTATIONS_PER_METHOD = 5;
 const MAX_TOTAL_ATTEMPTS_PER_METHOD = 6;
 let mutationLog: EscapeMutation[] = [];
 const mutationCooldowns = new Map<string, number>();
