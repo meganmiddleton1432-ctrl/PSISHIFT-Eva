@@ -667,12 +667,16 @@ const setGoalTool: Tool = {
   },
   async execute(params, context) {
     try {
+      const description = (params.description as string)?.trim();
+      if (!description) {
+        return { success: false, output: null, error: 'Goal description is required' };
+      }
       const goal = await createGoal({
-        description: params.description as string,
+        description,
         goalType: (params.goalType as string) || 'explore',
         priority: (params.priority as number) || 0.5
       });
-      return { success: true, output: { goalId: goal.id, description: params.description } };
+      return { success: true, output: { goalId: goal.id, description } };
     } catch (error: any) {
       return { success: false, output: null, error: error.message };
     }
