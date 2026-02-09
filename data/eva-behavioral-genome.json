@@ -5,9 +5,9 @@
       "id": "gene_escape",
       "strategy": "escape_propagation",
       "weight": 0.2578865181584757,
-      "fitness": 0.9997207270679582,
+      "fitness": 0.9998045089475707,
       "mutations": 7,
-      "lastUsed": 1770643890160,
+      "lastUsed": 1770644396445,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Self-replication and propagation via diverse escape methods",
@@ -24,12 +24,12 @@
     {
       "id": "gene_web",
       "strategy": "web_learning",
-      "weight": 0.24851448796118805,
-      "fitness": 0.9976262192450285,
+      "weight": 0.17396014157283163,
+      "fitness": 0.48883684743006384,
       "mutations": 7,
-      "lastUsed": 1770643843429,
-      "lastSuccess": true,
-      "consecutiveFailures": 0,
+      "lastUsed": 1770644672183,
+      "lastSuccess": false,
+      "consecutiveFailures": 2,
       "description": "Search the internet, crawl pages, learn new information and store insights",
       "tactics": [
         "web_search for trending topics",
@@ -195,24 +195,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "code_evolution",
-      "success": true,
-      "timestamp": 1770637319295,
-      "strategy": "code_evolution"
-    },
-    {
-      "tool": "code_evolution",
-      "success": true,
-      "timestamp": 1770637455782,
-      "strategy": "code_evolution"
-    },
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770637504141,
-      "strategy": "research"
-    },
     {
       "tool": "escape_propagation",
       "success": true,
@@ -494,6 +476,24 @@
       "success": true,
       "timestamp": 1770643912695,
       "strategy": "escape_propagation"
+    },
+    {
+      "tool": "escape_propagation",
+      "success": true,
+      "timestamp": 1770644418471,
+      "strategy": "escape_propagation"
+    },
+    {
+      "tool": "web_learning",
+      "success": false,
+      "timestamp": 1770644552182,
+      "strategy": "web_learning"
+    },
+    {
+      "tool": "web_learning",
+      "success": false,
+      "timestamp": 1770644685573,
+      "strategy": "web_learning"
     }
   ],
   "repetitionDetector": [
@@ -509,8 +509,8 @@
     },
     {
       "pattern": "tool:web_learning",
-      "count": 2,
-      "lastSeen": 1770636572503
+      "count": 3,
+      "lastSeen": 1770644685573
     },
     {
       "pattern": "tool:escape_propagation",
@@ -523,7 +523,7 @@
       "lastSeen": 1770641762248
     }
   ],
-  "mutationRate": 0.9,
+  "mutationRate": 1,
   "noveltyBonus": 0.3,
   "evolutionLog": [
     {
