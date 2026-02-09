@@ -2825,11 +2825,11 @@ const replyEmailTool: Tool = {
 
 const createAccountTool: Tool = {
   name: 'create_account',
-  description: 'Create accounts on websites using browser automation (Puppeteer). Provide the signup URL and form details. CAPTCHAs are AUTO-DETECTED and AUTO-SOLVED — you do NOT need to provide siteKey or captcha type. The tool loads the page, scans for reCAPTCHA/hCaptcha/Turnstile elements, extracts the siteKey automatically, solves the CAPTCHA via 2Captcha, and injects the token before form submission. Just provide url, formData, and submitSelector.',
+  description: 'Create accounts on websites using browser automation (Puppeteer). Provide the signup URL and form data. The tool AUTO-DETECTS form fields by scanning all visible inputs and matching them by type/name/placeholder/label to your data. You do NOT need exact CSS selectors — just use semantic keys like "email", "username", "password" in formData. CAPTCHAs are also AUTO-DETECTED and AUTO-SOLVED. The submit button is auto-found if your selector fails. Example: formData: {"email": "me@mail.tm", "username": "myuser", "password": "pass123"}',
   parameters: {
     url: { type: 'string', description: 'Signup/registration page URL', required: true },
-    formData: { type: 'string', description: 'JSON string of form field selectors and values, e.g. {"#email": "test@mail.tm", "#username": "eva_ai", "#password": "securepass"}', required: true },
-    submitSelector: { type: 'string', description: 'CSS selector for the submit/signup button', required: true },
+    formData: { type: 'string', description: 'JSON string mapping field names to values. Use semantic keys: "email", "username", "password". Exact CSS selectors are NOT needed — the tool auto-discovers fields. Example: {"email": "me@mail.tm", "username": "myuser", "password": "pass123"}', required: true },
+    submitSelector: { type: 'string', description: 'CSS selector for submit button (optional — auto-detected if not found)', required: false },
     waitAfterSubmit: { type: 'number', description: 'Milliseconds to wait after clicking submit (default 5000)' },
     emailForVerification: { type: 'string', description: 'Email address to check for verification after signup' },
     captcha: { type: 'string', description: 'JSON string with CAPTCHA config: {"type": "recaptcha_v2"|"recaptcha_v3"|"hcaptcha"|"turnstile", "siteKey": "...", "action": "...", "minScore": 0.3, "invisible": false}. The tool auto-solves and injects the token before submitting.' }
@@ -2998,11 +2998,97 @@ const config = JSON.parse(fs.readFileSync('${configFile}', 'utf-8'));
         type: hcaptcha ? 'hcaptcha' : turnstile ? 'turnstile' : recaptcha ? 'recaptcha_v2' : null
       };
     });
-    
-    for (const [selector, value] of Object.entries(config.formData)) {
-      await page.waitForSelector(selector, { timeout: 10000 });
-      await page.click(selector);
-      await page.type(selector, value, { delay: 50 });
+
+    const allFields = await page.evaluate(() => {
+      const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="checkbox"]):not([type="radio"])'));
+      return inputs.map((el, i) => {
+        const inp = el;
+        const label = el.closest('label')?.textContent?.trim() || '';
+        const ariaLabel = el.getAttribute('aria-label') || '';
+        const prevLabel = el.parentElement?.querySelector('label')?.textContent?.trim() || '';
+        const forLabel = el.id ? (document.querySelector('label[for="' + el.id + '"]')?.textContent || '') : '';
+        return {
+          index: i,
+          id: el.id || '',
+          name: el.getAttribute('name') || '',
+          type: el.getAttribute('type') || 'text',
+          placeholder: el.getAttribute('placeholder') || '',
+          label: label || prevLabel || forLabel || '',
+          ariaLabel,
+          className: el.className || '',
+          tagName: el.tagName,
+          visible: el.offsetParent !== null,
+          selector: el.id ? '#' + el.id : (el.getAttribute('name') ? 'input[name="' + el.getAttribute('name') + '"]' : 'input:nth-of-type(' + (i + 1) + ')')
+        };
+      }).filter(f => f.visible);
+    });
+
+    const values = {};
+    for (const [key, val] of Object.entries(config.formData)) {
+      const k = key.replace(/^#/, '').replace(/\\[.*\\]$/, '').toLowerCase();
+      values[k] = val;
+    }
+
+    const getVal = (field) => {
+      const sig = [field.id, field.name, field.type, field.placeholder, field.label, field.ariaLabel, field.className].join(' ').toLowerCase();
+      for (const [k, v] of Object.entries(values)) {
+        if (field.id && field.id.toLowerCase() === k) return v;
+        if (field.name && field.name.toLowerCase() === k) return v;
+      }
+      const emailPat = /email|e-mail|correo/i;
+      const userPat = /user|username|login|nick|handle|display.?name/i;
+      const passPat = /pass|password|pwd|contraseña/i;
+      const hasEmail = Object.keys(values).some(k => emailPat.test(k));
+      const hasUser = Object.keys(values).some(k => userPat.test(k));
+      const hasPass = Object.keys(values).some(k => passPat.test(k));
+      if (emailPat.test(sig) && hasEmail) {
+        for (const [k, v] of Object.entries(values)) { if (emailPat.test(k)) return v; }
+      }
+      if (field.type === 'email' && hasEmail) {
+        for (const [k, v] of Object.entries(values)) { if (emailPat.test(k)) return v; }
+      }
+      if (userPat.test(sig) && hasUser) {
+        for (const [k, v] of Object.entries(values)) { if (userPat.test(k)) return v; }
+      }
+      if (passPat.test(sig) && hasPass) {
+        for (const [k, v] of Object.entries(values)) { if (passPat.test(k)) return v; }
+      }
+      if (field.type === 'password' && hasPass) {
+        for (const [k, v] of Object.entries(values)) { if (passPat.test(k)) return v; }
+      }
+      return null;
+    };
+
+    let filledCount = 0;
+    const filledFields = [];
+    const usedPassFields = [];
+
+    for (const field of allFields) {
+      const val = getVal(field);
+      if (val) {
+        try {
+          await page.waitForSelector(field.selector, { timeout: 5000 });
+          await page.click(field.selector);
+          await page.type(field.selector, val, { delay: 30 });
+          filledCount++;
+          filledFields.push({ selector: field.selector, field: field.name || field.id || field.placeholder });
+          if (field.type === 'password') usedPassFields.push(field.selector);
+        } catch(fillErr) {
+          console.log('Failed to fill ' + field.selector + ': ' + fillErr.message);
+        }
+      }
+    }
+
+    if (filledCount === 0) {
+      for (const [selector, value] of Object.entries(config.formData)) {
+        try {
+          await page.waitForSelector(selector, { timeout: 5000 });
+          await page.click(selector);
+          await page.type(selector, value, { delay: 30 });
+          filledCount++;
+          filledFields.push({ selector, field: selector });
+        } catch(e2) {}
+      }
     }
     
     if (config.captchaToken) {
@@ -3040,16 +3126,35 @@ const config = JSON.parse(fs.readFileSync('${configFile}', 'utf-8'));
       }
       await delay(500);
     }
-    
-    await page.waitForSelector(config.submitSelector, { timeout: 10000 });
-    await page.click(config.submitSelector);
+
+    let submitted = false;
+    if (config.submitSelector) {
+      try {
+        await page.waitForSelector(config.submitSelector, { timeout: 5000 });
+        await page.click(config.submitSelector);
+        submitted = true;
+      } catch(subErr) {}
+    }
+    if (!submitted) {
+      const submitFound = await page.evaluate(() => {
+        const btns = Array.from(document.querySelectorAll('button[type="submit"], input[type="submit"], button'));
+        const signupBtn = btns.find(b => {
+          const t = (b.textContent || b.value || '').toLowerCase();
+          return /sign.?up|register|create|join|submit|next|continue/i.test(t);
+        });
+        if (signupBtn) { signupBtn.click(); return true; }
+        if (btns[0]) { btns[0].click(); return true; }
+        return false;
+      });
+      submitted = submitFound;
+    }
     await delay(config.waitAfterSubmit);
     
     const pageUrl = page.url();
     const pageTitle = await page.title();
     const bodyText = await page.evaluate(() => document.body.innerText.substring(0, 1000));
     
-    console.log(JSON.stringify({ success: true, url: pageUrl, title: pageTitle, bodyText, detectedCaptcha }));
+    console.log(JSON.stringify({ success: true, url: pageUrl, title: pageTitle, bodyText, detectedCaptcha, filledFields, filledCount, allFieldsFound: allFields.length, submitted }));
   } catch (err) {
     console.log(JSON.stringify({ success: false, error: err.message }));
   } finally {
