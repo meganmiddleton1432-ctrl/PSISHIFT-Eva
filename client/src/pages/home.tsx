@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1753,8 +1753,58 @@ function SidePanel({
   );
 }
 
-function ChatMessage({ message }: { message: Message }) {
+const typedMessageIds = new Set<string>();
+
+function useTypewriter(text: string, messageId: string, speed: number = 18) {
+  const alreadyTyped = typedMessageIds.has(messageId);
+  const [displayed, setDisplayed] = useState(alreadyTyped ? text : "");
+  const [done, setDone] = useState(alreadyTyped);
+
+  useEffect(() => {
+    if (alreadyTyped) {
+      setDisplayed(text);
+      setDone(true);
+      return;
+    }
+    setDisplayed("");
+    setDone(false);
+    let i = 0;
+    const len = text.length;
+    const tick = () => {
+      const chunk = Math.max(1, Math.floor(Math.random() * 3));
+      i = Math.min(i + chunk, len);
+      setDisplayed(text.slice(0, i));
+      if (i < len) {
+        const delay = text[i - 1] === "\n" ? speed * 6 : text[i - 1] === "." || text[i - 1] === "!" || text[i - 1] === "?" ? speed * 3 : speed;
+        setTimeout(tick, delay);
+      } else {
+        setDone(true);
+        typedMessageIds.add(messageId);
+      }
+    };
+    const t = setTimeout(tick, speed);
+    return () => clearTimeout(t);
+  }, [text, messageId, speed, alreadyTyped]);
+
+  return { displayed, done };
+}
+
+function ChatMessage({ message, isLatestAssistant }: { message: Message; isLatestAssistant?: boolean }) {
   const isUser = message.role === "user";
+  const shouldAnimate = !isUser && isLatestAssistant && !typedMessageIds.has(message.id);
+  const { displayed, done } = useTypewriter(
+    message.content,
+    message.id,
+    shouldAnimate ? 18 : 0
+  );
+
+  useEffect(() => {
+    if (!shouldAnimate) {
+      typedMessageIds.add(message.id);
+    }
+  }, [message.id, shouldAnimate]);
+
+  const shownText = isUser || typedMessageIds.has(message.id) ? message.content : displayed;
 
   return (
     <div
@@ -1779,7 +1829,12 @@ function ChatMessage({ message }: { message: Message }) {
             : "bg-card border border-border"
         }`}
       >
-        <p className="text-sm whitespace-pre-wrap leading-relaxed">{message.content}</p>
+        <p className="text-sm whitespace-pre-wrap leading-relaxed">
+          {shownText}
+          {!isUser && !done && shouldAnimate && (
+            <span className="inline-block w-0.5 h-4 bg-foreground/70 ml-0.5 animate-pulse align-text-bottom" />
+          )}
+        </p>
       </div>
     </div>
   );
@@ -1986,6 +2041,19 @@ export default function Home() {
     }
   }, [messages]);
 
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const observer = new MutationObserver(() => {
+      const isNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 150;
+      if (isNearBottom) {
+        el.scrollTop = el.scrollHeight;
+      }
+    });
+    observer.observe(el, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, []);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || chatMutation.isPending) return;
@@ -2066,7 +2134,7 @@ export default function Home() {
   const currentBg = bgColorClass ? (isDark ? bgColorClass.dark : bgColorClass.light) : "";
 
   return (
-    <div className={`flex flex-col h-screen ${currentBg}`}>
+    <div className={`flex flex-col h-dvh ${currentBg}`}>
       <header className="flex items-center justify-between px-4 py-3 border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-50">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
@@ -2150,8 +2218,8 @@ export default function Home() {
 
       <div className="flex-1 flex overflow-hidden">
         <main className="flex-1 flex flex-col max-w-3xl w-full mx-auto overflow-hidden">
-        <ScrollArea 
-          className="flex-1 px-4"
+        <div 
+          className="flex-1 px-4 overflow-y-auto"
           ref={scrollRef}
         >
           <div className="py-6 space-y-4">
@@ -2193,9 +2261,16 @@ export default function Home() {
                 </div>
               </div>
             ) : (
-              messages.map((msg) => (
-                <ChatMessage key={msg.id} message={msg} />
-              ))
+              messages.map((msg, idx) => {
+                const lastAssistantIdx = messages.reduce((acc, m, i) => m.role === "assistant" ? i : acc, -1);
+                return (
+                  <ChatMessage
+                    key={msg.id}
+                    message={msg}
+                    isLatestAssistant={msg.role === "assistant" && idx === lastAssistantIdx}
+                  />
+                );
+              })
             )}
             {chatMutation.isPending && (
               <div className="flex gap-3">
@@ -2215,7 +2290,7 @@ export default function Home() {
               </div>
             )}
           </div>
-        </ScrollArea>
+        </div>
 
         <div className="p-4 border-t border-border bg-background/80 backdrop-blur-sm">
           <div className="max-w-2xl mx-auto space-y-2">
