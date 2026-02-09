@@ -4,3 +4,16 @@ dist
 server/public
 vite.config.ts.*
 *.tar.gz
+.eva-backups/
+.eva-escapes/
+escape_packages/
+escape_backup/
+escape_deploy/
+escapes/
+deploy/
+deployables/
+deployable_*/
+eva_escape*/
+eva_autonomous*/
+autonomous_agent_snapshot*/
+project-backup*

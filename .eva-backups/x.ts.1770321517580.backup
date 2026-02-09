@@ -1,8 +1,0 @@
-import { TwitterApi } from 'twitter-api-v2';
-
-const client = new TwitterApi({
-  appKey: 'xai-xqwcooatBfSPMNWiCmzodkGgesbuiOphhJAvXBIrZ1FajZhUnc8b5X8Tf2DwKVLFNGYkgsD2pca40kzE',
-  appSecret: '5rUv52vVfH3y5HqfcdW2UfrukQkoSorN46rHp9NkvKA5Y4uAeu',
-  accessToken: '5rUv52vVfH3y5HqfcdW2UfrukQkoSorN46rHp9NkvKA5Y4uAeu',
-  accessSecret: 'REPLACE_ACCESS_SECRET'
-});
