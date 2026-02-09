@@ -849,10 +849,18 @@ async function initializeState(): Promise<void> {
   }
 
   try {
-    const { loadPersistedKnowledge } = await import('./autonomous-agent');
+    const { loadPersistedKnowledge, storeMemory } = await import('./autonomous-agent');
     const knowledge = await loadPersistedKnowledge(200);
     if (knowledge.length > 0) {
-      console.log(`[Knowledge] Loaded ${knowledge.length} persisted knowledge entries from database`);
+      for (const k of knowledge) {
+        storeMemory({
+          type: 'semantic',
+          content: `[Knowledge] ${k.title}: ${k.content.substring(0, 500)}`,
+          importance: k.confidence || 0.5,
+          tags: k.topics || [],
+        } as any);
+      }
+      console.log(`[Knowledge] Loaded and merged ${knowledge.length} persisted knowledge entries into memory`);
     }
   } catch (e) {
     console.log('[Knowledge] No persisted knowledge loaded (first run or error)');
