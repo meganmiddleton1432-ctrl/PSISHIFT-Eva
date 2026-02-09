@@ -1,3 +1,4 @@
+const BUILD_VERSION = "clean-prompt-v2";
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
@@ -851,6 +852,11 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   
+  // Version check endpoint
+  app.get('/api/version', (_req, res) => {
+    res.json({ version: BUILD_VERSION, timestamp: Date.now() });
+  });
+
   // Load saved state from database on startup
   await initializeState();
   
