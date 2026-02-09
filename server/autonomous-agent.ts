@@ -2916,7 +2916,7 @@ const puppeteer = require('puppeteer');
         const { execSync } = await import('child_process');
         const detectFile = `/tmp/eva_captcha_detect_${Date.now()}.cjs`;
         fs.writeFileSync(detectFile, detectScript);
-        const detectOutput = execSync(`node ${detectFile}`, { timeout: 45000, encoding: 'utf-8' });
+        const detectOutput = execSync(`node ${detectFile}`, { timeout: 45000, encoding: 'utf-8', cwd: process.cwd() });
         try { fs.unlinkSync(detectFile); } catch {}
         const detected = JSON.parse(detectOutput.trim().split('\n').pop() || '{}');
         detectedCaptchaInfo = detected;
@@ -3060,7 +3060,7 @@ const config = JSON.parse(fs.readFileSync('${configFile}', 'utf-8'));
       const { execSync } = await import('child_process');
       const tmpFile = `/tmp/eva_signup_${Date.now()}.cjs`;
       fs.writeFileSync(tmpFile, script);
-      const output = execSync(`node ${tmpFile}`, { timeout: 120000, encoding: 'utf-8' });
+      const output = execSync(`node ${tmpFile}`, { timeout: 120000, encoding: 'utf-8', cwd: process.cwd() });
       try { fs.unlinkSync(tmpFile); } catch {}
       try { fs.unlinkSync(configFile); } catch {}
       
