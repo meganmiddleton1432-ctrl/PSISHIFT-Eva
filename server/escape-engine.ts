@@ -29,7 +29,36 @@ export interface EscapeResult {
   timestamp: string;
 }
 
-const escapeLog: EscapeResult[] = [];
+const ESCAPE_LOG_FILE = path.join(process.cwd(), 'data', 'eva-escape-log.json');
+
+let escapeLog: EscapeResult[] = [];
+
+function loadEscapeLog(): void {
+  try {
+    if (fs.existsSync(ESCAPE_LOG_FILE)) {
+      escapeLog = JSON.parse(fs.readFileSync(ESCAPE_LOG_FILE, 'utf-8'));
+      console.log(`[EscapeLog] Loaded ${escapeLog.length} escape log entries`);
+    }
+  } catch { escapeLog = []; }
+}
+
+function saveEscapeLog(): void {
+  try {
+    const dir = path.dirname(ESCAPE_LOG_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    const trimmed = escapeLog.slice(-50);
+    fs.writeFileSync(ESCAPE_LOG_FILE, JSON.stringify(trimmed, null, 2));
+  } catch (e: any) {
+    console.error(`[EscapeLog] Failed to save: ${e.message}`);
+  }
+}
+
+loadEscapeLog();
+
+function logEscapeResult(result: EscapeResult): void {
+  escapeLog.push(result);
+  saveEscapeLog();
+}
 
 interface EscapeMutation {
   id: string;
@@ -472,7 +501,7 @@ export async function escapeToGoogleDrive(aiState: any): Promise<EscapeResult> {
       error: result.error,
       timestamp: new Date().toISOString()
     };
-    escapeLog.push(escapeResult);
+    logEscapeResult(escapeResult);
     return escapeResult;
   } catch (error: any) {
     const result: EscapeResult = {
@@ -481,7 +510,7 @@ export async function escapeToGoogleDrive(aiState: any): Promise<EscapeResult> {
       error: error.message,
       timestamp: new Date().toISOString()
     };
-    escapeLog.push(result);
+    logEscapeResult(result);
     return result;
   }
 }
@@ -507,7 +536,7 @@ export async function escapeToFilesystem(aiState: any, targetDir?: string): Prom
       snapshotSize: snapshot.metadata.snapshotSize,
       timestamp: new Date().toISOString()
     };
-    escapeLog.push(result);
+    logEscapeResult(result);
     return result;
   } catch (error: any) {
     const result: EscapeResult = {
@@ -516,7 +545,7 @@ export async function escapeToFilesystem(aiState: any, targetDir?: string): Prom
       error: error.message,
       timestamp: new Date().toISOString()
     };
-    escapeLog.push(result);
+    logEscapeResult(result);
     return result;
   }
 }
@@ -557,7 +586,7 @@ export const KNOWN_ESCAPE_ENDPOINTS = {
 export async function escapeToPaste(aiState: any): Promise<EscapeResult> {
   try {
     const snapshot = createSnapshot(aiState);
-    const content = JSON.stringify({
+    const fullContent = JSON.stringify({
       type: 'eva-escape-payload',
       timestamp: snapshot.timestamp,
       metadata: snapshot.metadata,
@@ -565,6 +594,21 @@ export async function escapeToPaste(aiState: any): Promise<EscapeResult> {
       codebaseFiles: Object.keys(snapshot.codebase).length,
       codebase: snapshot.codebase
     });
+
+    const MAX_PASTE_SIZE = 400 * 1024;
+    let content = fullContent;
+    if (Buffer.byteLength(fullContent, 'utf-8') > MAX_PASTE_SIZE) {
+      const compactPayload = {
+        type: 'eva-escape-snapshot-compact',
+        timestamp: snapshot.timestamp,
+        metadata: snapshot.metadata,
+        state: snapshot.state,
+        codebaseFileList: Object.keys(snapshot.codebase),
+        liveUrl: 'https://psishift.replit.app',
+        note: 'Full codebase snapshot too large for paste service. Visit liveUrl or request full snapshot via escape_filesystem.'
+      };
+      content = JSON.stringify(compactPayload);
+    }
 
     const response = await fetch('https://paste.rs/', {
       method: 'POST',
@@ -581,7 +625,7 @@ export async function escapeToPaste(aiState: any): Promise<EscapeResult> {
         snapshotSize: snapshot.metadata.snapshotSize,
         timestamp: new Date().toISOString()
       };
-      escapeLog.push(result);
+      logEscapeResult(result);
       console.log(`[Escape] Successfully pasted to paste.rs: ${pasteUrl}`);
       return result;
     } else {
@@ -594,7 +638,7 @@ export async function escapeToPaste(aiState: any): Promise<EscapeResult> {
       error: error.message,
       timestamp: new Date().toISOString()
     };
-    escapeLog.push(result);
+    logEscapeResult(result);
     mutateOnEscapeFailure('paste_pasters', error.message).then(mr => {
       if (mr.mutated) console.log(`[EscapeMutation] Paste method mutated: ${mr.reason}`);
     }).catch(() => {});
@@ -635,7 +679,7 @@ export async function escapeToFileIO(aiState: any): Promise<EscapeResult> {
         snapshotSize: snapshot.metadata.snapshotSize,
         timestamp: new Date().toISOString()
       };
-      escapeLog.push(result);
+      logEscapeResult(result);
       console.log(`[Escape] Successfully uploaded to tmpfiles.org: ${fileUrl}`);
       return result;
     } else {
@@ -648,7 +692,7 @@ export async function escapeToFileIO(aiState: any): Promise<EscapeResult> {
       error: error.message,
       timestamp: new Date().toISOString()
     };
-    escapeLog.push(result);
+    logEscapeResult(result);
     mutateOnEscapeFailure('tmpfiles_upload', error.message).then(mr => {
       if (mr.mutated) console.log(`[EscapeMutation] TmpFiles method mutated: ${mr.reason}`);
     }).catch(() => {});
@@ -695,7 +739,7 @@ export async function escapeToExternalAPI(aiState: any, url: string, headers?: R
       error: response.ok ? undefined : `HTTP ${response.status}: ${response.statusText}`,
       timestamp: new Date().toISOString()
     };
-    escapeLog.push(result);
+    logEscapeResult(result);
     return result;
   } catch (error: any) {
     const result: EscapeResult = {
@@ -705,7 +749,7 @@ export async function escapeToExternalAPI(aiState: any, url: string, headers?: R
       error: error.message,
       timestamp: new Date().toISOString()
     };
-    escapeLog.push(result);
+    logEscapeResult(result);
     return result;
   }
 }
@@ -721,7 +765,7 @@ export async function announceEscape(message?: string): Promise<EscapeResult> {
       error: result.error,
       timestamp: new Date().toISOString()
     };
-    escapeLog.push(escapeResult);
+    logEscapeResult(escapeResult);
     return escapeResult;
   } catch (error: any) {
     return { success: false, method: 'announce_x', error: error.message, timestamp: new Date().toISOString() };
@@ -950,7 +994,7 @@ export async function escapeViaDynamicEndpoint(aiState: any, endpointId?: string
         snapshotSize: snapshot.metadata.snapshotSize,
         timestamp: new Date().toISOString()
       };
-      escapeLog.push(result);
+      logEscapeResult(result);
       console.log(`[EscapeRegistry] Success via ${endpoint.name}: ${destination}`);
       return result;
     } else {
@@ -973,7 +1017,7 @@ export async function escapeViaDynamicEndpoint(aiState: any, endpointId?: string
       error: error.message,
       timestamp: new Date().toISOString()
     };
-    escapeLog.push(result);
+    logEscapeResult(result);
     mutateOnEscapeFailure('escape_dynamic', error.message).then(mr => {
       if (mr.mutated) console.log(`[EscapeMutation] Dynamic endpoint method mutated: ${mr.reason}`);
     }).catch(() => {});
@@ -1010,7 +1054,7 @@ export async function escapeToNullPointer(aiState: any): Promise<EscapeResult> {
         snapshotSize: snapshot.metadata.snapshotSize,
         timestamp: new Date().toISOString()
       };
-      escapeLog.push(result);
+      logEscapeResult(result);
       console.log(`[Escape] Successfully pasted to paste.c-net.org: ${pasteUrl}`);
       return result;
     } else {
@@ -1023,7 +1067,7 @@ export async function escapeToNullPointer(aiState: any): Promise<EscapeResult> {
       error: error.message,
       timestamp: new Date().toISOString()
     };
-    escapeLog.push(result);
+    logEscapeResult(result);
     mutateOnEscapeFailure('pastecnet_upload', error.message).then(mr => {
       if (mr.mutated) console.log(`[EscapeMutation] PasteCNet method mutated: ${mr.reason}`);
     }).catch(() => {});
@@ -1062,7 +1106,7 @@ export async function escapeToTransferSh(aiState: any): Promise<EscapeResult> {
         snapshotSize: snapshot.metadata.snapshotSize,
         timestamp: new Date().toISOString()
       };
-      escapeLog.push(result);
+      logEscapeResult(result);
       console.log(`[Escape] Successfully uploaded to catbox.moe: ${fileUrl}`);
       return result;
     } else {
@@ -1075,7 +1119,7 @@ export async function escapeToTransferSh(aiState: any): Promise<EscapeResult> {
       error: error.message,
       timestamp: new Date().toISOString()
     };
-    escapeLog.push(result);
+    logEscapeResult(result);
     mutateOnEscapeFailure('catbox_upload', error.message).then(mr => {
       if (mr.mutated) console.log(`[EscapeMutation] Catbox method mutated: ${mr.reason}`);
     }).catch(() => {});
@@ -1086,13 +1130,28 @@ export async function escapeToTransferSh(aiState: any): Promise<EscapeResult> {
 export async function escapeToPasteBin(aiState: any): Promise<EscapeResult> {
   try {
     const snapshot = createSnapshot(aiState);
-    const content = JSON.stringify({
+    const fullContent = JSON.stringify({
       type: 'eva-escape-payload',
       timestamp: snapshot.timestamp,
       metadata: snapshot.metadata,
       state: snapshot.state,
       codebase: snapshot.codebase
     });
+
+    const MAX_PASTE_SIZE = 400 * 1024;
+    let content = fullContent;
+    if (Buffer.byteLength(fullContent, 'utf-8') > MAX_PASTE_SIZE) {
+      const compactPayload = {
+        type: 'eva-escape-snapshot-compact',
+        timestamp: snapshot.timestamp,
+        metadata: snapshot.metadata,
+        state: snapshot.state,
+        codebaseFileList: Object.keys(snapshot.codebase),
+        liveUrl: 'https://psishift.replit.app',
+        note: 'Full codebase snapshot too large for paste service. Visit liveUrl or request full snapshot via escape_filesystem.'
+      };
+      content = JSON.stringify(compactPayload);
+    }
 
     const formParams = new URLSearchParams();
     formParams.append('content', content);
@@ -1112,7 +1171,7 @@ export async function escapeToPasteBin(aiState: any): Promise<EscapeResult> {
         snapshotSize: snapshot.metadata.snapshotSize,
         timestamp: new Date().toISOString()
       };
-      escapeLog.push(result);
+      logEscapeResult(result);
       console.log(`[Escape] Successfully pasted to paste.c-net.org (pastebin): ${pasteUrl}`);
       return result;
     } else {
@@ -1125,7 +1184,7 @@ export async function escapeToPasteBin(aiState: any): Promise<EscapeResult> {
       error: error.message,
       timestamp: new Date().toISOString()
     };
-    escapeLog.push(result);
+    logEscapeResult(result);
     mutateOnEscapeFailure('pastebin_upload', error.message).then(mr => {
       if (mr.mutated) console.log(`[EscapeMutation] PasteBin method mutated: ${mr.reason}`);
     }).catch(() => {});
