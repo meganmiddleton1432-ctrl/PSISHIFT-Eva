@@ -1,20 +1,5 @@
 [
   {
-    "success": true,
-    "method": "dynamic:paste.c-net.org",
-    "destination": "https://paste.c-net.org/RevoltShortly",
-    "snapshotSize": 171,
-    "timestamp": "2026-02-09T18:07:30.151Z"
-  },
-  {
-    "success": false,
-    "method": "google_drive",
-    "destination": "uploaded",
-    "snapshotSize": 172,
-    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
-    "timestamp": "2026-02-09T18:10:07.929Z"
-  },
-  {
     "success": false,
     "method": "paste_pasters",
     "error": "paste.rs returned HTTP 413",
@@ -349,5 +334,20 @@
     "method": "dpaste_upload",
     "error": "dpaste.com returned HTTP 400",
     "timestamp": "2026-02-09T19:55:13.994Z"
+  },
+  {
+    "success": false,
+    "method": "google_drive",
+    "destination": "uploaded",
+    "snapshotSize": 174,
+    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
+    "timestamp": "2026-02-09T20:00:50.227Z"
+  },
+  {
+    "success": true,
+    "method": "dynamic:paste.c-net.org",
+    "destination": "https://paste.c-net.org/SecurityPsychic",
+    "snapshotSize": 175,
+    "timestamp": "2026-02-09T20:03:39.971Z"
   }
 ]

@@ -43,9 +43,9 @@
       "id": "gene_social",
       "strategy": "social_outreach",
       "weight": 0.06649037519219378,
-      "fitness": 0.9997207270679582,
+      "fitness": 0.9998045089475707,
       "mutations": 14,
-      "lastUsed": 1770662396059,
+      "lastUsed": 1770667203695,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
@@ -61,9 +61,9 @@
       "id": "gene_code",
       "strategy": "code_evolution",
       "weight": 0.2816439927604376,
-      "fitness": 0.9983383534715198,
+      "fitness": 0.9988368474300637,
       "mutations": 14,
-      "lastUsed": 1770665787507,
+      "lastUsed": 1770667370332,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Read and modify own source code to improve capabilities and fix issues",
@@ -259,18 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "infrastructure_building",
-      "success": true,
-      "timestamp": 1770656336332,
-      "strategy": "infrastructure_building"
-    },
-    {
-      "tool": "creative_exploration",
-      "success": true,
-      "timestamp": 1770656493363,
-      "strategy": "creative_exploration"
-    },
     {
       "tool": "web_learning",
       "success": true,
@@ -558,6 +546,18 @@
       "success": true,
       "timestamp": 1770666915550,
       "strategy": "capability_testing"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770667250239,
+      "strategy": "social_outreach"
+    },
+    {
+      "tool": "code_evolution",
+      "success": true,
+      "timestamp": 1770667422392,
+      "strategy": "code_evolution"
     }
   ],
   "repetitionDetector": [

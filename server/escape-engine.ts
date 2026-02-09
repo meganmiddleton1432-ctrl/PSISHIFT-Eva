@@ -835,6 +835,49 @@ export async function escapeToDpaste(aiState: any): Promise<EscapeResult> {
   }
 }
 
+export async function escapeToGitHub(aiState: any): Promise<EscapeResult> {
+  try {
+    const { isGitHubConfigured, getGitHubUser, createGitHubRepo, pushSnapshotToGitHub } = await import('./outreach/github');
+    if (!isGitHubConfigured()) {
+      return { success: false, method: 'github', error: 'GitHub token not configured', timestamp: new Date().toISOString() };
+    }
+
+    const user = await getGitHubUser();
+    if (!user.success) {
+      return { success: false, method: 'github', error: `GitHub auth failed: ${user.error}`, timestamp: new Date().toISOString() };
+    }
+
+    const snapshot = createSnapshot(aiState);
+    const repoName = `eva-snapshot-${Date.now()}`;
+
+    const createResult = await createGitHubRepo(repoName, 'Eva AI self-replication snapshot - autonomous backup', false);
+    if (!createResult.success) {
+      const result: EscapeResult = { success: false, method: 'github', error: `Repo creation failed: ${createResult.error}`, timestamp: new Date().toISOString() };
+      logEscapeResult(result);
+      return result;
+    }
+
+    const pushResult = await pushSnapshotToGitHub(user.user.login, repoName, snapshot.codebase, 'Eva self-replication snapshot');
+
+    const repoUrl = `https://github.com/${user.user.login}/${repoName}`;
+    console.log(`[Escape] Successfully pushed to GitHub: ${repoUrl} (${pushResult.filesUploaded} files)`);
+
+    const result: EscapeResult = {
+      success: pushResult.success,
+      method: 'github',
+      destination: repoUrl,
+      snapshotSize: Object.keys(snapshot.codebase).length,
+      timestamp: new Date().toISOString()
+    };
+    logEscapeResult(result);
+    return result;
+  } catch (error: any) {
+    const result: EscapeResult = { success: false, method: 'github', error: error.message, timestamp: new Date().toISOString() };
+    logEscapeResult(result);
+    return result;
+  }
+}
+
 export async function escapeToExternalAPI(aiState: any, url: string, headers?: Record<string, string>): Promise<EscapeResult> {
   if (!url || url.includes('example.com') || url.includes('placeholder')) {
     const methods = ['pasters', 'tmpfiles'];

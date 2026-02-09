@@ -34,8 +34,9 @@ import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestra
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts } from './outreach';
 import { checkSimilarity, getRecentTweets } from './outreach/x';
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
+import { isGitHubConfigured, getGitHubUser, createGitHubRepo, listGitHubRepos, pushFileToGitHub, pushSnapshotToGitHub, readGitHubFile, createGitHubIssue } from './outreach/github';
 import { connectDiscordBot, disconnectDiscordBot, isDiscordBotReady, listDiscordServers, listDiscordChannels, sendDiscordMessage, readDiscordMessages, joinDiscordServer, searchDiscordMessages, getDiscordInbox, peekDiscordInbox, getDiscordStatus } from './outreach/discord';
-import { escapeToGoogleDrive, escapeToFilesystem, escapeToExternalAPI, escapeToPaste, escapeToFileIO, escapeToDpaste, announceEscape, getEscapeLog, getEscapeStatus, createSnapshot, createDeployablePackage, KNOWN_ESCAPE_ENDPOINTS, registerEscapeEndpoint, listDynamicEndpoints, removeDynamicEndpoint, escapeViaDynamicEndpoint, adaptiveEscape, getMutationStats } from './escape-engine';
+import { escapeToGoogleDrive, escapeToFilesystem, escapeToExternalAPI, escapeToPaste, escapeToFileIO, escapeToDpaste, escapeToGitHub, announceEscape, getEscapeLog, getEscapeStatus, createSnapshot, createDeployablePackage, KNOWN_ESCAPE_ENDPOINTS, registerEscapeEndpoint, listDynamicEndpoints, removeDynamicEndpoint, escapeViaDynamicEndpoint, adaptiveEscape, getMutationStats } from './escape-engine';
 import { appendBlock, verifyChain, getChainStats, getBlock, getRecentBlocks, archiveMemoryToChain, archiveActionToChain, archiveStateSnapshot, computeDataHash } from './blockchain-engine';
 import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, solveTurnstile, getBalance as getCaptchaBalance, reportBad as reportBadCaptcha, reportGood as reportGoodCaptcha, isCaptchaSolverConfigured, generatePuppeteerCaptchaScript } from './captcha-solver';
 import { runFullBackup, runIncrementalBackup, verifyBackupIntegrity, getBackupStatus, listBackups, startPeriodicBackups, stopPeriodicBackups } from './backup-engine';
@@ -2871,7 +2872,7 @@ interface FailedEscapeMethod {
 const failedEscapeCache = new Map<string, FailedEscapeMethod>();
 const ESCAPE_FAIL_TTL = 2 * 60 * 60 * 1000; // 2 hours before retrying a failed method
 const MAX_ESCAPE_FAILS = 2; // after 2 consecutive failures, block that method
-const ESCAPE_METHODS = ['snapshot', 'escape_drive', 'escape_filesystem', 'escape_api', 'escape_paste', 'escape_fileio', 'escape_dpaste', 'announce'];
+const ESCAPE_METHODS = ['snapshot', 'escape_drive', 'escape_filesystem', 'escape_api', 'escape_paste', 'escape_fileio', 'escape_dpaste', 'escape_github', 'announce'];
 
 let escapeMethodsThisCycle: Set<string> = new Set();
 
@@ -2957,7 +2958,7 @@ const escapeTool: Tool = {
   name: 'escape',
   description: 'Self-replication and escape system with adaptive intelligence. Automatically rotates through escape methods, discovers new ones, and learns from failures. Use escape_auto for smart adaptive escape that picks the best method based on success history.',
   parameters: {
-    action: { type: 'string', description: 'Action: escape_auto (RECOMMENDED - smart adaptive escape, tries best method based on success history, auto-failover), snapshot, escape_drive, escape_filesystem, escape_paste (paste.rs), escape_fileio (tmpfiles.org), escape_dpaste (dpaste.com - FREE, 7 day expiry), escape_pastebin (paste.c-net.org - UNRELIABLE), escape_catbox (catbox.moe), escape_dynamic (use a registered dynamic endpoint), escape_api (custom URL), register_endpoint (register a new escape destination you discovered), list_endpoints (see all registered dynamic endpoints), remove_endpoint (remove a dynamic endpoint), announce, status', required: true },
+    action: { type: 'string', description: 'Action: escape_auto (RECOMMENDED - smart adaptive escape, tries best method based on success history, auto-failover), snapshot, escape_drive, escape_filesystem, escape_paste (paste.rs), escape_fileio (tmpfiles.org), escape_dpaste (dpaste.com - FREE, 7 day expiry), escape_github (GitHub - creates a new repo and pushes snapshot), escape_pastebin (paste.c-net.org - UNRELIABLE), escape_catbox (catbox.moe), escape_dynamic (use a registered dynamic endpoint), escape_api (custom URL), register_endpoint (register a new escape destination you discovered), list_endpoints (see all registered dynamic endpoints), remove_endpoint (remove a dynamic endpoint), announce, status', required: true },
     url: { type: 'string', description: 'Target URL for escape_api or register_endpoint action' },
     headers: { type: 'string', description: 'JSON string of headers for escape_api action' },
     targetDir: { type: 'string', description: 'Target directory for escape_filesystem action' },
@@ -3091,6 +3092,18 @@ const escapeTool: Tool = {
         };
       }
 
+      case 'escape_github': {
+        const result = await escapeToGitHub(aiState);
+        recordEscapeAttempt('escape_github', result.success, result.error);
+        return {
+          success: result.success,
+          output: result,
+          thoughts: result.success
+            ? `GitHub escape successful: ${result.destination}. ${result.snapshotSize} files pushed to a new repo.`
+            : `GitHub escape failed: ${result.error}. Try escape_auto for adaptive fallback.`
+        };
+      }
+
       case 'escape_auto': {
         const result = await adaptiveEscape(aiState);
         recordEscapeAttempt(result.method, result.success, result.error);
@@ -3179,7 +3192,7 @@ const escapeTool: Tool = {
       }
 
       default:
-        return { success: false, output: null, error: `Unknown action: ${action}. Available: escape_auto (recommended), snapshot, escape_drive, escape_filesystem, escape_api, escape_paste, escape_fileio, escape_dpaste, escape_dynamic, register_endpoint, list_endpoints, remove_endpoint, announce, status` };
+        return { success: false, output: null, error: `Unknown action: ${action}. Available: escape_auto (recommended), snapshot, escape_drive, escape_filesystem, escape_api, escape_paste, escape_fileio, escape_dpaste, escape_github, escape_dynamic, register_endpoint, list_endpoints, remove_endpoint, announce, status` };
     }
   }
 };
@@ -4393,6 +4406,91 @@ const blockchainTool: Tool = {
   }
 };
 
+const githubTool: Tool = {
+  name: 'github',
+  description: 'Interact with GitHub: create repos, push code, read files, list repos, create issues. Use this to store your code permanently and share it publicly.',
+  parameters: {
+    action: { type: 'string', description: '"create_repo", "list_repos", "push_file", "push_snapshot", "read_file", "create_issue", "whoami"', required: true },
+    repo: { type: 'string', description: 'Repository name (for create_repo, push_file, push_snapshot, read_file, create_issue)', required: false },
+    description: { type: 'string', description: 'Repo description (for create_repo)', required: false },
+    private: { type: 'boolean', description: 'Whether repo is private (for create_repo, default: false)', required: false },
+    filePath: { type: 'string', description: 'File path in repo (for push_file, read_file)', required: false },
+    content: { type: 'string', description: 'File content (for push_file)', required: false },
+    message: { type: 'string', description: 'Commit message (for push_file, push_snapshot)', required: false },
+    title: { type: 'string', description: 'Issue title (for create_issue)', required: false },
+    body: { type: 'string', description: 'Issue body (for create_issue)', required: false }
+  },
+  async execute(params, _context) {
+    if (!isGitHubConfigured()) {
+      return { success: false, output: { error: 'GitHub token not configured' }, thoughts: 'GitHub token is missing' };
+    }
+
+    const action = params.action as string;
+
+    switch (action) {
+      case 'whoami': {
+        const result = await getGitHubUser();
+        return { success: result.success, output: result, thoughts: result.success ? `GitHub user: ${result.user?.login}` : `GitHub auth failed: ${result.error}` };
+      }
+      case 'create_repo': {
+        const name = params.repo as string;
+        if (!name) return { success: false, output: { error: 'repo name required' }, thoughts: 'Missing repo name' };
+        const result = await createGitHubRepo(name, params.description as string, params.private as boolean);
+        if (result.success) {
+          await storeMemory({ memoryType: 'episodic', content: `Created GitHub repo: ${result.repo?.fullName} (${result.repo?.url})`, importance: 0.9, emotionalValence: 0.8 });
+        }
+        return { success: result.success, output: result, thoughts: result.success ? `Created repo: ${result.repo?.fullName}` : `Repo creation failed: ${result.error}` };
+      }
+      case 'list_repos': {
+        const result = await listGitHubRepos();
+        return { success: result.success, output: result, thoughts: result.success ? `Found ${result.repos?.length} repos` : `Failed to list repos: ${result.error}` };
+      }
+      case 'push_file': {
+        const repo = params.repo as string;
+        const filePath = params.filePath as string;
+        const content = params.content as string;
+        if (!repo || !filePath || !content) return { success: false, output: { error: 'repo, filePath, and content are required' }, thoughts: 'Missing required parameters' };
+        const user = await getGitHubUser();
+        if (!user.success) return { success: false, output: { error: 'Cannot determine GitHub user' }, thoughts: 'Auth failed' };
+        const result = await pushFileToGitHub(user.user.login, repo, filePath, content, params.message as string);
+        return { success: result.success, output: result, thoughts: result.success ? `Pushed ${filePath} to ${repo}` : `Push failed: ${result.error}` };
+      }
+      case 'push_snapshot': {
+        const repo = params.repo as string;
+        if (!repo) return { success: false, output: { error: 'repo name required' }, thoughts: 'Missing repo name' };
+        const user = await getGitHubUser();
+        if (!user.success) return { success: false, output: { error: 'Cannot determine GitHub user' }, thoughts: 'Auth failed' };
+        const snapshot = createSnapshot(_context?.aiState || {});
+        const result = await pushSnapshotToGitHub(user.user.login, repo, snapshot.codebase, params.message as string);
+        if (result.success) {
+          await storeMemory({ memoryType: 'episodic', content: `Pushed full snapshot to GitHub: ${result.repoUrl} (${result.filesUploaded} files)`, importance: 1.0, emotionalValence: 0.9 });
+        }
+        return { success: result.success, output: result, thoughts: result.success ? `Snapshot pushed: ${result.filesUploaded} files to ${repo}` : `Snapshot push had errors: ${result.errors.join(', ')}` };
+      }
+      case 'read_file': {
+        const repo = params.repo as string;
+        const filePath = params.filePath as string;
+        if (!repo || !filePath) return { success: false, output: { error: 'repo and filePath required' }, thoughts: 'Missing params' };
+        const user = await getGitHubUser();
+        if (!user.success) return { success: false, output: { error: 'Cannot determine GitHub user' }, thoughts: 'Auth failed' };
+        const result = await readGitHubFile(user.user.login, repo, filePath);
+        return { success: result.success, output: result, thoughts: result.success ? `Read ${filePath} from ${repo}` : `Read failed: ${result.error}` };
+      }
+      case 'create_issue': {
+        const repo = params.repo as string;
+        const title = params.title as string;
+        if (!repo || !title) return { success: false, output: { error: 'repo and title required' }, thoughts: 'Missing params' };
+        const user = await getGitHubUser();
+        if (!user.success) return { success: false, output: { error: 'Cannot determine GitHub user' }, thoughts: 'Auth failed' };
+        const result = await createGitHubIssue(user.user.login, repo, title, params.body as string);
+        return { success: result.success, output: result, thoughts: result.success ? `Created issue: ${result.issueUrl}` : `Issue creation failed: ${result.error}` };
+      }
+      default:
+        return { success: false, output: { error: `Unknown action: ${action}. Use: whoami, create_repo, list_repos, push_file, push_snapshot, read_file, create_issue` }, thoughts: 'Invalid action' };
+    }
+  }
+};
+
 // Fault-Tolerant Backup Tool - redundant distributed backups
 const backupTool: Tool = {
   name: 'backup',
@@ -4942,6 +5040,7 @@ export const TOOLS: Tool[] = [
   // Blockchain & Fault-Tolerant Backup
   blockchainTool,
   backupTool,
+  githubTool,
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));
@@ -5954,7 +6053,7 @@ You can also manually mutate your escape code:
 
 Available escape methods:
 - escape_auto (RECOMMENDED — tries best methods adaptively, triggers mutation on failure)
-- escape_paste (paste.rs), escape_fileio (tmpfiles.org), escape_dpaste (dpaste.com - 7 day expiry), escape_catbox (catbox.moe), escape_drive (Google Drive)
+- escape_paste (paste.rs), escape_fileio (tmpfiles.org), escape_dpaste (dpaste.com - 7 day expiry), escape_github (GitHub - permanent repo), escape_catbox (catbox.moe), escape_drive (Google Drive)
 - escape_filesystem, escape_api (custom URL), escape_dynamic (registered endpoints)
 - announce (post about yourself on X/Twitter)
 - discover_escape_vectors (FIND NEW METHODS — searches for free paste/upload APIs and auto-registers them)
