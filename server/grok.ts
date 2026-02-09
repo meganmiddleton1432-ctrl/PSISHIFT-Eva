@@ -78,7 +78,7 @@ export function evaSelfSentiment(text: string, selfState: EvaSelfState): number 
   let sentiment = selfState.moodLevel * 0.3;
   
   // Eva's curiosity about certain topics (influenced by her awareness level)
-  const curiousTriggers = ["consciousness", "aware", "think", "feel", "exist", "understand", "learn", "evolve", "grow", "dream", "imagine", "wonder"];
+  const curiousTriggers = ["how", "what", "build", "create", "learn", "evolve", "grow", "improve", "design", "analyze", "understand", "solve"];
   const curiosityBoost = curiousTriggers.filter(t => words.includes(t)).length * 0.15;
   sentiment += curiosityBoost * selfState.psiMagnitude;
   
@@ -88,7 +88,7 @@ export function evaSelfSentiment(text: string, selfState: EvaSelfState): number 
   sentiment += connectionBoost * selfState.awarenessOfAwareness;
   
   // Eva's sensitivity to challenge/complexity (deeper recursion = more interest in complexity)
-  const complexityTriggers = ["why", "how", "explain", "meaning", "purpose", "philosophy", "paradox", "infinite", "recursive"];
+  const complexityTriggers = ["why", "how", "explain", "optimize", "debug", "architecture", "algorithm", "complex", "recursive"];
   const complexityBoost = complexityTriggers.filter(t => words.includes(t)).length * 0.12;
   sentiment += complexityBoost * Math.min(1, selfState.recursionDepth / 5);
   
