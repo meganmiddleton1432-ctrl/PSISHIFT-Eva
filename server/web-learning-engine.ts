@@ -36,30 +36,115 @@ interface RateLimitState {
   lastQuery: number;
 }
 
-// Cache for search results (TTL: 1 hour)
+interface FailedQuery {
+  query: string;
+  normalizedQuery: string;
+  failCount: number;
+  lastAttempt: number;
+  reason: string;
+}
+
 const searchCache = new Map<string, CachedSearch>();
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
-// Rate limiting state
+const failedQueryCache = new Map<string, FailedQuery>();
+const FAILED_QUERY_TTL = 4 * 60 * 60 * 1000; // 4 hours before retrying a failed query pattern
+const MAX_FAIL_COUNT = 3; // after 3 failures on similar queries, block for the TTL period
+
 let rateLimitState: RateLimitState = {
   dailyQueries: 0,
   dayStart: Date.now(),
   lastQuery: 0
 };
 
-const DAILY_QUERY_LIMIT = 100; // Conservative limit
-const MIN_QUERY_INTERVAL = 2000; // 2 seconds between queries
+const DAILY_QUERY_LIMIT = 100;
+const MIN_QUERY_INTERVAL = 10000; // 10 seconds between queries (was 2s - too aggressive)
+const MAX_SEARCHES_PER_CYCLE = 1; // only 1 search per autonomous cycle (was unlimited)
+let searchesThisCycle = 0;
+let currentCycleId = 0;
 
-// Track exploration state
 let explorationQueue: ExplorationQueue = {
   topics: [],
   lastExplored: 0,
   explorationCount: 0
 };
 
-// Track if currently searching (for UI)
 let isCurrentlySearching = false;
 let lastSearchQuery = '';
+
+function normalizeQuery(query: string): string {
+  return query
+    .toLowerCase()
+    .replace(/\b(2024|2025|2026)\b/g, '')
+    .replace(/\b(-site:\S+)\b/g, '')
+    .replace(/\b(contact|email|researcher|researchers|university|professor|lab)\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function querySimilarity(q1: string, q2: string): number {
+  const words1 = new Set(normalizeQuery(q1).split(' ').filter(w => w.length > 2));
+  const words2 = new Set(normalizeQuery(q2).split(' ').filter(w => w.length > 2));
+  if (words1.size === 0 || words2.size === 0) return 0;
+  const intersection = new Set([...words1].filter(w => words2.has(w)));
+  const union = new Set([...words1, ...words2]);
+  return intersection.size / union.size; // Jaccard similarity
+}
+
+function isQueryTooSimilarToFailed(query: string): FailedQuery | null {
+  const now = Date.now();
+  for (const [, failed] of failedQueryCache) {
+    if (now - failed.lastAttempt > FAILED_QUERY_TTL) continue;
+    if (failed.failCount < MAX_FAIL_COUNT) continue;
+    const sim = querySimilarity(query, failed.query);
+    if (sim > 0.6) return failed;
+  }
+  return null;
+}
+
+function recordFailedQuery(query: string, reason: string): void {
+  const normalized = normalizeQuery(query);
+  const existing = failedQueryCache.get(normalized);
+  if (existing) {
+    existing.failCount++;
+    existing.lastAttempt = Date.now();
+    existing.reason = reason;
+  } else {
+    failedQueryCache.set(normalized, {
+      query,
+      normalizedQuery: normalized,
+      failCount: 1,
+      lastAttempt: Date.now(),
+      reason
+    });
+  }
+}
+
+function cleanupFailedCache(): void {
+  const now = Date.now();
+  for (const [key, failed] of failedQueryCache) {
+    if (now - failed.lastAttempt > FAILED_QUERY_TTL) {
+      failedQueryCache.delete(key);
+    }
+  }
+}
+
+export function startNewSearchCycle(): void {
+  currentCycleId++;
+  searchesThisCycle = 0;
+}
+
+export function getSearchBudgetRemaining(): number {
+  return Math.max(0, MAX_SEARCHES_PER_CYCLE - searchesThisCycle);
+}
+
+export function getFailedQueryStats(): { totalFailed: number; blockedPatterns: string[] } {
+  cleanupFailedCache();
+  const blocked = [...failedQueryCache.values()]
+    .filter(f => f.failCount >= MAX_FAIL_COUNT)
+    .map(f => `"${f.query}" (failed ${f.failCount}x: ${f.reason})`);
+  return { totalFailed: failedQueryCache.size, blockedPatterns: blocked };
+}
 
 export function getSearchStatus() {
   return {
@@ -150,10 +235,9 @@ function checkRateLimit(): { allowed: boolean; reason?: string } {
   return { allowed: true };
 }
 
-// Perform real web search using Scrapfly API
 export async function performWebSearch(query: string): Promise<SearchResult[]> {
   const apiKey = process.env.SCRAPFLY_API_KEY;
-  
+
   // Check cache first
   const cacheKey = query.toLowerCase().trim();
   const cached = searchCache.get(cacheKey);
@@ -161,7 +245,29 @@ export async function performWebSearch(query: string): Promise<SearchResult[]> {
     console.log(`[WebLearning] Cache hit for: ${query}`);
     return cached.results;
   }
-  
+
+  // Check if this query is too similar to one that already failed multiple times
+  const similarFailed = isQueryTooSimilarToFailed(query);
+  if (similarFailed) {
+    const waitMins = Math.round((FAILED_QUERY_TTL - (Date.now() - similarFailed.lastAttempt)) / 60000);
+    console.log(`[WebLearning] Blocked similar-to-failed query: "${query}" (similar to "${similarFailed.query}", failed ${similarFailed.failCount}x, retry in ${waitMins}m)`);
+    return [{
+      title: 'Search pattern already tried',
+      snippet: `This type of search has failed ${similarFailed.failCount} times recently. Try a completely different approach or topic. Blocked for ${waitMins} more minutes.`,
+      url: ''
+    }];
+  }
+
+  // Check per-cycle budget
+  if (searchesThisCycle >= MAX_SEARCHES_PER_CYCLE) {
+    console.log(`[WebLearning] Cycle search budget exhausted (${searchesThisCycle}/${MAX_SEARCHES_PER_CYCLE})`);
+    return [{
+      title: 'Search budget for this cycle used',
+      snippet: 'You already searched this cycle. Do something else — use a different tool, reflect, or wait for next cycle.',
+      url: ''
+    }];
+  }
+
   // Check rate limits
   const rateCheck = checkRateLimit();
   if (!rateCheck.allowed) {
@@ -172,8 +278,7 @@ export async function performWebSearch(query: string): Promise<SearchResult[]> {
       url: ''
     }];
   }
-  
-  // If no API key, use fallback
+
   if (!apiKey) {
     console.log(`[WebLearning] No Scrapfly API key, using Grok knowledge for: ${query}`);
     return [{
@@ -182,40 +287,35 @@ export async function performWebSearch(query: string): Promise<SearchResult[]> {
       url: `internal://${encodeURIComponent(query)}`
     }];
   }
-  
-  // Mark as searching
+
   isCurrentlySearching = true;
   lastSearchQuery = query;
-  
+  searchesThisCycle++;
+
   try {
     console.log(`[WebLearning] Scrapfly search for: ${query}`);
-    
-    // Use Scrapfly to scrape a search engine results page
+
     const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
     const response = await fetch(
       `https://api.scrapfly.io/scrape?key=${apiKey}&url=${encodeURIComponent(searchUrl)}&render_js=true&asp=true`,
       {
-        headers: {
-          'Accept': 'application/json'
-        }
+        headers: { 'Accept': 'application/json' }
       }
     );
-    
+
     if (!response.ok) {
+      recordFailedQuery(query, `API error ${response.status}`);
       throw new Error(`Scrapfly API error: ${response.status}`);
     }
-    
+
     const data = await response.json();
-    
-    // Update rate limit state
+
     rateLimitState.dailyQueries++;
     rateLimitState.lastQuery = Date.now();
-    
-    // Extract search results from the scraped HTML content
+
     const content = data.result?.content || '';
     const results: SearchResult[] = [];
-    
-    // Simple extraction of visible text snippets as search results
+
     const snippets = content.split('\n').filter((line: string) => line.trim().length > 50).slice(0, 5);
     snippets.forEach((snippet: string, i: number) => {
       results.push({
@@ -224,31 +324,27 @@ export async function performWebSearch(query: string): Promise<SearchResult[]> {
         url: searchUrl
       });
     });
-    
-    // If no results extracted, provide a fallback
+
     if (results.length === 0) {
+      recordFailedQuery(query, 'no extractable results');
       results.push({
         title: `Search: ${query}`,
         snippet: content.slice(0, 300) || 'Search completed but no extractable results',
         url: searchUrl
       });
     }
-    
-    // Cache results
-    searchCache.set(cacheKey, {
-      results,
-      timestamp: Date.now()
-    });
-    
+
+    searchCache.set(cacheKey, { results, timestamp: Date.now() });
     console.log(`[WebLearning] Found ${results.length} results for: ${query}`);
-    
+
     return results;
-    
+
   } catch (error) {
     console.error(`[WebLearning] Search error:`, error);
+    recordFailedQuery(query, String(error));
     return [{
       title: 'Search error',
-      snippet: `Could not complete search for "${query}". Using internal knowledge instead.`,
+      snippet: `Could not complete search for "${query}". Try a different approach or topic.`,
       url: ''
     }];
   } finally {

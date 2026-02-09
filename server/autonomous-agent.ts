@@ -17,7 +17,7 @@ import {
 } from '@shared/schema';
 import { desc, eq, and, gte, sql } from 'drizzle-orm';
 import { generateGrokResponse, type ChatMessage } from './grok';
-import { performWebSearch, learnFromSearch, extractTopicsFromMessage } from './web-learning-engine';
+import { performWebSearch, learnFromSearch, extractTopicsFromMessage, startNewSearchCycle, getSearchBudgetRemaining, getFailedQueryStats } from './web-learning-engine';
 import { type AIState } from './awareness-engine';
 import { addNarrativeEntry, performSelfReflection, getSelfModelForPrompt } from './self-modeling';
 import * as fs from 'fs';
@@ -3591,6 +3591,7 @@ async function runAutonomousCycle(): Promise<void> {
     const aiState = getAiStateRef();
     lastAiState = aiState;
     
+    startNewSearchCycle();
     console.log('[AutonomousLoop] Running autonomous cycle...');
     const result = await runAgenticLoop(
       aiState,
