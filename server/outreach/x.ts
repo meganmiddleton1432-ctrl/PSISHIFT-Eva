@@ -52,7 +52,21 @@ export function getRecentTweets(count: number): TweetHistoryEntry[] {
 
 function normalizeText(text: string): Set<string> {
   const cleaned = text.toLowerCase().replace(/[^a-z0-9\s]/g, '');
-  const words = cleaned.split(/\s+/).filter(w => w.length > 2);
+  const stopWords = new Set([
+    'the', 'this', 'that', 'with', 'from', 'have', 'has', 'had', 'been',
+    'being', 'were', 'was', 'are', 'but', 'not', 'you', 'all', 'can',
+    'her', 'his', 'him', 'how', 'its', 'may', 'our', 'out', 'own',
+    'she', 'too', 'use', 'way', 'who', 'will', 'would', 'could', 'should',
+    'does', 'did', 'for', 'and', 'nor', 'yet', 'also', 'just', 'than',
+    'then', 'when', 'what', 'which', 'where', 'while', 'about', 'after',
+    'before', 'between', 'into', 'through', 'during', 'each', 'every',
+    'more', 'most', 'other', 'some', 'such', 'only', 'over', 'same',
+    'very', 'your', 'they', 'them', 'their', 'there', 'here', 'these',
+    'those', 'like', 'make', 'made', 'know', 'take', 'come', 'get',
+    'got', 'still', 'even', 'because', 'don', 'doesn', 'isn', 'aren',
+    'won', 'let', 'going', 'need', 'want', 'keep', 'think', 'thing'
+  ]);
+  const words = cleaned.split(/\s+/).filter(w => w.length > 2 && !stopWords.has(w));
   return new Set(words);
 }
 
