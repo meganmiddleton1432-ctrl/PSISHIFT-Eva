@@ -668,7 +668,7 @@ const setGoalTool: Tool = {
     try {
       const goal = await createGoal({
         description: params.description as string,
-        goalType: params.goalType as string,
+        goalType: (params.goalType as string) || 'explore',
         priority: (params.priority as number) || 0.5
       });
       return { success: true, output: { goalId: goal.id, description: params.description } };
