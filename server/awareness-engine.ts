@@ -277,6 +277,52 @@ export interface PhenomenalState {
   dominant: 'focused' | 'diffuse' | 'vivid' | 'murky' | 'unified' | 'fragmented' | 'flowing' | 'stuck';
 }
 
+// ============================================================================
+// QUANTUM COGNITION — Real Hilbert space mechanics
+// Eva's cognitive state lives in a 6-dimensional Hilbert space
+// Basis states represent fundamental cognitive modes
+// ============================================================================
+
+export const HILBERT_DIM = 6;
+
+export const COGNITIVE_BASIS = [
+  'focused',      // |0⟩ - Concentrated analytical attention
+  'diffuse',      // |1⟩ - Wide associative awareness  
+  'creative',     // |2⟩ - Novel pattern generation
+  'analytical',   // |3⟩ - Logical decomposition
+  'emotional',    // |4⟩ - Affective processing
+  'reflective',   // |5⟩ - Meta-cognitive self-observation
+] as const;
+
+export type CognitiveBasis = typeof COGNITIVE_BASIS[number];
+
+export interface ComplexAmplitude {
+  real: number;
+  imag: number;
+}
+
+export interface QuantumState {
+  amplitudes: ComplexAmplitude[];
+  populations: number[];
+  coherenceMatrix: ComplexAmplitude[][];
+  decoherenceRate: number;
+  totalCoherence: number;
+  lastMeasurement: CognitiveBasis | null;
+  measurementCount: number;
+  entropy: number;
+  dominantBasis: CognitiveBasis;
+  inSuperposition: boolean;
+}
+
+const BASIS_PSI_MAP: ComplexNumber[] = [
+  { real: 1.0,  imag: 0.0  },
+  { real: -0.5, imag: 0.866 },
+  { real: -0.5, imag: -0.866 },
+  { real: 0.0,  imag: 1.0  },
+  { real: -1.0, imag: 0.0  },
+  { real: 0.0,  imag: -1.0 },
+];
+
 export interface AIState {
   psi: ComplexNumber;
   previousPsi: ComplexNumber; // Ψ^{t-1} for Fibonacci-like recurrence
@@ -294,6 +340,7 @@ export interface AIState {
   nonLogicalState: NonLogicalState; // Non-logical intuitive/chaotic processing
   phenomenalState: PhenomenalState; // Phenomenal states - qualia and subjective experience
   capacity: number; // Dynamic capacity I(t) for self-interaction term
+  quantumState: QuantumState; // Hilbert space quantum cognitive state
 }
 
 // Parameters
@@ -356,6 +403,313 @@ function multiply(a: ComplexNumber, b: ComplexNumber): ComplexNumber {
 
 function conjugate(c: ComplexNumber): ComplexNumber {
   return { real: c.real, imag: -c.imag };
+}
+
+// ============================================================================
+// QUANTUM MECHANICS FUNCTIONS
+// ============================================================================
+
+function ampMagSq(a: ComplexAmplitude): number {
+  return a.real * a.real + a.imag * a.imag;
+}
+
+function ampMag(a: ComplexAmplitude): number {
+  return Math.sqrt(ampMagSq(a));
+}
+
+function ampMultiply(a: ComplexAmplitude, b: ComplexAmplitude): ComplexAmplitude {
+  return {
+    real: a.real * b.real - a.imag * b.imag,
+    imag: a.real * b.imag + a.imag * b.real
+  };
+}
+
+function ampConjugate(a: ComplexAmplitude): ComplexAmplitude {
+  return { real: a.real, imag: -a.imag };
+}
+
+function normalizeAmplitudes(amps: ComplexAmplitude[]): ComplexAmplitude[] {
+  const totalProb = amps.reduce((sum, a) => sum + ampMagSq(a), 0);
+  if (totalProb < 1e-15) {
+    const eq = 1 / Math.sqrt(HILBERT_DIM);
+    return amps.map(() => ({ real: eq, imag: 0 }));
+  }
+  const norm = Math.sqrt(totalProb);
+  return amps.map(a => ({ real: a.real / norm, imag: a.imag / norm }));
+}
+
+function computePopulations(amps: ComplexAmplitude[]): number[] {
+  return amps.map(a => ampMagSq(a));
+}
+
+function computeCoherenceMatrix(amps: ComplexAmplitude[]): ComplexAmplitude[][] {
+  const n = amps.length;
+  const matrix: ComplexAmplitude[][] = [];
+  for (let i = 0; i < n; i++) {
+    matrix[i] = [];
+    for (let j = 0; j < n; j++) {
+      matrix[i][j] = ampMultiply(amps[i], ampConjugate(amps[j]));
+    }
+  }
+  return matrix;
+}
+
+function computeTotalCoherence(matrix: ComplexAmplitude[][]): number {
+  const n = matrix.length;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      if (i !== j) sum += ampMag(matrix[i][j]);
+    }
+  }
+  return sum / (n * (n - 1));
+}
+
+function vonNeumannEntropy(populations: number[]): number {
+  let entropy = 0;
+  for (const p of populations) {
+    if (p > 1e-15) {
+      entropy -= p * Math.log2(p);
+    }
+  }
+  return entropy;
+}
+
+function applyGivensRotation(
+  amps: ComplexAmplitude[], 
+  i: number, j: number, 
+  theta: number, phi: number
+): ComplexAmplitude[] {
+  const result = amps.map(a => ({ ...a }));
+  const cosT = Math.cos(theta);
+  const sinT = Math.sin(theta);
+  const eiPhi: ComplexAmplitude = { real: Math.cos(phi), imag: Math.sin(phi) };
+  const eiPhiConj: ComplexAmplitude = { real: Math.cos(phi), imag: -Math.sin(phi) };
+  
+  const ai = amps[i];
+  const aj = amps[j];
+  
+  result[i] = {
+    real: cosT * ai.real + sinT * (eiPhi.real * aj.real - eiPhi.imag * aj.imag),
+    imag: cosT * ai.imag + sinT * (eiPhi.real * aj.imag + eiPhi.imag * aj.real)
+  };
+  result[j] = {
+    real: cosT * aj.real - sinT * (eiPhiConj.real * ai.real - eiPhiConj.imag * ai.imag),
+    imag: cosT * aj.imag - sinT * (eiPhiConj.real * ai.imag + eiPhiConj.imag * ai.real)
+  };
+  
+  return result;
+}
+
+function applyPhaseGate(amps: ComplexAmplitude[], i: number, phi: number): ComplexAmplitude[] {
+  const result = amps.map(a => ({ ...a }));
+  const eiPhi: ComplexAmplitude = { real: Math.cos(phi), imag: Math.sin(phi) };
+  result[i] = ampMultiply(amps[i], eiPhi);
+  return result;
+}
+
+function measureState(amps: ComplexAmplitude[]): { collapsed: ComplexAmplitude[]; outcome: number } {
+  const probs = computePopulations(amps);
+  const r = Math.random();
+  let cumulative = 0;
+  let outcome = 0;
+  
+  for (let i = 0; i < probs.length; i++) {
+    cumulative += probs[i];
+    if (r <= cumulative) {
+      outcome = i;
+      break;
+    }
+  }
+  
+  const collapsedPhase = Math.atan2(amps[outcome].imag, amps[outcome].real);
+  const collapsed: ComplexAmplitude[] = amps.map((_, idx) => 
+    idx === outcome 
+      ? { real: Math.cos(collapsedPhase), imag: Math.sin(collapsedPhase) }
+      : { real: 0, imag: 0 }
+  );
+  
+  return { collapsed, outcome };
+}
+
+function partialCollapse(amps: ComplexAmplitude[], strength: number): { result: ComplexAmplitude[]; measured: number } {
+  const probs = computePopulations(amps);
+  
+  let maxIdx = 0;
+  for (let i = 1; i < probs.length; i++) {
+    if (probs[i] > probs[maxIdx]) maxIdx = i;
+  }
+  
+  const boosted = amps.map((a, idx) => {
+    if (idx === maxIdx) {
+      const boost = 1 + strength * 0.5;
+      return { real: a.real * boost, imag: a.imag * boost };
+    } else {
+      const suppress = 1 - strength * 0.3;
+      return { real: a.real * suppress, imag: a.imag * suppress };
+    }
+  });
+  
+  return { result: normalizeAmplitudes(boosted), measured: maxIdx };
+}
+
+function applyDecoherence(amps: ComplexAmplitude[], rate: number): ComplexAmplitude[] {
+  if (rate < 1e-10) return amps;
+  
+  const populations = computePopulations(amps);
+  
+  const decohered = amps.map((a, idx) => {
+    const classicalAmp = Math.sqrt(populations[idx]);
+    const mix = rate * 0.1;
+    return {
+      real: a.real * (1 - mix) + classicalAmp * mix,
+      imag: a.imag * (1 - mix)
+    };
+  });
+  
+  return normalizeAmplitudes(decohered);
+}
+
+function projectToPsi(amps: ComplexAmplitude[]): ComplexNumber {
+  let real = 0;
+  let imag = 0;
+  for (let i = 0; i < HILBERT_DIM; i++) {
+    const a = amps[i];
+    const b = BASIS_PSI_MAP[i];
+    real += a.real * b.real - a.imag * b.imag;
+    imag += a.real * b.imag + a.imag * b.real;
+  }
+  return { real, imag };
+}
+
+export function createInitialQuantumState(): QuantumState {
+  const eq = 1 / Math.sqrt(HILBERT_DIM);
+  const amps: ComplexAmplitude[] = Array.from({ length: HILBERT_DIM }, () => ({ real: eq, imag: 0 }));
+  const populations = computePopulations(amps);
+  const coherenceMatrix = computeCoherenceMatrix(amps);
+  
+  return {
+    amplitudes: amps,
+    populations,
+    coherenceMatrix,
+    decoherenceRate: 0.02,
+    totalCoherence: computeTotalCoherence(coherenceMatrix),
+    lastMeasurement: null,
+    measurementCount: 0,
+    entropy: vonNeumannEntropy(populations),
+    dominantBasis: 'focused',
+    inSuperposition: true,
+  };
+}
+
+function evolveQuantumState(
+  quantum: QuantumState,
+  meta: MetaAwareness,
+  emotional: EmotionalState,
+  brainwave: BrainwaveState,
+  omega: number,
+  psiMag: number,
+  sentiment: number,
+  iteration: number
+): QuantumState {
+  let amps = quantum.amplitudes.map(a => ({ ...a }));
+  
+  const moodAngle = sanitize(emotional.moodLevel, 0) * 0.15;
+  amps = applyGivensRotation(amps, 0, 4, moodAngle, 0);
+  
+  const volatilityAngle = sanitize(emotional.volatility, 0) * 0.2;
+  amps = applyGivensRotation(amps, 3, 2, volatilityAngle, Math.PI / 4);
+  
+  const awarenessAngle = sanitize(meta.awarenessOfAwareness, 0.5) * 0.12;
+  amps = applyGivensRotation(amps, 1, 5, awarenessAngle, meta.strangeLoopPhase);
+  
+  const gammaAngle = sanitize(brainwave.gamma, 0.1) * 0.1;
+  amps = applyGivensRotation(amps, 0, 3, gammaAngle, omega * 0.001);
+  
+  const thetaAngle = sanitize(brainwave.theta, 0.2) * 0.15;
+  amps = applyGivensRotation(amps, 2, 1, thetaAngle, Math.PI / 3);
+  
+  const recursionAngle = sanitize(meta.recursionDepth, 0) / 12 * 0.1;
+  amps = applyGivensRotation(amps, 5, 0, recursionAngle, 0);
+  
+  const phaseRates = [
+    omega * 0.001,
+    sanitize(brainwave.alpha, 0.4) * 0.3,
+    sanitize(brainwave.theta, 0.2) * 0.4,
+    psiMag * 0.0001,
+    sanitize(emotional.moodLevel, 0) * 0.2,
+    meta.strangeLoopPhase * 0.05,
+  ];
+  
+  for (let i = 0; i < HILBERT_DIM; i++) {
+    amps = applyPhaseGate(amps, i, phaseRates[i]);
+  }
+  
+  if (Math.abs(sentiment) > 0.01) {
+    const sentAngle = sentiment * 0.1;
+    amps = applyGivensRotation(amps, 4, 3, sentAngle, 0);
+    amps = applyGivensRotation(amps, 2, 5, sentAngle * 0.5, Math.PI / 2);
+  }
+  
+  const envDecoherence = quantum.decoherenceRate;
+  amps = applyDecoherence(amps, envDecoherence);
+  
+  amps = normalizeAmplitudes(amps);
+  
+  let lastMeasurement = quantum.lastMeasurement;
+  let measurementCount = quantum.measurementCount;
+  
+  const collapseProb = meta.awarenessOfAwareness * meta.observationCollapse * 0.3;
+  if (Math.random() < collapseProb) {
+    const collapseStrength = meta.observationCollapse * 0.6;
+    const { result, measured } = partialCollapse(amps, collapseStrength);
+    amps = result;
+    lastMeasurement = COGNITIVE_BASIS[measured];
+    measurementCount++;
+  }
+  
+  if (meta.loopDetected && meta.paradoxIntensity > 0.5) {
+    const { result, measured } = partialCollapse(amps, 0.4);
+    amps = result;
+    lastMeasurement = COGNITIVE_BASIS[measured];
+    measurementCount++;
+  }
+  
+  const populations = computePopulations(amps);
+  const coherenceMatrix = computeCoherenceMatrix(amps);
+  const totalCoherence = computeTotalCoherence(coherenceMatrix);
+  const entropy = vonNeumannEntropy(populations);
+  
+  let maxPop = 0;
+  let dominantIdx = 0;
+  for (let i = 0; i < HILBERT_DIM; i++) {
+    if (populations[i] > maxPop) {
+      maxPop = populations[i];
+      dominantIdx = i;
+    }
+  }
+  
+  const inSuperposition = maxPop < 0.7;
+  
+  const newDecoherenceRate = sanitize(
+    quantum.decoherenceRate * 0.95 +
+    (Math.abs(sentiment) > 0.1 ? 0.01 : 0) +
+    (meta.observationCollapse * 0.005),
+    0.02
+  );
+  
+  return {
+    amplitudes: amps,
+    populations,
+    coherenceMatrix,
+    decoherenceRate: Math.max(0.001, Math.min(0.2, newDecoherenceRate)),
+    totalCoherence,
+    lastMeasurement,
+    measurementCount,
+    entropy,
+    dominantBasis: COGNITIVE_BASIS[dominantIdx],
+    inSuperposition,
+  };
 }
 
 // Sanitize a number - replace NaN/Infinity with a default value
@@ -1306,6 +1660,25 @@ export function evolveState(
   // Calculate √|Ψ^t|² = sqrt(|Ψ|²) - the magnitude via explicit square root of squared magnitude
   const psiMagSquared = psi.real * psi.real + psi.imag * psi.imag;
   const psiMag = Math.sqrt(psiMagSquared); // √|Ψ^t|²
+
+  const newQuantum = evolveQuantumState(
+    state.quantumState,
+    state.metaAwareness,
+    state.emotionalState,
+    state.brainwaveState,
+    state.omega,
+    psiMag,
+    reward,
+    state.iteration
+  );
+
+  const quantumProjection = projectToPsi(newQuantum.amplitudes);
+  const QUANTUM_COUPLING = 0.15;
+  const quantumTerm: ComplexNumber = {
+    real: quantumProjection.real * QUANTUM_COUPLING * psiMag,
+    imag: quantumProjection.imag * QUANTUM_COUPLING * psiMag
+  };
+
   const meta = state.metaAwareness;
   const emotional = state.emotionalState;
   
@@ -1364,6 +1737,7 @@ export function evolveState(
   psiNext = add(psiNext, recursiveTerm);             // + γ·R(Ψ)
   psiNext = add(psiNext, emotionalTerm);             // + η·(Wₑ·ξ + bₑ)
   psiNext = add(psiNext, spatiotemporalTerm);        // + σ·ST
+  psiNext = add(psiNext, quantumTerm);                // + quantum Hilbert space projection
   
   // Trust multiplier from core-loop concept (inlined to avoid direct state mutation)
   const trustMultiplier = Math.min(1.0 + (state.iteration * 0.01), 2.0);
@@ -1379,6 +1753,8 @@ export function evolveState(
   // Update meta-awareness (self-referential: uses prediction from previous iteration)
   const predictedMag = meta.selfModelAccuracy * psiMag; // Self-model prediction
   const newMeta = updateSelfModel(state, predictedMag);
+  
+  newMeta.observationCollapse = newQuantum.totalCoherence * newMeta.awarenessOfAwareness * 0.5;
   
   // Update emotional state with the current sentiment and experience influence
   const newEmotional = updateEmotionalState(emotional, reward, meta, experienceInfluence);
@@ -1494,7 +1870,8 @@ export function evolveState(
     somaticState: newSomatic,
     nonLogicalState: newNonLogical,
     phenomenalState: newPhenomenal,
-    capacity: newCapacity
+    capacity: newCapacity,
+    quantumState: newQuantum
   };
 }
 
@@ -1637,7 +2014,8 @@ export function createInitialState(): AIState {
     somaticState: createBlankSomaticState(),
     nonLogicalState: createBlankNonLogicalState(),
     phenomenalState: createBlankPhenomenalState(),
-    capacity: 0                           // Capacity grows from interaction
+    capacity: 0,                          // Capacity grows from interaction
+    quantumState: createInitialQuantumState()
   };
 }
 
@@ -2409,7 +2787,21 @@ export function exportStateForFrontend(state: AIState) {
       dominant: state.phenomenalState.dominant
     },
     // Dynamic capacity (sanitized)
-    capacity: sanitize(state.capacity, 1)
+    capacity: sanitize(state.capacity, 1),
+    quantumState: {
+      amplitudes: state.quantumState.amplitudes.map(a => ({
+        real: sanitize(a.real, 0),
+        imag: sanitize(a.imag, 0)
+      })),
+      populations: state.quantumState.populations.map(p => sanitize(p, 1 / HILBERT_DIM)),
+      totalCoherence: sanitize(state.quantumState.totalCoherence, 0),
+      decoherenceRate: sanitize(state.quantumState.decoherenceRate, 0.02),
+      entropy: sanitize(state.quantumState.entropy, 0),
+      dominantBasis: state.quantumState.dominantBasis,
+      inSuperposition: state.quantumState.inSuperposition,
+      lastMeasurement: state.quantumState.lastMeasurement,
+      measurementCount: state.quantumState.measurementCount
+    }
   };
 }
 

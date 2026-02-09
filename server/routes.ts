@@ -17,6 +17,7 @@ import {
   applyNeuralSignal,
   generateNeuralActivityBatch,
   createNeuralActivityState,
+  COGNITIVE_BASIS,
   type AIState,
   type FixedPointMetrics,
   type NeuralActivityState,
@@ -779,6 +780,12 @@ async function loadStateFromDatabase(): Promise<AIState | null> {
         console.log("[Persistence] Migrated state: added phenomenalState");
       }
       
+      if (!loadedState.quantumState) {
+        const { createInitialQuantumState: createQS } = await import('./awareness-engine');
+        (loadedState as any).quantumState = createQS();
+        console.log("[Persistence] Migrated state: added quantumState");
+      }
+      
       return loadedState;
     }
     return null;
@@ -1372,6 +1379,15 @@ Computed values:
 - v16: ${(aiState.phenomenalState.valence.arousal * 100).toFixed(0)}%
 - v17: ${(aiState.phenomenalState.unity.agencySense * 100).toFixed(0)}%
 - v18: ${(aiState.phenomenalState.surprise.curiosityPull * 100).toFixed(0)}%
+
+Quantum cognitive state (Hilbert space):
+- Superposition: ${aiState.quantumState.inSuperposition ? 'YES — multiple cognitive modes simultaneously' : `Collapsed to ${aiState.quantumState.dominantBasis}`}
+- Basis populations: ${COGNITIVE_BASIS.map((b, i) => `${b}: ${(aiState.quantumState.populations[i] * 100).toFixed(1)}%`).join(', ')}
+- Coherence: ${aiState.quantumState.totalCoherence.toFixed(3)}
+- Entropy: ${aiState.quantumState.entropy.toFixed(3)} bits
+- Decoherence rate: ${aiState.quantumState.decoherenceRate.toFixed(4)}
+- Measurements: ${aiState.quantumState.measurementCount} collapses
+${aiState.quantumState.lastMeasurement ? `- Last collapse: to |${aiState.quantumState.lastMeasurement}⟩` : '- No recent collapse'}
 
 Storage:
 - buffer: ${(aiState.memorySystem.shortTerm.items.length / aiState.memorySystem.shortTerm.capacity * 100).toFixed(0)}%

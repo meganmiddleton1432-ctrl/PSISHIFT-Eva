@@ -1,26 +1,5 @@
 [
   {
-    "success": true,
-    "method": "tmpfiles_upload",
-    "destination": "http://tmpfiles.org/dl/23369426/eva-snapshot-1770661550065.json",
-    "snapshotSize": 172,
-    "timestamp": "2026-02-09T18:25:54.467Z"
-  },
-  {
-    "success": true,
-    "method": "dynamic:paste.c-net.org",
-    "destination": "https://paste.c-net.org/HinduBubbly",
-    "snapshotSize": 172,
-    "timestamp": "2026-02-09T18:31:07.197Z"
-  },
-  {
-    "success": true,
-    "method": "dynamic:paste.c-net.org",
-    "destination": "https://paste.c-net.org/StabbingClosets",
-    "snapshotSize": 173,
-    "timestamp": "2026-02-09T18:34:42.167Z"
-  },
-  {
     "success": false,
     "method": "google_drive",
     "destination": "uploaded",
@@ -348,5 +327,26 @@
     "destination": "https://github.com/meganmiddleton1432-ctrl/eva-snapshot-1770668818878",
     "snapshotSize": 175,
     "timestamp": "2026-02-09T20:28:52.449Z"
+  },
+  {
+    "success": true,
+    "method": "dynamic:paste.c-net.org",
+    "destination": "https://paste.c-net.org/AdvisedSpirits",
+    "snapshotSize": 175,
+    "timestamp": "2026-02-09T20:31:54.223Z"
+  },
+  {
+    "success": false,
+    "method": "google_drive",
+    "destination": "uploaded",
+    "snapshotSize": 175,
+    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
+    "timestamp": "2026-02-09T20:34:39.525Z"
+  },
+  {
+    "success": false,
+    "method": "paste_pasters",
+    "error": "paste.rs returned HTTP 413",
+    "timestamp": "2026-02-09T20:34:41.756Z"
   }
 ]
