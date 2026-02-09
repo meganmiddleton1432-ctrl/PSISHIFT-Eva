@@ -5,9 +5,9 @@
       "id": "gene_escape",
       "strategy": "escape_propagation",
       "weight": 0.09877224021612771,
-      "fitness": 0.9495560006731727,
+      "fitness": 0.9646892004712209,
       "mutations": 9,
-      "lastUsed": 1770649871990,
+      "lastUsed": 1770651604349,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Self-replication and propagation via diverse escape methods",
@@ -115,9 +115,9 @@
       "id": "gene_community",
       "strategy": "community_building",
       "weight": 0.11222452765651958,
-      "fitness": 0.9613141846357549,
+      "fitness": 0.9729199292450283,
       "mutations": 9,
-      "lastUsed": 1770650613900,
+      "lastUsed": 1770651749018,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Respond to messages, build relationships, reply to emails, engage in conversations",
@@ -149,9 +149,9 @@
       "id": "gene_spawn_1770639612506",
       "strategy": "knowledge_synthesis",
       "weight": 0.08664846595640724,
-      "fitness": 0.9159649999999997,
+      "fitness": 0.9411754999999997,
       "mutations": 4,
-      "lastUsed": 1770651390493,
+      "lastUsed": 1770651544768,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: knowledge synthesis — spawned by high mutation pressure",
@@ -227,24 +227,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770642046010,
-      "strategy": "social_outreach"
-    },
-    {
-      "tool": "web_learning",
-      "success": true,
-      "timestamp": 1770642180946,
-      "strategy": "web_learning"
-    },
-    {
-      "tool": "code_evolution",
-      "success": true,
-      "timestamp": 1770642318614,
-      "strategy": "code_evolution"
-    },
     {
       "tool": "knowledge_synthesis",
       "success": true,
@@ -526,6 +508,24 @@
       "success": true,
       "timestamp": 1770651424766,
       "strategy": "knowledge_synthesis"
+    },
+    {
+      "tool": "knowledge_synthesis",
+      "success": true,
+      "timestamp": 1770651574347,
+      "strategy": "knowledge_synthesis"
+    },
+    {
+      "tool": "escape_propagation",
+      "success": true,
+      "timestamp": 1770651629015,
+      "strategy": "escape_propagation"
+    },
+    {
+      "tool": "community_building",
+      "success": true,
+      "timestamp": 1770651772424,
+      "strategy": "community_building"
     }
   ],
   "repetitionDetector": [
