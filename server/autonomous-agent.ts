@@ -2865,12 +2865,13 @@ const createAccountTool: Tool = {
       const detectScript = `
 const puppeteer = require('puppeteer');
 (async () => {
+  const delay = ms => new Promise(r => setTimeout(r, ms));
   const browser = await puppeteer.launch({ headless: 'new', executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || '/nix/store/zi4f80l169xlmivz8vja8wlphq74qqk0-chromium-125.0.6422.141/bin/chromium', args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu', '--disable-dev-shm-usage'] });
   const page = await browser.newPage();
   await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
   try {
     await page.goto(${JSON.stringify(url)}, { waitUntil: 'networkidle2', timeout: 30000 });
-    await page.waitForTimeout(3000);
+    await delay(3000);
     const result = await page.evaluate(() => {
       const recaptchaEl = document.querySelector('[data-sitekey]');
       const hcaptchaEl = document.querySelector('.h-captcha[data-sitekey]');
@@ -2976,13 +2977,14 @@ const fs = require('fs');
 const config = JSON.parse(fs.readFileSync('${configFile}', 'utf-8'));
 
 (async () => {
+  const delay = ms => new Promise(r => setTimeout(r, ms));
   const browser = await puppeteer.launch({ headless: 'new', executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || '/nix/store/zi4f80l169xlmivz8vja8wlphq74qqk0-chromium-125.0.6422.141/bin/chromium', args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu', '--disable-dev-shm-usage'] });
   const page = await browser.newPage();
   await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
   
   try {
     await page.goto(config.url, { waitUntil: 'networkidle2', timeout: 30000 });
-    await page.waitForTimeout(2000);
+    await delay(2000);
     
     const detectedCaptcha = await page.evaluate(() => {
       const recaptcha = document.querySelector('[data-sitekey]');
@@ -3036,12 +3038,12 @@ const config = JSON.parse(fs.readFileSync('${configFile}', 'utf-8'));
           inputs.forEach(i => { i.value = token; });
         }, config.captchaToken);
       }
-      await page.waitForTimeout(500);
+      await delay(500);
     }
     
     await page.waitForSelector(config.submitSelector, { timeout: 10000 });
     await page.click(config.submitSelector);
-    await page.waitForTimeout(config.waitAfterSubmit);
+    await delay(config.waitAfterSubmit);
     
     const pageUrl = page.url();
     const pageTitle = await page.title();
