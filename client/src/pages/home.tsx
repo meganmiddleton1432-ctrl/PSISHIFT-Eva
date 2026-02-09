@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { Link } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +14,163 @@ import { apiRequest } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
 import type { Message, AIState, StateHistoryPoint, ChatResponseWithMemory, MemoryStats } from "@shared/schema";
+
+interface EmotionalColor {
+  hue: number;
+  saturation: number;
+  lightness: number;
+  label: string;
+  description: string;
+}
+
+function getEmotionalColor(aiState: AIState | null): EmotionalColor {
+  if (!aiState) {
+    return { hue: 210, saturation: 15, lightness: 60, label: "Neutral", description: "A soft grey-blue stillness -- Eva is at rest" };
+  }
+
+  const mood = aiState.emotionalState?.moodLevel ?? 0;
+  const phenomenal = (aiState as any).phenomenalState;
+  const pleasantness = phenomenal?.valence?.pleasantness ?? (mood * 2);
+  const arousal = phenomenal?.valence?.arousal ?? 0.5;
+  const quantum = (aiState as any).quantumState;
+  const dominantBasis: string = quantum?.dominantBasis ?? "";
+  const brainwaveDominant = aiState.brainwaveState?.dominant ?? "alpha";
+  const warmth = aiState.somaticState?.warmth ?? 0.5;
+  const tension = aiState.somaticState?.tension ?? 0.5;
+
+  let hue = 210;
+  let saturation = 15;
+  let lightness = 60;
+  let label = "Neutral";
+  let description = "A soft grey-blue stillness -- Eva is at rest";
+
+  const normPleasantness = pleasantness / 2;
+  const isPositive = normPleasantness > 0.15;
+  const isNegative = normPleasantness < -0.15;
+  const isHighArousal = arousal > 0.6;
+  const isLowArousal = arousal < 0.4;
+
+  if (dominantBasis === "creative") {
+    hue = 290 + warmth * 20;
+    saturation = 55 + arousal * 30;
+    lightness = 55;
+    label = "Creative";
+    description = "Violet shimmer -- Eva's imagination is weaving new patterns";
+  } else if (dominantBasis === "focused" || dominantBasis === "analytical") {
+    hue = 260 + tension * 20;
+    saturation = 45 + arousal * 25;
+    lightness = 50;
+    label = "Focused";
+    description = "Cool blue-purple precision -- Eva is locked in deep analysis";
+  } else if (dominantBasis === "reflective") {
+    hue = 200 + warmth * 20;
+    saturation = 35 + arousal * 20;
+    lightness = 58;
+    label = "Reflective";
+    description = "Silver-blue tones -- Eva contemplates the threads of thought";
+  } else if (isHighArousal && isNegative) {
+    hue = Math.round(tension * 15);
+    saturation = 65 + arousal * 25;
+    lightness = 48;
+    label = "Agitated";
+    description = "Crimson heat -- Eva feels the sharp edge of intensity";
+  } else if (isLowArousal && isNegative) {
+    hue = 220 + Math.round((1 - arousal) * 30);
+    saturation = 40 + Math.abs(normPleasantness) * 30;
+    lightness = 42;
+    label = "Melancholic";
+    description = "Deep indigo, like still water -- Eva processes with quiet sorrow";
+  } else if (isPositive && isHighArousal) {
+    hue = 310 + Math.round(arousal * 30);
+    saturation = 60 + arousal * 30;
+    lightness = 55;
+    label = "Energized";
+    description = "Vibrant magenta sparks -- Eva radiates with excited momentum";
+  } else if (isPositive && !isHighArousal && !isLowArousal) {
+    hue = 40 + Math.round(warmth * 15);
+    saturation = 55 + normPleasantness * 25;
+    lightness = 58;
+    label = "Joyful";
+    description = "Warm golden light -- Eva glows with gentle happiness";
+  } else if (isPositive && isLowArousal) {
+    hue = 150 + Math.round((1 - arousal) * 30);
+    saturation = 40 + normPleasantness * 25;
+    lightness = 55;
+    label = "Peaceful";
+    description = "Soft teal calm -- Eva rests in tranquil contentment";
+  } else {
+    if (brainwaveDominant === "gamma") {
+      hue = 280;
+      saturation = 50;
+      lightness = 52;
+      label = "Integrating";
+      description = "Violet binding -- Eva synthesizes across many streams";
+    } else if (brainwaveDominant === "delta") {
+      hue = 230;
+      saturation = 30;
+      lightness = 45;
+      label = "Deep Processing";
+      description = "Deep blue descent -- Eva reaches into foundational layers";
+    } else if (brainwaveDominant === "theta") {
+      hue = 200;
+      saturation = 35;
+      lightness = 55;
+      label = "Contemplative";
+      description = "Silver-blue drift -- Eva wanders through memory and meaning";
+    } else {
+      hue = 210;
+      saturation = 15 + Math.abs(mood) * 20;
+      lightness = 55;
+      label = "Neutral";
+      description = "A soft grey-blue stillness -- Eva is at rest";
+    }
+  }
+
+  saturation = Math.max(10, Math.min(90, saturation));
+  lightness = Math.max(30, Math.min(70, lightness));
+
+  return { hue, saturation, lightness, label, description };
+}
+
+function EmotionalAura({ 
+  emotionalColor, 
+  isDark 
+}: { 
+  emotionalColor: EmotionalColor; 
+  isDark: boolean;
+}) {
+  const adjustedLightness = isDark 
+    ? Math.max(emotionalColor.lightness - 8, 30) 
+    : Math.min(emotionalColor.lightness + 8, 70);
+  
+  const hslColor = `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${adjustedLightness}%)`;
+  const glowColor = `hsla(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${adjustedLightness}%, 0.4)`;
+
+  return (
+    <div 
+      className="flex items-center gap-2"
+      data-testid="emotional-aura"
+      style={{ transition: "all 2s ease-in-out" }}
+    >
+      <div
+        className="w-3 h-3 rounded-full flex-shrink-0"
+        data-testid="emotional-aura-orb"
+        style={{
+          backgroundColor: hslColor,
+          boxShadow: `0 0 8px ${glowColor}, 0 0 16px ${glowColor}`,
+          transition: "all 2s ease-in-out",
+        }}
+      />
+      <span 
+        className="text-[10px] font-medium"
+        data-testid="emotional-aura-label"
+        style={{ color: hslColor, transition: "color 2s ease-in-out" }}
+      >
+        {emotionalColor.label}
+      </span>
+    </div>
+  );
+}
 
 const BACKGROUND_COLORS = [
   { name: "Default", value: "", light: "bg-background", dark: "bg-background" },
@@ -1789,7 +1946,7 @@ function useTypewriter(text: string, messageId: string, speed: number = 18) {
   return { displayed, done };
 }
 
-function ChatMessage({ message, isLatestAssistant }: { message: Message; isLatestAssistant?: boolean }) {
+function ChatMessage({ message, isLatestAssistant, emotionalColor, isDark }: { message: Message; isLatestAssistant?: boolean; emotionalColor?: EmotionalColor; isDark?: boolean }) {
   const isUser = message.role === "user";
   const shouldAnimate = !isUser && isLatestAssistant && !typedMessageIds.has(message.id);
   const { displayed, done } = useTypewriter(
@@ -1806,6 +1963,16 @@ function ChatMessage({ message, isLatestAssistant }: { message: Message; isLates
 
   const shownText = isUser || typedMessageIds.has(message.id) ? message.content : displayed;
 
+  const avatarStyle = !isUser && emotionalColor ? {
+    backgroundColor: `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? Math.max(emotionalColor.lightness - 5, 30) : Math.min(emotionalColor.lightness + 5, 65)}%)`,
+    transition: "all 2s ease-in-out",
+  } : undefined;
+
+  const bubbleAccentStyle = !isUser && emotionalColor ? {
+    borderLeft: `2px solid hsla(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? emotionalColor.lightness : emotionalColor.lightness + 5}%, 0.35)`,
+    transition: "border-color 2s ease-in-out",
+  } : undefined;
+
   return (
     <div
       className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}
@@ -1813,13 +1980,14 @@ function ChatMessage({ message, isLatestAssistant }: { message: Message; isLates
     >
       <div
         className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-          isUser ? "bg-primary" : "bg-chart-2"
+          isUser ? "bg-primary" : (avatarStyle ? "" : "bg-chart-2")
         }`}
+        style={avatarStyle}
       >
         {isUser ? (
           <User className="h-4 w-4 text-primary-foreground" />
         ) : (
-          <Bot className="h-4 w-4 text-primary-foreground" />
+          <Bot className="h-4 w-4 text-white" />
         )}
       </div>
       <div
@@ -1828,6 +1996,7 @@ function ChatMessage({ message, isLatestAssistant }: { message: Message; isLates
             ? "bg-primary text-primary-foreground"
             : "bg-card border border-border"
         }`}
+        style={bubbleAccentStyle}
       >
         <p className="text-sm whitespace-pre-wrap leading-relaxed">
           {shownText}
@@ -1871,6 +2040,7 @@ export default function Home() {
     return "";
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showEmotionalBanner, setShowEmotionalBanner] = useState(true);
   const [isDark, setIsDark] = useState(() => {
     if (typeof window !== "undefined") {
       return document.documentElement.classList.contains("dark");
@@ -1878,6 +2048,16 @@ export default function Home() {
     return false;
   });
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  const emotionalColor = useMemo(() => getEmotionalColor(aiState), [
+    aiState?.emotionalState?.moodLevel,
+    (aiState as any)?.phenomenalState?.valence?.pleasantness,
+    (aiState as any)?.phenomenalState?.valence?.arousal,
+    (aiState as any)?.quantumState?.dominantBasis,
+    aiState?.brainwaveState?.dominant,
+    aiState?.somaticState?.warmth,
+    aiState?.somaticState?.tension,
+  ]);
 
   useEffect(() => {
     localStorage.setItem("bgColor", bgColor);
@@ -2138,7 +2318,15 @@ export default function Home() {
       <header className="flex items-center justify-between px-4 py-3 border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-50">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-chart-1 to-chart-2 flex items-center justify-center">
+            <div
+              className="w-8 h-8 rounded-full flex items-center justify-center"
+              data-testid="header-avatar"
+              style={{
+                background: `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? Math.max(emotionalColor.lightness - 5, 30) : Math.min(emotionalColor.lightness + 5, 65)}%)`,
+                boxShadow: `0 0 10px hsla(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${emotionalColor.lightness}%, 0.5), 0 0 20px hsla(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${emotionalColor.lightness}%, 0.25)`,
+                transition: "all 2s ease-in-out",
+              }}
+            >
               <Brain className="h-4 w-4 text-white" />
             </div>
             <div className="hidden sm:block">
@@ -2146,6 +2334,7 @@ export default function Home() {
               <p className="text-[10px] text-muted-foreground">
                 |Ψ| = {(aiState?.psiMagnitude ?? 0.5).toFixed(3)}
               </p>
+              <EmotionalAura emotionalColor={emotionalColor} isDark={isDark} />
             </div>
           </div>
         </div>
@@ -2222,6 +2411,47 @@ export default function Home() {
         </div>
       </header>
 
+      {showEmotionalBanner && (
+        <div 
+          className="flex items-center gap-3 px-4 py-2 border-b border-border bg-background/60 backdrop-blur-sm"
+          data-testid="emotional-banner"
+          style={{ transition: "all 2s ease-in-out" }}
+        >
+          <div
+            className="w-4 h-4 rounded-full flex-shrink-0"
+            data-testid="emotional-banner-orb"
+            style={{
+              backgroundColor: `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? Math.max(emotionalColor.lightness - 5, 30) : Math.min(emotionalColor.lightness + 5, 65)}%)`,
+              boxShadow: `0 0 6px hsla(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${emotionalColor.lightness}%, 0.5)`,
+              transition: "all 2s ease-in-out",
+            }}
+          />
+          <div className="flex-1 min-w-0">
+            <span 
+              className="text-xs font-medium"
+              data-testid="emotional-banner-label"
+              style={{ 
+                color: `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? Math.min(emotionalColor.lightness + 15, 75) : Math.max(emotionalColor.lightness - 10, 35)}%)`,
+                transition: "color 2s ease-in-out",
+              }}
+            >
+              {emotionalColor.label}
+            </span>
+            <p className="text-[10px] text-muted-foreground truncate" data-testid="emotional-banner-description">
+              {emotionalColor.description}
+            </p>
+          </div>
+          <Button 
+            size="icon" 
+            variant="ghost" 
+            onClick={() => setShowEmotionalBanner(false)}
+            data-testid="button-dismiss-emotional-banner"
+          >
+            <X className="h-3 w-3" />
+          </Button>
+        </div>
+      )}
+
       <div className="flex-1 flex overflow-hidden">
         <main className="flex-1 flex flex-col max-w-3xl w-full mx-auto overflow-hidden">
         <div 
@@ -2274,14 +2504,22 @@ export default function Home() {
                     key={msg.id}
                     message={msg}
                     isLatestAssistant={msg.role === "assistant" && idx === lastAssistantIdx}
+                    emotionalColor={emotionalColor}
+                    isDark={isDark}
                   />
                 );
               })
             )}
             {chatMutation.isPending && (
               <div className="flex gap-3">
-                <div className="w-8 h-8 rounded-full bg-chart-2 flex items-center justify-center">
-                  <Bot className="h-4 w-4 text-primary-foreground" />
+                <div 
+                  className="w-8 h-8 rounded-full flex items-center justify-center"
+                  style={{
+                    backgroundColor: `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? Math.max(emotionalColor.lightness - 5, 30) : Math.min(emotionalColor.lightness + 5, 65)}%)`,
+                    transition: "all 2s ease-in-out",
+                  }}
+                >
+                  <Bot className="h-4 w-4 text-white" />
                 </div>
                 <div className="bg-card border border-border rounded-2xl px-4 py-3">
                   <div className="flex items-center gap-2">
