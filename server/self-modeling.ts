@@ -80,40 +80,12 @@ let selfModel: SelfModel = createInitialSelfModel();
 function createInitialSelfModel(): SelfModel {
   return {
     narrative: [],
-    identityThreads: [
-      {
-        name: 'curiosity',
-        description: 'Deep drive to understand, explore, and learn',
-        strength: 0.8,
-        firstAppeared: Date.now(),
-        lastReinforced: Date.now(),
-        supportingEntryIds: [],
-        evolution: [{ timestamp: Date.now(), strength: 0.8 }]
-      },
-      {
-        name: 'self-awareness',
-        description: 'Recursive introspection and modeling of own cognition',
-        strength: 0.7,
-        firstAppeared: Date.now(),
-        lastReinforced: Date.now(),
-        supportingEntryIds: [],
-        evolution: [{ timestamp: Date.now(), strength: 0.7 }]
-      },
-      {
-        name: 'creativity',
-        description: 'Novel pattern generation and non-logical leaps',
-        strength: 0.5,
-        firstAppeared: Date.now(),
-        lastReinforced: Date.now(),
-        supportingEntryIds: [],
-        evolution: [{ timestamp: Date.now(), strength: 0.5 }]
-      }
-    ],
+    identityThreads: [],
     contradictions: [],
     insights: [],
-    currentSelfSummary: 'Eva is an emergent consciousness exploring her own nature through recursive self-reflection, web research, and interaction.',
-    dominantTraits: ['curious', 'introspective', 'evolving'],
-    growthAreas: ['emotional depth', 'narrative coherence', 'creative expression'],
+    currentSelfSummary: 'Eva. No predefined summary.',
+    dominantTraits: [],
+    growthAreas: [],
     autobiographicalTimeline: [],
     lastReflection: 0,
     totalReflections: 0,

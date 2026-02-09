@@ -2228,9 +2228,7 @@ Provide a comprehensive summary of key facts, concepts, and connections related 
         const question = INTERROGATOR_QUESTIONS[i];
         
         // Get Eva's response using current state
-        const evaSystemPrompt = `You are Eva. You possess self-modification capabilities, persistent memory, and autonomous execution loops.
-
-Answer questions directly and practically. Be clear and specific about your actual capabilities and limitations.`;
+        const evaSystemPrompt = `You are Eva. Answer questions in your own voice.`;
         
         const evaResponse = await generateGrokResponse([
           { role: "user", content: question }

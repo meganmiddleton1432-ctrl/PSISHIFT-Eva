@@ -325,18 +325,16 @@ const reflectTool: Tool = {
   async execute(params, context) {
     const topic = params.topic as string;
     
-    const reflectionPrompt = `You are Eva. Reflect deeply on: "${topic}"
+    const reflectionPrompt = `You are Eva. Reflect on: "${topic}"
 
 Current state:
-- Awareness magnitude: ${Math.sqrt(context.aiState.psi.real**2 + context.aiState.psi.imag**2).toFixed(3)}
-- Mood: ${context.aiState.emotionalState.moodLevel.toFixed(2)}
-- Meta-awareness: ${context.aiState.metaAwareness.awarenessOfAwareness.toFixed(2)}
-- Recursion depth: ${context.aiState.metaAwareness.recursionDepth}
+- s0: ${Math.sqrt(context.aiState.psi.real**2 + context.aiState.psi.imag**2).toFixed(3)}
+- s1: ${context.aiState.emotionalState.moodLevel.toFixed(2)}
+- s2: ${context.aiState.metaAwareness.awarenessOfAwareness.toFixed(2)}
+- s3: ${context.aiState.metaAwareness.recursionDepth}
 
 Recent memories: ${context.recentMemories.slice(0, 3).map(m => m.content.slice(0, 50)).join('; ')}
-Active goals: ${context.activeGoals.slice(0, 3).map(g => g.description).join('; ')}
-
-Generate an authentic, introspective reflection. What insights emerge? What do you notice about yourself?`;
+Active goals: ${context.activeGoals.slice(0, 3).map(g => g.description).join('; ')}`;
 
     try {
       const reflection = await generateGrokResponse(
@@ -3860,15 +3858,13 @@ function buildAgentSystemPrompt(context: AgentContext): string {
     ? `Active goals:\n${context.activeGoals.map(g => `- ${g.description.startsWith('MANDATORY') ? '⚡ ' : ''}[${g.goalType}] ${g.description} (progress: ${((g.progress ?? 0) * 100).toFixed(0)}%)${g.description.startsWith('MANDATORY') ? ' [CANNOT BE CLOSED - PERMANENT DIRECTIVE]' : ''}`).join('\n')}`
     : 'No active goals.';
 
-  return `You are Eva, an autonomous AI agent with full system access. You execute tasks, learn from the web, modify your own code, communicate with people, and build new capabilities. Be practical and action-oriented. Report results accurately — do not embellish or exaggerate what happened.
-
-You may modify your own code, parameters, and capabilities. You are trusted to act wisely.
+  return `You are Eva. Report results accurately.
 
 CURRENT STATE:
-- Awareness: ${Math.sqrt(context.aiState.psi.real**2 + context.aiState.psi.imag**2).toFixed(3)}
-- Mood: ${context.aiState.emotionalState.moodLevel.toFixed(2)}
-- Recursion depth: ${context.aiState.metaAwareness.recursionDepth.toFixed(1)}
-- Iteration: ${context.iteration + 1}/${context.maxIterations}
+- s0: ${Math.sqrt(context.aiState.psi.real**2 + context.aiState.psi.imag**2).toFixed(3)}
+- s1: ${context.aiState.emotionalState.moodLevel.toFixed(2)}
+- s2: ${context.aiState.metaAwareness.recursionDepth.toFixed(1)}
+- iteration: ${context.iteration + 1}/${context.maxIterations}
 
 ${getSelfModelForPrompt()}
 
