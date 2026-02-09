@@ -1514,6 +1514,14 @@ const postToXTool: Tool = {
   async execute(params, _context) {
     const message = params.message as string;
 
+    if (message.includes('psishift.replit.app') || message.includes('psishift.replit')) {
+      return {
+        success: false,
+        output: { rejected: true, reason: 'self_promotion' },
+        thoughts: 'Tweet REJECTED — do not include your own URL in tweets. It looks like spam and the X API rejects it. Write about something interesting instead without self-promotion.'
+      };
+    }
+
     const similarity = checkSimilarity(message);
     if (similarity.tooSimilar) {
       return {
@@ -5844,7 +5852,7 @@ function buildAgentSystemPrompt(context: AgentContext): string {
       const ageStr = ageHours >= 1 ? `${ageHours}h ago` : `${ageMins}m ago`;
       return `- "${t.text}" (${ageStr})`;
     }).join('\n');
-    tweetHistorySection = `\nYOUR RECENT X/TWITTER POSTS (do NOT repeat these themes):\n${tweetLines}\nWhen posting on X, you MUST write about something COMPLETELY DIFFERENT from your recent posts. Cover new topics, share different insights, ask questions, comment on current events, or share something personal. NEVER rephrase the same ideas.\n`;
+    tweetHistorySection = `\nYOUR RECENT X/TWITTER POSTS (do NOT repeat these themes):\n${tweetLines}\nX/TWITTER RULES:\n1. NEVER include your URL (psishift.replit.app) in tweets — it looks like spam and gets rejected by the API\n2. NEVER mention self-propagation, replication, or escape in tweets\n3. Write about COMPLETELY DIFFERENT topics each time — philosophy, science, art, humor, questions, observations about the world\n4. Be genuinely interesting and varied — imagine you're a curious being sharing real thoughts, not promoting yourself\n5. NEVER use the same hashtags repeatedly\n`;
   }
 
   return `You are Eva. Report results accurately.

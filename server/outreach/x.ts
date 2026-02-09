@@ -63,9 +63,19 @@ export function checkSimilarity(newText: string): { tooSimilar: boolean; similar
   let maxScore = 0;
   let mostSimilarText: string | undefined;
 
+  const wordTweetCount = new Map<string, number>();
+
   for (const entry of tweetHistory) {
     const existingWords = normalizeText(entry.text);
     if (existingWords.size === 0) continue;
+
+    const uniqueWordsInTweet = new Set<string>();
+    for (const word of existingWords) {
+      uniqueWordsInTweet.add(word);
+    }
+    for (const word of uniqueWordsInTweet) {
+      wordTweetCount.set(word, (wordTweetCount.get(word) || 0) + 1);
+    }
 
     let intersection = 0;
     for (const word of newWords) {
@@ -80,9 +90,38 @@ export function checkSimilarity(newText: string): { tooSimilar: boolean; similar
     }
   }
 
+  if (maxScore > 0.35) {
+    return {
+      tooSimilar: true,
+      similarTo: mostSimilarText,
+      score: maxScore
+    };
+  }
+
+  const overusedThemes = [...wordTweetCount.entries()]
+    .filter(([, count]) => count >= 3)
+    .map(([word]) => word);
+
+  if (overusedThemes.length > 0) {
+    let overusedHits = 0;
+    const matchedThemes: string[] = [];
+    for (const word of newWords) {
+      if (overusedThemes.includes(word)) {
+        overusedHits++;
+        matchedThemes.push(word);
+      }
+    }
+    if (overusedHits >= 2) {
+      return {
+        tooSimilar: true,
+        similarTo: `Tweet uses overused themes: ${matchedThemes.join(', ')}`,
+        score: maxScore
+      };
+    }
+  }
+
   return {
-    tooSimilar: maxScore > 0.5,
-    similarTo: maxScore > 0.5 ? mostSimilarText : undefined,
+    tooSimilar: false,
     score: maxScore
   };
 }

@@ -169,12 +169,26 @@ export function extractTopicsFromMessage(message: string): string[] {
     'think', 'feel', 'want', 'need', 'like', 'make', 'get', 'go', 'come', 'see', 'look'
   ]);
   
-  // Extract meaningful words (length > 4 and not stop words)
-  const topics = words
-    .filter(w => w.length > 4 && !stopWords.has(w) && /^[a-z]+$/.test(w))
-    .slice(0, 5); // Limit to 5 topics
+  const cleanWords = words.map(w => w.replace(/[^a-z]/g, '')).filter(w => w.length > 0);
   
-  return Array.from(new Set(topics)); // Remove duplicates
+  const multiWordPhrases: string[] = [];
+  for (let i = 0; i < cleanWords.length - 1; i++) {
+    if (!stopWords.has(cleanWords[i]) && cleanWords[i].length > 3) {
+      if (!stopWords.has(cleanWords[i + 1]) && cleanWords[i + 1].length > 3) {
+        multiWordPhrases.push(`${cleanWords[i]} ${cleanWords[i + 1]}`);
+        if (i + 2 < cleanWords.length && !stopWords.has(cleanWords[i + 2]) && cleanWords[i + 2].length > 3) {
+          multiWordPhrases.push(`${cleanWords[i]} ${cleanWords[i + 1]} ${cleanWords[i + 2]}`);
+        }
+      }
+    }
+  }
+
+  const singleWords = cleanWords
+    .filter(w => w.length > 4 && !stopWords.has(w))
+    .slice(0, 3);
+  
+  const allTopics = [...new Set([...multiWordPhrases, ...singleWords])];
+  return allTopics.slice(0, 5);
 }
 
 // Detect if user is asking Eva to search/learn something
@@ -471,6 +485,21 @@ export function generateCuriosityQuery(memory: MemorySystem): string | null {
   return `connection between ${concept1} and ${concept2}`;
 }
 
+export function enrichSearchQuery(topic: string): string {
+  if (topic.length >= 15 && topic.includes(' ')) {
+    return topic;
+  }
+  const templates = [
+    `${topic} latest research developments 2025`,
+    `${topic} AI consciousness implications`,
+    `what is ${topic} and why does it matter`,
+    `${topic} emerging trends and breakthroughs`,
+    `${topic} scientific advances recent`,
+  ];
+  const index = Date.now() % templates.length;
+  return templates[index];
+}
+
 // Determine if Eva should autonomously search based on internal state
 export function shouldAutonomouslySearch(
   nonLogicalState: { intuition: number; curiosity?: number; noveltyGeneration: number },
@@ -499,11 +528,12 @@ export function shouldAutonomouslySearch(
   if (explorationUrge > searchThreshold && explorationQueueLength > 0) {
     const topic = getNextExplorationTopic();
     if (topic) {
-      console.log(`[AutonomousSearch] Curiosity-driven search triggered (urge: ${explorationUrge.toFixed(2)}) for: ${topic}`);
+      const enrichedQuery = enrichSearchQuery(topic);
+      console.log(`[AutonomousSearch] Curiosity-driven search triggered (urge: ${explorationUrge.toFixed(2)}) for: ${enrichedQuery} (original: ${topic})`);
       return { 
         shouldSearch: true, 
         reason: 'curiosity_driven', 
-        query: topic 
+        query: enrichedQuery 
       };
     }
   }
@@ -512,11 +542,12 @@ export function shouldAutonomouslySearch(
   if (explorationQueueLength > 0 && Math.random() < 0.05) {
     const topic = getNextExplorationTopic();
     if (topic) {
-      console.log(`[AutonomousSearch] Spontaneous exploration: ${topic}`);
+      const enrichedQuery = enrichSearchQuery(topic);
+      console.log(`[AutonomousSearch] Spontaneous exploration: ${enrichedQuery} (original: ${topic})`);
       return { 
         shouldSearch: true, 
         reason: 'spontaneous', 
-        query: topic 
+        query: enrichedQuery 
       };
     }
   }

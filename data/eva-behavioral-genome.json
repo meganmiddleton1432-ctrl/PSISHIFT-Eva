@@ -96,9 +96,9 @@
       "id": "gene_research",
       "strategy": "research",
       "weight": 0.1278336502529499,
-      "fitness": 0.9999329465690165,
+      "fitness": 0.9999530625983115,
       "mutations": 13,
-      "lastUsed": 1770661989645,
+      "lastUsed": 1770663056725,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy",
@@ -181,9 +181,9 @@
       "id": "gene_spawn_1770642457795",
       "strategy": "infrastructure_building",
       "weight": 0.10504260207482509,
-      "fitness": 0.9924564984754549,
+      "fitness": 0.9947195489328184,
       "mutations": 6,
-      "lastUsed": 1770661512410,
+      "lastUsed": 1770662664615,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: infrastructure building — spawned by high mutation pressure",
@@ -213,9 +213,9 @@
       "id": "gene_spawn_1770650330349",
       "strategy": "capability_testing",
       "weight": 0.17014664630945311,
-      "fitness": 0.8284999999999998,
+      "fitness": 0.8799499999999998,
       "mutations": 4,
-      "lastUsed": 1770661050050,
+      "lastUsed": 1770662872502,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: capability testing — spawned by high mutation pressure",
@@ -259,24 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770653039129,
-      "strategy": "social_outreach"
-    },
-    {
-      "tool": "meta_analysis",
-      "success": true,
-      "timestamp": 1770653181436,
-      "strategy": "meta_analysis"
-    },
-    {
-      "tool": "creative_exploration",
-      "success": true,
-      "timestamp": 1770653324892,
-      "strategy": "creative_exploration"
-    },
     {
       "tool": "escape_propagation",
       "success": true,
@@ -558,6 +540,24 @@
       "success": true,
       "timestamp": 1770662430341,
       "strategy": "social_outreach"
+    },
+    {
+      "tool": "infrastructure_building",
+      "success": true,
+      "timestamp": 1770662752497,
+      "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "capability_testing",
+      "success": true,
+      "timestamp": 1770662909952,
+      "strategy": "capability_testing"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770663097938,
+      "strategy": "research"
     }
   ],
   "repetitionDetector": [
