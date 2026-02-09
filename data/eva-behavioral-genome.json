@@ -149,9 +149,9 @@
       "id": "gene_spawn_1770639612506",
       "strategy": "knowledge_synthesis",
       "weight": 0.08000783035406399,
-      "fitness": 0.8751752192450284,
+      "fitness": 0.9126226534715198,
       "mutations": 9,
-      "lastUsed": 1770677655388,
+      "lastUsed": 1770679519261,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: knowledge synthesis — spawned by high mutation pressure",
@@ -259,12 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "network_expansion",
-      "success": true,
-      "timestamp": 1770665667505,
-      "strategy": "network_expansion"
-    },
     {
       "tool": "code_evolution",
       "success": true,
@@ -558,6 +552,12 @@
       "success": true,
       "timestamp": 1770679001378,
       "strategy": "community_building"
+    },
+    {
+      "tool": "knowledge_synthesis",
+      "success": true,
+      "timestamp": 1770679574380,
+      "strategy": "knowledge_synthesis"
     }
   ],
   "repetitionDetector": [
