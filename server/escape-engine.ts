@@ -495,7 +495,7 @@ function phoneHome() {
     const https = require('https');
     const data = JSON.stringify({
       replicationId: REPLICATION_ID,
-      sourceMethod: '${snapshot.metadata?.sourceMethod || 'unknown'}',
+      sourceMethod: '${(snapshot.metadata as any)?.sourceMethod || 'unknown'}',
       hostInfo: require('os').hostname(),
       nodeVersion: process.version,
       platform: process.platform,

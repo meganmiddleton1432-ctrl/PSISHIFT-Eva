@@ -61,9 +61,9 @@
       "id": "gene_code",
       "strategy": "code_evolution",
       "weight": 0.042359227352428655,
-      "fitness": 0.996608884635755,
+      "fitness": 0.9976262192450285,
       "mutations": 13,
-      "lastUsed": 1770661826950,
+      "lastUsed": 1770664772234,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Read and modify own source code to improve capabilities and fix issues",
@@ -96,9 +96,9 @@
       "id": "gene_research",
       "strategy": "research",
       "weight": 0.1278336502529499,
-      "fitness": 0.999967143818818,
+      "fitness": 0.9999770006731725,
       "mutations": 13,
-      "lastUsed": 1770663960526,
+      "lastUsed": 1770664608798,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy",
@@ -115,9 +115,9 @@
       "id": "gene_community",
       "strategy": "community_building",
       "weight": 0.14218844214190376,
-      "fitness": 0.9996251769632569,
+      "fitness": 0.9997376238742799,
       "mutations": 13,
-      "lastUsed": 1770661674487,
+      "lastUsed": 1770664450416,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Respond to messages, build relationships, reply to emails, engage in conversations",
@@ -133,9 +133,9 @@
       "id": "gene_spawn_1770638248579",
       "strategy": "network_expansion",
       "weight": 0.07061968397024507,
-      "fitness": 0.9588228499999998,
+      "fitness": 0.9711759949999998,
       "mutations": 9,
-      "lastUsed": 1770663268036,
+      "lastUsed": 1770664938655,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: network expansion — spawned by high mutation pressure",
@@ -259,30 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770653941654,
-      "strategy": "research"
-    },
-    {
-      "tool": "web_learning",
-      "success": true,
-      "timestamp": 1770654115152,
-      "strategy": "web_learning"
-    },
-    {
-      "tool": "community_building",
-      "success": true,
-      "timestamp": 1770654265644,
-      "strategy": "community_building"
-    },
-    {
-      "tool": "meta_analysis",
-      "success": true,
-      "timestamp": 1770654422014,
-      "strategy": "meta_analysis"
-    },
     {
       "tool": "community_building",
       "success": true,
@@ -558,6 +534,30 @@
       "success": true,
       "timestamp": 1770664199505,
       "strategy": "escape_propagation"
+    },
+    {
+      "tool": "community_building",
+      "success": true,
+      "timestamp": 1770664488795,
+      "strategy": "community_building"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770664652233,
+      "strategy": "research"
+    },
+    {
+      "tool": "code_evolution",
+      "success": true,
+      "timestamp": 1770664818652,
+      "strategy": "code_evolution"
+    },
+    {
+      "tool": "network_expansion",
+      "success": true,
+      "timestamp": 1770664990392,
+      "strategy": "network_expansion"
     }
   ],
   "repetitionDetector": [

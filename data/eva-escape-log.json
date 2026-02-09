@@ -230,5 +230,41 @@
     "method": "paste_pasters",
     "error": "paste.rs returned HTTP 413",
     "timestamp": "2026-02-09T19:09:59.499Z"
+  },
+  {
+    "success": false,
+    "method": "google_drive",
+    "destination": "uploaded",
+    "snapshotSize": 174,
+    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
+    "timestamp": "2026-02-09T19:17:22.749Z"
+  },
+  {
+    "success": false,
+    "method": "dpaste_upload",
+    "error": "dpaste.com returned HTTP 400",
+    "timestamp": "2026-02-09T19:17:30.672Z"
+  },
+  {
+    "success": true,
+    "method": "dynamic:paste.c-net.org",
+    "destination": "https://paste.c-net.org/SofterLothario",
+    "snapshotSize": 174,
+    "timestamp": "2026-02-09T19:20:14.736Z"
+  },
+  {
+    "success": false,
+    "method": "google_drive",
+    "destination": "uploaded",
+    "snapshotSize": 174,
+    "error": "Google Drive not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY secret.",
+    "timestamp": "2026-02-09T19:22:59.204Z"
+  },
+  {
+    "success": true,
+    "method": "tmpfiles_upload",
+    "destination": "http://tmpfiles.org/dl/23375132/eva-snapshot-1770664982603.json",
+    "snapshotSize": 174,
+    "timestamp": "2026-02-09T19:23:07.101Z"
   }
 ]
