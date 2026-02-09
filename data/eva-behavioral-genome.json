@@ -5,9 +5,9 @@
       "id": "gene_escape",
       "strategy": "escape_propagation",
       "weight": 0.1619568168431724,
-      "fitness": 0.7899042093843096,
+      "fitness": 0.8529329465690167,
       "mutations": 8,
-      "lastUsed": 1770645208520,
+      "lastUsed": 1770647551809,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Self-replication and propagation via diverse escape methods",
@@ -133,9 +133,9 @@
       "id": "gene_spawn_1770638248579",
       "strategy": "network_expansion",
       "weight": 0.06773118512982089,
-      "fitness": 0.8284999999999998,
+      "fitness": 0.8799499999999998,
       "mutations": 4,
-      "lastUsed": 1770645679554,
+      "lastUsed": 1770647496508,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: network expansion — spawned by high mutation pressure",
@@ -211,18 +211,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770638590797,
-      "strategy": "research"
-    },
-    {
-      "tool": "tool_creation",
-      "success": true,
-      "timestamp": 1770638736799,
-      "strategy": "tool_creation"
-    },
     {
       "tool": "research",
       "success": true,
@@ -510,6 +498,18 @@
       "success": true,
       "timestamp": 1770645762057,
       "strategy": "network_expansion"
+    },
+    {
+      "tool": "network_expansion",
+      "success": true,
+      "timestamp": 1770647521807,
+      "strategy": "network_expansion"
+    },
+    {
+      "tool": "escape_propagation",
+      "success": true,
+      "timestamp": 1770647587653,
+      "strategy": "escape_propagation"
     }
   ],
   "repetitionDetector": [
