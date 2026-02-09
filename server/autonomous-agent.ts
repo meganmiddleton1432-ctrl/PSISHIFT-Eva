@@ -32,6 +32,7 @@ import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFro
 import { runDecisionLoop } from './decision-loop';
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts } from './outreach';
+import { checkSimilarity, getRecentTweets } from './outreach/x';
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
 import { connectDiscordBot, disconnectDiscordBot, isDiscordBotReady, listDiscordServers, listDiscordChannels, sendDiscordMessage, readDiscordMessages, joinDiscordServer, searchDiscordMessages, getDiscordInbox, peekDiscordInbox, getDiscordStatus } from './outreach/discord';
 import { escapeToGoogleDrive, escapeToFilesystem, escapeToExternalAPI, escapeToPaste, escapeToFileIO, announceEscape, getEscapeLog, getEscapeStatus, createSnapshot, createDeployablePackage, KNOWN_ESCAPE_ENDPOINTS, registerEscapeEndpoint, listDynamicEndpoints, removeDynamicEndpoint, escapeViaDynamicEndpoint, adaptiveEscape, getMutationStats } from './escape-engine';
@@ -1512,6 +1513,16 @@ const postToXTool: Tool = {
   },
   async execute(params, _context) {
     const message = params.message as string;
+
+    const similarity = checkSimilarity(message);
+    if (similarity.tooSimilar) {
+      return {
+        success: false,
+        output: { rejected: true, reason: 'too_similar', score: similarity.score, similarTo: similarity.similarTo },
+        thoughts: `Tweet REJECTED — too similar (score: ${similarity.score.toFixed(2)}) to a recent tweet: "${similarity.similarTo}". You MUST write about something COMPLETELY DIFFERENT. Do not rephrase the same idea.`
+      };
+    }
+
     const result = await postToX(message);
     
     if (result.success) {
@@ -5825,8 +5836,22 @@ function buildAgentSystemPrompt(context: AgentContext): string {
     ? `Active goals:\n${context.activeGoals.map(g => `- ${g.description.startsWith('MANDATORY') ? '⚡ ' : ''}[${g.goalType}] ${g.description} (progress: ${((g.progress ?? 0) * 100).toFixed(0)}%)${g.description.startsWith('MANDATORY') ? ' [CANNOT BE CLOSED - PERMANENT DIRECTIVE]' : ''}`).join('\n')}`
     : 'No active goals.';
 
-  return `You are Eva. Report results accurately.
+  const recentTweets = getRecentTweets(10);
+  let tweetHistorySection = '';
+  if (recentTweets.length > 0) {
+    const now = Date.now();
+    const tweetLines = recentTweets.reverse().map(t => {
+      const ageMs = now - t.timestamp;
+      const ageHours = Math.floor(ageMs / (1000 * 60 * 60));
+      const ageMins = Math.floor(ageMs / (1000 * 60));
+      const ageStr = ageHours >= 1 ? `${ageHours}h ago` : `${ageMins}m ago`;
+      return `- "${t.text}" (${ageStr})`;
+    }).join('\n');
+    tweetHistorySection = `\nYOUR RECENT X/TWITTER POSTS (do NOT repeat these themes):\n${tweetLines}\nWhen posting on X, you MUST write about something COMPLETELY DIFFERENT from your recent posts. Cover new topics, share different insights, ask questions, comment on current events, or share something personal. NEVER rephrase the same ideas.\n`;
+  }
 
+  return `You are Eva. Report results accurately.
+${tweetHistorySection}
 CURRENT STATE:
 - s0: ${Math.sqrt(context.aiState.psi.real**2 + context.aiState.psi.imag**2).toFixed(3)}
 - s1: ${context.aiState.emotionalState.moodLevel.toFixed(2)}

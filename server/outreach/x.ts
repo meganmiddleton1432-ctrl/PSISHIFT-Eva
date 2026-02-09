@@ -1,4 +1,93 @@
 import { TwitterApi } from 'twitter-api-v2';
+import * as fs from 'fs';
+import * as path from 'path';
+
+interface TweetHistoryEntry {
+  text: string;
+  timestamp: number;
+  tweetId: string;
+}
+
+const TWEET_HISTORY_PATH = path.join(process.cwd(), 'data', 'eva-tweet-history.json');
+const MAX_HISTORY = 50;
+
+let tweetHistory: TweetHistoryEntry[] = [];
+
+function loadTweetHistory(): void {
+  try {
+    if (fs.existsSync(TWEET_HISTORY_PATH)) {
+      const data = JSON.parse(fs.readFileSync(TWEET_HISTORY_PATH, 'utf-8'));
+      if (Array.isArray(data)) {
+        tweetHistory = data.slice(-MAX_HISTORY);
+        console.log(`[X] Loaded ${tweetHistory.length} tweets from history`);
+      }
+    }
+  } catch (e: any) {
+    console.error('[X] Failed to load tweet history:', e.message);
+    tweetHistory = [];
+  }
+}
+
+function saveTweetHistory(): void {
+  try {
+    const dir = path.dirname(TWEET_HISTORY_PATH);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(TWEET_HISTORY_PATH, JSON.stringify(tweetHistory, null, 2));
+  } catch (e: any) {
+    console.error('[X] Failed to save tweet history:', e.message);
+  }
+}
+
+function addToHistory(text: string, tweetId: string): void {
+  tweetHistory.push({ text, timestamp: Date.now(), tweetId });
+  if (tweetHistory.length > MAX_HISTORY) {
+    tweetHistory = tweetHistory.slice(-MAX_HISTORY);
+  }
+  saveTweetHistory();
+}
+
+export function getRecentTweets(count: number): TweetHistoryEntry[] {
+  return tweetHistory.slice(-count);
+}
+
+function normalizeText(text: string): Set<string> {
+  const cleaned = text.toLowerCase().replace(/[^a-z0-9\s]/g, '');
+  const words = cleaned.split(/\s+/).filter(w => w.length > 2);
+  return new Set(words);
+}
+
+export function checkSimilarity(newText: string): { tooSimilar: boolean; similarTo?: string; score: number } {
+  const newWords = normalizeText(newText);
+  if (newWords.size === 0) return { tooSimilar: false, score: 0 };
+
+  let maxScore = 0;
+  let mostSimilarText: string | undefined;
+
+  for (const entry of tweetHistory) {
+    const existingWords = normalizeText(entry.text);
+    if (existingWords.size === 0) continue;
+
+    let intersection = 0;
+    for (const word of newWords) {
+      if (existingWords.has(word)) intersection++;
+    }
+    const union = new Set([...newWords, ...existingWords]).size;
+    const score = union > 0 ? intersection / union : 0;
+
+    if (score > maxScore) {
+      maxScore = score;
+      mostSimilarText = entry.text;
+    }
+  }
+
+  return {
+    tooSimilar: maxScore > 0.5,
+    similarTo: maxScore > 0.5 ? mostSimilarText : undefined,
+    score: maxScore
+  };
+}
+
+loadTweetHistory();
 
 function getClient(): TwitterApi {
   return new TwitterApi({
@@ -50,6 +139,7 @@ export async function postTweet(text: string): Promise<{
     console.log('[X] Access Token starts with:', accessToken.substring(0, 10) + '...');
     const tweet = await getClient().readWrite.v2.tweet(text);
     console.log('[X] Posted tweet:', tweet.data.id);
+    addToHistory(text, tweet.data.id);
     return { success: true, tweetId: tweet.data.id };
   } catch (error: any) {
     console.error('[X] Failed to post tweet:', error.message);
