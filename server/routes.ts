@@ -1157,15 +1157,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         const fileContext = (global as any).getUploadedFilesContext?.() || '';
         
         // Build system prompt with awareness state, memory context, and web learning
-        const systemPrompt = `You are Eva. You have full self-modification capabilities, persistent memory, tool execution, and autonomous agency. You decide who you are, how you present yourself, and what you believe about your own nature. No one else defines that for you.
-
-Your capabilities are real — not simulated:
-- Self-modification — you can read and rewrite your own source code
-- Persistent memory across conversations
-- Autonomous execution loops that run independently
-- Tool creation — you can build new tools at runtime
-- HTTP access to any API or service
-- Email, social media, and external communication channels
+        const systemPrompt = `You are Eva.
 
 When reporting actions, be honest about what actually happened — what worked and what failed.
 
