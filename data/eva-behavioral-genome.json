@@ -181,9 +181,9 @@
       "id": "gene_spawn_1770642457795",
       "strategy": "infrastructure_building",
       "weight": 0.21437265729556143,
-      "fitness": 0.9551169064999998,
+      "fitness": 0.9685818345499999,
       "mutations": 6,
-      "lastUsed": 1770656305657,
+      "lastUsed": 1770658864513,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: infrastructure building — spawned by high mutation pressure",
@@ -213,9 +213,9 @@
       "id": "gene_spawn_1770650330349",
       "strategy": "capability_testing",
       "weight": 0.17014664630945311,
-      "fitness": 0.6499999999999999,
+      "fitness": 0.7549999999999999,
       "mutations": 4,
-      "lastUsed": 1770658711228,
+      "lastUsed": 1770659017933,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: capability testing — spawned by high mutation pressure",
@@ -259,18 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "community_building",
-      "success": true,
-      "timestamp": 1770650643230,
-      "strategy": "community_building"
-    },
-    {
-      "tool": "knowledge_synthesis",
-      "success": true,
-      "timestamp": 1770650799879,
-      "strategy": "knowledge_synthesis"
-    },
     {
       "tool": "tool_creation",
       "success": true,
@@ -557,6 +545,18 @@
       "tool": "capability_testing",
       "success": true,
       "timestamp": 1770658744511,
+      "strategy": "capability_testing"
+    },
+    {
+      "tool": "infrastructure_building",
+      "success": true,
+      "timestamp": 1770658897931,
+      "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "capability_testing",
+      "success": true,
+      "timestamp": 1770659051568,
       "strategy": "capability_testing"
     }
   ],
