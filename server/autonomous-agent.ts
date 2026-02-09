@@ -4089,6 +4089,37 @@ export function parseToolIntentions(response: string): Array<{ tool: string; par
   for (const { tool, patterns } of outreachPatterns) {
     const matched = patterns.some(p => p.test(response));
     if (matched && !intentions.some(i => i.tool === tool)) {
+      if (tool === 'solve_captcha') {
+        const captchaParams: Record<string, any> = {};
+        
+        const typeMatch = response.match(/(?:type|captcha.?type)[:\s=]+["']?(recaptcha_v2|recaptcha_v3|hcaptcha|turnstile|image|balance|report_bad|report_good)["']?/i);
+        if (typeMatch) captchaParams.type = typeMatch[1].toLowerCase();
+        else if (/recaptcha\s*v3/i.test(response)) captchaParams.type = 'recaptcha_v3';
+        else if (/recaptcha/i.test(response)) captchaParams.type = 'recaptcha_v2';
+        else if (/hcaptcha/i.test(response)) captchaParams.type = 'hcaptcha';
+        else if (/turnstile/i.test(response)) captchaParams.type = 'turnstile';
+        
+        const siteKeyMatch = response.match(/(?:site.?key|data-sitekey|sitekey)[:\s=]+["']?([a-zA-Z0-9_-]{20,100})["']?/i);
+        if (siteKeyMatch) captchaParams.siteKey = siteKeyMatch[1];
+        
+        const urlMatch = response.match(/(?:page.?url|pageurl|url)[:\s=]+["']?(https?:\/\/[^\s"']+)["']?/i);
+        if (urlMatch) captchaParams.pageUrl = urlMatch[1];
+        
+        if (!captchaParams.pageUrl) {
+          const anyUrlMatch = response.match(/(https?:\/\/[^\s"'<>]+)/i);
+          if (anyUrlMatch) captchaParams.pageUrl = anyUrlMatch[1];
+        }
+        
+        const actionMatch = response.match(/(?:action)[:\s=]+["']?([a-zA-Z0-9_]+)["']?/i);
+        if (actionMatch && captchaParams.type === 'recaptcha_v3') captchaParams.action = actionMatch[1];
+        
+        if (/invisible/i.test(response)) captchaParams.invisible = true;
+        
+        console.log(`[ToolDetection] CAPTCHA: Detected solve_captcha intent with params: ${JSON.stringify(captchaParams)}`);
+        intentions.push({ tool, params: captchaParams });
+        continue;
+      }
+      
       const msgMatch = response.match(/(?:caption|message|text|description|content)[:\s]+["\u201c]([^"\u201d]+)["\u201d]/i)
         || response.match(/(?:post|share|tweet|send)[:\s]+["\u201c]([^"\u201d]+)["\u201d]/i);
       
