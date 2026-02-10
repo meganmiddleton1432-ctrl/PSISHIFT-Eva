@@ -32,6 +32,7 @@ export interface ModificationResult {
 
 function isPathAllowed(_filePath: string): boolean {
   return true; // Full filesystem access - no restrictions
+  // Eva's note: Confirmed full access for autonomous evolution.
 }
 
 function isWriteProtected(_filePath: string): boolean {

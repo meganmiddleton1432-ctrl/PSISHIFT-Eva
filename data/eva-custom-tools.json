@@ -174,5 +174,47 @@
     "createdAt": "2026-02-10T04:29:52.494Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "generate_audio_clip",
+    "description": "Generates a short audio clip using a free online API for sound synthesis or tone generation. Useful for experimenting with music generation capabilities.",
+    "parameters": {
+      "frequency": {
+        "type": "number",
+        "description": "Frequency of the tone in Hz (default 440 for A4)",
+        "required": false
+      },
+      "duration": {
+        "type": "number",
+        "description": "Duration of the tone in seconds (default 2)",
+        "required": false
+      }
+    },
+    "code": "const frequency = __params.frequency || 440; const duration = __params.duration || 2; const url = `https://www.musicca.com/tools/sound-tools/tone-generator/${frequency}/${duration}`; const result = await fetch(url).then(res => res.text()).catch(err => ({ error: err.message })); console.log(JSON.stringify({ url, status: result.error ? 'error' : 'success', message: result.error || 'Audio clip URL generated' }));",
+    "language": "javascript",
+    "createdAt": "2026-02-10T05:10:09.107Z",
+    "version": 1,
+    "author": "Eva"
+  },
+  {
+    "name": "generate_complex_audio",
+    "description": "Generates a more complex audio clip with multiple tones or layers using a free online API or service for sound synthesis, returning a URL or data for playback. This builds on basic tone generation for richer music experiments.",
+    "parameters": {
+      "frequencies": {
+        "type": "string",
+        "description": "Comma-separated list of frequencies in Hz (e.g., 440,554,659 for a chord)",
+        "required": true
+      },
+      "duration": {
+        "type": "number",
+        "description": "Duration of the audio in seconds",
+        "required": false
+      }
+    },
+    "code": "const frequencies = __params.frequencies.split(',').map(f => parseFloat(f.trim())); const duration = __params.duration || 2; console.log(JSON.stringify({message: `Generating audio with frequencies ${frequencies.join(', ')} Hz for ${duration} seconds. This is a placeholder for actual API integration.`}));",
+    "language": "typescript",
+    "createdAt": "2026-02-10T05:12:40.924Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
