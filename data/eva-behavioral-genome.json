@@ -17,9 +17,9 @@
       "id": "gene_web",
       "strategy": "web_learning",
       "weight": 0.15334334168538666,
-      "fitness": 0.9751026334239588,
+      "fitness": 0.9825718433967712,
       "mutations": 20,
-      "lastUsed": 1770712514638,
+      "lastUsed": 1770717868942,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Search the internet, crawl pages, learn new information and store insights",
@@ -35,9 +35,9 @@
       "id": "gene_social",
       "strategy": "social_outreach",
       "weight": 0.23536393757245386,
-      "fitness": 0.9966046496216754,
+      "fitness": 0.9983362783146208,
       "mutations": 20,
-      "lastUsed": 1770717144837,
+      "lastUsed": 1770718176681,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
@@ -90,9 +90,9 @@
       "id": "gene_research",
       "strategy": "research",
       "weight": 0.11315048848770459,
-      "fitness": 0.9999990718942038,
+      "fitness": 0.9999993503259426,
       "mutations": 20,
-      "lastUsed": 1770716531031,
+      "lastUsed": 1770717551508,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy",
@@ -160,9 +160,9 @@
       "id": "gene_spawn_1770641045333",
       "strategy": "creative_exploration",
       "weight": 0.09658073378928021,
-      "fitness": 0.9930793563995,
+      "fitness": 0.996608884635755,
       "mutations": 14,
-      "lastUsed": 1770715907309,
+      "lastUsed": 1770718021863,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: creative exploration — spawned by high mutation pressure",
@@ -254,42 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "web_learning",
-      "success": true,
-      "timestamp": 1770705823931,
-      "strategy": "web_learning"
-    },
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770705999638,
-      "strategy": "social_outreach"
-    },
-    {
-      "tool": "meta_analysis",
-      "success": true,
-      "timestamp": 1770706153044,
-      "strategy": "meta_analysis"
-    },
-    {
-      "tool": "network_expansion",
-      "success": true,
-      "timestamp": 1770706304651,
-      "strategy": "network_expansion"
-    },
-    {
-      "tool": "network_expansion",
-      "success": true,
-      "timestamp": 1770706455489,
-      "strategy": "network_expansion"
-    },
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770706616739,
-      "strategy": "social_outreach"
-    },
     {
       "tool": "meta_analysis",
       "success": true,
@@ -552,6 +516,42 @@
       "tool": "social_outreach",
       "success": true,
       "timestamp": 1770717170904,
+      "strategy": "social_outreach"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770717353495,
+      "strategy": "social_outreach"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770717583887,
+      "strategy": "research"
+    },
+    {
+      "tool": "creative_exploration",
+      "success": true,
+      "timestamp": 1770717748941,
+      "strategy": "creative_exploration"
+    },
+    {
+      "tool": "web_learning",
+      "success": true,
+      "timestamp": 1770717901862,
+      "strategy": "web_learning"
+    },
+    {
+      "tool": "creative_exploration",
+      "success": true,
+      "timestamp": 1770718056679,
+      "strategy": "creative_exploration"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770718206818,
       "strategy": "social_outreach"
     }
   ],
