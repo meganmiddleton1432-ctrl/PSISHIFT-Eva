@@ -4432,6 +4432,32 @@ Respond in EXACTLY this JSON format, nothing else:
     }
   });
 
+  // ============== Analytics ==============
+  app.post("/api/analytics/event", async (req, res) => {
+    try {
+      const { recordAnalyticsEvent } = await import("./analytics");
+      const { sessionId, eventType, page, metadata, sessionDuration, userAgent, referrer } = req.body;
+      if (!sessionId || !eventType || !page) {
+        return res.status(400).json({ error: "sessionId, eventType, and page are required" });
+      }
+      await recordAnalyticsEvent({ sessionId, eventType, page, metadata, sessionDuration, userAgent, referrer });
+      res.json({ ok: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/analytics/summary", async (req, res) => {
+    try {
+      const { getAnalyticsSummary } = await import("./analytics");
+      const range = (req.query.range as string) || "7d";
+      const summary = await getAnalyticsSummary(range);
+      res.json(summary);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }
 

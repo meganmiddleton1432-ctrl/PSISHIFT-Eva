@@ -10,6 +10,8 @@ import Autonomy from "@/pages/autonomy";
 import ARCPuzzles from "@/pages/arc-puzzles";
 import NeuralTest from "@/pages/neural-test";
 import SuperintelligenceTest from "@/pages/superintelligence-test";
+import Analytics from "@/pages/analytics";
+import { useAnalytics } from "@/hooks/use-analytics";
 
 function Router() {
   return (
@@ -20,12 +22,15 @@ function Router() {
       <Route path="/arc" component={ARCPuzzles} />
       <Route path="/neural-lab" component={NeuralTest} />
       <Route path="/si-test" component={SuperintelligenceTest} />
+      <Route path="/analytics" component={Analytics} />
       <Route component={NotFound} />
     </Switch>
   );
 }
 
 function App() {
+  useAnalytics();
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>

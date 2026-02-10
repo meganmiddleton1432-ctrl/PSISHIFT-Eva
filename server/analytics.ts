@@ -1,0 +1,131 @@
+import { db } from './db';
+import { siteAnalyticsTable, type InsertSiteAnalytics } from '@shared/schema';
+import { eq, desc, sql, and, gte } from 'drizzle-orm';
+
+export async function recordAnalyticsEvent(event: InsertSiteAnalytics) {
+  try {
+    await db.insert(siteAnalyticsTable).values(event);
+  } catch (err) {
+    console.error('[Analytics] Failed to record event:', err);
+  }
+}
+
+function getTimeFilter(range: string) {
+  const now = new Date();
+  switch (range) {
+    case '24h': return new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    case '7d': return new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    case '30d': return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    default: return null;
+  }
+}
+
+export async function getAnalyticsSummary(range: string = '7d') {
+  const since = getTimeFilter(range);
+  const timeCondition = since ? gte(siteAnalyticsTable.createdAt, since) : undefined;
+
+  const [
+    sessionsResult,
+    pageViewsResult,
+    avgDurationResult,
+    pageBreakdownResult,
+    chatCountResult,
+    activeNowResult,
+    recentSessionsResult,
+    hourlyResult,
+  ] = await Promise.all([
+    db.select({ count: sql<number>`count(distinct ${siteAnalyticsTable.sessionId})` })
+      .from(siteAnalyticsTable)
+      .where(timeCondition),
+
+    db.select({ count: sql<number>`count(*)` })
+      .from(siteAnalyticsTable)
+      .where(timeCondition ? and(timeCondition, eq(siteAnalyticsTable.eventType, 'page_view')) : eq(siteAnalyticsTable.eventType, 'page_view')),
+
+    db.select({ avg: sql<number>`coalesce(avg(${siteAnalyticsTable.sessionDuration}), 0)` })
+      .from(siteAnalyticsTable)
+      .where(timeCondition
+        ? and(timeCondition, eq(siteAnalyticsTable.eventType, 'session_end'))
+        : eq(siteAnalyticsTable.eventType, 'session_end')),
+
+    db.select({
+      page: siteAnalyticsTable.page,
+      count: sql<number>`count(*)`,
+    })
+      .from(siteAnalyticsTable)
+      .where(timeCondition ? and(timeCondition, eq(siteAnalyticsTable.eventType, 'page_view')) : eq(siteAnalyticsTable.eventType, 'page_view'))
+      .groupBy(siteAnalyticsTable.page)
+      .orderBy(sql`count(*) desc`)
+      .limit(20),
+
+    db.select({ count: sql<number>`count(*)` })
+      .from(siteAnalyticsTable)
+      .where(timeCondition
+        ? and(timeCondition, eq(siteAnalyticsTable.eventType, 'chat_message'))
+        : eq(siteAnalyticsTable.eventType, 'chat_message')),
+
+    db.select({ count: sql<number>`count(distinct ${siteAnalyticsTable.sessionId})` })
+      .from(siteAnalyticsTable)
+      .where(and(
+        gte(siteAnalyticsTable.createdAt, new Date(Date.now() - 5 * 60 * 1000)),
+        eq(siteAnalyticsTable.eventType, 'session_start')
+      )),
+
+    db.select({
+      sessionId: siteAnalyticsTable.sessionId,
+      eventType: siteAnalyticsTable.eventType,
+      page: siteAnalyticsTable.page,
+      sessionDuration: siteAnalyticsTable.sessionDuration,
+      createdAt: siteAnalyticsTable.createdAt,
+    })
+      .from(siteAnalyticsTable)
+      .where(timeCondition)
+      .orderBy(desc(siteAnalyticsTable.createdAt))
+      .limit(200),
+
+    db.select({
+      hour: sql<string>`to_char(${siteAnalyticsTable.createdAt}, 'YYYY-MM-DD HH24')`,
+      count: sql<number>`count(*)`,
+    })
+      .from(siteAnalyticsTable)
+      .where(timeCondition)
+      .groupBy(sql`to_char(${siteAnalyticsTable.createdAt}, 'YYYY-MM-DD HH24')`)
+      .orderBy(sql`to_char(${siteAnalyticsTable.createdAt}, 'YYYY-MM-DD HH24') desc`)
+      .limit(168),
+  ]);
+
+  const sessionMap = new Map<string, { duration: number | null; pages: Set<string>; startTime: Date }>();
+  for (const row of recentSessionsResult) {
+    if (!sessionMap.has(row.sessionId)) {
+      sessionMap.set(row.sessionId, { duration: null, pages: new Set(), startTime: row.createdAt });
+    }
+    const entry = sessionMap.get(row.sessionId)!;
+    entry.pages.add(row.page);
+    if (row.eventType === 'session_end' && row.sessionDuration != null) {
+      entry.duration = row.sessionDuration;
+    }
+    if (row.createdAt < entry.startTime) {
+      entry.startTime = row.createdAt;
+    }
+  }
+
+  const recentSessions = Array.from(sessionMap.entries())
+    .slice(0, 20)
+    .map(([sid, data]) => ({
+      sessionId: sid.slice(0, 8) + '...',
+      duration: data.duration,
+      pages: Array.from(data.pages),
+      startTime: data.startTime.toISOString(),
+    }));
+
+  return {
+    totalSessions: Number(sessionsResult[0]?.count ?? 0),
+    totalPageViews: Number(pageViewsResult[0]?.count ?? 0),
+    averageSessionDuration: Math.round(Number(avgDurationResult[0]?.avg ?? 0)),
+    pageBreakdown: pageBreakdownResult.map(r => ({ page: r.page, count: Number(r.count) })),
+    chatMessages: Number(chatCountResult[0]?.count ?? 0),
+    activeNow: Number(activeNowResult[0]?.count ?? 0),
+    recentSessions,
+    hourlyActivity: hourlyResult.map(r => ({ hour: r.hour, count: Number(r.count) })).reverse(),
+  };
+}
