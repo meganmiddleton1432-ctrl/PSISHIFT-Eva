@@ -2061,6 +2061,33 @@ export default function Home() {
     loadInitialState();
   }, []);
 
+  useEffect(() => {
+    const pollState = async () => {
+      try {
+        const sessionId = localStorage.getItem('evaSessionId');
+        const headers: Record<string, string> = {};
+        if (sessionId) {
+          headers['X-Session-Id'] = sessionId;
+        }
+        const response = await fetch('/api/state', {
+          credentials: 'include',
+          headers
+        });
+        const data = await response.json();
+        if (data.state) {
+          setAiState(data.state);
+        }
+        if (data.memoryStats) {
+          setMemoryStats(data.memoryStats);
+        }
+        if (data.semanticStats) {
+          setSemanticStats(data.semanticStats);
+        }
+      } catch {}
+    };
+    const interval = setInterval(pollState, 10000);
+    return () => clearInterval(interval);
+  }, []);
 
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
