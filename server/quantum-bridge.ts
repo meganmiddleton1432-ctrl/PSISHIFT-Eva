@@ -75,6 +75,42 @@ interface BackendTopology {
   fetchedAt: number;
 }
 
+interface TelemetrySnapshot {
+  avgT1_us: number;
+  avgT2_us: number;
+  avgReadoutError: number;
+  avgSingleQubitError: number;
+  avgTwoQubitError: number;
+  healthScore: number;
+  timestamp: number;
+}
+
+const telemetryHistory: TelemetrySnapshot[] = [];
+const MAX_TELEMETRY_HISTORY = 60;
+
+interface FridgeEnvironment {
+  temperatureStability: {
+    estimatedMK: number;
+    stability: number;
+    trend: 'stable' | 'warming' | 'cooling' | 'fluctuating';
+    label: string;
+  };
+  noiseLevel: {
+    quantumNoise: number;
+    readoutNoise: number;
+    gateNoise: number;
+    composite: number;
+    label: string;
+  };
+  interference: {
+    electromagnetic: number;
+    crosstalk: number;
+    cosmicRayIndicator: number;
+    composite: number;
+    label: string;
+  };
+}
+
 interface HardwareTelemetry {
   backend: string;
   nQubits: number;
@@ -105,6 +141,7 @@ interface HardwareTelemetry {
     pendingJobs: number;
     operational: boolean;
   };
+  environment: FridgeEnvironment;
   fetchedAt: number;
 }
 
@@ -293,6 +330,8 @@ export async function fetchHardwareTelemetry(backendName?: string): Promise<Hard
   const CACHE_TTL = 300_000; // 5 min cache
   const cached = cachedTelemetry[backend];
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) {
+    // Re-derive environment from current history even on cache hit
+    cached.environment = deriveFridgeEnvironment(cached.qubits, cached.gates, cached.summary);
     return cached;
   }
 
@@ -361,22 +400,40 @@ export async function fetchHardwareTelemetry(backendName?: string): Promise<Hard
 
     const backendInfo = lastBackendList.find(b => b.name === backend);
 
+    const summaryObj = {
+      avgT1_us: avgT1,
+      avgT2_us: avgT2,
+      avgReadoutError: avgReadout,
+      avgSingleQubitError: avgSQError,
+      avgTwoQubitError: avgTQError,
+      healthScore,
+      pendingJobs: backendInfo?.pendingJobs ?? 0,
+      operational: backendInfo?.operational ?? true,
+    };
+
+    telemetryHistory.push({
+      avgT1_us: avgT1,
+      avgT2_us: avgT2,
+      avgReadoutError: avgReadout,
+      avgSingleQubitError: avgSQError,
+      avgTwoQubitError: avgTQError,
+      healthScore,
+      timestamp: Date.now(),
+    });
+    if (telemetryHistory.length > MAX_TELEMETRY_HISTORY) {
+      telemetryHistory.splice(0, telemetryHistory.length - MAX_TELEMETRY_HISTORY);
+    }
+
+    const environment = deriveFridgeEnvironment(qubits, gates, summaryObj);
+
     const telemetry: HardwareTelemetry = {
       backend,
       nQubits: topology.nQubits,
       qubits,
       gates,
       topology: { connectedPairs, basisGates: topology.basisGates },
-      summary: {
-        avgT1_us: avgT1,
-        avgT2_us: avgT2,
-        avgReadoutError: avgReadout,
-        avgSingleQubitError: avgSQError,
-        avgTwoQubitError: avgTQError,
-        healthScore,
-        pendingJobs: backendInfo?.pendingJobs ?? 0,
-        operational: backendInfo?.operational ?? true,
-      },
+      summary: summaryObj,
+      environment,
       fetchedAt: Date.now(),
     };
 
@@ -405,6 +462,74 @@ function findConnectedPairs(
     }
   }
   return pairs;
+}
+
+function deriveFridgeEnvironment(
+  qubits: HardwareTelemetry['qubits'],
+  gates: HardwareTelemetry['gates'],
+  summary: HardwareTelemetry['summary']
+): FridgeEnvironment {
+  const avgT1 = summary.avgT1_us;
+  const estimatedMK = avgT1 > 200 ? 12 : avgT1 > 100 ? 15 : avgT1 > 50 ? 25 : avgT1 > 20 ? 40 : 60;
+
+  const recentHistory = telemetryHistory.slice(-10);
+  let t1Variance = 0;
+  if (recentHistory.length >= 3) {
+    const t1Values = recentHistory.map(h => h.avgT1_us);
+    const t1Mean = t1Values.reduce((a, b) => a + b, 0) / t1Values.length;
+    t1Variance = t1Values.reduce((s, v) => s + (v - t1Mean) ** 2, 0) / t1Values.length;
+  }
+  const t1CoeffOfVar = recentHistory.length >= 3 ? Math.sqrt(t1Variance) / (avgT1 || 1) : 0;
+  const stability = Math.max(0, Math.min(1, 1 - t1CoeffOfVar * 5));
+
+  let trend: 'stable' | 'warming' | 'cooling' | 'fluctuating' = 'stable';
+  if (recentHistory.length >= 3) {
+    const recent3 = recentHistory.slice(-3).map(h => h.avgT1_us);
+    const slope = (recent3[recent3.length - 1] - recent3[0]) / recent3.length;
+    if (t1CoeffOfVar > 0.15) trend = 'fluctuating';
+    else if (slope < -5) trend = 'warming';
+    else if (slope > 5) trend = 'cooling';
+  }
+
+  const tempLabel = `~${estimatedMK.toFixed(1)} mK (${trend})`;
+
+  const avgT2 = summary.avgT2_us;
+  const pureDephasing = avgT2 > 0 && avgT1 > 0 ? Math.max(0, 1/avgT2 - 1/(2*avgT1)) : 0;
+  const maxDephasing = 0.05;
+  const quantumNoise = Math.min(1, pureDephasing / maxDephasing);
+  const readoutNoise = Math.min(1, summary.avgReadoutError / 0.1);
+  const gateNoise = Math.min(1, (summary.avgSingleQubitError * 20 + summary.avgTwoQubitError * 5));
+  const compositeNoise = quantumNoise * 0.4 + readoutNoise * 0.3 + gateNoise * 0.3;
+  const noiseLabel = compositeNoise < 0.2 ? 'Low' : compositeNoise < 0.5 ? 'Moderate' : compositeNoise < 0.8 ? 'High' : 'Critical';
+
+  const t2t1Ratio = avgT1 > 0 ? avgT2 / (2 * avgT1) : 1;
+  const electromagnetic = Math.max(0, Math.min(1, 1 - t2t1Ratio));
+
+  const twoQGates = gates.filter(g => g.qubits.length === 2);
+  let crosstalk = 0;
+  if (twoQGates.length > 1) {
+    const errors = twoQGates.map(g => g.errorRate);
+    const mean = errors.reduce((a, b) => a + b, 0) / errors.length;
+    const variance = errors.reduce((s, e) => s + (e - mean) ** 2, 0) / errors.length;
+    crosstalk = Math.min(1, Math.sqrt(variance) / (mean || 0.01) * 2);
+  }
+
+  let cosmicRayIndicator = 0;
+  if (recentHistory.length >= 2) {
+    for (let i = 1; i < recentHistory.length; i++) {
+      const drop = (recentHistory[i-1].avgT1_us - recentHistory[i].avgT1_us) / (recentHistory[i-1].avgT1_us || 1);
+      if (drop > 0.3) cosmicRayIndicator = Math.min(1, cosmicRayIndicator + 0.5);
+    }
+  }
+
+  const compositeInterference = electromagnetic * 0.5 + crosstalk * 0.3 + cosmicRayIndicator * 0.2;
+  const intLabel = compositeInterference < 0.15 ? 'Minimal' : compositeInterference < 0.35 ? 'Low' : compositeInterference < 0.6 ? 'Moderate' : 'High';
+
+  return {
+    temperatureStability: { estimatedMK, stability, trend, label: tempLabel },
+    noiseLevel: { quantumNoise, readoutNoise, gateNoise, composite: compositeNoise, label: noiseLabel },
+    interference: { electromagnetic, crosstalk, cosmicRayIndicator, composite: compositeInterference, label: intLabel },
+  };
 }
 
 function selectBestBackend(backends: QuantumBackend[]): QuantumBackend | null {
@@ -1239,4 +1364,9 @@ export function getContinuousLoopStatus(): {
     currentJobId: loopState.currentJobId,
     lastCompletedAt: loopState.lastCompletedAt,
   };
+}
+
+export function getFridgeEnvironment(): FridgeEnvironment | null {
+  const lastTelemetry = Object.values(cachedTelemetry).sort((a, b) => b.fetchedAt - a.fetchedAt)[0];
+  return lastTelemetry?.environment ?? null;
 }

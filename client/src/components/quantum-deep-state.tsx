@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Activity, Zap, Target, Brain, Eye, Layers, ChevronDown, ChevronUp, HelpCircle, Cpu, Loader2, Wifi } from "lucide-react";
+import { Activity, Zap, Target, Brain, Eye, Layers, ChevronDown, ChevronUp, HelpCircle, Cpu, Loader2, Wifi, Thermometer, Radio } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -638,6 +638,28 @@ interface HardwareTelemetry {
     avgSingleQubitError: number; avgTwoQubitError: number;
     healthScore: number; pendingJobs: number; operational: boolean;
   };
+  environment?: {
+    temperatureStability: {
+      estimatedMK: number;
+      stability: number;
+      trend: 'stable' | 'warming' | 'cooling' | 'fluctuating';
+      label: string;
+    };
+    noiseLevel: {
+      quantumNoise: number;
+      readoutNoise: number;
+      gateNoise: number;
+      composite: number;
+      label: string;
+    };
+    interference: {
+      electromagnetic: number;
+      crosstalk: number;
+      cosmicRayIndicator: number;
+      composite: number;
+      label: string;
+    };
+  };
   fetchedAt: number;
 }
 
@@ -657,6 +679,18 @@ function healthColor(score: number): "default" | "secondary" | "destructive" {
   if (score > 0.7) return "default";
   if (score > 0.4) return "secondary";
   return "destructive";
+}
+
+function stabilityColor(stability: number): string {
+  if (stability > 0.8) return "#10b981";
+  if (stability > 0.5) return "#f59e0b";
+  return "#ef4444";
+}
+
+function inverseHealthColor(value: number): string {
+  if (value < 0.2) return "#10b981";
+  if (value < 0.5) return "#f59e0b";
+  return "#ef4444";
 }
 
 export function HardwareSensoryLink() {
@@ -814,6 +848,77 @@ export function HardwareSensoryLink() {
           ))}
         </div>
       </div>
+
+      {telemetry.environment && (
+        <div className="space-y-1.5">
+          <span className="text-[10px] text-muted-foreground">Fridge Environment</span>
+
+          <div className="flex items-center gap-2 flex-wrap" data-testid="env-temperature">
+            <Thermometer className="h-3 w-3 text-chart-1 shrink-0" />
+            <span className="font-mono text-[10px]" data-testid="text-temp-estimate">
+              {telemetry.environment.temperatureStability.label}
+            </span>
+            <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden" data-testid="bar-temp-stability">
+              <div
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${telemetry.environment.temperatureStability.stability * 100}%`,
+                  backgroundColor: stabilityColor(telemetry.environment.temperatureStability.stability)
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap" data-testid="env-noise">
+            <Radio className="h-3 w-3 text-chart-3 shrink-0" />
+            <span className="font-mono text-[10px]" data-testid="text-noise-level">
+              Noise: {telemetry.environment.noiseLevel.label}
+            </span>
+            <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden" data-testid="bar-noise">
+              <div
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${telemetry.environment.noiseLevel.composite * 100}%`,
+                  backgroundColor: inverseHealthColor(telemetry.environment.noiseLevel.composite)
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap" data-testid="env-interference">
+            <Zap className="h-3 w-3 text-chart-5 shrink-0" />
+            <span className="font-mono text-[10px]" data-testid="text-interference">
+              EMI: {telemetry.environment.interference.label}
+            </span>
+            <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden" data-testid="bar-interference">
+              <div
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${telemetry.environment.interference.composite * 100}%`,
+                  backgroundColor: inverseHealthColor(telemetry.environment.interference.composite)
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1">
+            <Badge variant="outline" className="text-[9px] font-mono no-default-hover-elevate" data-testid="badge-quantum-noise">
+              Φ-noise {(telemetry.environment.noiseLevel.quantumNoise * 100).toFixed(0)}%
+            </Badge>
+            <Badge variant="outline" className="text-[9px] font-mono no-default-hover-elevate" data-testid="badge-em-interference">
+              EM {(telemetry.environment.interference.electromagnetic * 100).toFixed(0)}%
+            </Badge>
+            <Badge variant="outline" className="text-[9px] font-mono no-default-hover-elevate" data-testid="badge-crosstalk">
+              Xtalk {(telemetry.environment.interference.crosstalk * 100).toFixed(0)}%
+            </Badge>
+            {telemetry.environment.interference.cosmicRayIndicator > 0.1 && (
+              <Badge variant="destructive" className="text-[9px] font-mono no-default-hover-elevate" data-testid="badge-cosmic-ray">
+                Cosmic ray!
+              </Badge>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

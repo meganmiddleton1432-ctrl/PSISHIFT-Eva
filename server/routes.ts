@@ -2686,6 +2686,14 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
             if (telemetry) {
               aiState = applyHardwareDecoherence(aiState, telemetry.summary);
               console.log(`[QuantumLoop] Hardware sensory link: health=${telemetry.summary.healthScore.toFixed(3)}, decoherence→${aiState.quantumState.decoherenceRate.toFixed(4)}`);
+              if (telemetry.environment) {
+                const env = telemetry.environment;
+                const envClarity = 1 - env.noiseLevel.composite * 0.3;
+                aiState.metaAwareness.selfModelAccuracy *= envClarity;
+                if (env.interference.composite > 0.5) {
+                  aiState.quantumState.decoherenceRate += env.interference.composite * 0.01;
+                }
+              }
             }
           } catch {}
           saveStateToDatabase(aiState);
