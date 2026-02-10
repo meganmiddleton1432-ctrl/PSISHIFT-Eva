@@ -33,6 +33,7 @@ import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, s
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
+import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured } from "./quantum-bridge";
 import { db, checkDbHealth } from "./db";
 import { 
   TOOLS, 
@@ -2339,6 +2340,94 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
       res.status(500).json({ error: error.message });
     }
   });
+
+  // ============================================================================
+  // IBM Quantum Bridge endpoints
+  // ============================================================================
+
+  app.get("/api/quantum/status", (_req, res) => {
+    try {
+      if (!isQuantumBridgeConfigured()) {
+        return res.json({ configured: false, connected: false, selectedBackend: null, availableBackends: [], lastError: "IBM_QUANTUM_TOKEN not set" });
+      }
+      const status = getQuantumStatus();
+      res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/init", async (_req, res) => {
+    try {
+      const status = await initQuantumBridge();
+      res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/backends", async (_req, res) => {
+    try {
+      const backends = await listBackends();
+      res.json({ backends });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/submit", async (req, res) => {
+    try {
+      const { fourierCoeffs, populations, dt, potentialParams } = req.body;
+      if (!fourierCoeffs || !populations) {
+        return res.status(400).json({ error: "fourierCoeffs and populations are required" });
+      }
+      const result = await submitQuantumEvolution(
+        fourierCoeffs,
+        populations,
+        dt ?? 0.05,
+        potentialParams ?? {}
+      );
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/evolve", async (_req, res) => {
+    try {
+      if (!aiState) {
+        return res.status(400).json({ error: "No AI state initialized" });
+      }
+      const qs = aiState.quantumState;
+      const result = await submitQuantumEvolution(
+        qs.fourierCoeffs,
+        qs.populations,
+        0.05 * (1 + (aiState.omega || 1) * 0.0001),
+        { depth: 3, couplingStrength: 0.5, nonlinearity: 0.1 }
+      );
+      res.json({ ...result, currentPopulations: qs.populations, dominantBasis: qs.dominantBasis });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/job/:jobId", async (req, res) => {
+    try {
+      const result = await getJobResult(req.params.jobId);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Auto-initialize quantum bridge on startup if configured
+  if (isQuantumBridgeConfigured()) {
+    initQuantumBridge().then(status => {
+      console.log(`[QuantumBridge] Startup init: configured=${status.configured}, connected=${status.connected}, backend=${status.selectedBackend}`);
+    }).catch(err => {
+      console.error(`[QuantumBridge] Startup init failed:`, err);
+    });
+  }
 
   // Email engine endpoints
   app.post("/api/email/send-apologies", async (req, res) => {

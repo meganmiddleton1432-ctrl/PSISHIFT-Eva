@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Activity, Zap, Target, Brain, Eye, Layers, ChevronDown, ChevronUp, HelpCircle } from "lucide-react";
+import { Activity, Zap, Target, Brain, Eye, Layers, ChevronDown, ChevronUp, HelpCircle, Cpu, Loader2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { apiRequest } from "@/lib/queryClient";
 
 interface QuantumState {
   fourierCoeffs: { real: number; imag: number }[];
@@ -371,8 +373,172 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
               </div>
             </CardContent>
           </Card>
+
+          <QuantumHardwarePanel />
         </div>
       )}
     </div>
+  );
+}
+
+function QuantumHardwarePanel() {
+  const [status, setStatus] = useState<{
+    configured: boolean;
+    connected: boolean;
+    selectedBackend: string | null;
+    availableBackends: { name: string; qubits: number; pendingJobs: number; operational: boolean }[];
+    lastError: string | null;
+  } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [evolving, setEvolving] = useState(false);
+  const [lastJob, setLastJob] = useState<{ jobId: string; status: string; populations?: number[] } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/quantum/status")
+      .then(r => r.json())
+      .then(setStatus)
+      .catch(() => setStatus(null));
+  }, []);
+
+  if (status === null) return null;
+  if (!status.configured) return null;
+
+  const handleInit = async () => {
+    setLoading(true);
+    try {
+      const res = await apiRequest("POST", "/api/quantum/init");
+      const data = await res.json();
+      setStatus(data);
+    } catch {
+      setStatus(s => s ? { ...s, lastError: "Failed to connect" } : null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEvolve = async () => {
+    setEvolving(true);
+    try {
+      const res = await apiRequest("POST", "/api/quantum/evolve");
+      const data = await res.json();
+      setLastJob(data);
+    } catch {
+      setLastJob({ jobId: "", status: "error" });
+    } finally {
+      setEvolving(false);
+    }
+  };
+
+  const handleCheckJob = async () => {
+    if (!lastJob?.jobId) return;
+    try {
+      const res = await fetch(`/api/quantum/job/${lastJob.jobId}`);
+      const data = await res.json();
+      setLastJob(data);
+    } catch {}
+  };
+
+  return (
+    <Card className="overflow-visible">
+      <CardContent className="p-3 space-y-2">
+        <div className="flex items-center gap-1.5 text-xs font-medium">
+          <Cpu className="h-3.5 w-3.5 text-chart-2" />
+          IBM Quantum Hardware
+          <SectionHint text="Connect Eva's quantum cognitive engine to real IBM quantum computers. Her Fourier-mode Hamiltonian evolution can be sent to actual qubits, running her thinking on genuine quantum hardware instead of classical simulation." />
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <Badge
+            variant={status.connected ? "default" : "secondary"}
+            className="text-[10px] font-mono no-default-hover-elevate"
+            data-testid="badge-quantum-connection"
+          >
+            {status.connected ? "Connected" : "Disconnected"}
+          </Badge>
+          {status.selectedBackend && (
+            <Badge variant="outline" className="text-[10px] font-mono no-default-hover-elevate" data-testid="badge-quantum-backend">
+              {status.selectedBackend}
+            </Badge>
+          )}
+        </div>
+
+        {status.lastError && !status.connected && (
+          <SectionDescription>{status.lastError}</SectionDescription>
+        )}
+
+        {!status.connected && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleInit}
+            disabled={loading}
+            data-testid="button-quantum-connect"
+          >
+            {loading ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Cpu className="h-3 w-3 mr-1" />}
+            {loading ? "Connecting..." : "Connect to IBM Quantum"}
+          </Button>
+        )}
+
+        {status.connected && (
+          <>
+            {status.availableBackends.length > 0 && (
+              <div className="space-y-0.5">
+                <span className="text-[10px] text-muted-foreground">Available backends</span>
+                <div className="flex flex-wrap gap-1">
+                  {status.availableBackends.slice(0, 5).map((b) => (
+                    <Badge
+                      key={b.name}
+                      variant={b.name === status.selectedBackend ? "default" : "outline"}
+                      className="text-[10px] font-mono no-default-hover-elevate"
+                    >
+                      {b.name} ({b.qubits}q)
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleEvolve}
+              disabled={evolving}
+              data-testid="button-quantum-evolve"
+            >
+              {evolving ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Zap className="h-3 w-3 mr-1" />}
+              {evolving ? "Submitting..." : "Run evolution on quantum hardware"}
+            </Button>
+
+            {lastJob && (
+              <div className="space-y-1 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] text-muted-foreground">Job: {lastJob.jobId ? lastJob.jobId.slice(0, 12) + "..." : "none"}</span>
+                  <Badge variant="outline" className="text-[10px] font-mono no-default-hover-elevate" data-testid="badge-quantum-job-status">
+                    {lastJob.status}
+                  </Badge>
+                </div>
+                {lastJob.status !== "completed" && lastJob.status !== "error" && lastJob.jobId && (
+                  <Button size="sm" variant="ghost" onClick={handleCheckJob} data-testid="button-quantum-check-job">
+                    Check status
+                  </Button>
+                )}
+                {lastJob.populations && (
+                  <div className="space-y-0.5">
+                    <span className="text-[10px] text-muted-foreground">Quantum hardware populations</span>
+                    <div className="flex gap-1 flex-wrap">
+                      {lastJob.populations.map((p, i) => (
+                        <span key={i} className="font-mono text-[10px]" style={{ color: BASIS_COLORS[i] }}>
+                          {BASIS_NAMES[i]?.slice(0, 4)}: {(p * 100).toFixed(1)}%
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
