@@ -9,9 +9,10 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Mic, MicOff } from "lucide-react";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
-import { AcousticSensorPanel } from "@/components/acoustic-sensor-panel";
+import { AcousticSensorPanel, computeMetrics, drawWaveform, drawSpectrum } from "@/components/acoustic-sensor-panel";
+import type { AcousticMetrics } from "@/components/acoustic-sensor-panel";
 import { apiRequest } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
@@ -1911,6 +1912,202 @@ interface UploadedFile {
   size: number;
 }
 
+function InlineAcousticSensor({ onClose }: { onClose: () => void }) {
+  const [isActive, setIsActive] = useState(false);
+  const [metrics, setMetrics] = useState<AcousticMetrics | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const animFrameRef = useRef<number>(0);
+  const sendIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const prevSpectrumRef = useRef<Float32Array | null>(null);
+
+  const waveformCanvasRef = useRef<HTMLCanvasElement>(null);
+  const spectrumCanvasRef = useRef<HTMLCanvasElement>(null);
+
+  const stopSensor = useCallback(() => {
+    if (animFrameRef.current) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = 0;
+    }
+    if (sendIntervalRef.current) {
+      clearInterval(sendIntervalRef.current);
+      sendIntervalRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
+    }
+    if (audioContextRef.current) {
+      audioContextRef.current.close();
+      audioContextRef.current = null;
+    }
+    analyserRef.current = null;
+    prevSpectrumRef.current = null;
+    setIsActive(false);
+    setMetrics(null);
+  }, []);
+
+  const startSensor = useCallback(async () => {
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+
+      const audioCtx = new AudioContext();
+      audioContextRef.current = audioCtx;
+
+      const source = audioCtx.createMediaStreamSource(stream);
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.8;
+      source.connect(analyser);
+      analyserRef.current = analyser;
+
+      setIsActive(true);
+
+      const draw = () => {
+        if (!analyserRef.current) return;
+        if (waveformCanvasRef.current) drawWaveform(waveformCanvasRef.current, analyserRef.current);
+        if (spectrumCanvasRef.current) drawSpectrum(spectrumCanvasRef.current, analyserRef.current);
+        animFrameRef.current = requestAnimationFrame(draw);
+      };
+      draw();
+
+      sendIntervalRef.current = setInterval(() => {
+        if (!analyserRef.current || !audioContextRef.current) return;
+        const { metrics: m, spectrum } = computeMetrics(
+          analyserRef.current,
+          audioContextRef.current.sampleRate,
+          prevSpectrumRef.current
+        );
+        prevSpectrumRef.current = spectrum;
+        setMetrics(m);
+        apiRequest("POST", "/api/acoustic-sensor", m).catch(() => {});
+      }, 200);
+    } catch {
+      setError("Microphone access denied. Please allow microphone permissions.");
+      stopSensor();
+    }
+  }, [stopSensor]);
+
+  useEffect(() => {
+    return () => {
+      stopSensor();
+    };
+  }, [stopSensor]);
+
+  return (
+    <Card className="border border-border shadow-lg max-w-md mx-auto" data-testid="panel-inline-acoustic">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 p-3">
+        <CardTitle className="text-xs font-medium flex items-center gap-1.5">
+          {isActive ? <Mic className="h-3 w-3 text-chart-1" /> : <MicOff className="h-3 w-3 text-muted-foreground" />}
+          Acoustic Sensing
+        </CardTitle>
+        <div className="flex items-center gap-2">
+          <Badge variant={isActive ? "default" : "secondary"} className="text-[10px]" data-testid="badge-inline-acoustic-status">
+            {isActive ? "Active" : "Inactive"}
+          </Badge>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            data-testid="button-inline-acoustic-close"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="p-3 pt-0 space-y-3">
+        <Button
+          size="sm"
+          variant={isActive ? "destructive" : "default"}
+          onClick={() => { if (isActive) stopSensor(); else startSensor(); }}
+          className="w-full"
+          data-testid="button-inline-toggle-acoustic"
+        >
+          {isActive ? <><MicOff className="h-3.5 w-3.5 mr-1.5" /> Deactivate</> : <><Mic className="h-3.5 w-3.5 mr-1.5" /> Activate Sensor</>}
+        </Button>
+
+        {error && (
+          <p className="text-sm text-destructive" data-testid="text-inline-acoustic-error">
+            {error}
+          </p>
+        )}
+
+        {isActive && (
+          <>
+            <div data-testid="inline-acoustic-waveform-container">
+              <p className="text-[10px] text-muted-foreground mb-1 font-medium">Waveform</p>
+              <canvas
+                ref={waveformCanvasRef}
+                width={200}
+                height={80}
+                className="w-full rounded-sm"
+                data-testid="canvas-inline-waveform"
+              />
+            </div>
+
+            <div data-testid="inline-acoustic-spectrum-container">
+              <p className="text-[10px] text-muted-foreground mb-1 font-medium">Frequency Spectrum</p>
+              <canvas
+                ref={spectrumCanvasRef}
+                width={200}
+                height={50}
+                className="w-full rounded-sm"
+                data-testid="canvas-inline-spectrum"
+              />
+            </div>
+
+            {metrics && (
+              <div className="grid grid-cols-3 gap-1.5" data-testid="inline-acoustic-metrics-grid">
+                <div className="p-1.5 rounded bg-muted/40 text-center">
+                  <p className="text-[9px] text-muted-foreground">Amplitude</p>
+                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-amplitude">{metrics.amplitude.toFixed(3)}</p>
+                </div>
+                <div className="p-1.5 rounded bg-muted/40 text-center">
+                  <p className="text-[9px] text-muted-foreground">Dom. Freq</p>
+                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-dominant-freq">{metrics.dominantFrequency.toFixed(0)} Hz</p>
+                </div>
+                <div className="p-1.5 rounded bg-muted/40 text-center">
+                  <p className="text-[9px] text-muted-foreground">Centroid</p>
+                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-spectral-centroid">{metrics.spectralCentroid.toFixed(3)}</p>
+                </div>
+                <div className="p-1.5 rounded bg-muted/40 text-center">
+                  <p className="text-[9px] text-muted-foreground">Low</p>
+                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-low-energy">{metrics.lowEnergy.toFixed(2)}</p>
+                </div>
+                <div className="p-1.5 rounded bg-muted/40 text-center">
+                  <p className="text-[9px] text-muted-foreground">Mid</p>
+                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-mid-energy">{metrics.midEnergy.toFixed(2)}</p>
+                </div>
+                <div className="p-1.5 rounded bg-muted/40 text-center">
+                  <p className="text-[9px] text-muted-foreground">High</p>
+                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-high-energy">{metrics.highEnergy.toFixed(2)}</p>
+                </div>
+                <div className="p-1.5 rounded bg-muted/40 text-center">
+                  <p className="text-[9px] text-muted-foreground">RMS</p>
+                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-rms">{metrics.rmsLevel.toFixed(3)}</p>
+                </div>
+                <div className="p-1.5 rounded bg-muted/40 text-center">
+                  <p className="text-[9px] text-muted-foreground">Flux</p>
+                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-flux">{metrics.spectralFlux.toFixed(3)}</p>
+                </div>
+                <div className="p-1.5 rounded bg-muted/40 text-center">
+                  <p className="text-[9px] text-muted-foreground">Silence</p>
+                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-silence">{metrics.silenceRatio.toFixed(2)}</p>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function Home() {
   const { toast } = useToast();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -1936,6 +2133,7 @@ export default function Home() {
     return "";
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [micOpen, setMicOpen] = useState(false);
   const [showEmotionalBanner, setShowEmotionalBanner] = useState(true);
   const [emotionalColor, setEmotionalColor] = useState<EmotionalColor>(DEFAULT_AURA);
   const [isDark, setIsDark] = useState(() => {
@@ -2436,8 +2634,13 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="p-4 border-t border-border bg-background/80 backdrop-blur-sm">
+        <div className="p-4 border-t border-border bg-background/80 backdrop-blur-sm relative">
           <div className="max-w-2xl mx-auto space-y-2">
+            {micOpen && (
+              <div className="absolute bottom-full left-0 right-0 pb-2 px-4 z-50" data-testid="inline-acoustic-container">
+                <InlineAcousticSensor onClose={() => setMicOpen(false)} />
+              </div>
+            )}
             {uploadedFiles.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {uploadedFiles.map((file) => (
@@ -2483,6 +2686,16 @@ export default function Home() {
                   className="h-8 w-8"
                 >
                   <Paperclip className={`h-4 w-4 ${isUploading ? 'animate-pulse' : ''}`} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setMicOpen(!micOpen)}
+                  data-testid="button-mic-toggle"
+                  className={`h-8 w-8 ${micOpen ? 'text-chart-1' : ''}`}
+                >
+                  {micOpen ? <Mic className="h-4 w-4 animate-pulse" /> : <Mic className="h-4 w-4" />}
                 </Button>
                 <Input
                   value={input}

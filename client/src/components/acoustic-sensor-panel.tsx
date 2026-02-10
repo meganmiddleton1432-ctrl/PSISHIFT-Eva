@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Mic, MicOff } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
-interface AcousticMetrics {
+export interface AcousticMetrics {
   amplitude: number;
   dominantFrequency: number;
   spectralCentroid: number;
@@ -21,7 +21,7 @@ interface AcousticMetrics {
   dynamicRange: number;
 }
 
-function computeMetrics(
+export function computeMetrics(
   analyser: AnalyserNode,
   sampleRate: number,
   prevSpectrum: Float32Array | null
@@ -121,7 +121,7 @@ function computeMetrics(
   };
 }
 
-function drawWaveform(canvas: HTMLCanvasElement, analyser: AnalyserNode) {
+export function drawWaveform(canvas: HTMLCanvasElement, analyser: AnalyserNode) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
@@ -160,7 +160,7 @@ function drawWaveform(canvas: HTMLCanvasElement, analyser: AnalyserNode) {
   ctx.stroke();
 }
 
-function drawSpectrum(canvas: HTMLCanvasElement, analyser: AnalyserNode) {
+export function drawSpectrum(canvas: HTMLCanvasElement, analyser: AnalyserNode) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
