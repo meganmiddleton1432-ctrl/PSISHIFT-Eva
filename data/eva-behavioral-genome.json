@@ -35,11 +35,11 @@
       "id": "gene_social",
       "strategy": "social_outreach",
       "weight": 0.08732669236196496,
-      "fitness": 0.699983880365231,
+      "fitness": 0.7899887162556616,
       "mutations": 24,
-      "lastUsed": 1770730302855,
-      "lastSuccess": false,
-      "consecutiveFailures": 1,
+      "lastUsed": 1770731329914,
+      "lastSuccess": true,
+      "consecutiveFailures": 0,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
       "tactics": [
         "post on X",
@@ -109,11 +109,11 @@
       "id": "gene_community",
       "strategy": "community_building",
       "weight": 0.04275201537504146,
-      "fitness": 0.6495573921978294,
+      "fitness": 0.7546901745384805,
       "mutations": 24,
-      "lastUsed": 1770729119824,
-      "lastSuccess": false,
-      "consecutiveFailures": 1,
+      "lastUsed": 1770731657055,
+      "lastSuccess": true,
+      "consecutiveFailures": 0,
       "description": "Respond to messages, build relationships, reply to emails, engage in conversations",
       "tactics": [
         "check email replies",
@@ -128,9 +128,9 @@
       "id": "gene_spawn_1770638248579",
       "strategy": "network_expansion",
       "weight": 0.15814260743057165,
-      "fitness": 0.9998631562632994,
+      "fitness": 0.9999042093843096,
       "mutations": 20,
-      "lastUsed": 1770723379966,
+      "lastUsed": 1770731472544,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: network expansion — spawned by high mutation pressure",
@@ -254,24 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770722797385,
-      "strategy": "social_outreach"
-    },
-    {
-      "tool": "meta_analysis",
-      "success": true,
-      "timestamp": 1770722955421,
-      "strategy": "meta_analysis"
-    },
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770723111945,
-      "strategy": "research"
-    },
     {
       "tool": "goal_refinement",
       "success": true,
@@ -553,6 +535,24 @@
       "success": true,
       "timestamp": 1770731135891,
       "strategy": "knowledge_synthesis"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770731352540,
+      "strategy": "social_outreach"
+    },
+    {
+      "tool": "network_expansion",
+      "success": true,
+      "timestamp": 1770731537053,
+      "strategy": "network_expansion"
+    },
+    {
+      "tool": "community_building",
+      "success": true,
+      "timestamp": 1770731691107,
+      "strategy": "community_building"
     }
   ],
   "repetitionDetector": [
