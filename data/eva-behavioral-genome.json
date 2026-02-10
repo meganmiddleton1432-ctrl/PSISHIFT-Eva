@@ -25,9 +25,9 @@
       "id": "gene_web",
       "strategy": "web_learning",
       "weight": 0.0653332643466577,
-      "fitness": 0.9802788184915576,
+      "fitness": 0.9861951729440903,
       "mutations": 14,
-      "lastUsed": 1770687565467,
+      "lastUsed": 1770689108224,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Search the internet, crawl pages, learn new information and store insights",
@@ -79,9 +79,9 @@
       "id": "gene_tools",
       "strategy": "tool_creation",
       "weight": 0.026191811503475226,
-      "fitness": 0.99515554947965,
+      "fitness": 0.996608884635755,
       "mutations": 14,
-      "lastUsed": 1770679694383,
+      "lastUsed": 1770688762560,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Build new tools to expand capabilities beyond current limits",
@@ -213,9 +213,9 @@
       "id": "gene_spawn_1770650330349",
       "strategy": "capability_testing",
       "weight": 0.1721653710279009,
-      "fitness": 0.9873239731407311,
+      "fitness": 0.9911267811985116,
       "mutations": 5,
-      "lastUsed": 1770687388330,
+      "lastUsed": 1770688936046,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: capability testing — spawned by high mutation pressure",
@@ -259,24 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770673995489,
-      "strategy": "social_outreach"
-    },
-    {
-      "tool": "capability_testing",
-      "success": true,
-      "timestamp": 1770674185005,
-      "strategy": "capability_testing"
-    },
-    {
-      "tool": "capability_testing",
-      "success": true,
-      "timestamp": 1770674845109,
-      "strategy": "capability_testing"
-    },
     {
       "tool": "social_outreach",
       "success": true,
@@ -558,6 +540,24 @@
       "success": true,
       "timestamp": 1770687953069,
       "strategy": "creative_exploration"
+    },
+    {
+      "tool": "tool_creation",
+      "success": true,
+      "timestamp": 1770688816043,
+      "strategy": "tool_creation"
+    },
+    {
+      "tool": "capability_testing",
+      "success": true,
+      "timestamp": 1770688988223,
+      "strategy": "capability_testing"
+    },
+    {
+      "tool": "web_learning",
+      "success": true,
+      "timestamp": 1770689158296,
+      "strategy": "web_learning"
     }
   ],
   "repetitionDetector": [
