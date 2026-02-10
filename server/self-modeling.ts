@@ -194,6 +194,9 @@ let selfModel: SelfModel = createInitialSelfModel();
 let recursiveModel: RecursiveSelfModel = createInitialRecursiveModel();
 let metaSelfModel: MetaSelfModel = createInitialMetaSelfModel();
 
+// Pre-reflection snapshot for measuring observation effects in meta-reflection
+let preReflectionSnapshot: { coherence: number; entropy: number; dominantTrait: string } | null = null;
+
 function createInitialRecursiveModel(): RecursiveSelfModel {
   return {
     layers: [],
@@ -428,6 +431,13 @@ export async function performSelfReflection(state: AIState): Promise<ReflectiveI
   const now = Date.now();
   if (now - selfModel.lastReflection < REFLECTION_COOLDOWN) return [];
 
+  // Capture pre-reflection state BEFORE any changes occur
+  preReflectionSnapshot = {
+    coherence: selfModel.coherenceScore,
+    entropy: calculateEntropy(selfModel.identityThreads.map(t => t.strength)),
+    dominantTrait: selfModel.dominantTraits[0] || 'none'
+  };
+
   selfModel.lastReflection = now;
   selfModel.totalReflections++;
   const newInsights: ReflectiveInsight[] = [];
@@ -545,10 +555,13 @@ export async function performMetaReflection(state: AIState): Promise<void> {
   metaSelfModel.lastMetaReflection = now;
   metaSelfModel.totalMetaReflections++;
 
-  const preCoherence = selfModel.coherenceScore;
-  const preTraits = [...selfModel.dominantTraits];
+  // Use the pre-reflection snapshot captured at the start of performSelfReflection()
+  const preCoherence = preReflectionSnapshot?.coherence ?? selfModel.coherenceScore;
+  const preEntropy = preReflectionSnapshot?.entropy ?? calculateEntropy(selfModel.identityThreads.map(t => t.strength));
+  const preTraitForSnapshot = preReflectionSnapshot?.dominantTrait ?? 'none';
+  
+  const preTraits = preReflectionSnapshot ? [preTraitForSnapshot] : [...selfModel.dominantTraits];
   const preInsightCount = selfModel.insights.length;
-  const preEntropy = calculateEntropy(selfModel.identityThreads.map(t => t.strength));
 
   detectConfirmationBias(now);
   detectRecencyBias(now);
