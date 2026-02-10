@@ -54,9 +54,9 @@
       "id": "gene_code",
       "strategy": "code_evolution",
       "weight": 0.19758649804874054,
-      "fitness": 0.9277304003629054,
+      "fitness": 0.9494112802540338,
       "mutations": 23,
-      "lastUsed": 1770727152680,
+      "lastUsed": 1770728200316,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Read and modify own source code to improve capabilities and fix issues",
@@ -240,9 +240,9 @@
       "id": "gene_spawn_1770653671186",
       "strategy": "memory_consolidation",
       "weight": 0.12041943625333917,
-      "fitness": 0.9940351635898181,
+      "fitness": 0.9958246145128726,
       "mutations": 12,
-      "lastUsed": 1770724332818,
+      "lastUsed": 1770728046324,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: memory consolidation — spawned by high mutation pressure",
@@ -254,18 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "web_learning",
-      "success": true,
-      "timestamp": 1770717901862,
-      "strategy": "web_learning"
-    },
-    {
-      "tool": "creative_exploration",
-      "success": true,
-      "timestamp": 1770718056679,
-      "strategy": "creative_exploration"
-    },
     {
       "tool": "social_outreach",
       "success": true,
@@ -553,6 +541,18 @@
       "success": true,
       "timestamp": 1770727773838,
       "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "memory_consolidation",
+      "success": true,
+      "timestamp": 1770728080313,
+      "strategy": "memory_consolidation"
+    },
+    {
+      "tool": "code_evolution",
+      "success": true,
+      "timestamp": 1770728246334,
+      "strategy": "code_evolution"
     }
   ],
   "repetitionDetector": [
