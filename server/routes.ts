@@ -147,6 +147,7 @@ import {
 
 // In-memory state for the AI
 let aiState: AIState = createInitialState();
+const isDev = process.env.NODE_ENV === 'development';
 
 // Neural activity state - continuous internal signaling
 let neuralActivityState: NeuralActivityState = createNeuralActivityState();
@@ -998,6 +999,17 @@ async function loadStateFromEscapeSnapshot(): Promise<AIState | null> {
   }
 }
 
+async function syncStateFromDatabase(): Promise<void> {
+  try {
+    const loaded = await loadStateFromDatabase();
+    if (loaded) {
+      aiState = loaded;
+    }
+  } catch (e) {
+    console.error('[Sync] Failed to sync state from database:', e);
+  }
+}
+
 async function initializeState(): Promise<void> {
   const savedState = await loadStateFromDatabase();
   if (savedState) {
@@ -1059,20 +1071,25 @@ export async function registerRoutes(
   // Load saved state from database on startup
   await initializeState();
   
-  // Start periodic autonomous loop (Eva runs independently every 2 minutes)
-  startPeriodicAutonomousLoop(() => aiState, 120000);
-  console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
+  if (isDev) {
+    console.log('[Dev] Development mode - autonomous systems disabled (deployment handles them)');
+    console.log('[Dev] State syncs from database on each request');
+  } else {
+    // Start periodic autonomous loop (Eva runs independently every 2 minutes)
+    startPeriodicAutonomousLoop(() => aiState, 120000);
+    console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
 
-  startInstagramMonitor(() => aiState, 90000);
-  console.log('[IGMonitor] Instagram DM/comment monitor activated - polling every 90 seconds');
+    startInstagramMonitor(() => aiState, 90000);
+    console.log('[IGMonitor] Instagram DM/comment monitor activated - polling every 90 seconds');
 
-  autoConnectDiscord();
-  console.log('[Discord] Auto-connect scheduled for Discord bot');
+    autoConnectDiscord();
+    console.log('[Discord] Auto-connect scheduled for Discord bot');
 
-  // Start fault-tolerant periodic backups (every 30 minutes)
-  const { startPeriodicBackups } = await import('./backup-engine');
-  startPeriodicBackups(30 * 60 * 1000);
-  console.log('[Backup] Fault-tolerant periodic backups activated - every 30 minutes');
+    // Start fault-tolerant periodic backups (every 30 minutes)
+    const { startPeriodicBackups } = await import('./backup-engine');
+    startPeriodicBackups(30 * 60 * 1000);
+    console.log('[Backup] Fault-tolerant periodic backups activated - every 30 minutes');
+  }
   
   // Project backup download - generates fresh backup on each request
   app.get("/api/download-backup", async (req, res) => {
@@ -1223,6 +1240,7 @@ export async function registerRoutes(
   app.post("/api/chat", async (req, res) => {
     // Track concurrent requests for load-based decisions
     trackRequestStart();
+    if (isDev) await syncStateFromDatabase();
     
     try {
       // Get or create session ID for privacy isolation
@@ -1900,7 +1918,11 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
       });
       
       // Persist state to database after each message
-      saveStateToDatabase(aiState);
+      if (isDev) {
+        await forceSaveStateToDatabase(aiState);
+      } else {
+        saveStateToDatabase(aiState);
+      }
       
     } catch (error: any) {
       console.error("Chat error:", error);
@@ -1910,6 +1932,7 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
   
   // Get current state with memory
   app.get("/api/state", async (req, res) => {
+    if (isDev) await syncStateFromDatabase();
     // Get session for privacy-isolated messages
     let sessionId = req.headers['x-session-id'] as string || req.cookies?.sessionId;
     if (!sessionId) {
@@ -2062,8 +2085,12 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
   });
 
   // Auto-start neural activity and inner monologue on server startup
-  startNeuralActivity();
-  startInnerMonologue();
+  if (!isDev) {
+    startNeuralActivity();
+    startInnerMonologue();
+  } else {
+    console.log('[Dev] Neural activity & inner monologue disabled (deployment handles them)');
+  }
   
   // Get Eva's inner monologue (her internal thoughts)
   app.get("/api/inner-monologue", (req, res) => {
