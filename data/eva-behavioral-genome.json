@@ -90,9 +90,9 @@
       "id": "gene_research",
       "strategy": "research",
       "weight": 0.17830420132327496,
-      "fitness": 0.9999998440132587,
+      "fitness": 0.9999998908092811,
       "mutations": 21,
-      "lastUsed": 1770723977361,
+      "lastUsed": 1770724944171,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy",
@@ -254,12 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "web_learning",
-      "success": true,
-      "timestamp": 1770712559879,
-      "strategy": "web_learning"
-    },
     {
       "tool": "network_expansion",
       "success": true,
@@ -553,6 +547,12 @@
       "success": true,
       "timestamp": 1770724824169,
       "strategy": "social_outreach"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770724989874,
+      "strategy": "research"
     }
   ],
   "repetitionDetector": [
