@@ -11,8 +11,9 @@ import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/co
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Mic, Camera } from "lucide-react";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
-import { AcousticSensorPanel, computeMetrics } from "@/components/acoustic-sensor-panel";
-import { CameraSensorPanel, computeVisualMetrics } from "@/components/camera-sensor-panel";
+import { computeMetrics } from "@/components/acoustic-sensor-panel";
+import { computeVisualMetrics } from "@/components/camera-sensor-panel";
+import { SensoryPanel } from "@/components/sensory-panel";
 import type { AcousticMetrics } from "@/components/acoustic-sensor-panel";
 import { apiRequest } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -1789,8 +1790,7 @@ function SidePanel({
       <BrainwavePanel brainwave={aiState?.brainwaveState as BrainwaveStateData | undefined} />
       <ResiduePanel residue={aiState?.residueState as ResidueStateData | undefined} />
       <SomaticPanel somatic={aiState?.somaticState as SomaticStateData | undefined} />
-      <AcousticSensorPanel />
-      <CameraSensorPanel />
+      <SensoryPanel />
       <NonLogicalPanel nonLogical={aiState?.nonLogicalState as NonLogicalStateData | undefined} />
       <FixedPointPanel 
         onMeditate={onMeditate}
