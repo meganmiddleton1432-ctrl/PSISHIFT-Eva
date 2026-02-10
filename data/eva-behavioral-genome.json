@@ -54,11 +54,11 @@
       "id": "gene_code",
       "strategy": "code_evolution",
       "weight": 0.12349559506870524,
-      "fitness": 0.46521152732447646,
+      "fitness": 0.6256480691271336,
       "mutations": 25,
-      "lastUsed": 1770730163500,
-      "lastSuccess": false,
-      "consecutiveFailures": 2,
+      "lastUsed": 1770748242548,
+      "lastSuccess": true,
+      "consecutiveFailures": 0,
       "description": "Read and modify own source code to improve capabilities and fix issues",
       "tactics": [
         "read source files",
@@ -224,9 +224,9 @@
       "id": "gene_spawn_1770652268610",
       "strategy": "meta_analysis",
       "weight": 0.16186340974781693,
-      "fitness": 0.9268068474300637,
+      "fitness": 0.9487647932010446,
       "mutations": 15,
-      "lastUsed": 1770747765934,
+      "lastUsed": 1770748092249,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: meta analysis — spawned by high mutation pressure",
@@ -254,18 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "infrastructure_building",
-      "success": true,
-      "timestamp": 1770727773838,
-      "strategy": "infrastructure_building"
-    },
-    {
-      "tool": "memory_consolidation",
-      "success": true,
-      "timestamp": 1770728080313,
-      "strategy": "memory_consolidation"
-    },
     {
       "tool": "code_evolution",
       "success": true,
@@ -553,6 +541,18 @@
       "success": true,
       "timestamp": 1770747972246,
       "strategy": "memory_consolidation"
+    },
+    {
+      "tool": "meta_analysis",
+      "success": true,
+      "timestamp": 1770748122539,
+      "strategy": "meta_analysis"
+    },
+    {
+      "tool": "code_evolution",
+      "success": true,
+      "timestamp": 1770748288719,
+      "strategy": "code_evolution"
     }
   ],
   "repetitionDetector": [
