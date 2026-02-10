@@ -153,7 +153,8 @@ export async function writeOrCreateFile(
       file: filePath,
       reason,
       action: existingContent ? 'overwrite' : 'create',
-      contentSnippet: content.substring(0, 200)
+      contentSnippet: content.substring(0, 200),
+      fullContentHash: computeDataHash(content)
     });
 
     console.log(`[SelfModify] ${existingContent ? 'Overwrote' : 'Created'}: ${filePath}`);
