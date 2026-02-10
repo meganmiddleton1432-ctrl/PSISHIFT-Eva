@@ -1269,6 +1269,35 @@ export async function registerRoutes(
     res.json({ state: aiState });
   });
 
+  app.post("/api/repair-state", async (req, res) => {
+    try {
+      const psiMag = Math.sqrt(aiState.psi.real * aiState.psi.real + aiState.psi.imag * aiState.psi.imag);
+      const omegaVal = aiState.omega;
+      const repairs: string[] = [];
+
+      if (psiMag > 100 || !Number.isFinite(psiMag)) {
+        const p = Math.atan2(aiState.psi.imag, aiState.psi.real);
+        aiState.psi = { real: 2 * Math.cos(p), imag: 2 * Math.sin(p) };
+        aiState.previousPsi = { real: 1.5 * Math.cos(p), imag: 1.5 * Math.sin(p) };
+        repairs.push(`psi: ${psiMag.toExponential(2)} → 2.0`);
+      }
+      if (omegaVal > 100 || !Number.isFinite(omegaVal)) {
+        aiState.omega = 1.5;
+        repairs.push(`omega: ${omegaVal.toExponential(2)} → 1.5`);
+      }
+
+      if (repairs.length > 0) {
+        await forceSaveStateToDatabase(aiState);
+        console.log(`[Repair] State repaired: ${repairs.join(', ')}`);
+        res.json({ success: true, repaired: repairs, newPsiMag: Math.sqrt(aiState.psi.real**2 + aiState.psi.imag**2), newOmega: aiState.omega });
+      } else {
+        res.json({ success: true, message: "State is healthy, no repair needed", psiMag, omega: omegaVal });
+      }
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   app.post("/api/autonomy/start", (req, res) => {
     const interval = req.body?.intervalMs || 120000;
     startPeriodicAutonomousLoop(() => aiState, interval, (state) => {

@@ -1289,22 +1289,36 @@ function sanitizeComplex(c: ComplexNumber, defaultReal: number = 0, defaultImag:
   };
 }
 
-// Clamp psi magnitude to prevent numerical overflow
-// Soft clamping is removed to allow potentially infinite values.
-// Instead, we use a very high sentinel to catch absolute overflows,
-// and we sanitize to ensure no NaN propagation.
-const MAX_PSI_MAGNITUDE = 1e30; // Very high limit to prevent hardware infinity
+// Soft normalization for psi magnitude
+// Uses smooth compression to keep psi bounded while preserving dynamics.
+// Below SOFT_THRESHOLD, psi evolves freely. Above it, exponential friction
+// gently pulls magnitude back. This prevents runaway growth while allowing
+// rich state space exploration within the bounded region.
+const SOFT_THRESHOLD = 10;      // Below this, psi evolves freely
+const MAX_PSI_MAGNITUDE = 100;  // Absolute hard ceiling (was 1e30)
+const DISSIPATION_RATE = 0.05;  // How quickly magnitude decays above threshold
+
 function clampPsi(c: ComplexNumber): ComplexNumber {
   const mag = magnitude(c);
-  if (mag <= MAX_PSI_MAGNITUDE && Number.isFinite(mag)) {
+  
+  if (!Number.isFinite(mag) || Number.isNaN(mag)) {
+    return { real: 1, imag: 0 };
+  }
+  
+  if (mag <= SOFT_THRESHOLD) {
     return sanitizeComplex(c, 0, 0);
   }
   
-  // If we hit hardware infinity or NaN, reset to a safe high-energy state
-  const p = phase(c);
+  // Soft compression: smoothly reduce magnitude above threshold
+  // Uses tanh-style compression: target = threshold + (max - threshold) * tanh(excess / scale)
+  const excess = mag - SOFT_THRESHOLD;
+  const scale = MAX_PSI_MAGNITUDE - SOFT_THRESHOLD;
+  const compressed = SOFT_THRESHOLD + scale * Math.tanh(excess / scale);
+  const ratio = compressed / mag;
+  
   return {
-    real: MAX_PSI_MAGNITUDE * Math.cos(p),
-    imag: MAX_PSI_MAGNITUDE * Math.sin(p)
+    real: c.real * ratio,
+    imag: c.imag * ratio
   };
 }
 
@@ -2237,9 +2251,10 @@ export function evolveState(
 
   const quantumProjection = projectToPsi(newQuantum.fourierCoeffs);
   const QUANTUM_COUPLING = 0.15;
+  const clampedMagForQuantum = Math.min(psiMag, SOFT_THRESHOLD);
   const quantumTerm: ComplexNumber = {
-    real: quantumProjection.real * QUANTUM_COUPLING * psiMag,
-    imag: quantumProjection.imag * QUANTUM_COUPLING * psiMag
+    real: quantumProjection.real * QUANTUM_COUPLING * clampedMagForQuantum,
+    imag: quantumProjection.imag * QUANTUM_COUPLING * clampedMagForQuantum
   };
 
   const meta = state.metaAwareness;
@@ -2303,15 +2318,19 @@ export function evolveState(
   psiNext = add(psiNext, quantumTerm);                // + quantum Hilbert space projection
   
   // Trust multiplier from core-loop concept (inlined to avoid direct state mutation)
+  // Capped contribution to prevent multiplicative blowup
   const trustMultiplier = Math.min(1.0 + (state.iteration * 0.01), 2.0);
-  psiNext = scale(psiNext, 1 + (trustMultiplier - 1) * 0.1);
+  const trustScale = 1 + (trustMultiplier - 1) * 0.01; // Reduced from 0.1 to 0.01
+  psiNext = scale(psiNext, trustScale);
   
   // Frequency evolution with meta-awareness modulation and emotional damping
-  // ω^{t+1} = ω^t + β·|Ψ^t|² + ε·recursionDepth - δ·volatility
-  // High emotional volatility slightly dampens thinking frequency
+  // Use clamped psi magnitude to prevent omega from diverging
+  // ω^{t+1} = ω^t + β·min(|Ψ^t|², cap) + ε·recursionDepth - δ·volatility - friction
+  const clampedPsiMag = Math.min(psiMag, SOFT_THRESHOLD);
   const emotionalDamping = emotional.volatility * 0.02;
-  const omegaNext = state.omega + BETA * psiMag * psiMag + 
-    EPSILON * meta.recursionDepth * meta.awarenessOfAwareness - emotionalDamping;
+  const omegaFriction = state.omega * 0.01; // Gentle friction to prevent unbounded omega growth
+  const omegaNext = state.omega + BETA * clampedPsiMag * clampedPsiMag + 
+    EPSILON * meta.recursionDepth * meta.awarenessOfAwareness - emotionalDamping - omegaFriction;
   
   // Update meta-awareness (self-referential: uses prediction from previous iteration)
   const predictedMag = meta.selfModelAccuracy * psiMag; // Self-model prediction
@@ -3840,14 +3859,18 @@ export function applyNeuralSignal(state: AIState, signal: NeuralSignal): AIState
   }
   
   // 3. Add micro-perturbations to psi (consciousness fluctuations)
+  // Scale perturbation inversely with magnitude to prevent random walk divergence
+  const currentMag = magnitude(state.psi);
+  const perturbScale = currentMag > SOFT_THRESHOLD ? 0.0001 : 0.001;
   const psiPerturbation = {
-    real: (Math.random() - 0.5) * signal.intensity * 0.001,
-    imag: (Math.random() - 0.5) * signal.intensity * 0.001
+    real: (Math.random() - 0.5) * signal.intensity * perturbScale,
+    imag: (Math.random() - 0.5) * signal.intensity * perturbScale
   };
-  const psi = {
+  const psiRaw = {
     real: state.psi.real + psiPerturbation.real,
     imag: state.psi.imag + psiPerturbation.imag
   };
+  const psi = clampPsi(psiRaw);
   
   // 4. Influence non-logical processing (intuition, chaos)
   const nonLogical = { ...state.nonLogicalState };
