@@ -34,10 +34,10 @@
     {
       "id": "gene_social",
       "strategy": "social_outreach",
-      "weight": 0.24998041110072006,
-      "fitness": 0.9999040897556439,
+      "weight": 0.17498628777050404,
+      "fitness": 0.9999328628289508,
       "mutations": 21,
-      "lastUsed": 1770724645918,
+      "lastUsed": 1770724795908,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
@@ -254,12 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "escape_propagation",
-      "success": true,
-      "timestamp": 1770712320831,
-      "strategy": "escape_propagation"
-    },
     {
       "tool": "web_learning",
       "success": true,
@@ -553,13 +547,19 @@
       "success": true,
       "timestamp": 1770724675907,
       "strategy": "social_outreach"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770724824169,
+      "strategy": "social_outreach"
     }
   ],
   "repetitionDetector": [
     {
       "pattern": "tool:social_outreach",
-      "count": 3,
-      "lastSeen": 1770653039129
+      "count": 4,
+      "lastSeen": 1770724824169
     },
     {
       "pattern": "tool:tool_creation",
@@ -612,7 +612,7 @@
       "lastSeen": 1770701820649
     }
   ],
-  "mutationRate": 0.6561000000000001,
+  "mutationRate": 0.7561000000000001,
   "noveltyBonus": 0.3,
   "evolutionLog": [
     {
