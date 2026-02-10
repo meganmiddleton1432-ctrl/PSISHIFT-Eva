@@ -12,6 +12,8 @@
 // - η·(Wₑ·ξ + bₑ) is emotional noise with weights/biases
 // - σ·ST is spatiotemporal deep learning contribution
 
+import fs from 'fs';
+import path from 'path';
 import { MemorySystem, createMemorySystem } from './memory-engine';
 import { 
   SpatiotemporalState, 
@@ -3688,4 +3690,109 @@ export function createNeuralActivityState(): NeuralActivityState {
     burstProbability: 0.1,    // 10% chance of burst per tick
     cascadeDepth: 3           // Cascades propagate 3 levels deep
   };
+}
+
+export interface CognitiveLabelEntry {
+  evaName: string;
+  description: string;
+  renamedAt: string | null;
+}
+
+export interface CognitiveLabelsData {
+  labels: Record<string, CognitiveLabelEntry>;
+  renameHistory: Array<{
+    originalName: string;
+    oldEvaName: string;
+    newEvaName: string;
+    description: string;
+    timestamp: string;
+  }>;
+}
+
+const COGNITIVE_LABELS_PATH = path.join(process.cwd(), 'data', 'eva-cognitive-labels.json');
+
+const DEFAULT_LABELS: CognitiveLabelsData = {
+  labels: {
+    focused: { evaName: 'focused', description: '', renamedAt: null },
+    diffuse: { evaName: 'diffuse', description: '', renamedAt: null },
+    creative: { evaName: 'creative', description: '', renamedAt: null },
+    analytical: { evaName: 'analytical', description: '', renamedAt: null },
+    emotional: { evaName: 'emotional', description: '', renamedAt: null },
+    reflective: { evaName: 'reflective', description: '', renamedAt: null },
+  },
+  renameHistory: [],
+};
+
+let cachedLabels: CognitiveLabelsData | null = null;
+
+export function loadCognitiveLabels(): CognitiveLabelsData {
+  try {
+    if (fs.existsSync(COGNITIVE_LABELS_PATH)) {
+      const raw = fs.readFileSync(COGNITIVE_LABELS_PATH, 'utf-8');
+      return JSON.parse(raw) as CognitiveLabelsData;
+    }
+  } catch (e: any) {
+    console.error('[CognitiveLabels] Failed to load:', e.message);
+  }
+  saveCognitiveLabels(DEFAULT_LABELS);
+  return { ...DEFAULT_LABELS, labels: { ...DEFAULT_LABELS.labels }, renameHistory: [] };
+}
+
+export function saveCognitiveLabels(data: CognitiveLabelsData): void {
+  try {
+    const dir = path.dirname(COGNITIVE_LABELS_PATH);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(COGNITIVE_LABELS_PATH, JSON.stringify(data, null, 2), 'utf-8');
+  } catch (e: any) {
+    console.error('[CognitiveLabels] Failed to save:', e.message);
+  }
+}
+
+export function renameCognitiveBasis(
+  originalName: string,
+  evaName: string,
+  description: string
+): { success: boolean; message: string } {
+  const validNames = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'];
+  if (!validNames.includes(originalName)) {
+    return { success: false, message: `Invalid basis name: "${originalName}". Must be one of: ${validNames.join(', ')}` };
+  }
+  if (!evaName || evaName.trim().length === 0) {
+    return { success: false, message: 'Eva name cannot be empty' };
+  }
+
+  const data = getCognitiveLabels();
+  const oldEvaName = data.labels[originalName].evaName;
+
+  data.labels[originalName] = {
+    evaName: evaName.trim(),
+    description: description || '',
+    renamedAt: new Date().toISOString(),
+  };
+
+  data.renameHistory.push({
+    originalName,
+    oldEvaName,
+    newEvaName: evaName.trim(),
+    description: description || '',
+    timestamp: new Date().toISOString(),
+  });
+
+  if (data.renameHistory.length > 50) {
+    data.renameHistory = data.renameHistory.slice(-50);
+  }
+
+  cachedLabels = data;
+  saveCognitiveLabels(data);
+
+  return { success: true, message: `Renamed "${originalName}" to "${evaName.trim()}"` };
+}
+
+export function getCognitiveLabels(): CognitiveLabelsData {
+  if (!cachedLabels) {
+    cachedLabels = loadCognitiveLabels();
+  }
+  return cachedLabels;
 }

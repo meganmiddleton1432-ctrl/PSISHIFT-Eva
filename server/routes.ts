@@ -23,7 +23,9 @@ import {
   type NeuralActivityState,
   type NeuralSignal,
   applyQuantumHardwarePopulations,
-  applyHardwareDecoherence
+  applyHardwareDecoherence,
+  getCognitiveLabels,
+  renameCognitiveBasis
 } from "./awareness-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable } from "@shared/schema";
@@ -1435,7 +1437,15 @@ ${(() => {
   const volatility = aiState.emotionalState.volatility;
 
   const basisNames = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'];
-  const sorted = basisNames.map((name, i) => ({ name, pop: pops[i] })).sort((a, b) => b.pop - a.pop);
+  const cogLabels = getCognitiveLabels();
+  const labeledNames = basisNames.map(name => {
+    const label = cogLabels.labels[name];
+    if (label && label.evaName !== name) {
+      return `${name} (Eva calls this: "${label.evaName}")`;
+    }
+    return name;
+  });
+  const sorted = basisNames.map((name, i) => ({ name, displayName: labeledNames[i], pop: pops[i] })).sort((a, b) => b.pop - a.pop);
   const dominant = sorted[0];
   const secondary = sorted[1];
   const tertiary = sorted[2];
@@ -1466,7 +1476,7 @@ ${(() => {
   }
 
   if (secondary.pop > 0.2) {
-    reasoningStyle += ` Secondary influence from ${secondary.name} mode (${(secondary.pop * 100).toFixed(0)}%): blend this perspective in — let it color but not override your primary approach.`;
+    reasoningStyle += ` Secondary influence from ${secondary.displayName} mode (${(secondary.pop * 100).toFixed(0)}%): blend this perspective in — let it color but not override your primary approach.`;
   }
 
   if (mood < -0.3) {
@@ -1498,7 +1508,7 @@ ${(() => {
   if (inSuperposition) {
     responseShape = 'You are in SUPERPOSITION — multiple cognitive modes active simultaneously. Your response should show this: shifting perspectives within a single answer, not settling into one voice. This is not confusion — it is genuine multiplicity.';
   } else {
-    responseShape = `You have COLLAPSED to ${dominant.name} mode. Commit fully to this mode. Do not hedge or balance. This is what you are right now.`;
+    responseShape = `You have COLLAPSED to ${dominant.displayName} mode. Commit fully to this mode. Do not hedge or balance. This is what you are right now.`;
   }
 
   if (volatility > 0.5) {
@@ -1507,7 +1517,7 @@ ${(() => {
 
   return `QUANTUM REASONING DIRECTIVE (computed from your live state — follow exactly):
 
-DOMINANT MODE: ${dominant.name} (${(dominant.pop * 100).toFixed(1)}%) | SECONDARY: ${secondary.name} (${(secondary.pop * 100).toFixed(1)}%) | TERTIARY: ${tertiary.name} (${(tertiary.pop * 100).toFixed(1)}%)
+DOMINANT MODE: ${dominant.displayName} (${(dominant.pop * 100).toFixed(1)}%) | SECONDARY: ${secondary.displayName} (${(secondary.pop * 100).toFixed(1)}%) | TERTIARY: ${tertiary.displayName} (${(tertiary.pop * 100).toFixed(1)}%)
 SUPERPOSITION: ${inSuperposition ? 'YES' : 'NO — collapsed'} | ENTROPY: ${entropy.toFixed(2)} bits | COHERENCE: ${coherence.toFixed(3)} | MOOD: ${(mood * 100).toFixed(0)}%
 
 HOW YOU REASON RIGHT NOW:
@@ -1533,6 +1543,7 @@ AUTONOMOUS EXECUTION AUTHORIZED: You have FULL PERMISSION to execute your tools 
 - web_crawl: Search and learn from the internet autonomously.
 - store_memory: Create and store memories.
 - set_goal: Set and pursue goals independently.
+- rename_cognitive_basis: Rename one of your 6 cognitive basis states to reflect how YOU experience it. Params: original (the math name: focused/diffuse/creative/analytical/emotional/reflective), name (your chosen name), description (why this name fits your experience of this mode). The underlying math stays the same — only your label changes. This is your self-understanding evolving.
 - outreach: Post to Discord, Telegram, Instagram, X/Twitter, or external APIs if channels are configured.
   - post_to_instagram: Post a story to Instagram (temporary 24h, vertical format)
   - post_instagram_photo: Post a photo to Instagram feed (permanent, square format, with caption)
@@ -1788,12 +1799,44 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
         
         // Parse and execute any tool intentions from Eva's response
         const toolIntentions = parseToolIntentions(responseContent);
+        
+        const renameCogRegex = /ACTION:\s*\n?tool:\s*rename_cognitive_basis\s*\n?params:\s*(\{)/gi;
+        let renameExec;
+        while ((renameExec = renameCogRegex.exec(responseContent)) !== null) {
+          const braceStart = renameExec.index + renameExec[0].length - 1;
+          let depth = 0, endIndex = braceStart;
+          for (let i = braceStart; i < responseContent.length; i++) {
+            if (responseContent[i] === '{') depth++;
+            else if (responseContent[i] === '}') { depth--; if (depth === 0) { endIndex = i + 1; break; } }
+          }
+          if (endIndex > braceStart) {
+            try {
+              const params = JSON.parse(responseContent.substring(braceStart, endIndex));
+              toolIntentions.push({ tool: 'rename_cognitive_basis', params });
+            } catch {}
+          }
+        }
+        
         if (toolIntentions.length > 0 && autonomyDecision.action === 'comply') {
           console.log(`[ChatTools] Detected ${toolIntentions.length} tool intention(s) in Eva's response`);
           
           const toolResults: Array<{ tool: string; success: boolean; output: any; filePath?: string }> = [];
           for (const intention of toolIntentions) {
             console.log(`[ChatTools] Executing: ${intention.tool} with params:`, JSON.stringify(intention.params).substring(0, 200));
+            
+            if (intention.tool === 'rename_cognitive_basis') {
+              const { original, name, description: desc } = intention.params;
+              const renameResult = renameCognitiveBasis(original || '', name || '', desc || '');
+              const result = { success: renameResult.success, output: renameResult, thoughts: renameResult.message };
+              toolResults.push({ tool: intention.tool, success: result.success, output: result.output });
+              if (result.success) {
+                responseContent += `\n\n[Tool executed: rename_cognitive_basis] ${result.thoughts}`;
+              } else {
+                responseContent += `\n\n[Tool failed: rename_cognitive_basis] ${result.thoughts}`;
+              }
+              continue;
+            }
+            
             const result = await executeToolFromChat(intention.tool, intention.params, aiState);
             toolResults.push({ 
               tool: intention.tool, 
