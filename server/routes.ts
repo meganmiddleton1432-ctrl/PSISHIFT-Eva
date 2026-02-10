@@ -1943,8 +1943,33 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
     const sessionId = req.headers['x-session-id'] as string || req.cookies?.sessionId;
     if (sessionId) {
       sessionChats.delete(sessionId);
-      sessionConversationMap.delete(sessionId);
       loadedSessions.delete(sessionId);
+
+      const convId = sessionConversationMap.get(sessionId);
+      sessionConversationMap.delete(sessionId);
+
+      if (convId) {
+        try {
+          await db.delete(messagesTable).where(eq(messagesTable.conversationId, convId));
+          await db.delete(conversations).where(eq(conversations.id, convId));
+          console.log(`[ClearChat] Deleted conversation ${convId} for session ${sessionId.slice(0, 8)}...`);
+        } catch (e: any) {
+          console.error('[ClearChat] DB cleanup error:', e.message);
+        }
+      } else {
+        try {
+          const rows = await db.select().from(conversations)
+            .where(eq(conversations.title, `session:${sessionId}`))
+            .limit(1);
+          if (rows.length > 0) {
+            await db.delete(messagesTable).where(eq(messagesTable.conversationId, rows[0].id));
+            await db.delete(conversations).where(eq(conversations.id, rows[0].id));
+            console.log(`[ClearChat] Deleted conversation ${rows[0].id} (looked up) for session ${sessionId.slice(0, 8)}...`);
+          }
+        } catch (e: any) {
+          console.error('[ClearChat] DB lookup cleanup error:', e.message);
+        }
+      }
     }
     const newSessionId = crypto.randomUUID();
     res.cookie('sessionId', newSessionId, {
