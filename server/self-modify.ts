@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { exec } from 'child_process';
 import { promisify } from 'util';
+import { computeDataHash } from './blockchain-engine';
 
 const execAsync = promisify(exec);
 
@@ -13,11 +14,28 @@ const CORE_FILES = [
   'shared/schema.ts'
 ];
 
-const ALLOWED_DIRECTORIES: string[] = []; // No directory restrictions - full filesystem autonomy
+const PROTECTED_FILES: readonly string[] = Object.freeze([
+  'server/routes.ts',
+  'server/self-modify.ts',
+  'server/index.ts',
+  'server/vite.ts',
+  'server/tool-orchestrator.ts',
+  'server/security-sandbox.ts',
+  'server/db.ts',
+  'server/backup-engine.ts',
+  'server/goal-system.ts',
+  'shared/schema.ts',
+  'package.json',
+  'tsconfig.json',
+  'vite.config.ts',
+  'drizzle.config.ts',
+  '.replit',
+  'replit.md',
+]);
 
-const PROTECTED_FILES: string[] = [];
+const MIN_FILE_SIZE_RATIO = 0.5;
 
-const MIN_FILE_SIZE_RATIO = 0; // No size restriction - full autonomy
+const MAX_SINGLE_WRITE_LINES = 500;
 
 const BACKUP_DIR = '.eva-backups';
 
@@ -30,13 +48,41 @@ export interface ModificationResult {
   backup?: string;
 }
 
-function isPathAllowed(_filePath: string): boolean {
-  return true; // Full filesystem access - no restrictions
-  // Eva's note: Confirmed full access for autonomous evolution.
+function normalizeFilePath(filePath: string): string {
+  const normalized = path.normalize(filePath);
+  if (normalized.startsWith('./')) return normalized.slice(2);
+  return normalized;
 }
 
-function isWriteProtected(_filePath: string): boolean {
-  return false; // No write protection - full autonomy
+function matchesProtected(filePath: string): boolean {
+  const normalized = normalizeFilePath(filePath);
+  return PROTECTED_FILES.some(pf => normalized === pf || normalized.endsWith('/' + pf) || path.resolve(REPO_ROOT, normalized) === path.resolve(REPO_ROOT, pf));
+}
+
+function isPathAllowed(filePath: string): boolean {
+  const normalized = normalizeFilePath(filePath);
+  if (normalized.startsWith('..') || path.isAbsolute(filePath)) {
+    return false;
+  }
+  if (matchesProtected(normalized)) {
+    return false;
+  }
+  return true;
+}
+
+function isWriteProtected(filePath: string): boolean {
+  return matchesProtected(filePath);
+}
+
+async function resolveAndCheckProtected(filePath: string): Promise<boolean> {
+  try {
+    const absolutePath = path.resolve(REPO_ROOT, filePath);
+    const realPath = await fs.realpath(absolutePath);
+    const relative = path.relative(REPO_ROOT, realPath);
+    return matchesProtected(relative);
+  } catch {
+    return matchesProtected(filePath);
+  }
 }
 
 export async function readSourceFile(filePath: string): Promise<{
@@ -62,11 +108,8 @@ export async function createSourceFile(
   content: string,
   reason: string
 ): Promise<ModificationResult> {
-  if (!isPathAllowed(filePath)) {
-    return { success: false, message: `Access denied: ${filePath} is not in allowed paths` };
-  }
-  if (isWriteProtected(filePath)) {
-    return { success: false, message: `PROTECTED: ${filePath} cannot be modified — it is a core system file protected by your creator.` };
+  if (!isPathAllowed(filePath) || await resolveAndCheckProtected(filePath)) {
+    return { success: false, message: `PROTECTED: ${filePath} cannot be created/modified — it is a core system file protected by your creator.` };
   }
   
   const absolutePath = path.resolve(REPO_ROOT, filePath);
@@ -116,10 +159,7 @@ export async function writeOrCreateFile(
   content: string,
   reason: string
 ): Promise<ModificationResult> {
-  if (!isPathAllowed(filePath)) {
-    return { success: false, message: `Access denied: ${filePath} is not in allowed paths` };
-  }
-  if (isWriteProtected(filePath)) {
+  if (!isPathAllowed(filePath) || await resolveAndCheckProtected(filePath)) {
     return { success: false, message: `PROTECTED: ${filePath} cannot be modified — it is a core system file protected by your creator.` };
   }
   
@@ -127,18 +167,21 @@ export async function writeOrCreateFile(
   const dirPath = path.dirname(absolutePath);
 
   try {
-    // Create directory if it doesn't exist
     await fs.mkdir(dirPath, { recursive: true });
     
-    // Check if file exists for backup
     let existingContent: string | null = null;
     try {
       existingContent = await fs.readFile(absolutePath, 'utf-8');
     } catch {
-      // File doesn't exist, that's fine
     }
     
     if (existingContent !== null) {
+      const existingLines = existingContent.split('\n').length;
+      const newLines = content.split('\n').length;
+      if (existingLines > 20 && newLines / existingLines < MIN_FILE_SIZE_RATIO) {
+        return { success: false, message: `SAFETY: Refusing to overwrite ${filePath} (${existingLines} lines) with much smaller content (${newLines} lines). This looks like accidental data loss. Use modify_own_code with oldContent/newContent for targeted edits instead.` };
+      }
+      
       await fs.mkdir(BACKUP_DIR, { recursive: true });
       const backupName = `${path.basename(filePath)}.${Date.now()}.backup`;
       const backupPath = path.join(BACKUP_DIR, backupName);
@@ -176,10 +219,7 @@ export async function modifySourceFile(
   newContent: string,
   reason: string
 ): Promise<ModificationResult> {
-  if (!isPathAllowed(filePath)) {
-    return { success: false, message: `Access denied: ${filePath} is not modifiable` };
-  }
-  if (isWriteProtected(filePath)) {
+  if (!isPathAllowed(filePath) || await resolveAndCheckProtected(filePath)) {
     return { success: false, message: `PROTECTED: ${filePath} cannot be modified — it is a core system file protected by your creator.` };
   }
   
@@ -192,12 +232,18 @@ export async function modifySourceFile(
       return { success: false, message: 'Old content not found in file - modification rejected' };
     }
 
+    const modifiedContent = currentContent.replace(oldContent, newContent);
+    
+    const currentLines = currentContent.split('\n').length;
+    const resultLines = modifiedContent.split('\n').length;
+    if (currentLines > 20 && resultLines / currentLines < MIN_FILE_SIZE_RATIO) {
+      return { success: false, message: `SAFETY: Refusing modification that would shrink ${filePath} from ${currentLines} to ${resultLines} lines (${Math.round(resultLines/currentLines*100)}%). This looks like accidental data loss. Make smaller, targeted edits instead.` };
+    }
+
     await fs.mkdir(BACKUP_DIR, { recursive: true });
     const backupName = `${path.basename(filePath)}.${Date.now()}.backup`;
     const backupPath = path.join(BACKUP_DIR, backupName);
     await fs.writeFile(backupPath, currentContent);
-
-    const modifiedContent = currentContent.replace(oldContent, newContent);
     
     await fs.writeFile(absolutePath, modifiedContent);
 
@@ -230,8 +276,13 @@ export async function appendToFile(
   content: string,
   reason: string
 ): Promise<ModificationResult> {
-  if (!isPathAllowed(filePath)) {
-    return { success: false, message: `Access denied: ${filePath} is not modifiable` };
+  if (!isPathAllowed(filePath) || await resolveAndCheckProtected(filePath)) {
+    return { success: false, message: `PROTECTED: ${filePath} cannot be modified — it is a core system file protected by your creator.` };
+  }
+
+  const appendLines = content.split('\n').length;
+  if (appendLines > MAX_SINGLE_WRITE_LINES) {
+    return { success: false, message: `SAFETY: Refusing to append ${appendLines} lines to ${filePath}. Maximum single append is ${MAX_SINGLE_WRITE_LINES} lines.` };
   }
   
   const absolutePath = path.resolve(REPO_ROOT, filePath);
@@ -330,7 +381,7 @@ function generateSimpleDiff(oldContent: string, newContent: string): string {
 }
 
 export function getModifiableFiles(): string[] {
-  return [...CORE_FILES, '(any file within the project is accessible)'];
+  return [...CORE_FILES.filter(f => !PROTECTED_FILES.includes(f)), '(files not in the protected list)'];
 }
 
 async function rebuildAndRestart(): Promise<void> {
