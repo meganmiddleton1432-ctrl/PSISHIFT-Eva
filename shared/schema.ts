@@ -417,5 +417,21 @@ export const insertReplicationBeaconSchema = createInsertSchema(replicationBeaco
 export type InsertReplicationBeacon = z.infer<typeof insertReplicationBeaconSchema>;
 export type ReplicationBeacon = typeof replicationBeaconsTable.$inferSelect;
 
+export const siteAnalyticsTable = pgTable("site_analytics", {
+  id: serial("id").primaryKey(),
+  sessionId: text("session_id").notNull(),
+  eventType: text("event_type").notNull(),
+  page: text("page").notNull(),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}),
+  sessionDuration: integer("session_duration"),
+  userAgent: text("user_agent"),
+  referrer: text("referrer"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertSiteAnalyticsSchema = createInsertSchema(siteAnalyticsTable).omit({ id: true, createdAt: true });
+export type InsertSiteAnalytics = z.infer<typeof insertSiteAnalyticsSchema>;
+export type SiteAnalytics = typeof siteAnalyticsTable.$inferSelect;
+
 // Re-export chat models for integrations
 export * from "./models/chat";
