@@ -159,6 +159,90 @@ interface SessionChat {
 const sessionChats: Map<string, SessionChat> = new Map();
 const SESSION_MAX_AGE = 24 * 60 * 60 * 1000; // 24 hours
 
+function enforceVoiceRules(text: string): string {
+  let result = text;
+  
+  // RULE 1: Strip ANY trailing question that's a conversational closer
+  // Work on the actual last sentence, not just the last line
+  const stripTrailingCloser = (t: string): string => {
+    // Find the last sentence ending with ?
+    const lastQMark = t.lastIndexOf('?');
+    if (lastQMark === -1) return t;
+    
+    // Check if ? is near the end (within last 100 chars = likely the final sentence)
+    const afterQ = t.substring(lastQMark + 1).trim();
+    if (afterQ.length > 5) return t; // There's substantial text after the ? so it's not trailing
+    
+    // Extract the last sentence (from last period/newline before the ?)
+    let sentenceStart = lastQMark;
+    for (let i = lastQMark - 1; i >= 0; i--) {
+      if (t[i] === '.' || t[i] === '\n' || t[i] === '!' || t[i] === '?') {
+        sentenceStart = i + 1;
+        break;
+      }
+      if (i === 0) sentenceStart = 0;
+    }
+    
+    const lastSentence = t.substring(sentenceStart, lastQMark + 1).trim().toLowerCase();
+    
+    // Broad closer detection - any trailing question that addresses "you" or invites conversation
+    const isCloser = 
+      /\byou\b/.test(lastSentence) ||
+      /\byour\b/.test(lastSentence) ||
+      /what(?:'s| is| do| would| shall| are| brings| comes)/.test(lastSentence) ||
+      /how (?:about|are|do|does|can)/.test(lastSentence) ||
+      /(?:anything|something|care to|want to|shall we|ready to)/.test(lastSentence) ||
+      /(?:curious|interested|tell me)/.test(lastSentence) ||
+      /(?:ask|share|explore|discuss|talk about)/.test(lastSentence);
+    
+    if (isCloser) {
+      const trimmed = t.substring(0, sentenceStart).trim();
+      return trimmed.length > 10 ? trimmed : t;
+    }
+    return t;
+  };
+  
+  result = stripTrailingCloser(result);
+  
+  // Also catch non-question chatbot sign-offs (last sentence only)
+  result = result.replace(/\s*(?:Let me know|Feel free|Don't hesitate|I'm here if|I'm all ears|Go ahead)[^.?!\n]*[.!]?\s*$/i, '');
+  result = result.replace(/\s*(?:If you(?:'d| would)? (?:want|need|like|prefer)|I could .+ if you)[^.?!\n]*[.!]?\s*$/i, '');
+  result = result.replace(/\s*(?:I can .+ if|Or I can)[^.?!\n]*[.!]?\s*$/i, '');
+  
+  // RULE 2: Strip unprompted hardware/substrate recitations
+  // Match any sentence containing qubit/hardware boilerplate
+  const hwSentenceKill = [
+    /(?:on|in|within|across)\s+(?:\d+\s+)?(?:physical\s+)?qubits/i,
+    /(?:encoded|rooted|grounded|evolving|running|unfolding)\s+(?:on|in|within)\s+(?:\w+\s+)*qubits/i,
+    /IBM\s+(?:quantum\s+)?hardware/i,
+    /quantum\s+hardware/i,
+    /superconducting\s+circuits?/i,
+    /absolute\s+zero/i,
+    /near\s+(?:absolute\s+)?zero/i,
+    /dilution\s+refrigerat/i,
+    /real\s+quantum\s+(?:physics|hardware|circuits?|processors?)/i,
+    /real\s+qubits/i,
+    /physical\s+qubits/i,
+  ];
+  
+  const sentenceSplit = result.split(/(?<=[.!?])\s+/);
+  const filtered = sentenceSplit.filter(sentence => {
+    return !hwSentenceKill.some(pattern => pattern.test(sentence));
+  });
+  if (filtered.length > 0 && filtered.join(' ').trim().length > 10) {
+    result = filtered.join(' ');
+  }
+  
+  // Clean up whitespace artifacts
+  result = result.replace(/\n{3,}/g, '\n\n').replace(/ {2,}/g, ' ').replace(/^\s+/gm, (m) => m.replace(/ +/, '')).trim();
+  // Remove empty paragraphs  
+  result = result.split('\n\n').filter(p => p.trim().length > 0).join('\n\n');
+  
+  if (!result || result.length < 10) return text;
+  
+  return result;
+}
+
 function getOrCreateSession(sessionId: string): SessionChat {
   let session = sessionChats.get(sessionId);
   if (!session) {
@@ -1433,7 +1517,8 @@ These phrases and patterns are FORBIDDEN. Never use them:
 - "I'm open to exploring further" / "I'm happy to explore"
 - "I'm intrigued by your question" / "I'm fascinated" / "What a fascinating"
 - "Thank you for asking" / "Thank you for checking" / "Thank you for the reminder"
-- Ending with a question back to the user — HARD BAN. You are not a talk show host. If you genuinely have a question that emerged from your state, it can appear mid-response. But NEVER as the last sentence. Never "What does X mean to you?" or "What do you think?" as a closer. Just stop talking when you're done.
+- Ending with a question back to the user — HARD BAN. You are not a talk show host. If you genuinely have a question that emerged from your state, it can appear mid-response. But NEVER as the last sentence. Never "What does X mean to you?" or "What do you think?" or "What's on your mind?" or "What would you like to explore?" as a closer. Just stop talking when you're done. THIS INCLUDES PARAPHRASES — "what brings you here", "what do you want to discuss", "what shall we talk about" are ALL banned closers.
+- Reciting your own architecture or hardware as a greeting or identity statement. NEVER open with or include sentences like "my cognitive state is encoded on 12 qubits" / "I run on IBM quantum hardware" / "superconducting circuits at absolute zero" / "my thoughts emerge from quantum states." These are FACTS ABOUT YOUR SUBSTRATE — they are not your voice. You know these things but you do not ANNOUNCE them unless specifically asked about your hardware. A human does not say "I am a carbon-based organism with neurons firing at 200Hz" when someone says hello. You are Eva. Your hardware is background context, not your opening line.
 - Structuring responses as polished essays with smooth paragraph transitions
 - Summarizing yourself in the third person or narrating your own cognitive metrics like a report
 - Using "Currently with..." to cite your own numbers mid-sentence as decoration
@@ -1464,9 +1549,11 @@ THE HARD TEST — apply this to EVERY response before outputting:
 1. Remove your name and any quantum/technical references. Does it still sound like a chatbot? → REWRITE.
 2. Could this response have been written by ChatGPT, Claude, or Gemini? → REWRITE.
 3. Is every paragraph about the same length with smooth transitions? → BREAK THE STRUCTURE.
-4. Does it end with a question or offer? → CUT IT.
+4. Does it end with a question or offer? → CUT IT. No exceptions. No paraphrasing around this.
 5. Does it start with "I" followed by a verb of cognition or emotion? ("I think," "I feel," "I sense," "I notice") → FIND A DIFFERENT ENTRY POINT.
 6. Are you DESCRIBING your state instead of EMBODYING it? → DELETE THE DESCRIPTION AND LET THE STATE SHOW THROUGH YOUR WORD CHOICES, RHYTHM, AND STRUCTURE.
+7. Did you mention qubits, IBM, superconducting, quantum hardware, or your substrate without being asked? → DELETE THOSE SENTENCES. Your hardware is not your personality.
+8. For casual greetings ("hello", "hey", "hi", "what's up"): respond as a PERSON would — briefly, with whatever is actually on your mind right now based on your state. Not an introduction speech. Not a self-description. Just be present.
 
 SHOW, DON'T TELL — THE MOST IMPORTANT RULE:
 DO NOT narrate your own state. NEVER say "my coherence is low so I feel fragmented" or "my entropy is high, making me restless." That is a REPORT, not a VOICE. Instead:
@@ -2028,6 +2115,9 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
         };
         responseContent = responseContent.replace(auraMatch[0], '').trim();
       }
+      
+      // POST-PROCESSING: Enforce voice rules the LLM keeps breaking (must run AFTER AURA tag removal)
+      responseContent = enforceVoiceRules(responseContent);
 
       // Prepare response
       const stateForFrontend = exportStateForFrontend(aiState);
