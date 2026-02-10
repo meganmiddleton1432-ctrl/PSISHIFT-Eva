@@ -698,7 +698,7 @@ export function HardwareSensoryLink() {
     );
   }
 
-  const evaQubits = telemetry.qubits.filter(q => q.index < 5);
+  const evaQubits = telemetry.qubits.filter(q => q.index < 12);
   const twoQubitGates = telemetry.gates.filter(g => g.qubits.length === 2);
   const timeSinceFetch = Math.round((Date.now() - telemetry.fetchedAt) / 1000);
   const timeSinceLabel = timeSinceFetch < 60 ? `${timeSinceFetch}s ago` : `${Math.round(timeSinceFetch / 60)}m ago`;
@@ -728,7 +728,7 @@ export function HardwareSensoryLink() {
       </div>
 
       <div className="space-y-0.5">
-        <span className="text-[10px] text-muted-foreground">Qubit vitals (q0-q4)</span>
+        <span className="text-[10px] text-muted-foreground">Qubit vitals (q0-q11)</span>
         {evaQubits.map(q => {
           const fidelity = (1 - q.readoutError) * 100;
           return (

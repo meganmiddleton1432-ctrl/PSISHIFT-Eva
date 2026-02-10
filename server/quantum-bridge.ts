@@ -52,9 +52,10 @@ const IBM_IAM_URL = "https://iam.cloud.ibm.com/identity/token";
 const IBM_QUANTUM_BASE = "https://quantum.cloud.ibm.com/api/v1";
 const IBM_API_VERSION = "2026-02-01";
 const TOKEN_REFRESH_BUFFER = 300;
-const NUM_QUBITS = 5;
-const NUM_STATES = 32;
+const NUM_QUBITS = 12;
+const NUM_STATES = 4096;
 const NUM_SHOTS = 4096;
+const MAX_ENTANGLE_PAIRS = 15;
 const JOB_POLL_INTERVAL_MS = 3000;
 const JOB_POLL_MAX_ATTEMPTS = 200;
 
@@ -438,20 +439,6 @@ function generateCognitiveCircuit(
   const totalPop = populations.reduce((s, v) => s + v, 0) || 1;
   const normalizedPops = populations.map((p) => p / totalPop);
 
-  const thetaPrep: number[] = new Array(NUM_QUBITS).fill(0);
-  const phiPrep: number[] = new Array(NUM_QUBITS).fill(0);
-
-  for (let basisIdx = 0; basisIdx < COGNITIVE_BASIS_PARAMS.length; basisIdx++) {
-    const pop = normalizedPops[basisIdx] ?? 0;
-    const { center, width } = COGNITIVE_BASIS_PARAMS[basisIdx];
-
-    for (let q = 0; q < NUM_QUBITS; q++) {
-      const bitWeight = (basisIdx >> q) & 1;
-      thetaPrep[q] += pop * Math.asin(Math.sqrt(Math.min(1, Math.max(0, pop)))) * (bitWeight ? 1 : 0.5);
-      phiPrep[q] += pop * center * width;
-    }
-  }
-
   let spectralEnergy = 0;
   const numCoeffs = Math.min(fourierCoeffs.length, 31);
   for (let i = 0; i < numCoeffs; i++) {
@@ -499,27 +486,58 @@ function generateCognitiveCircuit(
     lines.push("gate ecr q0, q1 { rx(pi/2) q0; cx q0, q1; x q0; }");
   }
   lines.push("");
-  lines.push(`// Eva Cognitive Hamiltonian Evolution Circuit`);
+  lines.push(`// Eva Cognitive Hamiltonian Evolution Circuit (12-qubit)`);
   lines.push(`// dt=${dt.toFixed(6)}, depth=${depth}, coupling=${coupling.toFixed(4)}`);
   lines.push(`// Spectral energy scale: ${spectralScale.toFixed(6)}`);
+  lines.push(`// Qubit mapping: 0-1=focused/analytical, 2-3=diffuse/reflective, 4-5=creative/emotional, 6-11=Fourier detail`);
   lines.push(`// Basis gates: ${basisGates.length > 0 ? basisGates.join(', ') : 'rz, sx, x (default)'}`);
   lines.push("");
   lines.push(`qubit[${NUM_QUBITS}] q;`);
   lines.push(`bit[${NUM_QUBITS}] c;`);
   lines.push("");
 
-  lines.push("// === State preparation from cognitive basis populations ===");
-  for (let q = 0; q < NUM_QUBITS; q++) {
-    const theta = clampAngle(thetaPrep[q]);
-    const phi = clampAngle(phiPrep[q]);
+  lines.push("// === State preparation: cognitive basis populations on qubits 0-5 ===");
+  const basisQubitMap = [0, 3, 2, 5, 4, 1];
+  for (let basisIdx = 0; basisIdx < COGNITIVE_BASIS_PARAMS.length; basisIdx++) {
+    const pop = normalizedPops[basisIdx] ?? 0;
+    const q = basisQubitMap[basisIdx];
+    const theta = clampAngle(Math.asin(Math.sqrt(Math.min(1, Math.max(0, pop)))) * 2);
     if (Math.abs(theta) > 1e-10) {
       lines.push(...emit_ry(theta, q));
     }
-    if (Math.abs(phi) > 1e-10) {
-      lines.push(`rz(${phi.toFixed(8)}) q[${q}];`);
+  }
+  lines.push("");
+
+  lines.push("// === State preparation: Fourier coefficient details on qubits 6-11 ===");
+  for (let q = 6; q < NUM_QUBITS; q++) {
+    const coeffGroup = q - 6;
+    let ampSum = 0;
+    let phaseSum = 0;
+    let groupCount = 0;
+    for (let i = coeffGroup; i < numCoeffs; i += 6) {
+      const c = fourierCoeffs[i] ?? { real: 0, imag: 0 };
+      const re = Number.isFinite(c.real) ? c.real : 0;
+      const im = Number.isFinite(c.imag) ? c.imag : 0;
+      ampSum += Math.sqrt(re * re + im * im);
+      phaseSum += Math.atan2(im, re);
+      groupCount++;
+    }
+    if (groupCount > 0) {
+      const avgAmp = ampSum / groupCount;
+      const avgPhase = phaseSum / groupCount;
+      const ryAngle = clampAngle(avgAmp * 2);
+      if (Math.abs(ryAngle) > 1e-10) {
+        lines.push(...emit_ry(ryAngle, q));
+      }
+      const rzAngle = clampAngle(avgPhase);
+      if (Math.abs(rzAngle) > 1e-10) {
+        lines.push(`rz(${rzAngle.toFixed(8)}) q[${q}];`);
+      }
     }
   }
   lines.push("");
+
+  const limitedPairs = connectedPairs.slice(0, MAX_ENTANGLE_PAIRS);
 
   lines.push("// === Split-step Hamiltonian evolution ===");
   for (let step = 0; step < depth; step++) {
@@ -551,9 +569,9 @@ function generateCognitiveCircuit(
     const hasECR = basisGates.includes("ecr");
     const twoQubitGate: string | null = hasCZ ? "cz" : hasECR ? "ecr" : null;
 
-    if (connectedPairs.length > 0 && twoQubitGate) {
-      lines.push(`// Qubit-qubit entanglement via ${twoQubitGate} on connected pairs`);
-      for (const [qa, qb] of connectedPairs) {
+    if (limitedPairs.length > 0 && twoQubitGate) {
+      lines.push(`// Qubit-qubit entanglement via ${twoQubitGate} (${limitedPairs.length}/${connectedPairs.length} pairs, max ${MAX_ENTANGLE_PAIRS})`);
+      for (const [qa, qb] of limitedPairs) {
         const coupAngle = dt * coupling * stepPhase * 0.25;
         if (twoQubitGate === "cz") {
           lines.push(...emit_h(qb));
@@ -584,7 +602,7 @@ function generateCognitiveCircuit(
       }
     }
 
-    lines.push("// Cognitive basis rotation layer");
+    lines.push("// Cognitive basis rotation layer (31 Fourier modes across 12 qubits)");
     for (let q = 0; q < NUM_QUBITS; q++) {
       const coeffIdx = (step * NUM_QUBITS + q) % numCoeffs;
       const c = fourierCoeffs[coeffIdx] ?? { real: 0, imag: 0 };
@@ -920,7 +938,7 @@ export async function initQuantumBridge(): Promise<QuantumStatus> {
       selectedBackend = best.name;
       log(`Selected backend: ${best.name} (${best.qubits} qubits, ${best.pendingJobs} pending jobs)`);
     } else {
-      log("No suitable backend found (need >= 5 qubits, operational)");
+      log("No suitable backend found (need >= 12 qubits, operational)");
     }
 
     bridgeConnected = true;
