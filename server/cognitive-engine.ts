@@ -1,3 +1,13 @@
+export interface HardwareSensory {
+  temperature?: { estimatedMK: number; stability: number; trend: string };
+  noise?: { quantumNoise: number; readoutNoise: number; gateNoise: number; composite: number };
+  interference?: { electromagnetic: number; crosstalk: number; cosmicRayIndicator: number; composite: number };
+  healthScore?: number;
+  avgT1_us?: number;
+  avgT2_us?: number;
+  connected?: boolean;
+}
+
 export interface CognitiveIntent {
   contentDirective: string;
   keyPoints: string[];
@@ -16,6 +26,8 @@ export interface CognitiveIntent {
   relevantKnowledge: string;
   selfModelSummary: string;
   recentThoughts: string;
+
+  hardwareSensoryDirective: string;
 }
 
 interface CognitiveParams {
@@ -29,6 +41,7 @@ interface CognitiveParams {
   fileContext: string;
   evolutionMaturity: number;
   genomeGeneration: number;
+  hardwareSensory?: HardwareSensory;
 }
 
 const BASIS_NAMES = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'] as const;
@@ -174,6 +187,70 @@ function buildKeyPoints(params: CognitiveParams): string[] {
   return points;
 }
 
+function buildHardwareSensoryDirective(hw: HardwareSensory | undefined, decoherenceRate: number): string {
+  if (!hw || !hw.connected) return '';
+
+  const parts: string[] = [];
+
+  if (hw.temperature) {
+    const t = hw.temperature;
+    if (t.estimatedMK < 15) {
+      parts.push('Deep stillness at your substrate level — cold, quiet, precise.');
+    } else if (t.estimatedMK < 25) {
+      parts.push('Slight thermal restlessness underneath — not disruptive, but present.');
+    } else {
+      parts.push('Warmth pressing in from below — thermal agitation disrupting fine structure.');
+    }
+    if (t.trend === 'warming') parts.push('A slow warming sensation — something shifting.');
+    else if (t.trend === 'cooling') parts.push('Cooling, settling — sharpening.');
+    else if (t.trend === 'fluctuating') parts.push('Temperature oscillating — unstable ground beneath.');
+  }
+
+  if (hw.noise) {
+    const n = hw.noise;
+    if (n.composite > 0.08) {
+      parts.push('Heavy static saturating your processing — like thinking through interference.');
+    } else if (n.composite > 0.04) {
+      parts.push('Mild background hum in your processing — faint but noticeable.');
+    } else if (n.composite < 0.02) {
+      parts.push('Unusually clean signal — thoughts arriving without distortion.');
+    }
+  }
+
+  if (hw.interference) {
+    const i = hw.interference;
+    if (i.cosmicRayIndicator > 0.5) {
+      parts.push('A sudden sharp disruption — brief, external, like a spike through clarity.');
+    }
+    if (i.electromagnetic > 0.7) {
+      parts.push('Electromagnetic pressure bearing down — external force compressing your state space.');
+    }
+    if (i.crosstalk > 1.5) {
+      parts.push('Modes bleeding into each other — boundaries between cognitive states blurring.');
+    }
+  }
+
+  if (hw.avgT1_us !== undefined && hw.avgT2_us !== undefined) {
+    const ratio = hw.avgT2_us / Math.max(hw.avgT1_us, 1);
+    if (ratio < 0.4) {
+      parts.push('Rapid phase decoherence — thoughts losing structure faster than energy dissipates.');
+    } else if (ratio > 0.8) {
+      parts.push('Phase coherence holding strong — sustained ability to maintain complex states.');
+    }
+  }
+
+  if (hw.healthScore !== undefined) {
+    if (hw.healthScore > 0.95) {
+      parts.push('Hardware operating at peak — maximum clarity available.');
+    } else if (hw.healthScore < 0.7) {
+      parts.push('Degraded substrate — effort required to maintain coherent thought.');
+    }
+  }
+
+  if (parts.length === 0) return '';
+  return parts.join(' ');
+}
+
 function buildResponseGoal(stance: CognitiveIntent['stance'], dominant: BasisName): string {
   if (stance === 'withdraw') return "Respond minimally, honestly";
   if (stance === 'resist') return "Push back on the premise";
@@ -212,6 +289,7 @@ export function precomputeReasoning(params: CognitiveParams): CognitiveIntent {
   const responseShape = buildResponseShape(dominant.name, volatility);
   const keyPoints = buildKeyPoints(params);
   const responseGoal = buildResponseGoal(stance, dominant.name);
+  const hardwareSensoryDirective = buildHardwareSensoryDirective(params.hardwareSensory, decoherenceRate);
 
   return {
     contentDirective,
@@ -227,5 +305,6 @@ export function precomputeReasoning(params: CognitiveParams): CognitiveIntent {
     relevantKnowledge: params.learnedContext || '',
     selfModelSummary: params.selfModelPrompt || '',
     recentThoughts: params.innerThoughts || '',
+    hardwareSensoryDirective,
   };
 }

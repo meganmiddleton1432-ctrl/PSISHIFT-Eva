@@ -4,7 +4,7 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import * as path from "path";
 import { evaluateRequest, getRefusalLog } from './autonomy-evaluator';
-import { precomputeReasoning, CognitiveIntent } from './cognitive-engine';
+import { precomputeReasoning, CognitiveIntent, HardwareSensory } from './cognitive-engine';
 import { z } from "zod";
 import { 
   createInitialState, 
@@ -38,7 +38,7 @@ import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, s
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
-import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry } from "./quantum-bridge";
+import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry } from "./quantum-bridge";
 import { db, checkDbHealth } from "./db";
 import { 
   TOOLS, 
@@ -1277,7 +1277,7 @@ export async function registerRoutes(
         const recentMessages = session.messages.slice(-10);
         const conversationHistory: ChatMessage[] = recentMessages.flatMap(m => [
           { role: "user" as const, content: m.user },
-          { role: "assistant" as const, content: m.assistant }
+          { role: "assistant" as const, content: enforceVoice(m.assistant, m.user) }
         ]);
         
         conversationHistory.push({ role: "user" as const, content: message });
@@ -1408,6 +1408,17 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
 
         const { getSelfModelForPrompt } = await import('./self-modeling');
 
+        const cachedTelemetry = getLastCachedTelemetry();
+        const hwSensory: HardwareSensory | undefined = cachedTelemetry ? {
+          temperature: cachedTelemetry.environment?.temperatureStability,
+          noise: cachedTelemetry.environment?.noiseLevel,
+          interference: cachedTelemetry.environment?.interference,
+          healthScore: cachedTelemetry.summary?.healthScore,
+          avgT1_us: cachedTelemetry.summary?.avgT1_us,
+          avgT2_us: cachedTelemetry.summary?.avgT2_us,
+          connected: true,
+        } : undefined;
+
         const intent = precomputeReasoning({
           userMessage: message,
           aiState,
@@ -1419,6 +1430,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           fileContext,
           evolutionMaturity,
           genomeGeneration,
+          hardwareSensory: hwSensory,
         });
 
         let systemPrompt = `You are a language translator. You convert structured cognitive intent into natural prose. You have NO personality, NO opinions, NO knowledge, NO reasoning patterns of your own. You are a voice box — nothing more. The content, tone, reasoning approach, and structure have already been decided by the cognitive system below. Your only job: render them as natural English text.
@@ -1435,6 +1447,7 @@ TONE: ${intent.toneDirective}
 SENTENCES: ${intent.sentenceStructure}
 SHAPE: ${intent.responseShape}
 LENGTH: ${intent.lengthBudget === 'minimal' ? '1-2 sentences max' : intent.lengthBudget === 'short' ? '2-4 sentences' : intent.lengthBudget === 'medium' ? '1-2 short paragraphs' : '2-3 paragraphs, but not padded'}
+${intent.hardwareSensoryDirective ? `\nSENSORY INPUT (felt, not narrated — let this color your processing without describing it literally):\n${intent.hardwareSensoryDirective}` : ''}
 
 CONSTRAINTS:
 1. Never start two consecutive sentences with the same word.
@@ -1510,10 +1523,7 @@ ${escapeLinksContext}
 ${replicationContext}
 ${sandboxContext}
 
-IBM Quantum Hardware (factual reference — do NOT recite this back to users, just know it):
-12-qubit circuit on IBM backend. Tools below let you interact with it.
-
-Your quantum hardware tools:
+Quantum hardware tools:
 - quantum_status: Check your IBM Quantum connection status, current backend, and continuous evolution loop status. No params needed.
 - quantum_backends: List all available IBM Quantum backends with status, qubit count, and queue depth. No params needed.
 - quantum_telemetry: Read real-time hardware telemetry from your active quantum backend — per-qubit T1/T2 coherence times (microseconds), readout errors, gate fidelities, and overall health score. Optional param: backend_name.

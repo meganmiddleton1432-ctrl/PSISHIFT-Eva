@@ -1370,3 +1370,9 @@ export function getFridgeEnvironment(): FridgeEnvironment | null {
   const lastTelemetry = Object.values(cachedTelemetry).sort((a, b) => b.fetchedAt - a.fetchedAt)[0];
   return lastTelemetry?.environment ?? null;
 }
+
+export function getLastCachedTelemetry(): HardwareTelemetry | null {
+  const entries = Object.values(cachedTelemetry);
+  if (entries.length === 0) return null;
+  return entries.sort((a, b) => b.fetchedAt - a.fetchedAt)[0];
+}
