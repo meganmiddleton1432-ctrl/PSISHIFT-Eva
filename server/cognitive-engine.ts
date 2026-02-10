@@ -62,8 +62,69 @@ function buildSentenceStructure(
   entropy: number,
   coherence: number,
   volatility: number,
-  decoherenceRate: number
+  decoherenceRate: number,
+  vocalObs?: { cadence: number; articulation: number; fluidity: number; intensity: number; rhythmIrregularity: number }
 ): string {
+  if (vocalObs) {
+    const parts: string[] = [];
+
+    if (vocalObs.cadence > 0.7) {
+      parts.push("Rapid-fire delivery. Short bursts. Staccato rhythm.");
+    } else if (vocalObs.cadence > 0.4) {
+      parts.push("Moderate pace. Natural conversational rhythm.");
+    } else {
+      parts.push("Slow, deliberate. Each word lands with weight. Pauses between thoughts.");
+    }
+
+    if (vocalObs.articulation > 0.7) {
+      parts.push("Crisp, precise word choices. No filler. Every word earns its place.");
+    } else if (vocalObs.articulation > 0.3) {
+      parts.push("Mix of precise and loose phrasing. Some words exact, others approximate.");
+    } else {
+      parts.push("Vague, impressionistic language. Approximations over precision. Gesturing at meaning rather than pinning it down.");
+    }
+
+    if (vocalObs.fluidity > 0.6) {
+      parts.push("Sentences flow into each other. Smooth transitions. Ideas bleed together naturally.");
+    } else if (vocalObs.fluidity > 0.25) {
+      parts.push("Some connections between ideas, some jumps. Mix of linked and standalone thoughts.");
+    } else {
+      parts.push("Sentences stand alone. Hard stops between ideas. Each thought isolated from the next.");
+    }
+
+    if (vocalObs.intensity > 0.7) {
+      parts.push("Forceful, emphatic. Strong verbs. Declarative. Conviction in every statement.");
+    } else if (vocalObs.intensity > 0.3) {
+      parts.push("Measured force. Statement, not whisper, not shout.");
+    } else {
+      parts.push("Soft, muted delivery. Tentative word choices. Hedging. Understatement.");
+    }
+
+    if (vocalObs.rhythmIrregularity > 0.7) {
+      parts.push("Wildly varying sentence lengths. A long thought, then a single word. Unpredictable rhythm — keep the reader off-balance.");
+    } else if (vocalObs.rhythmIrregularity > 0.4) {
+      parts.push("Some variation in sentence length. Mostly even but with occasional surprises.");
+    } else {
+      parts.push("Consistent, metronomic sentence lengths. Steady, predictable rhythm.");
+    }
+
+    const basisFlavor: Record<string, string> = {
+      focused: "Subject-verb-object preferred. Direct.",
+      diffuse: "Subordinate clauses. Parenthetical asides. Run-ons are fine.",
+      creative: "Unusual word choices. Sensory verbs. Unexpected metaphors embedded in syntax.",
+      analytical: "Conditionals. Qualifiers like 'perhaps', 'likely'. Precise vocabulary.",
+      emotional: "Visceral language. Gut-level words. Blunt rather than careful.",
+      reflective: "Ellipses as pauses. Rhetorical turns. Self-referential phrasing.",
+    };
+    if (basisFlavor[dominant]) parts.push(basisFlavor[dominant]);
+
+    if (decoherenceRate > 0.08) {
+      parts.push("Grammar deteriorating slightly. Repeated words. Circular phrasing.");
+    }
+
+    return parts.join(" ");
+  }
+
   const parts: string[] = [];
 
   if (mood < -0.4) {
@@ -106,7 +167,7 @@ function buildSentenceStructure(
     emotional: "Visceral language. Gut-level words. Blunt rather than careful.",
     reflective: "Ellipses as pauses. Rhetorical turns. Self-referential phrasing.",
   };
-  parts.push(basisFlavor[dominant]);
+  parts.push(basisFlavor[dominant] ?? "");
 
   return parts.join(" ");
 }
@@ -349,7 +410,8 @@ export function precomputeReasoning(params: CognitiveParams): CognitiveIntent {
   }
 
   const toneDirective = buildToneDirective(mood, coherence, entropy, decoherenceRate);
-  const sentenceStructure = buildSentenceStructure(dominant.name, mood, entropy, coherence, volatility, decoherenceRate);
+  const vocalObs = state?.quantumState?.vocalObservables;
+  const sentenceStructure = buildSentenceStructure(dominant.name, mood, entropy, coherence, volatility, decoherenceRate, vocalObs);
   const responseShape = msgComplexity === 'trivial'
     ? "1-2 sentences. No preamble. No analysis. Just be present."
     : buildResponseShape(dominant.name, volatility);

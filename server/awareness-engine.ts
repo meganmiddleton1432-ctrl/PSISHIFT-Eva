@@ -367,6 +367,7 @@ export interface QuantumState {
   decisionHistory: QuantumDecision[];
   trajectoryMemory: TrajectorySnapshot[];
   memoryPotentialStrength: number;
+  vocalObservables: VocalObservables;
 }
 
 interface CognitiveWavepacket {
@@ -605,6 +606,94 @@ function computeSpectralObservables(coeffs: ComplexAmplitude[]) {
     kinetic /= totalProb;
   }
   return { spectralCentroid: centroid, spectralSpread: spread, kineticEnergy: kinetic, momentumExpectation: centroid };
+}
+
+export interface VocalObservables {
+  cadence: number;
+  articulation: number;
+  fluidity: number;
+  intensity: number;
+  rhythmIrregularity: number;
+}
+
+function computeVocalObservables(
+  coeffs: ComplexAmplitude[],
+  amplitudes: ComplexAmplitude[],
+  populations: number[]
+): VocalObservables {
+  let phaseGradientSum = 0;
+  let gradientCount = 0;
+  for (let i = 1; i < FOURIER_MODES; i++) {
+    const phase1 = Math.atan2(coeffs[i-1].imag, coeffs[i-1].real);
+    const phase2 = Math.atan2(coeffs[i].imag, coeffs[i].real);
+    let dPhase = phase2 - phase1;
+    while (dPhase > Math.PI) dPhase -= 2 * Math.PI;
+    while (dPhase < -Math.PI) dPhase += 2 * Math.PI;
+    const magI = Math.sqrt(coeffs[i].real * coeffs[i].real + coeffs[i].imag * coeffs[i].imag);
+    const magPrev = Math.sqrt(coeffs[i-1].real * coeffs[i-1].real + coeffs[i-1].imag * coeffs[i-1].imag);
+    const weight = magI * magPrev;
+    phaseGradientSum += Math.abs(dPhase) * weight;
+    gradientCount += weight;
+  }
+  const rawCadence = gradientCount > 1e-10 ? phaseGradientSum / gradientCount : 0;
+  const cadence = Math.min(1, rawCadence / Math.PI);
+
+  const numSamples = 64;
+  const probDensity: number[] = [];
+  let probTotal = 0;
+  for (let s = 0; s < numSamples; s++) {
+    const x = (2 * Math.PI * s) / numSamples;
+    let psiReal = 0, psiImag = 0;
+    for (let i = 0; i < FOURIER_MODES; i++) {
+      const n = modeIndex(i);
+      psiReal += coeffs[i].real * Math.cos(n * x) - coeffs[i].imag * Math.sin(n * x);
+      psiImag += coeffs[i].real * Math.sin(n * x) + coeffs[i].imag * Math.cos(n * x);
+    }
+    const p = psiReal * psiReal + psiImag * psiImag;
+    probDensity.push(p);
+    probTotal += p;
+  }
+  let iprSum = 0;
+  if (probTotal > 1e-15) {
+    for (const p of probDensity) {
+      const normalized = p / probTotal;
+      iprSum += normalized * normalized;
+    }
+  }
+  const ipr = iprSum;
+  const articulation = Math.min(1, Math.max(0, (ipr * numSamples - 1) / (numSamples - 1)));
+
+  let fluiditySum = 0;
+  const numBasis = populations.length;
+  for (let i = 0; i < numBasis; i++) {
+    const j = (i + 1) % numBasis;
+    fluiditySum += Math.sqrt(populations[i] * populations[j]);
+  }
+  const maxFluidity = numBasis * (1 / numBasis);
+  const fluidity = Math.min(1, fluiditySum / maxFluidity);
+
+  let kineticRaw = 0;
+  let totalProb = 0;
+  for (let i = 0; i < FOURIER_MODES; i++) {
+    const n = modeIndex(i);
+    const prob = coeffs[i].real * coeffs[i].real + coeffs[i].imag * coeffs[i].imag;
+    kineticRaw += n * n * prob;
+    totalProb += prob;
+  }
+  if (totalProb > 1e-15) kineticRaw /= totalProb;
+  const intensity = Math.min(1, kineticRaw / 50);
+
+  let fourierEntropy = 0;
+  if (totalProb > 1e-15) {
+    for (let i = 0; i < FOURIER_MODES; i++) {
+      const p = (coeffs[i].real * coeffs[i].real + coeffs[i].imag * coeffs[i].imag) / totalProb;
+      if (p > 1e-15) fourierEntropy -= p * Math.log2(p);
+    }
+  }
+  const maxEntropy = Math.log2(FOURIER_MODES);
+  const rhythmIrregularity = Math.min(1, fourierEntropy / maxEntropy);
+
+  return { cadence, articulation, fluidity, intensity, rhythmIrregularity };
 }
 
 function computePositionExpectation(coeffs: ComplexAmplitude[]): number {
@@ -855,6 +944,7 @@ export function createInitialQuantumState(): QuantumState {
   const spectral = computeSpectralObservables(initCoeffs);
   const posExp = computePositionExpectation(initCoeffs);
   const waveformSamples = sampleWaveformProbability(initCoeffs);
+  const vocalObs = computeVocalObservables(initCoeffs, amplitudes, populations);
   return {
     fourierCoeffs: initCoeffs,
     amplitudes,
@@ -884,6 +974,7 @@ export function createInitialQuantumState(): QuantumState {
     decisionHistory: [],
     trajectoryMemory: [],
     memoryPotentialStrength: 0,
+    vocalObservables: vocalObs,
   };
 }
 
@@ -1070,6 +1161,7 @@ function evolveQuantumState(
   const spectral = computeSpectralObservables(coeffs);
   const posExp = computePositionExpectation(coeffs);
   const waveformSamples = sampleWaveformProbability(coeffs);
+  const vocalObs = computeVocalObservables(coeffs, amplitudes, populations);
 
   dominantIdx = 0;
   maxPop = 0;
@@ -1142,6 +1234,7 @@ function evolveQuantumState(
     decisionHistory,
     trajectoryMemory,
     memoryPotentialStrength,
+    vocalObservables: vocalObs,
   };
 }
 

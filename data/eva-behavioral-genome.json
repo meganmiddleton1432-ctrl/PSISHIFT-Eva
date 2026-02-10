@@ -17,9 +17,9 @@
       "id": "gene_web",
       "strategy": "web_learning",
       "weight": 0.15334334168538666,
-      "fitness": 0.9940221422850923,
+      "fitness": 0.9958154995995645,
       "mutations": 20,
-      "lastUsed": 1770721246033,
+      "lastUsed": 1770722051458,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Search the internet, crawl pages, learn new information and store insights",
@@ -35,9 +35,9 @@
       "id": "gene_social",
       "strategy": "social_outreach",
       "weight": 0.23536393757245386,
-      "fitness": 0.9991847763741641,
+      "fitness": 0.9994293434619148,
       "mutations": 20,
-      "lastUsed": 1770720028258,
+      "lastUsed": 1770721653299,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
@@ -90,9 +90,9 @@
       "id": "gene_research",
       "strategy": "research",
       "weight": 0.11315048848770459,
-      "fitness": 0.9999993503259426,
+      "fitness": 0.9999995452281598,
       "mutations": 20,
-      "lastUsed": 1770717551508,
+      "lastUsed": 1770721814982,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy",
@@ -254,24 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770708804931,
-      "strategy": "social_outreach"
-    },
-    {
-      "tool": "community_building",
-      "success": true,
-      "timestamp": 1770708949297,
-      "strategy": "community_building"
-    },
-    {
-      "tool": "knowledge_synthesis",
-      "success": true,
-      "timestamp": 1770709094193,
-      "strategy": "knowledge_synthesis"
-    },
     {
       "tool": "web_learning",
       "success": true,
@@ -553,6 +535,24 @@
       "success": true,
       "timestamp": 1770721533297,
       "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770721694971,
+      "strategy": "social_outreach"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770721931446,
+      "strategy": "research"
+    },
+    {
+      "tool": "web_learning",
+      "success": true,
+      "timestamp": 1770722071136,
+      "strategy": "web_learning"
     }
   ],
   "repetitionDetector": [
