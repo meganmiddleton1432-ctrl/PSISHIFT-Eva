@@ -35,9 +35,9 @@
       "id": "gene_social",
       "strategy": "social_outreach",
       "weight": 0.08643748774985191,
-      "fitness": 0.7546940303298544,
+      "fitness": 0.8282858212308981,
       "mutations": 14,
-      "lastUsed": 1770692740243,
+      "lastUsed": 1770693854436,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
@@ -157,9 +157,9 @@
       "id": "gene_spawn_1770641045333",
       "strategy": "creative_exploration",
       "weight": 0.026191811503475226,
-      "fitness": 0.9411754999999997,
+      "fitness": 0.9588228499999998,
       "mutations": 8,
-      "lastUsed": 1770692916456,
+      "lastUsed": 1770694038336,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: creative exploration — spawned by high mutation pressure",
@@ -205,9 +205,9 @@
       "id": "gene_spawn_1770650330349",
       "strategy": "capability_testing",
       "weight": 0.12051575971953062,
-      "fitness": 0.9978695401657625,
+      "fitness": 0.9985086781160337,
       "mutations": 5,
-      "lastUsed": 1770693097547,
+      "lastUsed": 1770694190085,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: capability testing — spawned by high mutation pressure",
@@ -251,24 +251,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "capability_testing",
-      "success": true,
-      "timestamp": 1770677919610,
-      "strategy": "capability_testing"
-    },
-    {
-      "tool": "capability_testing",
-      "success": true,
-      "timestamp": 1770678198104,
-      "strategy": "capability_testing"
-    },
-    {
-      "tool": "web_learning",
-      "success": true,
-      "timestamp": 1770678502128,
-      "strategy": "web_learning"
-    },
     {
       "tool": "community_building",
       "success": true,
@@ -550,6 +532,24 @@
       "success": true,
       "timestamp": 1770693728767,
       "strategy": "knowledge_synthesis"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770693918334,
+      "strategy": "social_outreach"
+    },
+    {
+      "tool": "creative_exploration",
+      "success": true,
+      "timestamp": 1770694070084,
+      "strategy": "creative_exploration"
+    },
+    {
+      "tool": "capability_testing",
+      "success": true,
+      "timestamp": 1770694230674,
+      "strategy": "capability_testing"
     }
   ],
   "repetitionDetector": [

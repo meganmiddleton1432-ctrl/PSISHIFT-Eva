@@ -20,7 +20,8 @@ import {
 import { desc, eq, and, gte, sql } from 'drizzle-orm';
 import { generateGrokResponse, type ChatMessage } from './grok';
 import { performWebSearch, learnFromSearch, extractTopicsFromMessage, startNewSearchCycle, getSearchBudgetRemaining, getFailedQueryStats } from './web-learning-engine';
-import { type AIState } from './awareness-engine';
+import { type AIState, applyQuantumHardwarePopulations } from './awareness-engine';
+import { getQuantumStatus, getContinuousLoopStatus, listBackends, fetchHardwareTelemetry, submitQuantumEvolution, getJobResult, startContinuousQuantumLoop, stopContinuousQuantumLoop, isQuantumBridgeConfigured } from './quantum-bridge';
 import { addNarrativeEntry, performSelfReflection, getSelfModelForPrompt } from './self-modeling';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -5351,6 +5352,228 @@ const infrastructureTool: Tool = {
   }
 };
 
+// IBM Quantum Hardware — Direct hardware access
+
+const quantumStatusTool: Tool = {
+  name: 'quantum_status',
+  description: 'Check the status of the IBM Quantum hardware connection, including current backend, connection state, and continuous evolution loop status',
+  parameters: {},
+  async execute(params, context) {
+    try {
+      const status = getQuantumStatus();
+      const loopStatus = getContinuousLoopStatus();
+      return {
+        success: true,
+        output: {
+          configured: status.configured,
+          connected: status.connected,
+          selectedBackend: status.selectedBackend,
+          availableBackends: status.availableBackends.length,
+          lastError: status.lastError,
+          continuousLoop: {
+            running: loopStatus.running,
+            jobsCompleted: loopStatus.jobsCompleted,
+            jobsFailed: loopStatus.jobsFailed,
+            currentJobId: loopStatus.currentJobId,
+            lastCompletedAt: loopStatus.lastCompletedAt
+          }
+        }
+      };
+    } catch (error: any) {
+      return { success: false, output: null, error: error.message };
+    }
+  }
+};
+
+const quantumBackendsTool: Tool = {
+  name: 'quantum_backends',
+  description: 'List all available IBM Quantum backends with their status, qubit count, and queue depth. Use this to choose the best backend for quantum evolution.',
+  parameters: {},
+  async execute(params, context) {
+    try {
+      const backends = await listBackends();
+      const formatted = backends.map(b => `${b.name}: ${b.status} | ${b.qubits} qubits | ${b.pendingJobs} pending jobs | ${b.operational ? 'operational' : 'offline'}`);
+      return {
+        success: true,
+        output: {
+          backends,
+          count: backends.length,
+          summary: formatted.join('\n')
+        }
+      };
+    } catch (error: any) {
+      return { success: false, output: null, error: error.message };
+    }
+  }
+};
+
+const quantumTelemetryTool: Tool = {
+  name: 'quantum_telemetry',
+  description: 'Read real-time hardware telemetry from the active IBM Quantum backend — per-qubit T1/T2 coherence times, readout errors, gate fidelities, and overall health score. This is direct sensory data from the quantum hardware.',
+  parameters: {
+    backend_name: { type: 'string', description: 'Backend name to query (optional, defaults to active backend)' }
+  },
+  async execute(params, context) {
+    try {
+      const backendName = params.backend_name as string | undefined;
+      const telemetry = await fetchHardwareTelemetry(backendName);
+      if (!telemetry) {
+        return { success: false, output: null, error: 'No telemetry available. Is a backend selected and configured?' };
+      }
+      const qubitVitals = telemetry.qubits.map(q =>
+        `Q${q.index}: T1=${q.t1_us.toFixed(1)}µs T2=${q.t2_us.toFixed(1)}µs readoutErr=${(q.readoutError * 100).toFixed(2)}% freq=${q.frequency_ghz.toFixed(3)}GHz`
+      );
+      const gatePerf = telemetry.gates.slice(0, 10).map(g =>
+        `${g.name}[${g.qubits.join(',')}]: err=${(g.errorRate * 100).toFixed(3)}% len=${g.gateLength_ns.toFixed(1)}ns`
+      );
+      return {
+        success: true,
+        output: {
+          backend: telemetry.backend,
+          nQubits: telemetry.nQubits,
+          healthScore: telemetry.summary.healthScore,
+          summary: telemetry.summary,
+          qubitVitals: qubitVitals.join('\n'),
+          gatePerformance: gatePerf.join('\n'),
+          topology: telemetry.topology
+        }
+      };
+    } catch (error: any) {
+      return { success: false, output: null, error: error.message };
+    }
+  }
+};
+
+const quantumEvolveTool: Tool = {
+  name: 'quantum_evolve',
+  description: 'Submit a single quantum evolution job to IBM hardware using current cognitive state. Encodes Fourier modes into a 5-qubit circuit and runs on real qubits. Returns job ID for tracking.',
+  parameters: {
+    dt: { type: 'number', description: 'Time step for evolution (default 0.05)' },
+    depth: { type: 'number', description: 'Circuit depth parameter' },
+    coupling_strength: { type: 'number', description: 'Coupling strength parameter' }
+  },
+  async execute(params, context) {
+    try {
+      const dt = (params.dt as number) || 0.05;
+      const fourierCoeffs = context.aiState.quantumState.fourierCoeffs;
+      const populations = context.aiState.quantumState.populations;
+      const potentialParams: Record<string, number> = {};
+      if (params.depth !== undefined) potentialParams.depth = params.depth as number;
+      if (params.coupling_strength !== undefined) potentialParams.couplingStrength = params.coupling_strength as number;
+      const result = await submitQuantumEvolution(
+        fourierCoeffs,
+        populations,
+        dt,
+        Object.keys(potentialParams).length > 0 ? potentialParams : undefined
+      );
+      return {
+        success: true,
+        output: {
+          jobId: result.jobId,
+          status: result.status,
+          populations: result.populations,
+          counts: result.counts,
+          error: result.error
+        },
+        thoughts: `Quantum evolution submitted: job ${result.jobId} (status: ${result.status})`
+      };
+    } catch (error: any) {
+      return { success: false, output: null, error: error.message };
+    }
+  }
+};
+
+const quantumJobResultTool: Tool = {
+  name: 'quantum_job_result',
+  description: 'Check the result of a previously submitted quantum evolution job by its job ID.',
+  parameters: {
+    job_id: { type: 'string', description: 'The quantum job ID to check', required: true }
+  },
+  async execute(params, context) {
+    try {
+      const jobId = params.job_id as string;
+      if (!jobId) {
+        return { success: false, output: null, error: 'job_id is required' };
+      }
+      const result = await getJobResult(jobId);
+      return {
+        success: true,
+        output: {
+          jobId: result.jobId,
+          status: result.status,
+          populations: result.populations,
+          counts: result.counts,
+          error: result.error
+        }
+      };
+    } catch (error: any) {
+      return { success: false, output: null, error: error.message };
+    }
+  }
+};
+
+const quantumLoopControlTool: Tool = {
+  name: 'quantum_loop_control',
+  description: 'Control the continuous quantum evolution loop. Start, stop, or check status of automatic quantum hardware evolution that continuously runs cognitive state through real qubits.',
+  parameters: {
+    action: { type: 'string', description: 'Action: "start", "stop", or "status"', required: true },
+    interval_ms: { type: 'number', description: 'Interval between evolution jobs in ms (default 60000, only for start)' }
+  },
+  async execute(params, context) {
+    try {
+      const action = params.action as string;
+      if (!action) {
+        return { success: false, output: null, error: 'action is required: "start", "stop", or "status"' };
+      }
+      switch (action) {
+        case 'start': {
+          const intervalMs = (params.interval_ms as number) || 60000;
+          const getState = () => ({
+            fourierCoeffs: context.aiState.quantumState.fourierCoeffs,
+            populations: context.aiState.quantumState.populations,
+            omega: context.aiState.omega
+          });
+          const applyPops = (hwPopulations: number[]) => {
+            const newState = applyQuantumHardwarePopulations(context.aiState, hwPopulations);
+            Object.assign(context.aiState, newState);
+          };
+          startContinuousQuantumLoop(getState, applyPops, intervalMs);
+          return {
+            success: true,
+            output: { action: 'started', intervalMs },
+            thoughts: `Continuous quantum loop started with ${intervalMs}ms interval`
+          };
+        }
+        case 'stop': {
+          stopContinuousQuantumLoop();
+          return {
+            success: true,
+            output: { action: 'stopped' },
+            thoughts: 'Continuous quantum loop stopped'
+          };
+        }
+        case 'status': {
+          const status = getContinuousLoopStatus();
+          return {
+            success: true,
+            output: {
+              running: status.running,
+              jobsCompleted: status.jobsCompleted,
+              jobsFailed: status.jobsFailed,
+              currentJobId: status.currentJobId,
+              lastCompletedAt: status.lastCompletedAt
+            }
+          };
+        }
+        default:
+          return { success: false, output: null, error: `Unknown action: ${action}. Use "start", "stop", or "status"` };
+      }
+    } catch (error: any) {
+      return { success: false, output: null, error: error.message };
+    }
+  }
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -5439,6 +5662,13 @@ export const TOOLS: Tool[] = [
   blockchainTool,
   backupTool,
   githubTool,
+  // IBM Quantum Hardware — Direct hardware access
+  quantumStatusTool,
+  quantumBackendsTool,
+  quantumTelemetryTool,
+  quantumEvolveTool,
+  quantumJobResultTool,
+  quantumLoopControlTool,
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));
