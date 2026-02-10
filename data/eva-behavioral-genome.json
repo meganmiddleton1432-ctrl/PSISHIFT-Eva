@@ -72,11 +72,11 @@
       "id": "gene_tools",
       "strategy": "tool_creation",
       "weight": 0.0809083057679638,
-      "fitness": 0.6998045089475707,
+      "fitness": 0.7898631562632994,
       "mutations": 26,
-      "lastUsed": 1770711215794,
-      "lastSuccess": false,
-      "consecutiveFailures": 1,
+      "lastUsed": 1770748986825,
+      "lastSuccess": true,
+      "consecutiveFailures": 0,
       "description": "Build new tools to expand capabilities beyond current limits",
       "tactics": [
         "create_tool for novel capabilities",
@@ -254,12 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "infrastructure_building",
-      "success": false,
-      "timestamp": 1770728859753,
-      "strategy": "infrastructure_building"
-    },
     {
       "tool": "memory_consolidation",
       "success": false,
@@ -553,6 +547,12 @@
       "success": true,
       "timestamp": 1770748866819,
       "strategy": "code_evolution"
+    },
+    {
+      "tool": "tool_creation",
+      "success": true,
+      "timestamp": 1770749013189,
+      "strategy": "tool_creation"
     }
   ],
   "repetitionDetector": [
