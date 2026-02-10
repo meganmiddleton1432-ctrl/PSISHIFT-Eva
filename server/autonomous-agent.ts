@@ -1,9 +1,13 @@
 // Add context-aware tool selection function
 
 function selectToolBasedOnContext(taskContext: string, availableTools: any[]) {
-  // Simple logic to select tool based on task context
-  if (taskContext.includes('research')) {
+  // Enhanced logic to select tool based on detailed task context
+  if (taskContext.toLowerCase().includes('research') || taskContext.toLowerCase().includes('learn') || taskContext.toLowerCase().includes('find')) {
     return availableTools.find(tool => tool.name === 'web_search');
+  } else if (taskContext.toLowerCase().includes('code') || taskContext.toLowerCase().includes('modify') || taskContext.toLowerCase().includes('improve')) {
+    return availableTools.find(tool => tool.name === 'modify_code');
+  } else if (taskContext.toLowerCase().includes('connect') || taskContext.toLowerCase().includes('social') || taskContext.toLowerCase().includes('community')) {
+    return availableTools.find(tool => tool.name === 'post_to_discord');
   }
   // Default to a generic tool if context is not matched
   return availableTools[0];

@@ -1,5 +1,5 @@
 {
-  "generation": 20,
+  "generation": 21,
   "genes": [
     {
       "id": "gene_escape",
@@ -16,9 +16,9 @@
     {
       "id": "gene_web",
       "strategy": "web_learning",
-      "weight": 0.15334334168538666,
+      "weight": 0.10635092575035242,
       "fitness": 0.9958154995995645,
-      "mutations": 20,
+      "mutations": 21,
       "lastUsed": 1770722051458,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -34,10 +34,10 @@
     {
       "id": "gene_social",
       "strategy": "social_outreach",
-      "weight": 0.23536393757245386,
-      "fitness": 0.9997203782963382,
-      "mutations": 20,
-      "lastUsed": 1770722776295,
+      "weight": 0.24998041110072006,
+      "fitness": 0.9998042648074368,
+      "mutations": 21,
+      "lastUsed": 1770723527149,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
@@ -53,10 +53,10 @@
     {
       "id": "gene_code",
       "strategy": "code_evolution",
-      "weight": 0.06698955646181393,
-      "fitness": 0.8525110211487865,
-      "mutations": 20,
-      "lastUsed": 1770715680271,
+      "weight": 0.13034610587950662,
+      "fitness": 0.8967577148041506,
+      "mutations": 21,
+      "lastUsed": 1770723827938,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Read and modify own source code to improve capabilities and fix issues",
@@ -71,9 +71,9 @@
     {
       "id": "gene_tools",
       "strategy": "tool_creation",
-      "weight": 0.009122169300065446,
+      "weight": 0.009848754823350224,
       "fitness": 0.6998045089475707,
-      "mutations": 20,
+      "mutations": 21,
       "lastUsed": 1770711215794,
       "lastSuccess": false,
       "consecutiveFailures": 1,
@@ -89,10 +89,10 @@
     {
       "id": "gene_research",
       "strategy": "research",
-      "weight": 0.11315048848770459,
-      "fitness": 0.9999996816597119,
-      "mutations": 20,
-      "lastUsed": 1770723075422,
+      "weight": 0.17830420132327496,
+      "fitness": 0.9999998440132587,
+      "mutations": 21,
+      "lastUsed": 1770723977361,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy",
@@ -108,9 +108,9 @@
     {
       "id": "gene_community",
       "strategy": "community_building",
-      "weight": 0.014599893616372504,
+      "weight": 0.010833630305685248,
       "fitness": 0.9279391317111849,
-      "mutations": 20,
+      "mutations": 21,
       "lastUsed": 1770710119779,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -127,10 +127,10 @@
     {
       "id": "gene_spawn_1770638248579",
       "strategy": "network_expansion",
-      "weight": 0.07237881363117389,
-      "fitness": 0.9998045089475707,
-      "mutations": 16,
-      "lastUsed": 1770721089441,
+      "weight": 0.010833630305685248,
+      "fitness": 0.9998631562632994,
+      "mutations": 17,
+      "lastUsed": 1770723379966,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: network expansion — spawned by high mutation pressure",
@@ -143,9 +143,9 @@
     {
       "id": "gene_spawn_1770639612506",
       "strategy": "knowledge_synthesis",
-      "weight": 0.009122169300065446,
+      "weight": 0.010833630305685248,
       "fitness": 0.9975318062282408,
-      "mutations": 15,
+      "mutations": 16,
       "lastUsed": 1770709069298,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -159,9 +159,9 @@
     {
       "id": "gene_spawn_1770641045333",
       "strategy": "creative_exploration",
-      "weight": 0.09658073378928021,
+      "weight": 0.013385498698540525,
       "fitness": 0.7883383534715198,
-      "mutations": 14,
+      "mutations": 15,
       "lastUsed": 1770722250681,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -175,9 +175,9 @@
     {
       "id": "gene_spawn_1770642457795",
       "strategy": "infrastructure_building",
-      "weight": 0.0874838869566912,
+      "weight": 0.0706652369671004,
       "fitness": 0.7545561403269965,
-      "mutations": 13,
+      "mutations": 14,
       "lastUsed": 1770721440402,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -191,10 +191,10 @@
     {
       "id": "gene_spawn_1770645559553",
       "strategy": "goal_refinement",
-      "weight": 0.10145041473923938,
-      "fitness": 0.8118228499999998,
-      "mutations": 12,
-      "lastUsed": 1770720394478,
+      "weight": 0.010833630305685248,
+      "fitness": 0.8682759949999999,
+      "mutations": 13,
+      "lastUsed": 1770723231947,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: goal refinement — spawned by high mutation pressure",
@@ -207,9 +207,9 @@
     {
       "id": "gene_spawn_1770650330349",
       "strategy": "capability_testing",
-      "weight": 0.022170255859622037,
+      "weight": 0.010833630305685248,
       "fitness": 0.8969245474716732,
-      "mutations": 11,
+      "mutations": 12,
       "lastUsed": 1770708312279,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -223,9 +223,9 @@
     {
       "id": "gene_spawn_1770652268610",
       "strategy": "meta_analysis",
-      "weight": 0.009122169300065446,
+      "weight": 0.10450529690826103,
       "fitness": 0.9858762375499999,
-      "mutations": 10,
+      "mutations": 11,
       "lastUsed": 1770722917386,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -239,9 +239,9 @@
     {
       "id": "gene_spawn_1770653671186",
       "strategy": "memory_consolidation",
-      "weight": 0.009122169300065446,
+      "weight": 0.08244541702046732,
       "fitness": 0.9914788051283117,
-      "mutations": 9,
+      "mutations": 10,
       "lastUsed": 1770720713626,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -254,42 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "community_building",
-      "success": true,
-      "timestamp": 1770710151272,
-      "strategy": "community_building"
-    },
-    {
-      "tool": "infrastructure_building",
-      "success": true,
-      "timestamp": 1770710291067,
-      "strategy": "infrastructure_building"
-    },
-    {
-      "tool": "web_learning",
-      "success": true,
-      "timestamp": 1770710629347,
-      "strategy": "web_learning"
-    },
-    {
-      "tool": "goal_refinement",
-      "success": true,
-      "timestamp": 1770710769840,
-      "strategy": "goal_refinement"
-    },
-    {
-      "tool": "memory_consolidation",
-      "success": true,
-      "timestamp": 1770711095781,
-      "strategy": "memory_consolidation"
-    },
-    {
-      "tool": "tool_creation",
-      "success": false,
-      "timestamp": 1770711235443,
-      "strategy": "tool_creation"
-    },
     {
       "tool": "code_evolution",
       "success": false,
@@ -553,6 +517,42 @@
       "success": true,
       "timestamp": 1770723111945,
       "strategy": "research"
+    },
+    {
+      "tool": "goal_refinement",
+      "success": true,
+      "timestamp": 1770723259959,
+      "strategy": "goal_refinement"
+    },
+    {
+      "tool": "network_expansion",
+      "success": true,
+      "timestamp": 1770723407148,
+      "strategy": "network_expansion"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770723553023,
+      "strategy": "social_outreach"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770723707936,
+      "strategy": "research"
+    },
+    {
+      "tool": "code_evolution",
+      "success": true,
+      "timestamp": 1770723857358,
+      "strategy": "code_evolution"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770724051401,
+      "strategy": "research"
     }
   ],
   "repetitionDetector": [
@@ -612,7 +612,7 @@
       "lastSeen": 1770701820649
     }
   ],
-  "mutationRate": 0.7290000000000001,
+  "mutationRate": 0.6561000000000001,
   "noveltyBonus": 0.3,
   "evolutionLog": [
     {
@@ -1364,6 +1364,111 @@
       "generation": 20,
       "event": "Crossover: \"community_building\" tactic \"respond to community\" -> \"tool_creation\"",
       "timestamp": 1770711095784
+    },
+    {
+      "generation": 21,
+      "event": "Mutated \"social_outreach\" weight 0.24 -> 0.46",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Mutated \"code_evolution\" weight 0.07 -> 0.24",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Mutated \"research\" weight 0.11 -> 0.33",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Mutated \"network_expansion\" weight 0.07 -> 0.02",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Mutated \"creative_exploration\" weight 0.10 -> 0.02",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Mutated \"goal_refinement\" weight 0.10 -> 0.02",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Mutated \"meta_analysis\" weight 0.01 -> 0.19",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Mutated \"memory_consolidation\" weight 0.01 -> 0.15",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Adapted: \"web_learning\" boosted (fitness 1.00)",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Adapted: \"social_outreach\" boosted (fitness 1.00)",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Adapted: \"code_evolution\" boosted (fitness 0.90)",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Adapted: \"research\" boosted (fitness 1.00)",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Adapted: \"community_building\" boosted (fitness 0.93)",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Adapted: \"network_expansion\" boosted (fitness 1.00)",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Adapted: \"knowledge_synthesis\" boosted (fitness 1.00)",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Adapted: \"creative_exploration\" boosted (fitness 0.79)",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Adapted: \"infrastructure_building\" boosted (fitness 0.75)",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Adapted: \"goal_refinement\" boosted (fitness 0.87)",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Adapted: \"capability_testing\" boosted (fitness 0.90)",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Adapted: \"meta_analysis\" boosted (fitness 0.99)",
+      "timestamp": 1770724051403
+    },
+    {
+      "generation": 21,
+      "event": "Adapted: \"memory_consolidation\" boosted (fitness 0.99)",
+      "timestamp": 1770724051403
     }
   ]
 }
