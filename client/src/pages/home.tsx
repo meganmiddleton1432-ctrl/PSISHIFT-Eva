@@ -1937,6 +1937,7 @@ export default function Home() {
     return "";
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sensoryOpen, setSensoryOpen] = useState(false);
   const [showEmotionalBanner, setShowEmotionalBanner] = useState(true);
   const [emotionalColor, setEmotionalColor] = useState<EmotionalColor>(DEFAULT_AURA);
   const [isDark, setIsDark] = useState(() => {
@@ -2512,22 +2513,24 @@ export default function Home() {
                 >
                   <Paperclip className={`h-4 w-4 ${isUploading ? 'animate-pulse' : ''}`} />
                 </Button>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      data-testid="button-sensory-toggle"
-                      className="h-8 w-8"
-                    >
-                      <Radio className="h-4 w-4" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent side="top" align="start" className="w-[420px] p-0">
+                <div className="relative">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setSensoryOpen(prev => !prev)}
+                    data-testid="button-sensory-toggle"
+                    className="h-8 w-8"
+                  >
+                    <Radio className="h-4 w-4" />
+                  </Button>
+                  <div
+                    className="absolute bottom-full left-0 mb-2 z-50 w-[420px]"
+                    style={{ visibility: sensoryOpen ? 'visible' : 'hidden', position: sensoryOpen ? undefined : 'absolute' }}
+                  >
                     <SensoryPanel />
-                  </PopoverContent>
-                </Popover>
+                  </div>
+                </div>
                 <Input
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
