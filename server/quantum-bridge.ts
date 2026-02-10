@@ -1436,7 +1436,7 @@ function loopLog(msg: string): void {
 export function startContinuousQuantumLoop(
   getState: () => { fourierCoeffs: ComplexAmplitude[]; populations: number[]; omega: number },
   applyPopulations: (populations: number[]) => void | Promise<void>,
-  intervalMs: number = 60000
+  intervalMs: number = 1000
 ): void {
   if (loopState.running) {
     loopLog("Loop is already running");

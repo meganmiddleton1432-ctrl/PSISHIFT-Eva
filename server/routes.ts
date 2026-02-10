@@ -2694,7 +2694,7 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
           } catch {}
           saveStateToDatabase(aiState);
         },
-        intervalMs ?? 60000
+        intervalMs ?? 1000
       );
       res.json({ success: true, message: "Continuous quantum evolution loop started" });
     } catch (error: any) {
