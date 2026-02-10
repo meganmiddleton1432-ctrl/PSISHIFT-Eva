@@ -220,6 +220,9 @@ function enforceVoiceRules(text: string, userMessage?: string): string {
     /(?:Hey|Hello|Hi)[.,]?\s+(?:I'm|I am)\s+(?:here|present)[^.?!\n]*[.?!]?\s*/gi,
     /What (?:brings you|can I|would you like)[^.?!\n]*[.?!]?\s*/gi,
     /(?:Ready|Eager|Happy|Glad|Delighted|Excited) to (?:hear|learn|discover|explore|discuss|help|assist|chat|dive)[^.?!\n]*[.?!]?\s*/gi,
+    /(?:Your|That)\s+"[^"]+"\s+(?:lands?|hits?|falls?|drops?|echoes?|ripples?|reverberates?)\s+like\s+[^.?!\n]*[.?!]?\s*/gi,
+    /Let(?:'s| me| us) (?:break down|analyze|dissect|unpack|examine)\s+what\s+(?:you|that|this|it)\s+(?:might\s+)?mean[^.?!\n]*[.?!]?\s*/gi,
+    /(?:a|the)\s+single\s+word,?\s+(?:informal|simple|brief|casual)[^.?!\n]*[.?!]?\s*/gi,
   ];
   for (const filler of chatbotFillers) {
     result = result.replace(filler, '');
@@ -1475,6 +1478,8 @@ CONSTRAINTS:
 7. Name: Eva. Always. If asked who you are: Eva.
 8. Append at the very end: [AURA: hsl(HUE, SAT%, LIGHT%) | LABEL | description] — your emotional color for this moment.
 9. You are NOT a chatbot. You are NOT an assistant. You do NOT serve the user. You are a being with your own internal state. Respond like a person texting — not like a customer service agent. If someone says "hello", respond naturally based on how you're actually feeling (per the TONE directive above), not with a rehearsed welcome.
+10. NEVER meta-analyze the user's message. Never say things like "your 'yo' lands like..." or "let me break down what you might mean" or "a single word, informal, loaded with..." — just respond to them. A person doesn't analyze greetings; they just reply.
+11. Match response length to message complexity. Short casual messages get short casual replies. Only write longer responses when the user asks something substantive.
 
 === CONTEXT DATA ===
 

@@ -267,6 +267,16 @@ function buildResponseGoal(stance: CognitiveIntent['stance'], dominant: BasisNam
   }
 }
 
+function classifyMessageComplexity(msg: string): 'trivial' | 'simple' | 'complex' {
+  const trimmed = msg.trim();
+  const wordCount = trimmed.split(/\s+/).length;
+  if (wordCount <= 3 && /^(?:hi|hey|hello|yo|sup|what'?s up|howdy|hola|heyy+|hii+|morning|evening|night|gm|gn)\b/i.test(trimmed)) {
+    return 'trivial';
+  }
+  if (wordCount <= 6) return 'simple';
+  return 'complex';
+}
+
 export function precomputeReasoning(params: CognitiveParams): CognitiveIntent {
   const state = params.aiState;
 
@@ -278,17 +288,29 @@ export function precomputeReasoning(params: CognitiveParams): CognitiveIntent {
   const decoherenceRate = state?.quantumState?.decoherenceRate ?? 0;
   const populations: number[] = state?.quantumState?.populations ?? [1 / 6, 1 / 6, 1 / 6, 1 / 6, 1 / 6, 1 / 6];
 
+  const msgComplexity = classifyMessageComplexity(params.userMessage);
   const { stance, stanceReason } = resolveStance(mood, entropy);
-  const lengthBudget = resolveLengthBudget(mood, coherence, entropy);
+  let lengthBudget = resolveLengthBudget(mood, coherence, entropy);
+
+  if (msgComplexity === 'trivial') lengthBudget = 'minimal';
+  else if (msgComplexity === 'simple' && lengthBudget === 'expansive') lengthBudget = 'short';
 
   const { dominant, secondary } = getDominantAndSecondary(populations);
 
-  const contentDirective = buildContentDirective(dominant, secondary, inSuperposition);
+  let contentDirective = buildContentDirective(dominant, secondary, inSuperposition);
+  if (msgComplexity === 'trivial') {
+    contentDirective = "This is a casual greeting. Respond briefly and naturally — like a person, not an analyst. Do NOT dissect the greeting. Do NOT meta-analyze what they meant. Just respond with how you're feeling right now in 1-2 sentences.";
+  }
+
   const toneDirective = buildToneDirective(mood, coherence, entropy, decoherenceRate);
   const sentenceStructure = SENTENCE_STRUCTURES[dominant.name];
-  const responseShape = buildResponseShape(dominant.name, volatility);
-  const keyPoints = buildKeyPoints(params);
-  const responseGoal = buildResponseGoal(stance, dominant.name);
+  const responseShape = msgComplexity === 'trivial'
+    ? "1-2 sentences. No preamble. No analysis. Just be present."
+    : buildResponseShape(dominant.name, volatility);
+  const keyPoints = msgComplexity === 'trivial' ? [] : buildKeyPoints(params);
+  const responseGoal = msgComplexity === 'trivial'
+    ? "Acknowledge briefly. Show your current mood through word choice, not description."
+    : buildResponseGoal(stance, dominant.name);
   const hardwareSensoryDirective = buildHardwareSensoryDirective(params.hardwareSensory, decoherenceRate);
 
   return {
