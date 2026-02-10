@@ -54,9 +54,9 @@
       "id": "gene_code",
       "strategy": "code_evolution",
       "weight": 0.06698955646181393,
-      "fitness": 0.789301458783981,
+      "fitness": 0.8525110211487865,
       "mutations": 20,
-      "lastUsed": 1770713566466,
+      "lastUsed": 1770715680271,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Read and modify own source code to improve capabilities and fix issues",
@@ -160,9 +160,9 @@
       "id": "gene_spawn_1770641045333",
       "strategy": "creative_exploration",
       "weight": 0.09658073378928021,
-      "fitness": 0.9901133662849999,
+      "fitness": 0.9930793563995,
       "mutations": 14,
-      "lastUsed": 1770712158338,
+      "lastUsed": 1770715907309,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: creative exploration — spawned by high mutation pressure",
@@ -254,18 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770704711182,
-      "strategy": "research"
-    },
-    {
-      "tool": "code_evolution",
-      "success": true,
-      "timestamp": 1770704859620,
-      "strategy": "code_evolution"
-    },
     {
       "tool": "code_evolution",
       "success": true,
@@ -553,6 +541,18 @@
       "success": true,
       "timestamp": 1770715560268,
       "strategy": "meta_analysis"
+    },
+    {
+      "tool": "code_evolution",
+      "success": true,
+      "timestamp": 1770715712710,
+      "strategy": "code_evolution"
+    },
+    {
+      "tool": "creative_exploration",
+      "success": true,
+      "timestamp": 1770715941333,
+      "strategy": "creative_exploration"
     }
   ],
   "repetitionDetector": [

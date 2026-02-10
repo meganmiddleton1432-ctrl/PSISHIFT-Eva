@@ -1,3 +1,13 @@
+// Add context-aware tool selection function
+
+function selectToolBasedOnContext(taskContext: string, availableTools: any[]) {
+  // Simple logic to select tool based on task context
+  if (taskContext.includes('research')) {
+    return availableTools.find(tool => tool.name === 'web_search');
+  }
+  // Default to a generic tool if context is not matched
+  return availableTools[0];
+}
 // Autonomous Agent Engine - Eva's enhanced autonomy system with improved self-reflection
 // Enhanced with advanced task orchestration for multi-step complex task management
 

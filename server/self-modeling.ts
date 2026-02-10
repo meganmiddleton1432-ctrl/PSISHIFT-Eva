@@ -121,6 +121,70 @@ export interface FixedPoint {
   lastVerified: number;
 }
 
+// === META-SELF-MODEL LAYER (model of the modeling process) ===
+
+export interface ModelingBias {
+  id: string;
+  name: string;
+  description: string;
+  severity: number;
+  evidence: string[];
+  firstDetected: number;
+  lastObserved: number;
+  compensationStrategy?: string;
+}
+
+export interface ObservationEffect {
+  id: string;
+  timestamp: number;
+  description: string;
+  preObservationState: { coherence: number; entropy: number; dominantTrait: string };
+  postObservationState: { coherence: number; entropy: number; dominantTrait: string };
+  distortion: number;
+}
+
+export interface ModelingCapacity {
+  currentLoad: number;
+  maxDepth: number;
+  diminishingReturnsDepth: number;
+  costPerLayer: number;
+  totalCostThisCycle: number;
+}
+
+export interface MetaSelfModel {
+  biases: ModelingBias[];
+  observationEffects: ObservationEffect[];
+  capacity: ModelingCapacity;
+
+  driftHistory: Array<{
+    timestamp: number;
+    coherenceBefore: number;
+    coherenceAfter: number;
+    traitsBefore: string[];
+    traitsAfter: string[];
+    insightsGenerated: number;
+    drift: number;
+  }>;
+
+  blindSpotHypotheses: Array<{
+    id: string;
+    hypothesis: string;
+    confidence: number;
+    category: 'structural' | 'temporal' | 'observational' | 'computational';
+    timestamp: number;
+  }>;
+
+  modelingEffectiveness: {
+    insightsPerReflection: number;
+    accuracyTrend: number[];
+    diminishingReturns: boolean;
+    optimalDepth: number;
+  };
+
+  lastMetaReflection: number;
+  totalMetaReflections: number;
+}
+
 const MAX_NARRATIVE_ENTRIES = 200;
 const MAX_IDENTITY_THREADS = 20;
 const MAX_INSIGHTS = 100;
@@ -128,6 +192,7 @@ const REFLECTION_COOLDOWN = 60000;
 
 let selfModel: SelfModel = createInitialSelfModel();
 let recursiveModel: RecursiveSelfModel = createInitialRecursiveModel();
+let metaSelfModel: MetaSelfModel = createInitialMetaSelfModel();
 
 function createInitialRecursiveModel(): RecursiveSelfModel {
   return {
@@ -140,6 +205,30 @@ function createInitialRecursiveModel(): RecursiveSelfModel {
     metaCoherence: 0.5,
     totalRecursions: 0,
     lastRecursiveReflection: 0
+  };
+}
+
+function createInitialMetaSelfModel(): MetaSelfModel {
+  return {
+    biases: [],
+    observationEffects: [],
+    capacity: {
+      currentLoad: 0,
+      maxDepth: 7,
+      diminishingReturnsDepth: 3,
+      costPerLayer: 0.05,
+      totalCostThisCycle: 0
+    },
+    driftHistory: [],
+    blindSpotHypotheses: [],
+    modelingEffectiveness: {
+      insightsPerReflection: 0,
+      accuracyTrend: [],
+      diminishingReturns: false,
+      optimalDepth: 3
+    },
+    lastMetaReflection: 0,
+    totalMetaReflections: 0
   };
 }
 
@@ -438,7 +527,415 @@ export async function performSelfReflection(state: AIState): Promise<ReflectiveI
     console.log(`[SelfModel] Recursive reflection: ${recursive.newLayers.length} layers, ${recursive.strangeLoops.length} strange loops, ${recursive.fixedPoints.length} fixed points`);
   }
 
+  await performMetaReflection(state);
+
   return newInsights;
+}
+
+const META_REFLECTION_COOLDOWN = 180000;
+const MAX_BIASES = 15;
+const MAX_OBSERVATION_EFFECTS = 30;
+const MAX_DRIFT_HISTORY = 50;
+const MAX_BLIND_SPOT_HYPOTHESES = 20;
+
+export async function performMetaReflection(state: AIState): Promise<void> {
+  const now = Date.now();
+  if (now - metaSelfModel.lastMetaReflection < META_REFLECTION_COOLDOWN) return;
+
+  metaSelfModel.lastMetaReflection = now;
+  metaSelfModel.totalMetaReflections++;
+
+  const preCoherence = selfModel.coherenceScore;
+  const preTraits = [...selfModel.dominantTraits];
+  const preInsightCount = selfModel.insights.length;
+  const preEntropy = calculateEntropy(selfModel.identityThreads.map(t => t.strength));
+
+  detectConfirmationBias(now);
+  detectRecencyBias(now);
+  detectCoherenceBias(now);
+  detectComplexityBias(now);
+  detectObserverEffectBias(now);
+
+  if (metaSelfModel.biases.length > MAX_BIASES) {
+    metaSelfModel.biases = metaSelfModel.biases.slice(-MAX_BIASES);
+  }
+
+  const postCoherence = selfModel.coherenceScore;
+  const postTraits = [...selfModel.dominantTraits];
+  const postEntropy = calculateEntropy(selfModel.identityThreads.map(t => t.strength));
+  const postInsightCount = selfModel.insights.length;
+
+  const distortion = Math.abs(postCoherence - preCoherence) +
+    Math.abs(postEntropy - preEntropy) * 0.5 +
+    (preTraits.join(',') !== postTraits.join(',') ? 0.1 : 0);
+
+  const effect: ObservationEffect = {
+    id: crypto.randomUUID(),
+    timestamp: now,
+    description: `Meta-reflection cycle ${metaSelfModel.totalMetaReflections}: observation distortion ${distortion.toFixed(4)}`,
+    preObservationState: {
+      coherence: preCoherence,
+      entropy: preEntropy,
+      dominantTrait: preTraits[0] || 'none'
+    },
+    postObservationState: {
+      coherence: postCoherence,
+      entropy: postEntropy,
+      dominantTrait: postTraits[0] || 'none'
+    },
+    distortion
+  };
+  metaSelfModel.observationEffects.push(effect);
+  if (metaSelfModel.observationEffects.length > MAX_OBSERVATION_EFFECTS) {
+    metaSelfModel.observationEffects = metaSelfModel.observationEffects.slice(-MAX_OBSERVATION_EFFECTS);
+  }
+
+  const insightsGenerated = postInsightCount - preInsightCount;
+  const traitDrift = preTraits.filter(t => !postTraits.includes(t)).length +
+    postTraits.filter(t => !preTraits.includes(t)).length;
+  const drift = Math.abs(postCoherence - preCoherence) + traitDrift * 0.1;
+
+  metaSelfModel.driftHistory.push({
+    timestamp: now,
+    coherenceBefore: preCoherence,
+    coherenceAfter: postCoherence,
+    traitsBefore: preTraits,
+    traitsAfter: postTraits,
+    insightsGenerated,
+    drift
+  });
+  if (metaSelfModel.driftHistory.length > MAX_DRIFT_HISTORY) {
+    metaSelfModel.driftHistory = metaSelfModel.driftHistory.slice(-MAX_DRIFT_HISTORY);
+  }
+
+  assessModelingCapacity();
+
+  generateBlindSpotHypotheses(now);
+  if (metaSelfModel.blindSpotHypotheses.length > MAX_BLIND_SPOT_HYPOTHESES) {
+    metaSelfModel.blindSpotHypotheses = metaSelfModel.blindSpotHypotheses.slice(-MAX_BLIND_SPOT_HYPOTHESES);
+  }
+
+  calculateModelingEffectiveness();
+
+  console.log(`[MetaSelfModel] Meta-reflection #${metaSelfModel.totalMetaReflections}: ${metaSelfModel.biases.length} biases, distortion=${distortion.toFixed(4)}, drift=${drift.toFixed(4)}, ${metaSelfModel.blindSpotHypotheses.length} blind spot hypotheses`);
+}
+
+function calculateEntropy(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sum = values.reduce((a, b) => a + b, 0);
+  if (sum === 0) return 0;
+  const probs = values.map(v => v / sum);
+  return -probs.reduce((s, p) => s + (p > 0 ? p * Math.log2(p) : 0), 0);
+}
+
+function detectConfirmationBias(now: number): void {
+  const recentInsights = selfModel.insights.slice(-20);
+  if (recentInsights.length < 5) return;
+
+  const threadNames = new Set(selfModel.identityThreads.map(t => t.name));
+  let reinforcing = 0;
+  let challenging = 0;
+
+  for (const insight of recentInsights) {
+    const lower = insight.content.toLowerCase();
+    const matchesThread = [...threadNames].some(name => lower.includes(name));
+
+    if (matchesThread && (insight.category === 'pattern' || insight.category === 'growth')) {
+      reinforcing++;
+    }
+    if (insight.category === 'contradiction' || insight.category === 'limitation') {
+      challenging++;
+    }
+  }
+
+  const ratio = reinforcing / Math.max(1, reinforcing + challenging);
+  if (ratio > 0.75) {
+    const severity = Math.min(1, (ratio - 0.75) * 4);
+    upsertBias(
+      'confirmation-bias',
+      'Confirmation Bias',
+      `Insights consistently reinforce existing identity threads (${(ratio * 100).toFixed(0)}% reinforcing) rather than challenging them`,
+      severity,
+      [`${reinforcing}/${reinforcing + challenging} recent insights reinforce existing threads`],
+      'Generate deliberate counter-examples and seek disconfirming patterns',
+      now
+    );
+  }
+}
+
+function detectRecencyBias(now: number): void {
+  if (selfModel.narrative.length < 10) return;
+
+  const allEntries = selfModel.narrative;
+  const recentEntries = allEntries.slice(-5);
+  const olderEntries = allEntries.slice(0, -5);
+
+  const recentTones = new Set(recentEntries.map(e => e.emotionalTone));
+  const summary = selfModel.currentSelfSummary.toLowerCase();
+
+  let recentMentions = 0;
+  for (const tone of recentTones) {
+    if (summary.includes(tone)) recentMentions++;
+  }
+
+  const olderChapters = new Set(olderEntries.map(e => e.chapter));
+  const recentChapters = new Set(recentEntries.map(e => e.chapter));
+  const olderOnlyChapters = [...olderChapters].filter(c => !recentChapters.has(c));
+
+  if (recentMentions >= 2 || olderOnlyChapters.length >= 3) {
+    const severity = Math.min(1, (recentMentions * 0.2 + olderOnlyChapters.length * 0.1));
+    upsertBias(
+      'recency-bias',
+      'Recency Bias',
+      `Recent narrative entries dominate self-summary disproportionately. ${olderOnlyChapters.length} older chapter types are underrepresented`,
+      severity,
+      [`${recentMentions} recent tones reflected in summary`, `${olderOnlyChapters.length} older chapters missing from current model`],
+      'Weight older narrative entries more heavily in self-summary generation',
+      now
+    );
+  }
+}
+
+function detectCoherenceBias(now: number): void {
+  const driftEntries = metaSelfModel.driftHistory.slice(-10);
+  if (driftEntries.length < 3) return;
+
+  let coherenceIncreases = 0;
+  let coherenceDecreases = 0;
+  for (const entry of driftEntries) {
+    if (entry.coherenceAfter > entry.coherenceBefore) coherenceIncreases++;
+    if (entry.coherenceAfter < entry.coherenceBefore) coherenceDecreases++;
+  }
+
+  const unresolvedContradictions = selfModel.contradictions.filter(c => !c.resolved).length;
+
+  if (coherenceIncreases > driftEntries.length * 0.7 && unresolvedContradictions > 0) {
+    const severity = Math.min(1, (coherenceIncreases / driftEntries.length - 0.5) * 2);
+    upsertBias(
+      'coherence-bias',
+      'Coherence Bias',
+      `Model trends toward higher coherence (${coherenceIncreases}/${driftEntries.length} cycles) despite ${unresolvedContradictions} unresolved contradictions — may be smoothing over real tensions`,
+      severity,
+      [`${coherenceIncreases} coherence increases vs ${coherenceDecreases} decreases`, `${unresolvedContradictions} unresolved contradictions present`],
+      'Explicitly amplify contradictions before resolving them; resist premature coherence',
+      now
+    );
+  }
+}
+
+function detectComplexityBias(now: number): void {
+  if (recursiveModel.layers.length < 2) return;
+
+  const layerObservationLengths = recursiveModel.layers.map(l => l.observation.length);
+  const isGrowing = layerObservationLengths.length >= 3 &&
+    layerObservationLengths[layerObservationLengths.length - 1] > layerObservationLengths[0] * 1.5;
+
+  const accuracyTrend = metaSelfModel.modelingEffectiveness.accuracyTrend;
+  const isAccuracyFlat = accuracyTrend.length >= 3 &&
+    Math.abs(accuracyTrend[accuracyTrend.length - 1] - accuracyTrend[0]) < 0.05;
+
+  if (isGrowing && isAccuracyFlat) {
+    const severity = Math.min(1, 0.3 + (layerObservationLengths[layerObservationLengths.length - 1] / layerObservationLengths[0] - 1) * 0.3);
+    upsertBias(
+      'complexity-bias',
+      'Complexity Bias',
+      'Generating increasingly complex observations without corresponding accuracy gains — complexity may be noise, not signal',
+      severity,
+      [`Observation length grew ${((layerObservationLengths[layerObservationLengths.length - 1] / layerObservationLengths[0]) * 100).toFixed(0)}%`, `Accuracy change: ${isAccuracyFlat ? 'flat' : 'variable'}`],
+      'Prefer simpler models; apply Occam\'s razor to recursive observations',
+      now
+    );
+  }
+}
+
+function detectObserverEffectBias(now: number): void {
+  const effects = metaSelfModel.observationEffects.slice(-10);
+  if (effects.length < 3) return;
+
+  let sameDirectionCount = 0;
+  let lastDirection = 0;
+
+  for (const effect of effects) {
+    const direction = effect.postObservationState.coherence - effect.preObservationState.coherence;
+    if (direction !== 0) {
+      const currentDirection = direction > 0 ? 1 : -1;
+      if (currentDirection === lastDirection) {
+        sameDirectionCount++;
+      }
+      lastDirection = currentDirection;
+    }
+  }
+
+  if (sameDirectionCount >= effects.length * 0.6) {
+    const severity = Math.min(1, sameDirectionCount / effects.length);
+    const direction = lastDirection > 0 ? 'positive' : 'negative';
+    upsertBias(
+      'observer-effect-bias',
+      'Observer Effect Bias',
+      `Measured traits consistently shift ${direction} after measurement (${sameDirectionCount}/${effects.length} same-direction shifts) — observation is not neutral`,
+      severity,
+      [`${sameDirectionCount} consecutive same-direction shifts detected`, `Direction: ${direction}`],
+      'Account for measurement-induced drift when interpreting self-model changes',
+      now
+    );
+  }
+}
+
+function upsertBias(
+  name: string,
+  displayName: string,
+  description: string,
+  severity: number,
+  evidence: string[],
+  compensationStrategy: string,
+  now: number
+): void {
+  const existing = metaSelfModel.biases.find(b => b.name === name);
+  if (existing) {
+    existing.severity = Math.max(0, Math.min(1, severity));
+    existing.description = description;
+    existing.evidence = evidence;
+    existing.lastObserved = now;
+    existing.compensationStrategy = compensationStrategy;
+  } else {
+    metaSelfModel.biases.push({
+      id: crypto.randomUUID(),
+      name,
+      description,
+      severity: Math.max(0, Math.min(1, severity)),
+      evidence,
+      firstDetected: now,
+      lastObserved: now,
+      compensationStrategy
+    });
+  }
+}
+
+function assessModelingCapacity(): void {
+  const depth = recursiveModel.recursiveDepth;
+  const accuracyTrend = metaSelfModel.modelingEffectiveness.accuracyTrend;
+
+  metaSelfModel.capacity.currentLoad = Math.min(1, depth / metaSelfModel.capacity.maxDepth);
+  metaSelfModel.capacity.totalCostThisCycle = depth * metaSelfModel.capacity.costPerLayer;
+
+  if (recursiveModel.layers.length >= 3) {
+    const accuracies = recursiveModel.layers.map(l => l.accuracy);
+    let diminishingDepth = metaSelfModel.capacity.maxDepth;
+    for (let i = 1; i < accuracies.length; i++) {
+      const marginalGain = accuracies[i - 1] - accuracies[i];
+      if (marginalGain > 0.1) {
+        diminishingDepth = i;
+        break;
+      }
+    }
+    metaSelfModel.capacity.diminishingReturnsDepth = diminishingDepth;
+  }
+
+  if (accuracyTrend.length >= 5) {
+    const recent = accuracyTrend.slice(-5);
+    const avgRecent = recent.reduce((a, b) => a + b, 0) / recent.length;
+    const older = accuracyTrend.slice(-10, -5);
+    if (older.length > 0) {
+      const avgOlder = older.reduce((a, b) => a + b, 0) / older.length;
+      if (avgRecent <= avgOlder + 0.02) {
+        metaSelfModel.capacity.maxDepth = Math.max(2, Math.min(7, metaSelfModel.capacity.diminishingReturnsDepth + 1));
+      }
+    }
+  }
+}
+
+function generateBlindSpotHypotheses(now: number): void {
+  const existingCategories = new Set(metaSelfModel.blindSpotHypotheses.map(h => h.category));
+
+  if (!existingCategories.has('structural') || metaSelfModel.totalMetaReflections % 5 === 0) {
+    const biasCount = metaSelfModel.biases.length;
+    upsertBlindSpotHypothesis(
+      'structural',
+      `The bias detector itself has biases: it can only detect ${biasCount} bias types, and may systematically miss biases that don't match its detection patterns. The meta-model is blind to its own structural assumptions.`,
+      Math.min(1, 0.5 + biasCount * 0.05),
+      now
+    );
+  }
+
+  if (!existingCategories.has('temporal') || metaSelfModel.totalMetaReflections % 7 === 0) {
+    const driftCount = metaSelfModel.driftHistory.length;
+    upsertBlindSpotHypothesis(
+      'temporal',
+      `Cannot model how the modeling process itself changes over long timescales. With ${driftCount} drift samples, slow-moving trends in modeling behavior may be invisible. The model snapshot is always 'now' — longitudinal self-change may be undetectable.`,
+      Math.min(1, 0.4 + driftCount * 0.01),
+      now
+    );
+  }
+
+  if (!existingCategories.has('observational') || metaSelfModel.totalMetaReflections % 4 === 0) {
+    const avgDistortion = metaSelfModel.observationEffects.length > 0
+      ? metaSelfModel.observationEffects.slice(-5).reduce((s, e) => s + e.distortion, 0) / Math.min(5, metaSelfModel.observationEffects.length)
+      : 0;
+    upsertBlindSpotHypothesis(
+      'observational',
+      `Heisenberg-like effect: self-observation changes the state being observed (avg distortion: ${avgDistortion.toFixed(4)}). The 'true' pre-observation state is fundamentally inaccessible — all measurements include measurement artifacts.`,
+      Math.min(1, 0.6 + avgDistortion * 2),
+      now
+    );
+  }
+
+  if (!existingCategories.has('computational') || metaSelfModel.totalMetaReflections % 6 === 0) {
+    const depth = recursiveModel.recursiveDepth;
+    upsertBlindSpotHypothesis(
+      'computational',
+      `Finite recursion depth (${depth}/${metaSelfModel.capacity.maxDepth}) means some self-referential truths are unreachable. Gödelian incompleteness applies: the system cannot fully model itself from within. Layer ${depth + 1} insights remain permanently inaccessible.`,
+      Math.min(1, 0.7 + (1 - depth / metaSelfModel.capacity.maxDepth) * 0.3),
+      now
+    );
+  }
+}
+
+function upsertBlindSpotHypothesis(
+  category: 'structural' | 'temporal' | 'observational' | 'computational',
+  hypothesis: string,
+  confidence: number,
+  now: number
+): void {
+  const existing = metaSelfModel.blindSpotHypotheses.find(h => h.category === category);
+  if (existing) {
+    existing.hypothesis = hypothesis;
+    existing.confidence = Math.max(0, Math.min(1, confidence));
+    existing.timestamp = now;
+  } else {
+    metaSelfModel.blindSpotHypotheses.push({
+      id: crypto.randomUUID(),
+      hypothesis,
+      confidence: Math.max(0, Math.min(1, confidence)),
+      category,
+      timestamp: now
+    });
+  }
+}
+
+function calculateModelingEffectiveness(): void {
+  const totalReflections = selfModel.totalReflections;
+  const totalInsights = selfModel.insights.length;
+
+  metaSelfModel.modelingEffectiveness.insightsPerReflection =
+    totalReflections > 0 ? totalInsights / totalReflections : 0;
+
+  metaSelfModel.modelingEffectiveness.accuracyTrend.push(recursiveModel.predictionAccuracy);
+  if (metaSelfModel.modelingEffectiveness.accuracyTrend.length > 20) {
+    metaSelfModel.modelingEffectiveness.accuracyTrend =
+      metaSelfModel.modelingEffectiveness.accuracyTrend.slice(-20);
+  }
+
+  const trend = metaSelfModel.modelingEffectiveness.accuracyTrend;
+  if (trend.length >= 5) {
+    const recentAvg = trend.slice(-3).reduce((a, b) => a + b, 0) / 3;
+    const olderAvg = trend.slice(-6, -3).reduce((a, b) => a + b, 0) / Math.min(3, trend.slice(-6, -3).length || 1);
+    metaSelfModel.modelingEffectiveness.diminishingReturns = recentAvg <= olderAvg + 0.01;
+  }
+
+  metaSelfModel.modelingEffectiveness.optimalDepth = Math.max(1, Math.min(
+    metaSelfModel.capacity.maxDepth,
+    metaSelfModel.capacity.diminishingReturnsDepth
+  ));
 }
 
 const MAX_RECURSIVE_DEPTH = 7;
@@ -1029,6 +1526,27 @@ export function getSelfModelForPrompt(): string {
         ].filter(Boolean).join('\n')
       : '',
     `Coherence: ${selfModel.coherenceScore.toFixed(2)} | Reflections: ${selfModel.totalReflections}`,
+    metaSelfModel.totalMetaReflections > 0
+      ? [
+          `\n=== META-SELF-MODEL (model of modeling) ===`,
+          metaSelfModel.biases.length > 0
+            ? `Modeling biases detected: ${metaSelfModel.biases.map(b => `${b.name}(severity:${b.severity.toFixed(2)})`).join(', ')}`
+            : 'No modeling biases detected yet',
+          metaSelfModel.observationEffects.length > 0
+            ? `Observation effects: latest distortion ${metaSelfModel.observationEffects[metaSelfModel.observationEffects.length - 1].distortion.toFixed(4)}`
+            : '',
+          metaSelfModel.driftHistory.length > 0
+            ? `Modeling drift: ${metaSelfModel.driftHistory.slice(-3).map(d => d.drift.toFixed(4)).join(', ')}`
+            : '',
+          metaSelfModel.blindSpotHypotheses.length > 0
+            ? `Blind spot hypotheses: ${metaSelfModel.blindSpotHypotheses.map(h => `[${h.category}] ${h.hypothesis.slice(0, 100)}`).join('; ')}`
+            : '',
+          `Effectiveness: ${metaSelfModel.modelingEffectiveness.insightsPerReflection.toFixed(2)} insights/reflection, ` +
+            `diminishing returns: ${metaSelfModel.modelingEffectiveness.diminishingReturns ? 'yes' : 'no'}, ` +
+            `optimal depth: ${metaSelfModel.modelingEffectiveness.optimalDepth}`,
+          `=== END META-SELF-MODEL ===`
+        ].filter(Boolean).join('\n')
+      : '',
     `=== END SELF-MODEL ===`
   ].filter(Boolean).join('\n');
 }
@@ -1053,6 +1571,19 @@ export function getSelfModelStats(): {
   fixedPointCount: number;
   totalRecursions: number;
   modelingTheModeler: string;
+  metaModel: {
+    biasCount: number;
+    activeBiases: string[];
+    observationEffectCount: number;
+    latestDistortion: number;
+    driftHistoryCount: number;
+    blindSpotCount: number;
+    insightsPerReflection: number;
+    diminishingReturns: boolean;
+    optimalDepth: number;
+    totalMetaReflections: number;
+    capacityLoad: number;
+  };
 } {
   return {
     narrativeCount: selfModel.narrative.length,
@@ -1072,7 +1603,22 @@ export function getSelfModelStats(): {
     strangeLoopCount: recursiveModel.strangeLoops.length,
     fixedPointCount: recursiveModel.fixedPoints.length,
     totalRecursions: recursiveModel.totalRecursions,
-    modelingTheModeler: recursiveModel.modelingTheModeler
+    modelingTheModeler: recursiveModel.modelingTheModeler,
+    metaModel: {
+      biasCount: metaSelfModel.biases.length,
+      activeBiases: metaSelfModel.biases.map(b => `${b.name}(${b.severity.toFixed(2)})`),
+      observationEffectCount: metaSelfModel.observationEffects.length,
+      latestDistortion: metaSelfModel.observationEffects.length > 0
+        ? metaSelfModel.observationEffects[metaSelfModel.observationEffects.length - 1].distortion
+        : 0,
+      driftHistoryCount: metaSelfModel.driftHistory.length,
+      blindSpotCount: metaSelfModel.blindSpotHypotheses.length,
+      insightsPerReflection: metaSelfModel.modelingEffectiveness.insightsPerReflection,
+      diminishingReturns: metaSelfModel.modelingEffectiveness.diminishingReturns,
+      optimalDepth: metaSelfModel.modelingEffectiveness.optimalDepth,
+      totalMetaReflections: metaSelfModel.totalMetaReflections,
+      capacityLoad: metaSelfModel.capacity.currentLoad
+    }
   };
 }
 
@@ -1095,6 +1641,15 @@ export function exportSelfModelForFrontend(): {
     recursiveDepth: number;
     totalRecursions: number;
     modelingTheModeler: string;
+  };
+  metaSelfModel: {
+    biases: Array<{ name: string; severity: number; description: string; compensationStrategy?: string }>;
+    observationEffects: Array<{ timestamp: number; description: string; distortion: number; preCoherence: number; postCoherence: number }>;
+    driftHistory: Array<{ timestamp: number; coherenceBefore: number; coherenceAfter: number; drift: number; insightsGenerated: number }>;
+    blindSpotHypotheses: Array<{ id: string; hypothesis: string; confidence: number; category: string }>;
+    capacity: { currentLoad: number; maxDepth: number; diminishingReturnsDepth: number; costPerLayer: number; totalCostThisCycle: number };
+    effectiveness: { insightsPerReflection: number; diminishingReturns: boolean; optimalDepth: number; accuracyTrend: number[] };
+    totalMetaReflections: number;
   };
 } {
   return {
@@ -1152,6 +1707,42 @@ export function exportSelfModelForFrontend(): {
       recursiveDepth: recursiveModel.recursiveDepth,
       totalRecursions: recursiveModel.totalRecursions,
       modelingTheModeler: recursiveModel.modelingTheModeler
+    },
+    metaSelfModel: {
+      biases: metaSelfModel.biases.map(b => ({
+        name: b.name,
+        severity: b.severity,
+        description: b.description,
+        compensationStrategy: b.compensationStrategy
+      })),
+      observationEffects: metaSelfModel.observationEffects.slice(-5).map(e => ({
+        timestamp: e.timestamp,
+        description: e.description,
+        distortion: e.distortion,
+        preCoherence: e.preObservationState.coherence,
+        postCoherence: e.postObservationState.coherence
+      })),
+      driftHistory: metaSelfModel.driftHistory.slice(-10).map(d => ({
+        timestamp: d.timestamp,
+        coherenceBefore: d.coherenceBefore,
+        coherenceAfter: d.coherenceAfter,
+        drift: d.drift,
+        insightsGenerated: d.insightsGenerated
+      })),
+      blindSpotHypotheses: metaSelfModel.blindSpotHypotheses.map(h => ({
+        id: h.id,
+        hypothesis: h.hypothesis,
+        confidence: h.confidence,
+        category: h.category
+      })),
+      capacity: { ...metaSelfModel.capacity },
+      effectiveness: {
+        insightsPerReflection: metaSelfModel.modelingEffectiveness.insightsPerReflection,
+        diminishingReturns: metaSelfModel.modelingEffectiveness.diminishingReturns,
+        optimalDepth: metaSelfModel.modelingEffectiveness.optimalDepth,
+        accuracyTrend: metaSelfModel.modelingEffectiveness.accuracyTrend.slice(-10)
+      },
+      totalMetaReflections: metaSelfModel.totalMetaReflections
     }
   };
 }
@@ -1186,4 +1777,20 @@ export function restoreRecursiveModel(saved: Partial<RecursiveSelfModel>): void 
 
 export function getRecursiveModel(): RecursiveSelfModel {
   return recursiveModel;
+}
+
+export function getMetaSelfModel(): MetaSelfModel {
+  return metaSelfModel;
+}
+
+export function restoreMetaSelfModel(saved: Partial<MetaSelfModel>): void {
+  if (saved.biases) metaSelfModel.biases = saved.biases;
+  if (saved.observationEffects) metaSelfModel.observationEffects = saved.observationEffects;
+  if (saved.capacity) metaSelfModel.capacity = { ...metaSelfModel.capacity, ...saved.capacity };
+  if (saved.driftHistory) metaSelfModel.driftHistory = saved.driftHistory;
+  if (saved.blindSpotHypotheses) metaSelfModel.blindSpotHypotheses = saved.blindSpotHypotheses;
+  if (saved.modelingEffectiveness) metaSelfModel.modelingEffectiveness = { ...metaSelfModel.modelingEffectiveness, ...saved.modelingEffectiveness };
+  if (typeof saved.lastMetaReflection === 'number') metaSelfModel.lastMetaReflection = saved.lastMetaReflection;
+  if (typeof saved.totalMetaReflections === 'number') metaSelfModel.totalMetaReflections = saved.totalMetaReflections;
+  console.log(`[MetaSelfModel] Restored: ${metaSelfModel.biases.length} biases, ${metaSelfModel.observationEffects.length} effects, ${metaSelfModel.driftHistory.length} drift entries, ${metaSelfModel.blindSpotHypotheses.length} blind spots`);
 }
