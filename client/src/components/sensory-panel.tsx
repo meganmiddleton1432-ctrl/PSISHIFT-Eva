@@ -138,6 +138,7 @@ export function SensoryPanel() {
     if (camCaptureRef.current) { clearInterval(camCaptureRef.current); camCaptureRef.current = null; }
     if (camSendRef.current) { clearInterval(camSendRef.current); camSendRef.current = null; }
     if (camStreamRef.current) { camStreamRef.current.getTracks().forEach(t => t.stop()); camStreamRef.current = null; }
+    if (videoRef.current) { videoRef.current.srcObject = null; }
     prevFrameRef.current = null;
     latestVisualRef.current = null;
     setCamActive(false);
@@ -149,30 +150,38 @@ export function SensoryPanel() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true });
       camStreamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
       if (!analysisCanvasRef.current) analysisCanvasRef.current = document.createElement("canvas");
       setCamActive(true);
-      camCaptureRef.current = setInterval(() => {
-        if (!videoRef.current || !analysisCanvasRef.current || videoRef.current.readyState < 2) return;
-        const { metrics: m, frameData } = computeVisualMetrics(analysisCanvasRef.current, videoRef.current, prevFrameRef.current);
-        if (heatmapCanvasRef.current) {
-          drawMotionHeatmap(heatmapCanvasRef.current, frameData, prevFrameRef.current, videoRef.current.videoWidth || 320, videoRef.current.videoHeight || 240);
-        }
-        prevFrameRef.current = frameData;
-        latestVisualRef.current = m;
-        setCamMetrics(m);
-      }, 200);
-      camSendRef.current = setInterval(() => {
-        if (latestVisualRef.current) apiRequest("POST", "/api/visual-sensor", latestVisualRef.current).catch(() => {});
-      }, 500);
     } catch {
       setCamError("Camera access denied.");
       stopCam();
     }
   }, [stopCam]);
+
+  useEffect(() => {
+    if (camActive && camStreamRef.current && videoRef.current && !videoRef.current.srcObject) {
+      const video = videoRef.current;
+      video.srcObject = camStreamRef.current;
+      video.play().then(() => {
+        camCaptureRef.current = setInterval(() => {
+          if (!videoRef.current || !analysisCanvasRef.current || videoRef.current.readyState < 2) return;
+          const { metrics: m, frameData } = computeVisualMetrics(analysisCanvasRef.current, videoRef.current, prevFrameRef.current);
+          if (heatmapCanvasRef.current) {
+            drawMotionHeatmap(heatmapCanvasRef.current, frameData, prevFrameRef.current, videoRef.current.videoWidth || 320, videoRef.current.videoHeight || 240);
+          }
+          prevFrameRef.current = frameData;
+          latestVisualRef.current = m;
+          setCamMetrics(m);
+        }, 200);
+        camSendRef.current = setInterval(() => {
+          if (latestVisualRef.current) apiRequest("POST", "/api/visual-sensor", latestVisualRef.current).catch(() => {});
+        }, 500);
+      }).catch(() => {
+        setCamError("Failed to start video playback.");
+        stopCam();
+      });
+    }
+  }, [camActive, stopCam]);
 
   useEffect(() => {
     return () => { stopMic(); stopCam(); };
