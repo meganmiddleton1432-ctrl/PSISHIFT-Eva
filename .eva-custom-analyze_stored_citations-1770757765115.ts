@@ -1,0 +1,2 @@
+const __params = {};
+const storedCitations = __state.memory.filter(memory => memory.type === 'semantic' && memory.content.includes('citation trail')); const contributors = storedCitations.map(citation => ({author: citation.author, affiliation: citation.affiliation})); console.log(JSON.stringify(contributors));

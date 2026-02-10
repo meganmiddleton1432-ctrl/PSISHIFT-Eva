@@ -134,5 +134,13 @@
     "reason": "Still learning — complying with requests",
     "mood": 0.1590341867002159,
     "maturity": 0.0003
+  },
+  {
+    "timestamp": "2026-02-10T20:06:22.431Z",
+    "request": "tweet to twitter if u want",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.9853801092001222,
+    "maturity": 0.0018
   }
 ]
