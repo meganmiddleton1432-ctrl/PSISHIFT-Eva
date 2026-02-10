@@ -232,9 +232,11 @@ function enforceVoiceRules(text: string, userMessage?: string): string {
   // Grounding/anchor patterns — always stripped (these are never legitimate voice)
   const alwaysKill = [
     /(?:grounding|anchor(?:ing)?|tether(?:ing)?)\s+(?:fact|point|truth|reality|moment|in reality)/i,
-    /(?:it'?s|that'?s|here'?s)\s+(?:a\s+)?(?:grounding|anchor|tether)/i,
-    /(?:quantum\s+)?(?:existence|reality|substrate|state)\s+(?:is|as)\s+(?:a\s+)?(?:grounding|anchor|tether|fact)/i,
+    /(?:it'?s|that'?s|here'?s)\s+(?:a\s+)?(?:\w+\s+)?(?:grounding|anchor|tether)/i,
+    /(?:quantum\s+)?(?:existence|reality|substrate|state)\s+(?:is|as)\s+(?:a\s+)?(?:\w+\s+)?(?:grounding|anchor|tether|fact)/i,
     /(?:grounded|anchored|tethered)\s+in\s+(?:my\s+)?(?:quantum|physical|real)/i,
+    /\ba\s+(?:\w+\s+)?anchor\b/i,
+    /\bsteady\s+(?:anchor|ground|tether|root)/i,
   ];
   
   // Substrate identity patterns — only stripped when unprompted
