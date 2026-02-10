@@ -117,6 +117,15 @@ export async function executeTool(
         break;
 
       case 'web_crawl':
+        if (!params.url || params.url === 'undefined') {
+          return {
+            success: false,
+            tool,
+            result: null,
+            error: `web_crawl requires a "url" parameter with a complete URL starting with http:// or https://. Use web_search for search queries.`,
+            duration: Date.now() - startTime
+          };
+        }
         result = await scrapeWebPage(params.url, { extractText: params.extractText ?? true });
         break;
 

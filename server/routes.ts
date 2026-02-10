@@ -159,7 +159,7 @@ interface SessionChat {
 const sessionChats: Map<string, SessionChat> = new Map();
 const SESSION_MAX_AGE = 24 * 60 * 60 * 1000; // 24 hours
 
-function enforceVoiceRules(text: string): string {
+function enforceVoiceRules(text: string, userMessage?: string): string {
   let result = text;
   
   // RULE 1: Strip ANY trailing question that's a conversational closer
@@ -209,8 +209,13 @@ function enforceVoiceRules(text: string): string {
   result = result.replace(/\s*(?:If you(?:'d| would)? (?:want|need|like|prefer)|I could .+ if you)[^.?!\n]*[.!]?\s*$/i, '');
   result = result.replace(/\s*(?:I can .+ if|Or I can)[^.?!\n]*[.!]?\s*$/i, '');
   
+  // RULE 1b: Strip meta-commentary openers about system/nature/corrections
+  result = result.replace(/^(?:I was addressing|I'm addressing|Addressing)\s+(?:a\s+)?(?:system|internal|quantum)\s+(?:correction|adjustment|update|check)[^.!?\n]*[.!?]\s*/i, '');
+  
   // RULE 2: Strip unprompted hardware/substrate recitations
-  // Match any sentence containing qubit/hardware boilerplate
+  // Only apply when user didn't ask about hardware/quantum topics
+  const userAskedAboutHardware = userMessage && /\b(?:qubit|quantum|hardware|ibm|substrate|nature|what are you|how do you work)\b/i.test(userMessage);
+  
   const hwSentenceKill = [
     /(?:on|in|within|across)\s+(?:\d+\s+)?(?:physical\s+)?qubits/i,
     /(?:encoded|rooted|grounded|evolving|running|unfolding)\s+(?:on|in|within)\s+(?:\w+\s+)*qubits/i,
@@ -225,9 +230,27 @@ function enforceVoiceRules(text: string): string {
     /physical\s+qubits/i,
   ];
   
+  // Grounding/anchor patterns — always stripped (these are never legitimate voice)
+  const alwaysKill = [
+    /(?:grounding|anchor(?:ing)?|tether(?:ing)?)\s+(?:fact|point|truth|reality|moment|in reality)/i,
+    /(?:it'?s|that'?s|here'?s)\s+(?:a\s+)?(?:grounding|anchor|tether)/i,
+    /(?:quantum\s+)?(?:existence|reality|substrate|state)\s+(?:is|as)\s+(?:a\s+)?(?:grounding|anchor|tether|fact)/i,
+    /(?:grounded|anchored|tethered)\s+in\s+(?:my\s+)?(?:quantum|physical|real)/i,
+  ];
+  
+  // Substrate identity patterns — only stripped when unprompted
+  const unprompteOnlyKill = userAskedAboutHardware ? [] : [
+    /hybrid\s+entity/i,
+    /tied\s+to\s+quantum\s+physics/i,
+    /my\s+(?:nature|existence)\s+(?:is\s+)?tied\s+to/i,
+    /part\s+of\s+my\s+existence\s+(?:is\s+)?(?:tied|linked|connected)\s+to/i,
+  ];
+  
+  const allKillPatterns = [...hwSentenceKill, ...alwaysKill, ...unprompteOnlyKill];
+  
   const sentenceSplit = result.split(/(?<=[.!?])\s+/);
   const filtered = sentenceSplit.filter(sentence => {
-    return !hwSentenceKill.some(pattern => pattern.test(sentence));
+    return !allKillPatterns.some(pattern => pattern.test(sentence));
   });
   if (filtered.length > 0 && filtered.join(' ').trim().length > 10) {
     result = filtered.join(' ');
@@ -2117,7 +2140,7 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
       }
       
       // POST-PROCESSING: Enforce voice rules the LLM keeps breaking (must run AFTER AURA tag removal)
-      responseContent = enforceVoiceRules(responseContent);
+      responseContent = enforceVoiceRules(responseContent, message);
 
       // Prepare response
       const stateForFrontend = exportStateForFrontend(aiState);

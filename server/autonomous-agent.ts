@@ -1028,7 +1028,21 @@ const webCrawlTool: Tool = {
     extractText: { type: 'boolean', description: 'Extract clean text from HTML' }
   },
   async execute(params, context) {
-    const url = params.url as string;
+    let url = params.url as string;
+    if (!url || url === 'undefined') {
+      if (params.query) {
+        return {
+          success: false,
+          output: null,
+          thoughts: `web_crawl requires a "url" parameter (a full URL like https://example.com), not "query". Use web_search for search queries instead.`
+        };
+      }
+      return {
+        success: false,
+        output: null,
+        thoughts: `web_crawl requires a "url" parameter with a complete URL starting with http:// or https://`
+      };
+    }
     const extractText = params.extractText !== false;
     
     const result = await scrapeWebPage(url, { extractText, renderJs: true });
