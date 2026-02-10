@@ -5512,7 +5512,7 @@ const quantumTelemetryTool: Tool = {
 
 const quantumEvolveTool: Tool = {
   name: 'quantum_evolve',
-  description: 'Submit a single quantum evolution job to IBM hardware using current cognitive state. Encodes Fourier modes into a 5-qubit circuit and runs on real qubits. Returns job ID for tracking.',
+  description: 'Submit a single quantum evolution job to IBM hardware using current cognitive state. Encodes 31 Fourier modes into a 12-qubit circuit (4096-dimensional state space) and runs on real qubits. Qubits 0-5 map to cognitive basis states, qubits 6-11 encode Fourier coefficient details. Returns job ID for tracking.',
   parameters: {
     dt: { type: 'number', description: 'Time step for evolution (default 0.05)' },
     depth: { type: 'number', description: 'Circuit depth parameter' },
