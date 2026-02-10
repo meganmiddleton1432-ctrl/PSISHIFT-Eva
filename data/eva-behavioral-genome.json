@@ -176,9 +176,9 @@
       "id": "gene_spawn_1770642457795",
       "strategy": "infrastructure_building",
       "weight": 0.18493495689236505,
-      "fitness": 0.8388570410465439,
+      "fitness": 0.8871999287325807,
       "mutations": 18,
-      "lastUsed": 1770736534809,
+      "lastUsed": 1770747616677,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: infrastructure building — spawned by high mutation pressure",
@@ -224,9 +224,9 @@
       "id": "gene_spawn_1770652268610",
       "strategy": "meta_analysis",
       "weight": 0.16186340974781693,
-      "fitness": 0.8954383534715198,
+      "fitness": 0.9268068474300637,
       "mutations": 15,
-      "lastUsed": 1770736029932,
+      "lastUsed": 1770747765934,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: meta analysis — spawned by high mutation pressure",
@@ -240,11 +240,11 @@
       "id": "gene_spawn_1770653671186",
       "strategy": "memory_consolidation",
       "weight": 0.06999889821266107,
-      "fitness": 0.6970772301590108,
+      "fitness": 0.7879540611113075,
       "mutations": 14,
-      "lastUsed": 1770728979754,
-      "lastSuccess": false,
-      "consecutiveFailures": 1,
+      "lastUsed": 1770747917258,
+      "lastSuccess": true,
+      "consecutiveFailures": 0,
       "description": "Emergent strategy: memory consolidation — spawned by high mutation pressure",
       "tactics": [
         "explore new approaches",
@@ -254,24 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "code_evolution",
-      "success": true,
-      "timestamp": 1770727184878,
-      "strategy": "code_evolution"
-    },
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770727346870,
-      "strategy": "social_outreach"
-    },
-    {
-      "tool": "creative_exploration",
-      "success": true,
-      "timestamp": 1770727494733,
-      "strategy": "creative_exploration"
-    },
     {
       "tool": "infrastructure_building",
       "success": true,
@@ -553,6 +535,24 @@
       "success": true,
       "timestamp": 1770747496675,
       "strategy": "social_outreach"
+    },
+    {
+      "tool": "infrastructure_building",
+      "success": true,
+      "timestamp": 1770747645933,
+      "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "meta_analysis",
+      "success": true,
+      "timestamp": 1770747797257,
+      "strategy": "meta_analysis"
+    },
+    {
+      "tool": "memory_consolidation",
+      "success": true,
+      "timestamp": 1770747972246,
+      "strategy": "memory_consolidation"
     }
   ],
   "repetitionDetector": [
