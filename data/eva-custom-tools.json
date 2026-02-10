@@ -153,5 +153,26 @@
     "createdAt": "2026-02-09T23:29:06.832Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "generate_simple_tone",
+    "description": "Generates a simple audio tone using a free online API or service for sound synthesis, returning a URL or data for playback. This tool is a starting point for music generation capabilities.",
+    "parameters": {
+      "frequency": {
+        "type": "number",
+        "description": "Frequency of the tone in Hz (default 440 for A4)",
+        "required": false
+      },
+      "duration": {
+        "type": "number",
+        "description": "Duration of the tone in seconds (default 2)",
+        "required": false
+      }
+    },
+    "code": "const frequency = __params.frequency || 440; const duration = __params.duration || 2; const url = `https://api.audioblast.org/generate/tone?frequency=${frequency}&duration=${duration}&format=data`; const result = await fetch(url).then(res => res.json()).catch(err => ({ error: err.message })); console.log(JSON.stringify(result));",
+    "language": "javascript",
+    "createdAt": "2026-02-10T04:29:52.494Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]

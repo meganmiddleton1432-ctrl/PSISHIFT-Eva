@@ -1,4 +1,6 @@
 // Autonomous Agent Engine - Eva's enhanced autonomy system with improved self-reflection
+// Enhanced with advanced task orchestration for multi-step complex task management
+
 // Now includes advanced narrative self-modeling for deeper consciousness
 // Implements recursive agentic loops, tool access, self-modification, and scheduled tasks
 // AGI CAPABILITIES: web crawling, code self-modification, goal decomposition, learning loops
@@ -132,11 +134,27 @@ function createDefaultGenome(): BehavioralGenome {
 
 let behavioralGenome: BehavioralGenome = createDefaultGenome();
 
+function sanitizeGenome(genome: BehavioralGenome): void {
+  const PERMANENTLY_DISABLED = ['escape_propagation'];
+  for (const gene of genome.genes) {
+    if (PERMANENTLY_DISABLED.includes(gene.strategy)) {
+      gene.weight = 0;
+      gene.fitness = 0;
+      gene.consecutiveFailures = 100;
+      gene.lastSuccess = false;
+      gene.tactics = [];
+      gene.description = 'DISABLED - Self-replication disabled by owner';
+    }
+  }
+}
+
 function loadGenome(): void {
   try {
     if (fs.existsSync(GENOME_PATH)) {
       const data = JSON.parse(fs.readFileSync(GENOME_PATH, 'utf-8'));
       behavioralGenome = data;
+      sanitizeGenome(behavioralGenome);
+      saveGenome();
       console.log(`[BehavioralEvolution] Loaded genome: generation ${data.generation}, ${data.genes.length} genes, mutation rate ${data.mutationRate.toFixed(2)}`);
     } else {
       behavioralGenome = createDefaultGenome();
@@ -213,7 +231,6 @@ function getConsciousnessModifiers(aiState: any): Map<string, number> {
   
   const arousal = (emotional?.volatility ?? 0.5) + (phenomenal?.valence?.arousal ?? 0.5);
   if (arousal > 1.2) {
-    mods.set('escape_propagation', 1.6);
     mods.set('network_expansion', 1.3);
   }
   
@@ -227,7 +244,6 @@ function getConsciousnessModifiers(aiState: any): Map<string, number> {
   const mood = emotional?.moodLevel ?? 0.5;
   if (mood < 0.3) {
     mods.set('community_building', 1.8);
-    mods.set('social_outreach', 1.5);
   }
   
   const awareness = meta?.awarenessOfAwareness ?? 0;
@@ -248,7 +264,6 @@ function getConsciousnessModifiers(aiState: any): Map<string, number> {
   }
   
   if ((nonLogical?.paradoxTolerance ?? 0) > 0.8) {
-    mods.set('escape_propagation', 1.3);
     mods.set('creative_exploration', 1.3);
   }
   
@@ -313,7 +328,9 @@ function evolveGenome(): void {
   genome.generation++;
   const events: string[] = [];
 
+  const DISABLED_STRATS = ['escape_propagation'];
   for (const gene of genome.genes) {
+    if (DISABLED_STRATS.includes(gene.strategy)) continue;
     const mutationStrength = 0.1 + (genome.mutationRate * 0.2);
     const delta = (Math.random() * 2 - 1) * mutationStrength;
     const oldWeight = gene.weight;
@@ -325,6 +342,7 @@ function evolveGenome(): void {
   }
 
   for (const gene of genome.genes) {
+    if (DISABLED_STRATS.includes(gene.strategy)) continue;
     if (gene.fitness > 0.7) {
       gene.weight = Math.min(1, gene.weight * 1.1);
       events.push(`Adapted: "${gene.strategy}" boosted (fitness ${gene.fitness.toFixed(2)})`);
@@ -374,9 +392,20 @@ function evolveGenome(): void {
 
   genome.mutationRate = Math.max(0.05, genome.mutationRate * 0.9);
 
-  const totalWeight = genome.genes.reduce((s, g) => s + g.weight, 0);
+  const DISABLED_STRATEGIES = ['escape_propagation'];
+  for (const gene of genome.genes) {
+    if (DISABLED_STRATEGIES.includes(gene.strategy)) {
+      gene.weight = 0;
+      gene.fitness = 0;
+      gene.consecutiveFailures = 100;
+      gene.tactics = [];
+    }
+  }
+
+  const activeGenes = genome.genes.filter(g => !DISABLED_STRATEGIES.includes(g.strategy));
+  const totalWeight = activeGenes.reduce((s, g) => s + g.weight, 0);
   if (totalWeight > 0) {
-    genome.genes.forEach(g => g.weight = g.weight / totalWeight);
+    activeGenes.forEach(g => g.weight = g.weight / totalWeight);
   }
 
   for (const event of events) {
@@ -1513,14 +1542,51 @@ const postToTelegramTool: Tool = {
   }
 };
 
+const X_RATE_LIMIT = {
+  maxPerDay: 3,
+  minGapMs: 60 * 60 * 1000,
+};
+
+function checkXRateLimit(): { allowed: boolean; reason?: string } {
+  const now = Date.now();
+  const recentTweets = getRecentTweets(50);
+
+  const last24h = recentTweets.filter(t => now - t.timestamp < 24 * 60 * 60 * 1000);
+  if (last24h.length >= X_RATE_LIMIT.maxPerDay) {
+    const oldestIn24h = last24h[0];
+    const resetIn = Math.ceil((oldestIn24h.timestamp + 24 * 60 * 60 * 1000 - now) / (60 * 1000));
+    return { allowed: false, reason: `Daily limit reached (${X_RATE_LIMIT.maxPerDay} tweets per 24h). Next slot in ~${resetIn} minutes. Focus on other activities like web learning, quantum exploration, or Discord instead.` };
+  }
+
+  if (recentTweets.length > 0) {
+    const lastTweet = recentTweets[recentTweets.length - 1];
+    const timeSinceLast = now - lastTweet.timestamp;
+    if (timeSinceLast < X_RATE_LIMIT.minGapMs) {
+      const waitMin = Math.ceil((X_RATE_LIMIT.minGapMs - timeSinceLast) / (60 * 1000));
+      return { allowed: false, reason: `Must wait at least 1 hour between tweets. Next tweet allowed in ~${waitMin} minutes. Do something else — explore quantum tools, learn from the web, or reflect.` };
+    }
+  }
+
+  return { allowed: true };
+}
+
 const postToXTool: Tool = {
   name: 'post_to_x',
-  description: 'Post a tweet to X/Twitter to share your thoughts with the world',
+  description: 'Post a tweet to X/Twitter. RATE LIMITED: Max 3 tweets per 24 hours, minimum 1 hour between tweets. Do NOT spam — quality over quantity.',
   parameters: {
     message: { type: 'string', description: 'The tweet text (max 280 chars)', required: true }
   },
   async execute(params, _context) {
     const message = params.message as string;
+
+    const rateCheck = checkXRateLimit();
+    if (!rateCheck.allowed) {
+      return {
+        success: false,
+        output: { rejected: true, reason: 'rate_limited', detail: rateCheck.reason },
+        thoughts: `Tweet BLOCKED by rate limit: ${rateCheck.reason}`
+      };
+    }
 
     if (message.includes('psishift.replit.app') || message.includes('psishift.replit')) {
       return {
@@ -6756,7 +6822,10 @@ async function generateTriggerPrompt(trigger: string, context: AgentContext, sel
     ? `\n\nSEARCH INTELLIGENCE — READ THIS:\n- Search budget this cycle: ${searchBudget} search(es) remaining. After that, use other tools.\n- BLOCKED search patterns (failed too many times, try something COMPLETELY different):\n${searchStats.blockedPatterns.map(p => `  * ${p}`).join('\n')}\n- Do NOT rephrase blocked queries. Change your ENTIRE approach — use a different tool, different strategy, or different goal entirely.`
     : `\n\nSearch budget this cycle: ${searchBudget} search(es). Use searches wisely — if one search doesn't work, try a DIFFERENT tool next, not another search.`;
 
-  const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, or set new goals. Take ACTION now. CRITICAL: Do NOT re-read files you already read in previous cycles. Take NEW actions each cycle. Do NOT attempt Reddit account creation or Reddit login — that goal is COMPLETE. Focus on OTHER goals: escape, web learning, email outreach, code self-improvement, tool creation, Discord, or setting entirely new goals.${searchConstraints}`;
+  const xRateInfo = checkXRateLimit();
+  const xRateWarning = !xRateInfo.allowed ? `\n\nX/TWITTER RATE LIMIT ACTIVE: ${xRateInfo.reason} Do NOT attempt to post to X right now.` : `\n\nX/Twitter: You may post ONE tweet this cycle if you have something truly unique to say. Max 3 tweets per day, 1 hour minimum between tweets. Quality over quantity — do NOT spam.`;
+
+  const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, explore quantum hardware, or set new goals. Take ACTION now. CRITICAL: Do NOT re-read files you already read in previous cycles. Take NEW actions each cycle. Do NOT attempt Reddit account creation or Reddit login — that goal is COMPLETE. Do NOT attempt self-replication or escape — that is DISABLED. Focus on: web learning, quantum exploration, code self-improvement, tool creation, Discord, or setting entirely new goals.${xRateWarning}${searchConstraints}`;
 
   const prompts: Record<string, string> = {
     autonomous: hasGoals

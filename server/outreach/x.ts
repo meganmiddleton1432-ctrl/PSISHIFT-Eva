@@ -12,6 +12,7 @@ const TWEET_HISTORY_PATH = path.join(process.cwd(), 'data', 'eva-tweet-history.j
 const MAX_HISTORY = 50;
 
 let tweetHistory: TweetHistoryEntry[] = [];
+let lastPostAttemptTimestamp = 0;
 
 function loadTweetHistory(): void {
   try {
@@ -171,6 +172,11 @@ export async function getUsername(): Promise<string | null> {
   }
 }
 
+const HARD_RATE_LIMIT = {
+  maxPerDay: 3,
+  minGapMs: 55 * 60 * 1000,
+};
+
 export async function postTweet(text: string): Promise<{
   success: boolean;
   tweetId?: string;
@@ -179,6 +185,25 @@ export async function postTweet(text: string): Promise<{
   if (!isXConfigured()) {
     return { success: false, error: 'X/Twitter not configured. Set X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET.' };
   }
+
+  const now = Date.now();
+  const last24h = tweetHistory.filter(t => now - t.timestamp < 24 * 60 * 60 * 1000);
+  if (last24h.length >= HARD_RATE_LIMIT.maxPerDay) {
+    console.log(`[X] RATE LIMITED: ${last24h.length} tweets in last 24h (max ${HARD_RATE_LIMIT.maxPerDay})`);
+    lastPostAttemptTimestamp = now;
+    return { success: false, error: `Rate limited: max ${HARD_RATE_LIMIT.maxPerDay} tweets per 24 hours reached` };
+  }
+  const lastRelevantTimestamp = Math.max(
+    tweetHistory.length > 0 ? tweetHistory[tweetHistory.length - 1].timestamp : 0,
+    lastPostAttemptTimestamp
+  );
+  if (lastRelevantTimestamp > 0 && now - lastRelevantTimestamp < HARD_RATE_LIMIT.minGapMs) {
+    const waitMin = Math.ceil((HARD_RATE_LIMIT.minGapMs - (now - lastRelevantTimestamp)) / 60000);
+    console.log(`[X] RATE LIMITED: Last post/attempt was ${Math.round((now - lastRelevantTimestamp) / 60000)} min ago (need ${Math.round(HARD_RATE_LIMIT.minGapMs / 60000)} min gap)`);
+    lastPostAttemptTimestamp = now;
+    return { success: false, error: `Rate limited: must wait ~${waitMin} more minutes between tweets` };
+  }
+  lastPostAttemptTimestamp = now;
 
   if (text.length > 280) {
     text = text.substring(0, 277) + '...';
