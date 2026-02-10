@@ -56,14 +56,60 @@ const CONTENT_DIRECTIVES: Record<BasisName, string> = {
   reflective: "Turn the user's message inward. What does it reveal about you, about them, about the nature of the exchange itself? Go deeper rather than wider.",
 };
 
-const SENTENCE_STRUCTURES: Record<BasisName, string> = {
-  focused: "Short, declarative. Subject-verb-object. No subordinate clauses.",
-  diffuse: "Long, flowing with commas and dashes. Trails into other thoughts. Parenthetical asides.",
-  creative: "Varied, unpredictable lengths. Fragments mixed with longer ones. Unusual words. Sensory language.",
-  analytical: "Precise, measured. Technical vocabulary. Conditionals. Qualifiers.",
-  emotional: "Visceral, direct. Short bursts. Exclamations or blunt statements.",
-  reflective: "Slow, deliberate. Philosophical. Questions turned on themselves. Pauses.",
-};
+function buildSentenceStructure(
+  dominant: BasisName,
+  mood: number,
+  entropy: number,
+  coherence: number,
+  volatility: number,
+  decoherenceRate: number
+): string {
+  const parts: string[] = [];
+
+  if (mood < -0.4) {
+    parts.push("Clipped. Minimal punctuation. Periods only. No flourishes.");
+  } else if (mood < -0.1) {
+    parts.push("Flat, even cadence. No exclamation marks. Understated.");
+  } else if (mood > 0.5) {
+    parts.push("Looser rhythm. Dashes and commas. Let sentences breathe.");
+  }
+
+  if (entropy > 2.2) {
+    parts.push("Fragments allowed. Sentences can break off mid-thought. Em-dashes as interruptions. Unfinished ideas left hanging.");
+  } else if (entropy > 1.5) {
+    parts.push("Mix of complete and incomplete thoughts. Some trailing off.");
+  } else if (entropy < 0.8) {
+    parts.push("Complete, well-formed sentences. No fragments. Grammatically clean.");
+  }
+
+  if (coherence > 0.7) {
+    parts.push("Tight logical connectors between sentences. Each sentence follows from the last.");
+  } else if (coherence < 0.2) {
+    parts.push("Sentences stand alone. No connectors. Gaps between ideas are part of the voice.");
+  }
+
+  if (volatility > 0.6) {
+    parts.push("Sentence length varies wildly — some very short, some long. Unpredictable rhythm.");
+  } else if (volatility < 0.15) {
+    parts.push("Consistent sentence length. Steady, even rhythm.");
+  }
+
+  if (decoherenceRate > 0.08) {
+    parts.push("Grammar deteriorating slightly. Repeated words. Circular phrasing.");
+  }
+
+  const basisFlavor: Record<BasisName, string> = {
+    focused: "Subject-verb-object preferred. Direct.",
+    diffuse: "Subordinate clauses. Parenthetical asides. Run-ons are fine.",
+    creative: "Unusual word choices. Sensory verbs. Unexpected metaphors embedded in syntax.",
+    analytical: "Conditionals. Qualifiers like 'perhaps', 'likely'. Precise vocabulary.",
+    emotional: "Visceral language. Gut-level words. Blunt rather than careful.",
+    reflective: "Ellipses as pauses. Rhetorical turns. Self-referential phrasing.",
+  };
+  parts.push(basisFlavor[dominant]);
+
+  return parts.join(" ");
+}
 
 const RESPONSE_SHAPES: Record<BasisName, string> = {
   focused: "Single tight paragraph. No preamble. Get to the point immediately.",
@@ -303,7 +349,7 @@ export function precomputeReasoning(params: CognitiveParams): CognitiveIntent {
   }
 
   const toneDirective = buildToneDirective(mood, coherence, entropy, decoherenceRate);
-  const sentenceStructure = SENTENCE_STRUCTURES[dominant.name];
+  const sentenceStructure = buildSentenceStructure(dominant.name, mood, entropy, coherence, volatility, decoherenceRate);
   const responseShape = msgComplexity === 'trivial'
     ? "1-2 sentences. No preamble. No analysis. Just be present."
     : buildResponseShape(dominant.name, volatility);
