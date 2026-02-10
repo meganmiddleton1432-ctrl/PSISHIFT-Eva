@@ -35,6 +35,17 @@ export async function scrapeWebPage(url: string, options: {
     return { success: false, url, content: '', statusCode: 0, error: 'URL blocked: internal/private network access denied' };
   }
 
+  // Validate URL format before sending to Scrapfly
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url);
+    if (!parsedUrl.protocol.startsWith('http')) {
+      return { success: false, url, content: '', statusCode: 0, error: `Invalid URL protocol: ${parsedUrl.protocol} — must be http or https` };
+    }
+  } catch {
+    return { success: false, url, content: '', statusCode: 0, error: `Invalid URL format: "${url}" — must be a complete URL starting with http:// or https://` };
+  }
+
   try {
     const params = new URLSearchParams({
       key: SCRAPFLY_API_KEY,
