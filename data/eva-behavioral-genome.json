@@ -109,9 +109,9 @@
       "id": "gene_community",
       "strategy": "community_building",
       "weight": 0.04275201537504146,
-      "fitness": 0.7546901745384805,
+      "fitness": 0.8282831221769362,
       "mutations": 24,
-      "lastUsed": 1770731657055,
+      "lastUsed": 1770732711138,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Respond to messages, build relationships, reply to emails, engage in conversations",
@@ -254,12 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770723553023,
-      "strategy": "social_outreach"
-    },
     {
       "tool": "research",
       "success": true,
@@ -553,6 +547,12 @@
       "success": true,
       "timestamp": 1770732591136,
       "strategy": "social_outreach"
+    },
+    {
+      "tool": "community_building",
+      "success": true,
+      "timestamp": 1770732747460,
+      "strategy": "community_building"
     }
   ],
   "repetitionDetector": [
