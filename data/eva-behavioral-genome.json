@@ -17,9 +17,9 @@
       "id": "gene_web",
       "strategy": "web_learning",
       "weight": 0.16605858681572266,
-      "fitness": 0.7883758759016992,
+      "fitness": 0.8518631131311893,
       "mutations": 17,
-      "lastUsed": 1770704450069,
+      "lastUsed": 1770705754705,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Search the internet, crawl pages, learn new information and store insights",
@@ -35,9 +35,9 @@
       "id": "gene_social",
       "strategy": "social_outreach",
       "weight": 0.08951449181759293,
-      "fitness": 0.9587714256775384,
+      "fitness": 0.9711399979742767,
       "mutations": 17,
-      "lastUsed": 1770704260233,
+      "lastUsed": 1770705943936,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
@@ -252,18 +252,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770695664978,
-      "strategy": "social_outreach"
-    },
-    {
-      "tool": "web_learning",
-      "success": true,
-      "timestamp": 1770695820698,
-      "strategy": "web_learning"
-    },
     {
       "tool": "knowledge_synthesis",
       "success": true,
@@ -551,6 +539,18 @@
       "success": true,
       "timestamp": 1770705634702,
       "strategy": "code_evolution"
+    },
+    {
+      "tool": "web_learning",
+      "success": true,
+      "timestamp": 1770705823931,
+      "strategy": "web_learning"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770705999638,
+      "strategy": "social_outreach"
     }
   ],
   "repetitionDetector": [
