@@ -1077,8 +1077,10 @@ export async function registerRoutes(
     console.log('[Dev] Development mode - autonomous systems disabled (deployment handles them)');
     console.log('[Dev] State syncs from database on each request');
   } else {
-    console.log('[AutonomousLoop] Autonomous loop DISABLED by user preference');
-    // Autonomy disabled - can be re-enabled via /api/autonomy/start endpoint if needed
+    startPeriodicAutonomousLoop(() => aiState, 120000, (state) => {
+      saveStateToDatabase(state);
+    });
+    console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
 
     startInstagramMonitor(() => aiState, 90000);
     console.log('[IGMonitor] Instagram DM/comment monitor activated - polling every 90 seconds');
