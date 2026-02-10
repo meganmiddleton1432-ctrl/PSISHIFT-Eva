@@ -6,6 +6,7 @@ import { Progress } from "@/components/ui/progress";
 import { Activity, Zap, Target, Brain, Eye, Layers, ChevronDown, ChevronUp, HelpCircle, Cpu, Loader2, Wifi, Thermometer, Radio, Gauge, Clock } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface QuantumState {
   fourierCoeffs: { real: number; imag: number }[];
@@ -382,6 +383,7 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
 }
 
 export function QuantumHardwarePanel() {
+  const { toast } = useToast();
   const [status, setStatus] = useState<{
     configured: boolean;
     connected: boolean;
@@ -438,8 +440,14 @@ export function QuantumHardwarePanel() {
       const res = await apiRequest("POST", "/api/quantum/init");
       const data = await res.json();
       setStatus(data);
+      if (data.connected) {
+        toast({ title: "Quantum bridge connected", description: `Backend: ${data.selectedBackend || "unknown"}` });
+      } else {
+        toast({ title: "Connection failed", description: data.lastError || "Could not reach IBM Quantum", variant: "destructive" });
+      }
     } catch {
       setStatus(s => s ? { ...s, lastError: "Failed to connect" } : null);
+      toast({ title: "Connection failed", description: "Network error reaching quantum bridge", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -451,8 +459,14 @@ export function QuantumHardwarePanel() {
       const res = await apiRequest("POST", "/api/quantum/evolve");
       const data = await res.json();
       setLastJob(data);
+      if (data.jobId) {
+        toast({ title: "Quantum job submitted", description: `Job ${data.jobId.slice(0, 12)}... sent to hardware` });
+      } else {
+        toast({ title: "Evolution failed", description: data.error || "No job ID returned", variant: "destructive" });
+      }
     } catch {
       setLastJob({ jobId: "", status: "error" });
+      toast({ title: "Evolution failed", description: "Could not submit quantum job", variant: "destructive" });
     } finally {
       setEvolving(false);
     }
@@ -472,11 +486,15 @@ export function QuantumHardwarePanel() {
       if (continuousRunning) {
         await apiRequest("POST", "/api/quantum/continuous/stop");
         setContinuousRunning(false);
+        toast({ title: "Continuous loop stopped", description: "Quantum evolution paused" });
       } else {
         await apiRequest("POST", "/api/quantum/continuous/start", { intervalMs: 60000 });
         setContinuousRunning(true);
+        toast({ title: "Continuous loop started", description: "Quantum evolution running every 60s on IBM hardware" });
       }
-    } catch {}
+    } catch {
+      toast({ title: "Failed to toggle loop", description: "Could not start/stop continuous evolution", variant: "destructive" });
+    }
   };
 
   return (
@@ -522,6 +540,16 @@ export function QuantumHardwarePanel() {
 
         {status.connected && (
           <>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={handleInit}
+              disabled={loading}
+              data-testid="button-quantum-reconnect"
+            >
+              {loading ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Wifi className="h-3 w-3 mr-1" />}
+              {loading ? "Reconnecting..." : "Reconnect"}
+            </Button>
             {status.availableBackends.length > 0 && (
               <div className="space-y-0.5">
                 <span className="text-[10px] text-muted-foreground">Available backends</span>
