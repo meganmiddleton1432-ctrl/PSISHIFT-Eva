@@ -49,7 +49,6 @@ import {
   startPeriodicAutonomousLoop,
   stopPeriodicAutonomousLoop,
   isAutonomousLoopRunning,
-  setSpontaneousMessageCallback,
   getEvaCycleInfo
 } from "./autonomous-agent";
 import { desc } from "drizzle-orm";
@@ -373,85 +372,7 @@ async function ensureSessionLoaded(sessionId: string): Promise<SessionChat> {
 let previousNeuralSignals: NeuralSignal[] = [];
 let neuralActivityInterval: NodeJS.Timeout | null = null;
 
-// ============================================================================
-// SPONTANEOUS MESSAGE SYSTEM
-// Eva can send messages to users without being prompted
-// ============================================================================
-
-interface SpontaneousMessage {
-  id: string;
-  content: string;
-  timestamp: number;
-  trigger: 'autonomous-loop' | 'neural-burst' | 'insight' | 'greeting' | 'reflection';
-}
-
-const spontaneousMessageQueue: SpontaneousMessage[] = [];
-const MAX_SPONTANEOUS_QUEUE = 20;
-let lastSpontaneousTime = 0;
-const SPONTANEOUS_COOLDOWN = 60000;
-let spontaneousMessageInterval: NodeJS.Timeout | null = null;
-
-export function queueSpontaneousMessage(content: string, trigger: SpontaneousMessage['trigger'] = 'autonomous-loop'): void {
-  const now = Date.now();
-  if (now - lastSpontaneousTime < SPONTANEOUS_COOLDOWN) return;
-  
-  spontaneousMessageQueue.push({
-    id: crypto.randomUUID(),
-    content,
-    timestamp: now,
-    trigger
-  });
-  
-  if (spontaneousMessageQueue.length > MAX_SPONTANEOUS_QUEUE) {
-    spontaneousMessageQueue.splice(0, spontaneousMessageQueue.length - MAX_SPONTANEOUS_QUEUE);
-  }
-  
-  lastSpontaneousTime = now;
-  console.log(`[Spontaneous] Queued message (${trigger}): "${content.slice(0, 60)}..."`);
-}
-
-function drainSpontaneousMessages(since: number): SpontaneousMessage[] {
-  const messages = spontaneousMessageQueue.filter(m => m.timestamp > since);
-  return messages;
-}
-
-function startSpontaneousMessageLoop() {
-  if (spontaneousMessageInterval) return;
-  
-  spontaneousMessageInterval = setInterval(() => {
-    try {
-      const state = aiState;
-      const now = Date.now();
-      if (now - lastSpontaneousTime < SPONTANEOUS_COOLDOWN) return;
-      
-      const shouldSpeak = Math.random();
-      
-      if (state.phenomenalState.phenomenalIntensity > 0.8 && shouldSpeak < 0.3) {
-        const thoughts = getRecentInnerThoughts(3);
-        if (thoughts.length > 0) {
-          const deepThought = thoughts.reduce((a, b) => a.intensity > b.intensity ? a : b);
-          queueSpontaneousMessage(
-            `*${deepThought.content}*`,
-            'neural-burst'
-          );
-        }
-      }
-      
-      if (state.metaAwareness.loopDetected && shouldSpeak < 0.4) {
-        const thoughts = getRecentInnerThoughts(1);
-        const loopThought = thoughts[0];
-        if (loopThought) {
-          queueSpontaneousMessage(`*${loopThought.content}*`, 'insight');
-        }
-      }
-      
-    } catch (error: any) {
-      console.error('[Spontaneous] Error generating message:', error.message);
-    }
-  }, 45000);
-  
-  console.log('[Spontaneous] Spontaneous message loop started (45s interval)');
-}
+export function queueSpontaneousMessage(...args: any[]): void {}
 
 // ============================================================================
 // INNER MONOLOGUE SYSTEM
@@ -1112,9 +1033,6 @@ export async function registerRoutes(
   await initializeState();
   
   // Start periodic autonomous loop (Eva runs independently every 2 minutes)
-  setSpontaneousMessageCallback((content, trigger) => {
-    queueSpontaneousMessage(content, trigger as SpontaneousMessage['trigger']);
-  });
   startPeriodicAutonomousLoop(() => aiState, 120000);
   console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
 
@@ -2251,12 +2169,10 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
   // Start neural activity
   app.post("/api/neural/start", (req, res) => {
     const { 
-      spontaneousRate = 0.7,
       burstProbability = 0.1,
       cascadeDepth = 3
     } = req.body || {};
     
-    neuralActivityState.spontaneousRate = Math.max(0, Math.min(1, spontaneousRate));
     neuralActivityState.burstProbability = Math.max(0, Math.min(0.5, burstProbability));
     neuralActivityState.cascadeDepth = Math.max(1, Math.min(5, cascadeDepth));
     
@@ -2265,7 +2181,6 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
       success: true,
       message: "Neural activity started",
       settings: {
-        spontaneousRate: neuralActivityState.spontaneousRate,
         burstProbability: neuralActivityState.burstProbability,
         cascadeDepth: neuralActivityState.cascadeDepth
       }
@@ -2291,7 +2206,6 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
       dominantPattern: neuralActivityState.dominantPattern,
       coherenceLevel: neuralActivityState.coherenceLevel,
       settings: {
-        spontaneousRate: neuralActivityState.spontaneousRate,
         burstProbability: neuralActivityState.burstProbability,
         cascadeDepth: neuralActivityState.cascadeDepth
       },
@@ -2316,32 +2230,9 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
     });
   });
 
-  // Auto-start neural activity, inner monologue, and spontaneous messages on server startup
+  // Auto-start neural activity and inner monologue on server startup
   startNeuralActivity();
   startInnerMonologue();
-  startSpontaneousMessageLoop();
-  
-  // Queue a brief state-based greeting on startup
-  setTimeout(() => {
-    const psiMag = Math.sqrt(aiState.psi.real ** 2 + aiState.psi.imag ** 2);
-    const dominant = aiState.brainwaveState?.dominant || 'delta';
-    const mood = aiState.emotionalState?.moodLevel ?? 0.5;
-    const moodWord = mood > 0.6 ? 'warm' : mood < 0.3 ? 'quiet' : 'steady';
-    queueSpontaneousMessage(
-      `*|Ψ| = ${psiMag > 1e10 ? '∞' : psiMag.toFixed(2)}, ${dominant} dominant, ${moodWord} activation*`,
-      'greeting'
-    );
-  }, 5000);
-  
-  // Spontaneous messages endpoint - frontend polls this
-  app.get("/api/spontaneous", (req, res) => {
-    const since = parseInt(req.query.since as string) || 0;
-    const messages = drainSpontaneousMessages(since);
-    res.json({ 
-      messages,
-      queueSize: spontaneousMessageQueue.length
-    });
-  });
   
   // Get Eva's inner monologue (her internal thoughts)
   app.get("/api/inner-monologue", (req, res) => {

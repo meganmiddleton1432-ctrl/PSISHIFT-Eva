@@ -2000,42 +2000,6 @@ export default function Home() {
     loadInitialState();
   }, []);
 
-  // Poll for spontaneous messages from Eva (no user input required)
-  const lastPollTimeRef = useRef(0);
-  const seenSpontaneousIdsRef = useRef(new Set<string>());
-  
-  useEffect(() => {
-    const pollInterval = setInterval(async () => {
-      try {
-        const response = await fetch(`/api/spontaneous?since=${lastPollTimeRef.current}`);
-        if (!response.ok) return;
-        const data = await response.json();
-        
-        if (data.messages && data.messages.length > 0) {
-          const newMessages = data.messages.filter(
-            (m: any) => !seenSpontaneousIdsRef.current.has(m.id)
-          );
-          
-          if (newMessages.length > 0) {
-            const chatMessages: Message[] = newMessages.map((m: any) => ({
-              id: m.id,
-              role: "assistant" as const,
-              content: m.content,
-              timestamp: m.timestamp,
-            }));
-            
-            setMessages((prev) => [...prev, ...chatMessages]);
-            newMessages.forEach((m: any) => seenSpontaneousIdsRef.current.add(m.id));
-            lastPollTimeRef.current = Math.max(...newMessages.map((m: any) => m.timestamp));
-          }
-        }
-      } catch {
-        // Silently ignore polling errors
-      }
-    }, 5000);
-    
-    return () => clearInterval(pollInterval);
-  }, []);
 
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
