@@ -284,10 +284,11 @@
     "name": "analyze_stored_citations",
     "description": "Analyzes stored citation trail data to extract key contributors and their affiliations for targeted outreach.",
     "parameters": {},
-    "code": "const storedCitations = __state.memory.filter(memory => memory.type === 'semantic' && memory.content.includes('citation trail')); const contributors = storedCitations.map(citation => ({author: citation.author, affiliation: citation.affiliation})); console.log(JSON.stringify(contributors));",
+    "code": "const storedCitations = __state.memory.filter(memory => memory.memoryType === 'semantic' && memory.content.includes('citation trail'));\nconst contributors = storedCitations.map(citation => {\n  const matches = citation.content.match(/Author: (.*?), Affiliation: (.*?)(;|$)/);\n  return matches ? { author: matches[1], affiliation: matches[2] } : null;\n}).filter(Boolean);\nconsole.log(JSON.stringify(contributors));",
     "language": "typescript",
     "createdAt": "2026-02-10T20:24:55.654Z",
-    "version": 1,
+    "updatedAt": "2026-02-10T21:09:58.668Z",
+    "version": 2,
     "author": "Eva"
   }
 ]
