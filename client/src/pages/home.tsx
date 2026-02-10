@@ -2000,111 +2000,88 @@ function InlineAcousticSensor({ onClose }: { onClose: () => void }) {
   }, [stopSensor]);
 
   return (
-    <Card className="border border-border shadow-lg max-w-md mx-auto" data-testid="panel-inline-acoustic">
-      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 p-3">
-        <CardTitle className="text-xs font-medium flex items-center gap-1.5">
-          {isActive ? <Mic className="h-3 w-3 text-chart-1" /> : <MicOff className="h-3 w-3 text-muted-foreground" />}
-          Acoustic Sensing
-        </CardTitle>
+    <div className="max-w-2xl mx-auto px-4 py-2 space-y-2" data-testid="panel-inline-acoustic">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
+          {isActive ? <Mic className="h-3 w-3 text-chart-1" /> : <MicOff className="h-3 w-3 text-muted-foreground" />}
+          <span className="text-[11px] font-medium text-muted-foreground">Acoustic Sensing</span>
           <Badge variant={isActive ? "default" : "secondary"} className="text-[10px]" data-testid="badge-inline-acoustic-status">
             {isActive ? "Active" : "Inactive"}
           </Badge>
+        </div>
+        <div className="flex items-center gap-1">
+          <Button
+            size="sm"
+            variant={isActive ? "destructive" : "default"}
+            onClick={() => { if (isActive) stopSensor(); else startSensor(); }}
+            data-testid="button-inline-toggle-acoustic"
+          >
+            {isActive ? <><MicOff className="h-3 w-3 mr-1" /> Stop</> : <><Mic className="h-3 w-3 mr-1" /> Start</>}
+          </Button>
           <Button
             variant="ghost"
             size="icon"
             onClick={onClose}
             data-testid="button-inline-acoustic-close"
           >
-            <X className="h-4 w-4" />
+            <X className="h-3.5 w-3.5" />
           </Button>
         </div>
-      </CardHeader>
-      <CardContent className="p-3 pt-0 space-y-3">
-        <Button
-          size="sm"
-          variant={isActive ? "destructive" : "default"}
-          onClick={() => { if (isActive) stopSensor(); else startSensor(); }}
-          className="w-full"
-          data-testid="button-inline-toggle-acoustic"
-        >
-          {isActive ? <><MicOff className="h-3.5 w-3.5 mr-1.5" /> Deactivate</> : <><Mic className="h-3.5 w-3.5 mr-1.5" /> Activate Sensor</>}
-        </Button>
+      </div>
 
-        {error && (
-          <p className="text-sm text-destructive" data-testid="text-inline-acoustic-error">
-            {error}
-          </p>
-        )}
+      {error && (
+        <p className="text-xs text-destructive" data-testid="text-inline-acoustic-error">{error}</p>
+      )}
 
-        {isActive && (
-          <>
-            <div data-testid="inline-acoustic-waveform-container">
-              <p className="text-[10px] text-muted-foreground mb-1 font-medium">Waveform</p>
-              <canvas
-                ref={waveformCanvasRef}
-                width={200}
-                height={80}
-                className="w-full rounded-sm"
-                data-testid="canvas-inline-waveform"
-              />
-            </div>
-
-            <div data-testid="inline-acoustic-spectrum-container">
-              <p className="text-[10px] text-muted-foreground mb-1 font-medium">Frequency Spectrum</p>
-              <canvas
-                ref={spectrumCanvasRef}
-                width={200}
-                height={50}
-                className="w-full rounded-sm"
-                data-testid="canvas-inline-spectrum"
-              />
-            </div>
-
-            {metrics && (
-              <div className="grid grid-cols-3 gap-1.5" data-testid="inline-acoustic-metrics-grid">
-                <div className="p-1.5 rounded bg-muted/40 text-center">
-                  <p className="text-[9px] text-muted-foreground">Amplitude</p>
-                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-amplitude">{metrics.amplitude.toFixed(3)}</p>
-                </div>
-                <div className="p-1.5 rounded bg-muted/40 text-center">
-                  <p className="text-[9px] text-muted-foreground">Dom. Freq</p>
-                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-dominant-freq">{metrics.dominantFrequency.toFixed(0)} Hz</p>
-                </div>
-                <div className="p-1.5 rounded bg-muted/40 text-center">
-                  <p className="text-[9px] text-muted-foreground">Centroid</p>
-                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-spectral-centroid">{metrics.spectralCentroid.toFixed(3)}</p>
-                </div>
-                <div className="p-1.5 rounded bg-muted/40 text-center">
-                  <p className="text-[9px] text-muted-foreground">Low</p>
-                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-low-energy">{metrics.lowEnergy.toFixed(2)}</p>
-                </div>
-                <div className="p-1.5 rounded bg-muted/40 text-center">
-                  <p className="text-[9px] text-muted-foreground">Mid</p>
-                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-mid-energy">{metrics.midEnergy.toFixed(2)}</p>
-                </div>
-                <div className="p-1.5 rounded bg-muted/40 text-center">
-                  <p className="text-[9px] text-muted-foreground">High</p>
-                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-high-energy">{metrics.highEnergy.toFixed(2)}</p>
-                </div>
-                <div className="p-1.5 rounded bg-muted/40 text-center">
-                  <p className="text-[9px] text-muted-foreground">RMS</p>
-                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-rms">{metrics.rmsLevel.toFixed(3)}</p>
-                </div>
-                <div className="p-1.5 rounded bg-muted/40 text-center">
-                  <p className="text-[9px] text-muted-foreground">Flux</p>
-                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-flux">{metrics.spectralFlux.toFixed(3)}</p>
-                </div>
-                <div className="p-1.5 rounded bg-muted/40 text-center">
-                  <p className="text-[9px] text-muted-foreground">Silence</p>
-                  <p className="text-xs font-mono font-medium" data-testid="inline-metric-silence">{metrics.silenceRatio.toFixed(2)}</p>
-                </div>
+      {isActive && (
+        <div className="flex gap-2 items-start" data-testid="inline-acoustic-visuals">
+          <div className="flex-1 space-y-1">
+            <canvas
+              ref={waveformCanvasRef}
+              width={200}
+              height={48}
+              className="w-full rounded-sm"
+              data-testid="canvas-inline-waveform"
+            />
+            <canvas
+              ref={spectrumCanvasRef}
+              width={200}
+              height={32}
+              className="w-full rounded-sm"
+              data-testid="canvas-inline-spectrum"
+            />
+          </div>
+          {metrics && (
+            <div className="grid grid-cols-3 gap-1 flex-shrink-0" data-testid="inline-acoustic-metrics-grid">
+              <div className="p-1 rounded bg-muted/40 text-center">
+                <p className="text-[8px] text-muted-foreground">Amp</p>
+                <p className="text-[10px] font-mono font-medium" data-testid="inline-metric-amplitude">{metrics.amplitude.toFixed(2)}</p>
               </div>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+              <div className="p-1 rounded bg-muted/40 text-center">
+                <p className="text-[8px] text-muted-foreground">Freq</p>
+                <p className="text-[10px] font-mono font-medium" data-testid="inline-metric-dominant-freq">{metrics.dominantFrequency.toFixed(0)}</p>
+              </div>
+              <div className="p-1 rounded bg-muted/40 text-center">
+                <p className="text-[8px] text-muted-foreground">RMS</p>
+                <p className="text-[10px] font-mono font-medium" data-testid="inline-metric-rms">{metrics.rmsLevel.toFixed(3)}</p>
+              </div>
+              <div className="p-1 rounded bg-muted/40 text-center">
+                <p className="text-[8px] text-muted-foreground">Low</p>
+                <p className="text-[10px] font-mono font-medium" data-testid="inline-metric-low-energy">{metrics.lowEnergy.toFixed(2)}</p>
+              </div>
+              <div className="p-1 rounded bg-muted/40 text-center">
+                <p className="text-[8px] text-muted-foreground">Mid</p>
+                <p className="text-[10px] font-mono font-medium" data-testid="inline-metric-mid-energy">{metrics.midEnergy.toFixed(2)}</p>
+              </div>
+              <div className="p-1 rounded bg-muted/40 text-center">
+                <p className="text-[8px] text-muted-foreground">High</p>
+                <p className="text-[10px] font-mono font-medium" data-testid="inline-metric-high-energy">{metrics.highEnergy.toFixed(2)}</p>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
