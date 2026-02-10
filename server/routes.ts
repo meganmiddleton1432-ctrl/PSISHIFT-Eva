@@ -147,7 +147,7 @@ import {
 
 // In-memory state for the AI
 let aiState: AIState = createInitialState();
-const isDev = process.env.NODE_ENV === 'development';
+const isDev = process.env.NODE_ENV !== 'production';
 
 // Neural activity state - continuous internal signaling
 let neuralActivityState: NeuralActivityState = createNeuralActivityState();
