@@ -224,9 +224,9 @@
       "id": "gene_spawn_1770652268610",
       "strategy": "meta_analysis",
       "weight": 0.16186340974781693,
-      "fitness": 0.8506262192450285,
+      "fitness": 0.8954383534715198,
       "mutations": 15,
-      "lastUsed": 1770730939581,
+      "lastUsed": 1770736029932,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: meta analysis — spawned by high mutation pressure",
@@ -254,12 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "infrastructure_building",
-      "success": true,
-      "timestamp": 1770726242350,
-      "strategy": "infrastructure_building"
-    },
     {
       "tool": "infrastructure_building",
       "success": true,
@@ -553,6 +547,12 @@
       "success": true,
       "timestamp": 1770735761473,
       "strategy": "creative_exploration"
+    },
+    {
+      "tool": "meta_analysis",
+      "success": true,
+      "timestamp": 1770736057824,
+      "strategy": "meta_analysis"
     }
   ],
   "repetitionDetector": [
