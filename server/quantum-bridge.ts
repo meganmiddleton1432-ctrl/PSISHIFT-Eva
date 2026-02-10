@@ -50,7 +50,7 @@ interface PotentialParams {
 
 const IBM_IAM_URL = "https://iam.cloud.ibm.com/identity/token";
 const IBM_QUANTUM_BASE = "https://quantum.cloud.ibm.com/api/v1";
-const IBM_API_VERSION = "2025-05-01";
+const IBM_API_VERSION = "2026-02-01";
 const TOKEN_REFRESH_BUFFER = 300;
 const NUM_QUBITS = 5;
 const NUM_STATES = 32;
@@ -179,20 +179,21 @@ export async function listBackends(): Promise<QuantumBackend[]> {
       throw new Error(`Backends request failed (${res.status}): ${text}`);
     }
 
-    const data = (await res.json()) as { backends?: any[] } | any[];
-    const rawBackends: any[] = Array.isArray(data) ? data : (data.backends ?? []);
+    const data = (await res.json()) as any;
+    const rawBackends: any[] = Array.isArray(data)
+      ? data
+      : (data.devices ?? data.backends ?? []);
 
-    const backends: QuantumBackend[] = rawBackends.map((b: any) => ({
-      name: b.name ?? b.backend_name ?? "unknown",
-      status: b.status ?? b.backend_status ?? "unknown",
-      qubits: b.num_qubits ?? b.n_qubits ?? b.configuration?.n_qubits ?? 0,
-      pendingJobs: b.pending_jobs ?? b.queue_length ?? 0,
-      operational:
-        (b.status === "online" || b.status === "active" || b.backend_status === "active") &&
-        !b.is_simulator !== undefined
-          ? true
-          : b.operational ?? true,
-    }));
+    const backends: QuantumBackend[] = rawBackends.map((b: any) => {
+      const statusStr = typeof b.status === "object" ? b.status?.name : b.status;
+      return {
+        name: b.name ?? b.backend_name ?? "unknown",
+        status: statusStr ?? "unknown",
+        qubits: b.qubits ?? b.num_qubits ?? b.n_qubits ?? b.configuration?.n_qubits ?? 0,
+        pendingJobs: b.queue_length ?? b.pending_jobs ?? 0,
+        operational: statusStr === "online" || statusStr === "active",
+      };
+    });
 
     lastBackendList = backends;
     log(`Found ${backends.length} backends`);
@@ -358,14 +359,13 @@ async function submitCircuit(
   const payload = {
     program_id: "sampler",
     backend: backend,
-    hub: "ibm-q",
-    group: "open",
-    project: "main",
     params: {
-      circuits: [qasm],
-      skip_transpilation: false,
-      optimization_level: 1,
-      shots: NUM_SHOTS,
+      pubs: [[qasm]],
+      options: {
+        default_shots: NUM_SHOTS,
+        dynamical_decoupling: { enable: true },
+      },
+      version: 2,
     },
   };
 
@@ -510,36 +510,87 @@ function extractCounts(rawResults: any): Record<string, number> {
     for (const r of rawResults) {
       if (r?.counts) return r.counts;
       if (r?.data?.counts) return r.data.counts;
-      if (r?.quasi_dists) {
-        const counts: Record<string, number> = {};
-        const dist = Array.isArray(r.quasi_dists) ? r.quasi_dists[0] : r.quasi_dists;
-        for (const [key, prob] of Object.entries(dist as Record<string, number>)) {
-          const idx = parseInt(key);
-          const bitstring = idx.toString(2).padStart(NUM_QUBITS, "0");
-          counts[bitstring] = Math.round(Math.abs(prob) * NUM_SHOTS);
+
+      const meas = r?.data?.meas ?? r?.data?.c;
+      if (meas) {
+        if (typeof meas === "object" && meas.samples) {
+          return countsFromSamples(meas.samples);
         }
-        return counts;
+        if (typeof meas === "object" && meas.counts) return meas.counts;
+      }
+
+      if (r?.quasi_dists) {
+        return quasiDistsToCounts(r.quasi_dists);
       }
     }
   }
 
+  if (rawResults.pub_results) {
+    const pub = Array.isArray(rawResults.pub_results)
+      ? rawResults.pub_results[0]
+      : rawResults.pub_results;
+    if (pub?.data?.meas?.counts) return pub.data.meas.counts;
+    if (pub?.data?.c?.counts) return pub.data.c.counts;
+    const measData = pub?.data?.meas ?? pub?.data?.c;
+    if (measData?.samples) return countsFromSamples(measData.samples);
+    if (typeof measData === "string") return countsFromHex(measData, pub?.data?.num_bits ?? NUM_QUBITS, pub?.data?.num_shots ?? NUM_SHOTS);
+  }
+
+  if (rawResults.results) {
+    const inner = Array.isArray(rawResults.results) ? rawResults.results[0] : rawResults.results;
+    if (inner?.data?.meas?.counts) return inner.data.meas.counts;
+    if (inner?.data?.c?.counts) return inner.data.c.counts;
+    if (inner?.counts) return inner.counts;
+    const innerMeas = inner?.data?.meas ?? inner?.data?.c;
+    if (innerMeas?.samples) return countsFromSamples(innerMeas.samples);
+    if (typeof innerMeas === "string") return countsFromHex(innerMeas, inner?.data?.num_bits ?? NUM_QUBITS, inner?.data?.num_shots ?? NUM_SHOTS);
+  }
+
   if (rawResults.quasi_dists) {
-    const counts: Record<string, number> = {};
-    const dist = Array.isArray(rawResults.quasi_dists)
-      ? rawResults.quasi_dists[0]
-      : rawResults.quasi_dists;
-    for (const [key, prob] of Object.entries(dist as Record<string, number>)) {
-      const idx = parseInt(key);
-      const bitstring = idx.toString(2).padStart(NUM_QUBITS, "0");
-      counts[bitstring] = Math.round(Math.abs(prob) * NUM_SHOTS);
-    }
-    return counts;
+    return quasiDistsToCounts(rawResults.quasi_dists);
   }
 
   if (rawResults.data?.counts) return rawResults.data.counts;
+  if (rawResults.data?.meas?.counts) return rawResults.data.meas.counts;
 
-  log("Warning: Could not extract counts from results, returning empty");
+  log("Warning: Could not extract counts from results structure: " + JSON.stringify(Object.keys(rawResults)));
   return {};
+}
+
+function quasiDistsToCounts(qd: any): Record<string, number> {
+  const counts: Record<string, number> = {};
+  const dist = Array.isArray(qd) ? qd[0] : qd;
+  for (const [key, prob] of Object.entries(dist as Record<string, number>)) {
+    const idx = parseInt(key);
+    const bitstring = idx.toString(2).padStart(NUM_QUBITS, "0");
+    counts[bitstring] = Math.round(Math.abs(prob) * NUM_SHOTS);
+  }
+  return counts;
+}
+
+function countsFromSamples(samples: any[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const s of samples) {
+    const key = typeof s === "number"
+      ? s.toString(2).padStart(NUM_QUBITS, "0")
+      : String(s);
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  return counts;
+}
+
+function countsFromHex(hexData: string, numBits: number, numShots: number): Record<string, number> {
+  const counts: Record<string, number> = {};
+  const bitsPerShot = numBits || NUM_QUBITS;
+  const hexCharsPerShot = Math.ceil(bitsPerShot / 4);
+
+  for (let i = 0; i < numShots && i * hexCharsPerShot < hexData.length; i++) {
+    const hexSlice = hexData.slice(i * hexCharsPerShot, (i + 1) * hexCharsPerShot);
+    const val = parseInt(hexSlice, 16);
+    const bitstring = val.toString(2).padStart(bitsPerShot, "0").slice(-NUM_QUBITS);
+    counts[bitstring] = (counts[bitstring] || 0) + 1;
+  }
+  return counts;
 }
 
 // ---------- Exported functions ----------
