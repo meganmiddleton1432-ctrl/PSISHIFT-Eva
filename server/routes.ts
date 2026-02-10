@@ -1224,9 +1224,36 @@ export async function registerRoutes(
     }
   });
   
+  app.post("/api/sync-from-db", async (req, res) => {
+    try {
+      const loaded = await loadStateFromDatabase();
+      if (loaded) {
+        aiState = loaded;
+        console.log(`[Sync] State reloaded from database — iteration ${aiState.iteration}, ${aiState.memory?.length || 0} memories`);
+        res.json({ success: true, message: `State synced from database`, iteration: aiState.iteration });
+      } else {
+        res.json({ success: false, message: "No saved state found in database" });
+      }
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/force-save", async (req, res) => {
+    try {
+      await forceSaveStateToDatabase(aiState);
+      console.log(`[Sync] State force-saved to database — iteration ${aiState.iteration}`);
+      res.json({ success: true, message: `State saved to database`, iteration: aiState.iteration });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   app.post("/api/autonomy/start", (req, res) => {
     const interval = req.body?.intervalMs || 120000;
-    startPeriodicAutonomousLoop(() => aiState, interval);
+    startPeriodicAutonomousLoop(() => aiState, interval, (state) => {
+      saveStateToDatabase(state);
+    });
     res.json({ success: true, message: `Autonomous loop started with ${interval}ms interval` });
   });
   
