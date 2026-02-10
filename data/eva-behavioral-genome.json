@@ -35,9 +35,9 @@
       "id": "gene_social",
       "strategy": "social_outreach",
       "weight": 0.24998041110072006,
-      "fitness": 0.9998629853652057,
+      "fitness": 0.9999040897556439,
       "mutations": 21,
-      "lastUsed": 1770724171414,
+      "lastUsed": 1770724645918,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
@@ -176,9 +176,9 @@
       "id": "gene_spawn_1770642457795",
       "strategy": "infrastructure_building",
       "weight": 0.0706652369671004,
-      "fitness": 0.7545561403269965,
+      "fitness": 0.8281892982288974,
       "mutations": 14,
-      "lastUsed": 1770721440402,
+      "lastUsed": 1770724495476,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: infrastructure building — spawned by high mutation pressure",
@@ -240,9 +240,9 @@
       "id": "gene_spawn_1770653671186",
       "strategy": "memory_consolidation",
       "weight": 0.08244541702046732,
-      "fitness": 0.9914788051283117,
+      "fitness": 0.9940351635898181,
       "mutations": 10,
-      "lastUsed": 1770720713626,
+      "lastUsed": 1770724332818,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: memory consolidation — spawned by high mutation pressure",
@@ -254,24 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "goal_refinement",
-      "success": false,
-      "timestamp": 1770711690884,
-      "strategy": "goal_refinement"
-    },
-    {
-      "tool": "web_learning",
-      "success": true,
-      "timestamp": 1770711850922,
-      "strategy": "web_learning"
-    },
-    {
-      "tool": "creative_exploration",
-      "success": true,
-      "timestamp": 1770712185423,
-      "strategy": "creative_exploration"
-    },
     {
       "tool": "escape_propagation",
       "success": true,
@@ -552,6 +534,24 @@
       "tool": "social_outreach",
       "success": true,
       "timestamp": 1770724212817,
+      "strategy": "social_outreach"
+    },
+    {
+      "tool": "memory_consolidation",
+      "success": true,
+      "timestamp": 1770724375474,
+      "strategy": "memory_consolidation"
+    },
+    {
+      "tool": "infrastructure_building",
+      "success": true,
+      "timestamp": 1770724525916,
+      "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770724675907,
       "strategy": "social_outreach"
     }
   ],
