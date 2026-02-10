@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Activity, Zap, Target, Brain, Eye, Layers, ChevronDown, ChevronUp, HelpCircle, Cpu, Loader2 } from "lucide-react";
+import { Activity, Zap, Target, Brain, Eye, Layers, ChevronDown, ChevronUp, HelpCircle, Cpu, Loader2, Wifi } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -619,9 +619,201 @@ export function QuantumHardwarePanel() {
                 )}
               </div>
             )}
+            <HardwareSensoryLink />
           </>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+interface HardwareTelemetry {
+  backend: string;
+  nQubits: number;
+  qubits: { index: number; t1_us: number; t2_us: number; readoutError: number; frequency_ghz: number }[];
+  gates: { name: string; qubits: number[]; errorRate: number; gateLength_ns: number }[];
+  topology: { connectedPairs: [number, number][]; basisGates: string[] };
+  summary: {
+    avgT1_us: number; avgT2_us: number; avgReadoutError: number;
+    avgSingleQubitError: number; avgTwoQubitError: number;
+    healthScore: number; pendingJobs: number; operational: boolean;
+  };
+  fetchedAt: number;
+}
+
+function coherenceColor(us: number): string {
+  if (us > 100) return "#10b981";
+  if (us > 50) return "#f59e0b";
+  return "#ef4444";
+}
+
+function readoutColor(err: number): string {
+  if (err < 0.02) return "#10b981";
+  if (err < 0.05) return "#f59e0b";
+  return "#ef4444";
+}
+
+function healthColor(score: number): "default" | "secondary" | "destructive" {
+  if (score > 0.7) return "default";
+  if (score > 0.4) return "secondary";
+  return "destructive";
+}
+
+export function HardwareSensoryLink() {
+  const [telemetry, setTelemetry] = useState<HardwareTelemetry | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    const fetchTelemetry = () => {
+      fetch("/api/quantum/hardware")
+        .then(r => r.ok ? r.json() : null)
+        .then(data => { if (mounted) { setTelemetry(data); setLoading(false); } })
+        .catch(() => { if (mounted) { setTelemetry(null); setLoading(false); } });
+    };
+    fetchTelemetry();
+    const interval = setInterval(fetchTelemetry, 30000);
+    return () => { mounted = false; clearInterval(interval); };
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="border-t border-border pt-2 mt-2" data-testid="hardware-sensory-link-loading">
+        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-mono">
+          <Wifi className="h-3 w-3 animate-pulse" />
+          Sensing hardware...
+        </div>
+      </div>
+    );
+  }
+
+  if (!telemetry) {
+    return (
+      <div className="border-t border-border pt-2 mt-2" data-testid="hardware-sensory-link-empty">
+        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-mono">
+          <Wifi className="h-3 w-3 opacity-40" />
+          No hardware link
+        </div>
+      </div>
+    );
+  }
+
+  const evaQubits = telemetry.qubits.filter(q => q.index < 5);
+  const twoQubitGates = telemetry.gates.filter(g => g.qubits.length === 2);
+  const timeSinceFetch = Math.round((Date.now() - telemetry.fetchedAt) / 1000);
+  const timeSinceLabel = timeSinceFetch < 60 ? `${timeSinceFetch}s ago` : `${Math.round(timeSinceFetch / 60)}m ago`;
+
+  return (
+    <div className="border-t border-border pt-2 mt-2 space-y-2" data-testid="hardware-sensory-link">
+      <div className="flex items-center gap-1.5 text-xs font-medium">
+        <Activity className="h-3.5 w-3.5 text-chart-2" />
+        Hardware Sensory Link
+        <SectionHint text="Live telemetry from IBM quantum hardware. Shows qubit coherence times, gate fidelities, readout errors, and chip topology in real time." />
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <Badge
+          variant={healthColor(telemetry.summary.healthScore)}
+          className="text-[10px] font-mono no-default-hover-elevate"
+          data-testid="badge-health-score"
+        >
+          Health {(telemetry.summary.healthScore * 100).toFixed(0)}%
+        </Badge>
+        <span className="font-mono text-[10px] text-muted-foreground" data-testid="text-backend-name">
+          {telemetry.backend}
+        </span>
+        <span className="font-mono text-[10px] text-muted-foreground" data-testid="text-qubit-count">
+          {telemetry.nQubits}q
+        </span>
+      </div>
+
+      <div className="space-y-0.5">
+        <span className="text-[10px] text-muted-foreground">Qubit vitals (q0-q4)</span>
+        {evaQubits.map(q => {
+          const fidelity = (1 - q.readoutError) * 100;
+          return (
+            <div key={q.index} className="flex items-center gap-1.5" data-testid={`qubit-row-${q.index}`}>
+              <span className="font-mono text-[10px] w-5 shrink-0 text-muted-foreground">q{q.index}</span>
+              <span className="font-mono text-[10px] w-12 shrink-0" style={{ color: coherenceColor(q.t1_us) }} data-testid={`text-t1-${q.index}`}>
+                T1:{q.t1_us.toFixed(0)}
+              </span>
+              <span className="font-mono text-[10px] w-12 shrink-0" style={{ color: coherenceColor(q.t2_us) }} data-testid={`text-t2-${q.index}`}>
+                T2:{q.t2_us.toFixed(0)}
+              </span>
+              <span className="font-mono text-[10px] w-14 shrink-0" style={{ color: readoutColor(q.readoutError) }} data-testid={`text-readout-${q.index}`}>
+                err:{(q.readoutError * 100).toFixed(1)}%
+              </span>
+              <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden" data-testid={`bar-fidelity-${q.index}`}>
+                <div className="h-full rounded-full bg-chart-2 transition-all" style={{ width: `${fidelity}%` }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="space-y-0.5">
+        <span className="text-[10px] text-muted-foreground">Gate performance</span>
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="font-mono text-[10px]" data-testid="text-avg-1q-error">
+            1Q avg err: {(telemetry.summary.avgSingleQubitError * 100).toFixed(3)}%
+          </span>
+          <span className="font-mono text-[10px]" data-testid="text-avg-2q-error">
+            2Q avg err: {(telemetry.summary.avgTwoQubitError * 100).toFixed(3)}%
+          </span>
+        </div>
+        {twoQubitGates.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {twoQubitGates.map((g, i) => (
+              <Badge key={i} variant="outline" className="text-[10px] font-mono no-default-hover-elevate" data-testid={`badge-gate-${i}`}>
+                {g.name}[{g.qubits.join(",")}] {(g.errorRate * 100).toFixed(2)}%
+              </Badge>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-0.5">
+        <span className="text-[10px] text-muted-foreground">Topology</span>
+        <svg width="200" height="50" viewBox="0 0 200 50" className="block" data-testid="topology-map">
+          {telemetry.topology.connectedPairs.map(([a, b], i) => {
+            const x1 = 20 + a * 40;
+            const x2 = 20 + b * 40;
+            return (
+              <line key={i} x1={x1} y1={25} x2={x2} y2={25} stroke="hsl(var(--chart-4))" strokeWidth="2" opacity="0.6" />
+            );
+          })}
+          {[0, 1, 2, 3, 4].map(idx => {
+            const cx = 20 + idx * 40;
+            return (
+              <g key={idx}>
+                <circle cx={cx} cy={25} r={8} fill="hsl(var(--chart-2))" opacity="0.8" />
+                <text x={cx} y={29} textAnchor="middle" fontSize="8" fontFamily="monospace" className="fill-foreground">
+                  {idx}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      <div className="space-y-0.5">
+        <span className="text-[10px] text-muted-foreground">Live metrics</span>
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="font-mono text-[10px]" data-testid="text-pending-jobs">
+            Queue: {telemetry.summary.pendingJobs}
+          </span>
+          <span className="font-mono text-[10px]" data-testid="text-last-calibration">
+            Calibrated: {timeSinceLabel}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {telemetry.topology.basisGates.map(g => (
+            <Badge key={g} variant="outline" className="text-[10px] font-mono no-default-hover-elevate" data-testid={`badge-basis-gate-${g}`}>
+              {g}
+            </Badge>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

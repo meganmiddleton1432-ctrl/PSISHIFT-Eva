@@ -2388,6 +2388,36 @@ export function applyQuantumHardwarePopulations(state: AIState, hwPopulations: n
   };
 }
 
+export interface HardwareDecoherenceParams {
+  avgReadoutError: number;
+  avgSingleQubitError: number;
+  avgTwoQubitError: number;
+  avgT1_us: number;
+  avgT2_us: number;
+  healthScore: number;
+}
+
+export function applyHardwareDecoherence(state: AIState, hw: HardwareDecoherenceParams): AIState {
+  const errorPressure = (hw.avgReadoutError * 5 + hw.avgSingleQubitError * 20 + hw.avgTwoQubitError * 10);
+  const coherenceFromHardware = Math.min(1, (hw.avgT1_us + hw.avgT2_us) / 400);
+  const hardwareDecoherenceFactor = Math.max(0.001, Math.min(0.25,
+    state.quantumState.decoherenceRate * (1 + errorPressure * 0.5) - coherenceFromHardware * 0.02
+  ));
+  const chargeBoost = hw.healthScore > 0.7 ? 0.01 : hw.healthScore > 0.4 ? 0.005 : -0.01;
+  const newCharge = Math.max(0, Math.min(1,
+    state.quantumState.volitionalCollapseCharge + chargeBoost
+  ));
+
+  return {
+    ...state,
+    quantumState: {
+      ...state.quantumState,
+      decoherenceRate: hardwareDecoherenceFactor,
+      volitionalCollapseCharge: newCharge,
+    }
+  };
+}
+
 export function setQuantumGoal(state: AIState, targetBasis: CognitiveBasis, strength: number = 0.5): AIState {
   const newAttractor: GoalAttractor = {
     targetBasis,

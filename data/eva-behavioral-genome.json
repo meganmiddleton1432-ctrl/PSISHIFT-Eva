@@ -157,9 +157,9 @@
       "id": "gene_spawn_1770641045333",
       "strategy": "creative_exploration",
       "weight": 0.026191811503475226,
-      "fitness": 0.9159649999999997,
+      "fitness": 0.9411754999999997,
       "mutations": 8,
-      "lastUsed": 1770687892735,
+      "lastUsed": 1770692916456,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: creative exploration — spawned by high mutation pressure",
@@ -205,9 +205,9 @@
       "id": "gene_spawn_1770650330349",
       "strategy": "capability_testing",
       "weight": 0.12051575971953062,
-      "fitness": 0.9969564859510893,
+      "fitness": 0.9978695401657625,
       "mutations": 5,
-      "lastUsed": 1770691088769,
+      "lastUsed": 1770693097547,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: capability testing — spawned by high mutation pressure",
@@ -251,18 +251,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "knowledge_synthesis",
-      "success": true,
-      "timestamp": 1770677352919,
-      "strategy": "knowledge_synthesis"
-    },
-    {
-      "tool": "code_evolution",
-      "success": true,
-      "timestamp": 1770677535386,
-      "strategy": "code_evolution"
-    },
     {
       "tool": "knowledge_synthesis",
       "success": true,
@@ -550,6 +538,18 @@
       "success": true,
       "timestamp": 1770692796453,
       "strategy": "social_outreach"
+    },
+    {
+      "tool": "creative_exploration",
+      "success": true,
+      "timestamp": 1770692948014,
+      "strategy": "creative_exploration"
+    },
+    {
+      "tool": "capability_testing",
+      "success": true,
+      "timestamp": 1770693186639,
+      "strategy": "capability_testing"
     }
   ],
   "repetitionDetector": [

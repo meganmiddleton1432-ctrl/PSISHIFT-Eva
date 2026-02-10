@@ -74,6 +74,39 @@ interface BackendTopology {
   fetchedAt: number;
 }
 
+interface HardwareTelemetry {
+  backend: string;
+  nQubits: number;
+  qubits: {
+    index: number;
+    t1_us: number;
+    t2_us: number;
+    readoutError: number;
+    frequency_ghz: number;
+  }[];
+  gates: {
+    name: string;
+    qubits: number[];
+    errorRate: number;
+    gateLength_ns: number;
+  }[];
+  topology: {
+    connectedPairs: [number, number][];
+    basisGates: string[];
+  };
+  summary: {
+    avgT1_us: number;
+    avgT2_us: number;
+    avgReadoutError: number;
+    avgSingleQubitError: number;
+    avgTwoQubitError: number;
+    healthScore: number;
+    pendingJobs: number;
+    operational: boolean;
+  };
+  fetchedAt: number;
+}
+
 // ---------- Module state ----------
 
 let cachedToken: CachedToken | null = null;
@@ -82,6 +115,7 @@ let lastBackendList: QuantumBackend[] = [];
 let bridgeConnected = false;
 let lastError: string | null = null;
 let cachedTopology: Record<string, BackendTopology> = {};
+let cachedTelemetry: Record<string, HardwareTelemetry> = {};
 
 // ---------- Helpers ----------
 
@@ -248,6 +282,109 @@ export async function fetchBackendTopology(backendName: string): Promise<Backend
   } catch (err) {
     logError(`Failed to fetch topology for ${backendName}`, err);
     return { couplingMap: [], basisGates: [], nQubits: 0, fetchedAt: 0 };
+  }
+}
+
+export async function fetchHardwareTelemetry(backendName?: string): Promise<HardwareTelemetry | null> {
+  const backend = backendName || selectedBackend;
+  if (!backend) return null;
+
+  const CACHE_TTL = 300_000; // 5 min cache
+  const cached = cachedTelemetry[backend];
+  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) {
+    return cached;
+  }
+
+  log(`Fetching hardware telemetry for ${backend}...`);
+
+  try {
+    const res = await quantumFetch(`/backends/${backend}/properties`);
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      log(`Properties request failed (${res.status}): ${text.slice(0, 200)}`);
+      return null;
+    }
+
+    const data = (await res.json()) as any;
+    const topology = await fetchBackendTopology(backend);
+    const connectedPairs = findConnectedPairs(topology.couplingMap, NUM_QUBITS);
+
+    const rawQubits: any[] = data.qubits ?? [];
+    const qubits: HardwareTelemetry["qubits"] = [];
+    for (let i = 0; i < NUM_QUBITS && i < rawQubits.length; i++) {
+      const qProps = rawQubits[i];
+      if (!Array.isArray(qProps)) continue;
+      let t1 = 0, t2 = 0, readoutError = 0, frequency = 0;
+      for (const prop of qProps) {
+        const name = (prop.name ?? "").toLowerCase();
+        const val = prop.value ?? 0;
+        if (name === "t1") t1 = val;
+        else if (name === "t2") t2 = val;
+        else if (name === "readout_error" || name === "prob_meas1_prep0" || name === "readout_err") readoutError = val;
+        else if (name === "frequency") frequency = val;
+      }
+      const t1_us = t1 > 1e6 ? t1 / 1000 : t1 > 1 ? t1 : t1 * 1e6;
+      const t2_us = t2 > 1e6 ? t2 / 1000 : t2 > 1 ? t2 : t2 * 1e6;
+      const freq_ghz = frequency > 1e6 ? frequency / 1e9 : frequency;
+      qubits.push({ index: i, t1_us, t2_us, readoutError, frequency_ghz: freq_ghz });
+    }
+
+    const rawGates: any[] = data.gates ?? [];
+    const gates: HardwareTelemetry["gates"] = [];
+    for (const g of rawGates) {
+      const gateQubits: number[] = g.qubits ?? [];
+      if (!gateQubits.every((q: number) => q < NUM_QUBITS)) continue;
+      let errorRate = 0, gateLength = 0;
+      for (const param of g.parameters ?? []) {
+        const name = (param.name ?? "").toLowerCase();
+        if (name === "gate_error") errorRate = param.value ?? 0;
+        else if (name === "gate_length") {
+          const raw = param.value ?? 0;
+          gateLength = raw > 1e6 ? raw / 1000 : raw > 1 ? raw : raw * 1e9;
+        }
+      }
+      gates.push({ name: g.gate ?? g.name ?? "unknown", qubits: gateQubits, errorRate, gateLength_ns: gateLength });
+    }
+
+    const avgT1 = qubits.length > 0 ? qubits.reduce((s, q) => s + q.t1_us, 0) / qubits.length : 0;
+    const avgT2 = qubits.length > 0 ? qubits.reduce((s, q) => s + q.t2_us, 0) / qubits.length : 0;
+    const avgReadout = qubits.length > 0 ? qubits.reduce((s, q) => s + q.readoutError, 0) / qubits.length : 0;
+    const singleQubitGates = gates.filter(g => g.qubits.length === 1);
+    const twoQubitGates = gates.filter(g => g.qubits.length === 2);
+    const avgSQError = singleQubitGates.length > 0 ? singleQubitGates.reduce((s, g) => s + g.errorRate, 0) / singleQubitGates.length : 0;
+    const avgTQError = twoQubitGates.length > 0 ? twoQubitGates.reduce((s, g) => s + g.errorRate, 0) / twoQubitGates.length : 0;
+
+    const errorPenalty = Math.min(1, (avgReadout + avgSQError * 10 + avgTQError * 5) * 2);
+    const coherenceBonus = Math.min(1, (avgT1 + avgT2) / 400);
+    const healthScore = Math.max(0, Math.min(1, (1 - errorPenalty) * 0.6 + coherenceBonus * 0.4));
+
+    const backendInfo = lastBackendList.find(b => b.name === backend);
+
+    const telemetry: HardwareTelemetry = {
+      backend,
+      nQubits: topology.nQubits,
+      qubits,
+      gates,
+      topology: { connectedPairs, basisGates: topology.basisGates },
+      summary: {
+        avgT1_us: avgT1,
+        avgT2_us: avgT2,
+        avgReadoutError: avgReadout,
+        avgSingleQubitError: avgSQError,
+        avgTwoQubitError: avgTQError,
+        healthScore,
+        pendingJobs: backendInfo?.pendingJobs ?? 0,
+        operational: backendInfo?.operational ?? true,
+      },
+      fetchedAt: Date.now(),
+    };
+
+    cachedTelemetry[backend] = telemetry;
+    log(`${backend} telemetry: ${qubits.length} qubits, ${gates.length} gates, health=${healthScore.toFixed(3)}`);
+    return telemetry;
+  } catch (err) {
+    logError(`Failed to fetch telemetry for ${backend}`, err);
+    return null;
   }
 }
 
@@ -972,7 +1109,7 @@ function loopLog(msg: string): void {
 
 export function startContinuousQuantumLoop(
   getState: () => { fourierCoeffs: ComplexAmplitude[]; populations: number[]; omega: number },
-  applyPopulations: (populations: number[]) => void,
+  applyPopulations: (populations: number[]) => void | Promise<void>,
   intervalMs: number = 60000
 ): void {
   if (loopState.running) {
@@ -1021,7 +1158,7 @@ export function startContinuousQuantumLoop(
 
             if (result.status === "completed" && result.populations) {
               loopLog(`Job completed! Populations: [${result.populations.map(p => p.toFixed(4)).join(", ")}]`);
-              applyPopulations(result.populations);
+              await applyPopulations(result.populations);
               loopState.jobsCompleted++;
               loopState.lastCompletedAt = Date.now();
               completed = true;

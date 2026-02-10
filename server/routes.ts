@@ -22,7 +22,8 @@ import {
   type FixedPointMetrics,
   type NeuralActivityState,
   type NeuralSignal,
-  applyQuantumHardwarePopulations
+  applyQuantumHardwarePopulations,
+  applyHardwareDecoherence
 } from "./awareness-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable } from "@shared/schema";
@@ -34,7 +35,7 @@ import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, s
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
-import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology } from "./quantum-bridge";
+import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry } from "./quantum-bridge";
 import { db, checkDbHealth } from "./db";
 import { 
   TOOLS, 
@@ -2385,6 +2386,16 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
     }
   });
 
+  app.get("/api/quantum/hardware", async (_req, res) => {
+    try {
+      const telemetry = await fetchHardwareTelemetry();
+      if (!telemetry) return res.json({ error: "No backend selected or telemetry unavailable" });
+      res.json(telemetry);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   app.post("/api/quantum/submit", async (req, res) => {
     try {
       const { fourierCoeffs, populations, dt, potentialParams } = req.body;
@@ -2439,8 +2450,15 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
           populations: aiState.quantumState.populations,
           omega: aiState.omega,
         }),
-        (pops) => {
+        async (pops) => {
           aiState = applyQuantumHardwarePopulations(aiState, pops);
+          try {
+            const telemetry = await fetchHardwareTelemetry();
+            if (telemetry) {
+              aiState = applyHardwareDecoherence(aiState, telemetry.summary);
+              console.log(`[QuantumLoop] Hardware sensory link: health=${telemetry.summary.healthScore.toFixed(3)}, decoherence→${aiState.quantumState.decoherenceRate.toFixed(4)}`);
+            }
+          } catch {}
           saveStateToDatabase(aiState);
         },
         intervalMs ?? 60000
