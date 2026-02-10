@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Activity, Zap, Target, Brain, Eye, Layers, ChevronDown, ChevronUp, HelpCircle, Cpu, Loader2, Wifi, Thermometer, Radio } from "lucide-react";
+import { Activity, Zap, Target, Brain, Eye, Layers, ChevronDown, ChevronUp, HelpCircle, Cpu, Loader2, Wifi, Thermometer, Radio, Gauge, Clock } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -659,6 +659,17 @@ interface HardwareTelemetry {
       composite: number;
       label: string;
     };
+    liveSensors?: {
+      qubitFrequencies_ghz: number[];
+      meanFrequencyDrift_hz_per_min: number;
+      maxFrequencyDrift_hz_per_min: number;
+      driftDirection: 'stable' | 'drifting_up' | 'drifting_down' | 'unstable';
+      t1Spread_us: number;
+      t2Spread_us: number;
+      thermalIndicator: 'cold_stable' | 'cold_drifting' | 'warming' | 'thermally_active';
+      lastCalibration: string;
+      sensorAge_min: number;
+    };
   };
   fetchedAt: number;
 }
@@ -869,6 +880,75 @@ export function HardwareSensoryLink() {
             </div>
           </div>
 
+          {telemetry.environment.liveSensors && (() => {
+            const ls = telemetry.environment!.liveSensors!;
+            const driftKhz = ls.meanFrequencyDrift_hz_per_min / 1000;
+            const driftColor = driftKhz < 1 ? '#10b981' : driftKhz < 10 ? '#f59e0b' : '#ef4444';
+            const driftSign = ls.driftDirection === 'drifting_up' ? '+' : ls.driftDirection === 'drifting_down' ? '-' : '';
+            const thermalColors: Record<string, string> = {
+              cold_stable: 'default',
+              cold_drifting: 'secondary',
+              warming: 'secondary',
+              thermally_active: 'destructive',
+            };
+            const thermalLabels: Record<string, string> = {
+              cold_stable: 'Cold Stable',
+              cold_drifting: 'Cold Drifting',
+              warming: 'Warming',
+              thermally_active: 'Thermally Active',
+            };
+            const formatAge = (min: number) => {
+              if (min < 1) return '<1 min ago';
+              if (min < 60) return `${Math.round(min)} min ago`;
+              const hrs = min / 60;
+              if (hrs < 24) return `${hrs.toFixed(1)} hrs ago`;
+              return `${(hrs / 24).toFixed(1)} days ago`;
+            };
+            return (
+              <>
+                <div className="flex items-center gap-2 flex-wrap" data-testid="env-freq-drift">
+                  <Activity className="h-3 w-3 shrink-0" style={{ color: driftColor }} />
+                  <span className="font-mono text-[10px]" style={{ color: driftColor }} data-testid="text-freq-drift">
+                    Freq drift: {driftSign}{driftKhz.toFixed(1)} kHz/min
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className="text-[9px] font-mono no-default-hover-elevate"
+                    data-testid="badge-drift-direction"
+                  >
+                    {ls.driftDirection.replace(/_/g, ' ')}
+                  </Badge>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap" data-testid="env-thermal-indicator">
+                  <Gauge className="h-3 w-3 text-chart-4 shrink-0" />
+                  <Badge
+                    variant={thermalColors[ls.thermalIndicator] as any || 'outline'}
+                    className="text-[9px] font-mono no-default-hover-elevate"
+                    data-testid="badge-thermal-indicator"
+                  >
+                    {thermalLabels[ls.thermalIndicator] || ls.thermalIndicator}
+                  </Badge>
+                  <span className="font-mono text-[10px] text-muted-foreground" data-testid="text-t1-spread">
+                    T1 spread: {ls.t1Spread_us.toFixed(0)} us
+                  </span>
+                  <span className="font-mono text-[10px] text-muted-foreground" data-testid="text-t2-spread">
+                    T2 spread: {ls.t2Spread_us.toFixed(0)} us
+                  </span>
+                </div>
+
+                {(ls.lastCalibration || ls.sensorAge_min > 0) && (
+                  <div className="flex items-center gap-2 flex-wrap" data-testid="env-calibration-age">
+                    <Clock className="h-3 w-3 text-muted-foreground shrink-0" />
+                    <span className="font-mono text-[10px] text-muted-foreground" data-testid="text-calibration-age">
+                      Calibrated {formatAge(ls.sensorAge_min)}
+                    </span>
+                  </div>
+                )}
+              </>
+            );
+          })()}
+
           <div className="flex items-center gap-2 flex-wrap" data-testid="env-noise">
             <Radio className="h-3 w-3 text-chart-3 shrink-0" />
             <span className="font-mono text-[10px]" data-testid="text-noise-level">
@@ -903,7 +983,7 @@ export function HardwareSensoryLink() {
 
           <div className="flex flex-wrap gap-1">
             <Badge variant="outline" className="text-[9px] font-mono no-default-hover-elevate" data-testid="badge-quantum-noise">
-              Φ-noise {(telemetry.environment.noiseLevel.quantumNoise * 100).toFixed(0)}%
+              {'\u03A6'}-noise {(telemetry.environment.noiseLevel.quantumNoise * 100).toFixed(0)}%
             </Badge>
             <Badge variant="outline" className="text-[9px] font-mono no-default-hover-elevate" data-testid="badge-em-interference">
               EM {(telemetry.environment.interference.electromagnetic * 100).toFixed(0)}%

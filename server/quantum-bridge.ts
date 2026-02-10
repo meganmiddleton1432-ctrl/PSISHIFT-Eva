@@ -88,6 +88,26 @@ interface TelemetrySnapshot {
 const telemetryHistory: TelemetrySnapshot[] = [];
 const MAX_TELEMETRY_HISTORY = 60;
 
+interface FrequencySnapshot {
+  frequencies_ghz: number[];
+  timestamp: number;
+}
+
+const frequencyHistory: FrequencySnapshot[] = [];
+const MAX_FREQUENCY_HISTORY = 20;
+
+interface LiveSensors {
+  qubitFrequencies_ghz: number[];
+  meanFrequencyDrift_hz_per_min: number;
+  maxFrequencyDrift_hz_per_min: number;
+  driftDirection: 'stable' | 'drifting_up' | 'drifting_down' | 'unstable';
+  t1Spread_us: number;
+  t2Spread_us: number;
+  thermalIndicator: 'cold_stable' | 'cold_drifting' | 'warming' | 'thermally_active';
+  lastCalibration: string;
+  sensorAge_min: number;
+}
+
 interface FridgeEnvironment {
   temperatureStability: {
     estimatedMK: number;
@@ -109,6 +129,7 @@ interface FridgeEnvironment {
     composite: number;
     label: string;
   };
+  liveSensors?: LiveSensors;
 }
 
 interface HardwareTelemetry {
@@ -330,8 +351,7 @@ export async function fetchHardwareTelemetry(backendName?: string): Promise<Hard
   const CACHE_TTL = 300_000; // 5 min cache
   const cached = cachedTelemetry[backend];
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) {
-    // Re-derive environment from current history even on cache hit
-    cached.environment = deriveFridgeEnvironment(cached.qubits, cached.gates, cached.summary);
+    cached.environment = deriveFridgeEnvironment(cached.qubits, cached.gates, cached.summary, (cached as any)._lastUpdateDate);
     return cached;
   }
 
@@ -424,7 +444,16 @@ export async function fetchHardwareTelemetry(backendName?: string): Promise<Hard
       telemetryHistory.splice(0, telemetryHistory.length - MAX_TELEMETRY_HISTORY);
     }
 
-    const environment = deriveFridgeEnvironment(qubits, gates, summaryObj);
+    const qubitFreqs = qubits.map(q => q.frequency_ghz);
+    if (qubitFreqs.some(f => f > 0)) {
+      frequencyHistory.push({ frequencies_ghz: qubitFreqs, timestamp: Date.now() });
+      if (frequencyHistory.length > MAX_FREQUENCY_HISTORY) {
+        frequencyHistory.splice(0, frequencyHistory.length - MAX_FREQUENCY_HISTORY);
+      }
+    }
+
+    const ibmLastUpdateDate: string | undefined = data.last_update_date ?? undefined;
+    const environment = deriveFridgeEnvironment(qubits, gates, summaryObj, ibmLastUpdateDate);
 
     const telemetry: HardwareTelemetry = {
       backend,
@@ -437,6 +466,7 @@ export async function fetchHardwareTelemetry(backendName?: string): Promise<Hard
       fetchedAt: Date.now(),
     };
 
+    (telemetry as any)._lastUpdateDate = ibmLastUpdateDate;
     cachedTelemetry[backend] = telemetry;
     log(`${backend} telemetry: ${qubits.length} qubits, ${gates.length} gates, health=${healthScore.toFixed(3)}`);
     return telemetry;
@@ -464,10 +494,68 @@ function findConnectedPairs(
   return pairs;
 }
 
+function computeFrequencyDrifts(): { perQubitDrift_hz_per_min: number[]; meanDrift: number; maxDrift: number; driftDirection: LiveSensors['driftDirection'] } {
+  if (frequencyHistory.length < 2) {
+    return { perQubitDrift_hz_per_min: [], meanDrift: 0, maxDrift: 0, driftDirection: 'stable' };
+  }
+
+  const oldest = frequencyHistory[0];
+  const newest = frequencyHistory[frequencyHistory.length - 1];
+  const dtMin = (newest.timestamp - oldest.timestamp) / 60000;
+  if (dtMin < 0.01) {
+    return { perQubitDrift_hz_per_min: [], meanDrift: 0, maxDrift: 0, driftDirection: 'stable' };
+  }
+
+  const numQubits = Math.min(oldest.frequencies_ghz.length, newest.frequencies_ghz.length);
+  const perQubitDrift_hz_per_min: number[] = [];
+  let sumAbsDrift = 0;
+  let maxAbsDrift = 0;
+  let sumSignedDrift = 0;
+  let driftSignChanges = 0;
+
+  for (let q = 0; q < numQubits; q++) {
+    const freqOld = oldest.frequencies_ghz[q];
+    const freqNew = newest.frequencies_ghz[q];
+    if (!freqOld || !freqNew) { perQubitDrift_hz_per_min.push(0); continue; }
+    const driftGhz = freqNew - freqOld;
+    const driftHz = driftGhz * 1e9;
+    const rate = driftHz / dtMin;
+    perQubitDrift_hz_per_min.push(rate);
+    sumAbsDrift += Math.abs(rate);
+    sumSignedDrift += rate;
+    if (maxAbsDrift < Math.abs(rate)) maxAbsDrift = Math.abs(rate);
+  }
+
+  const meanDrift = numQubits > 0 ? sumAbsDrift / numQubits : 0;
+
+  if (numQubits > 1) {
+    for (let q = 1; q < perQubitDrift_hz_per_min.length; q++) {
+      if (Math.sign(perQubitDrift_hz_per_min[q]) !== Math.sign(perQubitDrift_hz_per_min[q - 1]) &&
+          Math.abs(perQubitDrift_hz_per_min[q]) > 100 && Math.abs(perQubitDrift_hz_per_min[q - 1]) > 100) {
+        driftSignChanges++;
+      }
+    }
+  }
+
+  let driftDirection: LiveSensors['driftDirection'] = 'stable';
+  if (meanDrift > 1000) {
+    if (driftSignChanges > numQubits * 0.3) {
+      driftDirection = 'unstable';
+    } else if (sumSignedDrift > 0) {
+      driftDirection = 'drifting_up';
+    } else {
+      driftDirection = 'drifting_down';
+    }
+  }
+
+  return { perQubitDrift_hz_per_min, meanDrift, maxDrift: maxAbsDrift, driftDirection };
+}
+
 function deriveFridgeEnvironment(
   qubits: HardwareTelemetry['qubits'],
   gates: HardwareTelemetry['gates'],
-  summary: HardwareTelemetry['summary']
+  summary: HardwareTelemetry['summary'],
+  lastUpdateDate?: string
 ): FridgeEnvironment {
   const avgT1 = summary.avgT1_us;
   const estimatedMK = avgT1 > 200 ? 12 : avgT1 > 100 ? 15 : avgT1 > 50 ? 25 : avgT1 > 20 ? 40 : 60;
@@ -491,7 +579,7 @@ function deriveFridgeEnvironment(
     else if (slope > 5) trend = 'cooling';
   }
 
-  const tempLabel = `~${estimatedMK.toFixed(1)} mK (${trend})`;
+  const tempLabel = `~${estimatedMK.toFixed(1)} mK (est. from T1)`;
 
   const avgT2 = summary.avgT2_us;
   const pureDephasing = avgT2 > 0 && avgT1 > 0 ? Math.max(0, 1/avgT2 - 1/(2*avgT1)) : 0;
@@ -525,10 +613,49 @@ function deriveFridgeEnvironment(
   const compositeInterference = electromagnetic * 0.5 + crosstalk * 0.3 + cosmicRayIndicator * 0.2;
   const intLabel = compositeInterference < 0.15 ? 'Minimal' : compositeInterference < 0.35 ? 'Low' : compositeInterference < 0.6 ? 'Moderate' : 'High';
 
+  const freqDrifts = computeFrequencyDrifts();
+  const t1Values = qubits.map(q => q.t1_us);
+  const t2Values = qubits.map(q => q.t2_us);
+  const t1Spread = t1Values.length > 0 ? Math.max(...t1Values) - Math.min(...t1Values) : 0;
+  const t2Spread = t2Values.length > 0 ? Math.max(...t2Values) - Math.min(...t2Values) : 0;
+
+  let sensorAge_min = 0;
+  let lastCalibration = '';
+  if (lastUpdateDate) {
+    const calibDate = new Date(lastUpdateDate);
+    if (!isNaN(calibDate.getTime())) {
+      lastCalibration = calibDate.toISOString();
+      sensorAge_min = (Date.now() - calibDate.getTime()) / 60000;
+    }
+  }
+
+  let thermalIndicator: LiveSensors['thermalIndicator'] = 'cold_stable';
+  const driftMagnitude = freqDrifts.meanDrift;
+  if (driftMagnitude > 10000 || t1Spread > 100) {
+    thermalIndicator = 'thermally_active';
+  } else if (driftMagnitude > 5000 || (t1CoeffOfVar > 0.1 && driftMagnitude > 1000)) {
+    thermalIndicator = 'warming';
+  } else if (driftMagnitude > 1000 || freqDrifts.driftDirection !== 'stable') {
+    thermalIndicator = 'cold_drifting';
+  }
+
+  const liveSensors: LiveSensors = {
+    qubitFrequencies_ghz: qubits.map(q => q.frequency_ghz),
+    meanFrequencyDrift_hz_per_min: freqDrifts.meanDrift,
+    maxFrequencyDrift_hz_per_min: freqDrifts.maxDrift,
+    driftDirection: freqDrifts.driftDirection,
+    t1Spread_us: t1Spread,
+    t2Spread_us: t2Spread,
+    thermalIndicator,
+    lastCalibration,
+    sensorAge_min,
+  };
+
   return {
     temperatureStability: { estimatedMK, stability, trend, label: tempLabel },
     noiseLevel: { quantumNoise, readoutNoise, gateNoise, composite: compositeNoise, label: noiseLabel },
     interference: { electromagnetic, crosstalk, cosmicRayIndicator, composite: compositeInterference, label: intLabel },
+    liveSensors,
   };
 }
 
