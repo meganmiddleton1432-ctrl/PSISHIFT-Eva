@@ -1249,6 +1249,22 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/push-state", async (req, res) => {
+    try {
+      const incomingState = req.body?.state;
+      if (!incomingState) {
+        return res.status(400).json({ success: false, error: "No state provided in body" });
+      }
+      aiState = incomingState as AIState;
+      persistenceState.lastState = aiState;
+      await forceSaveStateToDatabase(aiState);
+      console.log(`[Sync] State pushed externally — iteration ${aiState.iteration}, ${aiState.memory?.length || 0} memories`);
+      res.json({ success: true, message: `State pushed and saved`, iteration: aiState.iteration });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   app.post("/api/autonomy/start", (req, res) => {
     const interval = req.body?.intervalMs || 120000;
     startPeriodicAutonomousLoop(() => aiState, interval, (state) => {
