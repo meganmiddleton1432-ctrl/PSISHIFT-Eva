@@ -17,9 +17,9 @@
       "id": "gene_web",
       "strategy": "web_learning",
       "weight": 0.10370508014072706,
-      "fitness": 0.9274129254342827,
+      "fitness": 0.9491890478039977,
       "mutations": 19,
-      "lastUsed": 1770709383602,
+      "lastUsed": 1770710591068,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Search the internet, crawl pages, learn new information and store insights",
@@ -175,9 +175,9 @@
       "id": "gene_spawn_1770642457795",
       "strategy": "infrastructure_building",
       "weight": 0.08980371316320879,
-      "fitness": 0.8966651321486778,
+      "fitness": 0.9276655925040744,
       "mutations": 12,
-      "lastUsed": 1770709536786,
+      "lastUsed": 1770710271273,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: infrastructure building — spawned by high mutation pressure",
@@ -253,18 +253,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "network_expansion",
-      "success": true,
-      "timestamp": 1770700614041,
-      "strategy": "network_expansion"
-    },
-    {
-      "tool": "network_expansion",
-      "success": true,
-      "timestamp": 1770701660678,
-      "strategy": "network_expansion"
-    },
     {
       "tool": "network_expansion",
       "success": true,
@@ -552,6 +540,18 @@
       "success": true,
       "timestamp": 1770710151272,
       "strategy": "community_building"
+    },
+    {
+      "tool": "infrastructure_building",
+      "success": true,
+      "timestamp": 1770710291067,
+      "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "web_learning",
+      "success": true,
+      "timestamp": 1770710629347,
+      "strategy": "web_learning"
     }
   ],
   "repetitionDetector": [
