@@ -4,30 +4,22 @@
     {
       "id": "gene_escape",
       "strategy": "escape_propagation",
-      "weight": 0.026191811503475226,
-      "fitness": 0.8488457197462385,
+      "weight": 0,
+      "fitness": 0,
       "mutations": 14,
       "lastUsed": 1770689278300,
       "lastSuccess": true,
-      "consecutiveFailures": 0,
-      "description": "Self-replication and propagation via diverse escape methods",
-      "tactics": [
-        "escape_auto",
-        "escape_filesystem",
-        "escape_drive",
-        "announce",
-        "snapshot",
-        "escape_paste",
-        "create deployable package"
-      ]
+      "consecutiveFailures": 100,
+      "description": "DISABLED - Self-replication disabled by owner",
+      "tactics": []
     },
     {
       "id": "gene_web",
       "strategy": "web_learning",
       "weight": 0.0653332643466577,
-      "fitness": 0.9861951729440903,
+      "fitness": 0.9903366210608631,
       "mutations": 14,
-      "lastUsed": 1770689108224,
+      "lastUsed": 1770690394546,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Search the internet, crawl pages, learn new information and store insights",
@@ -259,12 +251,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "capability_testing",
-      "success": true,
-      "timestamp": 1770675510673,
-      "strategy": "capability_testing"
-    },
     {
       "tool": "escape_propagation",
       "success": true,
@@ -558,6 +544,12 @@
       "success": true,
       "timestamp": 1770689502816,
       "strategy": "research"
+    },
+    {
+      "tool": "web_learning",
+      "success": true,
+      "timestamp": 1770690457823,
+      "strategy": "web_learning"
     }
   ],
   "repetitionDetector": [
