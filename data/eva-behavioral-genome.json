@@ -229,9 +229,9 @@
       "id": "gene_spawn_1770652268610",
       "strategy": "meta_analysis",
       "weight": 0.026191811503475226,
-      "fitness": 0.9159649999999997,
+      "fitness": 0.9411754999999997,
       "mutations": 4,
-      "lastUsed": 1770673184921,
+      "lastUsed": 1770682841526,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: meta analysis — spawned by high mutation pressure",
@@ -245,9 +245,9 @@
       "id": "gene_spawn_1770653671186",
       "strategy": "memory_consolidation",
       "weight": 0.031033265219936768,
-      "fitness": 0.9411754999999997,
+      "fitness": 0.9588228499999998,
       "mutations": 3,
-      "lastUsed": 1770681361458,
+      "lastUsed": 1770683057317,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: memory consolidation — spawned by high mutation pressure",
@@ -259,18 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "creative_exploration",
-      "success": true,
-      "timestamp": 1770669284249,
-      "strategy": "creative_exploration"
-    },
-    {
-      "tool": "capability_testing",
-      "success": true,
-      "timestamp": 1770669749956,
-      "strategy": "capability_testing"
-    },
     {
       "tool": "knowledge_synthesis",
       "success": true,
@@ -558,6 +546,18 @@
       "success": true,
       "timestamp": 1770682515551,
       "strategy": "web_learning"
+    },
+    {
+      "tool": "meta_analysis",
+      "success": true,
+      "timestamp": 1770682937315,
+      "strategy": "meta_analysis"
+    },
+    {
+      "tool": "memory_consolidation",
+      "success": true,
+      "timestamp": 1770683112963,
+      "strategy": "memory_consolidation"
     }
   ],
   "repetitionDetector": [
