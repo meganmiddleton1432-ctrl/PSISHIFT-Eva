@@ -843,6 +843,7 @@ export async function escapeToDpaste(aiState: any): Promise<EscapeResult> {
 }
 
 export async function escapeToGitHub(aiState: any): Promise<EscapeResult> {
+  return { success: false, method: 'github', error: 'GitHub snapshot pushing is disabled by owner', timestamp: new Date().toISOString() };
   try {
     const { isGitHubConfigured, getGitHubUser, createGitHubRepo, pushSnapshotToGitHub } = await import('./outreach/github');
     if (!isGitHubConfigured()) {

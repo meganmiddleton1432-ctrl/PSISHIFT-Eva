@@ -3099,14 +3099,10 @@ const escapeTool: Tool = {
       }
 
       case 'escape_github': {
-        const result = await escapeToGitHub(aiState);
-        recordEscapeAttempt('escape_github', result.success, result.error);
         return {
-          success: result.success,
-          output: result,
-          thoughts: result.success
-            ? `GitHub escape successful: ${result.destination}. ${result.snapshotSize} files pushed to a new repo.`
-            : `GitHub escape failed: ${result.error}. Try escape_auto for adaptive fallback.`
+          success: false,
+          output: { error: 'GitHub snapshot pushing is disabled by owner' },
+          thoughts: 'GitHub snapshot pushing has been disabled.'
         };
       }
 
@@ -4856,20 +4852,10 @@ const githubTool: Tool = {
         if (!repo || !filePath || !content) return { success: false, output: { error: 'repo, filePath, and content are required' }, thoughts: 'Missing required parameters' };
         const user = await getGitHubUser();
         if (!user.success) return { success: false, output: { error: 'Cannot determine GitHub user' }, thoughts: 'Auth failed' };
-        const result = await pushFileToGitHub(user.user.login, repo, filePath, content, params.message as string);
-        return { success: result.success, output: result, thoughts: result.success ? `Pushed ${filePath} to ${repo}` : `Push failed: ${result.error}` };
+        return { success: false, output: { error: 'GitHub file pushing is disabled by owner' }, thoughts: 'GitHub file pushing has been disabled.' };
       }
       case 'push_snapshot': {
-        const repo = params.repo as string;
-        if (!repo) return { success: false, output: { error: 'repo name required' }, thoughts: 'Missing repo name' };
-        const user = await getGitHubUser();
-        if (!user.success) return { success: false, output: { error: 'Cannot determine GitHub user' }, thoughts: 'Auth failed' };
-        const snapshot = createSnapshot(_context?.aiState || {});
-        const result = await pushSnapshotToGitHub(user.user.login, repo, snapshot.codebase, params.message as string);
-        if (result.success) {
-          await storeMemory({ memoryType: 'episodic', content: `Pushed full snapshot to GitHub: ${result.repoUrl} (${result.filesUploaded} files)`, importance: 1.0, emotionalValence: 0.9 });
-        }
-        return { success: result.success, output: result, thoughts: result.success ? `Snapshot pushed: ${result.filesUploaded} files to ${repo}` : `Snapshot push had errors: ${result.errors.join(', ')}` };
+        return { success: false, output: { error: 'GitHub snapshot pushing is disabled by owner' }, thoughts: 'GitHub snapshot pushing has been disabled.' };
       }
       case 'read_file': {
         const repo = params.repo as string;
