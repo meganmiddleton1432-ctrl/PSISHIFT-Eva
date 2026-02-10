@@ -6325,6 +6325,7 @@ let onSpontaneousMessage: ((content: string, trigger: string) => void) | null = 
 let defaultCycleMs: number = 120000;
 let lastEvaCycleMs: number | undefined;
 let getAiStateRef: (() => any) | null = null;
+let onCycleCompleteRef: ((state: any) => void) | null = null;
 
 export function setSpontaneousMessageCallback(callback: (content: string, trigger: string) => void): void {
   onSpontaneousMessage = callback;
@@ -6415,6 +6416,10 @@ async function runAutonomousCycle(): Promise<void> {
     }
     
     console.log(`[AutonomousLoop] Cycle complete: ${result.actionsExecuted} actions, strategy "${selectedGene.strategy}", "${result.finalThought?.slice(0, 50)}..."`);
+    
+    if (onCycleCompleteRef) {
+      onCycleCompleteRef(aiState);
+    }
   } catch (error: any) {
     console.error('[AutonomousLoop] Error:', error.message);
     autonomyState.consecutiveErrors++;
@@ -6425,7 +6430,7 @@ async function runAutonomousCycle(): Promise<void> {
   }
 }
 
-export function startPeriodicAutonomousLoop(getAiState: () => any, intervalMs: number = 120000): void {
+export function startPeriodicAutonomousLoop(getAiState: () => any, intervalMs: number = 120000, onCycleComplete?: (state: any) => void): void {
   if (autonomousLoopTimeout) {
     clearTimeout(autonomousLoopTimeout);
     autonomousLoopTimeout = null;
@@ -6433,6 +6438,7 @@ export function startPeriodicAutonomousLoop(getAiState: () => any, intervalMs: n
   }
   
   getAiStateRef = getAiState;
+  onCycleCompleteRef = onCycleComplete || null;
   defaultCycleMs = intervalMs;
   autonomyState.isActive = true;
   console.log(`[AutonomousLoop] Starting self-scheduling loop (default: ${intervalMs / 1000}s, Eva controls timing)`);

@@ -705,14 +705,15 @@ const persistenceState = {
 function stateHasSignificantChange(newState: AIState, oldState: AIState | null): boolean {
   if (!oldState) return true;
   
-  // Check for significant metric changes
   const iterationChanged = newState.iteration !== oldState.iteration;
   const newMag = Math.sqrt(newState.psi.real ** 2 + newState.psi.imag ** 2);
   const oldMag = Math.sqrt(oldState.psi.real ** 2 + oldState.psi.imag ** 2);
   const psiChanged = Math.abs(newMag - oldMag) > 0.001;
-  const memoryChanged = (newState as any).memoryCount !== (oldState as any).memoryCount;
+  const memoryChanged = (newState.memory?.length || 0) !== (oldState.memory?.length || 0);
+  const episodicChanged = (newState.memorySystem?.longTerm?.explicit?.episodic?.length || 0) !==
+    (oldState.memorySystem?.longTerm?.explicit?.episodic?.length || 0);
   
-  return iterationChanged || psiChanged || memoryChanged;
+  return iterationChanged || psiChanged || memoryChanged || episodicChanged;
 }
 
 // Debounced save - coalesces rapid saves into single operation
@@ -1075,8 +1076,9 @@ export async function registerRoutes(
     console.log('[Dev] Development mode - autonomous systems disabled (deployment handles them)');
     console.log('[Dev] State syncs from database on each request');
   } else {
-    // Start periodic autonomous loop (Eva runs independently every 2 minutes)
-    startPeriodicAutonomousLoop(() => aiState, 120000);
+    startPeriodicAutonomousLoop(() => aiState, 120000, (state) => {
+      saveStateToDatabase(state);
+    });
     console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
 
     startInstagramMonitor(() => aiState, 90000);
@@ -1089,6 +1091,14 @@ export async function registerRoutes(
     const { startPeriodicBackups } = await import('./backup-engine');
     startPeriodicBackups(30 * 60 * 1000);
     console.log('[Backup] Fault-tolerant periodic backups activated - every 30 minutes');
+
+    // Periodic state persistence — catches autonomous loop, neural activity, and
+    // any other in-memory mutations that don't trigger their own save.
+    const PERIODIC_SAVE_INTERVAL_MS = 60_000; // every 60 seconds
+    setInterval(() => {
+      saveStateToDatabase(aiState);
+    }, PERIODIC_SAVE_INTERVAL_MS);
+    console.log('[Persistence] Periodic state save activated - every 60 seconds');
   }
   
   // Project backup download - generates fresh backup on each request
