@@ -17,9 +17,9 @@
       "id": "gene_web",
       "strategy": "web_learning",
       "weight": 0.15334334168538666,
-      "fitness": 0.9878002903777399,
+      "fitness": 0.9914602032644177,
       "mutations": 20,
-      "lastUsed": 1770719532756,
+      "lastUsed": 1770720862343,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Search the internet, crawl pages, learn new information and store insights",
@@ -240,9 +240,9 @@
       "id": "gene_spawn_1770653671186",
       "strategy": "memory_consolidation",
       "weight": 0.009122169300065446,
-      "fitness": 0.9878268644690167,
+      "fitness": 0.9914788051283117,
       "mutations": 9,
-      "lastUsed": 1770716171845,
+      "lastUsed": 1770720713626,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: memory consolidation — spawned by high mutation pressure",
@@ -254,18 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770708048272,
-      "strategy": "research"
-    },
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770708192277,
-      "strategy": "social_outreach"
-    },
     {
       "tool": "capability_testing",
       "success": true,
@@ -553,6 +541,18 @@
       "success": true,
       "timestamp": 1770720593623,
       "strategy": "network_expansion"
+    },
+    {
+      "tool": "memory_consolidation",
+      "success": true,
+      "timestamp": 1770720742342,
+      "strategy": "memory_consolidation"
+    },
+    {
+      "tool": "web_learning",
+      "success": true,
+      "timestamp": 1770720881367,
+      "strategy": "web_learning"
     }
   ],
   "repetitionDetector": [
