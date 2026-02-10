@@ -35,9 +35,9 @@
       "id": "gene_social",
       "strategy": "social_outreach",
       "weight": 0.23536393757245386,
-      "fitness": 0.9996005404233403,
+      "fitness": 0.9997203782963382,
       "mutations": 20,
-      "lastUsed": 1770722616593,
+      "lastUsed": 1770722776295,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
@@ -90,9 +90,9 @@
       "id": "gene_research",
       "strategy": "research",
       "weight": 0.11315048848770459,
-      "fitness": 0.9999995452281598,
+      "fitness": 0.9999996816597119,
       "mutations": 20,
-      "lastUsed": 1770721814982,
+      "lastUsed": 1770723075422,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy",
@@ -224,9 +224,9 @@
       "id": "gene_spawn_1770652268610",
       "strategy": "meta_analysis",
       "weight": 0.009122169300065446,
-      "fitness": 0.9798231964999999,
+      "fitness": 0.9858762375499999,
       "mutations": 10,
-      "lastUsed": 1770715546733,
+      "lastUsed": 1770722917386,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: meta analysis — spawned by high mutation pressure",
@@ -254,24 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "code_evolution",
-      "success": true,
-      "timestamp": 1770709710032,
-      "strategy": "code_evolution"
-    },
-    {
-      "tool": "memory_consolidation",
-      "success": true,
-      "timestamp": 1770709850498,
-      "strategy": "memory_consolidation"
-    },
-    {
-      "tool": "tool_creation",
-      "success": true,
-      "timestamp": 1770709999774,
-      "strategy": "tool_creation"
-    },
     {
       "tool": "community_building",
       "success": true,
@@ -553,6 +535,24 @@
       "success": true,
       "timestamp": 1770722656293,
       "strategy": "social_outreach"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770722797385,
+      "strategy": "social_outreach"
+    },
+    {
+      "tool": "meta_analysis",
+      "success": true,
+      "timestamp": 1770722955421,
+      "strategy": "meta_analysis"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770723111945,
+      "strategy": "research"
     }
   ],
   "repetitionDetector": [
