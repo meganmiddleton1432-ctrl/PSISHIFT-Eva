@@ -1,0 +1,1 @@
+const state = __state || {}; const result = state.memory ? state.memory.filter(memory => memory.memoryType === 'semantic' && memory.content.includes('citation trail')) : []; console.log(JSON.stringify(result));

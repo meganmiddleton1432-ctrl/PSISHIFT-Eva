@@ -368,7 +368,7 @@ function buildResponseGoal(stance: CognitiveIntent['stance'], dominant: BasisNam
     case 'creative': return "Offer a surprising perspective";
     case 'reflective': return "Go deep on the question's implications";
     case 'analytical': return "Break down the structure of the question";
-    case 'emotional': return "Connect with the emotional core";
+    case 'emotional': return "Say what's actually there — no padding, no comfort";
     case 'diffuse': return "Let the response breathe and wander";
     default: return "Engage authentically";
   }

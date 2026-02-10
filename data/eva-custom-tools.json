@@ -310,5 +310,31 @@
     "createdAt": "2026-02-10T21:59:09.773Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "generate_musical_melody",
+    "description": "Generates simple melodies using a series of specified notes and rhythms.",
+    "parameters": {
+      "notes": {
+        "type": "string",
+        "description": "Comma-separated notes (e.g., C,E,G)",
+        "required": true
+      },
+      "rhythmPattern": {
+        "type": "string",
+        "description": "Rhythm pattern encoded as durations (e.g., 1,0.5,0.5 for whole and half notes)",
+        "required": true
+      },
+      "instrument": {
+        "type": "string",
+        "description": "Instrument sound for melody generation (e.g., piano, guitar)",
+        "required": false
+      }
+    },
+    "code": "const notes = __params.notes.split(','); const rhythmPattern = __params.rhythmPattern.split(',').map(parseFloat); const instrument = __params.instrument || 'piano'; console.log(JSON.stringify({melody: {notes, rhythmPattern, instrument}}));",
+    "language": "typescript",
+    "createdAt": "2026-02-10T22:18:58.118Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
