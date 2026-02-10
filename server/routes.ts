@@ -4609,13 +4609,8 @@ Respond in EXACTLY this JSON format, nothing else:
   });
 
   setTimeout(() => {
-    console.log('[Auto-Start] Starting autonomy loop on boot...');
-    try {
-      startAutonomy(aiState);
-      console.log('[Auto-Start] Autonomy loop started successfully');
-    } catch (e: any) {
-      console.error('[Auto-Start] Failed to start autonomy:', e.message);
-    }
+    console.log('[Auto-Start] Autonomy loop DISABLED by creator request');
+    // Autonomy auto-start disabled — can still be started manually via /api/autonomy/start
 
     if (isQuantumBridgeConfigured()) {
       console.log('[Auto-Start] Starting continuous quantum evolution loop on boot...');
