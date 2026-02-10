@@ -381,7 +381,7 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
   );
 }
 
-function QuantumHardwarePanel() {
+export function QuantumHardwarePanel() {
   const [status, setStatus] = useState<{
     configured: boolean;
     connected: boolean;

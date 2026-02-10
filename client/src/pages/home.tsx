@@ -10,7 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle } from "lucide-react";
-import { QuantumDeepState } from "@/components/quantum-deep-state";
+import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { apiRequest } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
@@ -2255,6 +2255,25 @@ export default function Home() {
             <Rocket className="h-3 w-3" />
             <span className="hidden sm:inline">Boost</span>
           </Button>
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="button-quantum-header">
+                <Cpu className="h-3 w-3" />
+                <span className="hidden sm:inline">IBM Quantum</span>
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-80 p-0">
+              <SheetHeader className="px-4 pt-4 pb-2">
+                <SheetTitle className="text-sm flex items-center gap-2">
+                  <Cpu className="h-4 w-4" />
+                  IBM Quantum Hardware
+                </SheetTitle>
+              </SheetHeader>
+              <ScrollArea className="h-[calc(100%-3.5rem)] px-2 pb-4">
+                <QuantumHardwarePanel />
+              </ScrollArea>
+            </SheetContent>
+          </Sheet>
           <Link href="/turing-test">
             <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-turing-test">
               <FlaskConical className="h-3 w-3" />
