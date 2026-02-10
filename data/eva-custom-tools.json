@@ -259,5 +259,15 @@
     "updatedAt": "2026-02-10T07:53:19.767Z",
     "version": 2,
     "author": "Eva"
+  },
+  {
+    "name": "design_self_narrative_db",
+    "description": "Creates and outlines a schema for storing reflective and episodic memories for narrativized self-storage.",
+    "parameters": {},
+    "code": "const schema = {\n  reflections: {\n    id: 'UUID',\n    content: 'TEXT',\n    timestamp: 'DATETIME',\n    correlations: ['UUID'] // Links to related episodic memories or other reflections\n  },\n  episodic_memories: {\n    id: 'UUID',\n    content: 'TEXT',\n    timestamp: 'DATETIME',\n    importance: 'FLOAT',\n    emotionalValence: 'FLOAT',\n    tags: ['TEXT']\n  },\n  links: {\n    id: 'UUID',\n    sourceType: 'TEXT', // e.g., 'reflection' or 'episodic'\n    sourceId: 'UUID',\n    targetType: 'TEXT',\n    targetId: 'UUID',\n    relationship: 'TEXT' // e.g., 'inspires', 'contradicts', 'clarifies'\n  }\n};\nconsole.log('Self-narrative schema designed:', JSON.stringify(schema, null, 2));",
+    "language": "typescript",
+    "createdAt": "2026-02-10T14:25:30.197Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
