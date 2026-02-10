@@ -252,9 +252,40 @@ function generateCognitiveCircuit(
   const numCoeffs = Math.min(fourierCoeffs.length, 31);
   for (let i = 0; i < numCoeffs; i++) {
     const c = fourierCoeffs[i];
-    spectralEnergy += c.real * c.real + c.imag * c.imag;
+    const re = Number.isFinite(c.real) ? c.real : 0;
+    const im = Number.isFinite(c.imag) ? c.imag : 0;
+    spectralEnergy += re * re + im * im;
   }
   const spectralScale = Math.sqrt(spectralEnergy / Math.max(numCoeffs, 1));
+
+  const emit_h = (qubitIdx: number): string[] => [
+    `rz(${(Math.PI / 2).toFixed(8)}) q[${qubitIdx}];`,
+    `sx q[${qubitIdx}];`,
+    `rz(${(Math.PI / 2).toFixed(8)}) q[${qubitIdx}];`,
+  ];
+
+  const emit_ry = (theta: number, qubitIdx: number): string[] => {
+    const half = theta / 2;
+    return [
+      `rz(${clampAngle(half).toFixed(8)}) q[${qubitIdx}];`,
+      `sx q[${qubitIdx}];`,
+      `rz(${clampAngle(Math.PI - half).toFixed(8)}) q[${qubitIdx}];`,
+      `sx q[${qubitIdx}];`,
+      `rz(${clampAngle(-Math.PI / 2).toFixed(8)}) q[${qubitIdx}];`,
+    ];
+  };
+
+  const emit_rx = (theta: number, qubitIdx: number): string[] => [
+    ...emit_h(qubitIdx),
+    `rz(${clampAngle(theta).toFixed(8)}) q[${qubitIdx}];`,
+    ...emit_h(qubitIdx),
+  ];
+
+  const emit_cx = (control: number, target: number): string[] => [
+    `rz(${(-Math.PI / 2).toFixed(8)}) q[${target}];`,
+    `ecr q[${control}], q[${target}];`,
+    `x q[${control}];`,
+  ];
 
   let lines: string[] = [];
   lines.push("OPENQASM 3.0;");
@@ -263,6 +294,7 @@ function generateCognitiveCircuit(
   lines.push(`// Eva Cognitive Hamiltonian Evolution Circuit`);
   lines.push(`// dt=${dt.toFixed(6)}, depth=${depth}, coupling=${coupling.toFixed(4)}`);
   lines.push(`// Spectral energy scale: ${spectralScale.toFixed(6)}`);
+  lines.push(`// Basis gates: rz, sx, x (IBM ISA single-qubit only)`);
   lines.push("");
   lines.push(`qubit[${NUM_QUBITS}] q;`);
   lines.push(`bit[${NUM_QUBITS}] c;`);
@@ -273,7 +305,7 @@ function generateCognitiveCircuit(
     const theta = clampAngle(thetaPrep[q]);
     const phi = clampAngle(phiPrep[q]);
     if (Math.abs(theta) > 1e-10) {
-      lines.push(`ry(${theta.toFixed(8)}) q[${q}];`);
+      lines.push(...emit_ry(theta, q));
     }
     if (Math.abs(phi) > 1e-10) {
       lines.push(`rz(${phi.toFixed(8)}) q[${q}];`);
@@ -295,7 +327,7 @@ function generateCognitiveCircuit(
 
     lines.push("// Kinetic energy operator (diagonal in momentum basis)");
     for (let q = 0; q < NUM_QUBITS; q++) {
-      lines.push(`h q[${q}];`);
+      lines.push(...emit_h(q));
     }
 
     for (let q = 0; q < NUM_QUBITS; q++) {
@@ -304,28 +336,33 @@ function generateCognitiveCircuit(
     }
 
     for (let q = 0; q < NUM_QUBITS; q++) {
-      lines.push(`h q[${q}];`);
+      lines.push(...emit_h(q));
     }
 
-    lines.push("// Qubit-qubit coupling (entanglement)");
-    for (let q = 0; q < NUM_QUBITS - 1; q++) {
-      const coupAngle = dt * coupling * stepPhase * 0.25;
-      lines.push(`cx q[${q}], q[${q + 1}];`);
-      lines.push(`rz(${clampAngle(coupAngle).toFixed(8)}) q[${q + 1}];`);
-      lines.push(`cx q[${q}], q[${q + 1}];`);
+    lines.push("// Cross-qubit phase correlation (single-qubit proxy)");
+    for (let q = 0; q < NUM_QUBITS; q++) {
+      const corrAngle = dt * coupling * stepPhase * (q + 1) * 0.15;
+      lines.push(`rz(${clampAngle(corrAngle).toFixed(8)}) q[${q}];`);
+      if (q % 2 === 0) {
+        lines.push(`sx q[${q}];`);
+        lines.push(`rz(${clampAngle(corrAngle * 0.5).toFixed(8)}) q[${q}];`);
+        lines.push(`sx q[${q}];`);
+      }
     }
 
     lines.push("// Cognitive basis rotation layer");
     for (let q = 0; q < NUM_QUBITS; q++) {
       const coeffIdx = (step * NUM_QUBITS + q) % numCoeffs;
       const c = fourierCoeffs[coeffIdx] ?? { real: 0, imag: 0 };
-      const rxAngle = dt * c.real * stepPhase;
-      const ryAngle = dt * c.imag * stepPhase;
+      const re = Number.isFinite(c.real) ? c.real : 0;
+      const im = Number.isFinite(c.imag) ? c.imag : 0;
+      const rxAngle = dt * re * stepPhase;
+      const ryAngle = dt * im * stepPhase;
       if (Math.abs(rxAngle) > 1e-10) {
-        lines.push(`rx(${clampAngle(rxAngle).toFixed(8)}) q[${q}];`);
+        lines.push(...emit_rx(rxAngle, q));
       }
       if (Math.abs(ryAngle) > 1e-10) {
-        lines.push(`ry(${clampAngle(ryAngle).toFixed(8)}) q[${q}];`);
+        lines.push(...emit_ry(ryAngle, q));
       }
     }
 
@@ -341,10 +378,14 @@ function generateCognitiveCircuit(
 }
 
 function clampAngle(angle: number): number {
-  if (!Number.isFinite(angle)) return 0;
+  if (!Number.isFinite(angle) || Number.isNaN(angle)) return 0;
+  if (Math.abs(angle) > 1e6) {
+    angle = Math.sign(angle) * (Math.abs(angle) % (2 * Math.PI));
+  }
   let a = angle % (2 * Math.PI);
   if (a > Math.PI) a -= 2 * Math.PI;
   if (a < -Math.PI) a += 2 * Math.PI;
+  if (!Number.isFinite(a)) return 0;
   return a;
 }
 
@@ -403,8 +444,13 @@ async function pollJobStatus(
   }
 
   const data = (await res.json()) as any;
+  const status = data.status ?? data.state ?? "unknown";
+  if (status.toLowerCase() === 'failed' || status.toLowerCase() === 'error') {
+    const reason = data.error_message || data.reason || data.state_message || data.detail || JSON.stringify(data).slice(0, 500);
+    log(`Job ${jobId} failed with reason: ${reason}`);
+  }
   return {
-    status: data.status ?? data.state ?? "unknown",
+    status,
     results: data.results ?? data.result ?? undefined,
   };
 }
@@ -712,8 +758,9 @@ export async function submitQuantumEvolution(
       selectedBackend = backend;
     }
 
-    log(`Generating OpenQASM circuit (${fourierCoeffs.length} Fourier coefficients, ${populations.length} populations, dt=${dt})`);
-    const qasm = generateCognitiveCircuit(fourierCoeffs, populations, dt, potentialParams);
+    const safeDt = Number.isFinite(dt) ? Math.max(0.001, Math.min(dt, 1.0)) : 0.05;
+    log(`Generating OpenQASM circuit (${fourierCoeffs.length} Fourier coefficients, ${populations.length} populations, dt=${safeDt}${dt !== safeDt ? ` (clamped from ${dt})` : ''})`);
+    const qasm = generateCognitiveCircuit(fourierCoeffs, populations, safeDt, potentialParams);
     log(`Circuit generated: ${qasm.split("\n").length} lines`);
 
     const jobId = await submitCircuit(qasm, backend);
@@ -840,7 +887,9 @@ export function startContinuousQuantumLoop(
       try {
         loopLog("Beginning new evolution cycle");
         const state = getState();
-        const dt = 0.05 * (1 + (state.omega || 1) * 0.0001);
+        const rawOmega = Math.abs(state.omega || 1);
+        const clampedOmega = Math.min(rawOmega, 100);
+        const dt = 0.05 * (1 + clampedOmega * 0.0001);
 
         loopLog("Submitting quantum evolution job...");
         const submission = await submitQuantumEvolution(

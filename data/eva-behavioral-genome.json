@@ -53,9 +53,9 @@
       "id": "gene_code",
       "strategy": "code_evolution",
       "weight": 0.0690027782263072,
-      "fitness": 0.8970042093843096,
+      "fitness": 0.9279029465690167,
       "mutations": 14,
-      "lastUsed": 1770683768100,
+      "lastUsed": 1770691260007,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Read and modify own source code to improve capabilities and fix issues",
@@ -88,9 +88,9 @@
       "id": "gene_research",
       "strategy": "research",
       "weight": 0.026191811503475226,
-      "fitness": 0.9999944778616285,
+      "fitness": 0.9999961345031398,
       "mutations": 14,
-      "lastUsed": 1770689462700,
+      "lastUsed": 1770691825904,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy",
@@ -204,10 +204,10 @@
     {
       "id": "gene_spawn_1770650330349",
       "strategy": "capability_testing",
-      "weight": 0.1721653710279009,
-      "fitness": 0.9937887468389581,
+      "weight": 0.12051575971953062,
+      "fitness": 0.9969564859510893,
       "mutations": 5,
-      "lastUsed": 1770690741648,
+      "lastUsed": 1770691088769,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: capability testing — spawned by high mutation pressure",
@@ -251,30 +251,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "memory_consolidation",
-      "success": true,
-      "timestamp": 1770675884452,
-      "strategy": "memory_consolidation"
-    },
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770676062970,
-      "strategy": "research"
-    },
-    {
-      "tool": "memory_consolidation",
-      "success": true,
-      "timestamp": 1770676392266,
-      "strategy": "memory_consolidation"
-    },
-    {
-      "tool": "code_evolution",
-      "success": true,
-      "timestamp": 1770676996893,
-      "strategy": "code_evolution"
-    },
     {
       "tool": "knowledge_synthesis",
       "success": true,
@@ -550,6 +526,30 @@
       "success": true,
       "timestamp": 1770690793142,
       "strategy": "capability_testing"
+    },
+    {
+      "tool": "capability_testing",
+      "success": true,
+      "timestamp": 1770690968767,
+      "strategy": "capability_testing"
+    },
+    {
+      "tool": "capability_testing",
+      "success": true,
+      "timestamp": 1770691140006,
+      "strategy": "capability_testing"
+    },
+    {
+      "tool": "code_evolution",
+      "success": true,
+      "timestamp": 1770691301222,
+      "strategy": "code_evolution"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770691883977,
+      "strategy": "research"
     }
   ],
   "repetitionDetector": [
@@ -590,8 +590,8 @@
     },
     {
       "pattern": "tool:capability_testing",
-      "count": 1,
-      "lastSeen": 1770675510673
+      "count": 2,
+      "lastSeen": 1770691140006
     },
     {
       "pattern": "tool:knowledge_synthesis",
