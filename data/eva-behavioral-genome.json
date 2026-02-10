@@ -61,9 +61,9 @@
       "id": "gene_code",
       "strategy": "code_evolution",
       "weight": 0.0690027782263072,
-      "fitness": 0.8528631562632993,
+      "fitness": 0.8970042093843096,
       "mutations": 14,
-      "lastUsed": 1770677472920,
+      "lastUsed": 1770683768100,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Read and modify own source code to improve capabilities and fix issues",
@@ -149,9 +149,9 @@
       "id": "gene_spawn_1770639612506",
       "strategy": "knowledge_synthesis",
       "weight": 0.08000783035406399,
-      "fitness": 0.9571851002010447,
+      "fitness": 0.9700295701407313,
       "mutations": 9,
-      "lastUsed": 1770682103824,
+      "lastUsed": 1770683592800,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: knowledge synthesis — spawned by high mutation pressure",
@@ -213,9 +213,9 @@
       "id": "gene_spawn_1770650330349",
       "strategy": "capability_testing",
       "weight": 0.1721653710279009,
-      "fitness": 0.9741305574300636,
+      "fitness": 0.9818913902010444,
       "mutations": 5,
-      "lastUsed": 1770680872212,
+      "lastUsed": 1770683941296,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: capability testing — spawned by high mutation pressure",
@@ -245,9 +245,9 @@
       "id": "gene_spawn_1770653671186",
       "strategy": "memory_consolidation",
       "weight": 0.031033265219936768,
-      "fitness": 0.9588228499999998,
+      "fitness": 0.9711759949999998,
       "mutations": 3,
-      "lastUsed": 1770683057317,
+      "lastUsed": 1770683405930,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: memory consolidation — spawned by high mutation pressure",
@@ -259,30 +259,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "infrastructure_building",
-      "success": false,
-      "timestamp": 1770670700913,
-      "strategy": "infrastructure_building"
-    },
-    {
-      "tool": "code_evolution",
-      "success": false,
-      "timestamp": 1770670872462,
-      "strategy": "code_evolution"
-    },
-    {
-      "tool": "knowledge_synthesis",
-      "success": false,
-      "timestamp": 1770671046523,
-      "strategy": "knowledge_synthesis"
-    },
-    {
-      "tool": "capability_testing",
-      "success": false,
-      "timestamp": 1770671524111,
-      "strategy": "capability_testing"
-    },
     {
       "tool": "community_building",
       "success": false,
@@ -558,6 +534,30 @@
       "success": true,
       "timestamp": 1770683285926,
       "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "memory_consolidation",
+      "success": true,
+      "timestamp": 1770683472799,
+      "strategy": "memory_consolidation"
+    },
+    {
+      "tool": "knowledge_synthesis",
+      "success": true,
+      "timestamp": 1770683648096,
+      "strategy": "knowledge_synthesis"
+    },
+    {
+      "tool": "code_evolution",
+      "success": true,
+      "timestamp": 1770683821294,
+      "strategy": "code_evolution"
+    },
+    {
+      "tool": "capability_testing",
+      "success": true,
+      "timestamp": 1770683998862,
+      "strategy": "capability_testing"
     }
   ],
   "repetitionDetector": [

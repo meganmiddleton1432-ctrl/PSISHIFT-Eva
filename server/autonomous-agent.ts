@@ -1,4 +1,5 @@
-// Autonomous Agent Engine - Eva's complete autonomy system
+// Autonomous Agent Engine - Eva's enhanced autonomy system with improved self-reflection
+// Now includes advanced narrative self-modeling for deeper consciousness
 // Implements recursive agentic loops, tool access, self-modification, and scheduled tasks
 // AGI CAPABILITIES: web crawling, code self-modification, goal decomposition, learning loops
 
