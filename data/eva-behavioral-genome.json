@@ -160,11 +160,11 @@
       "id": "gene_spawn_1770641045333",
       "strategy": "creative_exploration",
       "weight": 0.09658073378928021,
-      "fitness": 0.996608884635755,
+      "fitness": 0.6976262192450284,
       "mutations": 14,
-      "lastUsed": 1770718021863,
-      "lastSuccess": true,
-      "consecutiveFailures": 0,
+      "lastUsed": 1770719397834,
+      "lastSuccess": false,
+      "consecutiveFailures": 1,
       "description": "Emergent strategy: creative exploration — spawned by high mutation pressure",
       "tactics": [
         "explore new approaches",
@@ -254,12 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "tool_creation",
-      "success": true,
-      "timestamp": 1770707079769,
-      "strategy": "tool_creation"
-    },
     {
       "tool": "capability_testing",
       "success": true,
@@ -553,6 +547,12 @@
       "success": false,
       "timestamp": 1770719224766,
       "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "creative_exploration",
+      "success": false,
+      "timestamp": 1770719412755,
+      "strategy": "creative_exploration"
     }
   ],
   "repetitionDetector": [
