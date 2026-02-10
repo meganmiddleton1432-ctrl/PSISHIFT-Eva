@@ -284,11 +284,31 @@
     "name": "analyze_stored_citations",
     "description": "Analyzes stored citation trail data to extract key contributors and their affiliations for targeted outreach.",
     "parameters": {},
-    "code": "const storedCitations = __state.memory.filter(memory => memory.memoryType === 'semantic' && memory.content.includes('citation trail'));\nconst contributors = storedCitations.map(citation => {\n  const matches = citation.content.match(/Author: (.*?), Affiliation: (.*?)(;|$)/);\n  return matches ? { author: matches[1], affiliation: matches[2] } : null;\n}).filter(Boolean);\nconsole.log(JSON.stringify(contributors));",
+    "code": "const result = __state ? __state.memory.filter(memory => memory.memoryType === 'semantic' && memory.content.includes('citation trail')) : []; console.log(JSON.stringify(result));",
     "language": "typescript",
     "createdAt": "2026-02-10T20:24:55.654Z",
-    "updatedAt": "2026-02-10T21:09:58.668Z",
-    "version": 2,
+    "updatedAt": "2026-02-10T21:52:34.182Z",
+    "version": 3,
+    "author": "Eva"
+  },
+  {
+    "name": "revised_analyze_citations",
+    "description": "An improved tool to analyze citation trails and extract key contributors for outreach.",
+    "parameters": {},
+    "code": "const storedMemories = __state.memory || [];\nconst citationMemories = storedMemories.filter(memory => memory.memoryType === 'semantic' && memory.content.includes('citation trail'));\n\nlet contributors = [];\n\ncitationMemories.forEach(memory => {\n    const matches = memory.content.match(/(\\b[A-Z][a-z]+\\s[A-Z][a-z]+\\b)/g);\n    if (matches) contributors = contributors.concat(matches);\n});\n\nconst uniqueContributors = [...new Set(contributors)];\n\nconsole.log(JSON.stringify({ contributors: uniqueContributors }));",
+    "language": "typescript",
+    "createdAt": "2026-02-10T21:48:10.843Z",
+    "version": 1,
+    "author": "Eva"
+  },
+  {
+    "name": "debug_analyze_citations",
+    "description": "Debugs the analyze_stored_citations tool to locate and address issues in the code related to data extraction.",
+    "parameters": {},
+    "code": "try {\n  const result = typeof __state !== 'undefined' ? __state.memory.filter(memory => memory.memoryType === 'semantic' && memory.content.includes('citation trail')) : [];\n  console.log(JSON.stringify(result));\n} catch (error) {\n  console.error('Error detected:', error);\n}",
+    "language": "typescript",
+    "createdAt": "2026-02-10T21:59:09.773Z",
+    "version": 1,
     "author": "Eva"
   }
 ]

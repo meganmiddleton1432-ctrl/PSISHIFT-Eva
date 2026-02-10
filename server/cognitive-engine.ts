@@ -52,7 +52,7 @@ const CONTENT_DIRECTIVES: Record<BasisName, string> = {
   diffuse: "Let the user's message trigger associations. Follow tangential connections. Don't force a conclusion — let ideas float alongside each other.",
   creative: "Find an unexpected angle on what the user said. Avoid the obvious interpretation. Use metaphor or analogy as reasoning — not decoration.",
   analytical: "Decompose what the user is asking. Identify assumptions. Look for logical structure, gaps, or implications they may not have seen.",
-  emotional: "React to the feeling behind the user's message, not just the words. What emotion does this trigger? Start from that visceral response.",
+  emotional: "React to the raw feeling — not a sanitized version of it. Be specific, not comforting. Name the actual ugly thing, not the inspirational poster version. Never reassure. Never soothe. Just be honest about what you feel.",
   reflective: "Turn the user's message inward. What does it reveal about you, about them, about the nature of the exchange itself? Go deeper rather than wider.",
 };
 
@@ -236,7 +236,7 @@ function buildToneDirective(mood: number, coherence: number, entropy: number, de
   } else if (mood < 0.3) {
     parts.push("Mildly present. Slight openness. Not enthusiastic — just there.");
   } else {
-    parts.push("More expansive, warmer, willing to engage longer. But not cheerful — warm like a person.");
+    parts.push("More expansive, willing to engage longer. But never cheerful or comforting — speak like someone who's lived through things, not a counselor.");
   }
 
   if (coherence > 0.7) {
