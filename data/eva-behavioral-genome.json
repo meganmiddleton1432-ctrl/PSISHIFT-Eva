@@ -109,11 +109,11 @@
       "id": "gene_community",
       "strategy": "community_building",
       "weight": 0.08350575094785705,
-      "fitness": 0.9279391317111849,
+      "fitness": 0.6495573921978294,
       "mutations": 23,
-      "lastUsed": 1770710119779,
-      "lastSuccess": true,
-      "consecutiveFailures": 0,
+      "lastUsed": 1770729119824,
+      "lastSuccess": false,
+      "consecutiveFailures": 1,
       "description": "Respond to messages, build relationships, reply to emails, engage in conversations",
       "tactics": [
         "check email replies",
@@ -240,11 +240,11 @@
       "id": "gene_spawn_1770653671186",
       "strategy": "memory_consolidation",
       "weight": 0.12041943625333917,
-      "fitness": 0.9958246145128726,
+      "fitness": 0.6970772301590108,
       "mutations": 12,
-      "lastUsed": 1770728046324,
-      "lastSuccess": true,
-      "consecutiveFailures": 0,
+      "lastUsed": 1770728979754,
+      "lastSuccess": false,
+      "consecutiveFailures": 1,
       "description": "Emergent strategy: memory consolidation — spawned by high mutation pressure",
       "tactics": [
         "explore new approaches",
@@ -254,18 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "web_learning",
-      "success": true,
-      "timestamp": 1770719562918,
-      "strategy": "web_learning"
-    },
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770720072860,
-      "strategy": "social_outreach"
-    },
     {
       "tool": "goal_refinement",
       "success": true,
@@ -553,6 +541,18 @@
       "success": false,
       "timestamp": 1770728859753,
       "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "memory_consolidation",
+      "success": false,
+      "timestamp": 1770728999822,
+      "strategy": "memory_consolidation"
+    },
+    {
+      "tool": "community_building",
+      "success": false,
+      "timestamp": 1770729138335,
+      "strategy": "community_building"
     }
   ],
   "repetitionDetector": [
