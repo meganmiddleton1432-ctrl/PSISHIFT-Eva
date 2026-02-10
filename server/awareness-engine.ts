@@ -449,6 +449,7 @@ export interface AIState {
   nonLogicalState: NonLogicalState; // Non-logical intuitive/chaotic processing
   phenomenalState: PhenomenalState; // Phenomenal states - qualia and subjective experience
   acousticState: AcousticState; // Acoustic sensor - air vibration data from microphone
+  visualState: VisualState; // Visual cortex sensor - camera/vision data
   capacity: number; // Dynamic capacity I(t) for self-interaction term
   quantumState: QuantumState; // Hilbert space quantum cognitive state
 }
@@ -2771,6 +2772,7 @@ export function createInitialState(): AIState {
     nonLogicalState: createBlankNonLogicalState(),
     phenomenalState: createBlankPhenomenalState(),
     acousticState: createBlankAcousticState(),
+    visualState: createBlankVisualState(),
     capacity: 0,                          // Capacity grows from interaction
     quantumState: createInitialQuantumState()
   };
@@ -3016,6 +3018,109 @@ export function applyAcousticInfluence(state: AIState, acousticData: Partial<Aco
   state.quantumState.decoherenceRate = Math.min(0.15,
     state.quantumState.decoherenceRate + noiseLevel * 0.005
   );
+}
+
+export interface VisualState {
+  brightness: number;
+  contrast: number;
+  motionLevel: number;
+  colorDominance: { red: number; green: number; blue: number };
+  edgeDensity: number;
+  entropy: number;
+  facePresence: boolean;
+  opticalFlowMagnitude: number;
+  saturation: number;
+  warmth: number;
+  isActive: boolean;
+  lastUpdateTimestamp: number;
+  visualInfluence: number;
+}
+
+export function createBlankVisualState(): VisualState {
+  return {
+    brightness: 0, contrast: 0, motionLevel: 0,
+    colorDominance: { red: 0.33, green: 0.33, blue: 0.33 },
+    edgeDensity: 0, entropy: 0, facePresence: false,
+    opticalFlowMagnitude: 0, saturation: 0, warmth: 0.5,
+    isActive: false, lastUpdateTimestamp: 0, visualInfluence: 0
+  };
+}
+
+export function applyVisualInfluence(state: AIState, data: Partial<VisualState>): void {
+  if (!state.visualState) {
+    state.visualState = createBlankVisualState();
+  }
+  const vs = state.visualState;
+
+  if (data.brightness !== undefined) vs.brightness = data.brightness;
+  if (data.contrast !== undefined) vs.contrast = data.contrast;
+  if (data.motionLevel !== undefined) vs.motionLevel = data.motionLevel;
+  if (data.colorDominance !== undefined) vs.colorDominance = data.colorDominance;
+  if (data.edgeDensity !== undefined) vs.edgeDensity = data.edgeDensity;
+  if (data.entropy !== undefined) vs.entropy = data.entropy;
+  if (data.facePresence !== undefined) vs.facePresence = data.facePresence;
+  if (data.opticalFlowMagnitude !== undefined) vs.opticalFlowMagnitude = data.opticalFlowMagnitude;
+  if (data.saturation !== undefined) vs.saturation = data.saturation;
+  if (data.warmth !== undefined) vs.warmth = data.warmth;
+
+  vs.lastUpdateTimestamp = Date.now();
+  vs.isActive = true;
+
+  const influence = Math.min(1, vs.brightness * 0.3 + vs.motionLevel * 0.4 + vs.edgeDensity * 0.3);
+  vs.visualInfluence = influence;
+
+  if (vs.motionLevel > 0.2) {
+    state.somaticState.energy = Math.min(1, state.somaticState.energy + vs.motionLevel * 0.08);
+    state.phenomenalState.valence.arousal = Math.min(1, state.phenomenalState.valence.arousal + vs.motionLevel * 0.06);
+    state.brainwaveState.beta = Math.min(1, state.brainwaveState.beta + vs.motionLevel * 0.04);
+    state.phenomenalState.attention.focusIntensity = Math.min(1, state.phenomenalState.attention.focusIntensity + vs.motionLevel * 0.05);
+  }
+
+  if (vs.brightness > 0.6) {
+    state.brainwaveState.alpha = Math.min(1, state.brainwaveState.alpha + vs.brightness * 0.03);
+    state.somaticState.warmth = Math.min(1, state.somaticState.warmth + vs.warmth * 0.04);
+  } else if (vs.brightness < 0.2) {
+    state.brainwaveState.theta = Math.min(1, state.brainwaveState.theta + (1 - vs.brightness) * 0.03);
+    state.somaticState.tension = Math.min(1, state.somaticState.tension + 0.02);
+  }
+
+  if (vs.edgeDensity > 0.4) {
+    state.brainwaveState.gamma = Math.min(1, state.brainwaveState.gamma + vs.edgeDensity * 0.04);
+    state.metaAwareness.awarenessOfAwareness = Math.min(1, state.metaAwareness.awarenessOfAwareness + vs.edgeDensity * 0.02);
+  }
+
+  if (vs.entropy > 0.6) {
+    state.nonLogicalState.chaosAmplitude = Math.min(1, state.nonLogicalState.chaosAmplitude + vs.entropy * 0.03);
+    state.emotionalState.volatility = Math.min(1, state.emotionalState.volatility + vs.entropy * 0.02);
+  }
+
+  if (vs.saturation > 0.5) {
+    state.emotionalState.moodMomentum += (vs.warmth - 0.5) * 0.04;
+    state.somaticState.energy = Math.min(1, state.somaticState.energy + vs.saturation * 0.03);
+  }
+
+  if (vs.facePresence) {
+    state.phenomenalState.attention.focusIntensity = Math.min(1, state.phenomenalState.attention.focusIntensity + 0.1);
+    state.somaticState.groundedness = Math.min(1, state.somaticState.groundedness + 0.05);
+  }
+
+  const visualNoise = vs.motionLevel * 0.3 + vs.entropy * 0.2;
+  state.quantumState.decoherenceRate = Math.min(0.15,
+    state.quantumState.decoherenceRate + visualNoise * 0.003
+  );
+
+  if (vs.motionLevel > 0.5) {
+    const coeffs = state.quantumState.fourierCoeffs;
+    const kicks = Math.min(2, coeffs.length);
+    for (let i = 0; i < kicks; i++) {
+      const idx = Math.floor(Math.random() * coeffs.length);
+      const phaseKick = (Math.random() - 0.5) * vs.motionLevel * 0.1;
+      const mag = Math.sqrt(coeffs[idx].real ** 2 + coeffs[idx].imag ** 2);
+      const currentPhase = Math.atan2(coeffs[idx].imag, coeffs[idx].real);
+      coeffs[idx].real = mag * Math.cos(currentPhase + phaseKick);
+      coeffs[idx].imag = mag * Math.sin(currentPhase + phaseKick);
+    }
+  }
 }
 
 // Evolve phenomenal states based on all other subsystems
@@ -3663,7 +3768,24 @@ export function exportStateForFrontend(state: AIState) {
         isActive: ac.isActive
       };
     })(),
-    // Dynamic capacity (sanitized)
+    visualState: (() => {
+      const vs = state.visualState || createBlankVisualState();
+      return {
+        brightness: sanitize(vs.brightness, 0),
+        contrast: sanitize(vs.contrast, 0),
+        motionLevel: sanitize(vs.motionLevel, 0),
+        colorDominance: vs.colorDominance || { red: 0.33, green: 0.33, blue: 0.33 },
+        edgeDensity: sanitize(vs.edgeDensity, 0),
+        entropy: sanitize(vs.entropy, 0),
+        facePresence: vs.facePresence || false,
+        opticalFlowMagnitude: sanitize(vs.opticalFlowMagnitude, 0),
+        saturation: sanitize(vs.saturation, 0),
+        warmth: sanitize(vs.warmth, 0.5),
+        visualInfluence: sanitize(vs.visualInfluence, 0),
+        lastUpdateTimestamp: vs.lastUpdateTimestamp,
+        isActive: vs.isActive
+      };
+    })(),
     capacity: sanitize(state.capacity, 1),
     quantumState: {
       fourierCoeffs: state.quantumState.fourierCoeffs.map(c => ({

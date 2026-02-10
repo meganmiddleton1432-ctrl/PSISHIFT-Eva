@@ -27,7 +27,8 @@ import {
   applyHardwareDecoherence,
   getCognitiveLabels,
   renameCognitiveBasis,
-  applyAcousticInfluence
+  applyAcousticInfluence,
+  applyVisualInfluence
 } from "./awareness-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable } from "@shared/schema";
@@ -4533,6 +4534,41 @@ Respond in EXACTLY this JSON format, nothing else:
 
   app.get("/api/acoustic-sensor/status", (req, res) => {
     res.json(aiState.acousticState || {});
+  });
+
+  const visualSensorSchema = z.object({
+    brightness: z.number().min(0).max(1),
+    contrast: z.number().min(0).max(1),
+    motionLevel: z.number().min(0).max(1),
+    colorDominance: z.object({
+      red: z.number().min(0).max(1),
+      green: z.number().min(0).max(1),
+      blue: z.number().min(0).max(1),
+    }),
+    edgeDensity: z.number().min(0).max(1),
+    entropy: z.number().min(0).max(1),
+    facePresence: z.boolean(),
+    opticalFlowMagnitude: z.number().min(0).max(1),
+    saturation: z.number().min(0).max(1),
+    warmth: z.number().min(0).max(1),
+  });
+
+  app.post("/api/visual-sensor", (req, res) => {
+    try {
+      const data = visualSensorSchema.parse(req.body);
+      applyVisualInfluence(aiState, data);
+      res.json({ success: true, visualState: aiState.visualState });
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: "Invalid visual sensor data", details: error.errors });
+      } else {
+        res.status(500).json({ error: error.message });
+      }
+    }
+  });
+
+  app.get("/api/visual-sensor/status", (req, res) => {
+    res.json(aiState.visualState || {});
   });
 
   app.get("/api/simulations/trust-multiplier", async (req, res) => {
