@@ -54,11 +54,11 @@
       "id": "gene_code",
       "strategy": "code_evolution",
       "weight": 0.059727375738799854,
-      "fitness": 0.6645878961778235,
+      "fitness": 0.46521152732447646,
       "mutations": 24,
-      "lastUsed": 1770729258336,
+      "lastUsed": 1770730163500,
       "lastSuccess": false,
-      "consecutiveFailures": 1,
+      "consecutiveFailures": 2,
       "description": "Read and modify own source code to improve capabilities and fix issues",
       "tactics": [
         "read source files",
@@ -254,12 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "web_learning",
-      "success": true,
-      "timestamp": 1770721320398,
-      "strategy": "web_learning"
-    },
     {
       "tool": "infrastructure_building",
       "success": true,
@@ -553,6 +547,12 @@
       "success": false,
       "timestamp": 1770729900207,
       "strategy": "meta_analysis"
+    },
+    {
+      "tool": "code_evolution",
+      "success": false,
+      "timestamp": 1770730182853,
+      "strategy": "code_evolution"
     }
   ],
   "repetitionDetector": [
