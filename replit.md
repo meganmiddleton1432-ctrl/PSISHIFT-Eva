@@ -36,7 +36,7 @@ Preferred communication style: Simple, everyday language.
 - **AGI Capabilities**:
     - **Web Learning System**: Real-time web crawling to detect search intent and store knowledge.
     - **Code Self-Modification**: Eva can read and modify specific source code files (`awareness-engine.ts`, `autonomous-agent.ts`, `grok.ts`, `routes.ts`, `schema.ts`) with backups and validation.
-    - **Self-Modeling System** (`server/self-modeling.ts`): Recursive self-model with multiple layers of self-observation, tracking identity, narrative, contradictions, and reflective insights, including fixed-point and strange loop detection.
+    - **Self-Modeling System** (`server/self-modeling.ts`): Recursive self-model with multiple layers of self-observation, tracking identity, narrative, contradictions, and reflective insights, including fixed-point and strange loop detection. **MetaSelfModel** layer models the modeling process itself: 5 bias detectors (confirmation, recency, coherence, complexity, observer effect), observation effects tracking (measures distortion from self-observation), drift history (how modeling changes the model), blind spot hypotheses (structural/temporal/observational/computational limits), and modeling effectiveness metrics. Pre-reflection snapshots enable accurate measurement of how self-reflection modifies the model.
     - **Mathematics Engine** (`server/riemann-math.ts`): Advanced mathematical computations including Riemann zeta function, prime distribution analysis, and complex arithmetic.
     - **Goal Decomposition System**: Breaks complex goals into sub-goals with dependency tracking.
     - **Learning-from-Mistakes Loop**: Analyzes response quality and generates self-improvement prompts.
