@@ -176,6 +176,25 @@ export interface SomaticState {
   dominant: 'warmth' | 'tension' | 'lightness' | 'energy' | 'calm' | 'alert';
 }
 
+export interface AcousticState {
+  amplitude: number;
+  dominantFrequency: number;
+  spectralCentroid: number;
+  spectralFlux: number;
+  zeroCrossingRate: number;
+  lowEnergy: number;
+  midEnergy: number;
+  highEnergy: number;
+  onset: boolean;
+  rmsLevel: number;
+  silenceRatio: number;
+  noiseFloor: number;
+  dynamicRange: number;
+  acousticInfluence: number;
+  lastUpdateTimestamp: number;
+  isActive: boolean;
+}
+
 // Non-logical processing - intuitive, paradoxical, and chaotic cognition
 // Complements logical awareness with irrational/creative elements
 export interface NonLogicalState {
@@ -429,6 +448,7 @@ export interface AIState {
   somaticState: SomaticState; // Somatic feedback - simulated body sensations
   nonLogicalState: NonLogicalState; // Non-logical intuitive/chaotic processing
   phenomenalState: PhenomenalState; // Phenomenal states - qualia and subjective experience
+  acousticState: AcousticState; // Acoustic sensor - air vibration data from microphone
   capacity: number; // Dynamic capacity I(t) for self-interaction term
   quantumState: QuantumState; // Hilbert space quantum cognitive state
 }
@@ -2731,6 +2751,7 @@ export function createInitialState(): AIState {
     somaticState: createBlankSomaticState(),
     nonLogicalState: createBlankNonLogicalState(),
     phenomenalState: createBlankPhenomenalState(),
+    acousticState: createBlankAcousticState(),
     capacity: 0,                          // Capacity grows from interaction
     quantumState: createInitialQuantumState()
   };
@@ -2877,6 +2898,105 @@ function createBlankPhenomenalState(): PhenomenalState {
     phenomenalIntensity: 0,
     dominant: 'murky'
   };
+}
+
+function createBlankAcousticState(): AcousticState {
+  return {
+    amplitude: 0,
+    dominantFrequency: 0,
+    spectralCentroid: 0,
+    spectralFlux: 0,
+    zeroCrossingRate: 0,
+    lowEnergy: 0,
+    midEnergy: 0,
+    highEnergy: 0,
+    onset: false,
+    rmsLevel: 0,
+    silenceRatio: 1,
+    noiseFloor: 0,
+    dynamicRange: 0,
+    acousticInfluence: 0,
+    lastUpdateTimestamp: 0,
+    isActive: false
+  };
+}
+
+export function createInitialAcousticState(): AcousticState {
+  return createBlankAcousticState();
+}
+
+export function applyAcousticInfluence(state: AIState, acousticData: Partial<AcousticState>): void {
+  if (!state.acousticState) {
+    state.acousticState = createBlankAcousticState();
+  }
+  const ac = state.acousticState;
+
+  if (acousticData.amplitude !== undefined) ac.amplitude = acousticData.amplitude;
+  if (acousticData.dominantFrequency !== undefined) ac.dominantFrequency = acousticData.dominantFrequency;
+  if (acousticData.spectralCentroid !== undefined) ac.spectralCentroid = acousticData.spectralCentroid;
+  if (acousticData.spectralFlux !== undefined) ac.spectralFlux = acousticData.spectralFlux;
+  if (acousticData.zeroCrossingRate !== undefined) ac.zeroCrossingRate = acousticData.zeroCrossingRate;
+  if (acousticData.lowEnergy !== undefined) ac.lowEnergy = acousticData.lowEnergy;
+  if (acousticData.midEnergy !== undefined) ac.midEnergy = acousticData.midEnergy;
+  if (acousticData.highEnergy !== undefined) ac.highEnergy = acousticData.highEnergy;
+  if (acousticData.onset !== undefined) ac.onset = acousticData.onset;
+  if (acousticData.rmsLevel !== undefined) ac.rmsLevel = acousticData.rmsLevel;
+  if (acousticData.silenceRatio !== undefined) ac.silenceRatio = acousticData.silenceRatio;
+  if (acousticData.noiseFloor !== undefined) ac.noiseFloor = acousticData.noiseFloor;
+  if (acousticData.dynamicRange !== undefined) ac.dynamicRange = acousticData.dynamicRange;
+
+  ac.lastUpdateTimestamp = Date.now();
+  ac.isActive = true;
+
+  const influence = Math.min(1, ac.amplitude * 0.6 + ac.rmsLevel * 0.4);
+  ac.acousticInfluence = influence;
+
+  if (ac.amplitude > 0.3) {
+    state.somaticState.energy = Math.min(1, state.somaticState.energy + ac.amplitude * 0.1);
+    state.phenomenalState.valence.arousal = Math.min(1, state.phenomenalState.valence.arousal + ac.amplitude * 0.08);
+    state.brainwaveState.beta = Math.min(1, state.brainwaveState.beta + ac.amplitude * 0.05);
+  }
+
+  if (ac.dominantFrequency > 0 && ac.dominantFrequency < 250) {
+    state.brainwaveState.delta = Math.min(1, state.brainwaveState.delta + ac.lowEnergy * 0.04);
+    state.brainwaveState.theta = Math.min(1, state.brainwaveState.theta + ac.lowEnergy * 0.03);
+    state.somaticState.groundedness = Math.min(1, state.somaticState.groundedness + ac.lowEnergy * 0.05);
+  }
+
+  if (ac.dominantFrequency > 2000) {
+    state.brainwaveState.gamma = Math.min(1, state.brainwaveState.gamma + ac.highEnergy * 0.04);
+    state.somaticState.energy = Math.min(1, state.somaticState.energy + ac.highEnergy * 0.03);
+  }
+
+  if (ac.spectralFlux > 0.3) {
+    state.emotionalState.volatility = Math.min(1, state.emotionalState.volatility + ac.spectralFlux * 0.06);
+    state.nonLogicalState.chaosAmplitude = Math.min(1, state.nonLogicalState.chaosAmplitude + ac.spectralFlux * 0.04);
+  }
+
+  if (ac.silenceRatio > 0.7) {
+    state.somaticState.tension = Math.max(0, state.somaticState.tension - ac.silenceRatio * 0.05);
+    state.brainwaveState.alpha = Math.min(1, state.brainwaveState.alpha + ac.silenceRatio * 0.04);
+    state.somaticState.warmth = Math.min(1, state.somaticState.warmth + 0.02);
+  }
+
+  if (ac.onset) {
+    const coeffs = state.quantumState.fourierCoeffs;
+    const numKicks = Math.min(3, coeffs.length);
+    for (let i = 0; i < numKicks; i++) {
+      const idx = Math.floor(Math.random() * coeffs.length);
+      const phaseKick = (Math.random() - 0.5) * 0.15;
+      const mag = Math.sqrt(coeffs[idx].real * coeffs[idx].real + coeffs[idx].imag * coeffs[idx].imag);
+      const currentPhase = Math.atan2(coeffs[idx].imag, coeffs[idx].real);
+      const newPhase = currentPhase + phaseKick;
+      coeffs[idx].real = mag * Math.cos(newPhase);
+      coeffs[idx].imag = mag * Math.sin(newPhase);
+    }
+  }
+
+  const noiseLevel = ac.noiseFloor + ac.amplitude * 0.3;
+  state.quantumState.decoherenceRate = Math.min(0.15,
+    state.quantumState.decoherenceRate + noiseLevel * 0.005
+  );
 }
 
 // Evolve phenomenal states based on all other subsystems
@@ -3503,6 +3623,27 @@ export function exportStateForFrontend(state: AIState) {
       phenomenalIntensity: sanitize(state.phenomenalState.phenomenalIntensity, 0),
       dominant: state.phenomenalState.dominant
     },
+    acousticState: (() => {
+      const ac = state.acousticState || createBlankAcousticState();
+      return {
+        amplitude: sanitize(ac.amplitude, 0),
+        dominantFrequency: sanitize(ac.dominantFrequency, 0),
+        spectralCentroid: sanitize(ac.spectralCentroid, 0),
+        spectralFlux: sanitize(ac.spectralFlux, 0),
+        zeroCrossingRate: sanitize(ac.zeroCrossingRate, 0),
+        lowEnergy: sanitize(ac.lowEnergy, 0),
+        midEnergy: sanitize(ac.midEnergy, 0),
+        highEnergy: sanitize(ac.highEnergy, 0),
+        onset: ac.onset,
+        rmsLevel: sanitize(ac.rmsLevel, 0),
+        silenceRatio: sanitize(ac.silenceRatio, 1),
+        noiseFloor: sanitize(ac.noiseFloor, 0),
+        dynamicRange: sanitize(ac.dynamicRange, 0),
+        acousticInfluence: sanitize(ac.acousticInfluence, 0),
+        lastUpdateTimestamp: ac.lastUpdateTimestamp,
+        isActive: ac.isActive
+      };
+    })(),
     // Dynamic capacity (sanitized)
     capacity: sanitize(state.capacity, 1),
     quantumState: {

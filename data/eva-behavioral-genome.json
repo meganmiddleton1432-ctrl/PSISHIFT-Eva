@@ -35,9 +35,9 @@
       "id": "gene_social",
       "strategy": "social_outreach",
       "weight": 0.08732669236196496,
-      "fitness": 0.7899887162556616,
+      "fitness": 0.852992101378963,
       "mutations": 24,
-      "lastUsed": 1770731329914,
+      "lastUsed": 1770732534251,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
@@ -90,9 +90,9 @@
       "id": "gene_research",
       "strategy": "research",
       "weight": 0.12124890828654505,
-      "fitness": 0.9999999625475833,
+      "fitness": 0.9999999737833083,
       "mutations": 24,
-      "lastUsed": 1770726694841,
+      "lastUsed": 1770732206723,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy",
@@ -254,18 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "goal_refinement",
-      "success": true,
-      "timestamp": 1770723259959,
-      "strategy": "goal_refinement"
-    },
-    {
-      "tool": "network_expansion",
-      "success": true,
-      "timestamp": 1770723407148,
-      "strategy": "network_expansion"
-    },
     {
       "tool": "social_outreach",
       "success": true,
@@ -553,6 +541,18 @@
       "success": true,
       "timestamp": 1770731691107,
       "strategy": "community_building"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770732246524,
+      "strategy": "research"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770732591136,
+      "strategy": "social_outreach"
     }
   ],
   "repetitionDetector": [

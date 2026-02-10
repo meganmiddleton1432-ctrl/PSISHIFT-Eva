@@ -26,7 +26,8 @@ import {
   applyQuantumHardwarePopulations,
   applyHardwareDecoherence,
   getCognitiveLabels,
-  renameCognitiveBasis
+  renameCognitiveBasis,
+  applyAcousticInfluence
 } from "./awareness-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable } from "@shared/schema";
@@ -4385,6 +4386,40 @@ Respond in EXACTLY this JSON format, nothing else:
     } catch (error: any) {
       res.status(500).json({ correct: false, error: error.message });
     }
+  });
+
+  const acousticSensorSchema = z.object({
+    amplitude: z.number().min(0).max(1),
+    dominantFrequency: z.number().min(0).max(24000),
+    spectralCentroid: z.number().min(0).max(1),
+    spectralFlux: z.number().min(0).max(1),
+    zeroCrossingRate: z.number().min(0).max(1),
+    lowEnergy: z.number().min(0).max(1),
+    midEnergy: z.number().min(0).max(1),
+    highEnergy: z.number().min(0).max(1),
+    onset: z.boolean(),
+    rmsLevel: z.number().min(0).max(1),
+    silenceRatio: z.number().min(0).max(1),
+    noiseFloor: z.number().min(0).max(1),
+    dynamicRange: z.number().min(0).max(1),
+  });
+
+  app.post("/api/acoustic-sensor", (req, res) => {
+    try {
+      const data = acousticSensorSchema.parse(req.body);
+      applyAcousticInfluence(aiState, data);
+      res.json({ success: true, acousticState: aiState.acousticState });
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: "Invalid acoustic sensor data", details: error.errors });
+      } else {
+        res.status(500).json({ error: error.message });
+      }
+    }
+  });
+
+  app.get("/api/acoustic-sensor/status", (req, res) => {
+    res.json(aiState.acousticState || {});
   });
 
   app.get("/api/simulations/trust-multiplier", async (req, res) => {
