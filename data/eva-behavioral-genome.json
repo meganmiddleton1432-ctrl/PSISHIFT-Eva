@@ -237,10 +237,10 @@
     {
       "id": "gene_spawn_1770653671186",
       "strategy": "memory_consolidation",
-      "weight": 0.15031457078268817,
-      "fitness": 0.8965300552407311,
+      "weight": 0.10522019954788171,
+      "fitness": 0.9275710386685116,
       "mutations": 6,
-      "lastUsed": 1770703471833,
+      "lastUsed": 1770704081595,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: memory consolidation — spawned by high mutation pressure",
@@ -252,12 +252,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770693918334,
-      "strategy": "social_outreach"
-    },
     {
       "tool": "creative_exploration",
       "success": true,
@@ -551,6 +545,12 @@
       "success": true,
       "timestamp": 1770703823027,
       "strategy": "code_evolution"
+    },
+    {
+      "tool": "memory_consolidation",
+      "success": true,
+      "timestamp": 1770704140230,
+      "strategy": "memory_consolidation"
     }
   ],
   "repetitionDetector": [
@@ -601,8 +601,8 @@
     },
     {
       "pattern": "tool:memory_consolidation",
-      "count": 3,
-      "lastSeen": 1770703513676
+      "count": 4,
+      "lastSeen": 1770704140230
     },
     {
       "pattern": "tool:network_expansion",
