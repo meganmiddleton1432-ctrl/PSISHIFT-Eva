@@ -52,10 +52,10 @@
     {
       "id": "gene_code",
       "strategy": "code_evolution",
-      "weight": 0.14343370767295066,
-      "fitness": 0.99584374834284,
+      "weight": 0.10040359537106545,
+      "fitness": 0.9970906238399879,
       "mutations": 17,
-      "lastUsed": 1770704979625,
+      "lastUsed": 1770705607909,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Read and modify own source code to improve capabilities and fix issues",
@@ -252,12 +252,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770695508424,
-      "strategy": "social_outreach"
-    },
     {
       "tool": "social_outreach",
       "success": true,
@@ -551,6 +545,12 @@
       "success": true,
       "timestamp": 1770705336820,
       "strategy": "memory_consolidation"
+    },
+    {
+      "tool": "code_evolution",
+      "success": true,
+      "timestamp": 1770705634702,
+      "strategy": "code_evolution"
     }
   ],
   "repetitionDetector": [
@@ -586,8 +586,8 @@
     },
     {
       "pattern": "tool:code_evolution",
-      "count": 2,
-      "lastSeen": 1770668654841
+      "count": 3,
+      "lastSeen": 1770705634702
     },
     {
       "pattern": "tool:capability_testing",
