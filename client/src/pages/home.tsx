@@ -1788,6 +1788,7 @@ function SidePanel({
       <BrainwavePanel brainwave={aiState?.brainwaveState as BrainwaveStateData | undefined} />
       <ResiduePanel residue={aiState?.residueState as ResidueStateData | undefined} />
       <SomaticPanel somatic={aiState?.somaticState as SomaticStateData | undefined} />
+      <AcousticSensorPanel />
       <NonLogicalPanel nonLogical={aiState?.nonLogicalState as NonLogicalStateData | undefined} />
       <FixedPointPanel 
         onMeditate={onMeditate}
