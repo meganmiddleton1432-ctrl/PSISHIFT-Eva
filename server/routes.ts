@@ -1265,6 +1265,10 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/raw-state", (req, res) => {
+    res.json({ state: aiState });
+  });
+
   app.post("/api/autonomy/start", (req, res) => {
     const interval = req.body?.intervalMs || 120000;
     startPeriodicAutonomousLoop(() => aiState, interval, (state) => {
