@@ -34,7 +34,7 @@ import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, s
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
-import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus } from "./quantum-bridge";
+import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology } from "./quantum-bridge";
 import { db, checkDbHealth } from "./db";
 import { 
   TOOLS, 
@@ -2371,6 +2371,15 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
     try {
       const backends = await listBackends();
       res.json({ backends });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/topology/:backend", async (req, res) => {
+    try {
+      const topology = await fetchBackendTopology(req.params.backend);
+      res.json(topology);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

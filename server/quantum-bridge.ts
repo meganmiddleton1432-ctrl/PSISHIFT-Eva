@@ -67,6 +67,13 @@ const COGNITIVE_BASIS_PARAMS = [
   { name: "reflective", center: (5 * Math.PI) / 3, width: 0.45 },
 ] as const;
 
+interface BackendTopology {
+  couplingMap: [number, number][];
+  basisGates: string[];
+  nQubits: number;
+  fetchedAt: number;
+}
+
 // ---------- Module state ----------
 
 let cachedToken: CachedToken | null = null;
@@ -74,6 +81,7 @@ let selectedBackend: string | null = null;
 let lastBackendList: QuantumBackend[] = [];
 let bridgeConnected = false;
 let lastError: string | null = null;
+let cachedTopology: Record<string, BackendTopology> = {};
 
 // ---------- Helpers ----------
 
@@ -204,6 +212,63 @@ export async function listBackends(): Promise<QuantumBackend[]> {
   }
 }
 
+export async function fetchBackendTopology(backendName: string): Promise<BackendTopology> {
+  const CACHE_TTL = 3600_000;
+  const cached = cachedTopology[backendName];
+  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) {
+    return cached;
+  }
+
+  log(`Fetching coupling map for ${backendName}...`);
+
+  try {
+    const res = await quantumFetch(`/backends/${backendName}/configuration`);
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`Backend config request failed (${res.status}): ${text.slice(0, 300)}`);
+    }
+
+    const data = (await res.json()) as any;
+    const couplingMap: [number, number][] = data.coupling_map ?? [];
+    const basisGates: string[] = data.basis_gates ?? [];
+    const nQubits: number = data.n_qubits ?? 0;
+
+    const topology: BackendTopology = {
+      couplingMap,
+      basisGates,
+      nQubits,
+      fetchedAt: Date.now(),
+    };
+
+    cachedTopology[backendName] = topology;
+    log(`${backendName} topology: ${nQubits} qubits, ${couplingMap.length} connections, basis=[${basisGates.join(",")}]`);
+
+    return topology;
+  } catch (err) {
+    logError(`Failed to fetch topology for ${backendName}`, err);
+    return { couplingMap: [], basisGates: [], nQubits: 0, fetchedAt: 0 };
+  }
+}
+
+function findConnectedPairs(
+  couplingMap: [number, number][],
+  qubitCount: number
+): [number, number][] {
+  const pairs: [number, number][] = [];
+  const seen = new Set<string>();
+  for (const [a, b] of couplingMap) {
+    if (a < qubitCount && b < qubitCount) {
+      const key = `${Math.min(a, b)}-${Math.max(a, b)}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        pairs.push([a, b]);
+      }
+    }
+  }
+  return pairs;
+}
+
 function selectBestBackend(backends: QuantumBackend[]): QuantumBackend | null {
   const eligible = backends.filter(
     (b) => b.operational && b.qubits >= NUM_QUBITS
@@ -225,7 +290,9 @@ function generateCognitiveCircuit(
   fourierCoeffs: ComplexAmplitude[],
   populations: number[],
   dt: number,
-  potentialParams: PotentialParams
+  potentialParams: PotentialParams,
+  connectedPairs: [number, number][] = [],
+  basisGates: string[] = []
 ): string {
   const depth = potentialParams.depth ?? 3;
   const coupling = potentialParams.couplingStrength ?? 0.5;
@@ -275,26 +342,30 @@ function generateCognitiveCircuit(
     ];
   };
 
-  const emit_rx = (theta: number, qubitIdx: number): string[] => [
-    ...emit_h(qubitIdx),
-    `rz(${clampAngle(theta).toFixed(8)}) q[${qubitIdx}];`,
-    ...emit_h(qubitIdx),
-  ];
+  const hasNativeRx = basisGates.includes("rx");
 
-  const emit_cx = (control: number, target: number): string[] => [
-    `rz(${(-Math.PI / 2).toFixed(8)}) q[${target}];`,
-    `ecr q[${control}], q[${target}];`,
-    `x q[${control}];`,
-  ];
+  const emit_rx = (theta: number, qubitIdx: number): string[] => {
+    if (hasNativeRx) {
+      return [`rx(${clampAngle(theta).toFixed(8)}) q[${qubitIdx}];`];
+    }
+    return [
+      ...emit_h(qubitIdx),
+      `rz(${clampAngle(theta).toFixed(8)}) q[${qubitIdx}];`,
+      ...emit_h(qubitIdx),
+    ];
+  };
 
   let lines: string[] = [];
   lines.push("OPENQASM 3.0;");
   lines.push('include "stdgates.inc";');
+  if (basisGates.includes("ecr") && !basisGates.includes("cz")) {
+    lines.push("gate ecr q0, q1 { rx(pi/2) q0; cx q0, q1; x q0; }");
+  }
   lines.push("");
   lines.push(`// Eva Cognitive Hamiltonian Evolution Circuit`);
   lines.push(`// dt=${dt.toFixed(6)}, depth=${depth}, coupling=${coupling.toFixed(4)}`);
   lines.push(`// Spectral energy scale: ${spectralScale.toFixed(6)}`);
-  lines.push(`// Basis gates: rz, sx, x (IBM ISA single-qubit only)`);
+  lines.push(`// Basis gates: ${basisGates.length > 0 ? basisGates.join(', ') : 'rz, sx, x (default)'}`);
   lines.push("");
   lines.push(`qubit[${NUM_QUBITS}] q;`);
   lines.push(`bit[${NUM_QUBITS}] c;`);
@@ -339,14 +410,40 @@ function generateCognitiveCircuit(
       lines.push(...emit_h(q));
     }
 
-    lines.push("// Cross-qubit phase correlation (single-qubit proxy)");
-    for (let q = 0; q < NUM_QUBITS; q++) {
-      const corrAngle = dt * coupling * stepPhase * (q + 1) * 0.15;
-      lines.push(`rz(${clampAngle(corrAngle).toFixed(8)}) q[${q}];`);
-      if (q % 2 === 0) {
-        lines.push(`sx q[${q}];`);
-        lines.push(`rz(${clampAngle(corrAngle * 0.5).toFixed(8)}) q[${q}];`);
-        lines.push(`sx q[${q}];`);
+    const hasCZ = basisGates.includes("cz");
+    const hasECR = basisGates.includes("ecr");
+    const twoQubitGate: string | null = hasCZ ? "cz" : hasECR ? "ecr" : null;
+
+    if (connectedPairs.length > 0 && twoQubitGate) {
+      lines.push(`// Qubit-qubit entanglement via ${twoQubitGate} on connected pairs`);
+      for (const [qa, qb] of connectedPairs) {
+        const coupAngle = dt * coupling * stepPhase * 0.25;
+        if (twoQubitGate === "cz") {
+          lines.push(...emit_h(qb));
+          lines.push(`cz q[${qa}], q[${qb}];`);
+          lines.push(`rz(${clampAngle(coupAngle).toFixed(8)}) q[${qb}];`);
+          lines.push(`cz q[${qa}], q[${qb}];`);
+          lines.push(...emit_h(qb));
+        } else {
+          lines.push(`rz(${clampAngle(-Math.PI / 2).toFixed(8)}) q[${qb}];`);
+          lines.push(`ecr q[${qa}], q[${qb}];`);
+          lines.push(`x q[${qa}];`);
+          lines.push(`rz(${clampAngle(coupAngle).toFixed(8)}) q[${qb}];`);
+          lines.push(`rz(${clampAngle(-Math.PI / 2).toFixed(8)}) q[${qb}];`);
+          lines.push(`ecr q[${qa}], q[${qb}];`);
+          lines.push(`x q[${qa}];`);
+        }
+      }
+    } else {
+      lines.push("// Cross-qubit phase correlation (single-qubit fallback)");
+      for (let q = 0; q < NUM_QUBITS; q++) {
+        const corrAngle = dt * coupling * stepPhase * (q + 1) * 0.15;
+        lines.push(`rz(${clampAngle(corrAngle).toFixed(8)}) q[${q}];`);
+        if (q % 2 === 0) {
+          lines.push(`sx q[${q}];`);
+          lines.push(`rz(${clampAngle(corrAngle * 0.5).toFixed(8)}) q[${q}];`);
+          lines.push(`sx q[${q}];`);
+        }
       }
     }
 
@@ -759,8 +856,13 @@ export async function submitQuantumEvolution(
     }
 
     const safeDt = Number.isFinite(dt) ? Math.max(0.001, Math.min(dt, 1.0)) : 0.05;
-    log(`Generating OpenQASM circuit (${fourierCoeffs.length} Fourier coefficients, ${populations.length} populations, dt=${safeDt}${dt !== safeDt ? ` (clamped from ${dt})` : ''})`);
-    const qasm = generateCognitiveCircuit(fourierCoeffs, populations, safeDt, potentialParams);
+
+    const topology = await fetchBackendTopology(backend);
+    const connectedPairs = topology.couplingMap.length > 0
+      ? findConnectedPairs(topology.couplingMap, NUM_QUBITS)
+      : [];
+    log(`Generating OpenQASM circuit (${fourierCoeffs.length} Fourier coefficients, ${populations.length} populations, dt=${safeDt}${dt !== safeDt ? ` (clamped from ${dt})` : ''}, entangled pairs: ${connectedPairs.length}, basis=[${topology.basisGates.join(",")}])`);
+    const qasm = generateCognitiveCircuit(fourierCoeffs, populations, safeDt, potentialParams, connectedPairs, topology.basisGates);
     log(`Circuit generated: ${qasm.split("\n").length} lines`);
 
     const jobId = await submitCircuit(qasm, backend);
