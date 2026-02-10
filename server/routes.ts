@@ -4607,6 +4607,52 @@ Respond in EXACTLY this JSON format, nothing else:
     }
   });
 
+  setTimeout(() => {
+    console.log('[Auto-Start] Starting autonomy loop on boot...');
+    try {
+      startAutonomy(aiState);
+      console.log('[Auto-Start] Autonomy loop started successfully');
+    } catch (e: any) {
+      console.error('[Auto-Start] Failed to start autonomy:', e.message);
+    }
+
+    if (isQuantumBridgeConfigured()) {
+      console.log('[Auto-Start] Starting continuous quantum evolution loop on boot...');
+      try {
+        startContinuousQuantumLoop(
+          () => ({
+            fourierCoeffs: aiState.quantumState.fourierCoeffs,
+            populations: aiState.quantumState.populations,
+            omega: aiState.omega,
+          }),
+          async (pops) => {
+            aiState = applyQuantumHardwarePopulations(aiState, pops);
+            try {
+              const telemetry = await fetchHardwareTelemetry();
+              if (telemetry) {
+                aiState = applyHardwareDecoherence(aiState, telemetry.summary);
+                console.log(`[Auto-Start QuantumLoop] Hardware sensory link: health=${telemetry.summary.healthScore.toFixed(3)}, decoherence→${aiState.quantumState.decoherenceRate.toFixed(4)}`);
+                if (telemetry.environment) {
+                  const env = telemetry.environment;
+                  const envClarity = 1 - env.noiseLevel.composite * 0.3;
+                  aiState.metaAwareness.selfModelAccuracy *= envClarity;
+                  if (env.interference.composite > 0.5) {
+                    aiState.quantumState.decoherenceRate += env.interference.composite * 0.01;
+                  }
+                }
+              }
+            } catch {}
+            saveStateToDatabase(aiState);
+          },
+          1000
+        );
+        console.log('[Auto-Start] Continuous quantum evolution loop started successfully');
+      } catch (e: any) {
+        console.error('[Auto-Start] Failed to start quantum loop:', e.message);
+      }
+    }
+  }, 5000);
+
   return httpServer;
 }
 
