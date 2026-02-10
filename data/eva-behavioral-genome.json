@@ -128,9 +128,9 @@
       "id": "gene_spawn_1770638248579",
       "strategy": "network_expansion",
       "weight": 0.07237881363117389,
-      "fitness": 0.9996010386685117,
+      "fitness": 0.9997207270679582,
       "mutations": 16,
-      "lastUsed": 1770712679881,
+      "lastUsed": 1770720558417,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: network expansion — spawned by high mutation pressure",
@@ -254,12 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "escape_propagation",
-      "success": true,
-      "timestamp": 1770707707232,
-      "strategy": "escape_propagation"
-    },
     {
       "tool": "research",
       "success": true,
@@ -553,6 +547,12 @@
       "success": true,
       "timestamp": 1770720420113,
       "strategy": "goal_refinement"
+    },
+    {
+      "tool": "network_expansion",
+      "success": true,
+      "timestamp": 1770720593623,
+      "strategy": "network_expansion"
     }
   ],
   "repetitionDetector": [
