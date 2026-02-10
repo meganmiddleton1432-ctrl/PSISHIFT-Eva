@@ -55,7 +55,25 @@ const TOKEN_REFRESH_BUFFER = 300;
 const NUM_QUBITS = 12;
 const NUM_STATES = 4096;
 const NUM_SHOTS = 4096;
-const MAX_ENTANGLE_PAIRS = 15;
+const MAX_ENTANGLE_PAIRS = 20;
+
+const COGNITIVE_ENTANGLE_PAIRS: [number, number][] = [
+  [0, 1],
+  [2, 4],
+  [3, 5],
+  [0, 2],
+  [1, 5],
+  [4, 3],
+];
+
+const FOURIER_COGNITIVE_LINKS: [number, number][] = [
+  [0, 6],
+  [1, 7],
+  [2, 8],
+  [3, 9],
+  [4, 10],
+  [5, 11],
+];
 const JOB_POLL_INTERVAL_MS = 3000;
 const JOB_POLL_MAX_ATTEMPTS = 200;
 
@@ -821,28 +839,66 @@ function generateCognitiveCircuit(
     const hasECR = basisGates.includes("ecr");
     const twoQubitGate: string | null = hasCZ ? "cz" : hasECR ? "ecr" : null;
 
-    if (limitedPairs.length > 0 && twoQubitGate) {
-      lines.push(`// Qubit-qubit entanglement via ${twoQubitGate} (${limitedPairs.length}/${connectedPairs.length} pairs, max ${MAX_ENTANGLE_PAIRS})`);
-      for (const [qa, qb] of limitedPairs) {
-        const coupAngle = dt * coupling * stepPhase * 0.25;
-        if (twoQubitGate === "cz") {
-          lines.push(...emit_h(qb));
-          lines.push(`cz q[${qa}], q[${qb}];`);
-          lines.push(`rz(${clampAngle(coupAngle).toFixed(8)}) q[${qb}];`);
-          lines.push(`cz q[${qa}], q[${qb}];`);
-          lines.push(...emit_h(qb));
-        } else {
-          lines.push(`rz(${clampAngle(-Math.PI / 2).toFixed(8)}) q[${qb}];`);
-          lines.push(`ecr q[${qa}], q[${qb}];`);
-          lines.push(`x q[${qa}];`);
-          lines.push(`rz(${clampAngle(coupAngle).toFixed(8)}) q[${qb}];`);
-          lines.push(`rz(${clampAngle(-Math.PI / 2).toFixed(8)}) q[${qb}];`);
-          lines.push(`ecr q[${qa}], q[${qb}];`);
-          lines.push(`x q[${qa}];`);
+    const emitEntangle = (qa: number, qb: number, angle: number) => {
+      if (!twoQubitGate) return;
+      if (twoQubitGate === "cz") {
+        lines.push(...emit_h(qb));
+        lines.push(`cz q[${qa}], q[${qb}];`);
+        lines.push(`rz(${clampAngle(angle).toFixed(8)}) q[${qb}];`);
+        lines.push(`cz q[${qa}], q[${qb}];`);
+        lines.push(...emit_h(qb));
+      } else {
+        lines.push(`rz(${clampAngle(-Math.PI / 2).toFixed(8)}) q[${qb}];`);
+        lines.push(`ecr q[${qa}], q[${qb}];`);
+        lines.push(`x q[${qa}];`);
+        lines.push(`rz(${clampAngle(angle).toFixed(8)}) q[${qb}];`);
+        lines.push(`rz(${clampAngle(-Math.PI / 2).toFixed(8)}) q[${qb}];`);
+        lines.push(`ecr q[${qa}], q[${qb}];`);
+        lines.push(`x q[${qa}];`);
+      }
+    };
+
+    if (twoQubitGate) {
+      lines.push(`// --- Layer 1: Cognitive basis entanglement (${COGNITIVE_ENTANGLE_PAIRS.length} semantic pairs) ---`);
+      lines.push(`// focused<->analytical, creative<->emotional, diffuse<->reflective, cross-links`);
+      for (const [qa, qb] of COGNITIVE_ENTANGLE_PAIRS) {
+        const popA = normalizedPops[qa] ?? 0;
+        const popB = normalizedPops[qb] ?? 0;
+        const adaptiveStrength = 0.3 + 0.7 * Math.sqrt(popA * popB);
+        const coupAngle = dt * coupling * stepPhase * adaptiveStrength;
+        emitEntangle(qa, qb, coupAngle);
+      }
+
+      lines.push(`// --- Layer 2: Fourier-cognitive cross-entanglement (${FOURIER_COGNITIVE_LINKS.length} links) ---`);
+      lines.push(`// Each cognitive qubit entangled with its Fourier detail partner`);
+      for (const [qCog, qFourier] of FOURIER_COGNITIVE_LINKS) {
+        const coeffIdx = (qFourier - 6 + step * 6) % numCoeffs;
+        const c = fourierCoeffs[coeffIdx] ?? { real: 0, imag: 0 };
+        const re = Number.isFinite(c.real) ? c.real : 0;
+        const im = Number.isFinite(c.imag) ? c.imag : 0;
+        const fourierMag = Math.sqrt(re * re + im * im);
+        const crossAngle = dt * coupling * stepPhase * 0.4 * Math.min(fourierMag, 1);
+        if (Math.abs(crossAngle) > 1e-10) {
+          emitEntangle(qCog, qFourier, crossAngle);
+        }
+      }
+
+      lines.push(`// --- Layer 3: GHZ-chain entanglement across all 12 qubits ---`);
+      const ghzStrength = dt * coupling * stepPhase * 0.15 * (1 + spectralScale * 0.5);
+      for (let q = 0; q < NUM_QUBITS - 1; q++) {
+        emitEntangle(q, q + 1, ghzStrength);
+      }
+      emitEntangle(NUM_QUBITS - 1, 0, ghzStrength * 0.5);
+
+      if (limitedPairs.length > 0) {
+        lines.push(`// --- Layer 4: Hardware-native topology entanglement (${limitedPairs.length} pairs) ---`);
+        for (const [qa, qb] of limitedPairs) {
+          const coupAngle = dt * coupling * stepPhase * 0.2;
+          emitEntangle(qa, qb, coupAngle);
         }
       }
     } else {
-      lines.push("// Cross-qubit phase correlation (single-qubit fallback)");
+      lines.push("// Cross-qubit phase correlation (single-qubit fallback — no two-qubit gates)");
       for (let q = 0; q < NUM_QUBITS; q++) {
         const corrAngle = dt * coupling * stepPhase * (q + 1) * 0.15;
         lines.push(`rz(${clampAngle(corrAngle).toFixed(8)}) q[${q}];`);
