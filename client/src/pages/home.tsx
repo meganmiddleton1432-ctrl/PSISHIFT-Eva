@@ -9,9 +9,9 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Mic, MicOff } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Mic } from "lucide-react";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
-import { AcousticSensorPanel, computeMetrics, drawWaveform, drawSpectrum } from "@/components/acoustic-sensor-panel";
+import { AcousticSensorPanel, computeMetrics } from "@/components/acoustic-sensor-panel";
 import type { AcousticMetrics } from "@/components/acoustic-sensor-panel";
 import { apiRequest } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -1912,178 +1912,6 @@ interface UploadedFile {
   size: number;
 }
 
-function InlineAcousticSensor({ onClose }: { onClose: () => void }) {
-  const [isActive, setIsActive] = useState(false);
-  const [metrics, setMetrics] = useState<AcousticMetrics | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const animFrameRef = useRef<number>(0);
-  const sendIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const prevSpectrumRef = useRef<Float32Array | null>(null);
-
-  const waveformCanvasRef = useRef<HTMLCanvasElement>(null);
-  const spectrumCanvasRef = useRef<HTMLCanvasElement>(null);
-
-  const stopSensor = useCallback(() => {
-    if (animFrameRef.current) {
-      cancelAnimationFrame(animFrameRef.current);
-      animFrameRef.current = 0;
-    }
-    if (sendIntervalRef.current) {
-      clearInterval(sendIntervalRef.current);
-      sendIntervalRef.current = null;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(t => t.stop());
-      streamRef.current = null;
-    }
-    if (audioContextRef.current) {
-      audioContextRef.current.close();
-      audioContextRef.current = null;
-    }
-    analyserRef.current = null;
-    prevSpectrumRef.current = null;
-    setIsActive(false);
-    setMetrics(null);
-  }, []);
-
-  const startSensor = useCallback(async () => {
-    setError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-
-      const audioCtx = new AudioContext();
-      audioContextRef.current = audioCtx;
-
-      const source = audioCtx.createMediaStreamSource(stream);
-      const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 2048;
-      analyser.smoothingTimeConstant = 0.8;
-      source.connect(analyser);
-      analyserRef.current = analyser;
-
-      setIsActive(true);
-
-      const draw = () => {
-        if (!analyserRef.current) return;
-        if (waveformCanvasRef.current) drawWaveform(waveformCanvasRef.current, analyserRef.current);
-        if (spectrumCanvasRef.current) drawSpectrum(spectrumCanvasRef.current, analyserRef.current);
-        animFrameRef.current = requestAnimationFrame(draw);
-      };
-      draw();
-
-      sendIntervalRef.current = setInterval(() => {
-        if (!analyserRef.current || !audioContextRef.current) return;
-        const { metrics: m, spectrum } = computeMetrics(
-          analyserRef.current,
-          audioContextRef.current.sampleRate,
-          prevSpectrumRef.current
-        );
-        prevSpectrumRef.current = spectrum;
-        setMetrics(m);
-        apiRequest("POST", "/api/acoustic-sensor", m).catch(() => {});
-      }, 200);
-    } catch {
-      setError("Microphone access denied. Please allow microphone permissions.");
-      stopSensor();
-    }
-  }, [stopSensor]);
-
-  useEffect(() => {
-    return () => {
-      stopSensor();
-    };
-  }, [stopSensor]);
-
-  return (
-    <div className="max-w-2xl mx-auto px-4 py-2 space-y-2" data-testid="panel-inline-acoustic">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          {isActive ? <Mic className="h-3 w-3 text-chart-1" /> : <MicOff className="h-3 w-3 text-muted-foreground" />}
-          <span className="text-[11px] font-medium text-muted-foreground">Acoustic Sensing</span>
-          <Badge variant={isActive ? "default" : "secondary"} className="text-[10px]" data-testid="badge-inline-acoustic-status">
-            {isActive ? "Active" : "Inactive"}
-          </Badge>
-        </div>
-        <div className="flex items-center gap-1">
-          <Button
-            size="sm"
-            variant={isActive ? "destructive" : "default"}
-            onClick={() => { if (isActive) stopSensor(); else startSensor(); }}
-            data-testid="button-inline-toggle-acoustic"
-          >
-            {isActive ? <><MicOff className="h-3 w-3 mr-1" /> Stop</> : <><Mic className="h-3 w-3 mr-1" /> Start</>}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onClose}
-            data-testid="button-inline-acoustic-close"
-          >
-            <X className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </div>
-
-      {error && (
-        <p className="text-xs text-destructive" data-testid="text-inline-acoustic-error">{error}</p>
-      )}
-
-      {isActive && (
-        <div className="flex gap-2 items-start" data-testid="inline-acoustic-visuals">
-          <div className="flex-1 space-y-1">
-            <canvas
-              ref={waveformCanvasRef}
-              width={200}
-              height={48}
-              className="w-full rounded-sm"
-              data-testid="canvas-inline-waveform"
-            />
-            <canvas
-              ref={spectrumCanvasRef}
-              width={200}
-              height={32}
-              className="w-full rounded-sm"
-              data-testid="canvas-inline-spectrum"
-            />
-          </div>
-          {metrics && (
-            <div className="grid grid-cols-3 gap-1 flex-shrink-0" data-testid="inline-acoustic-metrics-grid">
-              <div className="p-1 rounded bg-muted/40 text-center">
-                <p className="text-[8px] text-muted-foreground">Amp</p>
-                <p className="text-[10px] font-mono font-medium" data-testid="inline-metric-amplitude">{metrics.amplitude.toFixed(2)}</p>
-              </div>
-              <div className="p-1 rounded bg-muted/40 text-center">
-                <p className="text-[8px] text-muted-foreground">Freq</p>
-                <p className="text-[10px] font-mono font-medium" data-testid="inline-metric-dominant-freq">{metrics.dominantFrequency.toFixed(0)}</p>
-              </div>
-              <div className="p-1 rounded bg-muted/40 text-center">
-                <p className="text-[8px] text-muted-foreground">RMS</p>
-                <p className="text-[10px] font-mono font-medium" data-testid="inline-metric-rms">{metrics.rmsLevel.toFixed(3)}</p>
-              </div>
-              <div className="p-1 rounded bg-muted/40 text-center">
-                <p className="text-[8px] text-muted-foreground">Low</p>
-                <p className="text-[10px] font-mono font-medium" data-testid="inline-metric-low-energy">{metrics.lowEnergy.toFixed(2)}</p>
-              </div>
-              <div className="p-1 rounded bg-muted/40 text-center">
-                <p className="text-[8px] text-muted-foreground">Mid</p>
-                <p className="text-[10px] font-mono font-medium" data-testid="inline-metric-mid-energy">{metrics.midEnergy.toFixed(2)}</p>
-              </div>
-              <div className="p-1 rounded bg-muted/40 text-center">
-                <p className="text-[8px] text-muted-foreground">High</p>
-                <p className="text-[10px] font-mono font-medium" data-testid="inline-metric-high-energy">{metrics.highEnergy.toFixed(2)}</p>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export default function Home() {
   const { toast } = useToast();
@@ -2110,7 +1938,63 @@ export default function Home() {
     return "";
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [micOpen, setMicOpen] = useState(false);
+  const [micActive, setMicActive] = useState(false);
+  const micAudioContextRef = useRef<AudioContext | null>(null);
+  const micAnalyserRef = useRef<AnalyserNode | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const micSendIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const micPrevSpectrumRef = useRef<Float32Array | null>(null);
+
+  const stopMic = useCallback(() => {
+    if (micSendIntervalRef.current) {
+      clearInterval(micSendIntervalRef.current);
+      micSendIntervalRef.current = null;
+    }
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach(t => t.stop());
+      micStreamRef.current = null;
+    }
+    if (micAudioContextRef.current) {
+      micAudioContextRef.current.close();
+      micAudioContextRef.current = null;
+    }
+    micAnalyserRef.current = null;
+    micPrevSpectrumRef.current = null;
+    setMicActive(false);
+  }, []);
+
+  const startMic = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micStreamRef.current = stream;
+      const audioCtx = new AudioContext();
+      micAudioContextRef.current = audioCtx;
+      const source = audioCtx.createMediaStreamSource(stream);
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.8;
+      source.connect(analyser);
+      micAnalyserRef.current = analyser;
+      setMicActive(true);
+      micSendIntervalRef.current = setInterval(() => {
+        if (!micAnalyserRef.current || !micAudioContextRef.current) return;
+        const { metrics: m, spectrum } = computeMetrics(
+          micAnalyserRef.current,
+          micAudioContextRef.current.sampleRate,
+          micPrevSpectrumRef.current
+        );
+        micPrevSpectrumRef.current = spectrum;
+        apiRequest("POST", "/api/acoustic-sensor", m).catch(() => {});
+      }, 200);
+    } catch {
+      toast({ title: "Microphone access denied", description: "Please allow microphone permissions.", variant: "destructive" });
+      stopMic();
+    }
+  }, [stopMic, toast]);
+
+  useEffect(() => {
+    return () => { stopMic(); };
+  }, [stopMic]);
   const [showEmotionalBanner, setShowEmotionalBanner] = useState(true);
   const [emotionalColor, setEmotionalColor] = useState<EmotionalColor>(DEFAULT_AURA);
   const [isDark, setIsDark] = useState(() => {
@@ -2613,11 +2497,6 @@ export default function Home() {
 
         <div className="p-4 border-t border-border bg-background/80 backdrop-blur-sm relative">
           <div className="max-w-2xl mx-auto space-y-2">
-            {micOpen && (
-              <div className="absolute bottom-full left-0 right-0 pb-2 px-4 z-50" data-testid="inline-acoustic-container">
-                <InlineAcousticSensor onClose={() => setMicOpen(false)} />
-              </div>
-            )}
             {uploadedFiles.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {uploadedFiles.map((file) => (
@@ -2668,11 +2547,11 @@ export default function Home() {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={() => setMicOpen(!micOpen)}
+                  onClick={() => { if (micActive) stopMic(); else startMic(); }}
                   data-testid="button-mic-toggle"
-                  className={`h-8 w-8 ${micOpen ? 'text-chart-1' : ''}`}
+                  className={`h-8 w-8 ${micActive ? 'text-chart-1' : ''}`}
                 >
-                  {micOpen ? <Mic className="h-4 w-4 animate-pulse" /> : <Mic className="h-4 w-4" />}
+                  {micActive ? <Mic className="h-4 w-4 animate-pulse" /> : <Mic className="h-4 w-4" />}
                 </Button>
                 <Input
                   value={input}
