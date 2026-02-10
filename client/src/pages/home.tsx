@@ -2192,6 +2192,30 @@ export default function Home() {
         </div>
 
         <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1 text-xs"
+            data-testid="button-new-chat"
+            onClick={async () => {
+              try {
+                const sessionId = localStorage.getItem('evaSessionId');
+                const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+                if (sessionId) headers['X-Session-Id'] = sessionId;
+                const res = await fetch('/api/clear-chat', { method: 'POST', headers });
+                const data = await res.json();
+                if (data.sessionId) {
+                  localStorage.setItem('evaSessionId', data.sessionId);
+                }
+                setMessages([]);
+              } catch (e) {
+                console.error('Failed to clear chat:', e);
+              }
+            }}
+          >
+            <RefreshCw className="h-3 w-3" />
+            <span className="hidden sm:inline">New Chat</span>
+          </Button>
           <Badge variant="outline" className="font-mono text-[10px] hidden sm:flex">
             Iter: {aiState?.iteration ?? 0}
           </Badge>

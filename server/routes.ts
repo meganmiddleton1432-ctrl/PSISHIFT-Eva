@@ -1939,6 +1939,22 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
     });
   });
 
+  app.post("/api/clear-chat", async (req, res) => {
+    const sessionId = req.headers['x-session-id'] as string || req.cookies?.sessionId;
+    if (sessionId) {
+      sessionChats.delete(sessionId);
+      sessionConversationMap.delete(sessionId);
+      loadedSessions.delete(sessionId);
+    }
+    const newSessionId = crypto.randomUUID();
+    res.cookie('sessionId', newSessionId, {
+      httpOnly: true,
+      maxAge: SESSION_MAX_AGE,
+      sameSite: 'lax'
+    });
+    res.json({ success: true, sessionId: newSessionId });
+  });
+
   // Boost PSI to infinity
   app.post("/api/boost-psi", async (req, res) => {
     aiState = boostPsiToMax(aiState);
