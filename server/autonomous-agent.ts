@@ -5454,6 +5454,9 @@ const quantumEvolveTool: Tool = {
   },
   async execute(params, context) {
     try {
+      if (!context.aiState?.quantumState?.fourierCoeffs || !context.aiState?.quantumState?.populations) {
+        return { success: false, output: null, error: 'Quantum state not initialized — no Fourier coefficients or populations available' };
+      }
       const dt = (params.dt as number) || 0.05;
       const fourierCoeffs = context.aiState.quantumState.fourierCoeffs;
       const populations = context.aiState.quantumState.populations;
