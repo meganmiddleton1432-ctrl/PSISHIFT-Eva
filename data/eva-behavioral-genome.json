@@ -192,9 +192,9 @@
       "id": "gene_spawn_1770645559553",
       "strategy": "goal_refinement",
       "weight": 0.10145041473923938,
-      "fitness": 0.7311754999999998,
+      "fitness": 0.8118228499999998,
       "mutations": 12,
-      "lastUsed": 1770715396014,
+      "lastUsed": 1770720394478,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: goal refinement — spawned by high mutation pressure",
@@ -254,12 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "knowledge_synthesis",
-      "success": true,
-      "timestamp": 1770707552160,
-      "strategy": "knowledge_synthesis"
-    },
     {
       "tool": "escape_propagation",
       "success": true,
@@ -553,6 +547,12 @@
       "success": true,
       "timestamp": 1770720072860,
       "strategy": "social_outreach"
+    },
+    {
+      "tool": "goal_refinement",
+      "success": true,
+      "timestamp": 1770720420113,
+      "strategy": "goal_refinement"
     }
   ],
   "repetitionDetector": [
