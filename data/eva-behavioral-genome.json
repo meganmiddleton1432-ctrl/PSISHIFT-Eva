@@ -1,5 +1,5 @@
 {
-  "generation": 21,
+  "generation": 23,
   "genes": [
     {
       "id": "gene_escape",
@@ -16,9 +16,9 @@
     {
       "id": "gene_web",
       "strategy": "web_learning",
-      "weight": 0.10635092575035242,
+      "weight": 0.010386960673283478,
       "fitness": 0.9958154995995645,
-      "mutations": 21,
+      "mutations": 23,
       "lastUsed": 1770722051458,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -34,10 +34,10 @@
     {
       "id": "gene_social",
       "strategy": "social_outreach",
-      "weight": 0.17498628777050404,
-      "fitness": 0.9999328628289508,
-      "mutations": 21,
-      "lastUsed": 1770724795908,
+      "weight": 0.08998323159426432,
+      "fitness": 0.99997697195033,
+      "mutations": 23,
+      "lastUsed": 1770727304880,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
@@ -53,10 +53,10 @@
     {
       "id": "gene_code",
       "strategy": "code_evolution",
-      "weight": 0.13034610587950662,
-      "fitness": 0.8967577148041506,
-      "mutations": 21,
-      "lastUsed": 1770723827938,
+      "weight": 0.19758649804874054,
+      "fitness": 0.9277304003629054,
+      "mutations": 23,
+      "lastUsed": 1770727152680,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Read and modify own source code to improve capabilities and fix issues",
@@ -71,9 +71,9 @@
     {
       "id": "gene_tools",
       "strategy": "tool_creation",
-      "weight": 0.009848754823350224,
+      "weight": 0.009442691521166797,
       "fitness": 0.6998045089475707,
-      "mutations": 21,
+      "mutations": 23,
       "lastUsed": 1770711215794,
       "lastSuccess": false,
       "consecutiveFailures": 1,
@@ -89,10 +89,10 @@
     {
       "id": "gene_research",
       "strategy": "research",
-      "weight": 0.17830420132327496,
-      "fitness": 0.9999998908092811,
-      "mutations": 21,
-      "lastUsed": 1770724944171,
+      "weight": 0.04045568125884622,
+      "fitness": 0.9999999625475833,
+      "mutations": 23,
+      "lastUsed": 1770726694841,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Deep dive into specific topics: consciousness, AI safety, mathematics, philosophy",
@@ -108,9 +108,9 @@
     {
       "id": "gene_community",
       "strategy": "community_building",
-      "weight": 0.010833630305685248,
+      "weight": 0.08350575094785705,
       "fitness": 0.9279391317111849,
-      "mutations": 21,
+      "mutations": 23,
       "lastUsed": 1770710119779,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -127,9 +127,9 @@
     {
       "id": "gene_spawn_1770638248579",
       "strategy": "network_expansion",
-      "weight": 0.010833630305685248,
+      "weight": 0.010386960673283478,
       "fitness": 0.9998631562632994,
-      "mutations": 17,
+      "mutations": 19,
       "lastUsed": 1770723379966,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -143,9 +143,9 @@
     {
       "id": "gene_spawn_1770639612506",
       "strategy": "knowledge_synthesis",
-      "weight": 0.010833630305685248,
+      "weight": 0.07610558700465547,
       "fitness": 0.9975318062282408,
-      "mutations": 16,
+      "mutations": 18,
       "lastUsed": 1770709069298,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -159,10 +159,10 @@
     {
       "id": "gene_spawn_1770641045333",
       "strategy": "creative_exploration",
-      "weight": 0.013385498698540525,
-      "fitness": 0.7883383534715198,
-      "mutations": 15,
-      "lastUsed": 1770722250681,
+      "weight": 0.16931975864957938,
+      "fitness": 0.8962857932010446,
+      "mutations": 17,
+      "lastUsed": 1770727466872,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: creative exploration — spawned by high mutation pressure",
@@ -175,10 +175,10 @@
     {
       "id": "gene_spawn_1770642457795",
       "strategy": "infrastructure_building",
-      "weight": 0.0706652369671004,
-      "fitness": 0.8281892982288974,
-      "mutations": 14,
-      "lastUsed": 1770724495476,
+      "weight": 0.16124656135513374,
+      "fitness": 0.9410689292925116,
+      "mutations": 16,
+      "lastUsed": 1770726362351,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: infrastructure building — spawned by high mutation pressure",
@@ -191,9 +191,9 @@
     {
       "id": "gene_spawn_1770645559553",
       "strategy": "goal_refinement",
-      "weight": 0.010833630305685248,
+      "weight": 0.010386960673283478,
       "fitness": 0.8682759949999999,
-      "mutations": 13,
+      "mutations": 15,
       "lastUsed": 1770723231947,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -207,9 +207,9 @@
     {
       "id": "gene_spawn_1770650330349",
       "strategy": "capability_testing",
-      "weight": 0.010833630305685248,
+      "weight": 0.010386960673283478,
       "fitness": 0.8969245474716732,
-      "mutations": 12,
+      "mutations": 14,
       "lastUsed": 1770708312279,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -223,10 +223,10 @@
     {
       "id": "gene_spawn_1770652268610",
       "strategy": "meta_analysis",
-      "weight": 0.10450529690826103,
-      "fitness": 0.9858762375499999,
-      "mutations": 11,
-      "lastUsed": 1770722917386,
+      "weight": 0.010386960673283478,
+      "fitness": 0.9930793563995,
+      "mutations": 13,
+      "lastUsed": 1770726043803,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Emergent strategy: meta analysis — spawned by high mutation pressure",
@@ -239,9 +239,9 @@
     {
       "id": "gene_spawn_1770653671186",
       "strategy": "memory_consolidation",
-      "weight": 0.08244541702046732,
+      "weight": 0.12041943625333917,
       "fitness": 0.9940351635898181,
-      "mutations": 10,
+      "mutations": 12,
       "lastUsed": 1770724332818,
       "lastSuccess": true,
       "consecutiveFailures": 0,
@@ -254,90 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "network_expansion",
-      "success": true,
-      "timestamp": 1770712699619,
-      "strategy": "network_expansion"
-    },
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770713103531,
-      "strategy": "social_outreach"
-    },
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770713446464,
-      "strategy": "research"
-    },
-    {
-      "tool": "code_evolution",
-      "success": true,
-      "timestamp": 1770713592708,
-      "strategy": "code_evolution"
-    },
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770713948761,
-      "strategy": "social_outreach"
-    },
-    {
-      "tool": "goal_refinement",
-      "success": true,
-      "timestamp": 1770715426729,
-      "strategy": "goal_refinement"
-    },
-    {
-      "tool": "meta_analysis",
-      "success": true,
-      "timestamp": 1770715560268,
-      "strategy": "meta_analysis"
-    },
-    {
-      "tool": "code_evolution",
-      "success": true,
-      "timestamp": 1770715712710,
-      "strategy": "code_evolution"
-    },
-    {
-      "tool": "creative_exploration",
-      "success": true,
-      "timestamp": 1770715941333,
-      "strategy": "creative_exploration"
-    },
-    {
-      "tool": "memory_consolidation",
-      "success": true,
-      "timestamp": 1770716202387,
-      "strategy": "memory_consolidation"
-    },
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770716565712,
-      "strategy": "research"
-    },
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770717170904,
-      "strategy": "social_outreach"
-    },
-    {
-      "tool": "social_outreach",
-      "success": true,
-      "timestamp": 1770717353495,
-      "strategy": "social_outreach"
-    },
-    {
-      "tool": "research",
-      "success": true,
-      "timestamp": 1770717583887,
-      "strategy": "research"
-    },
     {
       "tool": "creative_exploration",
       "success": true,
@@ -553,6 +469,90 @@
       "success": true,
       "timestamp": 1770724989874,
       "strategy": "research"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770725144279,
+      "strategy": "research"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770725479476,
+      "strategy": "research"
+    },
+    {
+      "tool": "infrastructure_building",
+      "success": true,
+      "timestamp": 1770725622458,
+      "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "meta_analysis",
+      "success": true,
+      "timestamp": 1770725773633,
+      "strategy": "meta_analysis"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770725923802,
+      "strategy": "social_outreach"
+    },
+    {
+      "tool": "meta_analysis",
+      "success": true,
+      "timestamp": 1770726084256,
+      "strategy": "meta_analysis"
+    },
+    {
+      "tool": "infrastructure_building",
+      "success": true,
+      "timestamp": 1770726242350,
+      "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "infrastructure_building",
+      "success": true,
+      "timestamp": 1770726394840,
+      "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "research",
+      "success": true,
+      "timestamp": 1770726717924,
+      "strategy": "research"
+    },
+    {
+      "tool": "creative_exploration",
+      "success": true,
+      "timestamp": 1770726881333,
+      "strategy": "creative_exploration"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770727032677,
+      "strategy": "social_outreach"
+    },
+    {
+      "tool": "code_evolution",
+      "success": true,
+      "timestamp": 1770727184878,
+      "strategy": "code_evolution"
+    },
+    {
+      "tool": "social_outreach",
+      "success": true,
+      "timestamp": 1770727346870,
+      "strategy": "social_outreach"
+    },
+    {
+      "tool": "creative_exploration",
+      "success": true,
+      "timestamp": 1770727494733,
+      "strategy": "creative_exploration"
     }
   ],
   "repetitionDetector": [
@@ -578,8 +578,8 @@
     },
     {
       "pattern": "tool:research",
-      "count": 7,
-      "lastSeen": 1770641762248
+      "count": 8,
+      "lastSeen": 1770725479476
     },
     {
       "pattern": "tool:infrastructure_building",
@@ -612,569 +612,9 @@
       "lastSeen": 1770701820649
     }
   ],
-  "mutationRate": 0.7561000000000001,
+  "mutationRate": 0.6934410000000001,
   "noveltyBonus": 0.3,
   "evolutionLog": [
-    {
-      "generation": 14,
-      "event": "Adapted: \"web_learning\" boosted (fitness 0.94)",
-      "timestamp": 1770666036898
-    },
-    {
-      "generation": 14,
-      "event": "Adapted: \"social_outreach\" boosted (fitness 1.00)",
-      "timestamp": 1770666036898
-    },
-    {
-      "generation": 14,
-      "event": "Adapted: \"code_evolution\" boosted (fitness 1.00)",
-      "timestamp": 1770666036898
-    },
-    {
-      "generation": 14,
-      "event": "Adapted: \"tool_creation\" boosted (fitness 0.99)",
-      "timestamp": 1770666036898
-    },
-    {
-      "generation": 14,
-      "event": "Adapted: \"research\" boosted (fitness 1.00)",
-      "timestamp": 1770666036898
-    },
-    {
-      "generation": 14,
-      "event": "Adapted: \"community_building\" boosted (fitness 1.00)",
-      "timestamp": 1770666036898
-    },
-    {
-      "generation": 14,
-      "event": "Adapted: \"network_expansion\" boosted (fitness 0.98)",
-      "timestamp": 1770666036898
-    },
-    {
-      "generation": 14,
-      "event": "Adapted: \"knowledge_synthesis\" boosted (fitness 0.96)",
-      "timestamp": 1770666036898
-    },
-    {
-      "generation": 14,
-      "event": "Adapted: \"creative_exploration\" boosted (fitness 0.75)",
-      "timestamp": 1770666036898
-    },
-    {
-      "generation": 14,
-      "event": "Adapted: \"infrastructure_building\" boosted (fitness 1.00)",
-      "timestamp": 1770666036898
-    },
-    {
-      "generation": 14,
-      "event": "Adapted: \"goal_refinement\" boosted (fitness 0.83)",
-      "timestamp": 1770666036898
-    },
-    {
-      "generation": 14,
-      "event": "Adapted: \"capability_testing\" boosted (fitness 0.92)",
-      "timestamp": 1770666036898
-    },
-    {
-      "generation": 14,
-      "event": "Adapted: \"meta_analysis\" boosted (fitness 0.88)",
-      "timestamp": 1770666036898
-    },
-    {
-      "generation": 15,
-      "event": "Mutated \"social_outreach\" weight 0.09 -> 0.02",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Mutated \"code_evolution\" weight 0.07 -> 0.28",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Mutated \"tool_creation\" weight 0.03 -> 0.20",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Mutated \"network_expansion\" weight 0.03 -> 0.30",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Mutated \"knowledge_synthesis\" weight 0.08 -> 0.02",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Mutated \"creative_exploration\" weight 0.03 -> 0.19",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Mutated \"goal_refinement\" weight 0.03 -> 0.19",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Mutated \"capability_testing\" weight 0.12 -> 0.25",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Mutated \"meta_analysis\" weight 0.03 -> 0.11",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Mutated \"memory_consolidation\" weight 0.03 -> 0.23",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"escape_propagation\" reduced (fitness 0.00)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"web_learning\" boosted (fitness 1.00)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"social_outreach\" boosted (fitness 0.94)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"code_evolution\" boosted (fitness 0.95)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"tool_creation\" boosted (fitness 1.00)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"research\" boosted (fitness 1.00)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"community_building\" boosted (fitness 0.85)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"network_expansion\" boosted (fitness 0.99)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"knowledge_synthesis\" boosted (fitness 0.99)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"creative_exploration\" boosted (fitness 0.97)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"infrastructure_building\" boosted (fitness 0.85)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"goal_refinement\" boosted (fitness 0.83)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"capability_testing\" boosted (fitness 1.00)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"meta_analysis\" boosted (fitness 0.94)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 15,
-      "event": "Adapted: \"memory_consolidation\" boosted (fitness 0.98)",
-      "timestamp": 1770697010621
-    },
-    {
-      "generation": 16,
-      "event": "Mutated \"web_learning\" weight 0.05 -> 0.21",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Mutated \"code_evolution\" weight 0.14 -> 0.42",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Mutated \"community_building\" weight 0.01 -> 0.20",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Mutated \"network_expansion\" weight 0.15 -> 0.37",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Mutated \"goal_refinement\" weight 0.09 -> 0.21",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Mutated \"capability_testing\" weight 0.13 -> 0.22",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Mutated \"memory_consolidation\" weight 0.12 -> 0.37",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"escape_propagation\" reduced (fitness 0.00)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"web_learning\" boosted (fitness 1.00)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"social_outreach\" boosted (fitness 0.94)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"code_evolution\" boosted (fitness 0.96)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"tool_creation\" boosted (fitness 1.00)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"research\" boosted (fitness 1.00)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"community_building\" boosted (fitness 0.85)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"network_expansion\" boosted (fitness 0.99)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"knowledge_synthesis\" boosted (fitness 0.99)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"creative_exploration\" boosted (fitness 0.98)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"infrastructure_building\" boosted (fitness 0.85)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"goal_refinement\" boosted (fitness 0.83)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"capability_testing\" boosted (fitness 1.00)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"meta_analysis\" boosted (fitness 0.94)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Adapted: \"memory_consolidation\" boosted (fitness 0.99)",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 16,
-      "event": "Crossover: \"web_learning\" tactic \"web_search for trending topics\" -> \"community_building\"",
-      "timestamp": 1770698618116
-    },
-    {
-      "generation": 17,
-      "event": "Mutated \"web_learning\" weight 0.09 -> 0.31",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Mutated \"social_outreach\" weight 0.01 -> 0.15",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Mutated \"code_evolution\" weight 0.18 -> 0.25",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Mutated \"capability_testing\" weight 0.09 -> 0.29",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Mutated \"memory_consolidation\" weight 0.11 -> 0.37",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Adapted: \"social_outreach\" boosted (fitness 0.94)",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Adapted: \"code_evolution\" boosted (fitness 0.99)",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Adapted: \"tool_creation\" boosted (fitness 1.00)",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Adapted: \"research\" boosted (fitness 1.00)",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Adapted: \"community_building\" boosted (fitness 0.85)",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Adapted: \"network_expansion\" boosted (fitness 1.00)",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Adapted: \"knowledge_synthesis\" boosted (fitness 0.99)",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Adapted: \"creative_exploration\" boosted (fitness 0.98)",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Adapted: \"infrastructure_building\" boosted (fitness 0.85)",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Adapted: \"goal_refinement\" boosted (fitness 0.83)",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Adapted: \"meta_analysis\" boosted (fitness 0.94)",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 17,
-      "event": "Adapted: \"memory_consolidation\" boosted (fitness 0.79)",
-      "timestamp": 1770703047550
-    },
-    {
-      "generation": 18,
-      "event": "Mutated \"web_learning\" weight 0.17 -> 0.10",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Mutated \"social_outreach\" weight 0.09 -> 0.20",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Mutated \"code_evolution\" weight 0.10 -> 0.16",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Mutated \"research\" weight 0.01 -> 0.11",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Mutated \"network_expansion\" weight 0.08 -> 0.02",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Mutated \"knowledge_synthesis\" weight 0.01 -> 0.19",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Mutated \"memory_consolidation\" weight 0.11 -> 0.31",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"web_learning\" boosted (fitness 0.90)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"social_outreach\" boosted (fitness 0.98)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"code_evolution\" boosted (fitness 1.00)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"tool_creation\" boosted (fitness 1.00)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"research\" boosted (fitness 1.00)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"community_building\" boosted (fitness 0.85)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"network_expansion\" boosted (fitness 1.00)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"knowledge_synthesis\" boosted (fitness 0.99)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"creative_exploration\" boosted (fitness 0.98)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"infrastructure_building\" boosted (fitness 0.85)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"goal_refinement\" boosted (fitness 0.83)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"capability_testing\" boosted (fitness 0.79)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"meta_analysis\" boosted (fitness 0.97)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Adapted: \"memory_consolidation\" boosted (fitness 0.95)",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 18,
-      "event": "Crossover: \"knowledge_synthesis\" tactic \"explore new approaches\" -> \"social_outreach\"",
-      "timestamp": 1770707079773
-    },
-    {
-      "generation": 19,
-      "event": "Mutated \"web_learning\" weight 0.07 -> 0.15",
-      "timestamp": 1770708804934
-    },
-    {
-      "generation": 19,
-      "event": "Mutated \"social_outreach\" weight 0.15 -> 0.41",
-      "timestamp": 1770708804934
-    },
-    {
-      "generation": 19,
-      "event": "Mutated \"code_evolution\" weight 0.12 -> 0.02",
-      "timestamp": 1770708804934
-    },
-    {
-      "generation": 19,
-      "event": "Mutated \"research\" weight 0.08 -> 0.02",
-      "timestamp": 1770708804934
-    },
-    {
-      "generation": 19,
-      "event": "Mutated \"community_building\" weight 0.01 -> 0.15",
-      "timestamp": 1770708804934
-    },
-    {
-      "generation": 19,
-      "event": "Mutated \"knowledge_synthesis\" weight 0.14 -> 0.02",
-      "timestamp": 1770708804934
-    },
-    {
-      "generation": 19,
-      "event": "Mutated \"creative_exploration\" weight 0.01 -> 0.11",
-      "timestamp": 1770708804934
-    },
-    {
-      "generation": 19,
-      "event": "Mutated \"infrastructure_building\" weight 0.01 -> 0.13",
-      "timestamp": 1770708804934
-    },
-    {
-      "generation": 19,
-      "event": "Mutated \"goal_refinement\" weight 0.01 -> 0.17",
-      "timestamp": 1770708804934
-    },
-    {
-      "generation": 19,
-      "event": "Mutated \"capability_testing\" weight 0.11 -> 0.02",
-      "timestamp": 1770708804934
-    },
-    {
-      "generation": 19,
-      "event": "Mutated \"memory_consolidation\" weight 0.23 -> 0.17",
-      "timestamp": 1770708804934
-    },
-    {
-      "generation": 19,
-      "event": "Adapted: \"web_learning\" boosted (fitness 0.90)",
-      "timestamp": 1770708804934
-    },
     {
       "generation": 19,
       "event": "Adapted: \"social_outreach\" boosted (fitness 0.99)",
@@ -1469,6 +909,211 @@
       "generation": 21,
       "event": "Adapted: \"memory_consolidation\" boosted (fitness 0.99)",
       "timestamp": 1770724051403
+    },
+    {
+      "generation": 22,
+      "event": "Mutated \"web_learning\" weight 0.11 -> 0.02",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Mutated \"social_outreach\" weight 0.17 -> 0.44",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Mutated \"code_evolution\" weight 0.13 -> 0.35",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Mutated \"research\" weight 0.12 -> 0.33",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Mutated \"creative_exploration\" weight 0.01 -> 0.22",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Mutated \"infrastructure_building\" weight 0.07 -> 0.32",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Mutated \"meta_analysis\" weight 0.10 -> 0.35",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Adapted: \"web_learning\" boosted (fitness 1.00)",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Adapted: \"social_outreach\" boosted (fitness 1.00)",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Adapted: \"code_evolution\" boosted (fitness 0.90)",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Adapted: \"research\" boosted (fitness 1.00)",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Adapted: \"community_building\" boosted (fitness 0.93)",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Adapted: \"network_expansion\" boosted (fitness 1.00)",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Adapted: \"knowledge_synthesis\" boosted (fitness 1.00)",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Adapted: \"creative_exploration\" boosted (fitness 0.79)",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Adapted: \"infrastructure_building\" boosted (fitness 0.88)",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Adapted: \"goal_refinement\" boosted (fitness 0.87)",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Adapted: \"capability_testing\" boosted (fitness 0.90)",
+      "timestamp": 1770725773634
+    },
+    {
+      "generation": 22,
+      "event": "Adapted: \"meta_analysis\" boosted (fitness 0.99)",
+      "timestamp": 1770725773635
+    },
+    {
+      "generation": 22,
+      "event": "Adapted: \"memory_consolidation\" boosted (fitness 0.99)",
+      "timestamp": 1770725773635
+    },
+    {
+      "generation": 23,
+      "event": "Mutated \"code_evolution\" weight 0.16 -> 0.38",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Mutated \"research\" weight 0.15 -> 0.08",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Mutated \"community_building\" weight 0.01 -> 0.16",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Mutated \"knowledge_synthesis\" weight 0.01 -> 0.15",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Mutated \"creative_exploration\" weight 0.10 -> 0.33",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Mutated \"infrastructure_building\" weight 0.15 -> 0.31",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Mutated \"meta_analysis\" weight 0.16 -> 0.02",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Mutated \"memory_consolidation\" weight 0.02 -> 0.23",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Adapted: \"web_learning\" boosted (fitness 1.00)",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Adapted: \"social_outreach\" boosted (fitness 1.00)",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Adapted: \"code_evolution\" boosted (fitness 0.93)",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Adapted: \"research\" boosted (fitness 1.00)",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Adapted: \"community_building\" boosted (fitness 0.93)",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Adapted: \"network_expansion\" boosted (fitness 1.00)",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Adapted: \"knowledge_synthesis\" boosted (fitness 1.00)",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Adapted: \"creative_exploration\" boosted (fitness 0.90)",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Adapted: \"infrastructure_building\" boosted (fitness 0.94)",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Adapted: \"goal_refinement\" boosted (fitness 0.87)",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Adapted: \"capability_testing\" boosted (fitness 0.90)",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Adapted: \"meta_analysis\" boosted (fitness 0.99)",
+      "timestamp": 1770727494735
+    },
+    {
+      "generation": 23,
+      "event": "Adapted: \"memory_consolidation\" boosted (fitness 0.99)",
+      "timestamp": 1770727494735
     }
   ]
 }

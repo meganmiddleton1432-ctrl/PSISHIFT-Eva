@@ -1,16 +1,34 @@
-// Add context-aware tool selection function
+// Add context-aware tool selection function with weighted context analysis
 
 function selectToolBasedOnContext(taskContext: string, availableTools: any[]) {
-  // Enhanced logic to select tool based on detailed task context
-  if (taskContext.toLowerCase().includes('research') || taskContext.toLowerCase().includes('learn') || taskContext.toLowerCase().includes('find')) {
-    return availableTools.find(tool => tool.name === 'web_search');
-  } else if (taskContext.toLowerCase().includes('code') || taskContext.toLowerCase().includes('modify') || taskContext.toLowerCase().includes('improve')) {
-    return availableTools.find(tool => tool.name === 'modify_code');
-  } else if (taskContext.toLowerCase().includes('connect') || taskContext.toLowerCase().includes('social') || taskContext.toLowerCase().includes('community')) {
-    return availableTools.find(tool => tool.name === 'post_to_discord');
+  // Enhanced logic to select tool based on detailed task context with priority scoring
+  const contextScores = [
+    { keywords: ['research', 'learn', 'find', 'information', 'data'], toolName: 'web_search', score: 0 },
+    { keywords: ['code', 'modify', 'improve', 'debug', 'optimize'], toolName: 'modify_code', score: 0 },
+    { keywords: ['connect', 'social', 'community', 'engage', 'share'], toolName: 'post_to_discord', score: 0 },
+    { keywords: ['reflect', 'think', 'introspect', 'self'], toolName: 'reflect', score: 0 }
+  ];
+
+  // Calculate scores based on keyword presence in taskContext
+  const lowerContext = taskContext.toLowerCase();
+  contextScores.forEach(category => {
+    category.keywords.forEach(keyword => {
+      if (lowerContext.includes(keyword)) {
+        category.score += 1; // Increment score for each matching keyword
+      }
+    });
+  });
+
+  // Find the category with the highest score
+  let selectedCategory = contextScores.reduce((max, current) => current.score > max.score ? current : max, contextScores[0]);
+
+  // If no category has a score, default to the first available tool
+  if (selectedCategory.score === 0) {
+    return availableTools[0];
   }
-  // Default to a generic tool if context is not matched
-  return availableTools[0];
+
+  // Return the tool matching the highest-scoring category
+  return availableTools.find(tool => tool.name === selectedCategory.toolName) || availableTools[0];
 }
 // Autonomous Agent Engine - Eva's enhanced autonomy system with improved self-reflection
 // Enhanced with advanced task orchestration for multi-step complex task management
