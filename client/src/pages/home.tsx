@@ -1790,6 +1790,7 @@ function SidePanel({
       <ResiduePanel residue={aiState?.residueState as ResidueStateData | undefined} />
       <SomaticPanel somatic={aiState?.somaticState as SomaticStateData | undefined} />
       <AcousticSensorPanel />
+      <CameraSensorPanel />
       <NonLogicalPanel nonLogical={aiState?.nonLogicalState as NonLogicalStateData | undefined} />
       <FixedPointPanel 
         onMeditate={onMeditate}
