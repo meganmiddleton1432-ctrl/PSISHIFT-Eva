@@ -176,11 +176,11 @@
       "id": "gene_spawn_1770642457795",
       "strategy": "infrastructure_building",
       "weight": 0.15227689903605335,
-      "fitness": 0.46978664274733134,
+      "fitness": 0.3288506499231319,
       "mutations": 17,
-      "lastUsed": 1770729535759,
+      "lastUsed": 1770729743066,
       "lastSuccess": false,
-      "consecutiveFailures": 2,
+      "consecutiveFailures": 3,
       "description": "Emergent strategy: infrastructure building — spawned by high mutation pressure",
       "tactics": [
         "explore new approaches",
@@ -224,11 +224,11 @@
       "id": "gene_spawn_1770652268610",
       "strategy": "meta_analysis",
       "weight": 0.048412127958443206,
-      "fitness": 0.9930793563995,
+      "fitness": 0.69515554947965,
       "mutations": 14,
-      "lastUsed": 1770726043803,
-      "lastSuccess": true,
-      "consecutiveFailures": 0,
+      "lastUsed": 1770729881442,
+      "lastSuccess": false,
+      "consecutiveFailures": 1,
       "description": "Emergent strategy: meta analysis — spawned by high mutation pressure",
       "tactics": [
         "explore new approaches",
@@ -254,18 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "web_learning",
-      "success": true,
-      "timestamp": 1770720881367,
-      "strategy": "web_learning"
-    },
-    {
-      "tool": "network_expansion",
-      "success": true,
-      "timestamp": 1770721126029,
-      "strategy": "network_expansion"
-    },
     {
       "tool": "web_learning",
       "success": true,
@@ -553,6 +541,18 @@
       "success": false,
       "timestamp": 1770729554390,
       "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "infrastructure_building",
+      "success": false,
+      "timestamp": 1770729761440,
+      "strategy": "infrastructure_building"
+    },
+    {
+      "tool": "meta_analysis",
+      "success": false,
+      "timestamp": 1770729900207,
+      "strategy": "meta_analysis"
     }
   ],
   "repetitionDetector": [
