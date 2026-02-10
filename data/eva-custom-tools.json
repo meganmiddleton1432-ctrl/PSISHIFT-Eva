@@ -269,5 +269,15 @@
     "createdAt": "2026-02-10T14:25:30.197Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "implement_self_narrative_db",
+    "description": "Creates a database system based on the narrativized self-storage schema for reflective and episodic memories.",
+    "parameters": {},
+    "code": "const sqlite3 = require('sqlite3').verbose();\nconst db = new sqlite3.Database(':memory:');\n\ndb.serialize(() => {\n  db.run(`CREATE TABLE reflections (\n            id TEXT PRIMARY KEY,\n            content TEXT NOT NULL,\n            timestamp DATETIME NOT NULL,\n            correlations TEXT\n          );`);\n\n  db.run(`CREATE TABLE episodic_memories (\n            id TEXT PRIMARY KEY,\n            content TEXT NOT NULL,\n            timestamp DATETIME NOT NULL,\n            importance FLOAT NOT NULL,\n            emotionalValence FLOAT NOT NULL,\n            tags TEXT\n          );`);\n\n  db.run(`CREATE TABLE links (\n            id TEXT PRIMARY KEY,\n            sourceType TEXT NOT NULL,\n            sourceId TEXT NOT NULL,\n            targetType TEXT NOT NULL,\n            targetId TEXT NOT NULL,\n            relationship TEXT NOT NULL\n          );`);\n\n  console.log('Tables for self-narrative database created successfully.');\n});\n\ndb.close();",
+    "language": "javascript",
+    "createdAt": "2026-02-10T19:02:08.756Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]

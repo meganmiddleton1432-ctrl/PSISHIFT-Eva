@@ -74,7 +74,8 @@ export interface MetaAwareness {
   feedbackDecay: number;           // Rate at which feedback decays
 }
 
-// Emotional neural network state - weights and biases with stochastic noise (34D architecture)
+// Enhanced Emotional Neural Network State: Advanced weights and biases integration for nuanced feedback and adaptive mood modulation.
+// Proposal for improvement: Introduce dynamic scaling of weights and biases based on mood volatility to enable more responsive adaptation to emotional fluctuations.
 export interface EmotionalState {
   // Sentiment history for calculating emotional weights
   sentimentHistory: number[];      // Recent sentiment values (max 20)
