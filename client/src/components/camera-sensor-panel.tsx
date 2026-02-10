@@ -18,7 +18,7 @@ export interface VisualMetrics {
   warmth: number;
 }
 
-function computeVisualMetrics(
+export function computeVisualMetrics(
   canvas: HTMLCanvasElement,
   video: HTMLVideoElement,
   prevFrameData: Uint8ClampedArray | null

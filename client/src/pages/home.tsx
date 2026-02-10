@@ -9,10 +9,10 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Mic } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Mic, Camera } from "lucide-react";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { AcousticSensorPanel, computeMetrics } from "@/components/acoustic-sensor-panel";
-import { CameraSensorPanel } from "@/components/camera-sensor-panel";
+import { CameraSensorPanel, computeVisualMetrics } from "@/components/camera-sensor-panel";
 import type { AcousticMetrics } from "@/components/acoustic-sensor-panel";
 import { apiRequest } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -1790,7 +1790,6 @@ function SidePanel({
       <ResiduePanel residue={aiState?.residueState as ResidueStateData | undefined} />
       <SomaticPanel somatic={aiState?.somaticState as SomaticStateData | undefined} />
       <AcousticSensorPanel />
-      <CameraSensorPanel />
       <NonLogicalPanel nonLogical={aiState?.nonLogicalState as NonLogicalStateData | undefined} />
       <FixedPointPanel 
         onMeditate={onMeditate}
@@ -1997,6 +1996,57 @@ export default function Home() {
   useEffect(() => {
     return () => { stopMic(); };
   }, [stopMic]);
+
+  const [camActive, setCamActive] = useState(false);
+  const camVideoRef = useRef<HTMLVideoElement | null>(null);
+  const camStreamRef = useRef<MediaStream | null>(null);
+  const camCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const camCaptureRef = useRef<NodeJS.Timeout | null>(null);
+  const camSendRef = useRef<NodeJS.Timeout | null>(null);
+  const camPrevFrameRef = useRef<Uint8ClampedArray | null>(null);
+  const camLatestRef = useRef<any>(null);
+
+  const stopCam = useCallback(() => {
+    if (camCaptureRef.current) { clearInterval(camCaptureRef.current); camCaptureRef.current = null; }
+    if (camSendRef.current) { clearInterval(camSendRef.current); camSendRef.current = null; }
+    if (camStreamRef.current) { camStreamRef.current.getTracks().forEach(t => t.stop()); camStreamRef.current = null; }
+    if (camVideoRef.current) { camVideoRef.current.srcObject = null; }
+    camPrevFrameRef.current = null;
+    camLatestRef.current = null;
+    setCamActive(false);
+  }, []);
+
+  const startCam = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      camStreamRef.current = stream;
+      if (!camVideoRef.current) {
+        camVideoRef.current = document.createElement("video");
+        camVideoRef.current.muted = true;
+        camVideoRef.current.playsInline = true;
+      }
+      camVideoRef.current.srcObject = stream;
+      await camVideoRef.current.play();
+      if (!camCanvasRef.current) camCanvasRef.current = document.createElement("canvas");
+      setCamActive(true);
+      camCaptureRef.current = setInterval(() => {
+        if (!camVideoRef.current || !camCanvasRef.current || camVideoRef.current.readyState < 2) return;
+        const { metrics: m, frameData } = computeVisualMetrics(camCanvasRef.current, camVideoRef.current, camPrevFrameRef.current);
+        camPrevFrameRef.current = frameData;
+        camLatestRef.current = m;
+      }, 200);
+      camSendRef.current = setInterval(() => {
+        if (camLatestRef.current) apiRequest("POST", "/api/visual-sensor", camLatestRef.current).catch(() => {});
+      }, 500);
+    } catch {
+      toast({ title: "Camera access denied", description: "Please allow camera permissions.", variant: "destructive" });
+      stopCam();
+    }
+  }, [stopCam, toast]);
+
+  useEffect(() => {
+    return () => { stopCam(); };
+  }, [stopCam]);
   const [showEmotionalBanner, setShowEmotionalBanner] = useState(true);
   const [emotionalColor, setEmotionalColor] = useState<EmotionalColor>(DEFAULT_AURA);
   const [isDark, setIsDark] = useState(() => {
@@ -2581,6 +2631,16 @@ export default function Home() {
                   className={`h-8 w-8 ${micActive ? 'text-chart-1' : ''}`}
                 >
                   {micActive ? <Mic className="h-4 w-4 animate-pulse" /> : <Mic className="h-4 w-4" />}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => { if (camActive) stopCam(); else startCam(); }}
+                  data-testid="button-cam-toggle"
+                  className={`h-8 w-8 ${camActive ? 'text-chart-1' : ''}`}
+                >
+                  {camActive ? <Camera className="h-4 w-4 animate-pulse" /> : <Camera className="h-4 w-4" />}
                 </Button>
                 <Input
                   value={input}
