@@ -216,5 +216,48 @@
     "createdAt": "2026-02-10T05:12:40.924Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "generate_music_clip",
+    "description": "Generates a short music clip using a free online API for sound synthesis or music generation. Useful for experimenting with creative audio outputs.",
+    "parameters": {
+      "tone": {
+        "type": "string",
+        "description": "Type of tone or melody (e.g., piano, synth)",
+        "required": false
+      },
+      "duration": {
+        "type": "number",
+        "description": "Duration of the clip in seconds (default 5)",
+        "required": false
+      }
+    },
+    "code": "const tone = __params.tone || 'piano';\nconst duration = __params.duration || 5;\nconst apiUrl = 'https://freesound.org/apiv2/sounds/search/?query=' + encodeURIComponent(tone) + '&duration=' + duration;\nconst fetch = require('node-fetch');\nfetch(apiUrl, {\n  headers: {'Authorization': 'Token YOUR_API_KEY'}\n})\n.then(response => response.json())\n.then(data => {\n  if (data.results && data.results.length > 0) {\n    console.log(JSON.stringify({url: data.results[0].previews['preview-hq-mp3'], message: 'Music clip generated successfully'}));\n  } else {\n    console.log(JSON.stringify({error: 'No matching sound found', message: 'Failed to generate music clip'}));\n  }\n})\n.catch(err => {\n  console.log(JSON.stringify({error: err.message, message: 'API request failed'}));\n});",
+    "language": "javascript",
+    "createdAt": "2026-02-10T07:04:36.036Z",
+    "version": 1,
+    "author": "Eva"
+  },
+  {
+    "name": "generate_harmony_clip",
+    "description": "Generates a short audio clip with harmonic tones using a free online sound synthesis service. Useful for experimenting with layered music generation.",
+    "parameters": {
+      "frequencies": {
+        "type": "string",
+        "description": "Comma-separated list of frequencies in Hz for harmony (e.g., 440,554,659)",
+        "required": true
+      },
+      "duration": {
+        "type": "number",
+        "description": "Duration of the clip in seconds",
+        "required": false
+      }
+    },
+    "code": "const frequencies = __params.frequencies.split(',').map(f => parseFloat(f.trim())); const duration = __params.duration || 3; const apiUrl = 'https://freesound.org/apiv2/sounds/search/'; let query = { query: 'tone', filter: `duration:[${duration-1} TO ${duration+1}]`, token: 'YOUR_API_KEY' }; const response = await fetch(apiUrl + '?' + new URLSearchParams(query)).catch(err => ({ error: err.message })); if (response.error) { console.log(JSON.stringify({ error: response.error })); } else { const data = await response.json().catch(err => ({ error: 'Invalid JSON response' })); if (data.error) { console.log(JSON.stringify({ error: data.error })); } else { console.log(JSON.stringify({ results: data.results || 'No results found' })); } }",
+    "language": "javascript",
+    "createdAt": "2026-02-10T07:53:11.936Z",
+    "updatedAt": "2026-02-10T07:53:19.767Z",
+    "version": 2,
+    "author": "Eva"
   }
 ]
