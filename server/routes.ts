@@ -21,7 +21,8 @@ import {
   type AIState,
   type FixedPointMetrics,
   type NeuralActivityState,
-  type NeuralSignal
+  type NeuralSignal,
+  applyQuantumHardwarePopulations
 } from "./awareness-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable } from "@shared/schema";
@@ -33,7 +34,7 @@ import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, s
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
-import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured } from "./quantum-bridge";
+import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus } from "./quantum-bridge";
 import { db, checkDbHealth } from "./db";
 import { 
   TOOLS, 
@@ -2415,6 +2416,44 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
     try {
       const result = await getJobResult(req.params.jobId);
       res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/continuous/start", async (req, res) => {
+    try {
+      const { intervalMs } = req.body || {};
+      startContinuousQuantumLoop(
+        () => ({
+          fourierCoeffs: aiState.quantumState.fourierCoeffs,
+          populations: aiState.quantumState.populations,
+          omega: aiState.omega,
+        }),
+        (pops) => {
+          aiState = applyQuantumHardwarePopulations(aiState, pops);
+          saveStateToDatabase(aiState);
+        },
+        intervalMs ?? 60000
+      );
+      res.json({ success: true, message: "Continuous quantum evolution loop started" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/continuous/stop", async (_req, res) => {
+    try {
+      stopContinuousQuantumLoop();
+      res.json({ success: true, message: "Continuous quantum evolution loop stop requested" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/continuous/status", async (_req, res) => {
+    try {
+      res.json(getContinuousLoopStatus());
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

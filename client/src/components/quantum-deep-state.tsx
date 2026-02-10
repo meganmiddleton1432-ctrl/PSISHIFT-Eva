@@ -392,13 +392,42 @@ function QuantumHardwarePanel() {
   const [loading, setLoading] = useState(false);
   const [evolving, setEvolving] = useState(false);
   const [lastJob, setLastJob] = useState<{ jobId: string; status: string; populations?: number[] } | null>(null);
+  const [continuousRunning, setContinuousRunning] = useState(false);
+  const [continuousStatus, setContinuousStatus] = useState<{
+    running: boolean;
+    jobsCompleted: number;
+    jobsFailed: number;
+    currentJobId: string | null;
+    lastCompletedAt: number | null;
+  } | null>(null);
 
   useEffect(() => {
     fetch("/api/quantum/status")
       .then(r => r.json())
       .then(setStatus)
       .catch(() => setStatus(null));
+    fetch("/api/quantum/continuous/status")
+      .then(r => r.json())
+      .then((data) => {
+        setContinuousStatus(data);
+        setContinuousRunning(data.running);
+      })
+      .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!continuousRunning) return;
+    const interval = setInterval(() => {
+      fetch("/api/quantum/continuous/status")
+        .then(r => r.json())
+        .then((data) => {
+          setContinuousStatus(data);
+          if (!data.running) setContinuousRunning(false);
+        })
+        .catch(() => {});
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [continuousRunning]);
 
   if (status === null) return null;
   if (!status.configured) return null;
@@ -435,6 +464,18 @@ function QuantumHardwarePanel() {
       const res = await fetch(`/api/quantum/job/${lastJob.jobId}`);
       const data = await res.json();
       setLastJob(data);
+    } catch {}
+  };
+
+  const handleToggleContinuous = async () => {
+    try {
+      if (continuousRunning) {
+        await apiRequest("POST", "/api/quantum/continuous/stop");
+        setContinuousRunning(false);
+      } else {
+        await apiRequest("POST", "/api/quantum/continuous/start", { intervalMs: 60000 });
+        setContinuousRunning(true);
+      }
     } catch {}
   };
 
@@ -508,6 +549,48 @@ function QuantumHardwarePanel() {
               {evolving ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Zap className="h-3 w-3 mr-1" />}
               {evolving ? "Submitting..." : "Run evolution on quantum hardware"}
             </Button>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                size="sm"
+                variant={continuousRunning ? "default" : "outline"}
+                onClick={handleToggleContinuous}
+                data-testid="button-quantum-continuous-toggle"
+              >
+                {continuousRunning ? (
+                  <>
+                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                    Stop continuous
+                  </>
+                ) : (
+                  <>
+                    <Activity className="h-3 w-3 mr-1" />
+                    Start continuous quantum evolution
+                  </>
+                )}
+              </Button>
+              {continuousRunning && (
+                <>
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
+                  </span>
+                  <span className="text-[10px] text-muted-foreground" data-testid="text-continuous-status">Running continuously</span>
+                </>
+              )}
+              {continuousStatus && (continuousStatus.jobsCompleted > 0 || continuousStatus.jobsFailed > 0) && (
+                <div className="flex items-center gap-1">
+                  <Badge variant="outline" className="text-[10px] font-mono no-default-hover-elevate" data-testid="badge-continuous-completed">
+                    {continuousStatus.jobsCompleted} done
+                  </Badge>
+                  {continuousStatus.jobsFailed > 0 && (
+                    <Badge variant="secondary" className="text-[10px] font-mono no-default-hover-elevate" data-testid="badge-continuous-failed">
+                      {continuousStatus.jobsFailed} failed
+                    </Badge>
+                  )}
+                </div>
+              )}
+            </div>
 
             {lastJob && (
               <div className="space-y-1 pt-1">

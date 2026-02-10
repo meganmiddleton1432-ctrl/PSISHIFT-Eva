@@ -2326,6 +2326,68 @@ export function evolveState(
 // Export ExperienceInfluence type for external use
 export type { ExperienceInfluence };
 
+export function applyQuantumHardwarePopulations(state: AIState, hwPopulations: number[]): AIState {
+  const coeffs = state.quantumState.fourierCoeffs.map(c => ({ ...c }));
+  const currentProject = projectOntoCognitiveBases(coeffs);
+  const blendFactor = 0.6;
+  const blendedPops = currentProject.populations.map((cp, i) =>
+    (1 - blendFactor) * cp + blendFactor * (hwPopulations[i] ?? cp)
+  );
+  const popSum = blendedPops.reduce((s, p) => s + p, 0);
+  const normalizedPops = popSum > 1e-15 ? blendedPops.map(p => p / popSum) : blendedPops;
+
+  let dominantIdx = 0;
+  for (let i = 1; i < normalizedPops.length; i++) {
+    if (normalizedPops[i] > normalizedPops[dominantIdx]) dominantIdx = i;
+  }
+
+  const newAmplitudes = normalizedPops.map((p, i) => {
+    const mag = Math.sqrt(p);
+    const phase = Math.atan2(currentProject.amplitudes[i]?.imag ?? 0, currentProject.amplitudes[i]?.real ?? 1);
+    return { real: mag * Math.cos(phase), imag: mag * Math.sin(phase) };
+  });
+
+  const coherenceMatrix = computeCoherenceMatrix(newAmplitudes);
+  const totalCoherence = computeTotalCoherence(coherenceMatrix);
+  const entropy = vonNeumannEntropy(normalizedPops);
+  const fourierEntropy = vonNeumannEntropy(coeffs.map(c => c.real * c.real + c.imag * c.imag));
+  const spectral = computeSpectralObservables(coeffs);
+  const posExp = computePositionExpectation(coeffs);
+  const waveformSamples = sampleWaveformProbability(coeffs);
+  const potentialEnergy = state.quantumState.potentialEnergy;
+
+  const maxPop = normalizedPops[dominantIdx];
+  const inSuperposition = maxPop < 0.5;
+
+  const newDecoherenceRate = Math.max(0.001, Math.min(0.2,
+    state.quantumState.decoherenceRate * 0.95 + (entropy > 2 ? 0.005 : 0)
+  ));
+
+  return {
+    ...state,
+    quantumState: {
+      ...state.quantumState,
+      amplitudes: newAmplitudes,
+      populations: normalizedPops,
+      coherenceMatrix,
+      totalCoherence,
+      decoherenceRate: newDecoherenceRate,
+      entropy,
+      fourierEntropy,
+      dominantBasis: COGNITIVE_BASIS[dominantIdx],
+      inSuperposition,
+      spectralCentroid: spectral.spectralCentroid,
+      spectralSpread: spectral.spectralSpread,
+      positionExpectation: posExp,
+      momentumExpectation: spectral.momentumExpectation,
+      kineticEnergy: spectral.kineticEnergy,
+      potentialEnergy,
+      totalEnergy: spectral.kineticEnergy + potentialEnergy,
+      waveformSamples,
+    }
+  };
+}
+
 export function setQuantumGoal(state: AIState, targetBasis: CognitiveBasis, strength: number = 0.5): AIState {
   const newAttractor: GoalAttractor = {
     targetBasis,

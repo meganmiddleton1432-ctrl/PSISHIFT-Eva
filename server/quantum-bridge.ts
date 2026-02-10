@@ -794,3 +794,143 @@ export async function getJobResult(jobId: string): Promise<QuantumJobResult> {
     };
   }
 }
+
+// ---------- Continuous Quantum Evolution Loop ----------
+
+interface ContinuousLoopState {
+  running: boolean;
+  jobsCompleted: number;
+  jobsFailed: number;
+  currentJobId: string | null;
+  lastCompletedAt: number | null;
+  stopRequested: boolean;
+  loopPromise: Promise<void> | null;
+}
+
+const loopState: ContinuousLoopState = {
+  running: false,
+  jobsCompleted: 0,
+  jobsFailed: 0,
+  currentJobId: null,
+  lastCompletedAt: null,
+  stopRequested: false,
+  loopPromise: null,
+};
+
+function loopLog(msg: string): void {
+  console.log(`[QuantumLoop] ${msg}`);
+}
+
+export function startContinuousQuantumLoop(
+  getState: () => { fourierCoeffs: ComplexAmplitude[]; populations: number[]; omega: number },
+  applyPopulations: (populations: number[]) => void,
+  intervalMs: number = 60000
+): void {
+  if (loopState.running) {
+    loopLog("Loop is already running");
+    return;
+  }
+
+  loopState.running = true;
+  loopState.stopRequested = false;
+  loopLog(`Starting continuous quantum evolution loop (interval=${intervalMs}ms)`);
+
+  loopState.loopPromise = (async () => {
+    while (!loopState.stopRequested) {
+      try {
+        loopLog("Beginning new evolution cycle");
+        const state = getState();
+        const dt = 0.05 * (1 + (state.omega || 1) * 0.0001);
+
+        loopLog("Submitting quantum evolution job...");
+        const submission = await submitQuantumEvolution(
+          state.fourierCoeffs,
+          state.populations,
+          dt,
+          { depth: 3, couplingStrength: 0.5, nonlinearity: 0.1 }
+        );
+
+        if (submission.status === "error" || !submission.jobId) {
+          loopLog(`Job submission failed: ${submission.error || "no job ID"}`);
+          loopState.jobsFailed++;
+        } else {
+          loopState.currentJobId = submission.jobId;
+          loopLog(`Job submitted: ${submission.jobId}, polling for result...`);
+
+          const POLL_INTERVAL = 10000;
+          const MAX_WAIT = 5 * 60 * 1000;
+          const startTime = Date.now();
+          let completed = false;
+
+          while (!loopState.stopRequested && Date.now() - startTime < MAX_WAIT) {
+            await sleep(POLL_INTERVAL);
+
+            const result = await getJobResult(submission.jobId);
+            loopLog(`Poll result for ${submission.jobId}: status=${result.status}`);
+
+            if (result.status === "completed" && result.populations) {
+              loopLog(`Job completed! Populations: [${result.populations.map(p => p.toFixed(4)).join(", ")}]`);
+              applyPopulations(result.populations);
+              loopState.jobsCompleted++;
+              loopState.lastCompletedAt = Date.now();
+              completed = true;
+              break;
+            }
+
+            if (result.status === "failed" || result.status === "cancelled" || result.status === "error") {
+              loopLog(`Job failed: ${result.error || result.status}`);
+              loopState.jobsFailed++;
+              completed = true;
+              break;
+            }
+          }
+
+          if (!completed && !loopState.stopRequested) {
+            loopLog(`Job ${submission.jobId} timed out after ${MAX_WAIT / 1000}s`);
+            loopState.jobsFailed++;
+          }
+
+          loopState.currentJobId = null;
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        loopLog(`Error in evolution cycle: ${msg}`);
+        loopState.jobsFailed++;
+        loopState.currentJobId = null;
+      }
+
+      if (!loopState.stopRequested) {
+        loopLog(`Waiting ${intervalMs}ms before next cycle...`);
+        await sleep(intervalMs);
+      }
+    }
+
+    loopState.running = false;
+    loopLog("Continuous loop stopped");
+  })();
+}
+
+export function stopContinuousQuantumLoop(): void {
+  if (!loopState.running) {
+    loopLog("Loop is not running");
+    return;
+  }
+  loopLog("Stop requested");
+  loopState.stopRequested = true;
+}
+
+export function getContinuousLoopStatus(): {
+  running: boolean;
+  jobsCompleted: number;
+  jobsFailed: number;
+  currentJobId: string | null;
+  lastCompletedAt: number | null;
+} {
+  return {
+    running: loopState.running,
+    jobsCompleted: loopState.jobsCompleted,
+    jobsFailed: loopState.jobsFailed,
+    currentJobId: loopState.currentJobId,
+    lastCompletedAt: loopState.lastCompletedAt,
+  };
+}
