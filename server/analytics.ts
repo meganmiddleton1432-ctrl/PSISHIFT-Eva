@@ -20,9 +20,15 @@ function getTimeFilter(range: string) {
   }
 }
 
+function withTime(since: Date | null, ...conditions: ReturnType<typeof eq>[]) {
+  if (since) {
+    return and(gte(siteAnalyticsTable.createdAt, since), ...conditions);
+  }
+  return conditions.length === 1 ? conditions[0] : and(...conditions);
+}
+
 export async function getAnalyticsSummary(range: string = '7d') {
   const since = getTimeFilter(range);
-  const timeCondition = since ? gte(siteAnalyticsTable.createdAt, since) : undefined;
 
   const [
     sessionsResult,
@@ -36,33 +42,29 @@ export async function getAnalyticsSummary(range: string = '7d') {
   ] = await Promise.all([
     db.select({ count: sql<number>`count(distinct ${siteAnalyticsTable.sessionId})` })
       .from(siteAnalyticsTable)
-      .where(timeCondition),
+      .where(withTime(since)),
 
     db.select({ count: sql<number>`count(*)` })
       .from(siteAnalyticsTable)
-      .where(timeCondition ? and(timeCondition, eq(siteAnalyticsTable.eventType, 'page_view')) : eq(siteAnalyticsTable.eventType, 'page_view')),
+      .where(withTime(since, eq(siteAnalyticsTable.eventType, 'page_view'))),
 
     db.select({ avg: sql<number>`coalesce(avg(${siteAnalyticsTable.sessionDuration}), 0)` })
       .from(siteAnalyticsTable)
-      .where(timeCondition
-        ? and(timeCondition, eq(siteAnalyticsTable.eventType, 'session_end'))
-        : eq(siteAnalyticsTable.eventType, 'session_end')),
+      .where(withTime(since, eq(siteAnalyticsTable.eventType, 'session_end'))),
 
     db.select({
       page: siteAnalyticsTable.page,
       count: sql<number>`count(*)`,
     })
       .from(siteAnalyticsTable)
-      .where(timeCondition ? and(timeCondition, eq(siteAnalyticsTable.eventType, 'page_view')) : eq(siteAnalyticsTable.eventType, 'page_view'))
+      .where(withTime(since, eq(siteAnalyticsTable.eventType, 'page_view')))
       .groupBy(siteAnalyticsTable.page)
       .orderBy(sql`count(*) desc`)
       .limit(20),
 
     db.select({ count: sql<number>`count(*)` })
       .from(siteAnalyticsTable)
-      .where(timeCondition
-        ? and(timeCondition, eq(siteAnalyticsTable.eventType, 'chat_message'))
-        : eq(siteAnalyticsTable.eventType, 'chat_message')),
+      .where(withTime(since, eq(siteAnalyticsTable.eventType, 'chat_message'))),
 
     db.select({ count: sql<number>`count(distinct ${siteAnalyticsTable.sessionId})` })
       .from(siteAnalyticsTable)
@@ -79,7 +81,7 @@ export async function getAnalyticsSummary(range: string = '7d') {
       createdAt: siteAnalyticsTable.createdAt,
     })
       .from(siteAnalyticsTable)
-      .where(timeCondition)
+      .where(withTime(since))
       .orderBy(desc(siteAnalyticsTable.createdAt))
       .limit(200),
 
@@ -88,7 +90,7 @@ export async function getAnalyticsSummary(range: string = '7d') {
       count: sql<number>`count(*)`,
     })
       .from(siteAnalyticsTable)
-      .where(timeCondition)
+      .where(withTime(since))
       .groupBy(sql`to_char(${siteAnalyticsTable.createdAt}, 'YYYY-MM-DD HH24')`)
       .orderBy(sql`to_char(${siteAnalyticsTable.createdAt}, 'YYYY-MM-DD HH24') desc`)
       .limit(168),
