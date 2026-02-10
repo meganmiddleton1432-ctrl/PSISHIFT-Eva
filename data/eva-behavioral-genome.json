@@ -17,9 +17,9 @@
       "id": "gene_web",
       "strategy": "web_learning",
       "weight": 0.15334334168538666,
-      "fitness": 0.9825718433967712,
+      "fitness": 0.9878002903777399,
       "mutations": 20,
-      "lastUsed": 1770717868942,
+      "lastUsed": 1770719532756,
       "lastSuccess": true,
       "consecutiveFailures": 0,
       "description": "Search the internet, crawl pages, learn new information and store insights",
@@ -254,12 +254,6 @@
     }
   ],
   "recentActions": [
-    {
-      "tool": "capability_testing",
-      "success": true,
-      "timestamp": 1770707260797,
-      "strategy": "capability_testing"
-    },
     {
       "tool": "creative_exploration",
       "success": true,
@@ -553,6 +547,12 @@
       "success": false,
       "timestamp": 1770719412755,
       "strategy": "creative_exploration"
+    },
+    {
+      "tool": "web_learning",
+      "success": true,
+      "timestamp": 1770719562918,
+      "strategy": "web_learning"
     }
   ],
   "repetitionDetector": [

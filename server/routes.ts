@@ -1277,7 +1277,7 @@ export async function registerRoutes(
         const recentMessages = session.messages.slice(-10);
         const conversationHistory: ChatMessage[] = recentMessages.flatMap(m => [
           { role: "user" as const, content: m.user },
-          { role: "assistant" as const, content: enforceVoice(m.assistant, m.user) }
+          { role: "assistant" as const, content: enforceVoiceRules(m.assistant, m.user) }
         ]);
         
         conversationHistory.push({ role: "user" as const, content: message });
