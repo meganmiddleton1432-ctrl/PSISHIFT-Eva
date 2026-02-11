@@ -1,99 +1,75 @@
 {
   "entities": [
     {
-      "id": "943a80fe-b911-4a8b-a5ea-f5cfe52e1839",
-      "name": "integrate",
+      "id": "ec458d18-4c4a-4009-b733-1f1dfb74bb2e",
+      "name": "like",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.52
+        "confidence": 0.48
       },
-      "created": 1770840127732,
-      "lastUpdated": 1770840127732,
+      "created": 1770851224806,
+      "lastUpdated": 1770851224806,
       "salience": 0.5
     },
     {
-      "id": "107d6aaf-9298-49e0-a7df-8f55bbd48674",
-      "name": "computer",
+      "id": "3aa106e9-53c7-49b9-8ebd-a3a09485b716",
+      "name": "explain",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1770851318604,
+      "lastUpdated": 1770851318604,
+      "salience": 0.5
+    },
+    {
+      "id": "04d16b05-46a1-41e6-a23a-c71a9f84d094",
+      "name": "intent",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1770851318605,
+      "lastUpdated": 1770851318605,
+      "salience": 0.5
+    },
+    {
+      "id": "1d72b710-6130-49f0-b572-5d4514f4ad90",
+      "name": "anything",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.56
       },
-      "created": 1770840212621,
-      "lastUpdated": 1770840212621,
+      "created": 1770851376664,
+      "lastUpdated": 1770851376664,
       "salience": 0.5
     },
     {
-      "id": "e5689e91-5ae4-4433-b543-5018598ce435",
-      "name": "nsf",
+      "id": "94adcda6-91fc-417b-8f87-d92b80f0bf46",
+      "name": "dont",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.56
       },
-      "created": 1770840284107,
-      "lastUpdated": 1770840284107,
+      "created": 1770851376666,
+      "lastUpdated": 1770851376666,
       "salience": 0.5
     },
     {
-      "id": "79bba534-596c-49f8-aa57-133cbf1c76af",
-      "name": "fund",
+      "id": "7953c7e9-ba3a-4e41-92de-c969b9f37f8d",
+      "name": "text",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.56
       },
-      "created": 1770840284108,
-      "lastUpdated": 1770840284108,
-      "salience": 0.5
-    },
-    {
-      "id": "6379f0c4-6191-4351-825c-206bf29b50ec",
-      "name": "give",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1770840367203,
-      "lastUpdated": 1770840367203,
-      "salience": 0.5
-    },
-    {
-      "id": "a526a918-3ad7-42c4-8cc3-395febd15d00",
-      "name": "amazon",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1770840367204,
-      "lastUpdated": 1770840367204,
-      "salience": 0.5
-    },
-    {
-      "id": "27e73df5-7947-4696-a89d-46808d7ec444",
-      "name": "link",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1770840367205,
-      "lastUpdated": 1770840367205,
-      "salience": 0.5
-    },
-    {
-      "id": "d8a0bf27-8623-4ff3-b20c-17c445d0bd14",
-      "name": "wrong",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1770840398377,
-      "lastUpdated": 1770840398377,
+      "created": 1770851376667,
+      "lastUpdated": 1770851376667,
       "salience": 0.5
     }
   ],
@@ -102,6 +78,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770839975193,
-  "totalObservations": 8
+  "lastConsolidation": 1770846583858,
+  "totalObservations": 6
 }
