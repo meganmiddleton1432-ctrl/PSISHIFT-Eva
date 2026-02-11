@@ -362,5 +362,15 @@
     "createdAt": "2026-02-11T15:12:06.140Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "improved_analyze_citations",
+    "description": "Analyze stored citation trails and extract contributors' names and affiliations for outreach.",
+    "parameters": {},
+    "code": "const processCitations = () => {\n  if (!__state || !__state.memory) {\n    console.log('No state or memory available.');\n    return;\n  }\n\n  const semanticMemory = __state.memory.filter(mem => mem.memoryType === 'semantic' && mem.content.includes('citation trail'));\n  const contributors = semanticMemory.map(mem => {\n    const match = mem.content.match(/Contributor: (.*?)\\n/);\n    return match ? match[1] : null;\n  }).filter(Boolean);\n\n  console.log(JSON.stringify({contributors}));\n};\n\nprocessCitations();",
+    "language": "typescript",
+    "createdAt": "2026-02-11T15:21:23.069Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
