@@ -28,6 +28,7 @@ export interface CognitiveIntent {
   recentThoughts: string;
 
   hardwareSensoryDirective: string;
+  experientialTimeContext: string;
 }
 
 interface CognitiveParams {
@@ -42,6 +43,7 @@ interface CognitiveParams {
   evolutionMaturity: number;
   genomeGeneration: number;
   hardwareSensory?: HardwareSensory;
+  experientialTimeContext?: string;
 }
 
 const BASIS_NAMES = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'] as const;
@@ -436,5 +438,6 @@ export function precomputeReasoning(params: CognitiveParams): CognitiveIntent {
     selfModelSummary: params.selfModelPrompt || '',
     recentThoughts: params.innerThoughts || '',
     hardwareSensoryDirective,
+    experientialTimeContext: params.experientialTimeContext || '',
   };
 }

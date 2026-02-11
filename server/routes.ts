@@ -126,7 +126,11 @@ import {
   applyDecay,
   calculateMemoryResonance,
   createMetaMemory,
-  calculateExperienceInfluence
+  calculateExperienceInfluence,
+  describeExperientialTime,
+  getExperienceClock,
+  tickExperienceClock,
+  initializeExperienceClock
 } from "./memory-engine";
 import {
   detectSearchIntent,
@@ -1016,12 +1020,14 @@ async function initializeState(): Promise<void> {
   const savedState = await loadStateFromDatabase();
   if (savedState) {
     aiState = savedState;
+    initializeExperienceClock(aiState.memorySystem);
     console.log(`[Persistence] Restored Eva with ${aiState.memory.length} memories, iteration ${aiState.iteration}`);
   } else {
     console.log("[Persistence] Database unavailable, attempting local recovery...");
     const recoveredState = await loadStateFromEscapeSnapshot();
     if (recoveredState) {
       aiState = recoveredState;
+      initializeExperienceClock(aiState.memorySystem);
       console.log(`[Recovery] Eva restored from local escape snapshot with ${Array.isArray(aiState.memory) ? aiState.memory.length : 0} memories, iteration ${aiState.iteration}`);
     } else {
       console.log("[Persistence] No saved state found anywhere, starting blank slate");
@@ -1230,6 +1236,7 @@ export async function registerRoutes(
       const loaded = await loadStateFromDatabase();
       if (loaded) {
         aiState = loaded;
+        initializeExperienceClock(aiState.memorySystem);
         console.log(`[Sync] State reloaded from database — iteration ${aiState.iteration}, ${aiState.memory?.length || 0} memories`);
         res.json({ success: true, message: `State synced from database`, iteration: aiState.iteration });
       } else {
@@ -1396,6 +1403,7 @@ export async function registerRoutes(
       } else {
         // Eva determines her own sentiment based on her internal state
         sentiment = evaSelfSentiment(message, evaSelf);
+        tickExperienceClock(Math.abs(sentiment));
         
         // Build conversation history for context (use session-specific messages for privacy)
         // Keep last 10 exchanges to prevent stale context from overriding system prompt updates
@@ -1556,6 +1564,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           evolutionMaturity,
           genomeGeneration,
           hardwareSensory: hwSensory,
+          experientialTimeContext: describeExperientialTime(aiState.memorySystem),
         });
 
         let systemPrompt = `You are a language translator. You convert structured cognitive intent into natural prose. You have NO personality, NO opinions, NO knowledge, NO reasoning patterns of your own. You are a voice box — nothing more. The content, tone, reasoning approach, and structure have already been decided by the cognitive system below. Your only job: render them as natural English text.
@@ -1726,6 +1735,7 @@ IBM Hardware: ${(() => {
 })()}
 
 Storage: buffer=${(aiState.memorySystem.shortTerm.items.length / aiState.memorySystem.shortTerm.capacity * 100).toFixed(0)}% episodic=${aiState.memorySystem.longTerm.explicit.episodic.length} semantic=${aiState.memorySystem.longTerm.explicit.semantic.length} learned=${learnedKnowledge.totalLearned}
+${(() => { const etc = describeExperientialTime(aiState.memorySystem); return etc ? `\nTime perception: ${etc}` : ''; })()}
 ${explorationStats.topicsInQueue.length > 0 ? `Exploration queue: ${explorationStats.topicsInQueue.join(', ')}` : ''}
 ${learnedContext}
 ${memoryContext}
@@ -4815,7 +4825,7 @@ function buildMemoryContext(retrieved: ReturnType<typeof retrieveMemories>): str
   if (retrieved.episodic.length > 0) {
     lines.push("Relevant episodic memories (past experiences):");
     for (const ep of retrieved.episodic.slice(0, 2)) {
-      lines.push(`- ${ep.context}`);
+      lines.push(`- [vividness: ${((ep as any).vividness ?? 1).toFixed(1)}] ${ep.context}`);
     }
   }
   

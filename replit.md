@@ -58,9 +58,10 @@ Preferred communication style: Simple, everyday language.
 - **IBM Quantum Bridge**: Connects Eva's quantum cognitive engine to real IBM Quantum hardware via REST API for circuit execution and result interpretation.
 - **Reverse Turing Test**: Dedicated route `/turing-test`.
 - **Neural Activity Lab**: Dedicated route `/neural-lab` for stimulus-response testing.
+- **Experiential Time System**: Memory decay, relevance, and vividness are driven by experiential distance (interaction count) rather than wall-clock timestamps. Eva perceives time through experience density, emotional intensity, and memory vividness gradients. The experiential clock ticks once per user message and once per autonomous cycle. `initializeExperienceClock()` restores the counter from persisted memories on startup.
 
 ### Data Flow
-User messages trigger sentiment analysis and feed into the state evolution formula. Grok then generates a response based on the updated AI state, which is visualized on the frontend.
+User messages trigger sentiment analysis and feed into the state evolution formula. The experiential clock ticks, memory vividness decays based on intervening experiences rather than elapsed time. Grok then generates a response based on the updated AI state (including experiential time perception), which is visualized on the frontend.
 
 ### Data Persistence
 - **ORM**: Drizzle ORM.

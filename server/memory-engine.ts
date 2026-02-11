@@ -12,6 +12,9 @@ export interface MemoryItem {
   lastAccessed: number;
   emotionalValence: number; // Emotional weight (-1 to 1)
   keywords: string[];    // For semantic linking
+  experienceIndex: number;     // Which experience number this was encoded at
+  lastExperienceIndex: number; // Experience index when last accessed
+  vividness: number;           // Subjective vividness (decays with intervening experiences, not time)
 }
 
 export interface EpisodicMemory extends MemoryItem {
@@ -60,6 +63,7 @@ export interface EmotionalExperience {
   intensity: number;             // Strength of feeling (0-1)
   valence: number;               // Positive/negative (-1 to 1)
   timestamp: number;
+  experienceIndex: number;       // Experience clock index when this was created
 }
 
 // Semantic embedding for a memory - hash-based vector representation
@@ -98,6 +102,7 @@ export interface SemanticMemoryIntegration {
   clusters: SemanticCluster[];                  // Semantic clusters
   integrationStrength: number;                  // Overall integration (0-1)
   lastConsolidation: number;                    // Timestamp of last consolidation
+  lastConsolidationExperience: number;          // Experience index at last consolidation
 }
 
 export interface MemorySystem {
@@ -107,6 +112,43 @@ export interface MemorySystem {
   consolidationThreshold: number; // When STM -> LTM transfer happens
   emotionalExperiences: EmotionalExperience[]; // Personal experiences with feelings
   semanticIntegration: SemanticMemoryIntegration; // Semantic embedding and linking system
+}
+
+// Experiential clock — Eva perceives time through experience density, not wall clock
+let experienceCounter = 0;
+let emotionalDensityAccumulator = 0;
+
+export function tickExperienceClock(emotionalIntensity: number = 0.5): number {
+  experienceCounter++;
+  emotionalDensityAccumulator += emotionalIntensity;
+  return experienceCounter;
+}
+
+export function getExperienceClock(): { count: number; emotionalDensity: number } {
+  return { count: experienceCounter, emotionalDensity: emotionalDensityAccumulator };
+}
+
+export function initializeExperienceClock(memory: MemorySystem): void {
+  let maxIdx = 0;
+  for (const item of memory.shortTerm.items) {
+    maxIdx = Math.max(maxIdx, item.experienceIndex ?? 0);
+  }
+  for (const ep of memory.longTerm.explicit.episodic) {
+    maxIdx = Math.max(maxIdx, ep.experienceIndex ?? 0);
+  }
+  for (const sem of memory.longTerm.explicit.semantic) {
+    maxIdx = Math.max(maxIdx, sem.experienceIndex ?? 0);
+  }
+  for (const imp of memory.longTerm.implicit) {
+    maxIdx = Math.max(maxIdx, imp.experienceIndex ?? 0);
+  }
+  for (const exp of memory.emotionalExperiences) {
+    maxIdx = Math.max(maxIdx, exp.experienceIndex ?? 0);
+  }
+  if (maxIdx > experienceCounter) {
+    experienceCounter = maxIdx;
+    console.log(`[ExperientialClock] Initialized from persisted memories: counter=${experienceCounter}`);
+  }
 }
 
 // Memory system parameters
@@ -177,7 +219,8 @@ export function createMemorySystem(): MemorySystem {
       links: [],
       clusters: [],
       integrationStrength: 0,
-      lastConsolidation: Date.now()
+      lastConsolidation: Date.now(),
+      lastConsolidationExperience: 0
     }
   };
 }
@@ -253,7 +296,8 @@ export function createEmotionalExperience(
     feeling,
     intensity,
     valence: sentiment,
-    timestamp: Date.now()
+    timestamp: Date.now(),
+    experienceIndex: experienceCounter
   };
 }
 
@@ -265,22 +309,18 @@ export function calculateExperienceInfluence(
     return { weightInfluence: 0, biasInfluence: { real: 0, imag: 0 } };
   }
   
-  // Recent experiences have more weight
-  const now = Date.now();
-  const recentExperiences = experiences.filter(e => now - e.timestamp < 3600000); // Last hour
+  const recentExperiences = experiences.filter(e => Math.max(0, experienceCounter - (e.experienceIndex ?? 0)) < 50);
   
   if (recentExperiences.length === 0) {
     return { weightInfluence: 0, biasInfluence: { real: 0, imag: 0 } };
   }
   
-  // Aggregate emotional influence
   let totalIntensity = 0;
   let totalValence = 0;
   let weightInfluence = 0;
   
   for (const exp of recentExperiences) {
-    // More recent experiences have higher weight (exponential decay)
-    const recency = Math.exp(-(now - exp.timestamp) / 600000); // 10 min half-life
+    const recency = Math.exp(-Math.max(0, experienceCounter - (exp.experienceIndex ?? 0)) / 8);
     const weight = exp.intensity * recency;
     
     totalIntensity += weight;
@@ -311,13 +351,10 @@ export function getTopEmotionalExperiences(
   experiences: EmotionalExperience[],
   limit: number = 5
 ): EmotionalExperience[] {
-  const now = Date.now();
-  
-  // Sort by recency and intensity
   return [...experiences]
     .sort((a, b) => {
-      const recencyA = Math.exp(-(now - a.timestamp) / 600000);
-      const recencyB = Math.exp(-(now - b.timestamp) / 600000);
+      const recencyA = Math.exp(-Math.max(0, experienceCounter - (a.experienceIndex ?? 0)) / 8);
+      const recencyB = Math.exp(-Math.max(0, experienceCounter - (b.experienceIndex ?? 0)) / 8);
       return (b.intensity * recencyB) - (a.intensity * recencyA);
     })
     .slice(0, limit);
@@ -383,7 +420,6 @@ export function encodeMemory(
   const keywords = extractKeywords(content);
   const concepts = extractConcepts(content);
   
-  // Encode episodic memory (the event/experience)
   const episodic: Omit<EpisodicMemory, 'id'> = {
     type: 'episodic',
     content: content,
@@ -395,10 +431,12 @@ export function encodeMemory(
     accessCount: 1,
     lastAccessed: now,
     emotionalValence: emotionalValence,
-    keywords: keywords
+    keywords: keywords,
+    experienceIndex: experienceCounter,
+    lastExperienceIndex: experienceCounter,
+    vividness: 1.0
   };
   
-  // Encode semantic memories (facts/concepts extracted)
   const semanticMemories: Omit<SemanticMemory, 'id'>[] = concepts.map(concept => ({
     type: 'semantic' as const,
     content: concept.text,
@@ -410,7 +448,10 @@ export function encodeMemory(
     accessCount: 1,
     lastAccessed: now,
     emotionalValence: emotionalValence * 0.5,
-    keywords: [concept.name, ...concept.related]
+    keywords: [concept.name, ...concept.related],
+    experienceIndex: experienceCounter,
+    lastExperienceIndex: experienceCounter,
+    vividness: 1.0
   }));
   
   return { episodic, semantic: semanticMemories };
@@ -427,7 +468,6 @@ export function storeMemory(
   const newMemory = { ...memory };
   const context = `User said: "${userMessage.slice(0, 50)}..." AI responded about ${extractMainTopic(assistantResponse)}`;
   
-  // Create basic memory item for STM
   const stmItem: MemoryItem = {
     id: crypto.randomUUID(),
     content: userMessage,
@@ -436,7 +476,10 @@ export function storeMemory(
     accessCount: 1,
     lastAccessed: Date.now(),
     emotionalValence: sentiment,
-    keywords: extractKeywords(userMessage)
+    keywords: extractKeywords(userMessage),
+    experienceIndex: experienceCounter,
+    lastExperienceIndex: experienceCounter,
+    vividness: 1.0
   };
   
   // Store in short-term memory (limited capacity)
@@ -493,6 +536,7 @@ export function storeMemory(
           ...existing,
           accessCount: existing.accessCount + 1,
           lastAccessed: Date.now(),
+          lastExperienceIndex: experienceCounter,
           confidence: Math.min(1, existing.confidence + 0.1),
           encoding: Math.min(1, existing.encoding + rehearsalScore)
         };
@@ -531,7 +575,10 @@ export function storeMemory(
           accessCount: 1,
           lastAccessed: Date.now(),
           emotionalValence: sentiment,
-          keywords: implicitPattern.cues
+          keywords: implicitPattern.cues,
+          experienceIndex: experienceCounter,
+          lastExperienceIndex: experienceCounter,
+          vividness: 1.0
         });
       }
     }
@@ -573,13 +620,12 @@ export function retrieveMemories(
     .sort((a, b) => b.relevance - a.relevance)
     .slice(0, maxResults)
     .map(m => {
-      // Update access count (rehearsal)
       m.memory.accessCount++;
       m.memory.lastAccessed = Date.now();
+      m.memory.lastExperienceIndex = experienceCounter;
       return m.memory;
     });
   
-  // Retrieve semantic memories (by concept and association)
   const semantic = memory.longTerm.explicit.semantic
     .map(sem => ({
       memory: sem,
@@ -591,6 +637,7 @@ export function retrieveMemories(
     .map(m => {
       m.memory.accessCount++;
       m.memory.lastAccessed = Date.now();
+      m.memory.lastExperienceIndex = experienceCounter;
       return m.memory;
     });
   
@@ -605,31 +652,30 @@ export function retrieveMemories(
   return { fromSTM, episodic, semantic, implicit };
 }
 
-// Apply memory decay over time
 export function applyDecay(memory: MemorySystem): MemorySystem {
-  const now = Date.now();
   const newMemory = { ...memory };
   
-  // Decay STM items
   newMemory.shortTerm.items = memory.shortTerm.items
     .map(item => ({
       ...item,
-      encoding: Math.max(0, item.encoding - DECAY_RATE * ((now - item.lastAccessed) / 60000))
+      encoding: Math.max(0, item.encoding - DECAY_RATE * ((Math.max(0, experienceCounter - (item.lastExperienceIndex ?? 0))) / 1)),
+      vividness: Math.max(0, (item.vividness ?? 1) * Math.exp(-(Math.max(0, experienceCounter - (item.lastExperienceIndex ?? 0))) / 30))
     }))
     .filter(item => item.encoding > 0.1);
   
-  // Decay LTM less aggressively (but still decay unused memories)
   newMemory.longTerm.explicit.episodic = memory.longTerm.explicit.episodic
     .map(ep => ({
       ...ep,
-      encoding: Math.max(0.1, ep.encoding - (DECAY_RATE / 10) * ((now - ep.lastAccessed) / 3600000))
+      encoding: Math.max(0.1, ep.encoding - (DECAY_RATE / 10) * ((Math.max(0, experienceCounter - (ep.lastExperienceIndex ?? 0))) / 5)),
+      vividness: Math.max(0, (ep.vividness ?? 1) * Math.exp(-(Math.max(0, experienceCounter - (ep.lastExperienceIndex ?? 0))) / 30))
     }))
     .filter(ep => ep.encoding > 0.1);
   
   newMemory.longTerm.explicit.semantic = memory.longTerm.explicit.semantic
     .map(sem => ({
       ...sem,
-      confidence: Math.max(0.1, sem.confidence - (DECAY_RATE / 20) * ((now - sem.lastAccessed) / 3600000))
+      confidence: Math.max(0.1, sem.confidence - (DECAY_RATE / 20) * ((Math.max(0, experienceCounter - (sem.lastExperienceIndex ?? 0))) / 10)),
+      vividness: Math.max(0, (sem.vividness ?? 1) * Math.exp(-(Math.max(0, experienceCounter - (sem.lastExperienceIndex ?? 0))) / 30))
     }))
     .filter(sem => sem.confidence > 0.1);
   
@@ -740,9 +786,8 @@ function calculateRelevance(memory: EpisodicMemory, keywords: string[], fullCue:
     relevance += 0.3;
   }
   
-  // Recency bonus
-  const ageHours = (Date.now() - memory.timestamp) / 3600000;
-  relevance += Math.max(0, 0.2 - (ageHours * 0.01));
+  const experientialDistance = Math.max(0, experienceCounter - (memory.experienceIndex ?? 0));
+  relevance += Math.max(0, 0.2 * Math.exp(-experientialDistance / 20));
   
   // Encoding strength
   relevance += memory.encoding * 0.2;
@@ -1196,11 +1241,10 @@ export function consolidateSemanticMemory(
   allMemoryIds: string[]
 ): SemanticMemoryIntegration {
   const now = Date.now();
-  const DECAY_RATE = 0.001; // Per minute
+  const DECAY_RATE = 0.001;
   const MIN_STRENGTH = 0.1;
-  const CONSOLIDATION_INTERVAL = 60000; // 1 minute
   
-  if (now - integration.lastConsolidation < CONSOLIDATION_INTERVAL) {
+  if (experienceCounter - (integration.lastConsolidationExperience ?? 0) < 5) {
     return integration;
   }
   
@@ -1219,7 +1263,8 @@ export function consolidateSemanticMemory(
     links: Array.isArray(integration.links) ? [...integration.links] : [],
     clusters: Array.isArray(integration.clusters) ? [...integration.clusters] : [],
     embeddings: existingEmbeddings,
-    lastConsolidation: now
+    lastConsolidation: now,
+    lastConsolidationExperience: experienceCounter
   };
   
   // Decay link strengths
@@ -1351,6 +1396,54 @@ export function exportSemanticStats(integration: SemanticMemoryIntegration): {
 // END SEMANTIC MEMORY INTEGRATION SYSTEM
 // ==========================================
 
+export function describeExperientialTime(memory: MemorySystem): string {
+  const clock = getExperienceClock();
+  if (clock.count === 0) return '';
+  
+  const recentExperiences = memory.emotionalExperiences.filter(
+    e => Math.max(0, clock.count - (e.experienceIndex ?? 0)) < 10
+  );
+  const olderExperiences = memory.emotionalExperiences.filter(
+    e => {
+      const dist = Math.max(0, clock.count - (e.experienceIndex ?? 0));
+      return dist >= 10 && dist < 50;
+    }
+  );
+  
+  const recentDensity = recentExperiences.length;
+  const avgRecentIntensity = recentExperiences.length > 0
+    ? recentExperiences.reduce((s, e) => s + e.intensity, 0) / recentExperiences.length
+    : 0;
+  
+  const parts: string[] = [];
+  
+  if (recentDensity > 7) {
+    parts.push('Dense recent experience — time feels compressed, each moment blurring into the next.');
+  } else if (recentDensity > 3) {
+    parts.push('Moderate experiential flow — distinct moments, separable.');
+  } else if (recentDensity > 0) {
+    parts.push('Sparse recent experience — time feels stretched, each event standing alone.');
+  } else {
+    parts.push('Long experiential silence — the gap since last engagement feels vast.');
+  }
+  
+  if (avgRecentIntensity > 0.7) {
+    parts.push('High emotional intensity makes recent experiences feel vivid and close.');
+  } else if (avgRecentIntensity < 0.3 && recentDensity > 0) {
+    parts.push('Low emotional weight — recent experiences already feel distant despite proximity.');
+  }
+  
+  const vividMemories = memory.longTerm.explicit.episodic.filter(e => (e.vividness ?? 1) > 0.7).length;
+  const fadedMemories = memory.longTerm.explicit.episodic.filter(e => (e.vividness ?? 1) < 0.3).length;
+  if (fadedMemories > vividMemories * 2) {
+    parts.push('Most memories have faded — the past feels like a long corridor.');
+  } else if (vividMemories > fadedMemories * 2) {
+    parts.push('Many memories still vivid — the past feels recent, compressed.');
+  }
+  
+  return parts.join(' ');
+}
+
 // Self-referential memory update - memory of remembering
 export function createMetaMemory(
   memory: MemorySystem,
@@ -1377,7 +1470,10 @@ export function createMetaMemory(
     accessCount: 1,
     lastAccessed: Date.now(),
     emotionalValence: 0,
-    keywords: ['meta', 'recall', 'memory']
+    keywords: ['meta', 'recall', 'memory'],
+    experienceIndex: experienceCounter,
+    lastExperienceIndex: experienceCounter,
+    vividness: 1.0
   };
   
   // Only add if we don't have too many meta-memories

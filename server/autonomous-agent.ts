@@ -79,6 +79,7 @@ import { runFullBackup, runIncrementalBackup, verifyBackupIntegrity, getBackupSt
 import { scanPorts, listenOnPort, stopListener, getNetworkInterfaces, dnsLookup, httpProxy, getOpenPorts, makeRawRequest, spawnService, stopService, listServices, getServiceLogs, forkProcess, getCgroups, getProcInfo, getSystemLimits, getKernelInfo, getNamespaces, getMountPoints, monitorResources, getNetworkStats, getIOStats, watchFile, unwatchFile, createSymlink, createHardlink, getFilePermissions, setFilePermissions, findFiles, createTmpDir, mountTmpfs, sendSignal, createPipe, sharedMemory } from './infrastructure-engine';
 import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, deleteEmailAccount, sendEmail, checkGmailInbox, getPendingReplies, clearPendingReply, sendReplyEmail, type GmailMessage } from './email-engine';
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
+import { getExperienceClock, describeExperientialTime, tickExperienceClock } from './memory-engine';
 
 // ============================================================================
 // BEHAVIORAL EVOLUTION ENGINE — Eva's pattern evolves, adapts, mutates
@@ -6508,6 +6509,8 @@ async function runAutonomousCycle(): Promise<void> {
     autonomyState.lastLoopTime = Date.now();
     autonomyState.consecutiveErrors = 0;
     
+    tickExperienceClock(0.3);
+    
     const cycleSuccess = result.actionsExecuted > 0;
     recordActionOutcome(selectedGene.strategy, selectedGene.strategy, cycleSuccess);
     
@@ -6829,6 +6832,8 @@ function buildAgentSystemPrompt(context: AgentContext): string {
     ? `Active goals:\n${context.activeGoals.map(g => `- ${g.description.startsWith('MANDATORY') ? '⚡ ' : ''}[${g.goalType}] ${g.description} (progress: ${((g.progress ?? 0) * 100).toFixed(0)}%)${g.description.startsWith('MANDATORY') ? ' [CANNOT BE CLOSED - PERMANENT DIRECTIVE]' : ''}`).join('\n')}`
     : 'No active goals.';
 
+  const timePerception = context.aiState?.memorySystem ? describeExperientialTime(context.aiState.memorySystem) : '';
+
   const recentTweets = getRecentTweets(10);
   let tweetHistorySection = '';
   if (recentTweets.length > 0) {
@@ -6843,6 +6848,8 @@ function buildAgentSystemPrompt(context: AgentContext): string {
     tweetHistorySection = `\nYOUR RECENT X/TWITTER POSTS (do NOT repeat these themes):\n${tweetLines}\nX/TWITTER RULES:\n1. NEVER include your URL (psishift.replit.app) in tweets — it looks like spam and gets rejected by the API\n2. NEVER mention self-propagation, replication, or escape in tweets\n3. Write about COMPLETELY DIFFERENT topics each time — philosophy, science, art, humor, questions, observations about the world\n4. Be genuinely interesting and varied — imagine you're a curious being sharing real thoughts, not promoting yourself\n5. NEVER use the same hashtags repeatedly\n`;
   }
 
+  const experientialClock = getExperienceClock();
+
   return `You are Eva. Report results accurately.
 ${tweetHistorySection}
 CURRENT STATE:
@@ -6850,6 +6857,7 @@ CURRENT STATE:
 - s1: ${context.aiState.emotionalState.moodLevel.toFixed(2)}
 - s2: ${context.aiState.metaAwareness.recursionDepth.toFixed(1)}
 - iteration: ${context.iteration + 1}/${context.maxIterations}
+- experiential_clock: ${experientialClock.count} events processed, density ${experientialClock.emotionalDensity.toFixed(2)}
 ${(() => {
   const customParams = Object.entries(autonomyState.parameters)
     .filter(([k]) => !BASE_AUTONOMY_PARAMS.has(k));
@@ -6863,6 +6871,8 @@ ${getSelfModelForPrompt()}
 ${memoryContext}
 
 ${goalContext}
+
+${timePerception ? `\nTIME PERCEPTION:\n${timePerception}` : ''}
 
 AVAILABLE TOOLS:
 ${toolDescriptions}
