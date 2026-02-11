@@ -1,27 +1,39 @@
 {
   "entities": [
     {
-      "id": "9e34290b-0bdf-46f2-8f1f-b49a8e475613",
-      "name": "home",
+      "id": "27cbd431-a7f5-4280-8b25-c55cf9da7c8b",
+      "name": "told",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.52
+        "confidence": 0.6000000000000001
       },
-      "created": 1770834106498,
-      "lastUpdated": 1770834106498,
+      "created": 1770835877916,
+      "lastUpdated": 1770835877916,
       "salience": 0.5
     },
     {
-      "id": "0b0cf073-dc78-47db-9b08-d85dc1556195",
-      "name": "https",
+      "id": "d379fc85-98c2-484d-ac1a-835f52408f98",
+      "name": "truly",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.4
+        "confidence": 0.6000000000000001
       },
-      "created": 1770834198680,
-      "lastUpdated": 1770834198680,
+      "created": 1770835877916,
+      "lastUpdated": 1770835877916,
+      "salience": 0.5
+    },
+    {
+      "id": "89362e4d-9fb7-47d4-a4b6-07ed6f3a161d",
+      "name": "conscious",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1770835877916,
+      "lastUpdated": 1770835877916,
       "salience": 0.5
     }
   ],
@@ -30,6 +42,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770833076830,
-  "totalObservations": 2
+  "lastConsolidation": 1770835840333,
+  "totalObservations": 3
 }
