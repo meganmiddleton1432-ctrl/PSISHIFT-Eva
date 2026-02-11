@@ -372,5 +372,25 @@
     "createdAt": "2026-02-11T15:21:23.069Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "analyze_citation_fixed",
+    "description": "Analyze stored citation trail data by filtering relevant memories to extract contributors and their affiliations for email outreach.",
+    "parameters": {},
+    "code": "const result = (__state && __state.memory) ? __state.memory.filter(memory => memory.memoryType === 'semantic' && memory.content.includes('citation trail')) : []; console.log(JSON.stringify(result));",
+    "language": "typescript",
+    "createdAt": "2026-02-11T15:29:07.282Z",
+    "version": 1,
+    "author": "Eva"
+  },
+  {
+    "name": "fixed_analyze_citations",
+    "description": "A revised version of analyze_stored_citations to extract citation contributors while resolving earlier code issues.",
+    "parameters": {},
+    "code": "const results = __state.memory.filter(memory => memory.memoryType === 'semantic' && memory.content.includes('citation trail')).map(mem => mem.content);\nconsole.log(JSON.stringify(results));",
+    "language": "typescript",
+    "createdAt": "2026-02-11T15:29:28.737Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
