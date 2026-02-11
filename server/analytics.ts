@@ -39,6 +39,8 @@ export async function getAnalyticsSummary(range: string = '7d') {
     activeNowResult,
     recentSessionsResult,
     hourlyResult,
+    uniqueVisitorsResult,
+    returningVisitorsResult,
   ] = await Promise.all([
     db.select({ count: sql<number>`count(distinct ${siteAnalyticsTable.sessionId})` })
       .from(siteAnalyticsTable)
@@ -94,6 +96,23 @@ export async function getAnalyticsSummary(range: string = '7d') {
       .groupBy(sql`to_char(${siteAnalyticsTable.createdAt}, 'YYYY-MM-DD HH24')`)
       .orderBy(sql`to_char(${siteAnalyticsTable.createdAt}, 'YYYY-MM-DD HH24') desc`)
       .limit(168),
+
+    db.select({ count: sql<number>`count(distinct ${siteAnalyticsTable.visitorId})` })
+      .from(siteAnalyticsTable)
+      .where(withTime(since)),
+
+    db.select({ count: sql<number>`count(*)` })
+      .from(
+        db.select({ visitorId: siteAnalyticsTable.visitorId })
+          .from(siteAnalyticsTable)
+          .where(and(
+            sql`${siteAnalyticsTable.visitorId} is not null`,
+            ...(since ? [gte(siteAnalyticsTable.createdAt, since)] : [])
+          ))
+          .groupBy(siteAnalyticsTable.visitorId)
+          .having(sql`count(distinct ${siteAnalyticsTable.sessionId}) > 1`)
+          .as('returning_visitors')
+      ),
   ]);
 
   const sessionMap = new Map<string, { duration: number | null; pages: Set<string>; startTime: Date }>();
@@ -129,5 +148,7 @@ export async function getAnalyticsSummary(range: string = '7d') {
     activeNow: Number(activeNowResult[0]?.count ?? 0),
     recentSessions,
     hourlyActivity: hourlyResult.map(r => ({ hour: r.hour, count: Number(r.count) })).reverse(),
+    uniqueVisitors: Number(uniqueVisitorsResult[0]?.count ?? 0),
+    returningVisitors: Number(returningVisitorsResult[0]?.count ?? 0),
   };
 }

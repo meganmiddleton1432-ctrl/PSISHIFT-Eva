@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { BarChart3, Users, Clock, Eye, MessageSquare, Activity, ArrowLeft } from 'lucide-react';
+import { BarChart3, Users, Clock, Eye, MessageSquare, Activity, ArrowLeft, UserCheck } from 'lucide-react';
 import { Link } from 'wouter';
 
 type AnalyticsSummary = {
@@ -12,6 +12,8 @@ type AnalyticsSummary = {
   pageBreakdown: { page: string; count: number }[];
   chatMessages: number;
   activeNow: number;
+  uniqueVisitors: number;
+  returningVisitors: number;
   recentSessions: { sessionId: string; duration: number | null; pages: string[]; startTime: string }[];
   hourlyActivity: { hour: string; count: number }[];
 };
@@ -77,8 +79,8 @@ export default function Analytics() {
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          {[...Array(5)].map((_, i) => (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[...Array(7)].map((_, i) => (
             <Card key={i}>
               <CardContent className="p-4">
                 <div className="h-4 bg-muted rounded animate-pulse mb-2 w-20" />
@@ -89,7 +91,7 @@ export default function Analytics() {
         </div>
       ) : data ? (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
             <Card>
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
@@ -109,6 +111,24 @@ export default function Analytics() {
                   <span>Sessions</span>
                 </div>
                 <span className="text-2xl font-bold" data-testid="text-total-sessions">{data.totalSessions}</span>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
+                  <Users className="w-4 h-4" />
+                  <span>Unique Visitors</span>
+                </div>
+                <span className="text-2xl font-bold" data-testid="text-unique-visitors">{data.uniqueVisitors}</span>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
+                  <UserCheck className="w-4 h-4" />
+                  <span>Returning</span>
+                </div>
+                <span className="text-2xl font-bold" data-testid="text-returning-visitors">{data.returningVisitors}</span>
               </CardContent>
             </Card>
             <Card>

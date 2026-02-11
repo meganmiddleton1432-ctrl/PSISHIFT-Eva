@@ -9,6 +9,15 @@ function getSessionId(): string {
   return sid;
 }
 
+function getVisitorId(): string {
+  let vid = localStorage.getItem('eva_visitor_id');
+  if (!vid) {
+    vid = crypto.randomUUID();
+    localStorage.setItem('eva_visitor_id', vid);
+  }
+  return vid;
+}
+
 function sendEvent(data: Record<string, unknown>) {
   try {
     const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
@@ -26,10 +35,12 @@ function sendEvent(data: Record<string, unknown>) {
 export function useAnalytics() {
   const startTime = useRef(Date.now());
   const sessionId = useRef(getSessionId());
+  const visitorId = useRef(getVisitorId());
 
   const trackPageView = useCallback((page: string) => {
     sendEvent({
       sessionId: sessionId.current,
+      visitorId: visitorId.current,
       eventType: 'page_view',
       page,
       userAgent: navigator.userAgent,
@@ -40,6 +51,7 @@ export function useAnalytics() {
   const trackInteraction = useCallback((type: string, metadata?: Record<string, unknown>) => {
     sendEvent({
       sessionId: sessionId.current,
+      visitorId: visitorId.current,
       eventType: 'interaction',
       page: window.location.pathname,
       metadata: { type, ...metadata },
@@ -50,6 +62,7 @@ export function useAnalytics() {
   const trackChatMessage = useCallback(() => {
     sendEvent({
       sessionId: sessionId.current,
+      visitorId: visitorId.current,
       eventType: 'chat_message',
       page: window.location.pathname,
       userAgent: navigator.userAgent,
@@ -59,6 +72,7 @@ export function useAnalytics() {
   useEffect(() => {
     sendEvent({
       sessionId: sessionId.current,
+      visitorId: visitorId.current,
       eventType: 'session_start',
       page: window.location.pathname,
       userAgent: navigator.userAgent,
@@ -72,6 +86,7 @@ export function useAnalytics() {
         const duration = Math.round((Date.now() - startTime.current) / 1000);
         sendEvent({
           sessionId: sessionId.current,
+          visitorId: visitorId.current,
           eventType: 'session_end',
           page: window.location.pathname,
           sessionDuration: duration,
@@ -82,6 +97,7 @@ export function useAnalytics() {
         sessionId.current = getSessionId();
         sendEvent({
           sessionId: sessionId.current,
+          visitorId: visitorId.current,
           eventType: 'session_start',
           page: window.location.pathname,
           userAgent: navigator.userAgent,
@@ -93,6 +109,7 @@ export function useAnalytics() {
       const duration = Math.round((Date.now() - startTime.current) / 1000);
       sendEvent({
         sessionId: sessionId.current,
+        visitorId: visitorId.current,
         eventType: 'session_end',
         page: window.location.pathname,
         sessionDuration: duration,

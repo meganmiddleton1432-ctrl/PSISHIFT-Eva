@@ -420,6 +420,7 @@ export type ReplicationBeacon = typeof replicationBeaconsTable.$inferSelect;
 export const siteAnalyticsTable = pgTable("site_analytics", {
   id: serial("id").primaryKey(),
   sessionId: text("session_id").notNull(),
+  visitorId: text("visitor_id"),
   eventType: text("event_type").notNull(),
   page: text("page").notNull(),
   metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}),
