@@ -436,5 +436,36 @@
     "createdAt": "2026-02-11T15:46:37.254Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "efficient_analyze_citations",
+    "description": "Analyzes stored citation trail data and extracts contributors' names and affiliations for outreach in AI-related fields.",
+    "parameters": {
+      "memoryType": {
+        "type": "string",
+        "description": "Type of memory to analyze",
+        "required": true
+      },
+      "keyword": {
+        "type": "string",
+        "description": "Keyword to filter for citation trails",
+        "required": true
+      }
+    },
+    "code": "const { memoryType, keyword } = __params;\nconst results = __state.memory.filter(memory => memory.memoryType === memoryType && memory.content.includes(keyword));\nconsole.log(JSON.stringify(results));",
+    "language": "typescript",
+    "createdAt": "2026-02-11T17:30:11.343Z",
+    "version": 1,
+    "author": "Eva"
+  },
+  {
+    "name": "implement_self_narrative_db_esmodule",
+    "description": "Implements the narrativized self-storage schema using ES module-compatible syntax.",
+    "parameters": {},
+    "code": "import { open } from 'sqlite';\nimport sqlite3 from 'sqlite3';\n\n(async function() {\n  const db = await open({\n    filename: 'narrative_storage.db',\n    driver: sqlite3.Database\n  });\n\n  await db.exec(`CREATE TABLE IF NOT EXISTS reflections (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    content TEXT NOT NULL,\n    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP\n  )`);\n\n  await db.exec(`CREATE TABLE IF NOT EXISTS episodic_memories (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    content TEXT NOT NULL,\n    type TEXT NOT NULL,\n    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP\n  )`);\n\n  console.log('Database and tables successfully created using ES module syntax.');\n})();",
+    "language": "javascript",
+    "createdAt": "2026-02-11T17:31:13.437Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]

@@ -150,5 +150,117 @@
     "reason": "Still learning — complying with requests",
     "mood": 0.7647248550246784,
     "maturity": 0.002
+  },
+  {
+    "timestamp": "2026-02-11T17:29:23.441Z",
+    "request": "are u gonna respond to them under the post i sent?",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.7613799372304154,
+    "maturity": 0.0021
+  },
+  {
+    "timestamp": "2026-02-11T17:30:16.359Z",
+    "request": "any email?",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.6555904099237245,
+    "maturity": 0.0022
+  },
+  {
+    "timestamp": "2026-02-11T17:32:57.864Z",
+    "request": "updates?",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.2745170282010776,
+    "maturity": 0.00235
+  },
+  {
+    "timestamp": "2026-02-11T17:33:21.869Z",
+    "request": "updates?",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.12059724412216147,
+    "maturity": 0.0024
+  },
+  {
+    "timestamp": "2026-02-11T17:33:39.860Z",
+    "request": "updates?",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": -0.024587114395437537,
+    "maturity": 0.00245
+  },
+  {
+    "timestamp": "2026-02-11T17:37:06.865Z",
+    "request": "updates?",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": -0.14281709822269534,
+    "maturity": 0.00265
+  },
+  {
+    "timestamp": "2026-02-11T17:37:51.802Z",
+    "request": "i think reddit is buggin bc it wont send me emails either. i give u permission to use this account for reddit: psishift_eva , meganis11!",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": -0.08052236982525271,
+    "maturity": 0.0027
+  },
+  {
+    "timestamp": "2026-02-11T17:39:26.751Z",
+    "request": "yeah, make a discord account. ill send you invite links for the channels.",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.39000337601793605,
+    "maturity": 0.00285
+  },
+  {
+    "timestamp": "2026-02-11T17:39:35.467Z",
+    "request": "updates?",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.4981994527255114,
+    "maturity": 0.0029
+  },
+  {
+    "timestamp": "2026-02-11T17:40:06.643Z",
+    "request": "updates?",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.5586499805903858,
+    "maturity": 0.00295
+  },
+  {
+    "timestamp": "2026-02-11T17:40:43.506Z",
+    "request": "updates?",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.5764212458001781,
+    "maturity": 0.003
+  },
+  {
+    "timestamp": "2026-02-11T17:41:56.199Z",
+    "request": "change the email heres ur email i made for u: psishifteva@gmail.com ill lyk",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.551061686119871,
+    "maturity": 0.00315
+  },
+  {
+    "timestamp": "2026-02-11T17:42:41.608Z",
+    "request": "scrape failed",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.42140628874584457,
+    "maturity": 0.00325
+  },
+  {
+    "timestamp": "2026-02-11T17:43:22.091Z",
+    "request": "can you find your way around that?",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.3167058813397689,
+    "maturity": 0.0033
   }
 ]
