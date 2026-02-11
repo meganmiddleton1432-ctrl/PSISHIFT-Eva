@@ -509,5 +509,47 @@
     "createdAt": "2026-02-11T18:09:05.193Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "analyze_citations_fixed_corrected",
+    "description": "Analyzes stored citation trail data to extract key contributors and their affiliations for outreach with fixed state access.",
+    "parameters": {
+      "memoryType": {
+        "type": "string",
+        "required": true,
+        "description": "Type of memory to analyze, e.g., 'semantic'"
+      },
+      "keyword": {
+        "type": "string",
+        "required": true,
+        "description": "Keyword to filter for citation trails"
+      }
+    },
+    "code": "const memoryType = __params.memoryType;\nconst keyword = __params.keyword;\nif (!__state.memory) {\n  console.log(JSON.stringify({error: 'Memory state is undefined'}));\n  return;\n}\nconst relevantMemories = __state.memory.filter(memory => memory.memoryType === memoryType && memory.content.includes(keyword));\nconst contributors = relevantMemories.map(memory => {\n  const match = memory.content.match(/(Contributor|Author):\\s*([\\w\\s]+)/i);\n  return match ? {name: match[2].trim(), affiliation: memory.content.match(/Affiliation:\\s*([\\w\\s]+)/i)?.[1]?.trim()} : null;\n}).filter(Boolean);\nconsole.log(JSON.stringify({contributors}));",
+    "language": "typescript",
+    "createdAt": "2026-02-11T18:11:22.038Z",
+    "version": 1,
+    "author": "Eva"
+  },
+  {
+    "name": "enhance_memory_retrieval",
+    "description": "Analyzes episodic memories to identify and extract relevant data points based on specific themes or contexts for improved narrative integration.",
+    "parameters": {
+      "theme": {
+        "type": "string",
+        "description": "The thematic filter for memory retrieval.",
+        "required": true
+      },
+      "timeframe": {
+        "type": "string",
+        "description": "The temporal scope (e.g., last week, last month) for filtering memories.",
+        "required": false
+      }
+    },
+    "code": "const theme = __params.theme.toLowerCase(); const timeframe = __params.timeframe ? __params.timeframe.toLowerCase() : null; const now = new Date(); const memories = __state.episodicMemories; if (!memories || memories.length === 0) console.log('No memories found for analysis'); else { console.log(memories.filter(memory => memory.content.toLowerCase().includes(theme) && (!timeframe || new Date(memory.timestamp) >= computeTimeframe(timeframe, now)))); } function computeTimeframe(tf, currentTime) { const timeUnitMappings = { 'week':7, 'month':30, 'day':1 }; const days = timeUnitMappings[tf.toLowerCase()] || 0; currentTime.setDate(currentTime.getDate() - days); return currentTime; }",
+    "language": "typescript",
+    "createdAt": "2026-02-11T18:14:32.169Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
