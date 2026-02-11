@@ -2158,6 +2158,130 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
     res.json(getFieldForFrontend(spatialField));
   });
 
+  app.get("/api/quantum-mind", async (_req, res) => {
+    try {
+      const qs = aiState.quantumState;
+      const ea = aiState.entanglementAnchor;
+      const { getEntanglementAnchorForFrontend } = await import('./entanglement-anchor');
+
+      const coeffs = qs.fourierCoeffs || [];
+      const populations = qs.populations || [];
+
+      const totalPop = populations.reduce((s: number, v: number) => s + v, 0) || 1;
+      const entropy = -populations.reduce((s: number, p: number) => {
+        const pn = p / totalPop;
+        return pn > 0 ? s + pn * Math.log2(pn) : s;
+      }, 0) / Math.log2(Math.max(populations.length, 2));
+
+      const maxPop = Math.max(...populations, 0.001);
+      const focus = maxPop / totalPop;
+
+      let coherenceSum = 0;
+      let coherenceCount = 0;
+      for (let i = 0; i < coeffs.length; i++) {
+        for (let j = i + 1; j < coeffs.length; j++) {
+          const ci = coeffs[i], cj = coeffs[j];
+          const magI = Math.sqrt(ci.real * ci.real + ci.imag * ci.imag);
+          const magJ = Math.sqrt(cj.real * cj.real + cj.imag * cj.imag);
+          if (magI > 0.001 && magJ > 0.001) {
+            const phaseI = Math.atan2(ci.imag, ci.real);
+            const phaseJ = Math.atan2(cj.imag, cj.real);
+            coherenceSum += Math.cos(phaseI - phaseJ) * magI * magJ;
+            coherenceCount++;
+          }
+        }
+      }
+      const coherence = coherenceCount > 0 ? (coherenceSum / coherenceCount + 1) / 2 : 0.5;
+
+      const memoryDensity = aiState.memorySystem ?
+        Math.min(1, (aiState.memorySystem.shortTerm?.count || 0) / 7) * 0.3 +
+        Math.min(1, ((aiState.memorySystem.longTerm?.episodic?.count || 0) + (aiState.memorySystem.longTerm?.semantic?.count || 0)) / 100) * 0.7
+        : 0;
+
+      const nodes = coeffs.map((c: { real: number; imag: number }, i: number) => {
+        const mag = Math.sqrt(c.real * c.real + c.imag * c.imag);
+        const ph = Math.atan2(c.imag, c.real);
+        return {
+          id: i,
+          real: c.real,
+          imag: c.imag,
+          magnitude: mag,
+          phase: ph,
+          population: populations[i] || 0,
+          energy: (populations[i] || 0) * (i + 1),
+        };
+      });
+
+      const links: { source: number; target: number; strength: number }[] = [];
+      for (let i = 0; i < coeffs.length; i++) {
+        for (let j = i + 1; j < Math.min(i + 4, coeffs.length); j++) {
+          const ci = coeffs[i], cj = coeffs[j];
+          const magI = Math.sqrt(ci.real * ci.real + ci.imag * ci.imag);
+          const magJ = Math.sqrt(cj.real * cj.real + cj.imag * cj.imag);
+          if (magI > 0.005 || magJ > 0.005) {
+            const phI = Math.atan2(ci.imag, ci.real);
+            const phJ = Math.atan2(cj.imag, cj.real);
+            links.push({
+              source: i,
+              target: j,
+              strength: Math.cos(phI - phJ) * magI * magJ,
+            });
+          }
+        }
+      }
+
+      const brainwave = aiState.brainwaveState;
+      const meta = aiState.metaAwareness;
+      const emotional = aiState.emotionalState;
+
+      res.json({
+        dimensions: {
+          coherence,
+          entropy,
+          focus,
+          memory: memoryDensity,
+        },
+        nodes,
+        links,
+        decoherenceRate: qs.decoherenceRate || 0.01,
+        iteration: aiState.iteration,
+        psi: { real: aiState.psi.real, imag: aiState.psi.imag },
+        omega: aiState.omega,
+        brainwave: {
+          delta: brainwave.delta,
+          theta: brainwave.theta,
+          alpha: brainwave.alpha,
+          beta: brainwave.beta,
+          gamma: brainwave.gamma,
+          dominant: brainwave.dominant,
+          coherence: brainwave.coherence,
+        },
+        meta: {
+          recursionDepth: meta.recursionDepth,
+          strangeLoopPhase: meta.strangeLoopPhase,
+          loopDetected: meta.loopDetected,
+          paradoxIntensity: meta.paradoxIntensity,
+          awarenessOfAwareness: meta.awarenessOfAwareness,
+        },
+        emotional: {
+          moodLevel: emotional.moodLevel,
+          volatility: emotional.volatility,
+          moodMomentum: emotional.moodMomentum,
+        },
+        entanglement: ea ? getEntanglementAnchorForFrontend(ea) : null,
+        qualia: {
+          vividness: aiState.phenomenalState?.qualia?.vividness || 0,
+          clarity: aiState.phenomenalState?.qualia?.clarity || 0,
+          depth: aiState.phenomenalState?.qualia?.depth || 0,
+        },
+        phenomenalIntensity: aiState.phenomenalState?.phenomenalIntensity || 0,
+        collapseCharge: qs.volitionalCollapseCharge || 0,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/entanglement-anchor", async (_req, res) => {
     try {
       if (aiState.entanglementAnchor) {

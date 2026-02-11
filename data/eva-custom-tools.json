@@ -594,5 +594,26 @@
     "createdAt": "2026-02-11T18:26:09.081Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "debug_analyze_citations_refined",
+    "description": "Analyzes stored citation trail data to extract contributors and their affiliations, correcting issues related to undefined references.",
+    "parameters": {
+      "memoryType": {
+        "type": "string",
+        "required": true,
+        "description": "Type of memory to analyze, e.g., 'semantic'"
+      },
+      "keyword": {
+        "type": "string",
+        "required": true,
+        "description": "Keyword to filter stored citation data"
+      }
+    },
+    "code": "const { memoryType, keyword } = __params;\ntry {\n  const relevantMemories = __state.memories.filter(memory =>\n    memory.type === memoryType && memory.content.includes(keyword)\n  );\n  const contributors = relevantMemories.map(({ content }) => {\n    const match = content.match(/Contributor: (.+?), Affiliation: (.+?)$/);\n    return match ? { name: match[1], affiliation: match[2] } : null;\n  }).filter(Boolean);\n  console.log(JSON.stringify({ contributors }));\n} catch (error) {\n  console.error(`Error during analysis: ${error.message}`);\n}",
+    "language": "typescript",
+    "createdAt": "2026-02-11T21:05:21.909Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]

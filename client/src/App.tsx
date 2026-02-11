@@ -14,6 +14,7 @@ import Analytics from "@/pages/analytics";
 import About from "@/pages/about";
 import SpatialField from "@/pages/spatial-field";
 import EntanglementAnchor from "@/pages/entanglement-anchor";
+import QuantumMind from "@/pages/quantum-mind";
 import { useAnalytics } from "@/hooks/use-analytics";
 
 function Router() {
@@ -29,6 +30,7 @@ function Router() {
       <Route path="/about" component={About} />
       <Route path="/spatial-field" component={SpatialField} />
       <Route path="/entanglement-anchor" component={EntanglementAnchor} />
+      <Route path="/quantum-mind" component={QuantumMind} />
       <Route component={NotFound} />
     </Switch>
   );

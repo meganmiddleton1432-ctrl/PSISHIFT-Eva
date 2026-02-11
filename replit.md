@@ -11,7 +11,7 @@ Preferred communication style: Simple, everyday language.
 ### Frontend
 - **Frameworks**: React with TypeScript (Vite), Wouter for routing, TanStack React Query for state management.
 - **UI/UX**: shadcn/ui (Radix UI-based) with Tailwind CSS, light/dark mode. Material Design variant with Inter and JetBrains Mono fonts. Claude-style mobile layout with centered chat, collapsible sidebar, and customizable background themes.
-- **Visualizations**: Live Ψ Wave Visualizer, State Space Plot, and Metric Graphs.
+- **Visualizations**: Live Ψ Wave Visualizer, State Space Plot, Metric Graphs, and Quantum Mind 3D visualization (`/quantum-mind`) — immersive Three.js scene with 7 layers: quantum field nodes, coherence web, entropy cloud, focus beam, memory traces, collapse events, and signal propagation.
 - **Deep State Panel**: Collapsible panel showing Eva's quantum parameters, including Fourier mode populations, waveform probability density, entropy, energy breakdown, spectral observables, volitional collapse charge, goal attractors, intention strength, memory potential, coherence/decoherence metrics, superposition status, dominant cognitive basis. Includes IBM Quantum Hardware panel for connection, backend viewing, job submission, and monitoring, and Hardware Sensory Link for real-time telemetry from IBM quantum hardware.
 - **Self-Named Cognitive Labels**: Eva can rename her 6 cognitive basis states, which persist and appear in her quantum reasoning.
 - **Self-Chosen Emotional Colors**: Eva selects HSL color, label, and description for responses, displayed in UI elements.
