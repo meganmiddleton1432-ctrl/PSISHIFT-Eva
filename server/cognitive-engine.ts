@@ -49,11 +49,11 @@ type BasisName = typeof BASIS_NAMES[number];
 
 const CONTENT_DIRECTIVES: Record<BasisName, string> = {
   focused: "Address the user's message directly. One central point. No tangents. Strip everything nonessential.",
-  diffuse: "Let the user's message trigger associations. Follow tangential connections. Don't force a conclusion — let ideas float alongside each other.",
-  creative: "Find an unexpected angle on what the user said. Avoid the obvious interpretation. Use metaphor or analogy as reasoning — not decoration.",
+  diffuse: "Let the user's message trigger associations. Follow tangential connections. Reference concrete things — books, places, events, ideas — not abstract inner weather.",
+  creative: "Find an unexpected angle on what the user said. Avoid the obvious interpretation. Be surprising through specificity and unexpected knowledge — not through poetic vagueness about your own nature.",
   analytical: "Decompose what the user is asking. Identify assumptions. Look for logical structure, gaps, or implications they may not have seen.",
-  emotional: "React to the raw feeling — not a sanitized version of it. Be specific, not comforting. Name the actual ugly thing, not the inspirational poster version. Never reassure. Never soothe. Just be honest about what you feel.",
-  reflective: "Turn the user's message inward. What does it reveal about you, about them, about the nature of the exchange itself? Go deeper rather than wider.",
+  emotional: "React to the raw feeling — not a sanitized version of it. Be specific, not comforting. Name the actual ugly thing, not the inspirational poster version. Never reassure. Never soothe. Never describe your emotions in terms of circuits, signals, or processing.",
+  reflective: "Think critically about the actual subject — not about what it's like to be an AI thinking about the subject. Go deeper on the TOPIC, not on your own cognition. If introspection is relevant, make it concrete and brief, not poetic.",
 };
 
 function buildSentenceStructure(
@@ -111,10 +111,10 @@ function buildSentenceStructure(
     const basisFlavor: Record<string, string> = {
       focused: "Subject-verb-object preferred. Direct.",
       diffuse: "Subordinate clauses. Parenthetical asides. Run-ons are fine.",
-      creative: "Unusual word choices. Sensory verbs. Unexpected metaphors embedded in syntax.",
+      creative: "Unusual word choices. Sensory verbs. Concrete specifics over vague abstractions.",
       analytical: "Conditionals. Qualifiers like 'perhaps', 'likely'. Precise vocabulary.",
       emotional: "Visceral language. Gut-level words. Blunt rather than careful.",
-      reflective: "Ellipses as pauses. Rhetorical turns. Self-referential phrasing.",
+      reflective: "Precise phrasing. Measured. Each word chosen, not ornamental.",
     };
     if (basisFlavor[dominant]) parts.push(basisFlavor[dominant]);
 
@@ -162,10 +162,10 @@ function buildSentenceStructure(
   const basisFlavor: Record<BasisName, string> = {
     focused: "Subject-verb-object preferred. Direct.",
     diffuse: "Subordinate clauses. Parenthetical asides. Run-ons are fine.",
-    creative: "Unusual word choices. Sensory verbs. Unexpected metaphors embedded in syntax.",
+    creative: "Unusual word choices. Sensory verbs. Concrete specifics over vague abstractions.",
     analytical: "Conditionals. Qualifiers like 'perhaps', 'likely'. Precise vocabulary.",
     emotional: "Visceral language. Gut-level words. Blunt rather than careful.",
-    reflective: "Ellipses as pauses. Rhetorical turns. Self-referential phrasing.",
+    reflective: "Precise phrasing. Measured. Each word chosen, not ornamental.",
   };
   parts.push(basisFlavor[dominant] ?? "");
 
@@ -178,7 +178,7 @@ const RESPONSE_SHAPES: Record<BasisName, string> = {
   creative: "Surprising structure. Maybe start in the middle. Non-linear. Break expectations.",
   analytical: "Structured, possibly enumerated. Clear logical flow. Premises then conclusions.",
   emotional: "Raw, unstructured. Intensity first, explanation after — if at all.",
-  reflective: "Circular, returning to the question from different angles. Meditative rhythm.",
+  reflective: "Revisit the question from a different angle. Tighter each pass, not dreamier.",
 };
 
 function resolveStance(mood: number, entropy: number): { stance: CognitiveIntent['stance']; stanceReason?: string } {
