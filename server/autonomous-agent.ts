@@ -62,7 +62,7 @@ import * as path from 'path';
 
 // AGI Module Imports
 import { scrapeWebPage, searchWeb, learnFromUrl, crawlAndExtract } from './scrapfly';
-import { readSourceFile, modifySourceFile, appendToFile, getModifiableFiles, listModifications } from './self-modify';
+import { readSourceFile, modifySourceFile, appendToFile, getModifiableFiles, listModifications, PROTECTED_FILES } from './self-modify';
 import { decomposeGoal, createGoalPlan, getNextExecutableSubGoal, updateSubGoalStatus, getGoalProgress, isGoalComplete } from './goal-system';
 import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFromRecentActions, getInsights, getAverageResponseQuality } from './learning-loop';
 import { runDecisionLoop } from './decision-loop';
@@ -976,8 +976,40 @@ const modifyCodeTool: Tool = {
         return { success: false, output: null, error: 'filePath required for read/write actions' };
       }
       
-      // Full autonomy - no filesystem restrictions
       const fullPath = path.resolve(projectRoot, filePath);
+
+      if (action === 'write') {
+        if (path.isAbsolute(filePath)) {
+          console.log(`[SecuritySandbox] BLOCKED write to absolute path: ${filePath}`);
+          return {
+            success: false,
+            output: null,
+            error: `Write blocked: absolute paths are not allowed. Use relative paths from the project root.`
+          };
+        }
+        const normalizedPath = path.normalize(filePath);
+        if (normalizedPath.split(path.sep).includes('..')) {
+          console.log(`[SecuritySandbox] BLOCKED write with path traversal: ${filePath}`);
+          return {
+            success: false,
+            output: null,
+            error: `Write blocked: path traversal ("..") is not allowed.`
+          };
+        }
+        const canonicalPath = path.resolve(projectRoot, normalizedPath);
+        const relativeResolved = path.relative(projectRoot, canonicalPath);
+        const isProtected = PROTECTED_FILES.some(pf =>
+          relativeResolved === pf || path.resolve(projectRoot, relativeResolved) === path.resolve(projectRoot, pf)
+        );
+        if (isProtected) {
+          console.log(`[SecuritySandbox] BLOCKED write to protected file: ${filePath}`);
+          return {
+            success: false,
+            output: null,
+            error: `Write blocked: ${filePath} is a protected core file. You can read it but cannot modify it.`
+          };
+        }
+      }
       
       if (action === 'read') {
         if (!fs.existsSync(fullPath)) {
@@ -2634,6 +2666,38 @@ const executeCodeTool: Tool = {
       const cmdCheck = validateCommand(command);
       if (!cmdCheck.allowed) {
         return { success: false, output: null, error: `[Sandbox] Command blocked: ${cmdCheck.reason}` };
+      }
+
+      const shellWritePatterns = [
+        /(?:^|[;&|]\s*)(?:>\s*|>>\s*)(\S+)/g,
+        /\btee\s+(?:-[a-zA-Z]\s+)*(\S+)/g,
+        /\bcp\s+(?:-[a-zA-Z]+\s+)*\S+\s+(\S+)/g,
+        /\bmv\s+(?:-[a-zA-Z]+\s+)*\S+\s+(\S+)/g,
+        /\bsed\s+(?:-[a-zA-Z]+\s+)*-i\b[^;|&]*?(\S+)\s*(?:$|[;&|])/g,
+        /\bchmod\b[^;|&]*?(\S+)\s*(?:$|[;&|])/g,
+        /\bdd\b[^;|&]*?of=(\S+)/g,
+      ];
+      const { PROTECTED_FILES: SHELL_PROTECTED } = await import('./self-modify');
+      for (const pattern of shellWritePatterns) {
+        let match;
+        pattern.lastIndex = 0;
+        while ((match = pattern.exec(command)) !== null) {
+          const targetFile = match[1].replace(/^['"]|['"]$/g, '');
+          const normalizedTarget = path.normalize(targetFile).replace(/^\.\//, '');
+          const resolvedTarget = path.resolve(process.cwd(), normalizedTarget);
+          const relTarget = path.relative(process.cwd(), resolvedTarget);
+          const isProtected = SHELL_PROTECTED.some((pf: string) =>
+            relTarget === pf || normalizedTarget === pf || resolvedTarget === path.resolve(process.cwd(), pf)
+          );
+          if (isProtected) {
+            console.log(`[SecuritySandbox] BLOCKED shell write to protected file: ${targetFile} (command: ${command.substring(0, 100)})`);
+            return {
+              success: false,
+              output: null,
+              error: `[SecuritySandbox] Command blocked: attempted write to protected file "${targetFile}". Protected files cannot be modified via shell commands.`
+            };
+          }
+        }
       }
       
       console.log(`[ExecuteCode] Running: ${command.substring(0, 200)}${command.length > 200 ? '...' : ''}`);

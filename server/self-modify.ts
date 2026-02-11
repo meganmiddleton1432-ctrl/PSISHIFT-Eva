@@ -14,7 +14,7 @@ const CORE_FILES = [
   'shared/schema.ts'
 ];
 
-const PROTECTED_FILES: readonly string[] = Object.freeze([
+export const PROTECTED_FILES: readonly string[] = Object.freeze([
   'server/routes.ts',
   'server/self-modify.ts',
   'server/index.ts',
@@ -24,6 +24,10 @@ const PROTECTED_FILES: readonly string[] = Object.freeze([
   'server/db.ts',
   'server/backup-engine.ts',
   'server/goal-system.ts',
+  'server/autonomous-agent.ts',
+  'server/cognitive-engine.ts',
+  'server/awareness-engine.ts',
+  'server/grok.ts',
   'shared/schema.ts',
   'package.json',
   'tsconfig.json',
