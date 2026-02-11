@@ -59,7 +59,7 @@ let rateLimitState: RateLimitState = {
 
 const DAILY_QUERY_LIMIT = 100;
 const MIN_QUERY_INTERVAL = 10000; // 10 seconds between queries (was 2s - too aggressive)
-const MAX_SEARCHES_PER_CYCLE = 1; // only 1 search per autonomous cycle (was unlimited)
+const MAX_SEARCHES_PER_CYCLE = 5; // 5 searches per autonomous cycle
 let searchesThisCycle = 0;
 let currentCycleId = 0;
 
