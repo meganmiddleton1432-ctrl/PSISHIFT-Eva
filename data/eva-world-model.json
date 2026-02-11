@@ -1,0 +1,35 @@
+{
+  "entities": [
+    {
+      "id": "9e34290b-0bdf-46f2-8f1f-b49a8e475613",
+      "name": "home",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1770834106498,
+      "lastUpdated": 1770834106498,
+      "salience": 0.5
+    },
+    {
+      "id": "0b0cf073-dc78-47db-9b08-d85dc1556195",
+      "name": "https",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1770834198680,
+      "lastUpdated": 1770834198680,
+      "salience": 0.5
+    }
+  ],
+  "causalLinks": [],
+  "temporalRelations": [],
+  "spatialRelations": [],
+  "counterfactuals": [],
+  "analogies": [],
+  "lastConsolidation": 1770833076830,
+  "totalObservations": 2
+}

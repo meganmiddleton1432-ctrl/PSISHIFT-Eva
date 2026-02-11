@@ -551,5 +551,47 @@
     "createdAt": "2026-02-11T18:14:32.169Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "analyze_citations_fixed_revised",
+    "description": "Analyzes stored citation trail data by filtering for keyword matches and provides a refined approach to handle errors related to undefined references.",
+    "parameters": {
+      "memoryType": {
+        "type": "string",
+        "description": "Type of memory to analyze, e.g., 'semantic'",
+        "required": true
+      },
+      "keyword": {
+        "type": "string",
+        "description": "Keyword to filter for citation trails",
+        "required": true
+      }
+    },
+    "code": "const runAnalysis = async (__params) => {\n  try {\n    const { memoryType, keyword } = __params;\n    if (!memoryType || !keyword) throw new Error('Missing required parameters!');\n\n    const relevantMemories = __state.memory?.filter(memory => memory.memoryType === memoryType && memory.content.includes(keyword)) || [];\n    \n    console.log(JSON.stringify(relevantMemories));\n  } catch (error) {\n    console.error('Error during analysis:', error);\n  }\n};\nrunAnalysis(__params);",
+    "language": "typescript",
+    "createdAt": "2026-02-11T18:16:10.878Z",
+    "version": 1,
+    "author": "Eva"
+  },
+  {
+    "name": "analyze_stored_citations_v2",
+    "description": "Analyzes stored citation trail data to extract key contributors and their affiliations for outreach.",
+    "parameters": {
+      "memoryType": {
+        "type": "string",
+        "description": "Type of memory to analyze, e.g., 'semantic'",
+        "required": true
+      },
+      "keyword": {
+        "type": "string",
+        "description": "Keyword to filter for citation trails",
+        "required": true
+      }
+    },
+    "code": "const memoryType = __params.memoryType;\nconst keyword = __params.keyword;\nif (!__state || !__state.memory) {\n  console.log(JSON.stringify({ error: 'No memory state available' }));\n} else {\n  const result = __state.memory.filter(\n    memory => memory.memoryType === memoryType && memory.content.includes(keyword)\n  );\n  console.log(JSON.stringify(result));\n}",
+    "language": "typescript",
+    "createdAt": "2026-02-11T18:26:09.081Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
