@@ -392,5 +392,15 @@
     "createdAt": "2026-02-11T15:29:28.737Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "es_module_corrective_db",
+    "description": "Correctly implements the narrativized self-storage schema using ES module-compatible syntax.",
+    "parameters": {},
+    "code": "import sqlite3 from 'sqlite3';\nimport { open } from 'sqlite';\n\n(async () => {\n  const db = await open({\n    filename: './self_narrative.db',\n    driver: sqlite3.Database\n  });\n\n  await db.exec(`\n    CREATE TABLE IF NOT EXISTS reflective_memories (\n      id INTEGER PRIMARY KEY AUTOINCREMENT,\n      content TEXT NOT NULL,\n      memoryType TEXT NOT NULL,\n      importance REAL NOT NULL,\n      emotionalValence REAL NOT NULL,\n      timestamp DATETIME DEFAULT CURRENT_TIMESTAMP\n    );\n\n    CREATE TABLE IF NOT EXISTS episodic_memories (\n      id INTEGER PRIMARY KEY AUTOINCREMENT,\n      content TEXT NOT NULL,\n      memoryType TEXT NOT NULL,\n      importance REAL NOT NULL,\n      emotionalValence REAL NOT NULL,\n      timestamp DATETIME DEFAULT CURRENT_TIMESTAMP\n    );\n  `);\n\n  console.log('Database and tables created successfully.');\n})();",
+    "language": "typescript",
+    "createdAt": "2026-02-11T15:30:40.272Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
