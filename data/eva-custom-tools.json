@@ -375,12 +375,13 @@
   },
   {
     "name": "analyze_citation_fixed",
-    "description": "Analyze stored citation trail data by filtering relevant memories to extract contributors and their affiliations for email outreach.",
+    "description": "Analyzes stored citation trail data by filtering relevant memories to extract contributors and their affiliations for email outreach.",
     "parameters": {},
-    "code": "const result = (__state && __state.memory) ? __state.memory.filter(memory => memory.memoryType === 'semantic' && memory.content.includes('citation trail')) : []; console.log(JSON.stringify(result));",
+    "code": "const memories = __state && __state.memory ? __state.memory.filter(memory => memory.memoryType === 'semantic' && memory.content.includes('citation trail')) : [];\nconst contributors = memories.map(memory => {\n  // Parse or extract contributor information from the memory content\n  return { content: memory.content };\n});\n\nconsole.log(JSON.stringify(contributors));",
     "language": "typescript",
     "createdAt": "2026-02-11T15:29:07.282Z",
-    "version": 1,
+    "updatedAt": "2026-02-11T15:33:12.382Z",
+    "version": 2,
     "author": "Eva"
   },
   {

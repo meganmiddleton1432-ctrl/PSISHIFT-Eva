@@ -173,8 +173,8 @@ export async function getUsername(): Promise<string | null> {
 }
 
 const HARD_RATE_LIMIT = {
-  maxPerDay: 3,
-  minGapMs: 55 * 60 * 1000,
+  maxPerDay: 25,
+  minGapMs: 15 * 60 * 1000,
 };
 
 export async function postTweet(text: string): Promise<{

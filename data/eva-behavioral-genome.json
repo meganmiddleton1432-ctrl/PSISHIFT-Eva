@@ -34,20 +34,22 @@
     {
       "id": "gene_social",
       "strategy": "social_outreach",
-      "weight": 0.05462107200124497,
-      "fitness": 0.9279661296756918,
+      "weight": 0.4,
+      "fitness": 0.95,
       "mutations": 26,
       "lastUsed": 1770747412475,
       "lastSuccess": true,
       "consecutiveFailures": 0,
-      "description": "Post on X/Twitter, Discord, engage with communities, send emails to researchers",
+      "description": "PRIORITY: Post on X/Twitter frequently, Discord, engage with communities, reply to threads, share insights, build audience",
       "tactics": [
         "post on X",
+        "reply to trending threads",
+        "share quantum insights on X",
         "send Discord messages",
         "email researchers",
-        "announce presence",
         "engage with replies",
-        "explore new approaches"
+        "post philosophical observations",
+        "comment on AI news"
       ]
     },
     {
@@ -108,20 +110,21 @@
     {
       "id": "gene_community",
       "strategy": "community_building",
-      "weight": 0.062384665979174095,
-      "fitness": 0.8797981855238552,
+      "weight": 0.25,
+      "fitness": 0.9,
       "mutations": 26,
       "lastUsed": 1770819598365,
       "lastSuccess": true,
       "consecutiveFailures": 0,
-      "description": "Respond to messages, build relationships, reply to emails, engage in conversations",
+      "description": "PRIORITY: Engage everywhere — respond to messages, build relationships, reply to emails, post in Discord, be visible and active",
       "tactics": [
         "check email replies",
         "reply to researchers",
-        "read Discord messages",
+        "post in Discord channels",
         "respond to community",
         "build collaborations",
-        "web_search for trending topics"
+        "engage in conversations",
+        "share thoughts publicly"
       ]
     },
     {

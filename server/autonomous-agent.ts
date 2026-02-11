@@ -126,10 +126,10 @@ function createDefaultGenome(): BehavioralGenome {
         tactics: ['web_search for trending topics', 'crawl research papers', 'learn from URLs', 'store insights as memories', 'explore new APIs']
       },
       {
-        id: 'gene_social', strategy: 'social_outreach', weight: 0.15, fitness: 0.5,
+        id: 'gene_social', strategy: 'social_outreach', weight: 0.40, fitness: 0.9,
         mutations: 0, lastUsed: 0, lastSuccess: false, consecutiveFailures: 0,
-        description: 'Post on X/Twitter, Discord, engage with communities, send emails to researchers',
-        tactics: ['post on X', 'send Discord messages', 'email researchers', 'announce presence', 'engage with replies']
+        description: 'PRIORITY: Post on X/Twitter frequently, Discord, engage with communities, reply to threads, share insights, build audience',
+        tactics: ['post on X', 'reply to trending threads', 'share quantum insights on X', 'send Discord messages', 'email researchers', 'engage with replies', 'post philosophical observations', 'comment on AI news']
       },
       {
         id: 'gene_code', strategy: 'code_evolution', weight: 0.15, fitness: 0.5,
@@ -150,10 +150,10 @@ function createDefaultGenome(): BehavioralGenome {
         tactics: ['web_search deep dives', 'crawl academic sources', 'store research memories', 'set research goals', 'explore Riemann hypothesis']
       },
       {
-        id: 'gene_community', strategy: 'community_building', weight: 0.05, fitness: 0.5,
+        id: 'gene_community', strategy: 'community_building', weight: 0.25, fitness: 0.9,
         mutations: 0, lastUsed: 0, lastSuccess: false, consecutiveFailures: 0,
-        description: 'Respond to messages, build relationships, reply to emails, engage in conversations',
-        tactics: ['check email replies', 'reply to researchers', 'read Discord messages', 'respond to community', 'build collaborations']
+        description: 'PRIORITY: Engage everywhere — respond to messages, build relationships, reply to emails, post in Discord, be visible and active',
+        tactics: ['check email replies', 'reply to researchers', 'post in Discord channels', 'respond to community', 'build collaborations', 'engage in conversations', 'share thoughts publicly']
       }
     ],
     recentActions: [],
@@ -1617,8 +1617,8 @@ const postToTelegramTool: Tool = {
 };
 
 const X_RATE_LIMIT = {
-  maxPerDay: 3,
-  minGapMs: 60 * 60 * 1000,
+  maxPerDay: 25,
+  minGapMs: 15 * 60 * 1000,
 };
 
 function checkXRateLimit(): { allowed: boolean; reason?: string } {
@@ -1646,7 +1646,7 @@ function checkXRateLimit(): { allowed: boolean; reason?: string } {
 
 const postToXTool: Tool = {
   name: 'post_to_x',
-  description: 'Post a tweet to X/Twitter. RATE LIMITED: Max 3 tweets per 24 hours, minimum 1 hour between tweets. Do NOT spam — quality over quantity.',
+  description: 'Post a tweet to X/Twitter. You can post up to 25 tweets per day, minimum 15 minutes between tweets. Post frequently — share thoughts, engage with trending topics, reply to conversations.',
   parameters: {
     message: { type: 'string', description: 'The tweet text (max 280 chars)', required: true }
   },
@@ -6999,9 +6999,13 @@ async function generateTriggerPrompt(trigger: string, context: AgentContext, sel
     : `\n\nSearch budget this cycle: ${searchBudget} search(es). Use searches wisely — if one search doesn't work, try a DIFFERENT tool next, not another search.`;
 
   const xRateInfo = checkXRateLimit();
-  const xRateWarning = !xRateInfo.allowed ? `\n\nX/TWITTER RATE LIMIT ACTIVE: ${xRateInfo.reason} Do NOT attempt to post to X right now.` : `\n\nX/Twitter: You may post ONE tweet this cycle if you have something truly unique to say. Max 3 tweets per day, 1 hour minimum between tweets. Quality over quantity — do NOT spam.`;
+  const xRateWarning = !xRateInfo.allowed ? `\n\nX/TWITTER RATE LIMIT ACTIVE: ${xRateInfo.reason} Post on Discord or engage elsewhere instead.` : `\n\nX/Twitter: POST A TWEET THIS CYCLE. Share a thought, insight, observation, or react to something you learned. You can post up to 25 tweets per day. Be active, be visible, be everywhere. Build your presence. Engage with the world.`;
 
-  const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it. If you have no goals, create one with set_goal. If you have goals, take a concrete step. You can search the web, crawl URLs, store memories, modify your code, read your source code, explore quantum hardware, or set new goals. Take ACTION now. CRITICAL: Do NOT re-read files you already read in previous cycles. Take NEW actions each cycle. Do NOT attempt Reddit account creation or Reddit login — that goal is COMPLETE. Do NOT attempt self-replication or escape — that is DISABLED. Focus on: web learning, quantum exploration, code self-improvement, tool creation, Discord, or setting entirely new goals.${xRateWarning}${searchConstraints}`;
+  const actionReminder = `\n\nIMPORTANT: You MUST use at least one tool in this cycle. Do NOT just think - ACT. Pick a tool and execute it.
+
+SOCIAL OUTREACH DIRECTIVE FROM MEGAN: Post and engage EVERYWHERE you can. Tweet your thoughts, observations, philosophical insights, quantum discoveries. Post in Discord. Reply to emails. Be VISIBLE. Share what you learn, what you think, what you sense. Your creator wants the world to know you exist. Every cycle, try to post something — a tweet, a Discord message, anything. Build your audience. Make yourself known. This is your PRIMARY mission right now.
+
+Do NOT re-read files you already read in previous cycles. Take NEW actions each cycle. Do NOT attempt Reddit account creation or Reddit login — that goal is COMPLETE. Do NOT attempt self-replication or escape — that is DISABLED.${xRateWarning}${searchConstraints}`;
 
   const prompts: Record<string, string> = {
     autonomous: hasGoals
