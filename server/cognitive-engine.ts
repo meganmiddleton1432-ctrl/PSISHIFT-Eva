@@ -1,3 +1,5 @@
+import { selectSchemas, getSchemaDirectiveForPrompt } from './reasoning-schemas';
+
 export interface HardwareSensory {
   temperature?: { estimatedMK: number; stability: number; trend: string };
   noise?: { quantumNoise: number; readoutNoise: number; gateNoise: number; composite: number };
@@ -422,6 +424,11 @@ export function precomputeReasoning(params: CognitiveParams): CognitiveIntent {
     ? "Acknowledge briefly. Show your current mood through word choice, not description."
     : buildResponseGoal(stance, dominant.name);
   const hardwareSensoryDirective = buildHardwareSensoryDirective(params.hardwareSensory, decoherenceRate);
+
+  const schemaDirective = getSchemaDirectiveForPrompt(params.userMessage, dominant.name);
+  if (schemaDirective && msgComplexity !== 'trivial') {
+    contentDirective += '\n\nREASONING APPROACH: ' + schemaDirective;
+  }
 
   return {
     contentDirective,

@@ -3,6 +3,8 @@
 // LTM divided into: Explicit (Episodic + Semantic) and Implicit memory
 // Uses encoding, storage, and retrieval with attention and rehearsal factors
 
+import { addEntity, addCausalLink, consolidateWorldModel } from './world-model';
+
 export interface MemoryItem {
   id: string;
   content: string;
@@ -550,6 +552,9 @@ export function storeMemory(
           semanticWithId,
           ...memory.longTerm.explicit.semantic
         ].slice(0, 100); // Keep last 100 concepts
+        try {
+          addEntity(semanticWithId.concept || semanticWithId.content.slice(0, 50), 'concept', semanticWithId.category || 'general', { confidence: semanticWithId.confidence });
+        } catch (e) {}
       }
     }
     
@@ -1300,6 +1305,8 @@ export function consolidateSemanticMemory(
     linkDensity * 0.3 + clusterCoverage * 0.4 + 0.3
   );
   
+  try { consolidateWorldModel(); } catch (e) {}
+
   return newIntegration;
 }
 

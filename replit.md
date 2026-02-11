@@ -32,6 +32,10 @@ Preferred communication style: Simple, everyday language.
     - **Mathematics Engine**: Advanced mathematical computations.
     - **Goal Decomposition System**: Breaks down complex goals.
     - **Learning-from-Mistakes Loop**: Analyzes response quality for self-improvement.
+    - **Meta-Learning Engine** (`server/meta-learning.ts`): Tracks domain-level performance gaps (knowledge/reasoning/tool/strategy), orchestrates remediation, self-tests, and computes learning velocity. Persists to `data/eva-meta-learning.json`.
+    - **Transferable Reasoning Schemas** (`server/reasoning-schemas.ts`): Library of abstract reasoning templates (decomposition, analogy, first-principles, dialectical, etc.) that are matched to context and injected into cognitive directives. Tracks cross-domain transfer success. Persists to `data/eva-reasoning-schemas.json`.
+    - **Deep World Model** (`server/world-model.ts`): Causal chains, temporal/spatial relations, counterfactual generation, and analogical reasoning across domains. Entities, links, and analogies persist to `data/eva-world-model.json`.
+    - **Curriculum-Driven Exploration** (`server/curriculum-engine.ts`): Structured curricula across 6 domains (math, coding, writing, science, philosophy, social reasoning) with levels 1-5, mastery tracking, prerequisite chains, and weak-domain prioritization. Integrates with autonomous loop. Persists to `data/eva-curriculum.json`.
     - **Multi-Tool Orchestration**: Chains multiple tools.
     - **Reasoning Enhancement**: Deep thinking steps before responses.
     - **Coq Proof Assistant**: Formal mathematical proof verification.

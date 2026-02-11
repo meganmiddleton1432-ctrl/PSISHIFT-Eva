@@ -1,6 +1,7 @@
 import { db } from './db';
 import { evaMemoriesTable, evaActionsTable, type InsertEvaMemory } from '@shared/schema';
 import { desc } from 'drizzle-orm';
+import { recordDomainAttempt, identifyGap, tickMetaLearning } from './meta-learning';
 
 export interface ResponseAnalysis {
   quality: number;
@@ -98,6 +99,17 @@ export function analyzeResponse(
   if (responseHistory.length > 100) {
     responseHistory.shift();
   }
+
+  try {
+    const domain = context?.domain || 'general_knowledge';
+    const success = analysis.quality >= 0.6;
+    recordDomainAttempt(domain, success, analysis.quality, input.slice(0, 200));
+    if (!success && analysis.issues.length > 0) {
+      const gapType = analysis.depth < 0.3 ? 'knowledge' : 
+                      analysis.coherence < 0.5 ? 'reasoning' : 'strategy';
+      identifyGap(domain, analysis.issues.join('; '), gapType);
+    }
+  } catch (e) {}
 
   return analysis;
 }
@@ -197,6 +209,8 @@ export async function learnFromRecentActions(): Promise<{
       patternsFound++;
     }
   }
+
+  try { tickMetaLearning(); } catch (e) {}
 
   return { patternsFound, mistakesIdentified, improvements };
 }

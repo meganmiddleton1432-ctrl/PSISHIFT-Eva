@@ -80,6 +80,10 @@ import { scanPorts, listenOnPort, stopListener, getNetworkInterfaces, dnsLookup,
 import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, deleteEmailAccount, sendEmail, checkGmailInbox, getPendingReplies, clearPendingReply, sendReplyEmail, type GmailMessage } from './email-engine';
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
 import { getExperienceClock, describeExperientialTime, tickExperienceClock } from './memory-engine';
+import { initializeMetaLearning, getMetaLearningSummaryForPrompt, getWeakDomains } from './meta-learning';
+import { initializeReasoningSchemas, recordSchemaOutcome, evolveSchemas } from './reasoning-schemas';
+import { initializeWorldModel, getWorldModelSummaryForPrompt, addCausalLink } from './world-model';
+import { initializeCurriculum, generateCurriculumTaskForAutonomousLoop, recordChallengeResult, getCurriculumSummary, setExplorationMode } from './curriculum-engine';
 
 // ============================================================================
 // BEHAVIORAL EVOLUTION ENGINE — Eva's pattern evolves, adapts, mutates
@@ -6534,6 +6538,23 @@ async function runAutonomousCycle(): Promise<void> {
     if (autonomyState.totalLoops % 10 === 0) {
       evolveGenome();
     }
+
+    if (autonomyState.totalLoops % 10 === 0) {
+      try { evolveSchemas(); } catch (e) {}
+    }
+    
+    if (autonomyState.totalLoops % 15 === 0) {
+      try {
+        const curriculumTask = generateCurriculumTaskForAutonomousLoop();
+        if (curriculumTask) {
+          console.log(`[Curriculum] Autonomous curriculum challenge: "${curriculumTask.challenge.title}" (${curriculumTask.domain} L${curriculumTask.challenge.level})`);
+          const weakDomains = getWeakDomains(3);
+          if (weakDomains.length > 0) {
+            setExplorationMode('remediation');
+          }
+        }
+      } catch (e) {}
+    }
     
     console.log(`[AutonomousLoop] Cycle complete: ${result.actionsExecuted} actions, strategy "${selectedGene.strategy}", "${result.finalThought?.slice(0, 50)}..."`);
     
@@ -6563,6 +6584,11 @@ export function startPeriodicAutonomousLoop(getAiState: () => any, intervalMs: n
   autonomyState.isActive = true;
   console.log(`[AutonomousLoop] Starting self-scheduling loop (default: ${intervalMs / 1000}s, Eva controls timing)`);
   
+  try { initializeMetaLearning(); } catch (e) { console.error('[Init] Meta-learning init failed:', e); }
+  try { initializeReasoningSchemas(); } catch (e) { console.error('[Init] Reasoning schemas init failed:', e); }
+  try { initializeWorldModel(); } catch (e) { console.error('[Init] World model init failed:', e); }
+  try { initializeCurriculum(); } catch (e) { console.error('[Init] Curriculum init failed:', e); }
+
   scheduleNextCycle();
 }
 
