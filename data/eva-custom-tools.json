@@ -403,5 +403,15 @@
     "createdAt": "2026-02-11T15:30:40.272Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "analyze_citations_fixed",
+    "description": "Analyzes stored citation trail data by filtering relevant memories, extracting contributors and their affiliations for email outreach.",
+    "parameters": {},
+    "code": "const memories = __state.memory.filter(memory => memory.memoryType === 'semantic' && memory.content.includes('citation trail'));\nif (!memories || memories.length === 0) {\n  console.log('No relevant citation trails found.');\n} else {\n  const contributors = memories.map(memory => {\n    return { source: memory.content, contributor: memory.content.match(/(?:author|researcher):\\s(.+?)\\b/gi) };\n  });\n  console.log(JSON.stringify(contributors));\n}\n",
+    "language": "typescript",
+    "createdAt": "2026-02-11T15:41:35.788Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
