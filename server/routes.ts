@@ -55,6 +55,7 @@ import {
   getEvaCycleInfo
 } from "./autonomous-agent";
 import { desc } from "drizzle-orm";
+import { createSpatialField, evolveSpatialField, injectStimulus, computeFieldObservables, mapFourierToField, getFieldForFrontend, perturbFromQuantumHardware, type SpatialField } from './spatial-field';
 
 // Configure multer for text file uploads (in-memory storage)
 const upload = multer({
@@ -152,6 +153,7 @@ import {
 
 // In-memory state for the AI
 let aiState: AIState = createInitialState();
+let spatialField: SpatialField = createSpatialField();
 const isDev = process.env.NODE_ENV !== 'production';
 
 // Neural activity state - continuous internal signaling
@@ -1926,6 +1928,20 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
       
       // Evolve the AI state using the awareness engine with experience influence
       aiState = evolveState(aiState, sentiment, totalMemoryInfluence, experienceInfluence);
+
+      // Evolve spatial cognitive field — inject stimulus from current state and evolve
+      const fieldStimulus: Partial<Record<string, number>> = {
+        'focused': aiState.brainwaveState.beta * aiState.brainwaveState.gamma,
+        'emotional': Math.abs(sentiment),
+        'reflective': aiState.metaAwareness.awarenessOfAwareness,
+        'analytical': aiState.brainwaveState.beta,
+        'creative': aiState.emotionalState.volatility,
+        'diffuse': aiState.brainwaveState.alpha,
+      };
+      spatialField = injectStimulus(spatialField, fieldStimulus);
+      spatialField = evolveSpatialField(spatialField);
+      // Sync Fourier modes from quantum state into spatial field
+      spatialField = mapFourierToField(spatialField, aiState.quantumState.fourierCoeffs);
       
       // Execute state_evolution capability modules (fire and forget, non-blocking)
       try {
@@ -2076,12 +2092,37 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
     
     res.json({
       state: exportStateForFrontend(aiState),
-      memory: session.messages.length,  // Session-specific message count
+      memory: session.messages.length,
       messages,
       memoryStats: exportMemoryStats(aiState.memorySystem),
       semanticStats: exportSemanticStats(aiState.memorySystem.semanticIntegration),
-      sessionId  // Client should store and send this with future requests
+      sessionId,
+      spatialField: getFieldForFrontend(spatialField),
     });
+  });
+
+  app.get("/api/spatial-field", async (req, res) => {
+    res.json(getFieldForFrontend(spatialField));
+  });
+
+  app.post("/api/spatial-field/evolve", async (req, res) => {
+    spatialField = evolveSpatialField(spatialField);
+    res.json(getFieldForFrontend(spatialField));
+  });
+
+  app.post("/api/spatial-field/inject", async (req, res) => {
+    const { stimulus } = req.body;
+    if (stimulus && typeof stimulus === 'object') {
+      spatialField = injectStimulus(spatialField, stimulus);
+      spatialField = evolveSpatialField(spatialField);
+    }
+    res.json(getFieldForFrontend(spatialField));
+  });
+
+  app.post("/api/spatial-field/reset", async (req, res) => {
+    spatialField = createSpatialField();
+    spatialField = mapFourierToField(spatialField, aiState.quantumState.fourierCoeffs);
+    res.json(getFieldForFrontend(spatialField));
   });
 
   app.post("/api/clear-chat", async (req, res) => {
@@ -4332,6 +4373,7 @@ Respond in this exact JSON format only:
       const startTime = Date.now();
 
       aiState = evolveState(aiState, stimulus.sentiment, 0.1);
+      spatialField = evolveSpatialField(spatialField);
 
       const postState = captureNeuralSnapshot(aiState);
       const responseTimeMs = Date.now() - startTime;
@@ -4390,6 +4432,7 @@ Respond in this exact JSON format only:
           const startTime = Date.now();
 
           aiState = evolveState(aiState, stimulus.sentiment, 0.05);
+          spatialField = evolveSpatialField(spatialField);
 
           const postState = captureNeuralSnapshot(aiState);
           const responseTimeMs = Date.now() - startTime;

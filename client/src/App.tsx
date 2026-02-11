@@ -12,6 +12,7 @@ import NeuralTest from "@/pages/neural-test";
 import SuperintelligenceTest from "@/pages/superintelligence-test";
 import Analytics from "@/pages/analytics";
 import About from "@/pages/about";
+import SpatialField from "@/pages/spatial-field";
 import { useAnalytics } from "@/hooks/use-analytics";
 
 function Router() {
@@ -25,6 +26,7 @@ function Router() {
       <Route path="/si-test" component={SuperintelligenceTest} />
       <Route path="/analytics" component={Analytics} />
       <Route path="/about" component={About} />
+      <Route path="/spatial-field" component={SpatialField} />
       <Route component={NotFound} />
     </Switch>
   );

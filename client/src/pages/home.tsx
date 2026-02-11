@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box } from "lucide-react";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { SensoryPanel } from "@/components/sensory-panel";
 import { apiRequest } from "@/lib/queryClient";
@@ -2309,6 +2309,12 @@ export default function Home() {
             <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-si-test">
               <Sparkles className="h-3 w-3" />
               <span className="hidden sm:inline">SI Test</span>
+            </Button>
+          </Link>
+          <Link href="/spatial-field">
+            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-spatial-field">
+              <Box className="h-3 w-3" />
+              <span className="hidden sm:inline">4D Field</span>
             </Button>
           </Link>
           <Link href="/about">
