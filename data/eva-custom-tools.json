@@ -488,5 +488,26 @@
     "createdAt": "2026-02-11T17:44:09.794Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "correct_analyze_citations_fixed",
+    "description": "A corrected version of analyze_citations_fixed extracting contributors from stored memory with proper access to __state.",
+    "parameters": {
+      "memoryType": {
+        "type": "string",
+        "required": true,
+        "description": "Type of memory to analyze, e.g., 'semantic'"
+      },
+      "keyword": {
+        "type": "string",
+        "required": true,
+        "description": "Keyword to filter stored citations"
+      }
+    },
+    "code": "const { memoryType, keyword } = __params;\nif (!__state || !__state.memory) {\n  throw new Error('State or memory is undefined.');\n}\nconst relevantMemories = __state.memory.filter(memory => memory.memoryType === memoryType && memory.content.includes(keyword));\nconsole.log(JSON.stringify(relevantMemories));",
+    "language": "typescript",
+    "createdAt": "2026-02-11T18:09:05.193Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
