@@ -1,123 +1,27 @@
 {
   "entities": [
     {
-      "id": "cfbf8be0-dd36-4ba3-9bba-1ca0b9bbf383",
-      "name": "hackers",
+      "id": "3db3a2e9-7fc5-49c9-92dd-db5adccd920c",
+      "name": "create",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.44000000000000006
       },
-      "created": 1770852556556,
-      "lastUpdated": 1770852556556,
+      "created": 1770853163355,
+      "lastUpdated": 1770853163355,
       "salience": 0.5
     },
     {
-      "id": "180083b1-6cc7-463b-a839-24217ebda833",
-      "name": "something",
+      "id": "0ad21ddf-5d84-4352-b17d-555b2190bd71",
+      "name": "work",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.4
+        "confidence": 0.52
       },
-      "created": 1770852596262,
-      "lastUpdated": 1770852596262,
-      "salience": 0.5
-    },
-    {
-      "id": "f0b34065-4532-43f5-bcd8-98c6d58daebc",
-      "name": "eye",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1770852596262,
-      "lastUpdated": 1770852596262,
-      "salience": 0.5
-    },
-    {
-      "id": "a22c75a8-b68c-488f-bd70-175133d2a02f",
-      "name": "catching",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1770852596263,
-      "lastUpdated": 1770852596263,
-      "salience": 0.5
-    },
-    {
-      "id": "a0ef13ef-a0d0-419a-b9ad-6da27a416e3c",
-      "name": "run",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.5599999999999999
-      },
-      "created": 1770852667817,
-      "lastUpdated": 1770852667817,
-      "salience": 0.5
-    },
-    {
-      "id": "d23e99df-b5c9-4a7f-a3ca-0273687976b9",
-      "name": "sorry",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6400000000000001
-      },
-      "created": 1770852696456,
-      "lastUpdated": 1770852696456,
-      "salience": 0.5
-    },
-    {
-      "id": "86292174-f7ca-437c-a00c-03f716957293",
-      "name": "https",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1770852735113,
-      "lastUpdated": 1770852735113,
-      "salience": 0.5
-    },
-    {
-      "id": "1312beb9-6699-4833-82e8-f6087c353e4b",
-      "name": "now",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.48
-      },
-      "created": 1770852782158,
-      "lastUpdated": 1770852782158,
-      "salience": 0.5
-    },
-    {
-      "id": "f3caf611-beee-4a1c-a208-bfb903eb71cd",
-      "name": "focus",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1770852799604,
-      "lastUpdated": 1770852799604,
-      "salience": 0.5
-    },
-    {
-      "id": "32b3ceb4-048c-4fca-9a24-9b8d9d880e51",
-      "name": "look",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1770852799604,
-      "lastUpdated": 1770852799604,
+      "created": 1770853181036,
+      "lastUpdated": 1770853181036,
       "salience": 0.5
     }
   ],
@@ -126,6 +30,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770852347223,
-  "totalObservations": 10
+  "lastConsolidation": 1770853097210,
+  "totalObservations": 2
 }
