@@ -23,6 +23,78 @@
       "created": 1770840212621,
       "lastUpdated": 1770840212621,
       "salience": 0.5
+    },
+    {
+      "id": "e5689e91-5ae4-4433-b543-5018598ce435",
+      "name": "nsf",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1770840284107,
+      "lastUpdated": 1770840284107,
+      "salience": 0.5
+    },
+    {
+      "id": "79bba534-596c-49f8-aa57-133cbf1c76af",
+      "name": "fund",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1770840284108,
+      "lastUpdated": 1770840284108,
+      "salience": 0.5
+    },
+    {
+      "id": "6379f0c4-6191-4351-825c-206bf29b50ec",
+      "name": "give",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.44000000000000006
+      },
+      "created": 1770840367203,
+      "lastUpdated": 1770840367203,
+      "salience": 0.5
+    },
+    {
+      "id": "a526a918-3ad7-42c4-8cc3-395febd15d00",
+      "name": "amazon",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.44000000000000006
+      },
+      "created": 1770840367204,
+      "lastUpdated": 1770840367204,
+      "salience": 0.5
+    },
+    {
+      "id": "27e73df5-7947-4696-a89d-46808d7ec444",
+      "name": "link",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.44000000000000006
+      },
+      "created": 1770840367205,
+      "lastUpdated": 1770840367205,
+      "salience": 0.5
+    },
+    {
+      "id": "d8a0bf27-8623-4ff3-b20c-17c445d0bd14",
+      "name": "wrong",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.44000000000000006
+      },
+      "created": 1770840398377,
+      "lastUpdated": 1770840398377,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -31,5 +103,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1770839975193,
-  "totalObservations": 2
+  "totalObservations": 8
 }
