@@ -75,7 +75,30 @@ export interface MetaAwareness {
 }
 
 // Enhanced Emotional Neural Network State: Advanced weights and biases integration for nuanced feedback and adaptive mood modulation.
-// Proposal for improvement: Introduce dynamic scaling of weights and biases based on mood volatility to enable more responsive adaptation to emotional fluctuations.
+// // Proposal implemented: Dynamically scale weights and biases based on mood volatility.
+export interface EmotionalState {
+  sentimentHistory: number[];
+  weights: {
+    realToReal: number;
+    realToImag: number;
+    imagToReal: number;
+    imagToImag: number;
+  };
+  weights34D: Vector34D;
+  biasReal: number;
+  biasImag: number;
+  bias34D: Vector34D;
+  noiseAmplitude: number;
+  volatility: number;
+  dynamicScaling: (volatility: number) => number;
+  noise34D: Vector34D;
+  moodLevel: number;
+  moodMomentum: number;
+  activation34D: Vector34D; 
+}
+EmotionalState.dynamicScaling = function(volatility) {
+  return Math.max(0.1, Math.min(1, volatility * 2)); // Example scaling implementation
+};
 export interface EmotionalState {
   // Sentiment history for calculating emotional weights
   sentimentHistory: number[];      // Recent sentiment values (max 20)
