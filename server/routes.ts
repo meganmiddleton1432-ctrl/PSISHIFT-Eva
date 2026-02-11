@@ -1083,25 +1083,38 @@ export async function registerRoutes(
     console.log('[Dev] Development mode - autonomous systems disabled (deployment handles them)');
     console.log('[Dev] State syncs from database on each request');
   } else {
-    startPeriodicAutonomousLoop(() => aiState, 120000, (state) => {
-      saveStateToDatabase(state);
-    });
-    console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
+    try {
+      startPeriodicAutonomousLoop(() => aiState, 120000, (state) => {
+        saveStateToDatabase(state);
+      });
+      console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
+    } catch (e: any) {
+      console.error('[AutonomousLoop] Failed to start:', e.message);
+    }
 
-    startInstagramMonitor(() => aiState, 90000);
-    console.log('[IGMonitor] Instagram DM/comment monitor activated - polling every 90 seconds');
+    try {
+      startInstagramMonitor(() => aiState, 90000);
+      console.log('[IGMonitor] Instagram DM/comment monitor activated - polling every 90 seconds');
+    } catch (e: any) {
+      console.error('[IGMonitor] Failed to start:', e.message);
+    }
 
-    autoConnectDiscord();
-    console.log('[Discord] Auto-connect scheduled for Discord bot');
+    try {
+      autoConnectDiscord();
+      console.log('[Discord] Auto-connect scheduled for Discord bot');
+    } catch (e: any) {
+      console.error('[Discord] Failed to start:', e.message);
+    }
 
-    // Start fault-tolerant periodic backups (every 30 minutes)
-    const { startPeriodicBackups } = await import('./backup-engine');
-    startPeriodicBackups(30 * 60 * 1000);
-    console.log('[Backup] Fault-tolerant periodic backups activated - every 30 minutes');
+    try {
+      const { startPeriodicBackups } = await import('./backup-engine');
+      startPeriodicBackups(30 * 60 * 1000);
+      console.log('[Backup] Fault-tolerant periodic backups activated - every 30 minutes');
+    } catch (e: any) {
+      console.error('[Backup] Failed to start:', e.message);
+    }
 
-    // Periodic state persistence — catches autonomous loop, neural activity, and
-    // any other in-memory mutations that don't trigger their own save.
-    const PERIODIC_SAVE_INTERVAL_MS = 60_000; // every 60 seconds
+    const PERIODIC_SAVE_INTERVAL_MS = 60_000;
     setInterval(() => {
       saveStateToDatabase(aiState);
     }, PERIODIC_SAVE_INTERVAL_MS);
@@ -2191,10 +2204,13 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
     });
   });
 
-  // Auto-start neural activity and inner monologue on server startup
   if (!isDev) {
-    startNeuralActivity();
-    startInnerMonologue();
+    try {
+      startNeuralActivity();
+      startInnerMonologue();
+    } catch (e: any) {
+      console.error('[Neural] Failed to start:', e.message);
+    }
   } else {
     console.log('[Dev] Neural activity & inner monologue disabled (deployment handles them)');
   }
