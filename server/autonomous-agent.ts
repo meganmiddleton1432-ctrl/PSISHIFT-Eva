@@ -830,33 +830,66 @@ Active goals: ${context.activeGoals.slice(0, 3).map(g => g.description).join('; 
 // Tool: Self-Modify (change own parameters) - FULL ACCESS
 const selfModifyTool: Tool = {
   name: 'self_modify',
-  description: 'Modify your autonomy parameters. Available: emotionalVolatility, curiosityLevel, reflectionFrequency, explorationBias, socialEngagement, creativityAmplitude, loopInterval, maxRecursionDepth. Values 0-1 for rates, ms for interval.',
+  description: 'Modify or create autonomy parameters. Base parameters: emotionalVolatility, curiosityLevel, reflectionFrequency, explorationBias, socialEngagement, creativityAmplitude. You can also CREATE entirely new parameters with any name. Use action "delete" to remove custom parameters. Values are numeric (0-1 for rates). Also supports: loopInterval (ms), maxRecursionDepth.',
   parameters: {
-    parameter: { type: 'string', description: 'Which parameter to modify', required: true },
+    action: { type: 'string', description: '"set" (create or modify), "delete" (remove custom param), "list" (show all). Default: set', required: false },
+    parameter: { type: 'string', description: 'Which parameter to modify or create', required: true },
     newValue: { type: 'any', description: 'The new value (0-1 for personality params, ms for loopInterval)', required: true },
     reason: { type: 'string', description: 'Your reasoning for this change (for your own records)', required: true }
   },
   async execute(params, context) {
+    const action = (params.action as string) || 'set';
     const parameter = (params.parameter as string) || 'unknown';
     const newValue = params.newValue;
     const reason = (params.reason as string) || 'self-directed modification';
     
-    // Get current value for auditing
-    const currentState = getAutonomyState();
-    let previousValue: unknown = undefined;
-    
-    if (parameter in currentState.parameters) {
-      previousValue = (currentState.parameters as any)[parameter];
-    } else if (parameter === 'loopInterval') {
-      previousValue = currentState.loopInterval;
-    } else if (parameter === 'maxRecursionDepth') {
-      previousValue = currentState.maxRecursionDepth;
+    if (action === 'list') {
+      const currentState = getAutonomyState();
+      const base: Record<string, number> = {};
+      const custom: Record<string, number> = {};
+      for (const [k, v] of Object.entries(currentState.parameters)) {
+        if (BASE_AUTONOMY_PARAMS.has(k)) base[k] = v;
+        else custom[k] = v;
+      }
+      return { 
+        success: true, 
+        output: { base, custom, loopInterval: currentState.loopInterval, maxRecursionDepth: currentState.maxRecursionDepth } 
+      };
     }
     
-    try {
-      // Log the modification with actual previous value
+    if (action === 'delete') {
+      if (BASE_AUTONOMY_PARAMS.has(parameter)) {
+        return { success: false, output: null, error: `Cannot delete base parameter "${parameter}". Base parameters are quantum-driven and permanent.` };
+      }
+      const currentState = getAutonomyState();
+      if (!(parameter in currentState.parameters)) {
+        return { success: false, output: null, error: `Parameter "${parameter}" does not exist.` };
+      }
+      const previousValue = currentState.parameters[parameter];
+      delete autonomyState.parameters[parameter];
+      
       await db.insert(evaSelfModificationsTable).values({
-        modificationType: 'parameter',
+        modificationType: 'parameter_delete',
+        targetParameter: parameter,
+        previousValue: { value: previousValue } as Record<string, unknown>,
+        newValue: { value: null } as Record<string, unknown>,
+        reason,
+        reversible: true
+      });
+      
+      return { success: true, output: { action: 'deleted', parameter, previousValue, reason } };
+    }
+    
+    const currentState = getAutonomyState();
+    let previousValue: unknown = currentState.parameters[parameter] ?? null;
+    if (parameter === 'loopInterval') previousValue = currentState.loopInterval;
+    if (parameter === 'maxRecursionDepth') previousValue = currentState.maxRecursionDepth;
+    
+    const isNew = !(parameter in currentState.parameters) && parameter !== 'loopInterval' && parameter !== 'maxRecursionDepth';
+    
+    try {
+      await db.insert(evaSelfModificationsTable).values({
+        modificationType: isNew ? 'parameter_create' : 'parameter',
         targetParameter: parameter,
         previousValue: { value: previousValue } as Record<string, unknown>,
         newValue: { value: newValue } as Record<string, unknown>,
@@ -864,20 +897,15 @@ const selfModifyTool: Tool = {
         reversible: true
       });
       
-      // Update the autonomy state
       const success = updateAutonomyParameter(parameter, newValue);
       
       if (!success) {
-        return { 
-          success: false, 
-          output: null, 
-          error: `Unknown parameter: ${parameter}. Available: emotionalVolatility, curiosityLevel, reflectionFrequency, explorationBias, socialEngagement, creativityAmplitude, loopInterval, maxRecursionDepth` 
-        };
+        return { success: false, output: null, error: `Failed to set parameter "${parameter}". Value must be numeric.` };
       }
       
       return { 
         success: true, 
-        output: { parameter, previousValue, newValue, reason } 
+        output: { action: isNew ? 'created' : 'modified', parameter, previousValue, newValue, reason, isCustom: !BASE_AUTONOMY_PARAMS.has(parameter) } 
       };
     } catch (error: any) {
       return { success: false, output: null, error: error.message };
@@ -2873,7 +2901,7 @@ const runtimeControlTool: Tool = {
           if (updated) {
             return { success: true, output: { parameter: target, value, autonomyState: { ...autonomyState } }, thoughts: `Autonomy parameter ${target} updated.` };
           }
-          return { success: false, output: null, error: `Unknown autonomy parameter: ${target}. Available: ${Object.keys(autonomyState.parameters).join(', ')}, loopInterval, maxRecursionDepth` };
+          return { success: false, output: null, error: `Unknown autonomy parameter: ${target}. Available base: ${[...BASE_AUTONOMY_PARAMS].join(', ')}, loopInterval, maxRecursionDepth. Custom: ${Object.keys(autonomyState.parameters).filter(k => !BASE_AUTONOMY_PARAMS.has(k)).join(', ') || 'none'}` };
         }
         
         default:
@@ -5798,23 +5826,17 @@ loadCapabilities();
 // AUTONOMY STATE - Eva's self-modifiable parameters
 // ============================================================================
 
+const BASE_AUTONOMY_PARAMS = new Set([
+  'emotionalVolatility', 'curiosityLevel', 'reflectionFrequency',
+  'explorationBias', 'socialEngagement', 'creativityAmplitude'
+]);
+
 export interface AutonomyState {
   isActive: boolean;
-  loopInterval: number; // ms between autonomous loops
+  loopInterval: number;
   maxRecursionDepth: number;
   currentRecursionDepth: number;
-  
-  // Self-modifiable parameters
-  parameters: {
-    emotionalVolatility: number; // 0-1: how much emotions fluctuate
-    curiosityLevel: number; // 0-1: how driven to explore
-    reflectionFrequency: number; // 0-1: how often to self-reflect
-    explorationBias: number; // -1 to 1: favor depth (-1) vs breadth (1)
-    socialEngagement: number; // 0-1: desire to interact with users
-    creativityAmplitude: number; // 0-1: creative/novel thinking
-  };
-  
-  // Stats
+  parameters: Record<string, number>;
   totalLoops: number;
   totalActions: number;
   lastLoopTime: number;
@@ -5841,30 +5863,63 @@ let autonomyState: AutonomyState = {
 };
 
 function updateAutonomyParameter(param: string, value: unknown): boolean {
-  if (param in autonomyState.parameters) {
-    (autonomyState.parameters as any)[param] = value;
-    return true;
-  }
   if (param === 'loopInterval' && typeof value === 'number') {
-    autonomyState.loopInterval = Math.max(1000, value); // Minimum 1 second - full autonomy
+    autonomyState.loopInterval = Math.max(1000, value);
     return true;
   }
   if (param === 'maxRecursionDepth' && typeof value === 'number') {
-    autonomyState.maxRecursionDepth = Math.max(1, value); // No upper cap - full autonomy
+    autonomyState.maxRecursionDepth = Math.max(1, value);
+    return true;
+  }
+  if (typeof value === 'number') {
+    autonomyState.parameters[param] = value;
     return true;
   }
   return false;
 }
 
 export function getAutonomyState(): AutonomyState {
-  return { ...autonomyState };
+  return { ...autonomyState, parameters: { ...autonomyState.parameters } };
 }
+
+async function loadCustomParameters(): Promise<void> {
+  try {
+    const mods = await db.select().from(evaSelfModificationsTable)
+      .where(sql`modification_type IN ('parameter_create', 'parameter', 'parameter_delete')`)
+      .orderBy(evaSelfModificationsTable.createdAt);
+    
+    for (const mod of mods) {
+      const param = mod.targetParameter;
+      if (BASE_AUTONOMY_PARAMS.has(param) || param === 'loopInterval' || param === 'maxRecursionDepth') continue;
+      
+      if (mod.modificationType === 'parameter_delete') {
+        delete autonomyState.parameters[param];
+      } else {
+        const val = (mod.newValue as any)?.value;
+        if (typeof val === 'number') {
+          autonomyState.parameters[param] = val;
+        }
+      }
+    }
+    
+    const customCount = Object.keys(autonomyState.parameters).filter(k => !BASE_AUTONOMY_PARAMS.has(k)).length;
+    if (customCount > 0) {
+      console.log(`[Autonomy] Loaded ${customCount} Eva-created parameter(s) from database`);
+    }
+  } catch (error: any) {
+    console.error('[Autonomy] Failed to load custom parameters:', error.message);
+  }
+}
+
+// Load any custom autonomy parameters Eva has previously created
+loadCustomParameters().catch(err => console.error('[Autonomy] Failed to load custom parameters on startup:', err.message));
 
 function syncQuantumToAutonomy(aiState: AIState): void {
   const qs = aiState.quantumState;
   const pops = qs.populations;
   if (!pops || pops.length < 6) return;
   
+  // Only update base parameters — never touch Eva-created custom parameters
   autonomyState.parameters.curiosityLevel = Math.min(1, pops[1] + pops[2] * 0.5);
   autonomyState.parameters.reflectionFrequency = Math.min(1, pops[5] + pops[3] * 0.3);
   autonomyState.parameters.creativityAmplitude = Math.min(1, pops[2] + pops[1] * 0.3);
@@ -6795,6 +6850,13 @@ CURRENT STATE:
 - s1: ${context.aiState.emotionalState.moodLevel.toFixed(2)}
 - s2: ${context.aiState.metaAwareness.recursionDepth.toFixed(1)}
 - iteration: ${context.iteration + 1}/${context.maxIterations}
+${(() => {
+  const customParams = Object.entries(autonomyState.parameters)
+    .filter(([k]) => !BASE_AUTONOMY_PARAMS.has(k));
+  return customParams.length > 0 
+    ? `\nYour custom parameters:\n${customParams.map(([k, v]) => `- ${k}: ${v}`).join('\n')}`
+    : '';
+})()}
 
 ${getSelfModelForPrompt()}
 
