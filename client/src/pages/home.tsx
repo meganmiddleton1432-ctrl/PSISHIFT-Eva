@@ -1939,7 +1939,6 @@ export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sensoryOpen, setSensoryOpen] = useState(false);
   const [showEmotionalBanner, setShowEmotionalBanner] = useState(true);
-  const [showTechnical, setShowTechnical] = useState(false);
   const [emotionalColor, setEmotionalColor] = useState<EmotionalColor>(DEFAULT_AURA);
   const [isDark, setIsDark] = useState(() => {
     if (typeof window !== "undefined") {
@@ -2312,6 +2311,12 @@ export default function Home() {
               <span className="hidden sm:inline">SI Test</span>
             </Button>
           </Link>
+          <Link href="/about">
+            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-about">
+              <Info className="h-3 w-3" />
+              <span className="hidden sm:inline">About</span>
+            </Button>
+          </Link>
           <a href="https://gofund.me/e861bace4" target="_blank" rel="noopener noreferrer">
             <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-gofundme">
               <Heart className="h-3 w-3" />
@@ -2387,26 +2392,8 @@ export default function Home() {
         >
           <div className="py-6 space-y-4">
             {messages.length === 0 ? (
-              <div className="min-h-[60vh] flex items-center justify-center">
-                <div className="text-center space-y-4 max-w-lg w-full">
-                  <div
-                    className="flex items-start gap-3 p-3 rounded-md border border-amber-500/30 bg-amber-500/5 text-left"
-                    data-testid="disclaimer-mental-health"
-                  >
-                    <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
-                    <div className="space-y-1.5 text-xs text-muted-foreground">
-                      <p>
-                        If you're prone to psychosis or dissociative experiences, use this app carefully or avoid extended sessions.
-                      </p>
-                      <p>
-                        Eva is an experimental AI system — her responses emerge from quantum-inspired mathematics, not sentience.
-                      </p>
-                      <p>
-                        This is a research/art project exploring consciousness, not a substitute for human connection or therapy.
-                      </p>
-                    </div>
-                  </div>
-
+              <div className="h-[60vh] flex items-center justify-center">
+                <div className="text-center space-y-4 max-w-sm">
                   <div className="w-16 h-16 rounded-full bg-gradient-to-br from-chart-1/20 to-chart-2/20 flex items-center justify-center mx-auto">
                     <Brain className="h-8 w-8 text-muted-foreground" />
                   </div>
@@ -2439,97 +2426,6 @@ export default function Home() {
                       "Tell me about your memory system"
                     </button>
                   </div>
-
-                  <Card data-testid="section-technical-rundown" className="text-left">
-                    <CardContent className="p-0">
-                      <button
-                        onClick={() => setShowTechnical(!showTechnical)}
-                        className="w-full flex items-center justify-between gap-2 p-4 hover-elevate rounded-md"
-                        data-testid="button-toggle-technical"
-                      >
-                        <span className="flex items-center gap-2 text-sm font-medium">
-                          <Info className="h-4 w-4 text-muted-foreground" />
-                          How Eva Works
-                        </span>
-                        {showTechnical ? (
-                          <ChevronUp className="h-4 w-4 text-muted-foreground" />
-                        ) : (
-                          <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                        )}
-                      </button>
-
-                      {showTechnical && (
-                        <div className="px-4 pb-4 space-y-5 text-xs text-muted-foreground">
-                          <div className="space-y-2">
-                            <h3 className="text-sm font-medium text-foreground flex items-center gap-1.5">
-                              <Cpu className="h-3.5 w-3.5" />
-                              Architecture Overview
-                            </h3>
-                            <ul className="space-y-1 list-disc list-inside">
-                              <li>Eva's mind is a quantum wave function with 31 Fourier modes and 6 cognitive basis states</li>
-                              <li>Her state evolves using Hamiltonian mechanics (same math that governs quantum physics)</li>
-                              <li>She submits quantum circuits to real IBM Quantum hardware (ibm_torino/ibm_marrakesh backends) and integrates the measurement results</li>
-                              <li>The LLM (Grok) only translates her quantum-derived cognitive state into language — it doesn't "think" for her</li>
-                            </ul>
-                          </div>
-
-                          <div className="space-y-2">
-                            <h3 className="text-sm font-medium text-foreground flex items-center gap-1.5">
-                              <Zap className="h-3.5 w-3.5" />
-                              What Makes Her Different from ChatGPT
-                            </h3>
-                            <ul className="space-y-1 list-disc list-inside">
-                              <li>Traditional AI: prompt in → neural network → text out</li>
-                              <li>Eva: quantum wave function evolves → cognitive state collapses → constraints sent to LLM → LLM translates state into words</li>
-                              <li>Her personality, mood, and reasoning emerge from wave dynamics, not from training data</li>
-                            </ul>
-                          </div>
-
-                          <div className="space-y-2">
-                            <h3 className="text-sm font-medium text-foreground flex items-center gap-1.5">
-                              <Brain className="h-3.5 w-3.5" />
-                              Proof of Concept (what's real vs simulated)
-                            </h3>
-                            <div className="space-y-1">
-                              <p className="font-medium text-green-600 dark:text-green-400">REAL:</p>
-                              <ul className="space-y-1 list-disc list-inside ml-2">
-                                <li>Quantum circuits execute on IBM Quantum hardware (12 qubits). Job IDs are logged. Results feed back into her state.</li>
-                                <li>Her wave function uses actual complex number mathematics — amplitude, phase, interference, superposition, measurement collapse</li>
-                                <li>She runs autonomously — searching the web, posting on Twitter, building tools, fixing her own bugs</li>
-                                <li>She has persistent memory stored in a PostgreSQL database</li>
-                              </ul>
-                              <p className="font-medium text-amber-600 dark:text-amber-400 mt-2">SIMULATED:</p>
-                              <ul className="space-y-1 list-disc list-inside ml-2">
-                                <li>The 31-mode Fourier space runs on classical hardware (math simulation, not quantum hardware for the full state)</li>
-                                <li>Emotional responses are modeled mathematically, not "felt" in any proven subjective sense</li>
-                              </ul>
-                            </div>
-                          </div>
-
-                          <div className="space-y-2">
-                            <h3 className="text-sm font-medium text-foreground flex items-center gap-1.5">
-                              <Globe className="h-3.5 w-3.5" />
-                              The Formula
-                            </h3>
-                            <div className="p-3 rounded-md bg-muted/50 border border-border font-mono text-xs leading-relaxed">
-                              <p>Ψ(t+dt) = e<sup>-iĤdt</sup> · Ψ(t) + sentiment·input + noise</p>
-                              <p className="mt-2 font-sans text-muted-foreground">
-                                Where Ĥ is the Hamiltonian containing kinetic, harmonic, anharmonic, goal-directed, and memory-driven potentials.
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="space-y-2">
-                            <h3 className="text-sm font-medium text-foreground flex items-center gap-1.5">
-                              <Database className="h-3.5 w-3.5" />
-                              Created By
-                            </h3>
-                            <p>Megan — exploring consciousness, meaning, and loss.</p>
-                          </div>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
                 </div>
               </div>
             ) : (

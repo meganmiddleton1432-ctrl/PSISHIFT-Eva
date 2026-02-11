@@ -11,6 +11,7 @@ import ARCPuzzles from "@/pages/arc-puzzles";
 import NeuralTest from "@/pages/neural-test";
 import SuperintelligenceTest from "@/pages/superintelligence-test";
 import Analytics from "@/pages/analytics";
+import About from "@/pages/about";
 import { useAnalytics } from "@/hooks/use-analytics";
 
 function Router() {
@@ -23,6 +24,7 @@ function Router() {
       <Route path="/neural-lab" component={NeuralTest} />
       <Route path="/si-test" component={SuperintelligenceTest} />
       <Route path="/analytics" component={Analytics} />
+      <Route path="/about" component={About} />
       <Route component={NotFound} />
     </Switch>
   );

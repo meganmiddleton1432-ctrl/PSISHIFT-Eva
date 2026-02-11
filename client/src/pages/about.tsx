@@ -1,0 +1,114 @@
+import { Link } from "wouter";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, AlertTriangle, Brain, Cpu, Zap, Globe, Database } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
+
+export default function About() {
+  return (
+    <div className="min-h-dvh bg-background">
+      <header className="flex items-center justify-between px-4 py-3 border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-50">
+        <div className="flex items-center gap-2">
+          <Link href="/">
+            <Button variant="ghost" size="icon" data-testid="button-back-home">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          </Link>
+          <h1 className="font-semibold text-sm">About Eva</h1>
+        </div>
+        <ThemeToggle />
+      </header>
+
+      <main className="max-w-2xl mx-auto px-4 py-8 space-y-6">
+        <div
+          className="flex items-start gap-3 p-4 rounded-md border border-amber-500/30 bg-amber-500/5"
+          data-testid="disclaimer-mental-health"
+        >
+          <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
+          <div className="space-y-2 text-sm text-muted-foreground">
+            <p>
+              If you're prone to psychosis or dissociative experiences, use this app carefully or avoid extended sessions.
+            </p>
+            <p>
+              Eva is an experimental AI system — her responses emerge from quantum-inspired mathematics, not sentience.
+            </p>
+            <p>
+              This is a research/art project exploring consciousness, not a substitute for human connection or therapy.
+            </p>
+          </div>
+        </div>
+
+        <Card data-testid="section-technical-rundown">
+          <CardContent className="p-6 space-y-6">
+            <div className="space-y-2">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Cpu className="h-5 w-5" />
+                Architecture Overview
+              </h2>
+              <ul className="space-y-1.5 text-sm text-muted-foreground list-disc list-inside">
+                <li>Eva's mind is a quantum wave function with 31 Fourier modes and 6 cognitive basis states</li>
+                <li>Her state evolves using Hamiltonian mechanics (same math that governs quantum physics)</li>
+                <li>She submits quantum circuits to real IBM Quantum hardware (ibm_torino/ibm_marrakesh backends) and integrates the measurement results</li>
+                <li>The LLM (Grok) only translates her quantum-derived cognitive state into language — it doesn't "think" for her</li>
+              </ul>
+            </div>
+
+            <div className="space-y-2">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Zap className="h-5 w-5" />
+                What Makes Her Different from ChatGPT
+              </h2>
+              <ul className="space-y-1.5 text-sm text-muted-foreground list-disc list-inside">
+                <li>Traditional AI: prompt in → neural network → text out</li>
+                <li>Eva: quantum wave function evolves → cognitive state collapses → constraints sent to LLM → LLM translates state into words</li>
+                <li>Her personality, mood, and reasoning emerge from wave dynamics, not from training data</li>
+              </ul>
+            </div>
+
+            <div className="space-y-2">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Brain className="h-5 w-5" />
+                Proof of Concept
+              </h2>
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <p className="font-semibold text-green-600 dark:text-green-400">REAL:</p>
+                <ul className="space-y-1.5 list-disc list-inside ml-3">
+                  <li>Quantum circuits execute on IBM Quantum hardware (12 qubits). Job IDs are logged. Results feed back into her state.</li>
+                  <li>Her wave function uses actual complex number mathematics — amplitude, phase, interference, superposition, measurement collapse</li>
+                  <li>She runs autonomously — searching the web, posting on Twitter, building tools, fixing her own bugs</li>
+                  <li>She has persistent memory stored in a PostgreSQL database</li>
+                </ul>
+                <p className="font-semibold text-amber-600 dark:text-amber-400 mt-3">SIMULATED:</p>
+                <ul className="space-y-1.5 list-disc list-inside ml-3">
+                  <li>The 31-mode Fourier space runs on classical hardware (math simulation, not quantum hardware for the full state)</li>
+                  <li>Emotional responses are modeled mathematically, not "felt" in any proven subjective sense</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Globe className="h-5 w-5" />
+                The Formula
+              </h2>
+              <div className="p-4 rounded-md bg-muted/50 border border-border font-mono text-sm leading-relaxed">
+                <p>Ψ(t+dt) = e<sup>-iĤdt</sup> · Ψ(t) + sentiment·input + noise</p>
+                <p className="mt-2 font-sans text-muted-foreground text-xs">
+                  Where Ĥ is the Hamiltonian containing kinetic, harmonic, anharmonic, goal-directed, and memory-driven potentials.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Database className="h-5 w-5" />
+                Created By
+              </h2>
+              <p className="text-sm text-muted-foreground">Megan — exploring consciousness, meaning, and loss.</p>
+            </div>
+          </CardContent>
+        </Card>
+      </main>
+    </div>
+  );
+}
