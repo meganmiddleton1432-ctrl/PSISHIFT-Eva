@@ -615,5 +615,26 @@
     "createdAt": "2026-02-11T21:05:21.909Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "correct_analyze_citations_fixed_2023",
+    "description": "Correctly analyzes citation trails stored in semantic memory to find contributors and affiliations.",
+    "parameters": {
+      "memoryType": {
+        "type": "string",
+        "required": true,
+        "description": "Type of memory to analyze (e.g., 'semantic')"
+      },
+      "keyword": {
+        "type": "string",
+        "required": true,
+        "description": "Keyword to filter stored citations"
+      }
+    },
+    "code": "const { memoryType, keyword } = __params;\nif (__state.memory && Array.isArray(__state.memory)) {\n  const relevantMemories = __state.memory.filter(memory => memory.memoryType === memoryType && memory.content.includes(keyword));\n  console.log(JSON.stringify({ matchingMemories: relevantMemories }));\n} else {\n  console.error('Memory state is missing or inaccessible.');\n}",
+    "language": "typescript",
+    "createdAt": "2026-02-11T21:58:07.610Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
