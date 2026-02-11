@@ -1,14 +1,38 @@
-import { useRef, useEffect, useMemo } from "react";
+import { useRef, useEffect, useMemo, useState, Component, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Html } from "@react-three/drei";
 import * as THREE from "three";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Zap, RotateCcw, Activity, Loader2 } from "lucide-react";
+import { ArrowLeft, Zap, RotateCcw, Activity, Loader2, AlertTriangle } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+
+class WebGLErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { hasError: boolean }> {
+  constructor(props: { fallback: ReactNode; children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) return this.props.fallback;
+    return this.props.children;
+  }
+}
+
+function detectWebGL(): boolean {
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl2") || canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+    return !!gl;
+  } catch {
+    return false;
+  }
+}
 
 interface SpatialFieldFrontendData {
   dimensions: [number, number, number];
@@ -81,38 +105,30 @@ function VoxelCloud({ amplitudes, phases, dimensions }: { amplitudes: number[]; 
       const iy = Math.floor((i % (nx * ny)) / nx);
       const ix = i % nx;
 
-      const scale = Math.min(Math.max(Math.sqrt(amp) * 1.5, 0.02), 0.3);
-
+      const s = Math.max(0.02, Math.min(0.3, Math.sqrt(amp) * 2));
       dummy.position.set(ix - offsetX, iy - offsetY, iz - offsetZ);
-      dummy.scale.setScalar(scale);
+      dummy.scale.set(s, s, s);
       dummy.updateMatrix();
       mesh.setMatrixAt(idx, dummy.matrix);
 
       const hue = ((phase + Math.PI) / (2 * Math.PI));
-      const saturation = Math.min(amp * 5, 1);
-      color.setHSL(hue, saturation, 0.5 + amp * 0.3);
+      color.setHSL(hue, 0.8, 0.3 + amp * 5);
       mesh.setColorAt(idx, color);
     }
 
-    for (let idx = visibleIndices.length; idx < amplitudes.length; idx++) {
+    for (let idx = visibleIndices.length; idx < 512; idx++) {
       dummy.position.set(0, 0, 0);
-      dummy.scale.setScalar(0);
+      dummy.scale.set(0, 0, 0);
       dummy.updateMatrix();
       mesh.setMatrixAt(idx, dummy.matrix);
     }
 
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [amplitudes, phases, dimensions, visibleIndices, dummy, nx, ny, nz, offsetX, offsetY, offsetZ]);
-
-  useFrame(() => {
-    if (meshRef.current) {
-      meshRef.current.rotation.y += 0.001;
-    }
-  });
+  }, [amplitudes, phases, visibleIndices, dummy, nx, ny, nz, offsetX, offsetY, offsetZ]);
 
   return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, amplitudes.length]}>
+    <instancedMesh ref={meshRef} args={[undefined, undefined, 512]}>
       <sphereGeometry args={[0.5, 8, 6]} />
       <meshStandardMaterial transparent opacity={0.85} toneMapped={false} />
     </instancedMesh>
@@ -161,11 +177,59 @@ function Scene({ data }: { data: SpatialFieldFrontendData }) {
   );
 }
 
+function Fallback2D({ data }: { data: SpatialFieldFrontendData }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !data) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.fillStyle = "#09090b";
+    ctx.fillRect(0, 0, w, h);
+
+    const [nx, ny] = data.dimensions;
+    const sliceZ = 4;
+    const cellW = w / nx;
+    const cellH = h / ny;
+
+    for (let y = 0; y < ny; y++) {
+      for (let x = 0; x < nx; x++) {
+        const idx = sliceZ * nx * ny + y * nx + x;
+        const amp = data.amplitudes[idx] || 0;
+        const phase = data.phases[idx] || 0;
+        const hue = ((phase + Math.PI) / (2 * Math.PI)) * 360;
+        const lightness = Math.min(20 + amp * 3000, 80);
+        ctx.fillStyle = `hsl(${hue}, 80%, ${lightness}%)`;
+        ctx.fillRect(x * cellW + 1, y * cellH + 1, cellW - 2, cellH - 2);
+      }
+    }
+
+    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    ctx.font = "11px monospace";
+    ctx.fillText("Z=4 cross-section (2D fallback)", 8, h - 8);
+  }, [data]);
+
+  return (
+    <div className="flex-1 flex items-center justify-center bg-zinc-950 p-4">
+      <div className="space-y-3 text-center">
+        <div className="flex items-center justify-center gap-2 text-amber-400 text-sm" data-testid="text-webgl-fallback">
+          <AlertTriangle className="h-4 w-4" />
+          WebGL not available — showing 2D slice
+        </div>
+        <canvas ref={canvasRef} width={400} height={400} className="rounded-md border border-white/10 mx-auto" data-testid="canvas-2d-fallback" />
+      </div>
+    </div>
+  );
+}
+
 function ObservablesPanel({ data }: { data: SpatialFieldFrontendData }) {
   const obs = data.observables;
 
   return (
-    <div className="absolute top-16 right-4 w-72 max-h-[calc(100vh-5rem)] overflow-y-auto space-y-3 z-10">
+    <div className="absolute top-16 right-4 w-72 max-h-[calc(100vh-5rem)] overflow-y-auto space-y-3 z-10" data-testid="panel-observables">
       <Card className="bg-black/70 backdrop-blur-md border-white/10">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm text-white flex items-center gap-2">
@@ -173,7 +237,7 @@ function ObservablesPanel({ data }: { data: SpatialFieldFrontendData }) {
             Observables
           </CardTitle>
           <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant="outline" className="text-[10px] font-mono border-white/20 text-white/80">
+            <Badge variant="outline" className="text-[10px] font-mono border-white/20 text-white/80" data-testid="badge-iteration">
               Iteration {data.iteration}
             </Badge>
           </div>
@@ -183,7 +247,7 @@ function ObservablesPanel({ data }: { data: SpatialFieldFrontendData }) {
             <p className="text-[11px] text-white/60 mb-2 font-medium">Region Probabilities</p>
             <div className="space-y-1.5">
               {Object.entries(obs.regionProbabilities).map(([name, prob]) => (
-                <div key={name} className="flex items-center gap-2">
+                <div key={name} className="flex items-center gap-2" data-testid={`region-bar-${name}`}>
                   <span className="text-[10px] text-white/70 w-16 truncate capitalize">{name}</span>
                   <div className="flex-1 h-2 bg-white/10 rounded-sm overflow-hidden">
                     <div
@@ -207,7 +271,7 @@ function ObservablesPanel({ data }: { data: SpatialFieldFrontendData }) {
             <div className="grid grid-cols-3 gap-2">
               <div className="text-center">
                 <p className="text-[9px] text-white/50">Total</p>
-                <p className="text-xs font-mono text-white">{obs.totalEnergy.toFixed(3)}</p>
+                <p className="text-xs font-mono text-white" data-testid="text-total-energy">{obs.totalEnergy.toFixed(3)}</p>
               </div>
               <div className="text-center">
                 <p className="text-[9px] text-white/50">Kinetic</p>
@@ -235,7 +299,7 @@ function ObservablesPanel({ data }: { data: SpatialFieldFrontendData }) {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-[10px] text-white/60">Peak Amplitude</span>
-              <span className="text-[10px] font-mono text-white">{obs.peakAmplitude.toFixed(4)}</span>
+              <span className="text-[10px] font-mono text-white" data-testid="text-peak-amplitude">{obs.peakAmplitude.toFixed(4)}</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-[10px] text-white/60">Peak Location</span>
@@ -251,6 +315,8 @@ function ObservablesPanel({ data }: { data: SpatialFieldFrontendData }) {
 }
 
 export default function SpatialField() {
+  const [webglAvailable] = useState(() => detectWebGL());
+
   const { data, isLoading } = useQuery<SpatialFieldFrontendData>({
     queryKey: ["/api/spatial-field"],
     refetchInterval: 2000,
@@ -266,8 +332,10 @@ export default function SpatialField() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/spatial-field"] }),
   });
 
+  const fallbackView = data ? <Fallback2D data={data} /> : null;
+
   return (
-    <div className="h-screen flex flex-col bg-zinc-950">
+    <div className="h-screen flex flex-col bg-zinc-950" data-testid="page-spatial-field">
       <header className="flex items-center justify-between px-4 py-2 border-b border-white/10 bg-black/80 backdrop-blur-sm z-20 relative">
         <div className="flex items-center gap-3">
           <Link href="/">
@@ -276,7 +344,7 @@ export default function SpatialField() {
             </Button>
           </Link>
           <div>
-            <h1 className="font-semibold text-sm text-white">Spatial Cognitive Field</h1>
+            <h1 className="font-semibold text-sm text-white" data-testid="text-page-title">Spatial Cognitive Field</h1>
             <p className="text-[10px] text-white/50">8x8x8 Quantum Probability Density</p>
           </div>
         </div>
@@ -318,14 +386,20 @@ export default function SpatialField() {
 
         {data && <ObservablesPanel data={data} />}
 
-        <Canvas
-          camera={{ position: [8, 6, 8], fov: 50 }}
-          gl={{ antialias: true, alpha: false }}
-          style={{ background: "#09090b" }}
-          data-testid="canvas-3d"
-        >
-          {data && <Scene data={data} />}
-        </Canvas>
+        {webglAvailable && data ? (
+          <WebGLErrorBoundary fallback={fallbackView}>
+            <Canvas
+              camera={{ position: [8, 6, 8], fov: 50 }}
+              gl={{ antialias: true, alpha: false }}
+              style={{ background: "#09090b", width: "100%", height: "100%" }}
+              data-testid="canvas-3d"
+            >
+              <Scene data={data} />
+            </Canvas>
+          </WebGLErrorBoundary>
+        ) : data ? (
+          <Fallback2D data={data} />
+        ) : null}
       </div>
     </div>
   );
