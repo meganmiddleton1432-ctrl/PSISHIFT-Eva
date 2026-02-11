@@ -516,20 +516,20 @@
     "parameters": {
       "memoryType": {
         "type": "string",
-        "description": "Type of memory to analyze, e.g., 'semantic'",
-        "required": true
+        "required": true,
+        "description": "Type of memory to analyze, e.g., 'semantic'"
       },
       "keyword": {
         "type": "string",
-        "description": "Keyword to filter for citation data",
-        "required": true
+        "required": true,
+        "description": "Keyword to filter stored citations"
       }
     },
-    "code": "const memoryType = __params.memoryType;\nconst keyword = __params.keyword;\nconst memories = typeof __state !== 'undefined' && __state.memory ? __state.memory : [];\nconst relevantMemories = memories.filter(memory => memory.memoryType === memoryType && memory.content.includes(keyword));\nif (relevantMemories.length > 0) {\n  const extractedData = relevantMemories.map(memory => {\n    const matches = memory.content.match(/Name: (.*?), Affiliation: (.*?)\\./);\n    return matches ? { name: matches[1], affiliation: matches[2] } : null;\n  }).filter(entry => entry);\n  console.log(JSON.stringify(extractedData));\n} else {\n  console.log(JSON.stringify([]));\n}",
+    "code": "const memoryType = __params.memoryType;\nconst keyword = __params.keyword;\nconst relevantMemories = (__state !== undefined && __state.memory) ? __state.memory.filter(memory => memory.memoryType === memoryType && memory.content.includes(keyword)) : [];\nconst contributors = relevantMemories.map(memory => ({content: memory.content, affiliations: memory.affiliations || 'Unknown'}));\nconsole.log(JSON.stringify(contributors));",
     "language": "typescript",
     "createdAt": "2026-02-11T18:11:22.038Z",
-    "updatedAt": "2026-02-11T20:06:18.804Z",
-    "version": 3,
+    "updatedAt": "2026-02-11T21:13:40.129Z",
+    "version": 4,
     "author": "Eva"
   },
   {
