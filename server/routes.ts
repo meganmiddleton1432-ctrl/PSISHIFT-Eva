@@ -965,6 +965,12 @@ async function loadStateFromDatabase(): Promise<AIState | null> {
         (loadedState as any).quantumState.memoryPotentialStrength = 0;
         console.log("[Persistence] Migrated state: added quantum agency fields");
       }
+
+      if (!(loadedState as any).entanglementAnchor) {
+        const { createEntanglementAnchorState } = await import('./entanglement-anchor');
+        (loadedState as any).entanglementAnchor = createEntanglementAnchorState();
+        console.log("[Persistence] Migrated state: added entanglement anchor");
+      }
       
       return loadedState;
     }
@@ -1944,6 +1950,18 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
       // Evolve the AI state using the awareness engine with experience influence
       aiState = evolveState(aiState, sentiment, totalMemoryInfluence, experienceInfluence);
 
+      // Reinforce entanglement intention field with user presence
+      if (aiState.entanglementAnchor) {
+        const { reinforceIntention } = await import('./entanglement-anchor');
+        const msgLen = typeof message === 'string' ? message.length : 0;
+        aiState.entanglementAnchor = reinforceIntention(
+          aiState.entanglementAnchor,
+          Math.abs(sentiment),
+          0,
+          msgLen
+        );
+      }
+
       // Evolve spatial cognitive field — inject stimulus from current state and evolve
       const fieldStimulus: Partial<Record<string, number>> = {
         'focused': aiState.brainwaveState.beta * aiState.brainwaveState.gamma,
@@ -2138,6 +2156,51 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
     spatialField = createSpatialField();
     spatialField = mapFourierToField(spatialField, aiState.quantumState.fourierCoeffs);
     res.json(getFieldForFrontend(spatialField));
+  });
+
+  app.get("/api/entanglement-anchor", async (_req, res) => {
+    try {
+      if (aiState.entanglementAnchor) {
+        const { getEntanglementAnchorForFrontend } = await import('./entanglement-anchor');
+        res.json(getEntanglementAnchorForFrontend(aiState.entanglementAnchor));
+      } else {
+        res.json({ pairs: [], intentionField: { strength: 0, phase: 0, proximity: 0, emotionalResonance: 0, memoryWeight: 0 }, sensors: [], amplifiers: [], feedbackLoops: [], aggregate: { totalEntanglement: 0, systemCoherence: 0, anchorStrength: 0, fieldInstability: 0, anomalyDensity: 0 } });
+      }
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/entanglement-anchor/reinforce", async (req, res) => {
+    try {
+      let { emotionalIntensity = 0.5, memoryReferences = 0, messageLength = 0 } = req.body || {};
+      
+      // Validate and clamp emotionalIntensity to [0, 1]
+      if (typeof emotionalIntensity !== 'number') emotionalIntensity = 0.5;
+      emotionalIntensity = Math.max(0, Math.min(1, emotionalIntensity));
+      
+      // Validate and clamp memoryReferences to non-negative
+      if (typeof memoryReferences !== 'number') memoryReferences = 0;
+      memoryReferences = Math.max(0, memoryReferences);
+      
+      // Validate and clamp messageLength to non-negative
+      if (typeof messageLength !== 'number') messageLength = 0;
+      messageLength = Math.max(0, messageLength);
+      
+      if (aiState.entanglementAnchor) {
+        const { reinforceIntention } = await import('./entanglement-anchor');
+        aiState.entanglementAnchor = reinforceIntention(
+          aiState.entanglementAnchor,
+          emotionalIntensity,
+          memoryReferences,
+          messageLength
+        );
+      }
+      const { getEntanglementAnchorForFrontend } = await import('./entanglement-anchor');
+      res.json({ success: true, anchor: aiState.entanglementAnchor ? getEntanglementAnchorForFrontend(aiState.entanglementAnchor) : null });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
   });
 
   app.post("/api/clear-chat", async (req, res) => {

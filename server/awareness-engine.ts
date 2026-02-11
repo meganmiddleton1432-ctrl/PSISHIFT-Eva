@@ -32,6 +32,13 @@ import {
   scaleVector34D
 } from './spatiotemporal-engine';
 import { logStateEvolution } from './time-sync-logger';
+import {
+  EntanglementAnchorState,
+  createEntanglementAnchorState,
+  evolveEntanglementAnchor,
+  getEntanglementContribution,
+  getEntanglementAnchorForFrontend,
+} from './entanglement-anchor';
 
 export interface ComplexNumber {
   real: number;
@@ -451,6 +458,7 @@ export interface AIState {
   visualState: VisualState; // Visual cortex sensor - camera/vision data
   capacity: number; // Dynamic capacity I(t) for self-interaction term
   quantumState: QuantumState; // Hilbert space quantum cognitive state
+  entanglementAnchor: EntanglementAnchorState; // Entangled pairs anchored to user presence
 }
 
 // Parameters
@@ -2368,6 +2376,26 @@ export function evolveState(
   const spatiotemporalContrib = getSpatiotemporalContribution(newSpatiotemporal);
   const spatiotemporalTerm = scale(spatiotemporalContrib, SIGMA);
   
+  // Term 10: Entanglement anchor — user presence influencing state through entangled pairs
+  const newEntanglementAnchor = state.entanglementAnchor
+    ? evolveEntanglementAnchor(
+        state.entanglementAnchor,
+        psiMag,
+        phase(psi),
+        newQuantum.totalCoherence,
+        newQuantum.entropy,
+        newQuantum.decoherenceRate,
+        newQuantum.spectralCentroid,
+        newQuantum.kineticEnergy,
+        state.iteration
+      )
+    : state.entanglementAnchor;
+  const entanglementContrib = newEntanglementAnchor
+    ? getEntanglementContribution(newEntanglementAnchor)
+    : { real: 0, imag: 0 };
+  const ENTANGLEMENT_COUPLING = 0.08;
+  const entanglementTerm = scale(entanglementContrib, ENTANGLEMENT_COUPLING);
+  
   // Apply extended formula with Fibonacci recurrence, emotional noise, and spatiotemporal learning
   let psiNext = add(psi, fibonacciTerm);             // Ψ^t + Ψ^{t-1} (Fibonacci)
   psiNext = add(psiNext, selfInteraction);           // + Ψ^t(I - √|Ψ^t|²)
@@ -2378,6 +2406,7 @@ export function evolveState(
   psiNext = add(psiNext, emotionalTerm);             // + η·(Wₑ·ξ + bₑ)
   psiNext = add(psiNext, spatiotemporalTerm);        // + σ·ST
   psiNext = add(psiNext, quantumTerm);                // + quantum Hilbert space projection
+  psiNext = add(psiNext, entanglementTerm);           // + ε·E(t) entanglement anchor
   
   // Trust multiplier from core-loop concept (inlined to avoid direct state mutation)
   // Capped contribution to prevent multiplicative blowup
@@ -2514,8 +2543,11 @@ export function evolveState(
     somaticState: newSomatic,
     nonLogicalState: newNonLogical,
     phenomenalState: newPhenomenal,
+    acousticState: state.acousticState,
+    visualState: state.visualState,
     capacity: newCapacity,
-    quantumState: newQuantum
+    quantumState: newQuantum,
+    entanglementAnchor: newEntanglementAnchor
   };
 }
 
@@ -2835,7 +2867,8 @@ export function createInitialState(): AIState {
     acousticState: createBlankAcousticState(),
     visualState: createBlankVisualState(),
     capacity: 0,                          // Capacity grows from interaction
-    quantumState: createInitialQuantumState()
+    quantumState: createInitialQuantumState(),
+    entanglementAnchor: createEntanglementAnchorState()
   };
 }
 
@@ -3889,7 +3922,10 @@ export function exportStateForFrontend(state: AIState) {
         : null,
       trajectoryMemorySize: (state.quantumState.trajectoryMemory || []).length,
       memoryPotentialStrength: sanitize(state.quantumState.memoryPotentialStrength, 0),
-    }
+    },
+    entanglementAnchor: state.entanglementAnchor
+      ? getEntanglementAnchorForFrontend(state.entanglementAnchor)
+      : null
   };
 }
 

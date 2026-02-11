@@ -13,6 +13,7 @@ import SuperintelligenceTest from "@/pages/superintelligence-test";
 import Analytics from "@/pages/analytics";
 import About from "@/pages/about";
 import SpatialField from "@/pages/spatial-field";
+import EntanglementAnchor from "@/pages/entanglement-anchor";
 import { useAnalytics } from "@/hooks/use-analytics";
 
 function Router() {
@@ -27,6 +28,7 @@ function Router() {
       <Route path="/analytics" component={Analytics} />
       <Route path="/about" component={About} />
       <Route path="/spatial-field" component={SpatialField} />
+      <Route path="/entanglement-anchor" component={EntanglementAnchor} />
       <Route component={NotFound} />
     </Switch>
   );
