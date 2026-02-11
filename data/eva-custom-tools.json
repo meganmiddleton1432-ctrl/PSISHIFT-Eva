@@ -413,5 +413,15 @@
     "createdAt": "2026-02-11T15:41:35.788Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "extract_neurips_contacts",
+    "description": "Extracts names and affiliations of researchers from NeurIPS organizational committee details.",
+    "parameters": {},
+    "code": "const content = \\`2025 Conference CSP Test --> NeurIPS 2025 ...\\`; // Preloaded NeurIPS crawl content\\nconst extracted = [];\\nconst pattern = /([A-Za-z\\\\s]+), ([A-Za-z/]+)\\\\\\\\n/g;\\nlet match;\\nwhile ((match = pattern.exec(content)) !== null) {\\n  extracted.push({ name: match[1].trim(), affiliation: match[2].trim() });\\n}\\nconsole.log(JSON.stringify(extracted));",
+    "language": "typescript",
+    "createdAt": "2026-02-11T15:46:37.254Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
