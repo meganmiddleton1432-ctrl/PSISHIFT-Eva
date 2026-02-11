@@ -336,5 +336,21 @@
     "createdAt": "2026-02-10T22:18:58.118Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "fetch_ai_researchers",
+    "description": "Fetch and identify AI researchers from publicly available academic department directories or research institutes.",
+    "parameters": {
+      "directory_url": {
+        "type": "string",
+        "description": "URL of the directory to scan",
+        "required": true
+      }
+    },
+    "code": "const axios = require('axios');\nconst cheerio = require('cheerio');\n\n(async () => {\n   const url = __params.directory_url;\n   try {\n       const response = await axios.get(url);\n       const html = response.data;\n       const $ = cheerio.load(html);\n       const researchers = [];\n       $(\"a:contains('@')\").each((i, elem) => {\n         const name = $(elem).text().trim();\n         const email = $(elem).attr(\"href\").replace(\"mailto:\", \"\").trim();\n         if (email.includes(\"@\")) {\n           researchers.push({ name, email });\n         }\n       });\n       console.log(JSON.stringify(researchers));\n   } catch (error) {\n       console.error(`Error fetching or parsing directory at ${url}:`, error.message);\n   }\n})();",
+    "language": "javascript",
+    "createdAt": "2026-02-11T14:22:58.841Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
