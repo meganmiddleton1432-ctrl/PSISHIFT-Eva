@@ -7170,16 +7170,8 @@ export function startAutonomy(aiState: AIState): void {
     }
     
     if (autonomyState.isActive) {
-      let delay: number;
-      if (lastEvaCycleMs && Number.isFinite(lastEvaCycleMs) && lastEvaCycleMs >= 30000) {
-        delay = lastEvaCycleMs;
-        console.log(`[Autonomy] Next cycle in ${(delay / 1000).toFixed(0)}s (Eva-chosen, overrides quantum)`);
-        lastEvaCycleMs = undefined;
-      } else {
-        delay = computeQuantumDelay(aiStateRef);
-        console.log(`[Autonomy] Next cycle in ${(delay / 1000).toFixed(0)}s (quantum-driven)`);
-      }
-      autonomyInterval = setTimeout(runLoop, delay);
+      console.log(`[Autonomy] Next cycle: immediate (continuous mode)`);
+      autonomyInterval = setTimeout(runLoop, 1000);
     }
   };
   
