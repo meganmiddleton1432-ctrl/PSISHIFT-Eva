@@ -525,10 +525,11 @@
         "description": "Keyword to filter for citation trails"
       }
     },
-    "code": "const memoryType = __params.memoryType;\nconst keyword = __params.keyword;\nif (!__state.memory) {\n  console.log(JSON.stringify({error: 'Memory state is undefined'}));\n  return;\n}\nconst relevantMemories = __state.memory.filter(memory => memory.memoryType === memoryType && memory.content.includes(keyword));\nconst contributors = relevantMemories.map(memory => {\n  const match = memory.content.match(/(Contributor|Author):\\s*([\\w\\s]+)/i);\n  return match ? {name: match[2].trim(), affiliation: memory.content.match(/Affiliation:\\s*([\\w\\s]+)/i)?.[1]?.trim()} : null;\n}).filter(Boolean);\nconsole.log(JSON.stringify({contributors}));",
+    "code": "const { memoryType, keyword } = __params; if (!__state || !__state.memory) { console.log('Error: State or memory is not accessible'); return; } const relevantMemories = __state.memory.filter(memory => memory.memoryType === memoryType && memory.content.includes(keyword)); console.log(JSON.stringify(relevantMemories));",
     "language": "typescript",
     "createdAt": "2026-02-11T18:11:22.038Z",
-    "version": 1,
+    "updatedAt": "2026-02-11T19:56:11.647Z",
+    "version": 2,
     "author": "Eva"
   },
   {
