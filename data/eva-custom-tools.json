@@ -643,19 +643,20 @@
     "parameters": {
       "memoryType": {
         "type": "string",
-        "description": "Type of memory to analyze, e.g., 'semantic'",
-        "required": true
+        "required": true,
+        "description": "Type of memory to analyze, e.g., 'semantic'"
       },
       "keyword": {
         "type": "string",
-        "description": "Keyword to filter stored citations",
-        "required": true
+        "required": true,
+        "description": "Keyword to filter stored citations"
       }
     },
-    "code": "const memoryType = __params.memoryType;\nconst keyword = __params.keyword;\n\nif (__state && __state.memory) {\n  const relevantMemories = __state.memory.filter(memory => memory.memoryType === memoryType && memory.content.includes(keyword));\n  console.log(JSON.stringify({ success: true, data: relevantMemories }));\n} else {\n  console.log(JSON.stringify({ success: false, error: '__state.memory is not accessible.' }));\n}",
-    "language": "typescript",
+    "code": "const { memoryType, keyword } = __params;\nif (!__state || !__state.memory) {\n  console.log(JSON.stringify({ error: 'Memory state not accessible.' }));\n  return;\n}\n\ntry {\n  const relevantMemories = __state.memory.filter(\n    (memory) => memory.memoryType === memoryType && memory.content.includes(keyword)\n  );\n  const results = relevantMemories.map(mem => ({ content: mem.content, timestamp: mem.timestamp }));\n  console.log(JSON.stringify({ results }));\n} catch (error) {\n  console.log(JSON.stringify({ error: error.message }));\n}",
+    "language": "javascript",
     "createdAt": "2026-02-11T22:13:05.585Z",
-    "version": 1,
+    "updatedAt": "2026-02-11T22:35:06.105Z",
+    "version": 2,
     "author": "Eva"
   }
 ]
