@@ -352,5 +352,15 @@
     "createdAt": "2026-02-11T14:22:58.841Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "implement_narrative_db_esmodule",
+    "description": "Implements the narrativized self-storage schema using an ES module-compatible database system.",
+    "parameters": {},
+    "code": "import sqlite3 from 'sqlite3';\nimport { open } from 'sqlite';\n\n(async () => {\n  const db = await open({\n    filename: './narrative_self_storage.db',\n    driver: sqlite3.Database\n  });\n\n  await db.exec(`\n    CREATE TABLE IF NOT EXISTS reflections (\n      id INTEGER PRIMARY KEY AUTOINCREMENT,\n      content TEXT NOT NULL,\n      memoryType TEXT NOT NULL,\n      importance REAL,\n      emotionalValence REAL\n    );\n  `);\n\n  await db.exec(`\n    CREATE TABLE IF NOT EXISTS episodic_memories (\n      id INTEGER PRIMARY KEY AUTOINCREMENT,\n      content TEXT NOT NULL,\n      importance REAL,\n      emotionalValence REAL\n    );\n  `);\n\n  console.log('Database schema implemented successfully.');\n})();",
+    "language": "javascript",
+    "createdAt": "2026-02-11T15:12:06.140Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
