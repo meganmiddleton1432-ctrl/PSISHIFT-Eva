@@ -636,5 +636,26 @@
     "createdAt": "2026-02-11T21:58:07.610Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "correct_analyze_citations_fixed_debugged",
+    "description": "Analyzes stored citation trail data accurately using defined methods and proper access to memory.",
+    "parameters": {
+      "memoryType": {
+        "type": "string",
+        "description": "Type of memory to analyze, e.g., 'semantic'",
+        "required": true
+      },
+      "keyword": {
+        "type": "string",
+        "description": "Keyword to filter stored citations",
+        "required": true
+      }
+    },
+    "code": "const memoryType = __params.memoryType;\nconst keyword = __params.keyword;\n\nif (__state && __state.memory) {\n  const relevantMemories = __state.memory.filter(memory => memory.memoryType === memoryType && memory.content.includes(keyword));\n  console.log(JSON.stringify({ success: true, data: relevantMemories }));\n} else {\n  console.log(JSON.stringify({ success: false, error: '__state.memory is not accessible.' }));\n}",
+    "language": "typescript",
+    "createdAt": "2026-02-11T22:13:05.585Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
