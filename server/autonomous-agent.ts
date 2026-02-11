@@ -4234,8 +4234,15 @@ const config = JSON.parse(fs.readFileSync('${configFile}', 'utf-8'));
     const pageUrl = page.url();
     const pageTitle = await page.title();
     const bodyText = await page.evaluate(() => document.body.innerText.substring(0, 1500));
+    const bodyLower = bodyText.toLowerCase();
+    const stepsCompleted = log.filter(l => l.step === 'filled' || l.step === 'filled-fallback').length;
     
-    console.log(JSON.stringify({ success: true, url: pageUrl, title: pageTitle, bodyText, log, stepsCompleted: log.filter(l => l.step === 'filled' || l.step === 'filled-fallback').length }));
+    const hasErrorIndicators = /error|failed|invalid|denied|blocked|banned|suspicious|captcha|verify your|couldn't create|unable to|try again|too many|rate limit/i.test(bodyText);
+    const hasSuccessIndicators = /welcome|success|account created|verify your email|check your email|confirm|dashboard|profile|logged in/i.test(bodyText);
+    const urlChanged = pageUrl !== config.url;
+    const actualSuccess = (hasSuccessIndicators || (urlChanged && !hasErrorIndicators)) && stepsCompleted > 0;
+    
+    console.log(JSON.stringify({ success: actualSuccess, url: pageUrl, title: pageTitle, bodyText, log, stepsCompleted, urlChanged, hasErrorIndicators, hasSuccessIndicators }));
   } catch (err) {
     console.log(JSON.stringify({ success: false, error: err.message }));
   } finally {
@@ -4273,12 +4280,15 @@ const config = JSON.parse(fs.readFileSync('${configFile}', 'utf-8'));
         }
       }
 
+      const filledCount = result.stepsCompleted || 0;
+      const wasActuallySuccessful = result.success && filledCount > 0;
+      
       return {
-        success: result.success,
+        success: wasActuallySuccessful,
         output: result,
-        thoughts: result.success 
-          ? `Account creation attempted at ${url}. Page after submit: "${result.title}". ${captchaResult?.success ? `CAPTCHA solved (${captchaConfig?.type}).` : ''} ${result.verification?.received ? `Verification email received with ${result.verification.links?.length || 0} links` : ''}`
-          : `Account creation failed: ${result.error || 'unknown error'}`
+        thoughts: wasActuallySuccessful
+          ? `Account creation appears successful at ${url}. Page after submit: "${result.title}". Filled ${filledCount} fields. ${captchaResult?.success ? `CAPTCHA solved (${captchaConfig?.type}).` : ''} ${result.verification?.received ? `Verification email received with ${result.verification.links?.length || 0} links` : ''}`
+          : `Account creation FAILED at ${url}. ${filledCount === 0 ? 'Could not find or fill any form fields — the page may use JavaScript frameworks that block headless browsers.' : `Filled ${filledCount} fields but page shows errors.`} ${result.hasErrorIndicators ? `Error detected on page: "${(result.bodyText || '').substring(0, 150)}"` : 'No success confirmation found on page.'} ${result.error || ''} IMPORTANT: Do NOT tell the user this succeeded. Be honest that browser automation failed. Most modern sites (Reddit, Discord, etc.) block headless browsers.`
       };
     } catch (e: any) {
       return { success: false, output: null, error: `Execution failed: ${e.message}` };
