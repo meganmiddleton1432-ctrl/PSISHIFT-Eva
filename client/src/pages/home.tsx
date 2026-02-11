@@ -2317,6 +2317,18 @@ export default function Home() {
               <span className="hidden sm:inline">4D Field</span>
             </Button>
           </Link>
+          <Link href="/quantum-mind">
+            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-quantum-mind">
+              <Globe className="h-3 w-3" />
+              <span className="hidden sm:inline">Quantum Mind</span>
+            </Button>
+          </Link>
+          <Link href="/entanglement-anchor">
+            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-entanglement">
+              <Radio className="h-3 w-3" />
+              <span className="hidden sm:inline">Entanglement</span>
+            </Button>
+          </Link>
           <Link href="/about">
             <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-about">
               <Info className="h-3 w-3" />
