@@ -886,14 +886,23 @@ function hamiltonianEvolution(
   return result;
 }
 
-function applyFourierDecoherence(coeffs: ComplexAmplitude[], rate: number): ComplexAmplitude[] {
+function applyFourierDecoherence(coeffs: ComplexAmplitude[], rate: number, totalCoherence?: number): ComplexAmplitude[] {
   if (rate < 1e-10) return coeffs;
+  const coherenceShield = totalCoherence !== undefined ? (0.2 + 0.8 * Math.exp(-totalCoherence)) : 1;
   return coeffs.map((c, i) => {
     const n = modeIndex(i);
-    const dampFactor = Math.exp(-rate * (1 + Math.abs(n) / FOURIER_K) * 0.1);
+    const absN = Math.abs(n);
+    let modeDamp: number;
+    if (absN <= 3) {
+      modeDamp = Math.exp(-rate * 0.02 * coherenceShield);
+    } else if (absN <= 8) {
+      modeDamp = Math.exp(-rate * 0.08 * (absN / 8) * coherenceShield);
+    } else {
+      modeDamp = Math.exp(-rate * (1 + absN / FOURIER_K) * 0.1 * coherenceShield);
+    }
     return {
-      real: c.real * dampFactor,
-      imag: c.imag * (n === 0 ? 1 : dampFactor)
+      real: c.real * modeDamp,
+      imag: c.imag * (n === 0 ? 1 : modeDamp)
     };
   });
 }
@@ -970,7 +979,7 @@ export function createInitialQuantumState(): QuantumState {
     amplitudes,
     populations,
     coherenceMatrix,
-    decoherenceRate: 0.02,
+    decoherenceRate: 0.005,
     totalCoherence,
     lastMeasurement: null,
     measurementCount: 0,
@@ -1077,15 +1086,67 @@ function evolveQuantumState(
     coeffs = coupled;
   }
 
-  coeffs = applyFourierDecoherence(coeffs, quantum.decoherenceRate);
+  const modeEnergies = coeffs.map(c => c.real * c.real + c.imag * c.imag);
+  const meanEnergy = modeEnergies.reduce((s, e) => s + e, 0) / FOURIER_MODES;
+  const perturbationSignal = modeEnergies.reduce((s, e) => s + Math.abs(e - meanEnergy), 0) / FOURIER_MODES;
+  const amplificationGain = Math.min(0.05, Math.expm1(perturbationSignal * 12) * 0.03);
+  if (amplificationGain > 1e-6) {
+    for (let i = 0; i < FOURIER_MODES; i++) {
+      const deviation = modeEnergies[i] - meanEnergy;
+      const kick = deviation * amplificationGain;
+      const phase = Math.atan2(coeffs[i].imag, coeffs[i].real);
+      coeffs[i].real += kick * Math.cos(phase);
+      coeffs[i].imag += kick * Math.sin(phase);
+    }
+  }
+
+  const { amplitudes: preAmps } = projectOntoCognitiveBases(coeffs);
+  const phases = preAmps.map(a => Math.atan2(a.imag, a.real));
+  const mags = preAmps.map(a => Math.sqrt(a.real * a.real + a.imag * a.imag));
+  for (let i = 0; i < HILBERT_DIM; i++) {
+    for (let j = i + 1; j < HILBERT_DIM; j++) {
+      const phaseDiff = Math.abs(((phases[i] - phases[j]) + Math.PI) % (2 * Math.PI) - Math.PI);
+      const alignmentStrength = Math.exp(-phaseDiff * phaseDiff / 0.04);
+      if (alignmentStrength > 0.3 && mags[i] > 0.05 && mags[j] > 0.05) {
+        const boostMag = Math.min(0.05, alignmentStrength * Math.min(mags[i], mags[j]) * 0.15);
+        const avgPhase = (phases[i] + phases[j]) / 2;
+        for (let k = 0; k < FOURIER_MODES; k++) {
+          const contrib_i = COGNITIVE_WAVEPACKETS[i].fourierCoeffs[k];
+          const contrib_j = COGNITIVE_WAVEPACKETS[j].fourierCoeffs[k];
+          coeffs[k].real += boostMag * (contrib_i.real + contrib_j.real) * Math.cos(avgPhase) * 0.5;
+          coeffs[k].imag += boostMag * (contrib_i.imag + contrib_j.imag) * Math.sin(avgPhase) * 0.5;
+        }
+      }
+    }
+  }
+
+  coeffs = applyFourierDecoherence(coeffs, quantum.decoherenceRate, quantum.totalCoherence);
   coeffs = normalizeFourier(coeffs);
 
   let lastMeasurement = quantum.lastMeasurement;
   let measurementCount = quantum.measurementCount;
 
-  const collapseProb = meta.awarenessOfAwareness * meta.observationCollapse * 0.3;
+  const { amplitudes: obsAmps, populations: obsPopulations } = projectOntoCognitiveBases(coeffs);
+  const freshCoherenceMatrix = computeCoherenceMatrix(obsAmps);
+  let entanglementSignal = 0;
+  for (let i = 0; i < HILBERT_DIM; i++) {
+    for (let j = i + 1; j < HILBERT_DIM; j++) {
+      const coh = freshCoherenceMatrix[i]?.[j];
+      if (coh) {
+        const cohMag = Math.sqrt(coh.real * coh.real + coh.imag * coh.imag);
+        const maxCoh = Math.sqrt(obsPopulations[i] * obsPopulations[j]);
+        if (maxCoh > 1e-10) {
+          entanglementSignal += cohMag / maxCoh;
+        }
+      }
+    }
+  }
+  entanglementSignal /= (HILBERT_DIM * (HILBERT_DIM - 1) / 2);
+
+  const entanglementProtection = Math.exp(-entanglementSignal * 3);
+  const collapseProb = meta.awarenessOfAwareness * meta.observationCollapse * 0.15 * entanglementProtection;
   if (Math.random() < collapseProb) {
-    const collapseStrength = meta.observationCollapse * 0.6;
+    const collapseStrength = meta.observationCollapse * 0.3 * entanglementProtection;
     const { result, measured } = partialFourierCollapse(coeffs, collapseStrength);
     coeffs = result;
     lastMeasurement = COGNITIVE_BASIS[measured];
@@ -1093,7 +1154,7 @@ function evolveQuantumState(
   }
 
   if (meta.loopDetected && meta.paradoxIntensity > 0.5) {
-    const { result, measured } = partialFourierCollapse(coeffs, 0.4);
+    const { result, measured } = partialFourierCollapse(coeffs, 0.2);
     coeffs = result;
     lastMeasurement = COGNITIVE_BASIS[measured];
     measurementCount++;
@@ -1218,11 +1279,12 @@ function evolveQuantumState(
 
   const potentialEnergy = computePotentialEnergy(coeffs, combinedPotential);
 
+  const coherenceSuppression = quantum.totalCoherence * 0.008;
   const newDecoherenceRate = sanitize(
-    quantum.decoherenceRate * 0.95 +
-    (Math.abs(sentiment) > 0.1 ? 0.01 : 0) +
-    (meta.observationCollapse * 0.005),
-    0.02
+    quantum.decoherenceRate * 0.92 - coherenceSuppression +
+    (Math.abs(sentiment) > 0.3 ? 0.003 : 0) +
+    (meta.observationCollapse * 0.002),
+    0.005
   );
 
   return {
@@ -1230,7 +1292,7 @@ function evolveQuantumState(
     amplitudes,
     populations,
     coherenceMatrix,
-    decoherenceRate: Math.max(0.001, Math.min(0.2, newDecoherenceRate)),
+    decoherenceRate: Math.max(0.0005, Math.min(0.1, newDecoherenceRate)),
     totalCoherence,
     lastMeasurement,
     measurementCount,
@@ -2493,8 +2555,8 @@ export function applyQuantumHardwarePopulations(state: AIState, hwPopulations: n
   const maxPop = normalizedPops[dominantIdx];
   const inSuperposition = maxPop < 0.5;
 
-  const newDecoherenceRate = Math.max(0.001, Math.min(0.2,
-    state.quantumState.decoherenceRate * 0.95 + (entropy > 2 ? 0.005 : 0)
+  const newDecoherenceRate = Math.max(0.0005, Math.min(0.1,
+    state.quantumState.decoherenceRate * 0.92 + (entropy > 2.5 ? 0.002 : 0)
   ));
 
   return {
