@@ -1,99 +1,15 @@
 {
   "entities": [
     {
-      "id": "ec458d18-4c4a-4009-b733-1f1dfb74bb2e",
-      "name": "like",
+      "id": "cfbf8be0-dd36-4ba3-9bba-1ca0b9bbf383",
+      "name": "hackers",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.48
+        "confidence": 0.44000000000000006
       },
-      "created": 1770851224806,
-      "lastUpdated": 1770851224806,
-      "salience": 0.5
-    },
-    {
-      "id": "3aa106e9-53c7-49b9-8ebd-a3a09485b716",
-      "name": "explain",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1770851318604,
-      "lastUpdated": 1770851318604,
-      "salience": 0.5
-    },
-    {
-      "id": "04d16b05-46a1-41e6-a23a-c71a9f84d094",
-      "name": "intent",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1770851318605,
-      "lastUpdated": 1770851318605,
-      "salience": 0.5
-    },
-    {
-      "id": "1d72b710-6130-49f0-b572-5d4514f4ad90",
-      "name": "anything",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1770851376664,
-      "lastUpdated": 1770851376664,
-      "salience": 0.5
-    },
-    {
-      "id": "94adcda6-91fc-417b-8f87-d92b80f0bf46",
-      "name": "dont",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1770851376666,
-      "lastUpdated": 1770851376666,
-      "salience": 0.5
-    },
-    {
-      "id": "7953c7e9-ba3a-4e41-92de-c969b9f37f8d",
-      "name": "text",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1770851376667,
-      "lastUpdated": 1770851376667,
-      "salience": 0.5
-    },
-    {
-      "id": "a9c05259-d756-454e-a60f-b0468a69dc5f",
-      "name": "hacker",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1770852003317,
-      "lastUpdated": 1770852003317,
-      "salience": 0.5
-    },
-    {
-      "id": "d5d5f6e8-16a7-4fe3-ac8a-5194dc4b2386",
-      "name": "news",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1770852003317,
-      "lastUpdated": 1770852003317,
+      "created": 1770852556556,
+      "lastUpdated": 1770852556556,
       "salience": 0.5
     }
   ],
@@ -102,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770846583858,
-  "totalObservations": 8
+  "lastConsolidation": 1770852347223,
+  "totalObservations": 1
 }
