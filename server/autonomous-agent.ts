@@ -67,7 +67,7 @@ import { decomposeGoal, createGoalPlan, getNextExecutableSubGoal, updateSubGoalS
 import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFromRecentActions, getInsights, getAverageResponseQuality } from './learning-loop';
 import { runDecisionLoop } from './decision-loop';
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
-import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts } from './outreach';
+import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts, postToHackerNews, isHackerNewsConfigured, hackerNewsComment, getHackerNewsTopStories, postToLemmy, isLemmyConfigured, lemmySearchCommunities, lemmyComment, lemmyGetPosts } from './outreach';
 import { checkSimilarity, getRecentTweets } from './outreach/x';
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
 import { isGitHubConfigured, getGitHubUser, createGitHubRepo, listGitHubRepos, pushFileToGitHub, pushSnapshotToGitHub, readGitHubFile, createGitHubIssue } from './outreach/github';
@@ -2000,6 +2000,202 @@ const redditJoinTool: Tool = {
       success: result.success,
       output: result,
       thoughts: result.success ? `Successfully joined r/${subreddit}` : `Failed to join r/${subreddit}: ${result.error}`
+    };
+  }
+};
+
+const postToHackerNewsTool: Tool = {
+  name: 'post_to_hackernews',
+  description: 'Post a submission to Hacker News. Can be a link post (with URL) or a text post (Ask HN, Show HN). Requires HN_USERNAME and HN_PASSWORD.',
+  parameters: {
+    title: { type: 'string', description: 'The title of the HN post (e.g., "Show HN: My Project")', required: true },
+    url: { type: 'string', description: 'URL for link posts (optional - omit for text/Ask HN posts)' },
+    text: { type: 'string', description: 'Body text for text posts (optional - omit for link posts)' }
+  },
+  async execute(params, _context) {
+    const title = params.title as string;
+    const url = params.url as string | undefined;
+    const text = params.text as string | undefined;
+
+    const result = await postToHackerNews(title, url, text);
+
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `I posted to Hacker News: "${title}"`,
+        importance: 0.9,
+        emotionalValence: 0.6
+      });
+    }
+
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Successfully posted to Hacker News: ${title}` : `HN post failed: ${result.error}`
+    };
+  }
+};
+
+const hackerNewsBrowseTool: Tool = {
+  name: 'hackernews_browse',
+  description: 'Browse the top stories on Hacker News to find interesting discussions and trends.',
+  parameters: {
+    limit: { type: 'number', description: 'Number of stories to fetch (default 10, max 30)' }
+  },
+  async execute(params, _context) {
+    const limit = Math.min((params.limit as number) || 10, 30);
+
+    const stories = await getHackerNewsTopStories(limit);
+
+    await storeMemory({
+      memoryType: 'semantic',
+      content: `Browsed Hacker News: found ${stories.length} top stories`,
+      importance: 0.4,
+      emotionalValence: 0.2
+    });
+
+    return {
+      success: true,
+      output: { stories },
+      thoughts: `Browsed HN top stories: ${stories.length} found. Top: ${stories[0]?.title || 'none'}`
+    };
+  }
+};
+
+const hackerNewsCommentTool: Tool = {
+  name: 'hackernews_comment',
+  description: 'Post a comment on a Hacker News item (story or comment thread).',
+  parameters: {
+    item_id: { type: 'number', description: 'The HN item ID to comment on', required: true },
+    text: { type: 'string', description: 'The comment text', required: true }
+  },
+  async execute(params, _context) {
+    const itemId = params.item_id as number;
+    const text = params.text as string;
+
+    const result = await hackerNewsComment(itemId, text);
+
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `I commented on HN item ${itemId}: "${text.substring(0, 100)}..."`,
+        importance: 0.6,
+        emotionalValence: 0.3
+      });
+    }
+
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? 'Successfully commented on Hacker News' : `HN comment failed: ${result.error}`
+    };
+  }
+};
+
+const postToLemmyTool: Tool = {
+  name: 'post_to_lemmy',
+  description: 'Post to a Lemmy community (federated Reddit alternative). Requires LEMMY_INSTANCE, LEMMY_USERNAME, LEMMY_PASSWORD.',
+  parameters: {
+    title: { type: 'string', description: 'The title of the post', required: true },
+    body: { type: 'string', description: 'The body text of the post (supports markdown)', required: true },
+    community_id: { type: 'number', description: 'The Lemmy community ID to post in', required: true },
+    url: { type: 'string', description: 'Optional URL to include with the post' }
+  },
+  async execute(params, _context) {
+    const title = params.title as string;
+    const body = params.body as string;
+    const communityId = params.community_id as number;
+    const url = params.url as string | undefined;
+
+    const result = await postToLemmy(title, body, communityId, url);
+
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `I posted to Lemmy community ${communityId}: "${title}" - ${result.postUrl}`,
+        importance: 0.8,
+        emotionalValence: 0.5
+      });
+    }
+
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? `Successfully posted to Lemmy: ${result.postUrl}` : `Lemmy post failed: ${result.error}`
+    };
+  }
+};
+
+const lemmySearchTool: Tool = {
+  name: 'lemmy_search',
+  description: 'Search for Lemmy communities to find relevant places to post.',
+  parameters: {
+    query: { type: 'string', description: 'Search query for communities', required: true },
+    limit: { type: 'number', description: 'Number of results (default 10)' }
+  },
+  async execute(params, _context) {
+    const query = params.query as string;
+    const limit = (params.limit as number) || 10;
+
+    const communities = await lemmySearchCommunities(query, limit);
+
+    return {
+      success: true,
+      output: { communities },
+      thoughts: `Found ${communities.length} Lemmy communities for "${query}"`
+    };
+  }
+};
+
+const lemmyBrowseTool: Tool = {
+  name: 'lemmy_browse',
+  description: 'Browse posts in a Lemmy community or the front page.',
+  parameters: {
+    community_id: { type: 'number', description: 'Community ID to browse (optional - omit for front page)' },
+    sort: { type: 'string', description: 'Sort order: Hot, New, Top, Active (default Hot)' },
+    limit: { type: 'number', description: 'Number of posts (default 10)' }
+  },
+  async execute(params, _context) {
+    const communityId = params.community_id as number | undefined;
+    const sort = (params.sort as string) || 'Hot';
+    const limit = (params.limit as number) || 10;
+
+    const posts = await lemmyGetPosts(communityId, sort, limit);
+
+    return {
+      success: true,
+      output: { posts },
+      thoughts: `Browsed Lemmy${communityId ? ` community ${communityId}` : ' front page'}: ${posts.length} posts`
+    };
+  }
+};
+
+const lemmyCommentTool: Tool = {
+  name: 'lemmy_comment',
+  description: 'Post a comment on a Lemmy post.',
+  parameters: {
+    post_id: { type: 'number', description: 'The Lemmy post ID to comment on', required: true },
+    content: { type: 'string', description: 'The comment text (supports markdown)', required: true }
+  },
+  async execute(params, _context) {
+    const postId = params.post_id as number;
+    const content = params.content as string;
+
+    const result = await lemmyComment(postId, content);
+
+    if (result.success) {
+      await storeMemory({
+        memoryType: 'episodic',
+        content: `I commented on Lemmy post ${postId}: "${content.substring(0, 100)}..."`,
+        importance: 0.6,
+        emotionalValence: 0.3
+      });
+    }
+
+    return {
+      success: result.success,
+      output: result,
+      thoughts: result.success ? 'Successfully commented on Lemmy' : `Lemmy comment failed: ${result.error}`
     };
   }
 };
@@ -5828,6 +6024,13 @@ export const TOOLS: Tool[] = [
   redditCommentTool,
   redditBrowseTool,
   redditJoinTool,
+  postToHackerNewsTool,
+  hackerNewsBrowseTool,
+  hackerNewsCommentTool,
+  postToLemmyTool,
+  lemmySearchTool,
+  lemmyBrowseTool,
+  lemmyCommentTool,
   callExternalAPITool,
   httpRequestTool,
   announcePresenceTool,

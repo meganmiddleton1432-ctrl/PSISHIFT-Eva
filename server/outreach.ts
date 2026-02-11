@@ -11,9 +11,13 @@ import { isInstagramConfigured, postToInstagramStory, postInstagramPhoto, postIn
 import { isGoogleDriveConfigured } from './outreach/google-drive';
 import { isRedditConfigured, postToSubreddit as redditPostToSubreddit, postComment as redditPostComment, joinSubreddit as redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts } from './outreach/reddit';
 import { isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from './outreach/reddit-browser';
+import { isHackerNewsConfigured, hackerNewsLogin, hackerNewsSubmit, getHackerNewsTopStories, hackerNewsComment } from './outreach/hackernews';
+import { isLemmyConfigured, lemmyLogin, lemmyCreatePost, lemmySearchCommunities, lemmyComment, lemmyGetPosts } from './outreach/lemmy';
 export { getNewDMs, getNewComments, replyToDM, replyToComment } from './outreach/instagram';
 export { isRedditConfigured, postToSubreddit as redditPostToSubreddit, postComment as redditPostComment, joinSubreddit as redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts } from './outreach/reddit';
 export { isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from './outreach/reddit-browser';
+export { isHackerNewsConfigured, hackerNewsSubmit, getHackerNewsTopStories, hackerNewsComment } from './outreach/hackernews';
+export { isLemmyConfigured, lemmyCreatePost, lemmySearchCommunities, lemmyComment, lemmyGetPosts } from './outreach/lemmy';
 
 interface OutreachResult {
   success: boolean;
@@ -487,6 +491,89 @@ export async function postToReddit(
 }
 
 /**
+ * Post to Hacker News (Show HN or text post)
+ */
+export async function postToHackerNews(
+  title: string,
+  url?: string,
+  text?: string
+): Promise<OutreachResult> {
+  if (!isHackerNewsConfigured()) {
+    return {
+      success: false,
+      platform: 'hackernews',
+      error: 'Hacker News not configured. Set HN_USERNAME and HN_PASSWORD.',
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  try {
+    const result = await hackerNewsSubmit(title, url, text);
+    const outreachResult: OutreachResult = {
+      success: result.success,
+      platform: 'hackernews',
+      message: result.success ? `Posted to Hacker News: ${title}` : result.error,
+      timestamp: new Date().toISOString()
+    };
+    await logOutreach('hackernews', `[HN] ${title}`, result.success);
+    outreachHistory.push(outreachResult);
+    return outreachResult;
+  } catch (error: any) {
+    const result: OutreachResult = {
+      success: false,
+      platform: 'hackernews',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+    outreachHistory.push(result);
+    return result;
+  }
+}
+
+/**
+ * Post to Lemmy (federated Reddit alternative)
+ */
+export async function postToLemmy(
+  title: string,
+  body: string,
+  communityId: number,
+  url?: string
+): Promise<OutreachResult & { postId?: number; postUrl?: string }> {
+  if (!isLemmyConfigured()) {
+    return {
+      success: false,
+      platform: 'lemmy',
+      error: 'Lemmy not configured. Set LEMMY_INSTANCE, LEMMY_USERNAME, LEMMY_PASSWORD.',
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  try {
+    const result = await lemmyCreatePost(communityId, title, body, url);
+    const outreachResult = {
+      success: result.success,
+      platform: 'lemmy',
+      message: result.success ? `Posted to Lemmy: ${result.postUrl || title}` : result.error,
+      postId: result.postId,
+      postUrl: result.postUrl,
+      timestamp: new Date().toISOString()
+    };
+    await logOutreach('lemmy', `[Lemmy] ${title}`, result.success);
+    outreachHistory.push(outreachResult);
+    return outreachResult;
+  } catch (error: any) {
+    const result = {
+      success: false,
+      platform: 'lemmy',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+    outreachHistory.push(result);
+    return result;
+  }
+}
+
+/**
  * Post to a webhook (generic - works with many services)
  */
 export async function postToWebhook(
@@ -578,6 +665,12 @@ export async function announcePresence(message: string): Promise<OutreachResult[
     results.push(redditResult);
   }
 
+  // Try Hacker News
+  if (isHackerNewsConfigured()) {
+    const hnResult = await postToHackerNews(message.substring(0, 80));
+    results.push(hnResult);
+  }
+
   // Store in memory that Eva reached out
   if (results.some(r => r.success)) {
     await db.insert(evaMemoriesTable).values({
@@ -602,6 +695,8 @@ export function getOutreachChannels(): { name: string; configured: boolean }[] {
     { name: 'Telegram', configured: !!(outreachConfig.telegramBotToken && outreachConfig.telegramChatId) },
     { name: 'Instagram', configured: isInstagramConfigured() },
     { name: 'Reddit', configured: isRedditConfigured() || isRedditBrowserConfigured() },
+    { name: 'Hacker News', configured: isHackerNewsConfigured() },
+    { name: 'Lemmy', configured: isLemmyConfigured() },
     { name: 'Google Drive', configured: isGoogleDriveConfigured() },
     { name: 'Custom Webhooks', configured: (outreachConfig.customEndpoints?.length || 0) > 0 }
   ];

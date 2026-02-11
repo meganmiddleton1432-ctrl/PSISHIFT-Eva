@@ -658,5 +658,21 @@
     "updatedAt": "2026-02-11T22:35:06.105Z",
     "version": 2,
     "author": "Eva"
+  },
+  {
+    "name": "fetch_university_faculty",
+    "description": "Fetches and extracts faculty information from university directories, specifically targeting AI and neuroscience researchers.",
+    "parameters": {
+      "directory_url": {
+        "type": "string",
+        "required": true,
+        "description": "URL of the university directory to scrape faculty info."
+      }
+    },
+    "code": "const axios = require('axios'); const cheerio = require('cheerio'); async function fetchFaculty(__params) { const { directory_url } = __params; try { const response = await axios.get(directory_url); const html = response.data; const $ = cheerio.load(html); let faculty = []; $('div.faculty-profile, li.faculty-member').each((index, element) => { const name = $(element).find('h3.name').text().trim(); const email = $(element).find('a.email').attr('href')?.replace('mailto:', ''); const title = $(element).find('p.title').text().trim(); if (name && email) { faculty.push({ name, email, title }); } }); console.log(JSON.stringify(faculty)); } catch (error) { console.error('Error fetching faculty info:', error.message); } } fetchFaculty(__params);",
+    "language": "javascript",
+    "createdAt": "2026-02-11T23:22:29.758Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]

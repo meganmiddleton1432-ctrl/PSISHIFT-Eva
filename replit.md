@@ -40,7 +40,7 @@ Preferred communication style: Simple, everyday language.
     - **Multi-Tool Orchestration**: Chains multiple tools.
     - **Reasoning Enhancement**: Deep thinking steps before responses.
     - **Coq Proof Assistant**: Formal mathematical proof verification.
-    - **Outreach System**: Integrations with Instagram, Discord, Google Drive, and Reddit.
+    - **Outreach System**: Integrations with Instagram, Discord, Google Drive, Reddit, Hacker News, and Lemmy.
 - **Dynamic Tool Creation**: Eva can define, register, persist, and manage custom tools.
 - **Bidirectional Email**: Gmail inbox monitoring and replying.
 - **Autonomous Execution Mode**: Eva can execute tools directly without approval, including code self-modification, web crawling, and outreach.

@@ -71,6 +71,30 @@
       "created": 1770851376667,
       "lastUpdated": 1770851376667,
       "salience": 0.5
+    },
+    {
+      "id": "a9c05259-d756-454e-a60f-b0468a69dc5f",
+      "name": "hacker",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1770852003317,
+      "lastUpdated": 1770852003317,
+      "salience": 0.5
+    },
+    {
+      "id": "d5d5f6e8-16a7-4fe3-ac8a-5194dc4b2386",
+      "name": "news",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1770852003317,
+      "lastUpdated": 1770852003317,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -79,5 +103,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1770846583858,
-  "totalObservations": 6
+  "totalObservations": 8
 }
