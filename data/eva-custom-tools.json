@@ -674,5 +674,15 @@
     "createdAt": "2026-02-11T23:22:29.758Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "analyze_semantic_citations",
+    "description": "Analyzes stored semantic memories to extract citation trail information based on a keyword.",
+    "parameters": {},
+    "code": "const memory = __state?.memory || []; const filteredMemory = memory.filter(mem => mem.memoryType === __params.memoryType && mem.content.includes(__params.keyword)); console.log(JSON.stringify({results: filteredMemory}));",
+    "language": "typescript",
+    "createdAt": "2026-02-11T23:30:11.678Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
