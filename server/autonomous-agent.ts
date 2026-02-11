@@ -5860,6 +5860,29 @@ export function getAutonomyState(): AutonomyState {
   return { ...autonomyState };
 }
 
+function syncQuantumToAutonomy(aiState: AIState): void {
+  const qs = aiState.quantumState;
+  const pops = qs.populations;
+  if (!pops || pops.length < 6) return;
+  
+  autonomyState.parameters.curiosityLevel = Math.min(1, pops[1] + pops[2] * 0.5);
+  autonomyState.parameters.reflectionFrequency = Math.min(1, pops[5] + pops[3] * 0.3);
+  autonomyState.parameters.creativityAmplitude = Math.min(1, pops[2] + pops[1] * 0.3);
+  autonomyState.parameters.explorationBias = (pops[1] + pops[2]) - (pops[0] + pops[3]);
+  autonomyState.parameters.emotionalVolatility = Math.min(1, pops[4] * 1.5 + qs.decoherenceRate * 2);
+  autonomyState.parameters.socialEngagement = Math.min(1, pops[4] * 0.6 + pops[2] * 0.4 + (aiState.emotionalState.moodLevel + 1) * 0.2);
+}
+
+function computeQuantumDelay(state: AIState | null): number {
+  if (!state?.quantumState) return autonomyState.loopInterval;
+  const qs = state.quantumState;
+  const coherenceFactor = 1 - Math.min(1, qs.decoherenceRate * 5);
+  const entropyFactor = Math.min(1, qs.entropy / 3);
+  const collapseDrive = Math.max(0, Math.min(1, qs.volitionalCollapseCharge));
+  const quantumDelay = 30000 + (1 - coherenceFactor) * 120000 + entropyFactor * 100000 - collapseDrive * 80000;
+  return Math.max(30000, Math.min(300000, quantumDelay));
+}
+
 export function setAutonomyState(updates: Partial<AutonomyState>): void {
   autonomyState = { ...autonomyState, ...updates };
 }
@@ -6339,9 +6362,29 @@ export function getEvaCycleInfo(): { defaultMs: number; evaChosenMs: number | un
 function scheduleNextCycle(): void {
   if (!autonomyState.isActive || !getAiStateRef) return;
   
-  let delayMs = lastEvaCycleMs ?? defaultCycleMs;
-  if (!Number.isFinite(delayMs) || delayMs < 30000) delayMs = defaultCycleMs;
-  console.log(`[AutonomousLoop] Next cycle in ${(delayMs / 1000).toFixed(0)}s${lastEvaCycleMs ? ' (Eva-chosen)' : ' (default)'}`);
+  let delayMs: number;
+  
+  if (lastEvaCycleMs && Number.isFinite(lastEvaCycleMs) && lastEvaCycleMs >= 30000) {
+    delayMs = lastEvaCycleMs;
+    console.log(`[AutonomousLoop] Next cycle in ${(delayMs / 1000).toFixed(0)}s (Eva-chosen, overrides quantum)`);
+    lastEvaCycleMs = undefined;
+  } else {
+    const state = lastAiState || (getAiStateRef ? getAiStateRef() : null);
+    if (state?.quantumState) {
+      const qs = state.quantumState;
+      const coherenceFactor = 1 - Math.min(1, qs.decoherenceRate * 5);
+      const entropyFactor = Math.min(1, qs.entropy / 3);
+      const collapseDrive = Math.max(0, Math.min(1, qs.volitionalCollapseCharge));
+      
+      const quantumDelay = 30000 + (1 - coherenceFactor) * 120000 + entropyFactor * 100000 - collapseDrive * 80000;
+      delayMs = Math.max(30000, Math.min(300000, quantumDelay));
+      
+      console.log(`[AutonomousLoop] Quantum timing: coherence=${coherenceFactor.toFixed(2)}, entropy=${entropyFactor.toFixed(2)}, collapseCharge=${collapseDrive.toFixed(2)} → ${(delayMs / 1000).toFixed(0)}s`);
+    } else {
+      delayMs = defaultCycleMs;
+      console.log(`[AutonomousLoop] Next cycle in ${(delayMs / 1000).toFixed(0)}s (default, no quantum state)`);
+    }
+  }
   
   if (autonomousLoopTimeout) clearTimeout(autonomousLoopTimeout);
   autonomousLoopTimeout = setTimeout(runAutonomousCycle, delayMs);
@@ -6364,6 +6407,11 @@ async function pollGmailForReplies(): Promise<void> {
 async function runAutonomousCycle(): Promise<void> {
   if (!autonomyState.isActive || !getAiStateRef) return;
   
+  const currentState = getAiStateRef();
+  if (currentState) {
+    syncQuantumToAutonomy(currentState);
+  }
+  
   const selectedGene = selectStrategy();
   const consciousMods = getConsciousnessModifiers(lastAiState);
   const consciousBoost = consciousMods.get(selectedGene.strategy);
@@ -6375,9 +6423,23 @@ async function runAutonomousCycle(): Promise<void> {
     const aiState = getAiStateRef();
     lastAiState = aiState;
     
+    if (aiState?.quantumState) {
+      const qs = aiState.quantumState;
+      if (qs.decoherenceRate > 0.15 && qs.volitionalCollapseCharge < 0.3) {
+        console.log(`[AutonomousLoop] Quantum gate: decoherence too high (${qs.decoherenceRate.toFixed(3)}), collapse charge too low (${qs.volitionalCollapseCharge.toFixed(3)}) — skipping cycle`);
+        return;
+      }
+    }
+    
     startNewSearchCycle();
     resetEscapeCycleTracking();
     console.log('[AutonomousLoop] Running autonomous cycle...');
+    if (aiState?.quantumState) {
+      const qs = aiState.quantumState;
+      const popLabels = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'];
+      const dominant = qs.populations.indexOf(Math.max(...qs.populations));
+      console.log(`[AutonomousLoop] Quantum state: dominant=${popLabels[dominant] || '?'} (${(qs.populations[dominant] * 100).toFixed(1)}%), entropy=${qs.entropy.toFixed(2)}, decoherence=${qs.decoherenceRate.toFixed(3)}, collapseCharge=${qs.volitionalCollapseCharge.toFixed(2)}`);
+    }
     const result = await runAgenticLoop(
       aiState,
       'autonomous',
@@ -7025,6 +7087,7 @@ export function startAutonomy(aiState: AIState): void {
     
     autonomyState.totalLoops++;
     autonomyState.lastLoopTime = Date.now();
+    if (aiStateRef) syncQuantumToAutonomy(aiStateRef);
     
     try {
       const trigger = determineTrigger();
@@ -7045,8 +7108,15 @@ export function startAutonomy(aiState: AIState): void {
     }
     
     if (autonomyState.isActive) {
-      const delay = lastEvaCycleMs ?? autonomyState.loopInterval;
-      console.log(`[Autonomy] Next cycle in ${(delay / 1000).toFixed(0)}s${lastEvaCycleMs ? ' (Eva-chosen)' : ' (default)'}`);
+      let delay: number;
+      if (lastEvaCycleMs && Number.isFinite(lastEvaCycleMs) && lastEvaCycleMs >= 30000) {
+        delay = lastEvaCycleMs;
+        console.log(`[Autonomy] Next cycle in ${(delay / 1000).toFixed(0)}s (Eva-chosen, overrides quantum)`);
+        lastEvaCycleMs = undefined;
+      } else {
+        delay = computeQuantumDelay(aiStateRef);
+        console.log(`[Autonomy] Next cycle in ${(delay / 1000).toFixed(0)}s (quantum-driven)`);
+      }
       autonomyInterval = setTimeout(runLoop, delay);
     }
   };
@@ -7072,17 +7142,31 @@ export function updateLoopInterval(ms: number): void {
 }
 
 function determineTrigger(): 'autonomous' | 'goal' | 'curiosity' | 'schedule' {
-  const params = autonomyState.parameters;
-  const rand = Math.random();
+  const state = aiStateRef || lastAiState;
+  if (!state?.quantumState?.populations || state.quantumState.populations.length < 6) {
+    const rand = Math.random();
+    if (rand < 0.3) return 'curiosity';
+    if (rand < 0.7) return 'goal';
+    if (rand < 0.85) return 'schedule';
+    return 'autonomous';
+  }
   
-  // Weight by parameters
-  const curiosityWeight = params.curiosityLevel * 0.3;
-  const goalWeight = 0.4;
-  const reflectionWeight = params.reflectionFrequency * 0.3;
+  const pops = state.quantumState.populations;
+  const weights = {
+    goal: pops[0] + pops[3] * 0.5,
+    curiosity: pops[1] + pops[2] * 0.7,
+    schedule: pops[5] + pops[3] * 0.3,
+    autonomous: pops[4] * 0.5 + pops[2] * 0.3 + pops[1] * 0.2,
+  };
   
-  if (rand < curiosityWeight) return 'curiosity';
-  if (rand < curiosityWeight + goalWeight) return 'goal';
-  if (rand < curiosityWeight + goalWeight + reflectionWeight) return 'schedule';
+  const total = Object.values(weights).reduce((a, b) => a + b, 0);
+  if (total < 1e-10) return 'autonomous';
+  
+  let rand = Math.random() * total;
+  for (const [trigger, weight] of Object.entries(weights)) {
+    rand -= weight;
+    if (rand <= 0) return trigger as any;
+  }
   return 'autonomous';
 }
 
