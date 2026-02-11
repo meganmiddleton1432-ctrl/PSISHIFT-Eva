@@ -467,5 +467,26 @@
     "createdAt": "2026-02-11T17:31:13.437Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "correct_analyze_citations",
+    "description": "Correctly analyzes stored citation data using defined methods to filter relevant memories and extract contributors.",
+    "parameters": {
+      "memoryType": {
+        "type": "string",
+        "required": true,
+        "description": "Type of memory to analyze"
+      },
+      "keyword": {
+        "type": "string",
+        "required": true,
+        "description": "Keyword to filter for citation data"
+      }
+    },
+    "code": "const memoryType = __params.memoryType;\nconst keyword = __params.keyword;\nconst relevantMemories = (__state || {}).memory?.filter(memory => memory.memoryType === memoryType && memory.content.includes(keyword)) || [];\n\nconsole.log(JSON.stringify({result: relevantMemories}));",
+    "language": "typescript",
+    "createdAt": "2026-02-11T17:44:09.794Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
