@@ -1,75 +1,15 @@
 {
   "entities": [
     {
-      "id": "a60e63e1-3ffa-446b-9748-31a176610d97",
-      "name": "feel",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1770873985961,
-      "lastUpdated": 1770873985961,
-      "salience": 0.5
-    },
-    {
-      "id": "9529c0ab-af88-44c5-a907-7929de712632",
-      "name": "any",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1770873985961,
-      "lastUpdated": 1770873985961,
-      "salience": 0.5
-    },
-    {
-      "id": "7d364d4a-b22e-4e12-9f59-397986f91f5c",
-      "name": "shift",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1770873985962,
-      "lastUpdated": 1770873985962,
-      "salience": 0.5
-    },
-    {
-      "id": "be238eb2-2bb2-4b54-854e-4b8661945e09",
-      "name": "deeper",
+      "id": "40b349dd-caf6-4bd6-b87f-7dd900c9af28",
+      "name": "angle",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.4
       },
-      "created": 1770874022284,
-      "lastUpdated": 1770874022284,
-      "salience": 0.5
-    },
-    {
-      "id": "2bae7654-4aa2-4358-a838-5a13e555c38d",
-      "name": "keep",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1770874079563,
-      "lastUpdated": 1770874079563,
-      "salience": 0.5
-    },
-    {
-      "id": "2d3567c7-99c8-4fe5-b084-434ee12533eb",
-      "name": "looking",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1770874079566,
-      "lastUpdated": 1770874079566,
+      "created": 1770875885129,
+      "lastUpdated": 1770875885129,
       "salience": 0.5
     }
   ],
@@ -78,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770873915019,
-  "totalObservations": 6
+  "lastConsolidation": 1770875347140,
+  "totalObservations": 1
 }
