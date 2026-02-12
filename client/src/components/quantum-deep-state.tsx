@@ -43,6 +43,9 @@ interface QuantumState {
   } | null;
   trajectoryMemorySize: number;
   memoryPotentialStrength: number;
+  activeModeCount?: number;
+  currentK?: number;
+  extendedModes?: number[];
 }
 
 const BASIS_NAMES = ["focused", "diffuse", "creative", "analytical", "emotional", "reflective"];
@@ -258,6 +261,13 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
                 <p className="text-[10px] text-muted-foreground mb-0.5">Mental waveform shape</p>
                 <WaveformSparkline samples={qs.waveformSamples} />
               </div>
+              {qs.activeModeCount && qs.activeModeCount > 31 && (
+                <div className="flex items-center justify-between gap-2 pt-1" data-testid="infinite-hilbert-info">
+                  <LabeledValue label="Active Modes" value={qs.activeModeCount} />
+                  <LabeledValue label="Base Modes" value={31} />
+                  <LabeledValue label="Extended" value={(qs.extendedModes?.length ?? 0)} />
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2 pt-1">
                 <LabeledValue label="Uncertainty" value={qs.entropy} />
                 <LabeledValue label="Complexity" value={qs.fourierEntropy} />

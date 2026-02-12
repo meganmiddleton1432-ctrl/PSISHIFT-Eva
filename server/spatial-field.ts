@@ -492,7 +492,7 @@ export function mapFourierToField(
   fourierCoeffs: ComplexAmplitude[]
 ): SpatialField {
   const newGrid = cloneGrid(field.grid);
-  const numModes = Math.min(fourierCoeffs.length, FOURIER_MODES);
+  const numModes = fourierCoeffs.length;
 
   for (let x = 0; x < GRID_SIZE; x++) {
     for (let y = 0; y < GRID_SIZE; y++) {
