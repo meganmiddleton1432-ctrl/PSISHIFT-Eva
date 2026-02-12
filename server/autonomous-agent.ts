@@ -7109,7 +7109,15 @@ export async function runAgenticLoop(
       console.error(`[AutonomousAgent] Loop error at iteration ${i}:`, error.message);
       if (/rate.limit|429|RATELIMIT/i.test(error.message)) {
         console.log(`[AutonomousAgent] Rate limited - stopping inner loop, will retry next cycle`);
-        break;
+        autonomyState.currentRecursionDepth = 0;
+        return {
+          steps,
+          finalThought: 'Rate limited - backing off',
+          actionsExecuted,
+          completed: false,
+          rateLimited: true,
+          nextCycleMs: lastNextCycleMs
+        };
       }
     }
   }
@@ -7121,6 +7129,7 @@ export async function runAgenticLoop(
     finalThought: steps[steps.length - 1]?.thought || 'Loop completed',
     actionsExecuted,
     completed: true,
+    rateLimited: false,
     nextCycleMs: lastNextCycleMs
   };
 }
@@ -7477,7 +7486,13 @@ export function startAutonomy(aiState: AIState): void {
       
       const result = await runAgenticLoop(aiStateRef, trigger);
       console.log(`[Autonomy] Loop completed: ${result.actionsExecuted} actions, ${result.steps.length} steps`);
-      autonomyState.consecutiveErrors = 0;
+      
+      if (result.rateLimited) {
+        autonomyState.consecutiveErrors++;
+        console.log(`[Autonomy] Rate limited (consecutive: ${autonomyState.consecutiveErrors})`);
+      } else {
+        autonomyState.consecutiveErrors = 0;
+      }
       
       if (result.nextCycleMs) {
         lastEvaCycleMs = result.nextCycleMs;
@@ -7490,11 +7505,11 @@ export function startAutonomy(aiState: AIState): void {
     }
     
     if (autonomyState.isActive) {
-      const isRateLimited = autonomyState.consecutiveErrors > 0;
-      const backoffMs = isRateLimited
-        ? Math.min(120000, 15000 * Math.pow(2, autonomyState.consecutiveErrors - 1))
-        : Math.max(lastEvaCycleMs || 10000, 10000);
-      console.log(`[Autonomy] Next cycle in ${(backoffMs / 1000).toFixed(0)}s${isRateLimited ? ' (backoff due to errors)' : ''}`);
+      const hasErrors = autonomyState.consecutiveErrors > 0;
+      const backoffMs = hasErrors
+        ? Math.min(120000, 30000 * Math.pow(2, autonomyState.consecutiveErrors - 1))
+        : Math.max(lastEvaCycleMs || 30000, 30000);
+      console.log(`[Autonomy] Next cycle in ${(backoffMs / 1000).toFixed(0)}s${hasErrors ? ` (backoff #${autonomyState.consecutiveErrors})` : ''}`);
       autonomyInterval = setTimeout(runLoop, backoffMs);
     }
   };

@@ -61,7 +61,9 @@ export async function generateGrokResponse(
       throw new Error("Request timed out - Eva is thinking deeply");
     }
     if (error.status === 429) {
-      throw new Error("API rate limit reached - please wait a moment");
+      const retryAfter = error.headers?.['retry-after'];
+      const waitSec = retryAfter ? parseInt(retryAfter, 10) : 30;
+      throw new Error(`API rate limit reached - please wait about ${waitSec} seconds and try again`);
     }
     if (error.status === 402 || error.message?.includes('credit') || error.message?.includes('insufficient')) {
       throw new Error("API credits depleted - please add Replit credits to your account");
