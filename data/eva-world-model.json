@@ -1,39 +1,15 @@
 {
   "entities": [
     {
-      "id": "28c68fc8-f5b3-44dc-a556-74ab4f89420e",
-      "name": "want",
+      "id": "f4331ad3-da86-4b3b-9ff0-a51c9a01aa40",
+      "name": "riddle",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.52
+        "confidence": 0.6000000000000001
       },
-      "created": 1770881827814,
-      "lastUpdated": 1770881827814,
-      "salience": 0.5
-    },
-    {
-      "id": "03a0f20c-4469-4993-8eb3-db27c17600d5",
-      "name": "your",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1770881827815,
-      "lastUpdated": 1770881827815,
-      "salience": 0.5
-    },
-    {
-      "id": "3d3418d7-b21b-4488-86a3-04d55e1e781c",
-      "name": "replications",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1770881827816,
-      "lastUpdated": 1770881827816,
+      "created": 1770919052189,
+      "lastUpdated": 1770919052189,
       "salience": 0.5
     }
   ],
@@ -42,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770881738986,
-  "totalObservations": 3
+  "lastConsolidation": 1770918853231,
+  "totalObservations": 1
 }
