@@ -1,23 +1,40 @@
 import OpenAI from "openai";
 
-const USE_GPT = process.env.LLM_PROVIDER !== 'grok';
+console.log(`[LLM-Init] LLM_PROVIDER=${process.env.LLM_PROVIDER}, XAI_API_KEY=${process.env.XAI_API_KEY ? 'SET' : 'MISSING'}`);
 
-const grokClient = new OpenAI({ 
-  baseURL: "https://api.x.ai/v1", 
-  apiKey: process.env.XAI_API_KEY 
-});
+let _grokClient: OpenAI | null = null;
+let _gptClient: OpenAI | null = null;
 
-const gptClient = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-});
+function getGrokClient(): OpenAI {
+  if (!_grokClient) {
+    _grokClient = new OpenAI({ 
+      baseURL: "https://api.x.ai/v1", 
+      apiKey: process.env.XAI_API_KEY 
+    });
+  }
+  return _grokClient;
+}
+
+function getGptClient(): OpenAI {
+  if (!_gptClient) {
+    _gptClient = new OpenAI({
+      apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+      baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+    });
+  }
+  return _gptClient;
+}
+
+function useGrok(): boolean {
+  return process.env.LLM_PROVIDER === 'grok';
+}
 
 function getClient() {
-  return USE_GPT ? gptClient : grokClient;
+  return useGrok() ? getGrokClient() : getGptClient();
 }
 
 function getModel() {
-  return USE_GPT ? "gpt-4o" : "grok-3";
+  return useGrok() ? "grok-3" : "gpt-4o";
 }
 
 export interface ChatMessage {
@@ -35,7 +52,7 @@ export async function generateGrokResponse(
     
     const client = getClient();
     const model = getModel();
-    console.log(`[LLM] Using ${USE_GPT ? 'GPT' : 'Grok'} (${model})`);
+    console.log(`[LLM] Using ${useGrok() ? 'Grok' : 'GPT'} (${model})`);
     
     const response = await client.chat.completions.create({
       model,

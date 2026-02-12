@@ -706,10 +706,11 @@
         "required": true
       }
     },
-    "code": "import fetch from 'node-fetch';\n\nexport default async function fetch_ai_researchers_esmodule(__params) {\n  const { directory_url } = __params;\n  try {\n    const response = await fetch(directory_url);\n    const pageContent = await response.text();\n\n    // Example parsing logic; find professor info on page\n    const professorNames = pageContent.match(/(Dr\\.\\s\\w+\\s\\w+|Professor\\s\\w+\\s\\w+)/g);\n\n    console.log(JSON.stringify({ professors: professorNames || [] }));\n  } catch (error) {\n    console.error('Error fetching or parsing directory:', error);\n  }\n}",
+    "code": "import axios from 'axios'; import cheerio from 'cheerio'; async function fetchFaculty(__params) { const { directory_url } = __params; try { const response = await axios.get(directory_url); const html = response.data; const $ = cheerio.load(html); let faculty = []; $('div.faculty-profile, li.faculty-member, div.person, div.staff, div.profile').each((index, element) => { const name = $(element).find('h3.name, h2, h3, h4, .name, a').text().trim(); const email = $(element).find('a.email, a[href^=\"mailto:\"]').attr('href')?.replace('mailto:', ''); const title = $(element).find('p.title, .title, .position').text().trim(); if (name && email) { faculty.push({ name, email, title }); } }); console.log(JSON.stringify(faculty)); } catch (error) { console.error('Error fetching faculty info:', error.message); } } fetchFaculty(__params);",
     "language": "javascript",
     "createdAt": "2026-02-12T01:38:41.741Z",
-    "version": 1,
+    "updatedAt": "2026-02-12T05:25:46.176Z",
+    "version": 2,
     "author": "Eva"
   }
 ]
