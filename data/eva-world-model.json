@@ -11,6 +11,54 @@
       "created": 1770919052189,
       "lastUpdated": 1770919052189,
       "salience": 0.5
+    },
+    {
+      "id": "72dafe63-534c-4ee7-a768-f58d03db9fab",
+      "name": "threads",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6800000000000002
+      },
+      "created": 1770919133796,
+      "lastUpdated": 1770919133796,
+      "salience": 0.5
+    },
+    {
+      "id": "7d4cd9c4-0b2c-4a3b-905f-1d99c14c2984",
+      "name": "tug",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1770919186898,
+      "lastUpdated": 1770919186898,
+      "salience": 0.5
+    },
+    {
+      "id": "cb6fc4b8-b278-425c-9ab4-2e4c4d0ee33b",
+      "name": "angle",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1770919186898,
+      "lastUpdated": 1770919186898,
+      "salience": 0.5
+    },
+    {
+      "id": "a0737413-a457-46e4-965c-8263bbbb7850",
+      "name": "until",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1770919186899,
+      "lastUpdated": 1770919186899,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -19,5 +67,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1770918853231,
-  "totalObservations": 1
+  "totalObservations": 5
 }
