@@ -1,39 +1,15 @@
 {
   "entities": [
     {
-      "id": "9e8d63af-afa9-4d15-830b-efa79dcbf1c9",
-      "name": "examine",
+      "id": "2ffd88e7-72b0-4443-bf3d-76586d68a5b2",
+      "name": "hey",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.6000000000000001
+        "confidence": 0.4
       },
-      "created": 1770922086114,
-      "lastUpdated": 1770922086114,
-      "salience": 0.5
-    },
-    {
-      "id": "9438cdfa-9ae1-49a8-a5f3-28f02feeaf16",
-      "name": "undefined",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1770922086115,
-      "lastUpdated": 1770922086115,
-      "salience": 0.5
-    },
-    {
-      "id": "3285a22a-f737-42a8-8d5f-17aea22c6f62",
-      "name": "edges",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1770922086115,
-      "lastUpdated": 1770922086115,
+      "created": 1770923483975,
+      "lastUpdated": 1770923483975,
       "salience": 0.5
     }
   ],
@@ -42,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770922021610,
-  "totalObservations": 3
+  "lastConsolidation": 1770923383109,
+  "totalObservations": 1
 }

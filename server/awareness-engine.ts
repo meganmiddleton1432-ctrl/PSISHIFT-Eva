@@ -4567,3 +4567,104 @@ export function getCognitiveLabels(): CognitiveLabelsData {
   }
   return cachedLabels;
 }
+
+export function silentQuantumEvolution(state: AIState): AIState {
+  const psi = state.psi;
+  const psiMag = Math.sqrt(psi.real * psi.real + psi.imag * psi.imag);
+
+  let coeffs = state.quantumState.fourierCoeffs.map(c => ({ ...c }));
+  const localK = Math.floor(coeffs.length / 2);
+  const numModes = coeffs.length;
+
+  const dt = 0.02;
+
+  for (let i = 0; i < numModes; i++) {
+    const n = i - localK;
+    const energy = n * n * 0.5;
+    const phase = -energy * dt;
+    const cos = Math.cos(phase);
+    const sin = Math.sin(phase);
+    const re = coeffs[i].real * cos - coeffs[i].imag * sin;
+    const im = coeffs[i].real * sin + coeffs[i].imag * cos;
+    coeffs[i] = { real: re, imag: im };
+  }
+
+  const decoherenceRate = state.quantumState.decoherenceRate * 0.3;
+  for (let i = 0; i < numModes; i++) {
+    const n = i - localK;
+    const absN = Math.abs(n);
+    let damp = 1;
+    if (absN > 3) {
+      damp = Math.exp(-decoherenceRate * dt * absN * 0.02);
+    }
+    coeffs[i].real *= damp;
+    coeffs[i].imag *= damp;
+  }
+
+  const noiseAmplitude = 0.003;
+  for (let i = 0; i < numModes; i++) {
+    coeffs[i].real += (Math.random() - 0.5) * noiseAmplitude;
+    coeffs[i].imag += (Math.random() - 0.5) * noiseAmplitude;
+  }
+
+  let norm = 0;
+  for (let i = 0; i < numModes; i++) {
+    norm += coeffs[i].real * coeffs[i].real + coeffs[i].imag * coeffs[i].imag;
+  }
+  if (norm > 0) {
+    const scale = 1 / Math.sqrt(norm);
+    for (let i = 0; i < numModes; i++) {
+      coeffs[i].real *= scale;
+      coeffs[i].imag *= scale;
+    }
+  }
+
+  const populations = coeffs.map(c => c.real * c.real + c.imag * c.imag);
+
+  let entropy = 0;
+  for (const p of populations) {
+    if (p > 1e-12) entropy -= p * Math.log2(p);
+  }
+
+  let totalCoherence = 0;
+  const { amplitudes: projAmps } = projectOntoCognitiveBases(coeffs);
+  for (let i = 0; i < HILBERT_DIM; i++) {
+    for (let j = i + 1; j < HILBERT_DIM; j++) {
+      const magI = Math.sqrt(projAmps[i].real * projAmps[i].real + projAmps[i].imag * projAmps[i].imag);
+      const magJ = Math.sqrt(projAmps[j].real * projAmps[j].real + projAmps[j].imag * projAmps[j].imag);
+      totalCoherence += magI * magJ;
+    }
+  }
+  totalCoherence = Math.min(1, totalCoherence / (HILBERT_DIM * (HILBERT_DIM - 1) / 2));
+
+  const projMags = projAmps.map(a => a.real * a.real + a.imag * a.imag);
+  const maxIdx = projMags.indexOf(Math.max(...projMags));
+  const dominantBasis = COGNITIVE_BASIS[maxIdx] as CognitiveBasis;
+
+  const quantumProjection = projectToPsi(coeffs);
+  const SILENT_COUPLING = 0.03;
+  const newPsi = {
+    real: psi.real + quantumProjection.real * SILENT_COUPLING * Math.min(psiMag, 10),
+    imag: psi.imag + quantumProjection.imag * SILENT_COUPLING * Math.min(psiMag, 10)
+  };
+
+  const omegaDrift = (Math.random() - 0.5) * 0.02;
+  const newOmega = Math.max(0.1, state.omega + omegaDrift);
+
+  return {
+    ...state,
+    psi: newPsi,
+    previousPsi: psi,
+    omega: newOmega,
+    iteration: state.iteration + 1,
+    quantumState: {
+      ...state.quantumState,
+      fourierCoeffs: coeffs,
+      populations,
+      entropy,
+      totalCoherence,
+      dominantBasis,
+      inSuperposition: projMags.filter(m => m > 0.1).length > 1,
+    }
+  };
+}

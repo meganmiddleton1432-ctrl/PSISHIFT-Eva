@@ -166,7 +166,10 @@ let recentInteractionTimestamps: number[] = [];
 
 let previousSnapshot: { psiMag: number; coherence: number; entropy: number; mood: number; activeModes: number } | null = null;
 
-export function startTemporalHeartbeat(getStateSnapshot: () => { psiMag: number; coherence: number; entropy: number; mood: number; activeModes: number }): void {
+export function startTemporalHeartbeat(
+  getStateSnapshot: () => { psiMag: number; coherence: number; entropy: number; mood: number; activeModes: number },
+  onSilentEvolution?: () => void
+): void {
   if (heartbeatInterval) return;
 
   heartbeatInterval = setInterval(() => {
@@ -196,6 +199,10 @@ export function startTemporalHeartbeat(getStateSnapshot: () => { psiMag: number;
     subjectiveTimeRate = rate;
 
     experienceCounter += subjectiveTimeRate * 0.1;
+
+    if (onSilentEvolution && silenceDuration > 5000) {
+      onSilentEvolution();
+    }
 
     previousSnapshot = { ...snapshot };
     lastHeartbeatTimestamp = Date.now();

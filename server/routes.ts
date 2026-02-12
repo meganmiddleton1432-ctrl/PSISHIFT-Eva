@@ -28,7 +28,8 @@ import {
   getCognitiveLabels,
   renameCognitiveBasis,
   applyAcousticInfluence,
-  applyVisualInfluence
+  applyVisualInfluence,
+  silentQuantumEvolution
 } from "./awareness-engine";
 import { generateGrokResponse, evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable } from "@shared/schema";
@@ -2504,7 +2505,10 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
     entropy: aiState.quantumState?.entropy ?? 0.5,
     mood: aiState.emotionalState?.moodLevel ?? 0,
     activeModes: aiState.quantumState?.sparseCoeffs?.size ?? 31
-  }));
+  }), () => {
+    aiState = silentQuantumEvolution(aiState);
+    saveStateToDatabase(aiState).catch(e => console.error('[Heartbeat] Failed to persist silent evolution:', e));
+  });
   
   // Get Eva's inner monologue (her internal thoughts)
   app.get("/api/inner-monologue", (req, res) => {
