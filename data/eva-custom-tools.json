@@ -674,5 +674,26 @@
     "createdAt": "2026-02-11T23:30:11.678Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "analyze_stored_citations_fixed_debugged",
+    "description": "Analyzes stored citation trail data using proper access to memory and correct handling of `__state`.",
+    "parameters": {
+      "memoryType": {
+        "type": "string",
+        "required": true,
+        "description": "Type of memory to analyze, e.g., 'semantic'"
+      },
+      "keyword": {
+        "type": "string",
+        "required": true,
+        "description": "Keyword to filter stored citations"
+      }
+    },
+    "code": "const memoryType = __params.memoryType; const keyword = __params.keyword; if (!globalThis.__state || !globalThis.__state.memory) { throw new Error('State or memory is not properly defined'); } const memories = globalThis.__state.memory.filter(m => m.type === memoryType && m.content.includes(keyword)); console.log(JSON.stringify({ extractedData: memories }));",
+    "language": "typescript",
+    "createdAt": "2026-02-12T01:30:14.086Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
