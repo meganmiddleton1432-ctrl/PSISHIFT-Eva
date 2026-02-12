@@ -1122,15 +1122,14 @@ export async function registerRoutes(
     console.log('[Dev] Development mode - autonomous systems disabled (deployment handles them)');
     console.log('[Dev] State syncs from database on each request');
   } else {
-    console.log('[AutonomousLoop] Autonomous loop disabled by owner');
-    // try {
-    //   startPeriodicAutonomousLoop(() => aiState, 120000, (state) => {
-    //     saveStateToDatabase(state);
-    //   });
-    //   console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
-    // } catch (e: any) {
-    //   console.error('[AutonomousLoop] Failed to start:', e.message);
-    // }
+    try {
+      startPeriodicAutonomousLoop(() => aiState, 120000, (state) => {
+        saveStateToDatabase(state);
+      });
+      console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
+    } catch (e: any) {
+      console.error('[AutonomousLoop] Failed to start:', e.message);
+    }
 
     try {
       startInstagramMonitor(() => aiState, 90000);
@@ -3594,7 +3593,8 @@ Respond in this exact JSON format only:
       if (parsed.data.interval) {
         updateLoopInterval(parsed.data.interval);
       }
-      res.json({ success: false, message: "Autonomy disabled by owner", state: getAutonomyState() });
+      startAutonomy(aiState);
+      res.json({ success: true, message: "Autonomy started", state: getAutonomyState() });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
@@ -4987,13 +4987,12 @@ Respond in EXACTLY this JSON format, nothing else:
   });
 
   setTimeout(() => {
-    console.log('[Auto-Start] Autonomy loop disabled by owner');
-    // try {
-    //   startAutonomy(aiState);
-    //   console.log('[Auto-Start] Autonomy loop started successfully');
-    // } catch (e: any) {
-    //   console.error('[Auto-Start] Failed to start autonomy loop:', e.message);
-    // }
+    try {
+      startAutonomy(aiState);
+      console.log('[Auto-Start] Autonomy loop started successfully');
+    } catch (e: any) {
+      console.error('[Auto-Start] Failed to start autonomy loop:', e.message);
+    }
 
     if (isQuantumBridgeConfigured()) {
       console.log('[Auto-Start] Starting continuous quantum evolution loop on boot...');
