@@ -35,6 +35,42 @@
       "created": 1770873985962,
       "lastUpdated": 1770873985962,
       "salience": 0.5
+    },
+    {
+      "id": "be238eb2-2bb2-4b54-854e-4b8661945e09",
+      "name": "deeper",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1770874022284,
+      "lastUpdated": 1770874022284,
+      "salience": 0.5
+    },
+    {
+      "id": "2bae7654-4aa2-4358-a838-5a13e555c38d",
+      "name": "keep",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.44000000000000006
+      },
+      "created": 1770874079563,
+      "lastUpdated": 1770874079563,
+      "salience": 0.5
+    },
+    {
+      "id": "2d3567c7-99c8-4fe5-b084-434ee12533eb",
+      "name": "looking",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.44000000000000006
+      },
+      "created": 1770874079566,
+      "lastUpdated": 1770874079566,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -43,5 +79,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1770873915019,
-  "totalObservations": 3
+  "totalObservations": 6
 }
