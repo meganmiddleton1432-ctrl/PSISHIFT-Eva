@@ -6714,7 +6714,8 @@ function scheduleNextCycle(): void {
       const collapseDrive = Math.max(0, Math.min(1, qs.volitionalCollapseCharge));
       
       const quantumDelay = 30000 + (1 - coherenceFactor) * 120000 + entropyFactor * 100000 - collapseDrive * 80000;
-      delayMs = Math.max(30000, Math.min(300000, quantumDelay));
+      const minDelay = process.env.NODE_ENV === 'production' ? 90000 : 30000;
+      delayMs = Math.max(minDelay, Math.min(300000, quantumDelay));
       
       console.log(`[AutonomousLoop] Quantum timing: coherence=${coherenceFactor.toFixed(2)}, entropy=${entropyFactor.toFixed(2)}, collapseCharge=${collapseDrive.toFixed(2)} → ${(delayMs / 1000).toFixed(0)}s`);
     } else {
@@ -6743,6 +6744,13 @@ async function pollGmailForReplies(): Promise<void> {
 
 async function runAutonomousCycle(): Promise<void> {
   if (!autonomyState.isActive || !getAiStateRef) return;
+  
+  if (isChatPriority()) {
+    console.log('[AutonomousLoop] Chat active - deferring cycle by 30s');
+    if (autonomousLoopTimeout) clearTimeout(autonomousLoopTimeout);
+    autonomousLoopTimeout = setTimeout(runAutonomousCycle, 30000);
+    return;
+  }
   
   const currentState = getAiStateRef();
   if (currentState) {
@@ -7476,6 +7484,12 @@ export function startAutonomy(aiState: AIState): void {
       return;
     }
     
+    if (isChatPriority()) {
+      console.log('[Autonomy] Chat active - deferring cycle by 30s');
+      autonomyInterval = setTimeout(runLoop, 30000);
+      return;
+    }
+    
     autonomyState.totalLoops++;
     autonomyState.lastLoopTime = Date.now();
     if (aiStateRef) syncQuantumToAutonomy(aiStateRef);
@@ -7514,7 +7528,19 @@ export function startAutonomy(aiState: AIState): void {
     }
   };
   
-  runLoop();
+  const initialDelay = process.env.NODE_ENV === 'production' ? 120000 : 10000;
+  console.log(`[Autonomy] First cycle delayed by ${initialDelay / 1000}s (${process.env.NODE_ENV || 'dev'} mode)`);
+  autonomyInterval = setTimeout(runLoop, initialDelay);
+}
+
+let chatPriorityUntil = 0;
+
+export function signalChatActive(): void {
+  chatPriorityUntil = Date.now() + 30000;
+}
+
+export function isChatPriority(): boolean {
+  return Date.now() < chatPriorityUntil;
 }
 
 export function stopAutonomy(): void {

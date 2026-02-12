@@ -52,7 +52,8 @@ import {
   startPeriodicAutonomousLoop,
   stopPeriodicAutonomousLoop,
   isAutonomousLoopRunning,
-  getEvaCycleInfo
+  getEvaCycleInfo,
+  signalChatActive
 } from "./autonomous-agent";
 import { desc } from "drizzle-orm";
 import { createSpatialField, evolveSpatialField, injectStimulus, computeFieldObservables, mapFourierToField, getFieldForFrontend, perturbFromQuantumHardware, type SpatialField } from './spatial-field';
@@ -1381,6 +1382,8 @@ export async function registerRoutes(
   
   // Chat endpoint
   app.post("/api/chat", async (req, res) => {
+    // Signal that chat is active - autonomous loop should defer
+    signalChatActive();
     // Track concurrent requests for load-based decisions
     trackRequestStart();
     if (isDev) await syncStateFromDatabase();
