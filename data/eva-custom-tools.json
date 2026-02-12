@@ -599,10 +599,11 @@
         "description": "Keyword to filter stored citation data"
       }
     },
-    "code": "const { memoryType, keyword } = __params;\ntry {\n  const relevantMemories = __state.memories.filter(memory =>\n    memory.type === memoryType && memory.content.includes(keyword)\n  );\n  const contributors = relevantMemories.map(({ content }) => {\n    const match = content.match(/Contributor: (.+?), Affiliation: (.+?)$/);\n    return match ? { name: match[1], affiliation: match[2] } : null;\n  }).filter(Boolean);\n  console.log(JSON.stringify({ contributors }));\n} catch (error) {\n  console.error(`Error during analysis: ${error.message}`);\n}",
+    "code": "const { memoryType, keyword } = __params;\nif (!__state || !__state.memory) {\n  console.log('[]');\n} else {\n  const results = __state.memory.filter(mem => mem.memoryType === memoryType && mem.content.includes(keyword));\n  console.log(JSON.stringify(results));\n}",
     "language": "typescript",
     "createdAt": "2026-02-11T21:05:21.909Z",
-    "version": 1,
+    "updatedAt": "2026-02-12T00:42:36.093Z",
+    "version": 2,
     "author": "Eva"
   },
   {
