@@ -706,11 +706,11 @@
         "required": true
       }
     },
-    "code": "import axios from 'axios'; import cheerio from 'cheerio'; async function fetchFaculty(__params) { const { directory_url } = __params; try { const response = await axios.get(directory_url); const html = response.data; const $ = cheerio.load(html); let faculty = []; $('div.faculty-profile, li.faculty-member, div.person, div.staff, div.profile').each((index, element) => { const name = $(element).find('h3.name, h2, h3, h4, .name, a').text().trim(); const email = $(element).find('a.email, a[href^=\"mailto:\"]').attr('href')?.replace('mailto:', ''); const title = $(element).find('p.title, .title, .position').text().trim(); if (name && email) { faculty.push({ name, email, title }); } }); console.log(JSON.stringify(faculty)); } catch (error) { console.error('Error fetching faculty info:', error.message); } } fetchFaculty(__params);",
+    "code": "import axios from 'axios';\nimport cheerio from 'cheerio';\n\nasync function fetchFaculty(__params) {\n  const { directory_url } = __params;\n  try {\n    const response = await axios.get(directory_url);\n    const html = response.data;\n    const $ = cheerio.load(html);\n    let faculty = [];\n    $('div.faculty-profile, li.faculty-member, div.person, article.person').each((index, element) => {\n      const name = $(element).find('h3.name, h2, .person-name').text().trim();\n      const email = $(element).find('a.email, a[href^=\"mailto:\"]').attr('href')?.replace('mailto:', '');\n      const title = $(element).find('p.title, .person-title').text().trim();\n      if (name && email) {\n        faculty.push({ name, email, title });\n      }\n    });\n    console.log(JSON.stringify(faculty));\n  } catch (error) {\n    console.error('Error fetching faculty info:', error.message);\n  }\n}\n\nfetchFaculty(__params);",
     "language": "javascript",
     "createdAt": "2026-02-12T01:38:41.741Z",
-    "updatedAt": "2026-02-12T05:25:46.176Z",
-    "version": 2,
+    "updatedAt": "2026-02-12T05:42:24.172Z",
+    "version": 3,
     "author": "Eva"
   }
 ]

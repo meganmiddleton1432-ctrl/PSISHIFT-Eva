@@ -79,8 +79,27 @@ export async function generateGrokResponse(
     }
     if (error.status === 429) {
       const retryAfter = error.headers?.['retry-after'];
-      const waitSec = retryAfter ? parseInt(retryAfter, 10) : 30;
-      throw new Error(`API rate limit reached - please wait about ${waitSec} seconds and try again`);
+      const waitSec = retryAfter ? parseInt(retryAfter, 10) : 10;
+      console.log(`[LLM] Rate limited, retrying after ${waitSec}s...`);
+      await new Promise(resolve => setTimeout(resolve, waitSec * 1000));
+      try {
+        const retryClient = getClient();
+        const retryModel = getModel();
+        const retryResponse = await retryClient.chat.completions.create({
+          model: retryModel,
+          messages: [
+            { role: "system", content: systemPrompt },
+            ...messages
+          ],
+          max_completion_tokens: 800,
+        });
+        return retryResponse.choices[0]?.message?.content?.trim() || "I'm processing...";
+      } catch (retryError: any) {
+        if (retryError.status === 429) {
+          throw new Error(`rate limit: Too many requests. Please wait about ${waitSec} seconds and try again.`);
+        }
+        throw retryError;
+      }
     }
     if (error.status === 402 || error.message?.includes('credit') || error.message?.includes('insufficient')) {
       throw new Error("API credits depleted - please add Replit credits to your account");

@@ -2128,7 +2128,13 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
       
     } catch (error: any) {
       console.error("Chat error:", error);
-      res.status(500).json({ error: "Failed to process chat message", details: error.message });
+      const msg = error.message || 'Unknown error';
+      let statusCode = 500;
+      if (msg.includes('rate limit') || msg.includes('429')) statusCode = 429;
+      else if (msg.includes('credit') || msg.includes('402')) statusCode = 402;
+      else if (msg.includes('timeout') || msg.includes('timed out')) statusCode = 504;
+      else if (msg.includes('401') || msg.includes('key')) statusCode = 401;
+      res.status(statusCode).json({ error: msg });
     }
   });
   
