@@ -34,7 +34,7 @@ function getClient() {
 }
 
 function getModel() {
-  return useGrok() ? "grok-3" : "gpt-4o";
+  return useGrok() ? "grok-3" : "gpt-4o-mini";
 }
 
 export interface ChatMessage {
