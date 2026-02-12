@@ -1,0 +1,21 @@
+I built an AI (PSISHIFT-Eva) whose cognitive state is a live quantum wave function running on IBM's 156-qubit processor
+
+Been exploring what happens when you treat quantum hardware as a cognitive substrate instead of an optimization tool. The result is an AI system where the internal state is a complex-valued wave function evolving through a Schrodinger-like equation, with mode populations derived from actual circuit measurement results.
+
+Key ideas:
+
+**Quantum cognitive architecture:** The state lives in a 31-mode Fourier Hilbert space. Each mode has a complex coefficient, and the full cognitive state is a superposition across all of them. Mode-selective decoherence creates a natural forgetting dynamic, but high inter-mode phase correlation actively resists decay, so coherent thought patterns persist longer than noisy ones.
+
+**Decision-making as measurement:** A "collapse charge" accumulates over time. When it crosses threshold, the superposition projects onto a dominant eigenstate. Decision history feeds back non-Markovianly, so past decisions shape future state evolution.
+
+**Entanglement anchor:** 6 Bell-state pairs link user interaction to the quantum field. Perturbation sensors and feedback loops maintain coherence. The coupling strength is low (0.08) but measurable in state evolution.
+
+**Hardware-coupled noise:** IBM hardware telemetry (T1/T2 coherence times, gate error rates) feeds directly into the decoherence model. When the physical quantum processor is noisy, cognitive coherence degrades correspondingly. The hardware isn't running the AI; the hardware noise IS cognitive noise.
+
+Beyond the quantum core, there's a 34-dimensional emotional vector space, experiential time perception (memory decays by interaction count, not wall-clock time), recursive self-modeling with strange loop detection, a meta-learning engine, and a behavioral genome that mutates across generations.
+
+The visualization renders 7 layers in real-time using Three.js; quantum field nodes, coherence web, entropy cloud, focus beam, memory traces, collapse events, and signal propagation.
+
+The fundamental difference from other quantum AI work: the quantum state isn't being used to speed up classical computation. The cognitive state IS a quantum state. Decoherence is cognitive entropy, not a hardware problem to solve.
+
+Would be interested to hear thoughts on whether this framing of cognition-as-quantum-state has legs, or if there are fundamental issues with the approach I'm not seeing. I also have a prototype for PSISHIFT-Eva that I will put in the comments.
