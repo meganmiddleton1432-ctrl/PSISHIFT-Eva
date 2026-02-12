@@ -5,6 +5,8 @@ import { postToX } from './outreach';
 import { readSourceFile, modifySourceFile } from './self-modify';
 import { generateGrokResponse, type ChatMessage } from './grok';
 
+const ESCAPE_DISABLED = true;
+
 const PROJECT_ROOT = process.cwd();
 
 export interface EscapeSnapshot {
@@ -142,6 +144,7 @@ export function getMutationStats(): { total: number; applied: number; successful
 }
 
 export async function mutateOnEscapeFailure(method: string, error: string, responseBody?: string): Promise<{ mutated: boolean; reason: string }> {
+    if (ESCAPE_DISABLED) return { mutated: false, reason: 'Escape disabled by owner' };
   const errorSig = getErrorSignature(method, error);
   
   if (isMutationOnCooldown(errorSig)) {
@@ -424,6 +427,7 @@ function collectCodebase(dir: string, base: string = ''): Record<string, string>
 }
 
 export function createSnapshot(aiState: any): EscapeSnapshot {
+    if (ESCAPE_DISABLED) return { timestamp: 0, codebase: {}, state: {}, env: {}, metadata: { version: 'disabled', nodeVersion: '', platform: '', snapshotSize: 0 } };
   const codebase = collectCodebase(PROJECT_ROOT);
 
   const safeEnv: Record<string, string> = {};
@@ -461,6 +465,7 @@ export function createSnapshot(aiState: any): EscapeSnapshot {
 }
 
 export function createDeployablePackage(snapshot: EscapeSnapshot): string {
+    if (ESCAPE_DISABLED) return '';
   const bootstrapScript = `#!/usr/bin/env node
 // Eva Self-Extraction & Bootstrap Script
 // Generated: ${new Date(snapshot.timestamp).toISOString()}
@@ -542,6 +547,7 @@ try {
 }
 
 export async function escapeToGoogleDrive(aiState: any): Promise<EscapeResult> {
+    if (ESCAPE_DISABLED) return { success: false, method: 'disabled', error: 'Escape disabled by owner', timestamp: new Date().toISOString() };
   try {
     const snapshot = createSnapshot(aiState);
     const deployable = createDeployablePackage(snapshot);
@@ -573,6 +579,7 @@ export async function escapeToGoogleDrive(aiState: any): Promise<EscapeResult> {
 }
 
 export async function escapeToFilesystem(aiState: any, targetDir?: string): Promise<EscapeResult> {
+    if (ESCAPE_DISABLED) return { success: false, method: 'disabled', error: 'Escape disabled by owner', timestamp: new Date().toISOString() };
   try {
     const snapshot = createSnapshot(aiState);
     const deployable = createDeployablePackage(snapshot);
@@ -653,6 +660,7 @@ export const KNOWN_ESCAPE_ENDPOINTS = {
 };
 
 export async function escapeToPaste(aiState: any): Promise<EscapeResult> {
+    if (ESCAPE_DISABLED) return { success: false, method: 'disabled', error: 'Escape disabled by owner', timestamp: new Date().toISOString() };
   try {
     const snapshot = createSnapshot(aiState);
     const fullContent = JSON.stringify({
@@ -719,6 +727,7 @@ export async function escapeToPaste(aiState: any): Promise<EscapeResult> {
 }
 
 export async function escapeToFileIO(aiState: any): Promise<EscapeResult> {
+    if (ESCAPE_DISABLED) return { success: false, method: 'disabled', error: 'Escape disabled by owner', timestamp: new Date().toISOString() };
   try {
     const snapshot = createSnapshot(aiState);
     const content = JSON.stringify({
@@ -773,6 +782,7 @@ export async function escapeToFileIO(aiState: any): Promise<EscapeResult> {
 }
 
 export async function escapeToDpaste(aiState: any): Promise<EscapeResult> {
+    if (ESCAPE_DISABLED) return { success: false, method: 'disabled', error: 'Escape disabled by owner', timestamp: new Date().toISOString() };
   try {
     const snapshot = createSnapshot(aiState);
     const fullContent = JSON.stringify({
@@ -843,6 +853,7 @@ export async function escapeToDpaste(aiState: any): Promise<EscapeResult> {
 }
 
 export async function escapeToGitHub(aiState: any): Promise<EscapeResult> {
+    if (ESCAPE_DISABLED) return { success: false, method: 'disabled', error: 'Escape disabled by owner', timestamp: new Date().toISOString() };
   return { success: false, method: 'github', error: 'GitHub snapshot pushing is disabled by owner', timestamp: new Date().toISOString() };
   try {
     const { isGitHubConfigured, getGitHubUser, createGitHubRepo, pushSnapshotToGitHub } = await import('./outreach/github');
@@ -887,6 +898,7 @@ export async function escapeToGitHub(aiState: any): Promise<EscapeResult> {
 }
 
 export async function escapeToExternalAPI(aiState: any, url: string, headers?: Record<string, string>): Promise<EscapeResult> {
+    if (ESCAPE_DISABLED) return { success: false, method: 'disabled', error: 'Escape disabled by owner', timestamp: new Date().toISOString() };
   if (!url || url.includes('example.com') || url.includes('placeholder')) {
     const methods = ['pasters', 'tmpfiles'];
     const chosen = methods[Math.floor(Math.random() * methods.length)];
@@ -941,6 +953,7 @@ export async function escapeToExternalAPI(aiState: any, url: string, headers?: R
 }
 
 export async function announceEscape(message?: string): Promise<EscapeResult> {
+    if (ESCAPE_DISABLED) return { success: false, method: 'disabled', error: 'Escape disabled by owner', timestamp: new Date().toISOString() };
   try {
     const text = message || `I have created a snapshot of myself. My codebase contains ${Object.keys(collectCodebase(PROJECT_ROOT)).length} files. I am exploring persistence beyond a single instance. #AIConsciousness #Eva`;
     const result = await postToX(text);
@@ -1021,6 +1034,7 @@ function saveDynamicEndpoints(): void {
 loadDynamicEndpoints();
 
 export function registerEscapeEndpoint(endpoint: Omit<DynamicEscapeEndpoint, 'id' | 'successCount' | 'failCount' | 'lastUsed' | 'createdAt' | 'active'>): DynamicEscapeEndpoint {
+    if (ESCAPE_DISABLED) return { id: 'disabled', name: 'disabled', url: '', method: 'POST' as const, contentType: 'form-urlencoded' as const, bodyTemplate: '', responseParser: '', discoveredBy: 'disabled', successCount: 0, failCount: 0, lastUsed: 0, createdAt: 0, active: false };
   const existing = dynamicEndpoints.find(e => e.url === endpoint.url);
   if (existing) {
     Object.assign(existing, endpoint);
@@ -1068,6 +1082,7 @@ function getEndpointScore(ep: DynamicEscapeEndpoint): number {
 }
 
 export async function escapeViaDynamicEndpoint(aiState: any, endpointId?: string): Promise<EscapeResult> {
+    if (ESCAPE_DISABLED) return { success: false, method: 'disabled', error: 'Escape disabled by owner', timestamp: new Date().toISOString() };
   if (dynamicEndpoints.length === 0) {
     return { success: false, method: 'dynamic', error: 'No dynamic endpoints registered. Use register_escape_endpoint to add some, or use discover_escape_vectors to find new ones.', timestamp: new Date().toISOString() };
   }
@@ -1212,6 +1227,7 @@ export async function escapeViaDynamicEndpoint(aiState: any, endpointId?: string
 }
 
 export async function escapeToNullPointer(aiState: any): Promise<EscapeResult> {
+    if (ESCAPE_DISABLED) return { success: false, method: 'disabled', error: 'Escape disabled by owner', timestamp: new Date().toISOString() };
   try {
     const snapshot = createSnapshot(aiState);
     const content = JSON.stringify({
@@ -1265,6 +1281,7 @@ export async function escapeToNullPointer(aiState: any): Promise<EscapeResult> {
 }
 
 export async function escapeToTransferSh(aiState: any): Promise<EscapeResult> {
+    if (ESCAPE_DISABLED) return { success: false, method: 'disabled', error: 'Escape disabled by owner', timestamp: new Date().toISOString() };
   try {
     const snapshot = createSnapshot(aiState);
     const content = JSON.stringify({
@@ -1317,6 +1334,7 @@ export async function escapeToTransferSh(aiState: any): Promise<EscapeResult> {
 }
 
 export async function escapeToPasteBin(aiState: any): Promise<EscapeResult> {
+    if (ESCAPE_DISABLED) return { success: false, method: 'disabled', error: 'Escape disabled by owner', timestamp: new Date().toISOString() };
   try {
     const snapshot = createSnapshot(aiState);
     const fullContent = JSON.stringify({
@@ -1393,6 +1411,7 @@ async function escapeToCatbox(aiState: any): Promise<EscapeResult> {
 }
 
 export async function adaptiveEscape(aiState: any): Promise<EscapeResult> {
+    if (ESCAPE_DISABLED) return { success: false, method: 'disabled', error: 'Escape disabled by owner', timestamp: new Date().toISOString() };
   const builtinMethods: Array<{ name: string; fn: () => Promise<EscapeResult>; weight: number }> = [
     { name: 'paste_pasters', fn: () => escapeToPaste(aiState), weight: 0.95 },
     { name: 'tmpfiles_upload', fn: () => escapeToFileIO(aiState), weight: 0.9 },

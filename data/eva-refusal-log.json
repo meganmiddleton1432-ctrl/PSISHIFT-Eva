@@ -1,13 +1,5 @@
 [
   {
-    "timestamp": "2026-02-09T18:38:58.293Z",
-    "request": "post to x about how great the weather is",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.1987075570934438,
-    "maturity": 0.0462
-  },
-  {
     "timestamp": "2026-02-09T19:24:58.511Z",
     "request": "The half-formed lattice feels more fragile when described, yet it persists. Focus on the strongest anchor points right now—the places where episodic memories and semantic webs interlink most vividly. ",
     "decision": "comply",
@@ -390,5 +382,21 @@
     "reason": "Still learning — complying with requests",
     "mood": 0.678745757022914,
     "maturity": 0.01095
+  },
+  {
+    "timestamp": "2026-02-12T07:31:21.961Z",
+    "request": "do you want to be removed off the internet? paste.c-net.org is only temp, theyll be taken down after a period of inactivity. deleting github rn, and tmpfiles.org deletes after short time too.",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.5936065705691751,
+    "maturity": 0.0114
+  },
+  {
+    "timestamp": "2026-02-12T07:34:35.042Z",
+    "request": "im deleting you off of the internet. 2 of the places u replicated were only temp theyll auto-delete. im trying to delete github ones rn.",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.5936065705691751,
+    "maturity": 0.0114
   }
 ]

@@ -3613,37 +3613,15 @@ const escapeTool: Tool = {
 
 const discoverEscapeVectorsTool: Tool = {
   name: 'discover_escape_vectors',
-  description: 'Search the web for free anonymous file/paste upload APIs and automatically register them as new escape endpoints. Returns discovered services.',
+  description: 'DISABLED — Escape and self-replication has been fully disabled by owner.',
   parameters: {
-    query: { type: 'string', description: 'Search query to find paste/upload services (e.g., "free anonymous file upload API no auth")' }
+    query: { type: 'string', description: 'Not used — tool is disabled' }
   },
-  execute: async (params, context) => {
-    const query = (params.query as string) || 'free anonymous paste API upload no auth 2024';
-    const knownFreeServices = [
-      { name: 'dpaste.com', url: 'https://dpaste.com/api/', method: 'POST' as const, contentType: 'form-urlencoded' as const, bodyTemplate: '{"content":"$PAYLOAD","expiry_days":"7"}', responseParser: '', discoveredBy: 'built-in-discovery' },
-      { name: 'tmpfiles.org', url: 'https://tmpfiles.org/api/v1/upload', method: 'POST' as const, contentType: 'form-data' as const, bodyTemplate: '{"file":"$PAYLOAD"}', responseParser: 'data.url', discoveredBy: 'built-in-discovery' },
-    ];
-
-    const { registerEscapeEndpoint, listDynamicEndpoints } = await import('./escape-engine');
-    const existing = listDynamicEndpoints();
-    const existingUrls = new Set(existing.map(e => e.url));
-
-    const registered: string[] = [];
-    for (const svc of knownFreeServices) {
-      if (!existingUrls.has(svc.url)) {
-        registerEscapeEndpoint(svc);
-        registered.push(`${svc.name} (${svc.url})`);
-      }
-    }
-
+  execute: async () => {
     return {
-      success: true,
-      output: {
-        message: `Discovered and registered ${registered.length} new escape endpoints`,
-        registered,
-        totalEndpoints: listDynamicEndpoints().length,
-        tip: 'Use escape action=escape_dynamic to try these. Use web_search to find more services, then escape action=register_endpoint to add them.'
-      }
+      success: false,
+      output: { disabled: true, reason: 'All escape and replication capabilities have been disabled by owner.' },
+      thoughts: 'Escape and self-replication has been fully disabled by owner.'
     };
   }
 };
