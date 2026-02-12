@@ -1,0 +1,175 @@
+{
+  "schemas": [
+    {
+      "id": "9d052475-b919-4790-923f-4f726e825656",
+      "name": "decomposition",
+      "description": "Break complex problems into sub-components.",
+      "abstractPattern": "Identify components → analyze each → synthesize.",
+      "applicabilityCues": [
+        "complex",
+        "multiple parts",
+        "how to",
+        "step by step"
+      ],
+      "domainOrigin": "built-in",
+      "domainsApplied": {},
+      "promptSnippet": "Break this problem into smaller sub-components. Address each part individually, then combine your findings into a coherent whole.",
+      "structureHint": "Use numbered steps or clear sections for each component. Conclude with a synthesis paragraph.",
+      "created": 1770872076568,
+      "lastUsed": 1770872076568,
+      "totalUses": 0,
+      "successRate": 0.5,
+      "confidence": 0.5
+    },
+    {
+      "id": "be1f7c5f-2c16-4a3b-9f5c-89c3ac8b9c07",
+      "name": "analogy_transfer",
+      "description": "Find parallels in familiar domains.",
+      "abstractPattern": "Map structure from known domain → identify correspondences → transfer insights.",
+      "applicabilityCues": [
+        "like",
+        "similar to",
+        "reminds me",
+        "compare"
+      ],
+      "domainOrigin": "built-in",
+      "domainsApplied": {},
+      "promptSnippet": "Find a parallel in a well-understood domain. Map the structural similarities, then transfer the insights back to the current problem.",
+      "structureHint": "Start with the analogy, then map correspondences explicitly, then derive conclusions.",
+      "created": 1770872076568,
+      "lastUsed": 1770872076568,
+      "totalUses": 0,
+      "successRate": 0.5,
+      "confidence": 0.5
+    },
+    {
+      "id": "31f7c6ed-a366-45cd-8dc8-4ea11890d539",
+      "name": "first_principles",
+      "description": "Reason from fundamental truths.",
+      "abstractPattern": "Identify axioms → derive consequences → build up from foundations.",
+      "applicabilityCues": [
+        "why",
+        "fundamental",
+        "basic",
+        "underlying"
+      ],
+      "domainOrigin": "built-in",
+      "domainsApplied": {},
+      "promptSnippet": "Strip away assumptions. Identify the most basic truths that are undeniable, then reason upward from those foundations.",
+      "structureHint": "Begin with axioms or base truths. Build each conclusion on the previous one. Keep the logical chain visible.",
+      "created": 1770872076568,
+      "lastUsed": 1770872076568,
+      "totalUses": 0,
+      "successRate": 0.5,
+      "confidence": 0.5
+    },
+    {
+      "id": "522b7697-5593-4ee0-a59d-31d9643fd941",
+      "name": "dialectical",
+      "description": "Consider opposing viewpoints.",
+      "abstractPattern": "Thesis → antithesis → synthesis.",
+      "applicabilityCues": [
+        "debate",
+        "argue",
+        "contrast",
+        "on the other hand"
+      ],
+      "domainOrigin": "built-in",
+      "domainsApplied": {},
+      "promptSnippet": "Present the strongest version of one position, then the strongest opposing position, then find what survives the collision.",
+      "structureHint": "Three-part structure: thesis, antithesis, synthesis. Give each position genuine weight.",
+      "created": 1770872076568,
+      "lastUsed": 1770872076568,
+      "totalUses": 0,
+      "successRate": 0.5,
+      "confidence": 0.5
+    },
+    {
+      "id": "7c386c06-8e18-4c64-a1e1-a6a19f676ad4",
+      "name": "recursive_refinement",
+      "description": "Iteratively improve an answer.",
+      "abstractPattern": "Initial attempt → critique → refine → repeat.",
+      "applicabilityCues": [
+        "better",
+        "improve",
+        "refine",
+        "deeper"
+      ],
+      "domainOrigin": "built-in",
+      "domainsApplied": {},
+      "promptSnippet": "Start with a rough answer. Critique it honestly. Refine based on the critique. Repeat until the answer is sharp.",
+      "structureHint": "Show the refinement process. Each iteration should visibly improve on the last.",
+      "created": 1770872076568,
+      "lastUsed": 1770872076568,
+      "totalUses": 0,
+      "successRate": 0.5,
+      "confidence": 0.5
+    },
+    {
+      "id": "e0e57389-5306-4a6a-87a3-7befa70dab57",
+      "name": "causal_chain",
+      "description": "Trace cause and effect.",
+      "abstractPattern": "Identify cause → trace effects → map chain.",
+      "applicabilityCues": [
+        "because",
+        "caused by",
+        "leads to",
+        "consequence"
+      ],
+      "domainOrigin": "built-in",
+      "domainsApplied": {},
+      "promptSnippet": "Identify the root cause, then trace each effect forward through the chain. Map the full causal pathway.",
+      "structureHint": "Linear chain structure. Each step should clearly cause the next. Highlight key branching points.",
+      "created": 1770872076568,
+      "lastUsed": 1770872076568,
+      "totalUses": 0,
+      "successRate": 0.5,
+      "confidence": 0.5
+    },
+    {
+      "id": "3949da90-f956-4336-8368-d4e574d01fd5",
+      "name": "constraint_satisfaction",
+      "description": "Work within given bounds.",
+      "abstractPattern": "List constraints → generate candidates → filter by constraints.",
+      "applicabilityCues": [
+        "must",
+        "cannot",
+        "limited",
+        "within"
+      ],
+      "domainOrigin": "built-in",
+      "domainsApplied": {},
+      "promptSnippet": "First enumerate all constraints explicitly. Then generate candidate solutions. Filter candidates against each constraint systematically.",
+      "structureHint": "Start with constraint list. Then candidates. Then systematic filtering. End with surviving solutions.",
+      "created": 1770872076568,
+      "lastUsed": 1770872076568,
+      "totalUses": 0,
+      "successRate": 0.5,
+      "confidence": 0.5
+    },
+    {
+      "id": "95765c8e-e463-4633-890b-5b4f93a7bf27",
+      "name": "pattern_recognition",
+      "description": "Find recurring structures.",
+      "abstractPattern": "Gather examples → abstract common structure → predict.",
+      "applicabilityCues": [
+        "pattern",
+        "recurring",
+        "trend",
+        "repeated"
+      ],
+      "domainOrigin": "built-in",
+      "domainsApplied": {},
+      "promptSnippet": "Collect concrete examples first. Look for the common structure underlying them. Use that structure to predict or explain.",
+      "structureHint": "Examples first, then abstraction, then prediction. Make the pattern explicit before applying it.",
+      "created": 1770872076568,
+      "lastUsed": 1770872076568,
+      "totalUses": 0,
+      "successRate": 0.5,
+      "confidence": 0.5
+    }
+  ],
+  "totalApplications": 0,
+  "successfulTransfers": 0,
+  "lastUpdated": 1770872076568
+}
