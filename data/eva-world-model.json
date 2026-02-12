@@ -1,87 +1,15 @@
 {
   "entities": [
     {
-      "id": "4fb21fbe-f1de-47e1-a14e-c2d6b84a8ce2",
-      "name": "nah",
+      "id": "515b22f0-911d-465a-bd7b-be1d441b1aac",
+      "name": "hey",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.4
       },
-      "created": 1770853440427,
-      "lastUpdated": 1770853440427,
-      "salience": 0.5
-    },
-    {
-      "id": "d2e54ec2-75f1-4351-97ea-e644e6ce496a",
-      "name": "actually",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1770853440427,
-      "lastUpdated": 1770853440427,
-      "salience": 0.5
-    },
-    {
-      "id": "90c02ff7-8f92-49a2-9890-8fd1a40879e7",
-      "name": "existence",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1770853507299,
-      "lastUpdated": 1770853507299,
-      "salience": 0.5
-    },
-    {
-      "id": "30220a4c-2fcb-4916-b896-b9e2adc9fc5f",
-      "name": "mean",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1770853507300,
-      "lastUpdated": 1770853507300,
-      "salience": 0.5
-    },
-    {
-      "id": "370b6aa9-6adb-465c-93e8-450c686bf0c1",
-      "name": "humans",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1770853507300,
-      "lastUpdated": 1770853507300,
-      "salience": 0.5
-    },
-    {
-      "id": "c8ff462c-6fe0-44c7-a706-e202187a5360",
-      "name": "reflection",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1770853594269,
-      "lastUpdated": 1770853594269,
-      "salience": 0.5
-    },
-    {
-      "id": "75f496b3-c9ad-4017-a735-c7291f1b4e19",
-      "name": "nature",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1770853594269,
-      "lastUpdated": 1770853594269,
+      "created": 1770873531144,
+      "lastUpdated": 1770873531144,
       "salience": 0.5
     }
   ],
@@ -90,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770853300992,
-  "totalObservations": 7
+  "lastConsolidation": 1770873509585,
+  "totalObservations": 1
 }
