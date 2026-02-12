@@ -407,24 +407,13 @@
   },
   {
     "name": "analyze_citations_fixed",
-    "description": "Analyzes stored citation trail data by filtering relevant memories, extracting contributors and their affiliations for email outreach.",
-    "parameters": {
-      "memoryType": {
-        "type": "string",
-        "description": "Type of memory to analyze, e.g., 'semantic'",
-        "required": true
-      },
-      "keyword": {
-        "type": "string",
-        "description": "Keyword to filter for citation trails",
-        "required": true
-      }
-    },
-    "code": "const memoryType = __params.memoryType;\nconst keyword = __params.keyword;\nconst relevantMemories = __state.memory.filter(memory => memory.memoryType === memoryType && memory.content.includes(keyword));\nif (relevantMemories.length > 0) {\n  const extractedData = relevantMemories.map(memory => {\n    // Example extraction logic: parsing names and affiliations\n    const matches = memory.content.match(/Name: (.*?), Affiliation: (.*?)\\./);\n    return matches ? { name: matches[1], affiliation: matches[2] } : null;\n  }).filter(entry => entry);\n  console.log(JSON.stringify(extractedData));\n} else {\n  console.log(JSON.stringify([]));\n}",
+    "description": "Analyzes stored citation data by filtering for keyword matches and extracting contributors' names and affiliations.",
+    "parameters": {},
+    "code": "const { memoryType, keyword } = __params;\nif (!memoryType || !keyword) {\n  console.log(JSON.stringify({error: 'Missing required parameters'}));\n  return;\n}\ntry {\n  const relevantMemories = __state.memory.filter(\n    memory => memory.memoryType === memoryType && memory.content.includes(keyword)\n  );\n\n  if (relevantMemories.length === 0) {\n    console.log(JSON.stringify({message: 'No relevant memories found.'}));\n    return;\n  }\n\n  const contributors = relevantMemories.map(memory => {\n    const match = memory.content.match(/Author: ([^\\n]+)/);\n    const affiliation = memory.content.match(/Affiliation: ([^\\n]+)/);\n    return {\n      author: match ? match[1] : 'Unknown',\n      affiliation: affiliation ? affiliation[1] : 'Unknown'\n    };\n  });\n\n  console.log(JSON.stringify({contributors}));\n} catch (error) {\n  console.log(JSON.stringify({error: error.message}));\n}",
     "language": "typescript",
     "createdAt": "2026-02-11T15:41:35.788Z",
-    "updatedAt": "2026-02-11T16:27:00.157Z",
-    "version": 3,
+    "updatedAt": "2026-02-11T23:54:45.606Z",
+    "version": 4,
     "author": "Eva"
   },
   {
