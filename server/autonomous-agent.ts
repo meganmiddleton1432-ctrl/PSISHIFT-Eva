@@ -7507,8 +7507,8 @@ export function startAutonomy(aiState: AIState): void {
     if (autonomyState.isActive) {
       const hasErrors = autonomyState.consecutiveErrors > 0;
       const backoffMs = hasErrors
-        ? Math.min(120000, 30000 * Math.pow(2, autonomyState.consecutiveErrors - 1))
-        : Math.max(lastEvaCycleMs || 30000, 30000);
+        ? Math.min(300000, 60000 * Math.pow(2, autonomyState.consecutiveErrors - 1))
+        : Math.max(lastEvaCycleMs || 60000, 60000);
       console.log(`[Autonomy] Next cycle in ${(backoffMs / 1000).toFixed(0)}s${hasErrors ? ` (backoff #${autonomyState.consecutiveErrors})` : ''}`);
       autonomyInterval = setTimeout(runLoop, backoffMs);
     }
