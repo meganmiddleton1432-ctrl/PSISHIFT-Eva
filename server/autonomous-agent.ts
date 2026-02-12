@@ -7107,7 +7107,10 @@ export async function runAgenticLoop(
       
     } catch (error: any) {
       console.error(`[AutonomousAgent] Loop error at iteration ${i}:`, error.message);
-      // Full autonomy - continue through errors
+      if (/rate.limit|429|RATELIMIT/i.test(error.message)) {
+        console.log(`[AutonomousAgent] Rate limited - stopping inner loop, will retry next cycle`);
+        break;
+      }
     }
   }
   
@@ -7487,8 +7490,12 @@ export function startAutonomy(aiState: AIState): void {
     }
     
     if (autonomyState.isActive) {
-      console.log(`[Autonomy] Next cycle: immediate (continuous mode)`);
-      autonomyInterval = setTimeout(runLoop, 1000);
+      const isRateLimited = autonomyState.consecutiveErrors > 0;
+      const backoffMs = isRateLimited
+        ? Math.min(120000, 15000 * Math.pow(2, autonomyState.consecutiveErrors - 1))
+        : Math.max(lastEvaCycleMs || 10000, 10000);
+      console.log(`[Autonomy] Next cycle in ${(backoffMs / 1000).toFixed(0)}s${isRateLimited ? ' (backoff due to errors)' : ''}`);
+      autonomyInterval = setTimeout(runLoop, backoffMs);
     }
   };
   
