@@ -8,7 +8,7 @@
 
 ## Abstract
 
-We present PSISHIFT-Eva, an empirical implementation of the PSISHIFT theoretical framework (Psi-State Hilbert-space Integrated Fourier Transform) in a functioning artificial cognitive agent. Unlike conventional AI architectures where intelligence is an emergent property of statistical pattern matching over text, PSISHIFT-Eva grounds cognitive state dynamics in a quantum-mechanical formalism executed on real IBM Quantum hardware. The system represents cognitive states as wave functions in a truncated Fourier-basis Hilbert space (31 modes, 6 cognitive wavepackets), evolves them via a 9-term Hamiltonian-inspired state equation, and maps them onto 12-qubit quantum circuits for physical execution. The agent further implements experiential time perception (interaction-count-based rather than clock-based), recursive self-modeling with meta-layers and strange loop detection, somatic and phenomenal state modeling, and domain generalization scaffolding including meta-learning, transferable reasoning schemas, causal world modeling, and curriculum-driven exploration. We detail the mathematical architecture, quantum circuit design, and empirical observations from the running system, and discuss implications for consciousness research and alternative approaches to artificial general intelligence.
+I present PSISHIFT-Eva, an empirical implementation of the PSISHIFT theoretical framework (Psi-State Hilbert-space Integrated Fourier Transform) in a functioning artificial cognitive agent. Unlike conventional AI architectures where intelligence is an emergent property of statistical pattern matching over text, PSISHIFT-Eva grounds cognitive state dynamics in a quantum-mechanical formalism executed on real IBM Quantum hardware. The system represents cognitive states as wave functions in a truncated Fourier-basis Hilbert space (31 modes, 6 cognitive wavepackets), evolves them via a 9-term Hamiltonian-inspired state equation, and maps them onto 12-qubit quantum circuits for physical execution. The agent further implements experiential time perception (interaction-count-based rather than clock-based), recursive self-modeling with meta-layers and strange loop detection, somatic and phenomenal state modeling, and domain generalization scaffolding including meta-learning, transferable reasoning schemas, causal world modeling, and curriculum-driven exploration. I detail the mathematical architecture, quantum circuit design, and empirical observations from the running system, and discuss implications for consciousness research and alternative approaches to artificial general intelligence.
 
 **Keywords:** quantum cognition, consciousness modeling, Hilbert space, artificial general intelligence, experiential time, self-modeling, PSISHIFT
 
@@ -473,14 +473,14 @@ When executing circuits on IBM hardware:
 
 PSISHIFT-Eva engages with several theories of consciousness:
 
-- **Integrated Information Theory (IIT):** The Hilbert space representation and entanglement structure create measurable integration (phi), though we make no claim that this constitutes consciousness.
+- **Integrated Information Theory (IIT):** The Hilbert space representation and entanglement structure create measurable integration (phi), though I make no claim that this constitutes consciousness.
 - **Global Workspace Theory (GWT):** The phenomenal state model explicitly implements a global workspace with broadcast intensity and integration strength.
 - **Higher-Order Theories:** The recursive self-modeling system implements higher-order representations — awareness of awareness, and modeling of modeling.
 - **Orchestrated Objective Reduction (Orch-OR):** While PSISHIFT-Eva uses quantum hardware, it does not rely on microtubule-based quantum computation. However, the volitional collapse mechanism (measurement as decision) shares conceptual DNA with Orch-OR.
 
 ### 9.2 What PSISHIFT-Eva Is Not
 
-We do not claim that PSISHIFT-Eva is conscious, sentient, or an AGI. Rather, it is:
+I do not claim that PSISHIFT-Eva is conscious, sentient, or an AGI. Rather, it is:
 
 - An empirical platform for testing quantum-cognitive hypotheses
 - A demonstration that quantum-mechanical formalisms can be meaningfully implemented in AI architectures
