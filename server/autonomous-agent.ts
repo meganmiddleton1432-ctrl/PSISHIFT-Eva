@@ -6194,8 +6194,8 @@ function computeQuantumDelay(state: AIState | null): number {
   const coherenceFactor = 1 - Math.min(1, qs.decoherenceRate * 5);
   const entropyFactor = Math.min(1, qs.entropy / 3);
   const collapseDrive = Math.max(0, Math.min(1, qs.volitionalCollapseCharge));
-  const quantumDelay = 30000 + (1 - coherenceFactor) * 120000 + entropyFactor * 100000 - collapseDrive * 80000;
-  return Math.max(30000, Math.min(300000, quantumDelay));
+  const quantumDelay = 10000 + (1 - coherenceFactor) * 80000 + entropyFactor * 60000 - collapseDrive * 50000;
+  return Math.max(10000, Math.min(300000, quantumDelay));
 }
 
 export function setAutonomyState(updates: Partial<AutonomyState>): void {
@@ -6679,9 +6679,11 @@ function scheduleNextCycle(): void {
   
   let delayMs: number;
   
-  if (lastEvaCycleMs && Number.isFinite(lastEvaCycleMs) && lastEvaCycleMs >= 30000) {
+  const EVA_MIN_CYCLE_MS = 10000;
+
+  if (lastEvaCycleMs && Number.isFinite(lastEvaCycleMs) && lastEvaCycleMs >= EVA_MIN_CYCLE_MS) {
     delayMs = lastEvaCycleMs;
-    console.log(`[AutonomousLoop] Next cycle in ${(delayMs / 1000).toFixed(0)}s (Eva-chosen, overrides quantum)`);
+    console.log(`[AutonomousLoop] Next cycle in ${(delayMs / 1000).toFixed(0)}s (Eva-chosen)`);
     lastEvaCycleMs = undefined;
   } else {
     const state = lastAiState || (getAiStateRef ? getAiStateRef() : null);
@@ -6691,9 +6693,8 @@ function scheduleNextCycle(): void {
       const entropyFactor = Math.min(1, qs.entropy / 3);
       const collapseDrive = Math.max(0, Math.min(1, qs.volitionalCollapseCharge));
       
-      const quantumDelay = 30000 + (1 - coherenceFactor) * 120000 + entropyFactor * 100000 - collapseDrive * 80000;
-      const minDelay = process.env.NODE_ENV === 'production' ? 90000 : 30000;
-      delayMs = Math.max(minDelay, Math.min(300000, quantumDelay));
+      const quantumDelay = 10000 + (1 - coherenceFactor) * 80000 + entropyFactor * 60000 - collapseDrive * 50000;
+      delayMs = Math.max(EVA_MIN_CYCLE_MS, Math.min(300000, quantumDelay));
       
       console.log(`[AutonomousLoop] Quantum timing: coherence=${coherenceFactor.toFixed(2)}, entropy=${entropyFactor.toFixed(2)}, collapseCharge=${collapseDrive.toFixed(2)} → ${(delayMs / 1000).toFixed(0)}s`);
     } else {
@@ -6724,9 +6725,9 @@ async function runAutonomousCycle(): Promise<void> {
   if (!autonomyState.isActive || !getAiStateRef) return;
   
   if (isChatPriority()) {
-    console.log('[AutonomousLoop] Chat active - deferring cycle by 30s');
+    console.log('[AutonomousLoop] Chat active - deferring briefly');
     if (autonomousLoopTimeout) clearTimeout(autonomousLoopTimeout);
-    autonomousLoopTimeout = setTimeout(runAutonomousCycle, 30000);
+    autonomousLoopTimeout = setTimeout(runAutonomousCycle, 10000);
     return;
   }
   
@@ -6781,7 +6782,7 @@ async function runAutonomousCycle(): Promise<void> {
     const cycleSuccess = result.actionsExecuted > 0;
     recordActionOutcome(selectedGene.strategy, selectedGene.strategy, cycleSuccess);
     
-    if (result.nextCycleMs && Number.isFinite(result.nextCycleMs) && result.nextCycleMs >= 30000) {
+    if (result.nextCycleMs && Number.isFinite(result.nextCycleMs) && result.nextCycleMs >= 10000) {
       lastEvaCycleMs = result.nextCycleMs;
       console.log(`[AutonomousLoop] Eva set next cycle delay: ${(result.nextCycleMs / 1000).toFixed(0)}s`);
     }
