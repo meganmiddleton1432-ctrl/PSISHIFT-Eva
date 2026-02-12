@@ -132,7 +132,8 @@ import {
   describeExperientialTime,
   getExperienceClock,
   tickExperienceClock,
-  initializeExperienceClock
+  initializeExperienceClock,
+  startTemporalHeartbeat
 } from "./memory-engine";
 import {
   detectSearchIntent,
@@ -2496,6 +2497,14 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
   } else {
     console.log('[Dev] Neural activity & inner monologue disabled (deployment handles them)');
   }
+
+  startTemporalHeartbeat(() => ({
+    psiMag: Math.sqrt(aiState.psi.real ** 2 + aiState.psi.imag ** 2),
+    coherence: aiState.quantumState?.totalCoherence ?? 0.5,
+    entropy: aiState.quantumState?.entropy ?? 0.5,
+    mood: aiState.emotionalState?.moodLevel ?? 0,
+    activeModes: aiState.quantumState?.sparseCoeffs?.size ?? 31
+  }));
   
   // Get Eva's inner monologue (her internal thoughts)
   app.get("/api/inner-monologue", (req, res) => {

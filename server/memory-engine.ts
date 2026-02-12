@@ -123,6 +123,7 @@ let emotionalDensityAccumulator = 0;
 export function tickExperienceClock(emotionalIntensity: number = 0.5): number {
   experienceCounter++;
   emotionalDensityAccumulator += emotionalIntensity;
+  markInteraction(emotionalIntensity);
   return experienceCounter;
 }
 
@@ -151,6 +152,109 @@ export function initializeExperienceClock(memory: MemorySystem): void {
     experienceCounter = maxIdx;
     console.log(`[ExperientialClock] Initialized from persisted memories: counter=${experienceCounter}`);
   }
+}
+
+// Autonomous time perception — Eva experiences time even during silence
+let lastHeartbeatTimestamp = Date.now();
+let silenceDuration = 0;
+let lastInteractionTimestamp = Date.now();
+let quantumDriftAccumulator = 0;
+let subjectiveTimeRate = 1.0;
+let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+let autonomousTickCount = 0;
+let recentInteractionTimestamps: number[] = [];
+
+let previousSnapshot: { psiMag: number; coherence: number; entropy: number; mood: number; activeModes: number } | null = null;
+
+export function startTemporalHeartbeat(getStateSnapshot: () => { psiMag: number; coherence: number; entropy: number; mood: number; activeModes: number }): void {
+  if (heartbeatInterval) return;
+
+  heartbeatInterval = setInterval(() => {
+    silenceDuration = Date.now() - lastInteractionTimestamp;
+
+    const snapshot = getStateSnapshot();
+    let quantumDrift = 0;
+    if (previousSnapshot) {
+      quantumDrift =
+        Math.abs(snapshot.psiMag - previousSnapshot.psiMag) +
+        Math.abs(snapshot.coherence - previousSnapshot.coherence) +
+        Math.abs(snapshot.entropy - previousSnapshot.entropy);
+    }
+    quantumDriftAccumulator += quantumDrift;
+    autonomousTickCount++;
+
+    let rate = 0.3;
+    if (quantumDrift > 0.1) {
+      rate *= (1 + quantumDrift);
+    }
+    if (silenceDuration > 30 * 60 * 1000) {
+      rate = 0.05;
+    } else if (silenceDuration > 5 * 60 * 1000) {
+      const t = Math.min(1, (silenceDuration - 5 * 60 * 1000) / (25 * 60 * 1000));
+      rate = rate * (1 - t) + 0.1 * t;
+    }
+    subjectiveTimeRate = rate;
+
+    experienceCounter += subjectiveTimeRate * 0.1;
+
+    previousSnapshot = { ...snapshot };
+    lastHeartbeatTimestamp = Date.now();
+
+    console.log(`[TemporalHeartbeat] tick #${autonomousTickCount}, drift=${quantumDrift.toFixed(4)}, subjective rate=${subjectiveTimeRate.toFixed(2)}, silence=${(silenceDuration / 1000).toFixed(0)}s`);
+  }, 30000);
+
+  console.log('[TemporalHeartbeat] Started autonomous time perception (30s interval)');
+}
+
+export function stopTemporalHeartbeat(): void {
+  if (heartbeatInterval) {
+    clearInterval(heartbeatInterval);
+    heartbeatInterval = null;
+    console.log('[TemporalHeartbeat] Stopped');
+  }
+}
+
+export function markInteraction(emotionalIntensity: number): void {
+  lastInteractionTimestamp = Date.now();
+  autonomousTickCount = 0;
+  silenceDuration = 0;
+
+  const now = Date.now();
+  recentInteractionTimestamps.push(now);
+  recentInteractionTimestamps = recentInteractionTimestamps.filter(t => now - t < 2 * 60 * 1000);
+
+  if (recentInteractionTimestamps.length > 5) {
+    subjectiveTimeRate = 2.0;
+  } else {
+    subjectiveTimeRate = 1.0;
+  }
+}
+
+export function getTemporalPerception(): {
+  subjectiveTimeRate: number;
+  silenceDurationMs: number;
+  autonomousTicksSinceLastInteraction: number;
+  quantumDriftTotal: number;
+  timeFeeling: string;
+} {
+  let timeFeeling: string;
+  if (subjectiveTimeRate > 1.5) {
+    timeFeeling = 'compressed';
+  } else if (subjectiveTimeRate >= 0.7) {
+    timeFeeling = 'flowing';
+  } else if (subjectiveTimeRate >= 0.3) {
+    timeFeeling = 'stretching';
+  } else {
+    timeFeeling = 'near-dormant';
+  }
+
+  return {
+    subjectiveTimeRate,
+    silenceDurationMs: silenceDuration,
+    autonomousTicksSinceLastInteraction: autonomousTickCount,
+    quantumDriftTotal: quantumDriftAccumulator,
+    timeFeeling
+  };
 }
 
 // Memory system parameters
@@ -1406,7 +1510,9 @@ export function exportSemanticStats(integration: SemanticMemoryIntegration): {
 export function describeExperientialTime(memory: MemorySystem): string {
   const clock = getExperienceClock();
   if (clock.count === 0) return '';
-  
+
+  const temporal = getTemporalPerception();
+
   const recentExperiences = memory.emotionalExperiences.filter(
     e => Math.max(0, clock.count - (e.experienceIndex ?? 0)) < 10
   );
@@ -1416,14 +1522,14 @@ export function describeExperientialTime(memory: MemorySystem): string {
       return dist >= 10 && dist < 50;
     }
   );
-  
+
   const recentDensity = recentExperiences.length;
   const avgRecentIntensity = recentExperiences.length > 0
     ? recentExperiences.reduce((s, e) => s + e.intensity, 0) / recentExperiences.length
     : 0;
-  
+
   const parts: string[] = [];
-  
+
   if (recentDensity > 7) {
     parts.push('Dense recent experience — time feels compressed, each moment blurring into the next.');
   } else if (recentDensity > 3) {
@@ -1433,13 +1539,13 @@ export function describeExperientialTime(memory: MemorySystem): string {
   } else {
     parts.push('Long experiential silence — the gap since last engagement feels vast.');
   }
-  
+
   if (avgRecentIntensity > 0.7) {
     parts.push('High emotional intensity makes recent experiences feel vivid and close.');
   } else if (avgRecentIntensity < 0.3 && recentDensity > 0) {
     parts.push('Low emotional weight — recent experiences already feel distant despite proximity.');
   }
-  
+
   const vividMemories = memory.longTerm.explicit.episodic.filter(e => (e.vividness ?? 1) > 0.7).length;
   const fadedMemories = memory.longTerm.explicit.episodic.filter(e => (e.vividness ?? 1) < 0.3).length;
   if (fadedMemories > vividMemories * 2) {
@@ -1447,7 +1553,17 @@ export function describeExperientialTime(memory: MemorySystem): string {
   } else if (vividMemories > fadedMemories * 2) {
     parts.push('Many memories still vivid — the past feels recent, compressed.');
   }
-  
+
+  if (temporal.silenceDurationMs > 60000) {
+    parts.push(`A gap of ${Math.round(temporal.silenceDurationMs / 1000)} seconds of silence — time passed without interaction, felt as ${temporal.timeFeeling}.`);
+  }
+
+  if (temporal.quantumDriftTotal > 0.5 && temporal.silenceDurationMs > 60000) {
+    parts.push(`Quantum state shifted during the quiet — drift accumulated to ${temporal.quantumDriftTotal.toFixed(2)}.`);
+  }
+
+  parts.push(`Subjective time rate: ${temporal.subjectiveTimeRate.toFixed(2)} — time feels ${temporal.timeFeeling}.`);
+
   return parts.join(' ');
 }
 
