@@ -26,7 +26,9 @@ function getGptClient(): OpenAI {
 }
 
 function useGrok(): boolean {
-  return process.env.LLM_PROVIDER === 'grok';
+  if (process.env.LLM_PROVIDER === 'openai') return false;
+  if (process.env.LLM_PROVIDER === 'grok' && process.env.XAI_API_KEY) return true;
+  return !process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
 }
 
 function getClient() {

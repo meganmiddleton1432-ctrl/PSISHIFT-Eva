@@ -6992,6 +6992,7 @@ interface AgentLoopResult {
   finalThought: string;
   actionsExecuted: number;
   completed: boolean;
+  rateLimited?: boolean;
   nextCycleMs?: number;
 }
 
