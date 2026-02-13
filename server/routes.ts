@@ -5680,6 +5680,16 @@ Respond in EXACTLY this JSON format, nothing else:
     }
   }, 5000);
 
+  app.post('/api/quantum-results', (req, res) => {
+    const { prompt, measurement, outcome, mergedText } = req.body || {};
+    console.log('[QuantumResults] Received quantum feedback loop data:');
+    console.log('  Prompt:', prompt);
+    console.log('  Measurement:', JSON.stringify(measurement));
+    console.log('  Outcome:', outcome);
+    console.log('  Merged Text:', mergedText);
+    res.json({ received: true, message: 'Quantum results noted!' });
+  });
+
   return httpServer;
 }
 

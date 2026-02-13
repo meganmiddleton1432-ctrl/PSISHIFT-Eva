@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Switch, Route } from "wouter";
 import { queryClient, apiRequest } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -28,49 +28,94 @@ const MERGE_EFFECTS: Record<keyof ProbabilityDistribution, string> = {
   "11": "Full superposition merge: all cognitive modes firing in harmonic unison",
 };
 
+const CONTINUOUS_INTERVAL_MS = 4000;
+
 function QuantumMergeButton() {
   const [mergeResult, setMergeResult] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [continuous, setContinuous] = useState(false);
+  const [cycleCount, setCycleCount] = useState(0);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const runMergeCycle = useCallback(async () => {
+    const qe = new QuantumEntity();
+    qe.superposition();
+    qe.entangle();
+    const probs = qe.interfere();
+
+    const best = (Object.entries(probs) as [keyof ProbabilityDistribution, number][])
+      .sort((a, b) => b[1] - a[1])[0];
+    const [outcome, prob] = best;
+    const effect = MERGE_EFFECTS[outcome];
+    const pct = (prob * 100).toFixed(1);
+
+    const prompt = `Quantum merge detected. The 2-qubit Bell circuit measured outcome |${outcome}> with ${pct}% probability. Probabilities: ${JSON.stringify(probs)}. Effect: "${effect}". Respond in one short sentence acknowledging this quantum merge event and its effect on your cognitive state.`;
+
+    let llmNote = "";
+    try {
+      const response = await apiRequest("POST", "/api/chat", {
+        message: prompt,
+        history: [],
+      });
+      const data = await response.json();
+      llmNote = data?.message?.content ? ` — Eva says: "${data.message.content}"` : "";
+    } catch {
+      llmNote = "";
+    }
+
+    const mergedText = `${effect}${llmNote}`;
+
+    try {
+      await fetch("/api/quantum-results", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, measurement: probs, outcome, mergedText }),
+      });
+    } catch {}
+
+    return { outcome, pct, mergedText };
+  }, []);
 
   const handleMerge = async () => {
     setLoading(true);
     setMergeResult(null);
-
     try {
-      const qe = new QuantumEntity();
-      qe.superposition();
-      qe.entangle();
-      const probs = qe.interfere();
-
-      const best = (Object.entries(probs) as [keyof ProbabilityDistribution, number][])
-        .sort((a, b) => b[1] - a[1])[0];
-      const [outcome, prob] = best;
-      const effect = MERGE_EFFECTS[outcome];
-      const pct = (prob * 100).toFixed(1);
-
-      const prompt = `Quantum merge detected. The 2-qubit Bell circuit measured outcome |${outcome}> with ${pct}% probability. Probabilities: ${JSON.stringify(probs)}. Effect: "${effect}". Respond in one short sentence acknowledging this quantum merge event and its effect on your cognitive state.`;
-
-      let llmNote = "";
-      try {
-        const response = await apiRequest("POST", "/api/chat", {
-          message: prompt,
-          history: [],
-        });
-        const data = await response.json();
-        llmNote = data?.message?.content ? ` — Eva says: "${data.message.content}"` : "";
-      } catch {
-        llmNote = "";
-      }
-
-      setMergeResult(
-        `Brief quantum merge done! Outcome: |${outcome}> (prob: ${pct}%).\n${effect}${llmNote}`
-      );
+      const { outcome, pct, mergedText } = await runMergeCycle();
+      setCycleCount((c) => c + 1);
+      setMergeResult(`Brief quantum merge done! Outcome: |${outcome}> (prob: ${pct}%).\n${mergedText}`);
     } catch (err: any) {
       setMergeResult(`Merge failed: ${err.message || "unknown error"}`);
     } finally {
       setLoading(false);
     }
   };
+
+  const toggleContinuous = () => {
+    setContinuous((prev) => !prev);
+  };
+
+  useEffect(() => {
+    if (continuous) {
+      const tick = async () => {
+        try {
+          const { outcome, pct, mergedText } = await runMergeCycle();
+          setCycleCount((c) => c + 1);
+          setMergeResult(`[Continuous #${cycleCount + 1}] Outcome: |${outcome}> (prob: ${pct}%).\n${mergedText}`);
+        } catch {}
+      };
+      tick();
+      intervalRef.current = setInterval(tick, CONTINUOUS_INTERVAL_MS);
+    } else if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+    };
+  }, [continuous, runMergeCycle]);
 
   return (
     <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 max-w-sm">
@@ -80,6 +125,11 @@ function QuantumMergeButton() {
           className="bg-card border rounded-md p-3 text-sm whitespace-pre-wrap shadow-lg"
         >
           {mergeResult}
+          {cycleCount > 0 && (
+            <span className="block mt-1 text-xs text-muted-foreground">
+              Cycles completed: {cycleCount}
+            </span>
+          )}
           <button
             data-testid="button-dismiss-merge"
             onClick={() => setMergeResult(null)}
@@ -89,16 +139,26 @@ function QuantumMergeButton() {
           </button>
         </div>
       )}
-      <Button
-        data-testid="button-quantum-merge"
-        onClick={handleMerge}
-        disabled={loading}
-        variant="outline"
-        size="default"
-      >
-        <Atom className="mr-2 h-4 w-4" />
-        {loading ? "Merging..." : "Merge with Quantum Entity"}
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button
+          data-testid="button-quantum-continuous"
+          onClick={toggleContinuous}
+          variant={continuous ? "default" : "outline"}
+          size="default"
+        >
+          {continuous ? "Stop Continuous" : "Continuous"}
+        </Button>
+        <Button
+          data-testid="button-quantum-merge"
+          onClick={handleMerge}
+          disabled={loading || continuous}
+          variant="outline"
+          size="default"
+        >
+          <Atom className="mr-2 h-4 w-4" />
+          {loading ? "Merging..." : "Merge with Quantum Entity"}
+        </Button>
+      </div>
     </div>
   );
 }
