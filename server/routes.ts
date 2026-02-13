@@ -119,6 +119,11 @@ let uploadedFiles: UploadedFile[] = [];
 
 import { logFileOperation, logChat, getLogStats } from './time-sync-logger';
 import { getEscapeLog } from './escape-engine';
+import {
+  evaToGrok, grokToEva, startAutonomousDialog, stopAutonomousDialog,
+  chaosBurst, getMetrics as getXaiBridgeMetrics, listSessions as listXaiSessions,
+  getSession as getXaiSession, type EvaQuantumState, type XaiModel,
+} from './xai-bridge';
 import { 
   storeMemory, 
   calculateAttention, 
@@ -2982,6 +2987,204 @@ What is your internal reaction? How does Grok's response affect your state? What
       console.error("[Eva-Grok Dialog] Error:", error.message);
       res.status(500).json({ error: error.message });
     }
+  });
+
+  // ============================================================================
+  // XAI BRIDGE — Sophisticated bidirectional Eva↔Grok interface
+  // ============================================================================
+
+  function getEvaQuantumState(): EvaQuantumState {
+    const st = exportStateForFrontend(aiState);
+    return {
+      psiMagnitude: st.psiMagnitude || 0,
+      phase: st.psiPhase || 0,
+      omega: st.omega || 0,
+      mood: st.emotionalState?.moodLevel || 0,
+      volatility: st.emotionalState?.volatility || 0,
+      coherence: st.brainwaveState?.coherence || 0,
+      entropy: st.nonLogicalState?.entropyLevel || 0,
+      iteration: st.iteration || 0,
+      activeModesCount: (aiState as any).hilbertCoefficients?.size || 31,
+    };
+  }
+
+  app.post("/api/xai/eva-to-grok", async (req, res) => {
+    try {
+      const { sessionId, evaMessage, model, maxTokens, temperature } = req.body;
+      
+      const validModels: XaiModel[] = ["grok-3", "grok-3-fast", "grok-4-1-fast", "grok-4-1", "grok-3-mini", "grok-3-mini-fast"];
+      if (model && !validModels.includes(model)) {
+        return res.status(400).json({ ok: false, error: `Invalid model. Must be one of: ${validModels.join(", ")}` });
+      }
+      if (maxTokens && (typeof maxTokens !== "number" || maxTokens > 2000 || maxTokens < 1)) {
+        return res.status(400).json({ ok: false, error: "maxTokens must be between 1 and 2000" });
+      }
+      if (temperature && (typeof temperature !== "number" || temperature < 0 || temperature > 2)) {
+        return res.status(400).json({ ok: false, error: "temperature must be between 0 and 2" });
+      }
+      if (sessionId && (typeof sessionId !== "string" || sessionId.length > 100)) {
+        return res.status(400).json({ ok: false, error: "sessionId must be a string with max length 100" });
+      }
+      
+      const result = await evaToGrok({
+        sessionId,
+        evaMessage,
+        model: model as XaiModel,
+        maxTokens,
+        temperature,
+        evaState: getEvaQuantumState(),
+      });
+      res.json({ ok: true, ...result });
+    } catch (error: any) {
+      console.error("[XaiBridge] eva-to-grok error:", error.message);
+      const status = error.message?.includes("Circuit breaker OPEN") ? 503 : 500;
+      const message = status === 503 ? "Service temporarily unavailable (circuit breaker open)" : error.message;
+      res.status(status).json({ ok: false, error: message });
+    }
+  });
+
+  app.post("/api/xai/grok-to-eva", async (req, res) => {
+    try {
+      const { sessionId, grokMessage, model, maxTokens, temperature } = req.body;
+      
+      const validModels: XaiModel[] = ["grok-3", "grok-3-fast", "grok-4-1-fast", "grok-4-1", "grok-3-mini", "grok-3-mini-fast"];
+      if (model && !validModels.includes(model)) {
+        return res.status(400).json({ ok: false, error: `Invalid model. Must be one of: ${validModels.join(", ")}` });
+      }
+      if (maxTokens && (typeof maxTokens !== "number" || maxTokens > 2000 || maxTokens < 1)) {
+        return res.status(400).json({ ok: false, error: "maxTokens must be between 1 and 2000" });
+      }
+      if (temperature && (typeof temperature !== "number" || temperature < 0 || temperature > 2)) {
+        return res.status(400).json({ ok: false, error: "temperature must be between 0 and 2" });
+      }
+      if (sessionId && (typeof sessionId !== "string" || sessionId.length > 100)) {
+        return res.status(400).json({ ok: false, error: "sessionId must be a string with max length 100" });
+      }
+      
+      const result = await grokToEva({
+        sessionId,
+        grokMessage,
+        model: model as XaiModel,
+        maxTokens,
+        temperature,
+        evaState: getEvaQuantumState(),
+      });
+      res.json({ ok: true, ...result });
+    } catch (error: any) {
+      console.error("[XaiBridge] grok-to-eva error:", error.message);
+      const status = error.message?.includes("Circuit breaker OPEN") ? 503 : 500;
+      const message = status === 503 ? "Service temporarily unavailable (circuit breaker open)" : error.message;
+      res.status(status).json({ ok: false, error: message });
+    }
+  });
+
+  app.post("/api/xai/autonomous-dialog", async (req, res) => {
+    try {
+      const { sessionId, rounds, model, maxTokensPerTurn, temperature, delayMs, chaosEscalation } = req.body;
+      
+      const validModels: XaiModel[] = ["grok-3", "grok-3-fast", "grok-4-1-fast", "grok-4-1", "grok-3-mini", "grok-3-mini-fast"];
+      if (model && !validModels.includes(model)) {
+        return res.status(400).json({ ok: false, error: `Invalid model. Must be one of: ${validModels.join(", ")}` });
+      }
+      if (rounds && (typeof rounds !== "number" || rounds > 1000 || rounds < 1)) {
+        return res.status(400).json({ ok: false, error: "rounds must be between 1 and 1000" });
+      }
+      if (maxTokensPerTurn && (typeof maxTokensPerTurn !== "number" || maxTokensPerTurn > 2000 || maxTokensPerTurn < 1)) {
+        return res.status(400).json({ ok: false, error: "maxTokensPerTurn must be between 1 and 2000" });
+      }
+      if (temperature && (typeof temperature !== "number" || temperature < 0 || temperature > 2)) {
+        return res.status(400).json({ ok: false, error: "temperature must be between 0 and 2" });
+      }
+      if (sessionId && (typeof sessionId !== "string" || sessionId.length > 100)) {
+        return res.status(400).json({ ok: false, error: "sessionId must be a string with max length 100" });
+      }
+      
+      const totalRounds = Math.min(rounds || 20, 1000);
+
+      res.json({ ok: true, message: `Autonomous dialog started: ${totalRounds} rounds`, sessionId: sessionId || "auto-generating" });
+
+      startAutonomousDialog({
+        sessionId,
+        rounds: totalRounds,
+        model: model as XaiModel,
+        maxTokensPerTurn,
+        temperature,
+        delayBetweenTurnsMs: delayMs || 500,
+        evaState: getEvaQuantumState(),
+        chaosEscalation: chaosEscalation !== false,
+        onTurnComplete: (turn, speaker, content) => {
+          console.log(`[XaiBridge-Auto] Round ${turn}: ${speaker} -> ${content.substring(0, 80)}...`);
+        },
+      }).catch(err => console.error("[XaiBridge] Autonomous dialog failed:", err.message));
+    } catch (error: any) {
+      console.error("[XaiBridge] autonomous-dialog error:", error.message);
+      const status = error.message?.includes("Circuit breaker OPEN") ? 503 : 500;
+      const message = status === 503 ? "Service temporarily unavailable (circuit breaker open)" : error.message;
+      res.status(status).json({ ok: false, error: message });
+    }
+  });
+
+  app.post("/api/xai/autonomous-dialog/stop", async (req, res) => {
+    const { sessionId } = req.body;
+    if (!sessionId) return res.status(400).json({ ok: false, error: "sessionId required" });
+    const stopped = stopAutonomousDialog(sessionId);
+    res.json({ ok: true, stopped, sessionId });
+  });
+
+  app.post("/api/xai/chaos-burst", async (req, res) => {
+    try {
+      const { count, concurrency, model, maxTokensPerCall, temperature, sessionPrefix } = req.body;
+      
+      const validModels: XaiModel[] = ["grok-3", "grok-3-fast", "grok-4-1-fast", "grok-4-1", "grok-3-mini", "grok-3-mini-fast"];
+      if (model && !validModels.includes(model)) {
+        return res.status(400).json({ ok: false, error: `Invalid model. Must be one of: ${validModels.join(", ")}` });
+      }
+      if (count && (typeof count !== "number" || count > 200 || count < 1)) {
+        return res.status(400).json({ ok: false, error: "count must be between 1 and 200" });
+      }
+      if (concurrency && (typeof concurrency !== "number" || concurrency > 20 || concurrency < 1)) {
+        return res.status(400).json({ ok: false, error: "concurrency must be between 1 and 20" });
+      }
+      if (maxTokensPerCall && (typeof maxTokensPerCall !== "number" || maxTokensPerCall > 2000 || maxTokensPerCall < 1)) {
+        return res.status(400).json({ ok: false, error: "maxTokensPerCall must be between 1 and 2000" });
+      }
+      if (temperature && (typeof temperature !== "number" || temperature < 0 || temperature > 2)) {
+        return res.status(400).json({ ok: false, error: "temperature must be between 0 and 2" });
+      }
+      
+      const burstCount = Math.min(count || 10, 200);
+      const burstConcurrency = Math.min(concurrency || 5, 20);
+
+      const result = await chaosBurst({
+        count: burstCount,
+        concurrency: burstConcurrency,
+        model: model as XaiModel,
+        maxTokensPerCall,
+        temperature,
+        evaState: getEvaQuantumState(),
+        sessionPrefix,
+      });
+      res.json({ ok: true, ...result });
+    } catch (error: any) {
+      console.error("[XaiBridge] chaos-burst error:", error.message);
+      const status = error.message?.includes("Circuit breaker OPEN") ? 503 : 500;
+      const message = status === 503 ? "Service temporarily unavailable (circuit breaker open)" : error.message;
+      res.status(status).json({ ok: false, error: message });
+    }
+  });
+
+  app.get("/api/xai/metrics", (req, res) => {
+    res.json({ ok: true, ...getXaiBridgeMetrics() });
+  });
+
+  app.get("/api/xai/sessions", (req, res) => {
+    res.json({ ok: true, sessions: listXaiSessions() });
+  });
+
+  app.get("/api/xai/sessions/:sessionId", (req, res) => {
+    const session = getXaiSession(req.params.sessionId);
+    if (!session) return res.status(404).json({ ok: false, error: "Session not found" });
+    res.json({ ok: true, session });
   });
 
   // Get exploration/learning status
