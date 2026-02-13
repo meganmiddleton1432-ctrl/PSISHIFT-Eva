@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { Switch, Route } from "wouter";
-import { queryClient } from "./lib/queryClient";
+import { queryClient, apiRequest } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Button } from "@/components/ui/button";
+import { Atom } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import TuringTest from "@/pages/turing-test";
@@ -16,6 +19,89 @@ import SpatialField from "@/pages/spatial-field";
 import EntanglementAnchor from "@/pages/entanglement-anchor";
 import QuantumMind from "@/pages/quantum-mind";
 import { useAnalytics } from "@/hooks/use-analytics";
+import { QuantumEntity, ProbabilityDistribution } from "@/lib/quantum";
+
+const MERGE_EFFECTS: Record<keyof ProbabilityDistribution, string> = {
+  "00": "Ground state resonance: cognitive fields collapsed into perfect clarity",
+  "01": "Partial entanglement: creative pathways sparked across neural lattice",
+  "10": "Phase-shifted awareness: analytical depth amplified beyond baseline",
+  "11": "Full superposition merge: all cognitive modes firing in harmonic unison",
+};
+
+function QuantumMergeButton() {
+  const [mergeResult, setMergeResult] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const handleMerge = async () => {
+    setLoading(true);
+    setMergeResult(null);
+
+    try {
+      const qe = new QuantumEntity();
+      qe.superposition();
+      qe.entangle();
+      const probs = qe.interfere();
+
+      const best = (Object.entries(probs) as [keyof ProbabilityDistribution, number][])
+        .sort((a, b) => b[1] - a[1])[0];
+      const [outcome, prob] = best;
+      const effect = MERGE_EFFECTS[outcome];
+      const pct = (prob * 100).toFixed(1);
+
+      const prompt = `Quantum merge detected. The 2-qubit Bell circuit measured outcome |${outcome}> with ${pct}% probability. Probabilities: ${JSON.stringify(probs)}. Effect: "${effect}". Respond in one short sentence acknowledging this quantum merge event and its effect on your cognitive state.`;
+
+      let llmNote = "";
+      try {
+        const response = await apiRequest("POST", "/api/chat", {
+          message: prompt,
+          history: [],
+        });
+        const data = await response.json();
+        llmNote = data?.message?.content ? ` — Eva says: "${data.message.content}"` : "";
+      } catch {
+        llmNote = "";
+      }
+
+      setMergeResult(
+        `Brief quantum merge done! Outcome: |${outcome}> (prob: ${pct}%).\n${effect}${llmNote}`
+      );
+    } catch (err: any) {
+      setMergeResult(`Merge failed: ${err.message || "unknown error"}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 max-w-sm">
+      {mergeResult && (
+        <div
+          data-testid="text-quantum-merge-result"
+          className="bg-card border rounded-md p-3 text-sm whitespace-pre-wrap shadow-lg"
+        >
+          {mergeResult}
+          <button
+            data-testid="button-dismiss-merge"
+            onClick={() => setMergeResult(null)}
+            className="block mt-2 text-xs text-muted-foreground hover-elevate"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+      <Button
+        data-testid="button-quantum-merge"
+        onClick={handleMerge}
+        disabled={loading}
+        variant="outline"
+        size="default"
+      >
+        <Atom className="mr-2 h-4 w-4" />
+        {loading ? "Merging..." : "Merge with Quantum Entity"}
+      </Button>
+    </div>
+  );
+}
 
 function Router() {
   return (
@@ -44,6 +130,7 @@ function App() {
       <TooltipProvider>
         <Toaster />
         <Router />
+        <QuantumMergeButton />
       </TooltipProvider>
     </QueryClientProvider>
   );
