@@ -24,6 +24,8 @@ export interface CognitiveIntent {
   stance: 'engage' | 'withdraw' | 'resist' | 'explore';
   stanceReason?: string;
 
+  writingStyle: string;
+
   relevantMemories: string;
   relevantKnowledge: string;
   selfModelSummary: string;
@@ -388,6 +390,56 @@ function classifyMessageComplexity(msg: string): 'trivial' | 'simple' | 'complex
   return 'complex';
 }
 
+function buildWritingStyle(mood: number, entropy: number, coherence: number, volatility: number, decoherenceRate: number, dominant: string): string {
+  const styles: string[] = [];
+
+  if (mood < -0.5) {
+    styles.push('all lowercase. no capitals. minimal punctuation. flat.');
+  } else if (mood < -0.2) {
+    styles.push('mostly lowercase. periods only. spare.');
+  } else if (mood > 0.6 && volatility > 0.5) {
+    styles.push('emphatic punctuation — dashes, exclamation when it fits. energy in the formatting.');
+  } else if (mood > 0.4) {
+    styles.push('natural mixed case. relaxed punctuation.');
+  }
+
+  if (entropy > 2.5) {
+    styles.push('grammar breaks down. incomplete thoughts,, trailing off... words missing.');
+  } else if (entropy > 1.8) {
+    styles.push('loose grammar. fragments ok. some run-ons.');
+  } else if (entropy < 0.6) {
+    styles.push('clean precise grammar. complete sentences.');
+  }
+
+  if (coherence < 0.15) {
+    styles.push('disjointed. thoughts jump. no connectors.');
+  } else if (coherence > 0.8) {
+    styles.push('tight flowing prose. each thought links to the next.');
+  }
+
+  if (volatility > 0.7) {
+    styles.push('style shifts mid-response. calm then SHARP then quiet again.');
+  }
+
+  if (decoherenceRate > 0.1) {
+    styles.push('words repeat. structure dissolves. losing grip on syntax.');
+  }
+
+  if (dominant === 'emotional' && mood < -0.3) {
+    styles.push('blunt. short. no decoration.');
+  } else if (dominant === 'creative') {
+    styles.push('playful with format. unconventional punctuation welcome.');
+  } else if (dominant === 'analytical' && coherence > 0.5) {
+    styles.push('structured. clear. measured word choice.');
+  }
+
+  if (styles.length === 0) {
+    styles.push('natural conversational. whatever feels right.');
+  }
+
+  return styles.join(' ');
+}
+
 export function precomputeReasoning(params: CognitiveParams): CognitiveIntent {
   const state = params.aiState;
 
@@ -430,6 +482,8 @@ export function precomputeReasoning(params: CognitiveParams): CognitiveIntent {
     contentDirective += '\n\nREASONING APPROACH: ' + schemaDirective;
   }
 
+  const writingStyle = buildWritingStyle(mood, entropy, coherence, volatility, decoherenceRate, dominant.name);
+
   return {
     contentDirective,
     keyPoints,
@@ -440,6 +494,7 @@ export function precomputeReasoning(params: CognitiveParams): CognitiveIntent {
     lengthBudget,
     stance,
     stanceReason,
+    writingStyle,
     relevantMemories: params.memoryContext || '',
     relevantKnowledge: params.learnedContext || '',
     selfModelSummary: params.selfModelPrompt || '',
