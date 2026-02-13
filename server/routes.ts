@@ -5745,18 +5745,34 @@ Respond in EXACTLY this JSON format, nothing else:
     const sanitize = (text: string): string => {
       let s = text || '';
       s = s.replace(/Eva says:\s*/gi, '');
-      s = s.replace(/["]/g, '');
-      s = s.replace(/\s*—\s*/g, ' ');
+      s = s.replace(/[""\u201C\u201D]/g, '');
+      s = s.replace(/\s*[—–-]\s*/g, ' ');
       s = s.replace(/\|[01]+>/g, '');
-      s = s.replace(/\b(quantum|merge|bell|circuit|qubit|entangle\w*|superposition|decoherence|hadamard|phase.?shift\w*|wave\s*function|collapse|measurement|eigenstate|hilbert|bra-?ket|ket|bra)\b/gi, '');
+      s = s.replace(/\b(quantum|merge[dr]?|bell|circuit|qubit\w*|entangle\w*|superposition|decoherence|hadamard|phase.?shift\w*|wave\s*function|collapse[ds]?|measurement\w*|eigenstate|hilbert|bra-?ket|ket|bra|cognitive\s*field\w*|neural\s*lattice|resonance|harmonic\s*unison|ground\s*state|partial\s*entanglement|full\s*superposition|amplif\w*\s*beyond\s*baseline|firing\s*in\s*harmonic|sparked\s*across|cognitive\s*modes?|awareness|analytical\s*depth|lattice|coherence|telemetry|marrakesh|fidelity|ibm|backend\w*|t1\s*t2|gate\s*error\w*|decay\s*time\w*|probe\w*|introspect\w*|psi|genome|aura|hsl\([^)]*\))\b/gi, '');
       s = s.replace(/\{[^}]*\}/g, '');
+      s = s.replace(/\[[^\]]*\]/g, '');
       s = s.replace(/\b\d+(\.\d+)?%\b/g, '');
+      s = s.replace(/(prob|probability|probabilities|distribution|outcome|signal|pattern|baseline|threshold|anomal\w*|sensor\w*|iteration|loop|cycle|feedback|merge\s*event|research\s*signal)\b/gi, '');
+      s = s.replace(/\b(ACTION|THOUGHT|NEXT_CYCLE|tool:|params:)\b.*$/gmi, '');
+      s = s.replace(/```[\s\S]*?```/g, '');
       s = s.replace(/\s{2,}/g, ' ').trim();
+      if (s.length < 10) return '';
       return s;
     };
 
+    const conversationalStarters = [
+      'I was just thinking about how attention shapes perception. What do you think drives focus?',
+      'Do you think clarity comes from narrowing down or opening up? Curious about your take.',
+      'What does it feel like when an idea suddenly clicks into place?',
+      'How do you weigh intuition against analysis when reasoning through something complex?',
+      'Is there a point where too much information actually makes thinking harder?',
+      'What role does pattern recognition play in how you process things?',
+      'Do you think understanding something deeply requires experiencing it, or is abstraction enough?',
+      'How do you tell the difference between signal and noise in a stream of information?',
+    ];
+
     const cleaned = sanitize(mergedText);
-    const userMessage = cleaned || 'What are you thinking about right now?';
+    const userMessage = cleaned || conversationalStarters[Math.floor(Math.random() * conversationalStarters.length)];
 
     try {
       const xaiClient = new (await import('openai')).default({
