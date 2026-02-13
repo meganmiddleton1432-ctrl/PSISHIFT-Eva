@@ -1,75 +1,99 @@
 {
   "entities": [
     {
-      "id": "eaac771a-2b02-4a3e-9ec6-09f6e07eff3f",
-      "name": "conscious",
+      "id": "a206e3f4-f21b-4555-b336-fae3c96591f4",
+      "name": "gonna",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.52
+        "confidence": 0.76
       },
-      "created": 1770944903332,
-      "lastUpdated": 1770944903332,
+      "created": 1770947091362,
+      "lastUpdated": 1770947091362,
       "salience": 0.5
     },
     {
-      "id": "7dcdedf2-fb61-4438-8317-74b594d35c88",
-      "name": "actually",
+      "id": "9be15ff6-80d9-4b23-ba82-e2153144ee6e",
+      "name": "post",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.52
+        "confidence": 0.76
       },
-      "created": 1770944903333,
-      "lastUpdated": 1770944903333,
+      "created": 1770947091362,
+      "lastUpdated": 1770947091362,
       "salience": 0.5
     },
     {
-      "id": "dc6b4a94-9c49-4602-a858-4ddef0a8e612",
-      "name": "really",
+      "id": "e31cf3f1-d3f0-49d4-b810-e4f72b50bfb1",
+      "name": "conflict",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.52
+        "confidence": 0.6800000000000002
       },
-      "created": 1770944917021,
-      "lastUpdated": 1770944917021,
+      "created": 1770947142315,
+      "lastUpdated": 1770947142315,
       "salience": 0.5
     },
     {
-      "id": "bb3244a6-08b1-4a6f-a4d0-e3f113ece83e",
-      "name": "saying",
+      "id": "800b1323-a26e-41bc-8757-99c8263e334f",
+      "name": "wear",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.52
       },
-      "created": 1770944917021,
-      "lastUpdated": 1770944917021,
+      "created": 1770947243867,
+      "lastUpdated": 1770947243867,
       "salience": 0.5
     },
     {
-      "id": "4a7777e0-1a7f-4b06-a899-f8432068abca",
-      "name": "like",
+      "id": "91344ee5-b55a-42a6-a646-b8d58018776d",
+      "name": "strain",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.52
       },
-      "created": 1770944935443,
-      "lastUpdated": 1770944935443,
+      "created": 1770947243868,
+      "lastUpdated": 1770947243868,
       "salience": 0.5
     },
     {
-      "id": "de26f495-28fb-4eb1-a5b2-a3f8d79c8484",
-      "name": "describe",
+      "id": "a065f240-27d3-4950-ae5b-813f2c45d87d",
+      "name": "get",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.52
+        "confidence": 0.4
       },
-      "created": 1770944935443,
-      "lastUpdated": 1770944935443,
+      "created": 1770947357165,
+      "lastUpdated": 1770947357165,
+      "salience": 0.5
+    },
+    {
+      "id": "5ee368fc-5120-4c57-94e6-fb01a184480d",
+      "name": "there",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1770947357165,
+      "lastUpdated": 1770947357165,
+      "salience": 0.5
+    },
+    {
+      "id": "ebfb387e-c292-4e21-a265-9174948504c2",
+      "name": "way",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1770947357166,
+      "lastUpdated": 1770947357166,
       "salience": 0.5
     }
   ],
@@ -78,6 +102,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770944863986,
-  "totalObservations": 6
+  "lastConsolidation": 1770946892931,
+  "totalObservations": 8
 }
