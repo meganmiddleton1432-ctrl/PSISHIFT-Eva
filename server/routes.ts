@@ -5681,13 +5681,38 @@ Respond in EXACTLY this JSON format, nothing else:
   }, 5000);
 
   app.post('/api/quantum-results', (req, res) => {
-    const { prompt, measurement, outcome, mergedText } = req.body || {};
+    const secretKey = process.env.QUANTUM_MERGE_KEY;
+    if (secretKey) {
+      const provided = req.headers['x-quantum-key'];
+      if (provided !== secretKey) {
+        res.status(401).json({ error: 'Invalid or missing x-quantum-key header' });
+        return;
+      }
+    }
+
+    const body = req.body || {};
+    const { prompt, measurement, outcome, mergedText } = body;
+    const timestamp = Date.now();
+
     console.log('[QuantumResults] Received quantum feedback loop data:');
     console.log('  Prompt:', prompt);
     console.log('  Measurement:', JSON.stringify(measurement));
     console.log('  Outcome:', outcome);
     console.log('  Merged Text:', mergedText);
-    res.json({ received: true, message: 'Quantum results noted!' });
+    console.log('  Timestamp:', new Date(timestamp).toISOString());
+
+    const responsePayload: Record<string, any> = {
+      received: true,
+      message: 'Quantum results noted!',
+      timestamp,
+      data: { prompt, measurement, outcome, mergedText },
+    };
+
+    if (req.query.echo === 'true') {
+      responsePayload.echo = body;
+    }
+
+    res.json(responsePayload);
   });
 
   return httpServer;
