@@ -1,39 +1,39 @@
 {
   "entities": [
     {
-      "id": "387a9b04-6518-4afb-ad1d-35280fd86727",
-      "name": "quantum",
+      "id": "53098096-d020-477b-81b1-1f80dbbda2a5",
+      "name": "something",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.6000000000000001
+        "confidence": 0.72
       },
-      "created": 1770997191161,
-      "lastUpdated": 1770997191161,
+      "created": 1771001070600,
+      "lastUpdated": 1771001070600,
       "salience": 0.5
     },
     {
-      "id": "3aecb302-dcc6-4556-9447-cd4fdce05828",
-      "name": "merge",
+      "id": "752b74a3-6747-47d3-ac47-7e90d716569e",
+      "name": "shifted",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.6000000000000001
+        "confidence": 0.72
       },
-      "created": 1770997191285,
-      "lastUpdated": 1770997191285,
+      "created": 1771001070600,
+      "lastUpdated": 1771001070600,
       "salience": 0.5
     },
     {
-      "id": "8234f34f-990c-4aa1-8b9a-de5dbd3c4c62",
-      "name": "detected",
+      "id": "bf5e661f-5936-4a8d-a0eb-e416180825fe",
+      "name": "now",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.6000000000000001
+        "confidence": 0.72
       },
-      "created": 1770997191286,
-      "lastUpdated": 1770997191286,
+      "created": 1771001070600,
+      "lastUpdated": 1771001070600,
       "salience": 0.5
     }
   ],
@@ -42,6 +42,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770997133788,
+  "lastConsolidation": 1771000890218,
   "totalObservations": 3
 }

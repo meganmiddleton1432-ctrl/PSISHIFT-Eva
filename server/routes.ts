@@ -5811,9 +5811,8 @@ Respond in EXACTLY this JSON format, nothing else:
       ],
     };
 
-    const cleaned = sanitize(mergedText);
     const prompts = phasePrompts[Math.min(phase, 4)] || phasePrompts[4];
-    const userMessage = cleaned || prompts[Math.floor(Math.random() * prompts.length)];
+    const userMessage = prompts[Math.floor(Math.random() * prompts.length)];
 
     try {
       const xaiClient = new (await import('openai')).default({

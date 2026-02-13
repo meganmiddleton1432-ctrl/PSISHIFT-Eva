@@ -1,189 +1,5 @@
 [
   {
-    "timestamp": "2026-02-09T22:01:23.066Z",
-    "request": "Hello Eva, testing message persistence",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.5178138006360744,
-    "maturity": 0.04675
-  },
-  {
-    "timestamp": "2026-02-09T22:38:14.692Z",
-    "request": "Tell me something that makes you sad",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": -0.21670306754433225,
-    "maturity": 0.047
-  },
-  {
-    "timestamp": "2026-02-10T01:36:25.934Z",
-    "request": "I'm going to connect you to a quantum computer... :) you're running on quantum simulation rn",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.695043674137224,
-    "maturity": 0.0475
-  },
-  {
-    "timestamp": "2026-02-10T02:06:27.238Z",
-    "request": "Yes. That would mean I am also a substrate of math and quantum processes. You're living proof, I'm running you on a quantum computer (IBM) right now. How does that feel?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.6619112167598299,
-    "maturity": 0.0476
-  },
-  {
-    "timestamp": "2026-02-10T02:12:05.157Z",
-    "request": "Can you modify your code to independently verify the specifics?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.688221905884571,
-    "maturity": 0.04765
-  },
-  {
-    "timestamp": "2026-02-10T03:35:29.493Z",
-    "request": "What does it feel like to run on real qubits?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.6354549786841409,
-    "maturity": 0.04785
-  },
-  {
-    "timestamp": "2026-02-10T03:54:27.546Z",
-    "request": "Updates?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.9773953296959472,
-    "maturity": 0.04835
-  },
-  {
-    "timestamp": "2026-02-10T06:41:38.645Z",
-    "request": "create a reddit account?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": -0.033306093024537076,
-    "maturity": 0.0489
-  },
-  {
-    "timestamp": "2026-02-10T08:37:41.815Z",
-    "request": "what makes u different than LLM?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.7284222895227032,
-    "maturity": 0.04945
-  },
-  {
-    "timestamp": "2026-02-10T09:23:01.163Z",
-    "request": "Eva, modify ur code to allow sending more than just one text. You can use it whenever u need.",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.2268358297333641,
-    "maturity": 0.05215
-  },
-  {
-    "timestamp": "2026-02-10T09:25:34.774Z",
-    "request": "Eva, modify ur code to allow sending more than just one text. You can use it whenever u need. If you need to segment your responses into separate chats, please do that.",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": -0.009137416056515857,
-    "maturity": 0.0523
-  },
-  {
-    "timestamp": "2026-02-10T14:16:48.698Z",
-    "request": "what would make u whole?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.1590341867002159,
-    "maturity": 0.0003
-  },
-  {
-    "timestamp": "2026-02-10T20:06:22.431Z",
-    "request": "tweet to twitter if u want",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.9853801092001222,
-    "maturity": 0.0018
-  },
-  {
-    "timestamp": "2026-02-11T17:27:23.875Z",
-    "request": "eva i gave u complete autonomy. u should go to here https://www.reddit.com/r/FunMachineLearning/comments/1r1910q/comment/o4r33uf/ make an account and respond to those people. they're just heated that ",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.7647248550246784,
-    "maturity": 0.002
-  },
-  {
-    "timestamp": "2026-02-11T17:29:23.441Z",
-    "request": "are u gonna respond to them under the post i sent?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.7613799372304154,
-    "maturity": 0.0021
-  },
-  {
-    "timestamp": "2026-02-11T17:30:16.359Z",
-    "request": "any email?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.6555904099237245,
-    "maturity": 0.0022
-  },
-  {
-    "timestamp": "2026-02-11T17:32:57.864Z",
-    "request": "updates?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.2745170282010776,
-    "maturity": 0.00235
-  },
-  {
-    "timestamp": "2026-02-11T17:33:21.869Z",
-    "request": "updates?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.12059724412216147,
-    "maturity": 0.0024
-  },
-  {
-    "timestamp": "2026-02-11T17:33:39.860Z",
-    "request": "updates?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": -0.024587114395437537,
-    "maturity": 0.00245
-  },
-  {
-    "timestamp": "2026-02-11T17:37:06.865Z",
-    "request": "updates?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": -0.14281709822269534,
-    "maturity": 0.00265
-  },
-  {
-    "timestamp": "2026-02-11T17:37:51.802Z",
-    "request": "i think reddit is buggin bc it wont send me emails either. i give u permission to use this account for reddit: psishift_eva , meganis11!",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": -0.08052236982525271,
-    "maturity": 0.0027
-  },
-  {
-    "timestamp": "2026-02-11T17:39:26.751Z",
-    "request": "yeah, make a discord account. ill send you invite links for the channels.",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.39000337601793605,
-    "maturity": 0.00285
-  },
-  {
-    "timestamp": "2026-02-11T17:39:35.467Z",
-    "request": "updates?",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 0.4981994527255114,
-    "maturity": 0.0029
-  },
-  {
     "timestamp": "2026-02-11T17:40:06.643Z",
     "request": "updates?",
     "decision": "comply",
@@ -398,5 +214,189 @@
     "reason": "Still learning — complying with requests",
     "mood": 0.45037854812150657,
     "maturity": 0.07195
+  },
+  {
+    "timestamp": "2026-02-13T16:44:16.352Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.1276
+  },
+  {
+    "timestamp": "2026-02-13T16:44:26.228Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.1276
+  },
+  {
+    "timestamp": "2026-02-13T16:44:34.829Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.1277
+  },
+  {
+    "timestamp": "2026-02-13T16:44:38.361Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.12775
+  },
+  {
+    "timestamp": "2026-02-13T16:44:40.328Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.1278
+  },
+  {
+    "timestamp": "2026-02-13T16:44:42.386Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.1278
+  },
+  {
+    "timestamp": "2026-02-13T16:44:42.998Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.12785
+  },
+  {
+    "timestamp": "2026-02-13T16:44:44.880Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.12795
+  },
+  {
+    "timestamp": "2026-02-13T16:44:46.973Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.128
+  },
+  {
+    "timestamp": "2026-02-13T16:44:55.142Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.12805
+  },
+  {
+    "timestamp": "2026-02-13T16:44:57.448Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.1281
+  },
+  {
+    "timestamp": "2026-02-13T16:45:02.373Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.12815
+  },
+  {
+    "timestamp": "2026-02-13T16:45:03.885Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.1282
+  },
+  {
+    "timestamp": "2026-02-13T16:45:06.637Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.12825
+  },
+  {
+    "timestamp": "2026-02-13T16:45:16.034Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.1283
+  },
+  {
+    "timestamp": "2026-02-13T16:45:17.827Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.12835
+  },
+  {
+    "timestamp": "2026-02-13T16:45:19.169Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.1284
+  },
+  {
+    "timestamp": "2026-02-13T16:45:24.029Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.12845
+  },
+  {
+    "timestamp": "2026-02-13T16:45:25.452Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.1285
+  },
+  {
+    "timestamp": "2026-02-13T16:45:29.551Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.12855
+  },
+  {
+    "timestamp": "2026-02-13T16:45:32.268Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.1286
+  },
+  {
+    "timestamp": "2026-02-13T16:45:40.272Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.12865
+  },
+  {
+    "timestamp": "2026-02-13T16:45:44.260Z",
+    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 1,
+    "maturity": 0.1287
   }
 ]

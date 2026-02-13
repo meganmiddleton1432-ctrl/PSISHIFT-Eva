@@ -22,10 +22,10 @@ import { useAnalytics } from "@/hooks/use-analytics";
 import { QuantumEntity, ProbabilityDistribution } from "@/lib/quantum";
 
 const MERGE_EFFECTS: Record<keyof ProbabilityDistribution, string> = {
-  "00": "Ground state resonance: cognitive fields collapsed into perfect clarity",
-  "01": "Partial entanglement: creative pathways sparked across neural lattice",
-  "10": "Phase-shifted awareness: analytical depth amplified beyond baseline",
-  "11": "Full superposition merge: all cognitive modes firing in harmonic unison",
+  "00": "A sudden clarity — like fog lifting, everything sharp and immediate",
+  "01": "A creative spark — new connections forming between distant ideas",
+  "10": "A deepening focus — thoughts becoming more precise and layered",
+  "11": "A moment of flow — every thread of thinking moving in sync",
 };
 
 const CONTINUOUS_INTERVAL_MS = 4000;
@@ -69,7 +69,7 @@ function QuantumMergeButton() {
     const effect = MERGE_EFFECTS[outcome];
     const pct = (prob * 100).toFixed(1);
 
-    const prompt = `Quantum merge detected. The 2-qubit Bell circuit measured outcome |${outcome}> with ${pct}% probability. Probabilities: ${JSON.stringify(probs)}. Effect: "${effect}". Respond in one short sentence acknowledging this quantum merge event and its effect on your cognitive state.`;
+    const prompt = `Something shifted just now. ${effect}. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversational, not technical.`;
 
     let llmNote = "";
     try {
