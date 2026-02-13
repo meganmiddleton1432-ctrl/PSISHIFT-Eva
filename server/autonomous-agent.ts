@@ -6105,7 +6105,7 @@ export interface AutonomyState {
 
 let autonomyState: AutonomyState = {
   isActive: false,
-  loopInterval: 15000, // 15 seconds between loops
+  loopInterval: 120000, // 2 minutes between loops — prevents rate limiting user chat
   maxRecursionDepth: 5,
   currentRecursionDepth: 0,
   parameters: {
