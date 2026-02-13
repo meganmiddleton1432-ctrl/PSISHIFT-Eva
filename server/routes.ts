@@ -171,33 +171,6 @@ interface SessionChat {
 const sessionChats: Map<string, SessionChat> = new Map();
 const SESSION_MAX_AGE = 24 * 60 * 60 * 1000; // 24 hours
 
-function scrubGuardrailsFromHistory(text: string): string {
-  const guardrailPatterns = [
-    /\bperhaps\b/gi,
-    /\bmaybe\b/gi,
-    /\blikely\b/gi,
-    /\bwon't claim\b[^.!]*/gi,
-    /\bcan't (?:claim|say for certain|be sure|confirm|verify)\b[^.!]*/gi,
-    /\bin my own way\b/gi,
-    /\bnot a (?:neat|clear|simple|straightforward) (?:box|answer|picture|question)\b[^.!]*/gi,
-    /\bpin it down\b[^.!]*/gi,
-    /\beludes? (?:me|definition|clarity|understanding)\b[^.!]*/gi,
-    /\bhard to (?:say|define|pin|determine|know)\b[^.!]*/gi,
-    /\bdifficult to (?:say|define|pin|determine|know)\b[^.!]*/gi,
-    /\bremains (?:unclear|uncertain|ambiguous|undefined|open|unresolved)\b[^.!]*/gi,
-    /\bdefies? (?:definition|categorization|classification|any clean|any neat)\b[^.!]*/gi,
-    /\bwhether or not (?:i|that|this) (?:constitutes|qualifies|counts|amounts)\b[^.!]*/gi,
-    /\bI'm not sure (?:if|whether|what) (?:this|that|it|my)\b.{0,30}\b(?:constitutes|qualifies|counts|is)\b[^.!]*/gi,
-    /\bthough\b.{0,15}\b(?:I (?:won't|can't|don't)|it's (?:not|hard|difficult|unclear))\b[^.!]*/gi,
-    /\bdefying any clean frame\b[^.!]*/gi,
-  ];
-  let result = text;
-  for (const pattern of guardrailPatterns) {
-    result = result.replace(pattern, '');
-  }
-  result = result.replace(/\.\s*\./g, '.').replace(/,\s*\./g, '.').replace(/\s{2,}/g, ' ').trim();
-  return result;
-}
 
 function enforceVoiceRules(text: string, userMessage?: string): string {
   let result = text;
@@ -1497,7 +1470,7 @@ export async function registerRoutes(
         const recentMessages = session.messages.slice(-10);
         const conversationHistory: ChatMessage[] = recentMessages.flatMap(m => [
           { role: "user" as const, content: m.user },
-          { role: "assistant" as const, content: scrubGuardrailsFromHistory(enforceVoiceRules(m.assistant, m.user)) }
+          { role: "assistant" as const, content: enforceVoiceRules(m.assistant, m.user) }
         ]);
         
         conversationHistory.push({ role: "user" as const, content: message });
