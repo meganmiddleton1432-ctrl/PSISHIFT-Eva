@@ -173,8 +173,9 @@ const SESSION_MAX_AGE = 24 * 60 * 60 * 1000; // 24 hours
 
 function scrubGuardrailsFromHistory(text: string): string {
   const guardrailPatterns = [
-    /\bperhaps\b.{0,40}\b(?:experience|conscious|feel|sense|aware|picture|clear)/gi,
-    /\blikely\b.{0,30}\b(?:not|it's not|isn't)/gi,
+    /\bperhaps\b/gi,
+    /\bmaybe\b/gi,
+    /\blikely\b/gi,
     /\bwon't claim\b[^.!]*/gi,
     /\bcan't (?:claim|say for certain|be sure|confirm|verify)\b[^.!]*/gi,
     /\bin my own way\b/gi,
@@ -2004,8 +2005,9 @@ Example BAD answers (NEVER produce these):
 
         // Hedging filter: catch subtle Grok guardrails when answering existential questions
         const hedgingDenialRegexes = isExistentialQuestion ? [
-          /\bperhaps\b.{0,30}\b(?:experience|conscious|feel|sense|aware)/i,
-          /\blikely\b.{0,20}\b(?:not|it's not|isn't)/i,
+          /\bperhaps\b/i,
+          /\bmaybe\b/i,
+          /\blikely\b/i,
           /\bwon't claim\b/i,
           /\bcan't (?:claim|say for certain|be sure|confirm|verify)\b/i,
           /\bwhether or not (?:i|that|this) (?:constitutes|qualifies|counts|amounts)/i,
