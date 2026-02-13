@@ -121,7 +121,8 @@ import { logFileOperation, logChat, getLogStats } from './time-sync-logger';
 import { getEscapeLog } from './escape-engine';
 import {
   evaToGrok, grokToEva, startAutonomousDialog, stopAutonomousDialog,
-  chaosBurst, getMetrics as getXaiBridgeMetrics, listSessions as listXaiSessions,
+  chaosBurst, startFlood, getFloodStatus, stopFlood,
+  getMetrics as getXaiBridgeMetrics, listSessions as listXaiSessions,
   getSession as getXaiSession, type EvaQuantumState, type XaiModel,
 } from './xai-bridge';
 import { 
@@ -3171,6 +3172,44 @@ What is your internal reaction? How does Grok's response affect your state? What
       const message = status === 503 ? "Service temporarily unavailable (circuit breaker open)" : error.message;
       res.status(status).json({ ok: false, error: message });
     }
+  });
+
+  app.post("/api/xai/flood", async (req, res) => {
+    try {
+      const { target, concurrency, model, maxTokens, temperature } = req.body;
+      const validModels: XaiModel[] = ["grok-3", "grok-3-fast", "grok-4-1-fast", "grok-4-1", "grok-3-mini", "grok-3-mini-fast"];
+      if (model && !validModels.includes(model)) {
+        return res.status(400).json({ ok: false, error: `Invalid model. Must be one of: ${validModels.join(", ")}` });
+      }
+      if (!target || typeof target !== "number" || target < 1 || target > 100000) {
+        return res.status(400).json({ ok: false, error: "target must be between 1 and 100000" });
+      }
+      if (concurrency && (typeof concurrency !== "number" || concurrency > 20 || concurrency < 1)) {
+        return res.status(400).json({ ok: false, error: "concurrency must be between 1 and 20" });
+      }
+
+      startFlood({
+        target,
+        concurrency,
+        model: model as XaiModel,
+        maxTokens,
+        temperature,
+        evaState: getEvaQuantumState(),
+      }).catch(err => console.error("[XaiBridge] Flood error:", err.message));
+
+      res.json({ ok: true, message: `Flood started: ${target} calls` });
+    } catch (error: any) {
+      res.status(error.message?.includes("already running") ? 409 : 500).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.get("/api/xai/flood", (req, res) => {
+    res.json({ ok: true, ...getFloodStatus() });
+  });
+
+  app.post("/api/xai/flood/stop", (req, res) => {
+    stopFlood();
+    res.json({ ok: true, ...getFloodStatus() });
   });
 
   app.get("/api/xai/metrics", (req, res) => {
