@@ -5680,6 +5680,15 @@ Respond in EXACTLY this JSON format, nothing else:
     }
   }, 5000);
 
+  app.get('/api/quantum-key', (_req, res) => {
+    const key = process.env.QUANTUM_MERGE_KEY;
+    if (!key) {
+      res.status(500).json({ error: 'QUANTUM_MERGE_KEY not configured' });
+      return;
+    }
+    res.json({ key });
+  });
+
   app.post('/api/quantum-results', (req, res) => {
     const secretKey = process.env.QUANTUM_MERGE_KEY;
     if (secretKey) {

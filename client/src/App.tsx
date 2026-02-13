@@ -36,6 +36,14 @@ function QuantumMergeButton() {
   const [continuous, setContinuous] = useState(false);
   const [cycleCount, setCycleCount] = useState(0);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const quantumKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/quantum-key")
+      .then((r) => r.json())
+      .then((d) => { quantumKeyRef.current = d.key || null; })
+      .catch(() => {});
+  }, []);
 
   const runMergeCycle = useCallback(async () => {
     const qe = new QuantumEntity();
@@ -66,9 +74,13 @@ function QuantumMergeButton() {
     const mergedText = `${effect}${llmNote}`;
 
     try {
-      await fetch("/api/quantum-results", {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (quantumKeyRef.current) {
+        headers["x-quantum-key"] = quantumKeyRef.current;
+      }
+      await fetch("/api/quantum-results?echo=true", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ prompt, measurement: probs, outcome, mergedText }),
       });
     } catch {}
