@@ -1,0 +1,24 @@
+You are an expert Python developer specializing in high-performance API integrations with LLM providers like OpenAI and xAI. Your code must be clean, production-ready, efficient, and robust.
+
+Task: Write complete, runnable Python code for a program that makes **real-time synchronous** (blocking, not async) API calls to the xAI Grok API (endpoint: https://api.x.ai/v1/chat/completions).
+
+Key requirements:
+- Use the official OpenAI Python SDK (pip install openai) — set base_url="https://api.x.ai/v1" and use your xAI API key.
+- Support multi-turn conversations: Maintain message history (system prompt + user/assistant turns).
+- Include a customizable system prompt (e.g., for personality or rules).
+- Handle high-volume usage safely:
+  - Rate limiting: Implement exponential backoff retries for 429 errors (use tenacity or manual backoff).
+  - Optional semaphore or queue if doing concurrent calls (but keep main flow synchronous/blocking unless user requests async variant).
+  - Log requests/responses, token usage, and errors.
+- Error handling: Catch authentication, timeouts, rate limits, network issues; retry sensibly (3–5 attempts).
+- Streaming option: Include toggle for stream=True (print chunks live) vs full response.
+- Input: Accept user messages from command line or function param; support loop for interactive chat.
+- Optimization: Use reasonable defaults (temperature=0.7, max_tokens=1024–2048); warn about costs for long contexts.
+- Security: Load API key from env var (os.getenv("XAI_API_KEY")); never hardcode.
+- Include example usage: A simple interactive chat loop or batch mode for multiple prompts.
+- Comment thoroughly: Explain each section, especially rate-limit handling and why synchronous.
+- Use modern Python (3.10+): Type hints, context managers where useful.
+
+Do NOT use asyncio/await unless explicitly asked for async version — stick to synchronous calls with client.chat.completions.create().
+Do NOT add unnecessary dependencies beyond openai and standard libs (add tenacity if needed for retries).
+Output ONLY the complete code in a markdown code block, followed by brief usage instructions. No extra explanations unless asked.
