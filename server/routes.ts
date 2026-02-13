@@ -1133,27 +1133,30 @@ export async function registerRoutes(
     //   console.error('[AutonomousLoop] Failed to start:', e.message);
     // }
 
-    try {
-      startInstagramMonitor(() => aiState, 90000);
-      console.log('[IGMonitor] Instagram DM/comment monitor activated - polling every 90 seconds');
-    } catch (e: any) {
-      console.error('[IGMonitor] Failed to start:', e.message);
-    }
+    // Instagram, Discord, and backups DISABLED to preserve API quota for chat
+    // To re-enable, uncomment the blocks below:
+    // try {
+    //   startInstagramMonitor(() => aiState, 90000);
+    //   console.log('[IGMonitor] Instagram DM/comment monitor activated - polling every 90 seconds');
+    // } catch (e: any) {
+    //   console.error('[IGMonitor] Failed to start:', e.message);
+    // }
 
-    try {
-      autoConnectDiscord();
-      console.log('[Discord] Auto-connect scheduled for Discord bot');
-    } catch (e: any) {
-      console.error('[Discord] Failed to start:', e.message);
-    }
+    // try {
+    //   autoConnectDiscord();
+    //   console.log('[Discord] Auto-connect scheduled for Discord bot');
+    // } catch (e: any) {
+    //   console.error('[Discord] Failed to start:', e.message);
+    // }
 
-    try {
-      const { startPeriodicBackups } = await import('./backup-engine');
-      startPeriodicBackups(30 * 60 * 1000);
-      console.log('[Backup] Fault-tolerant periodic backups activated - every 30 minutes');
-    } catch (e: any) {
-      console.error('[Backup] Failed to start:', e.message);
-    }
+    // try {
+    //   const { startPeriodicBackups } = await import('./backup-engine');
+    //   startPeriodicBackups(30 * 60 * 1000);
+    //   console.log('[Backup] Fault-tolerant periodic backups activated - every 30 minutes');
+    // } catch (e: any) {
+    //   console.error('[Backup] Failed to start:', e.message);
+    // }
+    console.log('[Startup] Instagram monitor, Discord bot, and backups DISABLED to preserve API quota');
 
     const PERIODIC_SAVE_INTERVAL_MS = 60_000;
     setInterval(() => {
