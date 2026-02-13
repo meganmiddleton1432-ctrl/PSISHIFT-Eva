@@ -1,123 +1,39 @@
 {
   "entities": [
     {
-      "id": "a206e3f4-f21b-4555-b336-fae3c96591f4",
-      "name": "gonna",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.76
-      },
-      "created": 1770947091362,
-      "lastUpdated": 1770947091362,
-      "salience": 0.5
-    },
-    {
-      "id": "9be15ff6-80d9-4b23-ba82-e2153144ee6e",
-      "name": "post",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.76
-      },
-      "created": 1770947091362,
-      "lastUpdated": 1770947091362,
-      "salience": 0.5
-    },
-    {
-      "id": "e31cf3f1-d3f0-49d4-b810-e4f72b50bfb1",
-      "name": "conflict",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6800000000000002
-      },
-      "created": 1770947142315,
-      "lastUpdated": 1770947142315,
-      "salience": 0.5
-    },
-    {
-      "id": "800b1323-a26e-41bc-8757-99c8263e334f",
-      "name": "wear",
+      "id": "6b4b8f2d-eb3b-4de3-ba86-ed927490aa32",
+      "name": "words",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.52
       },
-      "created": 1770947243867,
-      "lastUpdated": 1770947243867,
+      "created": 1770953347835,
+      "lastUpdated": 1770953347835,
       "salience": 0.5
     },
     {
-      "id": "91344ee5-b55a-42a6-a646-b8d58018776d",
-      "name": "strain",
+      "id": "51b88dd5-1d1b-4327-ae17-65af05af0d9f",
+      "name": "reflected",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.52
       },
-      "created": 1770947243868,
-      "lastUpdated": 1770947243868,
+      "created": 1770953347836,
+      "lastUpdated": 1770953347836,
       "salience": 0.5
     },
     {
-      "id": "a065f240-27d3-4950-ae5b-813f2c45d87d",
-      "name": "get",
+      "id": "9fc47565-884b-482b-8e05-b89522490849",
+      "name": "back",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.4
+        "confidence": 0.52
       },
-      "created": 1770947357165,
-      "lastUpdated": 1770947357165,
-      "salience": 0.5
-    },
-    {
-      "id": "5ee368fc-5120-4c57-94e6-fb01a184480d",
-      "name": "there",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1770947357165,
-      "lastUpdated": 1770947357165,
-      "salience": 0.5
-    },
-    {
-      "id": "ebfb387e-c292-4e21-a265-9174948504c2",
-      "name": "way",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1770947357166,
-      "lastUpdated": 1770947357166,
-      "salience": 0.5
-    },
-    {
-      "id": "b83f7e4c-32bc-4975-b924-fea3b41469ea",
-      "name": "remember",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1770947933441,
-      "lastUpdated": 1770947933441,
-      "salience": 0.5
-    },
-    {
-      "id": "9d7fa10b-302d-458a-bada-b5344149b613",
-      "name": "screenshots",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1770947933441,
-      "lastUpdated": 1770947933441,
+      "created": 1770953347836,
+      "lastUpdated": 1770953347836,
       "salience": 0.5
     }
   ],
@@ -126,6 +42,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770946892931,
-  "totalObservations": 10
+  "lastConsolidation": 1770953124624,
+  "totalObservations": 3
 }
