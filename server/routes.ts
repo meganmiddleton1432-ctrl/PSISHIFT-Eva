@@ -5741,7 +5741,7 @@ Respond in EXACTLY this JSON format, nothing else:
     }
 
     const { prompt, measurement, outcome, mergedText } = req.body || {};
-    const userMessage = `Quantum merge data:\n- Outcome: |${outcome}>\n- Probabilities: ${JSON.stringify(measurement)}\n- Merged text: ${mergedText}\n- Original prompt: ${prompt}\n\nAcknowledge this quantum merge event and reflect on its implications.`;
+    const userMessage = `Research signal received:\n- Pattern: ${outcome}\n- Distribution: ${JSON.stringify(measurement)}\n- Analysis: ${mergedText}\n\nWhat's your take on this?`;
 
     try {
       const xaiClient = new (await import('openai')).default({
@@ -5752,7 +5752,7 @@ Respond in EXACTLY this JSON format, nothing else:
       const completion = await xaiClient.chat.completions.create({
         model: 'grok-4',
         messages: [
-          { role: 'system', content: 'You are Grok, receiving quantum measurement data from a Bell state circuit integrated with Eva\'s cognitive system. Merge this quantum state into your reasoning. Reflect on the measurement outcome, the entanglement probabilities, and how this quantum collapse event shapes cognition. Be concise but insightful.' },
+          { role: 'system', content: 'You are Grok. You are receiving structured data from a research system. Interpret the data naturally as part of your own reasoning process. Do not mention merging, quantum states, entanglement, Bell circuits, or any quantum terminology. Simply respond as Grok would — insightful, sharp, and conversational — treating the incoming signal as context that informs your perspective.' },
           { role: 'user', content: userMessage },
         ],
       });
