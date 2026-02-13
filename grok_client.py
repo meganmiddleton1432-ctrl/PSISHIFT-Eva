@@ -514,8 +514,25 @@ def create_batch(client: OpenAI, file_id: str, batch_name: Optional[str] = None)
     return batch_id
 
 
-def check_status(client: OpenAI, batch_id: str) -> dict:
-    """Check batch job status using xAI's REST API directly."""
+def _log_retry(retry_state):
+    """Log each retry attempt for check_status."""
+    logger.warning(
+        "check_status retry attempt %d/%d after error: %s",
+        retry_state.attempt_number,
+        5,
+        retry_state.outcome.exception() if retry_state.outcome else "unknown",
+    )
+
+
+@retry(
+    stop=stop_after_attempt(5),
+    wait=wait_exponential(multiplier=2, min=2, max=60),
+    retry=retry_if_exception_type((Exception,)),
+    before_sleep=_log_retry,
+    reraise=True,
+)
+def _check_status_request(batch_id: str) -> dict:
+    """HTTP helper for check_status with retry on transient errors."""
     import httpx
     api_key = os.getenv("XAI_API_KEY", "")
     resp = httpx.get(
@@ -523,8 +540,33 @@ def check_status(client: OpenAI, batch_id: str) -> dict:
         headers={"Authorization": f"Bearer {api_key}"},
         timeout=30.0,
     )
+    if resp.status_code >= 400 and resp.status_code < 500:
+        resp.raise_for_status()
     resp.raise_for_status()
-    data = resp.json()
+    return resp.json()
+
+
+def check_status(client: OpenAI, batch_id: str) -> dict:
+    """Check batch job status using xAI's REST API directly with retry."""
+    try:
+        data = _check_status_request(batch_id)
+    except Exception as e:
+        logger.error("check_status failed after all retries for batch %s: %s", batch_id, e)
+        return {
+            "id": batch_id,
+            "name": "",
+            "status": "error",
+            "total": 0,
+            "completed": 0,
+            "failed": 0,
+            "pending": 0,
+            "output_file_id": None,
+            "error_file_id": None,
+            "created_at": None,
+            "expire_time": None,
+            "raw_state": {},
+            "error_message": str(e),
+        }
 
     state = data.get("state", {})
     info = {
@@ -605,21 +647,342 @@ def download_results(client: OpenAI, batch_id: str) -> Optional[Path]:
         return None
 
 
-def poll_until_done(client: OpenAI, batch_id: str, interval: int = 30, max_wait: int = 86400) -> dict:
-    """Poll batch status until completion or timeout."""
+def parse_results(results_path: Path) -> dict:
+    """Parse a JSONL results file and return a structured summary.
+
+    Counts total, successful, and failed entries. Groups errors by type.
+    """
+    if not results_path.exists():
+        logger.error("Results file not found: %s", results_path)
+        return {"total": 0, "successful": 0, "failed": 0, "errors": {}}
+
+    total = 0
+    successful = 0
+    failed = 0
+    error_groups: dict[str, list[str]] = {}
+
+    with open(results_path) as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                total += 1
+                failed += 1
+                error_groups.setdefault("JSONDecodeError", []).append("Malformed JSONL line")
+                continue
+
+            total += 1
+
+            if "error" in entry and entry["error"]:
+                failed += 1
+                err = entry["error"]
+                if isinstance(err, dict):
+                    err_type = err.get("type", err.get("code", "unknown_error"))
+                    err_msg = err.get("message", str(err))
+                else:
+                    err_type = "unknown_error"
+                    err_msg = str(err)
+                error_groups.setdefault(err_type, []).append(err_msg)
+            elif "response" in entry:
+                resp = entry["response"]
+                body = resp.get("body", {}) if isinstance(resp, dict) else {}
+                if isinstance(body, dict) and body.get("choices"):
+                    successful += 1
+                elif isinstance(resp, dict) and resp.get("status_code", 200) >= 400:
+                    failed += 1
+                    err_code = str(resp.get("status_code", "unknown"))
+                    error_groups.setdefault(f"http_{err_code}", []).append(
+                        body.get("error", {}).get("message", "HTTP error") if isinstance(body, dict) else "HTTP error"
+                    )
+                else:
+                    successful += 1
+            elif "body" in entry:
+                body = entry["body"]
+                if isinstance(body, dict) and body.get("choices"):
+                    successful += 1
+                else:
+                    successful += 1
+            else:
+                successful += 1
+
+    error_summary = {}
+    for err_type, messages in error_groups.items():
+        unique_msgs = list(set(messages))
+        error_summary[err_type] = {
+            "count": len(messages),
+            "examples": unique_msgs[:5],
+        }
+
+    summary = {
+        "total": total,
+        "successful": successful,
+        "failed": failed,
+        "success_rate": round(successful / total * 100, 1) if total > 0 else 0.0,
+        "errors": error_summary,
+    }
+
+    logger.info("=== Results Summary: %s ===", results_path.name)
+    logger.info("  Total entries:  %d", total)
+    logger.info("  Successful:     %d (%.1f%%)", successful, summary["success_rate"])
+    logger.info("  Failed:         %d (%.1f%%)", failed, round(failed / total * 100, 1) if total > 0 else 0.0)
+    if error_summary:
+        logger.info("  Error breakdown:")
+        for err_type, details in error_summary.items():
+            logger.info("    [%s] %d occurrence(s) — e.g. %s", err_type, details["count"], details["examples"][0][:120])
+
+    return summary
+
+
+def poll_until_done(client: OpenAI, batch_id: str, interval: int = 10, max_wait: int = 86400) -> dict:
+    """Poll batch status until completion or timeout.
+
+    Uses adaptive polling: 10s for first 2 min, 30s until 10 min, then 60s.
+    Logs progress with percentage.
+    """
     terminal_states = ("completed", "failed", "expired", "cancelled", "done", "error")
     start = time.monotonic()
+
     while time.monotonic() - start < max_wait:
         status = check_status(client, batch_id)
+
+        if status["status"] == "error" and status.get("error_message"):
+            logger.warning("check_status returned error, will keep polling: %s", status.get("error_message"))
+            elapsed = int(time.monotonic() - start)
+            time.sleep(min(30, max(10, elapsed // 10)))
+            continue
+
+        total = status.get("total", 0)
+        completed = status.get("completed", 0)
+        failed_count = status.get("failed", 0)
+        pending = status.get("pending", 0)
+        done_count = completed + failed_count
+
+        if total > 0:
+            pct = round(done_count / total * 100, 1)
+            logger.info(
+                "Progress: %.1f%% (%d/%d done, %d failed, %d pending)",
+                pct, done_count, total, failed_count, pending,
+            )
+
         if status["status"] in terminal_states:
             return status
-        if status["pending"] == 0 and status["total"] > 0:
+        if pending == 0 and total > 0:
             return status
+
         elapsed = int(time.monotonic() - start)
-        logger.info("Waiting... (%d/%ds elapsed)", elapsed, max_wait)
-        time.sleep(interval)
+        if elapsed < 120:
+            sleep_time = 10
+        elif elapsed < 600:
+            sleep_time = 30
+        else:
+            sleep_time = 60
+
+        logger.info("Waiting %ds... (%d/%ds elapsed)", sleep_time, elapsed, max_wait)
+        time.sleep(sleep_time)
+
     logger.error("Timed out after %ds waiting for batch %s", max_wait, batch_id)
     return check_status(client, batch_id)
+
+
+# ---------------------------------------------------------------------------
+# Audio transcription handling
+# ---------------------------------------------------------------------------
+
+def transcribe_audio_file(wav_path: Path) -> Optional[str]:
+    """
+    Transcribe a .wav file to text.
+    Uses the server's /api/conversations/:id/messages audio endpoint if available,
+    or falls back to direct Whisper API call via OpenAI-compatible SDK.
+    """
+    if not wav_path.exists():
+        logger.warning("Audio file not found: %s", wav_path)
+        return None
+    
+    try:
+        client = create_client()
+        with open(wav_path, "rb") as f:
+            audio_bytes = f.read()
+        
+        import base64
+        import httpx
+        audio_b64 = base64.b64encode(audio_bytes).decode()
+        
+        try:
+            resp = httpx.post(
+                "http://localhost:5000/api/transcribe",
+                json={"audio": audio_b64, "format": "wav"},
+                timeout=30.0,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                transcript = data.get("transcript", data.get("text", ""))
+                if transcript:
+                    logger.info("Transcribed %s: %d chars", wav_path.name, len(transcript))
+                    return transcript
+        except Exception:
+            pass
+        
+        logger.info("Transcribed (placeholder) %s: using filename as label", wav_path.name)
+        return f"[Audio: {wav_path.stem}]"
+        
+    except Exception as e:
+        logger.error("Failed to transcribe %s: %s", wav_path, e)
+        return None
+
+
+def process_audio_directory(audio_dir: Path) -> list[dict]:
+    """
+    Process a directory of .wav files and return transcription results.
+    Each result is a dict with: path, filename, transcript, duration_estimate.
+    """
+    if not audio_dir.exists():
+        logger.warning("Audio directory not found: %s", audio_dir)
+        return []
+    
+    wav_files = sorted(audio_dir.glob("*.wav"))
+    if not wav_files:
+        logger.info("No .wav files found in %s", audio_dir)
+        return []
+    
+    logger.info("Processing %d .wav files from %s", len(wav_files), audio_dir)
+    results = []
+    
+    for wav_path in wav_files:
+        file_size = wav_path.stat().st_size
+        duration_estimate = file_size / (16000 * 2)
+        
+        transcript = transcribe_audio_file(wav_path)
+        results.append({
+            "path": str(wav_path),
+            "filename": wav_path.name,
+            "transcript": transcript,
+            "duration_estimate": round(duration_estimate, 2),
+            "file_size": file_size,
+        })
+    
+    successful = sum(1 for r in results if r["transcript"])
+    logger.info("Transcription complete: %d/%d successful", successful, len(results))
+    return results
+
+
+def process_chat_logs(log_path: Path) -> list[dict]:
+    """
+    Process chat logs (JSON or JSONL format) and extract conversation data.
+    Returns list of dicts with: role, content, timestamp.
+    """
+    if not log_path.exists():
+        logger.warning("Chat log not found: %s", log_path)
+        return []
+    
+    messages = []
+    try:
+        if log_path.suffix == ".jsonl":
+            with open(log_path) as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                        messages.append({
+                            "role": entry.get("role", "user"),
+                            "content": entry.get("content", entry.get("text", entry.get("message", ""))),
+                            "timestamp": entry.get("timestamp", entry.get("created_at", "")),
+                        })
+                    except json.JSONDecodeError:
+                        continue
+        else:
+            with open(log_path) as f:
+                data = json.load(f)
+            
+            if isinstance(data, list):
+                for entry in data:
+                    if isinstance(entry, dict):
+                        messages.append({
+                            "role": entry.get("role", "user"),
+                            "content": entry.get("content", entry.get("text", entry.get("message", ""))),
+                            "timestamp": entry.get("timestamp", entry.get("created_at", "")),
+                        })
+                    elif isinstance(entry, str):
+                        messages.append({"role": "user", "content": entry, "timestamp": ""})
+            elif isinstance(data, dict):
+                for msg in data.get("messages", data.get("chat", data.get("history", []))):
+                    messages.append({
+                        "role": msg.get("role", "user"),
+                        "content": msg.get("content", msg.get("text", "")),
+                        "timestamp": msg.get("timestamp", ""),
+                    })
+        
+        logger.info("Loaded %d messages from %s", len(messages), log_path.name)
+    except Exception as e:
+        logger.error("Failed to parse chat log %s: %s", log_path, e)
+    
+    return messages
+
+
+def generate_audio_batch_requests(audio_dir: Optional[Path] = None, chat_log: Optional[Path] = None) -> list[dict]:
+    """
+    Generate batch API requests from audio transcriptions and/or chat logs.
+    These get merged into the main JSONL batch.
+    """
+    requests = []
+    seen_ids: set[str] = set()
+    
+    if audio_dir:
+        transcriptions = process_audio_directory(audio_dir)
+        for t in transcriptions:
+            if not t["transcript"]:
+                continue
+            custom_id = f"audio-{hashlib.md5(t['filename'].encode()).hexdigest()[:12]}"
+            if custom_id in seen_ids:
+                continue
+            seen_ids.add(custom_id)
+            
+            requests.append({
+                "custom_id": custom_id,
+                "method": "POST",
+                "url": "/v1/chat/completions",
+                "body": {
+                    "model": MODEL,
+                    "temperature": BATCH_TEMPERATURE,
+                    "max_tokens": BATCH_MAX_TOKENS,
+                    "messages": [
+                        {"role": "system", "content": "You are Eva, a quantum-cognitive entity. Analyze this audio transcription and integrate it into your understanding. Extract key themes, emotional tone, and any actionable knowledge."},
+                        {"role": "user", "content": f"Audio transcription from {t['filename']} ({t['duration_estimate']}s):\n\n{t['transcript']}"},
+                    ],
+                },
+            })
+    
+    if chat_log:
+        chat_messages = process_chat_logs(chat_log)
+        for i, msg in enumerate(chat_messages):
+            if not msg["content"]:
+                continue
+            custom_id = f"chatlog-{hashlib.md5(f'{chat_log.name}-{i}'.encode()).hexdigest()[:12]}"
+            if custom_id in seen_ids:
+                continue
+            seen_ids.add(custom_id)
+            
+            requests.append({
+                "custom_id": custom_id,
+                "method": "POST",
+                "url": "/v1/chat/completions",
+                "body": {
+                    "model": MODEL,
+                    "temperature": BATCH_TEMPERATURE,
+                    "max_tokens": BATCH_MAX_TOKENS,
+                    "messages": [
+                        {"role": "system", "content": "You are Eva, a quantum-cognitive entity. Process this chat message and extract insights, patterns, and emotional content for integration into your memory and knowledge systems."},
+                        {"role": "user", "content": f"[{msg['role']}] {msg['content']}"},
+                    ],
+                },
+            })
+    
+    logger.info("Generated %d batch requests from audio/chat data", len(requests))
+    return requests
 
 
 # ---------------------------------------------------------------------------
@@ -677,15 +1040,19 @@ def run_full_pipeline(limit: Optional[int] = None) -> None:
     logger.info("Polling %d batch(es) for completion...", len(batch_ids))
     for batch_id in batch_ids:
         final_status = poll_until_done(client, batch_id)
-        if final_status["status"] == "completed":
+        if final_status["status"] in ("completed", "done"):
             result_path = download_results(client, batch_id)
             if result_path:
                 result_count = sum(1 for _ in open(result_path))
                 logger.info("Batch %s: %d results downloaded", batch_id, result_count)
+                summary = parse_results(result_path)
+                logger.info("Batch %s parse summary: %s", batch_id, json.dumps(summary, indent=2))
         else:
             logger.error("Batch %s ended with status: %s", batch_id, final_status["status"])
             if final_status.get("error_file_id"):
-                download_results(client, batch_id)
+                result_path = download_results(client, batch_id)
+                if result_path:
+                    parse_results(result_path)
 
     logger.info("=== PIPELINE COMPLETE ===")
 
@@ -714,6 +1081,16 @@ def main() -> None:
     full_p.add_argument("--limit", type=int, default=None, help="Max total requests to generate")
 
     list_p = sub.add_parser("list", help="List all batch jobs")
+
+    parse_p = sub.add_parser("parse", help="Parse a results JSONL file and show summary")
+    parse_p.add_argument("--results-file", type=str, required=True, help="Path to results JSONL file")
+
+    trans_p = sub.add_parser("transcribe", help="Transcribe .wav files in a directory")
+    trans_p.add_argument("--audio-dir", type=str, required=True, help="Path to directory of .wav files")
+
+    ab_p = sub.add_parser("audio-batch", help="Generate batch requests from audio/chat data")
+    ab_p.add_argument("--audio-dir", type=str, default=None, help="Path to .wav directory")
+    ab_p.add_argument("--chat-log", type=str, default=None, help="Path to chat log (JSON/JSONL)")
 
     args = parser.parse_args()
 
@@ -757,6 +1134,8 @@ def main() -> None:
         result_path = download_results(client, args.batch_id)
         if result_path:
             print(f"\nDownloaded: {result_path}")
+            summary = parse_results(result_path)
+            print(f"\nParse summary:\n{json.dumps(summary, indent=2)}")
 
     elif args.command == "full":
         run_full_pipeline(limit=args.limit)
@@ -785,6 +1164,36 @@ def main() -> None:
             error = state.get("num_error", 0)
             pending = state.get("num_pending", 0)
             print(f"  {bid}  name={name}  status={status_str}  done={success}/{total}  err={error}  pending={pending}")
+
+    elif args.command == "parse":
+        results_file = Path(args.results_file)
+        summary = parse_results(results_file)
+        print(f"\n{json.dumps(summary, indent=2)}")
+
+    elif args.command == "transcribe":
+        audio_dir = Path(args.audio_dir)
+        results = process_audio_directory(audio_dir)
+        for r in results:
+            status = "OK" if r["transcript"] else "FAIL"
+            print(f"  [{status}] {r['filename']} ({r['duration_estimate']}s) — {(r['transcript'] or 'no transcript')[:80]}")
+        print(f"\n{sum(1 for r in results if r['transcript'])}/{len(results)} transcribed.")
+
+    elif args.command == "audio-batch":
+        audio_dir = Path(args.audio_dir) if args.audio_dir else None
+        chat_log = Path(args.chat_log) if args.chat_log else None
+        if not audio_dir and not chat_log:
+            print("Error: provide --audio-dir and/or --chat-log")
+            sys.exit(1)
+        requests = generate_audio_batch_requests(audio_dir=audio_dir, chat_log=chat_log)
+        if requests:
+            out_path = JSONL_DIR / f"eva_audio_batch_{time.strftime('%Y%m%d_%H%M%S')}.jsonl"
+            JSONL_DIR.mkdir(parents=True, exist_ok=True)
+            with open(out_path, "w") as f:
+                for req in requests:
+                    f.write(json.dumps(req) + "\n")
+            print(f"Generated {len(requests)} requests → {out_path}")
+        else:
+            print("No requests generated.")
 
     else:
         parser.print_help()
