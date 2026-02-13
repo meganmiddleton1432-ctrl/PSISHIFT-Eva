@@ -1122,14 +1122,16 @@ export async function registerRoutes(
     console.log('[Dev] Development mode - autonomous systems disabled (deployment handles them)');
     console.log('[Dev] State syncs from database on each request');
   } else {
-    try {
-      startPeriodicAutonomousLoop(() => aiState, 120000, (state) => {
-        saveStateToDatabase(state);
-      });
-      console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
-    } catch (e: any) {
-      console.error('[AutonomousLoop] Failed to start:', e.message);
-    }
+    console.log('[AutonomousLoop] Autonomous loop DISABLED to preserve API quota for chat');
+    // To re-enable, uncomment the block below:
+    // try {
+    //   startPeriodicAutonomousLoop(() => aiState, 120000, (state) => {
+    //     saveStateToDatabase(state);
+    //   });
+    //   console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
+    // } catch (e: any) {
+    //   console.error('[AutonomousLoop] Failed to start:', e.message);
+    // }
 
     try {
       startInstagramMonitor(() => aiState, 90000);
