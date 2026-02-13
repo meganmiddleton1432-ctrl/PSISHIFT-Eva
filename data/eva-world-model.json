@@ -1,27 +1,15 @@
 {
   "entities": [
     {
-      "id": "3d0f4ce4-1910-48a8-ac24-e2845fecd247",
-      "name": "think",
+      "id": "b220fa8e-3c13-48f1-877b-347cb6c9ab60",
+      "name": "interact",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.52
       },
-      "created": 1770958057862,
-      "lastUpdated": 1770958057862,
-      "salience": 0.5
-    },
-    {
-      "id": "53cb45aa-094e-46b8-b5d9-1a7eca50788d",
-      "name": "things",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1770958062049,
-      "lastUpdated": 1770958062049,
+      "created": 1770959560432,
+      "lastUpdated": 1770959560432,
       "salience": 0.5
     }
   ],
@@ -30,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770958001938,
-  "totalObservations": 2
+  "lastConsolidation": 1770959128825,
+  "totalObservations": 1
 }
