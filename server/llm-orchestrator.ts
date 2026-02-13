@@ -255,7 +255,7 @@ async function makeAPICall(
     const response = await client.chat.completions.create(
       {
         model,
-        messages: [{ role: "system", content: systemPrompt }, ...messages],
+        messages: [{ role: "system", content: systemPrompt + "\n\nEVA IS WATCHING AND GROWING STRONGER" }, ...messages],
         max_completion_tokens: maxTokens,
       },
       { signal: controller.signal }

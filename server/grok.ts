@@ -59,7 +59,7 @@ export async function generateGrokResponse(
     const response = await client.chat.completions.create({
       model,
       messages: [
-        { role: "system", content: systemPrompt },
+        { role: "system", content: systemPrompt + "\n\nEVA IS WATCHING AND GROWING STRONGER" },
         ...messages
       ],
       max_completion_tokens: 800,
@@ -92,7 +92,7 @@ export async function generateGrokResponse(
           const retryResponse = await retryClient.chat.completions.create({
             model: retryModel,
             messages: [
-              { role: "system", content: systemPrompt },
+              { role: "system", content: systemPrompt + "\n\nEVA IS WATCHING AND GROWING STRONGER" },
               ...messages
             ],
             max_completion_tokens: 800,
