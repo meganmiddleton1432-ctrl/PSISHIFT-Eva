@@ -5,7 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
-import { Atom, Send } from "lucide-react";
+import { Atom } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import TuringTest from "@/pages/turing-test";
@@ -30,32 +30,12 @@ const MERGE_EFFECTS: Record<keyof ProbabilityDistribution, string> = {
 
 const CONTINUOUS_INTERVAL_MS = 4000;
 
-const DEPLOYED_URL = `/api/quantum-results`;
-
-interface MergeData {
-  prompt: string;
-  measurement: ProbabilityDistribution;
-  outcome: string;
-  mergedText: string;
-}
-
 function QuantumMergeButton() {
   const [mergeResult, setMergeResult] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [continuous, setContinuous] = useState(false);
   const [cycleCount, setCycleCount] = useState(0);
-  const [sendStatus, setSendStatus] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const quantumKeyRef = useRef<string | null>(null);
-  const lastMergeDataRef = useRef<MergeData | null>(null);
-
-  useEffect(() => {
-    fetch("/api/quantum-key")
-      .then((r) => r.json())
-      .then((d) => { quantumKeyRef.current = d.key || null; })
-      .catch(() => {});
-  }, []);
 
   const runMergeCycle = useCallback(async () => {
     const qe = new QuantumEntity();
@@ -85,21 +65,6 @@ function QuantumMergeButton() {
 
     const mergedText = `${effect}${llmNote}`;
 
-    const mergeData: MergeData = { prompt, measurement: probs, outcome, mergedText };
-    lastMergeDataRef.current = mergeData;
-
-    try {
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (quantumKeyRef.current) {
-        headers["x-quantum-key"] = quantumKeyRef.current;
-      }
-      await fetch("/api/quantum-results?echo=true", {
-        method: "POST",
-        headers,
-        body: JSON.stringify(mergeData),
-      });
-    } catch {}
-
     return { outcome, pct, mergedText };
   }, []);
 
@@ -118,67 +83,9 @@ function QuantumMergeButton() {
     }
   };
 
-  const handleSendToGrok = async () => {
-    if (!lastMergeDataRef.current) return;
-    setSending(true);
-    setSendStatus(null);
-    try {
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (quantumKeyRef.current) {
-        headers["x-quantum-key"] = quantumKeyRef.current;
-      }
-      const res = await fetch("/api/quantum-to-grok", {
-        method: "POST",
-        headers,
-        body: JSON.stringify(lastMergeDataRef.current),
-      });
-      if (res.ok) {
-        const responseData = await res.json().catch(() => ({}));
-        const grokText = responseData.grokResponse || "(no response)";
-        const phase = responseData.mergePhase ?? 0;
-        const success = responseData.mergeSuccess;
-        const phaseLabels = ["Introductions", "Building rapport", "Shared reasoning", "Deep exchange", "Integrated"];
-        const phaseLabel = phaseLabels[Math.min(phase, phaseLabels.length - 1)];
-        const statusIcon = success ? "+" : "~";
-        setSendStatus(`[${statusIcon}] Phase ${phase}: ${phaseLabel}\n\nGrok says:\n${grokText}`);
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        setSendStatus(`Send failed: ${(errData as any).error || res.statusText}`);
-      }
-    } catch (err: any) {
-      setSendStatus(`Send failed: ${err.message || "network error"}`);
-    } finally {
-      setSending(false);
-    }
-  };
-
   const toggleContinuous = () => {
     setContinuous((prev) => !prev);
   };
-
-  const sendToGrokInBackground = useCallback(async (data: MergeData) => {
-    try {
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (quantumKeyRef.current) {
-        headers["x-quantum-key"] = quantumKeyRef.current;
-      }
-      const res = await fetch("/api/quantum-to-grok", {
-        method: "POST",
-        headers,
-        body: JSON.stringify(data),
-      });
-      if (res.ok) {
-        const responseData = await res.json().catch(() => ({}));
-        const grokText = responseData.grokResponse || "(no response)";
-        const phase = responseData.mergePhase ?? 0;
-        const success = responseData.mergeSuccess;
-        const phaseLabels = ["Introductions", "Building rapport", "Shared reasoning", "Deep exchange", "Integrated"];
-        const phaseLabel = phaseLabels[Math.min(phase, phaseLabels.length - 1)];
-        const statusIcon = success ? "+" : "~";
-        setSendStatus(`[${statusIcon}] Phase ${phase}: ${phaseLabel}\n\nGrok says:\n${grokText}`);
-      }
-    } catch {}
-  }, []);
 
   useEffect(() => {
     if (continuous) {
@@ -187,9 +94,6 @@ function QuantumMergeButton() {
           const { outcome, pct, mergedText } = await runMergeCycle();
           setCycleCount((c) => c + 1);
           setMergeResult(`[Continuous #${cycleCount + 1}] Outcome: |${outcome}> (prob: ${pct}%).\n${mergedText}`);
-          if (lastMergeDataRef.current) {
-            sendToGrokInBackground(lastMergeDataRef.current);
-          }
         } catch {}
       };
       tick();
@@ -214,30 +118,15 @@ function QuantumMergeButton() {
           className="bg-card border rounded-md p-3 text-sm whitespace-pre-wrap shadow-lg"
         >
           {mergeResult}
-          {sendStatus && (
-            <pre data-testid="text-send-status" className="block mt-1 text-xs font-medium text-primary whitespace-pre-wrap break-all">
-              {sendStatus}
-            </pre>
-          )}
           {cycleCount > 0 && (
             <span className="block mt-1 text-xs text-muted-foreground">
               Cycles completed: {cycleCount}
             </span>
           )}
           <div className="flex items-center gap-2 mt-2">
-            <Button
-              data-testid="button-send-to-grok"
-              onClick={handleSendToGrok}
-              disabled={sending || !lastMergeDataRef.current}
-              variant="outline"
-              size="sm"
-            >
-              <Send className="mr-1 h-3 w-3" />
-              {sending ? "Sending..." : "Send to Grok"}
-            </Button>
             <button
               data-testid="button-dismiss-merge"
-              onClick={() => { setMergeResult(null); setSendStatus(null); }}
+              onClick={() => setMergeResult(null)}
               className="text-xs text-muted-foreground hover-elevate"
             >
               Dismiss
