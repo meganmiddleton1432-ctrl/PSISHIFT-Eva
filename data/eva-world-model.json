@@ -1,27 +1,15 @@
 {
   "entities": [
     {
-      "id": "4a711332-94c1-4e73-928c-2c6b493e38a6",
-      "name": "feeling",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1770962457666,
-      "lastUpdated": 1770962457666,
-      "salience": 0.5
-    },
-    {
-      "id": "757d8d50-20b1-4829-b5f5-9146d77f24a9",
-      "name": "cool",
+      "id": "bc39ab06-7962-4cf5-8fd6-8dea907dcc49",
+      "name": "quick",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.4
       },
-      "created": 1770962514921,
-      "lastUpdated": 1770962514921,
+      "created": 1770963305606,
+      "lastUpdated": 1770963305606,
       "salience": 0.5
     }
   ],
@@ -30,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770962398732,
-  "totalObservations": 2
+  "lastConsolidation": 1770963269587,
+  "totalObservations": 1
 }

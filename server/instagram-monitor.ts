@@ -8,7 +8,8 @@ import {
   type InboxMessage,
   type MediaComment,
 } from './outreach/instagram';
-import { generateGrokResponse, type ChatMessage } from './grok';
+import { type ChatMessage } from './grok';
+import { enqueueLLMRequest, Priority } from './llm-orchestrator';
 import { db } from './db';
 import { evaMemoriesTable } from '@shared/schema';
 
@@ -70,7 +71,11 @@ async function generateReply(context: 'dm' | 'comment', username: string, messag
     const messages: ChatMessage[] = [
       { role: 'user', content: message }
     ];
-    const reply = await generateGrokResponse(messages, prompt);
+    const reply = await enqueueLLMRequest({
+      messages,
+      systemPrompt: prompt,
+      priority: Priority.MEDIUM,
+    });
     const cleaned = reply.replace(/^["']|["']$/g, '').trim();
     if (context === 'comment' && cleaned.length > 300) {
       return cleaned.substring(0, 297) + '...';

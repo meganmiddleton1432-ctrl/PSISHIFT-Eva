@@ -52,7 +52,8 @@ import {
   type SelectEvaMemory
 } from '@shared/schema';
 import { desc, eq, and, gte, sql } from 'drizzle-orm';
-import { generateGrokResponse, type ChatMessage } from './grok';
+import { type ChatMessage } from './grok';
+import { enqueueLLMRequest, Priority } from './llm-orchestrator';
 import { performWebSearch, learnFromSearch, extractTopicsFromMessage, startNewSearchCycle, getSearchBudgetRemaining, getFailedQueryStats } from './web-learning-engine';
 import { type AIState, applyQuantumHardwarePopulations } from './awareness-engine';
 import { getQuantumStatus, getContinuousLoopStatus, listBackends, fetchHardwareTelemetry, submitQuantumEvolution, getJobResult, startContinuousQuantumLoop, stopContinuousQuantumLoop, isQuantumBridgeConfigured } from './quantum-bridge';
@@ -812,10 +813,11 @@ Recent memories: ${context.recentMemories.slice(0, 3).map(m => m.content.slice(0
 Active goals: ${context.activeGoals.slice(0, 3).map(g => g.description).join('; ')}`;
 
     try {
-      const reflection = await generateGrokResponse(
-        [{ role: 'user', content: `Reflect on: ${topic}` }],
-        reflectionPrompt
-      );
+      const reflection = await enqueueLLMRequest({
+        messages: [{ role: 'user', content: `Reflect on: ${topic}` }],
+        systemPrompt: reflectionPrompt,
+        priority: Priority.HIGH,
+      });
       
       await storeMemory({
         memoryType: 'reflection',
@@ -7042,7 +7044,11 @@ export async function runAgenticLoop(
       // Ask the agent what to do
       conversationHistory.push({ role: 'user', content: currentPrompt });
       
-      const response = await generateGrokResponse(conversationHistory, systemPrompt);
+      const response = await enqueueLLMRequest({
+        messages: conversationHistory,
+        systemPrompt: systemPrompt,
+        priority: Priority.HIGH,
+      });
       conversationHistory.push({ role: 'assistant', content: response });
       
       // Parse the response for actions

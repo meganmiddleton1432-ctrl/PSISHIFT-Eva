@@ -43,6 +43,7 @@ Preferred communication style: Simple, everyday language.
     - **Outreach System**: Integrations with Instagram, Discord, Google Drive, Reddit, Hacker News, and Lemmy.
 - **Dynamic Tool Creation**: Eva can define, register, persist, and manage custom tools.
 - **Bidirectional Email**: Gmail inbox monitoring and replying.
+- **LLM Orchestrator** (`server/llm-orchestrator.ts`): High-throughput API call queue with 4-level priority (CRITICAL/HIGH/MEDIUM/BULK), token-bucket rate limiter (500 req/min, burst 50), request coalescing (5s dedupe window), LRU response cache (1000 entries, TTL by priority), micro-batching for bulk requests, concurrency control (max 10), and full metrics tracking. All LLM calls route through `enqueueLLMRequest()`. Metrics at `/api/orchestrator/metrics`.
 - **Autonomous Execution Mode**: Eva can execute tools directly without approval, including code self-modification, web crawling, and outreach.
 - **Chat Tool Execution**: Tool intentions in chat responses are automatically parsed and executed.
 - **Periodic Autonomous Loop**: Independent agent cycle for goal pursuit and exploration, guided by an evolving Behavioral Genome.

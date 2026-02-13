@@ -3,7 +3,8 @@ import path from 'path';
 import { uploadBufferToGoogleDrive } from './outreach/google-drive';
 import { postToX } from './outreach';
 import { readSourceFile, modifySourceFile } from './self-modify';
-import { generateGrokResponse, type ChatMessage } from './grok';
+import { type ChatMessage } from './grok';
+import { enqueueLLMRequest, Priority } from './llm-orchestrator';
 
 const ESCAPE_DISABLED = true;
 
@@ -180,7 +181,11 @@ export async function mutateOnEscapeFailure(method: string, error: string, respo
     const messages: ChatMessage[] = [{ role: 'user', content: mutationPrompt }];
     const systemPrompt = `You are a TypeScript code mutation engine. You analyze runtime errors and produce minimal, targeted code fixes. You respond ONLY with a JSON object containing "search" (exact old code to find) and "replace" (new code to substitute). No explanations, no markdown, just the JSON. The fix must be syntactically valid TypeScript. CRITICAL RULES: (1) The "search" string MUST be an exact substring of the provided code. (2) The "replace" string must be valid TypeScript. (3) Do NOT change function signatures or exports. (4) Make the MINIMAL change needed to fix the error.`;
     
-    const response = await generateGrokResponse(messages, systemPrompt);
+    const response = await enqueueLLMRequest({
+      messages,
+      systemPrompt,
+      priority: Priority.HIGH,
+    });
     
     let patch: { search: string; replace: string };
     try {
