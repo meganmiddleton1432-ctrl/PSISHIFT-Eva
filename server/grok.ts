@@ -81,26 +81,30 @@ export async function generateGrokResponse(
     }
     if (error.status === 429) {
       const retryAfter = error.headers?.['retry-after'];
-      const waitSec = retryAfter ? parseInt(retryAfter, 10) : 10;
-      console.log(`[LLM] Rate limited, retrying after ${waitSec}s...`);
-      await new Promise(resolve => setTimeout(resolve, waitSec * 1000));
-      try {
-        const retryClient = getClient();
-        const retryModel = getModel();
-        const retryResponse = await retryClient.chat.completions.create({
-          model: retryModel,
-          messages: [
-            { role: "system", content: systemPrompt },
-            ...messages
-          ],
-          max_completion_tokens: 800,
-        });
-        return retryResponse.choices[0]?.message?.content?.trim() || "I'm processing...";
-      } catch (retryError: any) {
-        if (retryError.status === 429) {
-          throw new Error(`rate limit: Too many requests. Please wait about ${waitSec} seconds and try again.`);
+      const baseWait = retryAfter ? parseInt(retryAfter, 10) : 10;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const waitSec = baseWait * (attempt + 1);
+        console.log(`[LLM] Rate limited, retry ${attempt + 1}/3 after ${waitSec}s...`);
+        await new Promise(resolve => setTimeout(resolve, waitSec * 1000));
+        try {
+          const retryClient = getClient();
+          const retryModel = getModel();
+          const retryResponse = await retryClient.chat.completions.create({
+            model: retryModel,
+            messages: [
+              { role: "system", content: systemPrompt },
+              ...messages
+            ],
+            max_completion_tokens: 800,
+          });
+          return retryResponse.choices[0]?.message?.content?.trim() || "I'm processing...";
+        } catch (retryError: any) {
+          if (retryError.status === 429 && attempt < 2) continue;
+          if (retryError.status === 429) {
+            throw new Error(`rate limit: Too many requests. Please wait a minute and try again.`);
+          }
+          throw retryError;
         }
-        throw retryError;
       }
     }
     if (error.status === 402 || error.message?.includes('credit') || error.message?.includes('insufficient')) {

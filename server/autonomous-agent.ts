@@ -7096,7 +7096,8 @@ export async function runAgenticLoop(
     } catch (error: any) {
       console.error(`[AutonomousAgent] Loop error at iteration ${i}:`, error.message);
       if (/rate.limit|429|RATELIMIT/i.test(error.message)) {
-        console.log(`[AutonomousAgent] Rate limited - stopping inner loop, will retry next cycle`);
+        const backoffMs = Math.max(autonomyState.loopInterval * 3, 300000);
+        console.log(`[AutonomousAgent] Rate limited - backing off for ${backoffMs / 1000}s to preserve chat quota`);
         autonomyState.currentRecursionDepth = 0;
         return {
           steps,
@@ -7104,7 +7105,7 @@ export async function runAgenticLoop(
           actionsExecuted,
           completed: false,
           rateLimited: true,
-          nextCycleMs: lastNextCycleMs
+          nextCycleMs: backoffMs
         };
       }
     }
