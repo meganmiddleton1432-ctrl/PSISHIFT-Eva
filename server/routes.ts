@@ -5741,7 +5741,22 @@ Respond in EXACTLY this JSON format, nothing else:
     }
 
     const { prompt, measurement, outcome, mergedText } = req.body || {};
-    const userMessage = `${mergedText}`;
+
+    const sanitize = (text: string): string => {
+      let s = text || '';
+      s = s.replace(/Eva says:\s*/gi, '');
+      s = s.replace(/["]/g, '');
+      s = s.replace(/\s*—\s*/g, ' ');
+      s = s.replace(/\|[01]+>/g, '');
+      s = s.replace(/\b(quantum|merge|bell|circuit|qubit|entangle\w*|superposition|decoherence|hadamard|phase.?shift\w*|wave\s*function|collapse|measurement|eigenstate|hilbert|bra-?ket|ket|bra)\b/gi, '');
+      s = s.replace(/\{[^}]*\}/g, '');
+      s = s.replace(/\b\d+(\.\d+)?%\b/g, '');
+      s = s.replace(/\s{2,}/g, ' ').trim();
+      return s;
+    };
+
+    const cleaned = sanitize(mergedText);
+    const userMessage = cleaned || 'What are you thinking about right now?';
 
     try {
       const xaiClient = new (await import('openai')).default({
