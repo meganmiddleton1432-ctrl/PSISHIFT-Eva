@@ -531,7 +531,19 @@ def submit_batch_native(jsonl_path: Path, batch_name: Optional[str] = None) -> s
 
             batch_requests.append(chat)
 
-        xai.batch.add(batch_id=batch_id, batch_requests=batch_requests)
+        for attempt in range(5):
+            try:
+                xai.batch.add(batch_id=batch_id, batch_requests=batch_requests)
+                break
+            except Exception as e:
+                if "UNAVAILABLE" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+                    wait = (attempt + 1) * 5
+                    logger.warning("  gRPC error, retry %d/5 after %ds: %s", attempt + 1, wait, str(e)[:80])
+                    time.sleep(wait)
+                    if attempt == 4:
+                        raise
+                else:
+                    raise
         total_added += len(chunk)
         logger.info("  Added chunk: %d/%d requests", total_added, len(requests_data))
 
