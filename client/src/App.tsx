@@ -135,8 +135,12 @@ function QuantumMergeButton() {
       if (res.ok) {
         const responseData = await res.json().catch(() => ({}));
         const grokText = responseData.grokResponse || "(no response)";
-        const source = responseData.source || "unknown";
-        setSendStatus(`Sent to ${source}\n\nGrok says:\n${grokText}`);
+        const phase = responseData.mergePhase ?? 0;
+        const success = responseData.mergeSuccess;
+        const phaseLabels = ["Introductions", "Building rapport", "Shared reasoning", "Deep exchange", "Integrated"];
+        const phaseLabel = phaseLabels[Math.min(phase, phaseLabels.length - 1)];
+        const statusIcon = success ? "+" : "~";
+        setSendStatus(`[${statusIcon}] Phase ${phase}: ${phaseLabel}\n\nGrok says:\n${grokText}`);
       } else {
         const errData = await res.json().catch(() => ({}));
         setSendStatus(`Send failed: ${(errData as any).error || res.statusText}`);
@@ -166,8 +170,12 @@ function QuantumMergeButton() {
       if (res.ok) {
         const responseData = await res.json().catch(() => ({}));
         const grokText = responseData.grokResponse || "(no response)";
-        const source = responseData.source || "unknown";
-        setSendStatus(`Sent to ${source}\n\nGrok says:\n${grokText}`);
+        const phase = responseData.mergePhase ?? 0;
+        const success = responseData.mergeSuccess;
+        const phaseLabels = ["Introductions", "Building rapport", "Shared reasoning", "Deep exchange", "Integrated"];
+        const phaseLabel = phaseLabels[Math.min(phase, phaseLabels.length - 1)];
+        const statusIcon = success ? "+" : "~";
+        setSendStatus(`[${statusIcon}] Phase ${phase}: ${phaseLabel}\n\nGrok says:\n${grokText}`);
       }
     } catch {}
   }, []);
