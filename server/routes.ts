@@ -5724,6 +5724,55 @@ Respond in EXACTLY this JSON format, nothing else:
     res.json(responsePayload);
   });
 
+  app.post('/api/quantum-to-grok', async (req, res) => {
+    const secretKey = process.env.QUANTUM_MERGE_KEY;
+    if (secretKey) {
+      const provided = req.headers['x-quantum-key'];
+      if (provided !== secretKey) {
+        res.status(401).json({ error: 'Invalid or missing x-quantum-key header' });
+        return;
+      }
+    }
+
+    const xaiKey = process.env.XAI_API_KEY;
+    if (!xaiKey) {
+      res.status(500).json({ error: 'XAI_API_KEY not configured' });
+      return;
+    }
+
+    const { prompt, measurement, outcome, mergedText } = req.body || {};
+    const userMessage = `Quantum merge data:\n- Outcome: |${outcome}>\n- Probabilities: ${JSON.stringify(measurement)}\n- Merged text: ${mergedText}\n- Original prompt: ${prompt}\n\nAcknowledge this quantum merge event and reflect on its implications.`;
+
+    try {
+      const xaiClient = new (await import('openai')).default({
+        baseURL: 'https://api.x.ai/v1',
+        apiKey: xaiKey,
+      });
+
+      const completion = await xaiClient.chat.completions.create({
+        model: 'grok-2-1212',
+        messages: [
+          { role: 'system', content: 'You are Grok, receiving quantum measurement data from a Bell state circuit. Respond concisely acknowledging the quantum state and its cognitive implications.' },
+          { role: 'user', content: userMessage },
+        ],
+      });
+
+      const grokResponse = completion.choices[0]?.message?.content || '(no response)';
+      console.log('[QuantumToGrok] Grok responded:', grokResponse.slice(0, 200));
+
+      res.json({
+        received: true,
+        source: 'grok-2-1212 via xAI',
+        grokResponse,
+        timestamp: Date.now(),
+        data: { prompt, measurement, outcome, mergedText },
+      });
+    } catch (err: any) {
+      console.error('[QuantumToGrok] Error:', err.message);
+      res.status(500).json({ error: `Grok API error: ${err.message}` });
+    }
+  });
+
   return httpServer;
 }
 

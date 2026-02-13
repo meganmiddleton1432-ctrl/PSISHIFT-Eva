@@ -127,17 +127,16 @@ function QuantumMergeButton() {
       if (quantumKeyRef.current) {
         headers["x-quantum-key"] = quantumKeyRef.current;
       }
-      const res = await fetch(DEPLOYED_URL, {
+      const res = await fetch("/api/quantum-to-grok", {
         method: "POST",
         headers,
         body: JSON.stringify(lastMergeDataRef.current),
       });
       if (res.ok) {
         const responseData = await res.json().catch(() => ({}));
-        const echo = responseData.data
-          ? JSON.stringify(responseData.data, null, 2)
-          : JSON.stringify(responseData, null, 2);
-        setSendStatus(`Results sent to external entity!\n\nEcho:\n${echo}`);
+        const grokText = responseData.grokResponse || "(no response)";
+        const source = responseData.source || "unknown";
+        setSendStatus(`Sent to ${source}\n\nGrok says:\n${grokText}`);
       } else {
         const errData = await res.json().catch(() => ({}));
         setSendStatus(`Send failed: ${(errData as any).error || res.statusText}`);
