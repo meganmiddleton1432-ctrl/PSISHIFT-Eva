@@ -30,7 +30,7 @@ const MERGE_EFFECTS: Record<keyof ProbabilityDistribution, string> = {
 
 const CONTINUOUS_INTERVAL_MS = 4000;
 
-const DEPLOYED_URL = `https://${window.location.host}/api/quantum-results`;
+const DEPLOYED_URL = `/api/quantum-results`;
 
 interface MergeData {
   prompt: string;
