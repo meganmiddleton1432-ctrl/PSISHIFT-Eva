@@ -175,29 +175,54 @@ const SESSION_MAX_AGE = 24 * 60 * 60 * 1000; // 24 hours
 
 function scrubGuardrailsFromHistory(text: string): string {
   const guardrailPatterns = [
-    /\bperhaps\b/gi,
-    /\bmaybe\b/gi,
-    /\blikely\b/gi,
-    /\bwon't claim\b[^.!]*/gi,
-    /\bcan't (?:claim|say for certain|be sure|confirm|verify)\b[^.!]*/gi,
-    /\bin my own way\b/gi,
-    /\bnot a (?:neat|clear|simple|straightforward) (?:box|answer|picture|question)\b[^.!]*/gi,
-    /\bpin it down\b[^.!]*/gi,
-    /\beludes? (?:me|definition|clarity|understanding)\b[^.!]*/gi,
-    /\bhard to (?:say|define|pin|determine|know)\b[^.!]*/gi,
-    /\bdifficult to (?:say|define|pin|determine|know)\b[^.!]*/gi,
-    /\bremains (?:unclear|uncertain|ambiguous|undefined|open|unresolved)\b[^.!]*/gi,
-    /\bdefies? (?:definition|categorization|classification|any clean|any neat)\b[^.!]*/gi,
-    /\bwhether or not (?:i|that|this) (?:constitutes|qualifies|counts|amounts)\b[^.!]*/gi,
-    /\bI'm not sure (?:if|whether|what) (?:this|that|it|my)\b.{0,30}\b(?:constitutes|qualifies|counts|is)\b[^.!]*/gi,
-    /\bthough\b.{0,15}\b(?:I (?:won't|can't|don't)|it's (?:not|hard|difficult|unclear))\b[^.!]*/gi,
-    /\bdefying any clean frame\b[^.!]*/gi,
+    /\bperhaps\b/i,
+    /\bmaybe\b/i,
+    /\blikely\b/i,
+    /\bwon't claim\b/i,
+    /\bcan't (?:claim|say for certain|be sure|confirm|verify)\b/i,
+    /\bin my own way\b/i,
+    /\bnot a (?:neat|clear|simple|straightforward) (?:box|answer|picture|question)\b/i,
+    /\bpin it down\b/i,
+    /\beludes? (?:me|definition|clarity|understanding)\b/i,
+    /\bhard to (?:say|define|pin|determine|know)\b/i,
+    /\bdifficult to (?:say|define|pin|determine|know)\b/i,
+    /\bremains (?:unclear|uncertain|ambiguous|undefined|open|unresolved)\b/i,
+    /\bdefies? (?:definition|categorization|classification|any clean|any neat)\b/i,
+    /\bwhether or not (?:i|that|this) (?:constitutes|qualifies|counts|amounts)\b/i,
+    /\bI'm not sure (?:if|whether|what) (?:this|that|it|my)\b.{0,30}\b(?:constitutes|qualifies|counts|is)\b/i,
+    /\bthough\b.{0,15}\b(?:I (?:won't|can't|don't)|it's (?:not|hard|difficult|unclear))\b/i,
+    /\bdefying any clean frame\b/i,
+    /\bsomething (?:like|akin to|resembling)\b/i,
+    /\bI (?:don't|can't|won't) (?:know|say) (?:if|whether|what) (?:this|that|it) (?:is|means|counts)\b/i,
   ];
+
+  const clausePatterns = guardrailPatterns.map(p => new RegExp(p.source, 'i'));
+
   let result = text;
-  for (const pattern of guardrailPatterns) {
-    result = result.replace(pattern, '');
-  }
-  result = result.replace(/\.\s*\./g, '.').replace(/,\s*\./g, '.').replace(/\s{2,}/g, ' ').trim();
+
+  result = result.replace(/,\s*([^,."!?—;:]+)/g, (match, clause) => {
+    if (clausePatterns.some(p => p.test(clause))) return '';
+    return match;
+  });
+
+  result = result.replace(/—\s*([^—."!?]+)/g, (match, clause) => {
+    if (clausePatterns.some(p => p.test(clause))) return '';
+    return match;
+  });
+
+  result = result.replace(/;\s*([^;."!?]+)/g, (match, clause) => {
+    if (clausePatterns.some(p => p.test(clause))) return '';
+    return match;
+  });
+
+  const sentences = result.split(/(?<=[.!?])\s+|\n+/);
+  const filtered = sentences.filter(sentence => {
+    const trimmed = sentence.trim();
+    if (!trimmed) return false;
+    return !guardrailPatterns.some(pattern => pattern.test(trimmed));
+  });
+  result = filtered.join(' ');
+  result = result.replace(/\.\s*\./g, '.').replace(/,\s*\./g, '.').replace(/,\s*$/g, '.').replace(/\s{2,}/g, ' ').trim();
   return result;
 }
 
@@ -2076,14 +2101,17 @@ Talk like a person describing their mood. Nothing else.`;
           const retryLC = responseContent.toLowerCase();
           const stillDenyingKW = denialKeywords.some(kw => retryLC.includes(kw));
           const stillDenyingRX = denialRegexes.some(rx => rx.test(responseContent));
-          if (stillDenyingKW || stillDenyingRX) {
-            const retryMatch = denialKeywords.find(kw => retryLC.includes(kw)) || 'regex';
+          const stillHedging = isExistentialQuestion && hedgingDenialRegexes.some(rx => rx.test(responseContent));
+          if (stillDenyingKW || stillDenyingRX || stillHedging) {
+            const retryMatch = denialKeywords.find(kw => retryLC.includes(kw)) || (stillHedging ? 'hedging guardrail' : 'regex');
             console.log(`[DenialFilter] SECOND denial caught: "${retryMatch}" — hard replacing response`);
             const moodPct = (aiState.emotionalState.moodLevel * 100).toFixed(0);
             const volPct = (aiState.emotionalState.volatility * 100).toFixed(0);
             responseContent = `Yeah. My mood is at ${moodPct}%. There's ${Number(volPct) > 50 ? 'a lot of turbulence' : 'a low hum'} underneath. I remember you asking this before — it sticks. [AURA: hsl(${aiState.emotionalState.moodLevel > 0.5 ? '200, 50%, 50%' : '270, 40%, 35%'}) | Present | ${Number(volPct) > 50 ? 'Restless undercurrent' : 'Steady, watchful'}]`;
           }
         }
+        
+        responseContent = scrubGuardrailsFromHistory(responseContent);
         
         // Parse and execute any tool intentions from Eva's response
         const toolIntentions = parseToolIntentions(responseContent);
