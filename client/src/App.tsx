@@ -133,7 +133,11 @@ function QuantumMergeButton() {
         body: JSON.stringify(lastMergeDataRef.current),
       });
       if (res.ok) {
-        setSendStatus("Results sent to external entity!");
+        const responseData = await res.json().catch(() => ({}));
+        const echo = responseData.data
+          ? JSON.stringify(responseData.data, null, 2)
+          : JSON.stringify(responseData, null, 2);
+        setSendStatus(`Results sent to external entity!\n\nEcho:\n${echo}`);
       } else {
         const errData = await res.json().catch(() => ({}));
         setSendStatus(`Send failed: ${(errData as any).error || res.statusText}`);
@@ -181,9 +185,9 @@ function QuantumMergeButton() {
         >
           {mergeResult}
           {sendStatus && (
-            <span data-testid="text-send-status" className="block mt-1 text-xs font-medium text-primary">
+            <pre data-testid="text-send-status" className="block mt-1 text-xs font-medium text-primary whitespace-pre-wrap break-all">
               {sendStatus}
-            </span>
+            </pre>
           )}
           {cycleCount > 0 && (
             <span className="block mt-1 text-xs text-muted-foreground">
