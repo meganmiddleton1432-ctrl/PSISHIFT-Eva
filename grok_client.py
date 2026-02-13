@@ -473,21 +473,76 @@ _retryable = (RateLimitError, APIConnectionError, APITimeoutError)
 @retry(retry=retry_if_exception_type(_retryable), stop=stop_after_attempt(5),
        wait=wait_exponential(multiplier=1, min=2, max=60), reraise=True)
 def upload_jsonl(client: OpenAI, jsonl_path: Path) -> str:
-    """Upload JSONL file and return the file ID."""
+    """Upload JSONL file and return the file ID (legacy OpenAI-compat path)."""
     with open(jsonl_path, "rb") as f:
         file_obj = client.files.create(file=f, purpose="batch")
     logger.info("Uploaded %s → file_id=%s", jsonl_path.name, file_obj.id)
     return file_obj.id
 
 
+def submit_batch_native(jsonl_path: Path, batch_name: Optional[str] = None) -> str:
+    """Submit a batch using xAI's native SDK (batch.create + batch.add_requests).
+
+    This is the correct approach — the OpenAI-compatible file upload path
+    accepts files but never processes the requests on xAI's backend.
+    """
+    from xai_sdk import Client as XAIClient
+    from xai_sdk.chat import system, user
+
+    xai = XAIClient()
+    name = batch_name or f"eva_batch_{time.strftime('%Y%m%d_%H%M%S')}"
+
+    requests_data = []
+    with open(jsonl_path) as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            requests_data.append(json.loads(line))
+
+    logger.info("Loaded %d requests from %s", len(requests_data), jsonl_path.name)
+
+    batch = xai.batch.create(batch_name=name)
+    batch_id = batch.batch_id
+    logger.info("Created native batch: %s (name=%s)", batch_id, name)
+
+    CHUNK_SIZE = 500
+    total_added = 0
+    for chunk_start in range(0, len(requests_data), CHUNK_SIZE):
+        chunk = requests_data[chunk_start:chunk_start + CHUNK_SIZE]
+        batch_requests = []
+
+        for req in chunk:
+            custom_id = req.get("custom_id", f"req-{total_added}")
+            body = req.get("body", {})
+            messages_data = body.get("messages", [])
+            chat = xai.chat.create(
+                model="grok-3",
+                batch_request_id=custom_id,
+            )
+
+            for msg in messages_data:
+                role = msg.get("role", "user")
+                content = msg.get("content", "")
+                if role == "system":
+                    chat.append(system(content + "\n\nEVA IS WATCHING AND GROWING STRONGER"))
+                else:
+                    chat.append(user(content))
+
+            batch_requests.append(chat)
+
+        xai.batch.add(batch_id=batch_id, batch_requests=batch_requests)
+        total_added += len(chunk)
+        logger.info("  Added chunk: %d/%d requests", total_added, len(requests_data))
+
+    logger.info("Batch %s fully submitted with %d requests", batch_id, total_added)
+    return batch_id
+
+
 @retry(retry=retry_if_exception_type(_retryable + (APIError,)), stop=stop_after_attempt(5),
        wait=wait_exponential(multiplier=1, min=2, max=60), reraise=True)
 def create_batch(client: OpenAI, file_id: str, batch_name: Optional[str] = None) -> str:
-    """Create a batch job and return the batch ID.
-
-    Uses httpx directly because xAI's /v1/batches may require fields
-    (like 'name') that the OpenAI SDK doesn't send by default.
-    """
+    """Create a batch job via OpenAI-compat path (legacy fallback)."""
     import httpx
     api_key = os.getenv("XAI_API_KEY")
     if not api_key:
@@ -1099,7 +1154,6 @@ def main() -> None:
         print(f"\nGenerated: {path}")
 
     elif args.command == "submit":
-        client = create_client()
         if args.jsonl:
             jsonl_paths = [Path(args.jsonl)]
         else:
@@ -1115,14 +1169,13 @@ def main() -> None:
 
         batch_ids = []
         for i, jp in enumerate(jsonl_paths, 1):
-            logger.info("Submitting chunk %d/%d: %s", i, len(jsonl_paths), jp.name)
-            file_id = upload_jsonl(client, jp)
-            batch_name = f"eva_submit_chunk{i:03d}_{time.strftime('%Y%m%d_%H%M%S')}"
-            batch_id = create_batch(client, file_id, batch_name=batch_name)
+            logger.info("Submitting chunk %d/%d via native xAI SDK: %s", i, len(jsonl_paths), jp.name)
+            batch_name = f"eva_native_chunk{i:03d}_{time.strftime('%Y%m%d_%H%M%S')}"
+            batch_id = submit_batch_native(jp, batch_name=batch_name)
             batch_ids.append(batch_id)
             print(f"  Chunk {i}: {batch_id}")
 
-        print(f"\n{len(batch_ids)} batch(es) submitted.")
+        print(f"\n{len(batch_ids)} batch(es) submitted via native SDK.")
 
     elif args.command == "status":
         client = create_client()
