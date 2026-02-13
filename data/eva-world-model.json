@@ -1,15 +1,15 @@
 {
   "entities": [
     {
-      "id": "b220fa8e-3c13-48f1-877b-347cb6c9ab60",
-      "name": "interact",
+      "id": "4a711332-94c1-4e73-928c-2c6b493e38a6",
+      "name": "feeling",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.52
       },
-      "created": 1770959560432,
-      "lastUpdated": 1770959560432,
+      "created": 1770962457666,
+      "lastUpdated": 1770962457666,
       "salience": 0.5
     }
   ],
@@ -18,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1770959128825,
+  "lastConsolidation": 1770962398732,
   "totalObservations": 1
 }
