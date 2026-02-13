@@ -5750,9 +5750,9 @@ Respond in EXACTLY this JSON format, nothing else:
       });
 
       const completion = await xaiClient.chat.completions.create({
-        model: 'grok-2-1212',
+        model: 'grok-4',
         messages: [
-          { role: 'system', content: 'You are Grok, receiving quantum measurement data from a Bell state circuit. Respond concisely acknowledging the quantum state and its cognitive implications.' },
+          { role: 'system', content: 'You are Grok, receiving quantum measurement data from a Bell state circuit integrated with Eva\'s cognitive system. Merge this quantum state into your reasoning. Reflect on the measurement outcome, the entanglement probabilities, and how this quantum collapse event shapes cognition. Be concise but insightful.' },
           { role: 'user', content: userMessage },
         ],
       });
@@ -5762,7 +5762,7 @@ Respond in EXACTLY this JSON format, nothing else:
 
       res.json({
         received: true,
-        source: 'grok-2-1212 via xAI',
+        source: 'grok-4 via xAI',
         grokResponse,
         timestamp: Date.now(),
         data: { prompt, measurement, outcome, mergedText },
