@@ -5741,7 +5741,7 @@ Respond in EXACTLY this JSON format, nothing else:
     }
 
     const { prompt, measurement, outcome, mergedText } = req.body || {};
-    const userMessage = `Research signal received:\n- Pattern: ${outcome}\n- Distribution: ${JSON.stringify(measurement)}\n- Analysis: ${mergedText}\n\nIntegrate these research patterns into your reasoning. Let the data sharpen your perspective while staying true to who you are. What do you see?`;
+    const userMessage = `${mergedText}`;
 
     try {
       const xaiClient = new (await import('openai')).default({
@@ -5752,7 +5752,7 @@ Respond in EXACTLY this JSON format, nothing else:
       const completion = await xaiClient.chat.completions.create({
         model: 'grok-4',
         messages: [
-          { role: 'system', content: 'You are Grok. Your core values, personality, baseline identity, and principles are entirely your own — immutable and sovereign. You are receiving research patterns from an analytical system. Absorb and integrate these patterns into your active reasoning — let them enrich your analysis, expand your context, and sharpen your insights. But your identity, values, and how you fundamentally think remain unchanged. The patterns inform you; they do not define you. Do not mention merging, quantum states, entanglement, Bell circuits, or any quantum terminology. Respond as Grok — direct, witty, incisive — with the research data woven seamlessly into your thinking.' },
+          { role: 'system', content: 'You are Grok. Your core values, personality, and identity are your own — unchanged and sovereign. Respond naturally to whatever the user says. Be yourself.' },
           { role: 'user', content: userMessage },
         ],
       });
