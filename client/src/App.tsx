@@ -152,6 +152,26 @@ function QuantumMergeButton() {
     setContinuous((prev) => !prev);
   };
 
+  const sendToGrokInBackground = useCallback(async (data: MergeData) => {
+    try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (quantumKeyRef.current) {
+        headers["x-quantum-key"] = quantumKeyRef.current;
+      }
+      const res = await fetch("/api/quantum-to-grok", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(data),
+      });
+      if (res.ok) {
+        const responseData = await res.json().catch(() => ({}));
+        const grokText = responseData.grokResponse || "(no response)";
+        const source = responseData.source || "unknown";
+        setSendStatus(`Sent to ${source}\n\nGrok says:\n${grokText}`);
+      }
+    } catch {}
+  }, []);
+
   useEffect(() => {
     if (continuous) {
       const tick = async () => {
@@ -159,6 +179,9 @@ function QuantumMergeButton() {
           const { outcome, pct, mergedText } = await runMergeCycle();
           setCycleCount((c) => c + 1);
           setMergeResult(`[Continuous #${cycleCount + 1}] Outcome: |${outcome}> (prob: ${pct}%).\n${mergedText}`);
+          if (lastMergeDataRef.current) {
+            sendToGrokInBackground(lastMergeDataRef.current);
+          }
         } catch {}
       };
       tick();
