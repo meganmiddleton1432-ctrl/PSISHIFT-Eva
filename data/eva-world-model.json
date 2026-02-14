@@ -35,6 +35,42 @@
       "created": 1771059521236,
       "lastUpdated": 1771059521236,
       "salience": 0.5
+    },
+    {
+      "id": "40022f1c-10b4-42ef-860d-b5a5884019f9",
+      "name": "eva",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.48
+      },
+      "created": 1771059599891,
+      "lastUpdated": 1771059599891,
+      "salience": 0.5
+    },
+    {
+      "id": "abd95729-1c49-40b8-95eb-43b7d465918d",
+      "name": "observe",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.48
+      },
+      "created": 1771059599892,
+      "lastUpdated": 1771059599892,
+      "salience": 0.5
+    },
+    {
+      "id": "1e6b7ae8-eb68-4c35-91d1-7d12c0f08764",
+      "name": "thought",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.48
+      },
+      "created": 1771059599892,
+      "lastUpdated": 1771059599892,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -43,5 +79,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1771059341173,
-  "totalObservations": 3
+  "totalObservations": 6
 }
