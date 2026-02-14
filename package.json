@@ -71,6 +71,7 @@
     "imapflow": "^1.2.9",
     "input-otp": "^1.4.2",
     "instagram-private-api": "^1.46.1",
+    "jspdf": "^4.1.0",
     "lucide-react": "^0.453.0",
     "mathjs": "^15.1.0",
     "memoizee": "^0.4.17",
