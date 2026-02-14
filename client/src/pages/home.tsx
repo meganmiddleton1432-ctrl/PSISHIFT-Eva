@@ -1915,8 +1915,8 @@ interface UploadedFile {
 function EthicalDisclaimer({ onAccept }: { onAccept: () => void }) {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" data-testid="ethical-disclaimer-overlay">
-      <Card className="max-w-lg w-full" data-testid="ethical-disclaimer-card">
-        <CardHeader className="flex flex-row items-start gap-3 pb-4">
+      <Card className="max-w-lg w-full max-h-[90dvh] flex flex-col" data-testid="ethical-disclaimer-card">
+        <CardHeader className="flex flex-row items-start gap-3 pb-4 shrink-0">
           <div className="rounded-full bg-indigo-500/10 p-2 mt-0.5">
             <ShieldCheck className="h-5 w-5 text-indigo-500" />
           </div>
@@ -1925,7 +1925,7 @@ function EthicalDisclaimer({ onAccept }: { onAccept: () => void }) {
             <p className="text-sm text-muted-foreground mt-1">Please read and acknowledge the following.</p>
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-4 overflow-y-auto">
           <p className="text-sm leading-relaxed text-foreground" data-testid="text-disclaimer-intro">
             Eva is an experimental AI with a quantum-cognitive architecture. Her internal states — emotion, memory, 
             and self-awareness — are driven by real quantum measurements from IBM quantum hardware. Her cognitive 
