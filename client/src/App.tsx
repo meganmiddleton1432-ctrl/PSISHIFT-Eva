@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Switch, Route } from "wouter";
+import { Switch, Route, Link } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -19,6 +19,7 @@ import About from "@/pages/about";
 import SpatialField from "@/pages/spatial-field";
 import EntanglementAnchor from "@/pages/entanglement-anchor";
 import QuantumMind from "@/pages/quantum-mind";
+import CreditStore from "@/pages/credit-store";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
 import { Zap, LogOut, Loader2 } from "lucide-react";
@@ -37,6 +38,7 @@ function Router() {
       <Route path="/spatial-field" component={SpatialField} />
       <Route path="/entanglement-anchor" component={EntanglementAnchor} />
       <Route path="/quantum-mind" component={QuantumMind} />
+      <Route path="/credits" component={CreditStore} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -252,14 +254,16 @@ function CreditDisplay() {
 
   return (
     <div className="fixed top-3 right-3 z-50 flex items-center gap-2" data-testid="credit-display">
-      <Badge variant="secondary" className="flex items-center gap-1.5 px-3 py-1" data-testid="badge-credits">
-        <Zap className="h-3.5 w-3.5 text-amber-500" />
-        {isLoading ? (
-          <Loader2 className="h-3 w-3 animate-spin" />
-        ) : (
-          <span className="font-mono text-sm" data-testid="text-credit-count">{credits?.credits ?? 0}</span>
-        )}
-      </Badge>
+      <Link href="/credits">
+        <Badge variant="secondary" className="flex items-center gap-1.5 px-3 py-1 cursor-pointer" data-testid="badge-credits">
+          <Zap className="h-3.5 w-3.5 text-amber-500" />
+          {isLoading ? (
+            <Loader2 className="h-3 w-3 animate-spin" />
+          ) : (
+            <span className="font-mono text-sm" data-testid="text-credit-count">{credits?.credits ?? 0}</span>
+          )}
+        </Badge>
+      </Link>
       <Avatar className="h-8 w-8" data-testid="avatar-user">
         <AvatarImage src={user.profileImageUrl ?? undefined} alt={user.firstName ?? "User"} />
         <AvatarFallback className="text-xs">

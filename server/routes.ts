@@ -1233,6 +1233,98 @@ export async function registerRoutes(
     }
   });
 
+  // Credit packages available for purchase
+  const CREDIT_PACKAGES = [
+    { id: "pack_50", credits: 50, price: "0.99", label: "50 credits" },
+    { id: "pack_200", credits: 200, price: "2.99", label: "200 credits" },
+    { id: "pack_500", credits: 500, price: "4.99", label: "500 credits" },
+  ];
+
+  app.get('/api/credits/packages', (_req, res) => {
+    res.json(CREDIT_PACKAGES);
+  });
+
+  // PayPal integration routes (blueprint: javascript_paypal)
+  const paypalEnabled = !!(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET);
+
+  if (paypalEnabled) {
+    const { createPaypalOrder, capturePaypalOrder, loadPaypalDefault } = require("./paypal");
+
+    app.get("/paypal/setup", async (req: any, res: any) => {
+      await loadPaypalDefault(req, res);
+    });
+
+    app.post("/paypal/order", isAuthenticated, async (req: any, res: any) => {
+      await createPaypalOrder(req, res);
+    });
+
+    app.post("/paypal/order/:orderID/capture", isAuthenticated, async (req: any, res: any) => {
+      try {
+        const userId = req.user.claims.sub;
+        const { orderID } = req.params;
+
+        // First capture the PayPal order
+        const { capturePaypalOrder: captureOrder } = require("./paypal");
+        const { Client, Environment, OrdersController } = require("@paypal/paypal-server-sdk");
+
+        // Use the original capture logic but intercept the result
+        const paypalClient = new Client({
+          clientCredentialsAuthCredentials: {
+            oAuthClientId: process.env.PAYPAL_CLIENT_ID!,
+            oAuthClientSecret: process.env.PAYPAL_CLIENT_SECRET!,
+          },
+          timeout: 0,
+          environment: process.env.NODE_ENV === "production" ? Environment.Production : Environment.Sandbox,
+        });
+        const ordersController = new OrdersController(paypalClient);
+
+        const { body, ...httpResponse } = await ordersController.captureOrder({
+          id: orderID,
+          prefer: "return=minimal",
+        });
+
+        const captureResult = JSON.parse(String(body));
+
+        if (captureResult.status === "COMPLETED") {
+          // Find the amount paid
+          const paidAmount = captureResult.purchase_units?.[0]?.payments?.captures?.[0]?.amount?.value;
+          
+          // Match to a credit package
+          const pkg = CREDIT_PACKAGES.find(p => p.price === paidAmount);
+          const creditsToAdd = pkg ? pkg.credits : 0;
+
+          if (creditsToAdd > 0) {
+            // Add credits to user account
+            const [existing] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, userId));
+            if (existing) {
+              await db.update(userCreditsTable).set({
+                credits: existing.credits + creditsToAdd,
+                totalEarned: existing.totalEarned + creditsToAdd,
+              }).where(eq(userCreditsTable.userId, userId));
+            } else {
+              await db.insert(userCreditsTable).values({
+                userId,
+                credits: 50 + creditsToAdd,
+                totalEarned: 50 + creditsToAdd,
+                totalSpent: 0,
+              });
+            }
+            console.log(`[Credits] Added ${creditsToAdd} credits to user ${userId} (PayPal order ${orderID})`);
+          }
+        }
+
+        res.status(httpResponse.statusCode).json(captureResult);
+      } catch (error: any) {
+        console.error("Failed to capture order:", error);
+        res.status(500).json({ error: "Failed to capture order." });
+      }
+    });
+  }
+
+  app.get('/api/paypal/status', (_req, res) => {
+    res.json({ enabled: paypalEnabled });
+  });
+
   app.get('/api/autonomy/history', (_req, res) => {
     try {
       const log = getRefusalLog();
