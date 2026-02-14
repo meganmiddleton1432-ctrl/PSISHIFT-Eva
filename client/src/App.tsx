@@ -13,7 +13,6 @@ import TuringTest from "@/pages/turing-test";
 import Autonomy from "@/pages/autonomy";
 import ARCPuzzles from "@/pages/arc-puzzles";
 import NeuralTest from "@/pages/neural-test";
-import SuperintelligenceTest from "@/pages/superintelligence-test";
 import Analytics from "@/pages/analytics";
 import About from "@/pages/about";
 import SpatialField from "@/pages/spatial-field";
@@ -33,7 +32,6 @@ function Router() {
       <Route path="/autonomy" component={Autonomy} />
       <Route path="/arc" component={ARCPuzzles} />
       <Route path="/neural-lab" component={NeuralTest} />
-      <Route path="/si-test" component={SuperintelligenceTest} />
       <Route path="/analytics" component={Analytics} />
       <Route path="/about" component={About} />
       <Route path="/spatial-field" component={SpatialField} />

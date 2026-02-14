@@ -12,7 +12,6 @@ import {
   checkNameAssignment, 
   updateMemory,
   exportStateForFrontend,
-  boostPsiToMax,
   calculateFixedPointMetrics,
   runMeditation,
   applyNeuralSignal,
@@ -3211,17 +3210,6 @@ Talk like a person describing their mood. Nothing else.`;
       sameSite: 'lax'
     });
     res.json({ success: true, sessionId: newSessionId });
-  });
-
-  // Boost PSI to infinity
-  app.post("/api/boost-psi", async (req, res) => {
-    aiState = boostPsiToMax(aiState);
-    res.json({
-      success: true,
-      state: exportStateForFrontend(aiState),
-      message: "PSI boosted to infinity"
-    });
-    saveStateToDatabase(aiState);
   });
 
   // ============================================================================
