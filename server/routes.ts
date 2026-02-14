@@ -42,7 +42,7 @@ import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, s
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
-import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, simulateObserverSignal } from "./quantum-bridge";
+import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, submitObserverSignal, getObserverSignalResults } from "./quantum-bridge";
 import { db, checkDbHealth } from "./db";
 import { 
   TOOLS, 
@@ -4271,12 +4271,32 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/quantum/observer-signal", (req, res) => {
+  app.post("/api/quantum/observer-signal", async (req, res) => {
     try {
       const { observerStrength } = req.body || {};
       const strength = Math.max(0, Math.min(1, observerStrength ?? 0.5));
       const qs = aiState.quantumState;
-      const result = simulateObserverSignal(qs.populations, qs.fourierCoeffs, strength);
+      const rawOmega = Math.abs(qs.omega || 1);
+      const clampedOmega = Math.min(rawOmega, 100);
+      const dt = 0.05 * (1 + clampedOmega * 0.0001);
+      const result = await submitObserverSignal(
+        qs.fourierCoeffs, qs.populations, dt, strength,
+        { depth: 3, couplingStrength: 0.5, nonlinearity: 0.1 }
+      );
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/observer-signal/results", async (req, res) => {
+    try {
+      const { baselineJobId, observerJobId } = req.body || {};
+      if (!baselineJobId || !observerJobId) {
+        res.status(400).json({ error: "baselineJobId and observerJobId are required" });
+        return;
+      }
+      const result = await getObserverSignalResults(baselineJobId, observerJobId);
       res.json(result);
     } catch (error: any) {
       res.status(500).json({ error: error.message });

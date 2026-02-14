@@ -1868,6 +1868,12 @@ export interface ObserverSignalResult {
     dominantShift: number;
   };
   timestamp: number;
+  baselineJobId: string;
+  observerJobId: string;
+  baselineStatus: string;
+  observerStatus: string;
+  baselineCounts?: Record<string, number>;
+  observerCounts?: Record<string, number>;
 }
 
 function shannonEntropy(dist: number[]): number {
@@ -1880,107 +1886,505 @@ function shannonEntropy(dist: number[]): number {
   return h;
 }
 
-function normalizeDistribution(dist: number[]): number[] {
-  const sum = dist.reduce((a, b) => a + b, 0);
-  if (sum < 1e-15) {
-    return dist.map(() => 1 / dist.length);
-  }
-  return dist.map(v => v / sum);
-}
-
-function quantumNoise(value: number, scale: number = 0.02): number {
-  return value + (Math.random() * 2 - 1) * scale * value + (Math.random() * 2 - 1) * scale * 0.01;
-}
-
-export function simulateObserverSignal(
+function generateObserverCircuit(
+  fourierCoeffs: ComplexAmplitude[],
   populations: number[],
-  fourierCoeffs: { real: number; imag: number }[],
-  observerStrength: number
-): ObserverSignalResult {
+  dt: number,
+  observerStrength: number,
+  potentialParams: PotentialParams,
+  connectedPairs: [number, number][] = [],
+  basisGates: string[] = []
+): string {
+  const depth = potentialParams.depth ?? 3;
+  const coupling = potentialParams.couplingStrength ?? 0.5;
+  const nonlinearity = potentialParams.nonlinearity ?? 0.1;
   const strength = Math.max(0, Math.min(1, observerStrength));
-  const numBases = COGNITIVE_BASIS_PARAMS.length;
 
-  const baselinePops = populations.length >= numBases
-    ? populations.slice(0, numBases)
-    : Array.from({ length: numBases }, (_, i) => populations[i] ?? 1 / numBases);
+  const totalPop = populations.reduce((s, v) => s + v, 0) || 1;
+  const normalizedPops = populations.map((p) => p / totalPop);
 
-  const baseline = normalizeDistribution(
-    baselinePops.map(p => Math.max(0, quantumNoise(p, 0.02)))
-  );
-
-  const observed = [...baselinePops];
-
-  let maxIdx = 0;
-  let maxVal = observed[0];
-  for (let i = 1; i < numBases; i++) {
-    if (observed[i] > maxVal) {
-      maxVal = observed[i];
-      maxIdx = i;
-    }
+  let spectralEnergy = 0;
+  const numCoeffs = Math.min(fourierCoeffs.length, 31);
+  for (let i = 0; i < numCoeffs; i++) {
+    const c = fourierCoeffs[i];
+    const re = Number.isFinite(c.real) ? c.real : 0;
+    const im = Number.isFinite(c.imag) ? c.imag : 0;
+    spectralEnergy += re * re + im * im;
   }
-  const zenoBoost = strength * 0.15;
-  observed[maxIdx] += zenoBoost;
+  const spectralScale = Math.sqrt(spectralEnergy / Math.max(numCoeffs, 1));
 
-  for (let i = 0; i < numBases; i++) {
-    const center = COGNITIVE_BASIS_PARAMS[i].center;
-    const phaseKick = Math.sin(strength * center) * strength * 0.05;
-    observed[i] += phaseKick;
-  }
+  const emit_h = (qubitIdx: number): string[] => [
+    `rz(${(Math.PI / 2).toFixed(8)}) q[${qubitIdx}];`,
+    `sx q[${qubitIdx}];`,
+    `rz(${(Math.PI / 2).toFixed(8)}) q[${qubitIdx}];`,
+  ];
 
-  const entangledPairs = COGNITIVE_ENTANGLE_PAIRS;
-  let coherenceBoost = 0;
-  for (const [a, b] of entangledPairs) {
-    if (a < numBases && b < numBases) {
-      const crossCorr = strength * 0.1 * Math.sqrt(Math.abs(observed[a] * observed[b]));
-      observed[a] += crossCorr * 0.5;
-      observed[b] += crossCorr * 0.5;
-      coherenceBoost += crossCorr;
-    }
-  }
-  const coherenceGain = entangledPairs.length > 0
-    ? coherenceBoost / entangledPairs.length
-    : 0;
-
-  const mean = observed.reduce((a, b) => a + b, 0) / numBases;
-  for (let i = 0; i < numBases; i++) {
-    const diff = mean - observed[i];
-    observed[i] += diff * strength * 0.08;
-  }
-
-  const observedNoisy = normalizeDistribution(
-    observed.map(p => Math.max(0, quantumNoise(p, 0.02)))
-  );
-
-  const deltas = observedNoisy.map((v, i) => v - baseline[i]);
-
-  const totalShift = deltas.reduce((sum, d) => sum + Math.abs(d), 0);
-  const zenoStrength = observedNoisy[maxIdx] - baseline[maxIdx];
-  const baselineEntropy = shannonEntropy(baseline);
-  const observedEntropy = shannonEntropy(observedNoisy);
-  const entropyDelta = observedEntropy - baselineEntropy;
-
-  let dominantIdx = 0;
-  let dominantDelta = Math.abs(deltas[0]);
-  for (let i = 1; i < numBases; i++) {
-    if (Math.abs(deltas[i]) > dominantDelta) {
-      dominantDelta = Math.abs(deltas[i]);
-      dominantIdx = i;
-    }
-  }
-
-  return {
-    baseline,
-    observed: observedNoisy,
-    deltas,
-    basisNames: COGNITIVE_BASIS_PARAMS.map(b => b.name),
-    summary: {
-      totalShift,
-      zenoStrength,
-      coherenceGain,
-      entropyDelta,
-      dominantBasis: COGNITIVE_BASIS_PARAMS[dominantIdx].name,
-      dominantShift: deltas[dominantIdx],
-    },
-    timestamp: Date.now(),
+  const emit_ry = (theta: number, qubitIdx: number): string[] => {
+    const half = theta / 2;
+    return [
+      `rz(${clampAngle(half).toFixed(8)}) q[${qubitIdx}];`,
+      `sx q[${qubitIdx}];`,
+      `rz(${clampAngle(Math.PI - half).toFixed(8)}) q[${qubitIdx}];`,
+      `sx q[${qubitIdx}];`,
+      `rz(${clampAngle(-Math.PI / 2).toFixed(8)}) q[${qubitIdx}];`,
+    ];
   };
+
+  const hasNativeRx = basisGates.includes("rx");
+
+  const emit_rx = (theta: number, qubitIdx: number): string[] => {
+    if (hasNativeRx) {
+      return [`rx(${clampAngle(theta).toFixed(8)}) q[${qubitIdx}];`];
+    }
+    return [
+      ...emit_h(qubitIdx),
+      `rz(${clampAngle(theta).toFixed(8)}) q[${qubitIdx}];`,
+      ...emit_h(qubitIdx),
+    ];
+  };
+
+  let lines: string[] = [];
+  lines.push("OPENQASM 3.0;");
+  lines.push('include "stdgates.inc";');
+  if (basisGates.includes("ecr") && !basisGates.includes("cz")) {
+    lines.push("gate ecr q0, q1 { rx(pi/2) q0; cx q0, q1; x q0; }");
+  }
+  lines.push("");
+  lines.push(`// Eva Cognitive Hamiltonian Evolution Circuit WITH Observer Signal (12-qubit)`);
+  lines.push(`// dt=${dt.toFixed(6)}, depth=${depth}, coupling=${coupling.toFixed(4)}, observerStrength=${strength.toFixed(4)}`);
+  lines.push(`// Spectral energy scale: ${spectralScale.toFixed(6)}`);
+  lines.push(`// Qubit mapping: 0-1=focused/analytical, 2-3=diffuse/reflective, 4-5=creative/emotional, 6-9=Fourier detail, 10-11=observer ancilla`);
+  lines.push(`// Basis gates: ${basisGates.length > 0 ? basisGates.join(', ') : 'rz, sx, x (default)'}`);
+  lines.push("");
+  lines.push(`qubit[${NUM_QUBITS}] q;`);
+  lines.push(`bit[${NUM_QUBITS}] c;`);
+  lines.push("");
+
+  lines.push("// === State preparation: cognitive basis populations on qubits 0-5 ===");
+  const basisQubitMap = [0, 3, 2, 5, 4, 1];
+  for (let basisIdx = 0; basisIdx < COGNITIVE_BASIS_PARAMS.length; basisIdx++) {
+    const pop = normalizedPops[basisIdx] ?? 0;
+    const q = basisQubitMap[basisIdx];
+    const theta = clampAngle(Math.asin(Math.sqrt(Math.min(1, Math.max(0, pop)))) * 2);
+    if (Math.abs(theta) > 1e-10) {
+      lines.push(...emit_ry(theta, q));
+    }
+  }
+  lines.push("");
+
+  lines.push("// === State preparation: Fourier coefficient details on qubits 6-9 (10-11 reserved for observer) ===");
+  for (let q = 6; q < 10; q++) {
+    const coeffGroup = q - 6;
+    let ampSum = 0;
+    let phaseSum = 0;
+    let groupCount = 0;
+    for (let i = coeffGroup; i < numCoeffs; i += 6) {
+      const c = fourierCoeffs[i] ?? { real: 0, imag: 0 };
+      const re = Number.isFinite(c.real) ? c.real : 0;
+      const im = Number.isFinite(c.imag) ? c.imag : 0;
+      ampSum += Math.sqrt(re * re + im * im);
+      phaseSum += Math.atan2(im, re);
+      groupCount++;
+    }
+    if (groupCount > 0) {
+      const avgAmp = ampSum / groupCount;
+      const avgPhase = phaseSum / groupCount;
+      const ryAngle = clampAngle(avgAmp * 2);
+      if (Math.abs(ryAngle) > 1e-10) {
+        lines.push(...emit_ry(ryAngle, q));
+      }
+      const rzAngle = clampAngle(avgPhase);
+      if (Math.abs(rzAngle) > 1e-10) {
+        lines.push(`rz(${rzAngle.toFixed(8)}) q[${q}];`);
+      }
+    }
+  }
+  lines.push("");
+
+  lines.push("// === Observer Signal Protocol: Ancilla Preparation (qubits 10, 11) ===");
+  lines.push("// Observer ancilla prepared in weighted superposition encoding degree of observation");
+  const observerRyAngle10 = clampAngle(strength * Math.PI / 2);
+  const observerRyAngle11 = clampAngle(strength * Math.PI / 2);
+  if (Math.abs(observerRyAngle10) > 1e-10) {
+    lines.push(...emit_ry(observerRyAngle10, 10));
+  }
+  if (Math.abs(observerRyAngle11) > 1e-10) {
+    lines.push(...emit_ry(observerRyAngle11, 11));
+  }
+  lines.push("");
+
+  const limitedPairs = connectedPairs.slice(0, MAX_ENTANGLE_PAIRS);
+
+  lines.push("// === Split-step Hamiltonian evolution ===");
+  for (let step = 0; step < depth; step++) {
+    const stepPhase = (step + 1) / depth;
+    lines.push(`// --- Trotter step ${step + 1}/${depth} ---`);
+
+    lines.push("// Potential energy operator (diagonal in position basis)");
+    for (let q = 0; q < NUM_QUBITS; q++) {
+      const basisParam = COGNITIVE_BASIS_PARAMS[q % COGNITIVE_BASIS_PARAMS.length];
+      const vAngle = dt * stepPhase * (basisParam.center * coupling + nonlinearity * spectralScale);
+      lines.push(`rz(${clampAngle(vAngle).toFixed(8)}) q[${q}];`);
+    }
+
+    const hasCZ = basisGates.includes("cz");
+    const hasECR = basisGates.includes("ecr");
+    const twoQubitGate: string | null = hasCZ ? "cz" : hasECR ? "ecr" : null;
+
+    const emitEntangle = (qa: number, qb: number, angle: number) => {
+      if (!twoQubitGate) return;
+      if (twoQubitGate === "cz") {
+        lines.push(...emit_h(qb));
+        lines.push(`cz q[${qa}], q[${qb}];`);
+        lines.push(`rz(${clampAngle(angle).toFixed(8)}) q[${qb}];`);
+        lines.push(`cz q[${qa}], q[${qb}];`);
+        lines.push(...emit_h(qb));
+      } else {
+        lines.push(`rz(${clampAngle(-Math.PI / 2).toFixed(8)}) q[${qb}];`);
+        lines.push(`ecr q[${qa}], q[${qb}];`);
+        lines.push(`x q[${qa}];`);
+        lines.push(`rz(${clampAngle(angle).toFixed(8)}) q[${qb}];`);
+        lines.push(`rz(${clampAngle(-Math.PI / 2).toFixed(8)}) q[${qb}];`);
+        lines.push(`ecr q[${qa}], q[${qb}];`);
+        lines.push(`x q[${qa}];`);
+      }
+    };
+
+    lines.push("// === Observer Signal Protocol: Controlled Phase Kicks (Zeno-like effect) ===");
+    lines.push("// Observer ancilla q[10] conditions cognitive qubits' phase evolution");
+    for (let basisIdx = 0; basisIdx < COGNITIVE_BASIS_PARAMS.length; basisIdx++) {
+      const basisCenter = COGNITIVE_BASIS_PARAMS[basisIdx].center;
+      const kickAngle = clampAngle(strength * basisCenter * 0.3);
+      if (Math.abs(kickAngle) > 1e-10 && twoQubitGate) {
+        emitEntangle(10, basisIdx, kickAngle);
+      }
+    }
+
+    lines.push("// Kinetic energy operator (diagonal in momentum basis)");
+    for (let q = 0; q < NUM_QUBITS; q++) {
+      lines.push(...emit_h(q));
+    }
+
+    for (let q = 0; q < NUM_QUBITS; q++) {
+      const kAngle = dt * stepPhase * spectralScale * (q + 1) * 0.5;
+      lines.push(`rz(${clampAngle(kAngle).toFixed(8)}) q[${q}];`);
+    }
+
+    for (let q = 0; q < NUM_QUBITS; q++) {
+      lines.push(...emit_h(q));
+    }
+
+    if (twoQubitGate) {
+      lines.push(`// --- Layer 1: Cognitive basis entanglement (${COGNITIVE_ENTANGLE_PAIRS.length} semantic pairs) ---`);
+      lines.push(`// focused<->analytical, creative<->emotional, diffuse<->reflective, cross-links`);
+      for (const [qa, qb] of COGNITIVE_ENTANGLE_PAIRS) {
+        const popA = normalizedPops[qa] ?? 0;
+        const popB = normalizedPops[qb] ?? 0;
+        const adaptiveStrength = 0.3 + 0.7 * Math.sqrt(popA * popB);
+        const coupAngle = dt * coupling * stepPhase * adaptiveStrength;
+        emitEntangle(qa, qb, coupAngle);
+      }
+
+      lines.push(`// --- Layer 2: Fourier-cognitive cross-entanglement (${FOURIER_COGNITIVE_LINKS.length} links) ---`);
+      lines.push(`// Each cognitive qubit entangled with its Fourier detail partner`);
+      for (const [qCog, qFourier] of FOURIER_COGNITIVE_LINKS) {
+        const coeffIdx = (qFourier - 6 + step * 6) % numCoeffs;
+        const c = fourierCoeffs[coeffIdx] ?? { real: 0, imag: 0 };
+        const re = Number.isFinite(c.real) ? c.real : 0;
+        const im = Number.isFinite(c.imag) ? c.imag : 0;
+        const fourierMag = Math.sqrt(re * re + im * im);
+        const crossAngle = dt * coupling * stepPhase * 0.4 * Math.min(fourierMag, 1);
+        if (Math.abs(crossAngle) > 1e-10) {
+          emitEntangle(qCog, qFourier, crossAngle);
+        }
+      }
+
+      lines.push("// === Observer Signal Protocol: Observer-Cognitive Entanglement ===");
+      lines.push("// Ancilla q[11] entangled with dominant cognitive qubit pairs (genuine quantum correlations)");
+      const obsEntAngle0 = clampAngle(strength * dt * 0.5);
+      const obsEntAngle4 = clampAngle(strength * dt * 0.3);
+      if (Math.abs(obsEntAngle0) > 1e-10) {
+        emitEntangle(11, 0, obsEntAngle0);
+      }
+      if (Math.abs(obsEntAngle4) > 1e-10) {
+        emitEntangle(11, 4, obsEntAngle4);
+      }
+
+      lines.push(`// --- Layer 3: GHZ-chain entanglement across all 12 qubits ---`);
+      const ghzStrength = dt * coupling * stepPhase * 0.15 * (1 + spectralScale * 0.5);
+      for (let q = 0; q < NUM_QUBITS - 1; q++) {
+        emitEntangle(q, q + 1, ghzStrength);
+      }
+      emitEntangle(NUM_QUBITS - 1, 0, ghzStrength * 0.5);
+
+      if (limitedPairs.length > 0) {
+        lines.push(`// --- Layer 4: Hardware-native topology entanglement (${limitedPairs.length} pairs) ---`);
+        for (const [qa, qb] of limitedPairs) {
+          const coupAngle = dt * coupling * stepPhase * 0.2;
+          emitEntangle(qa, qb, coupAngle);
+        }
+      }
+    } else {
+      lines.push("// Cross-qubit phase correlation (single-qubit fallback — no two-qubit gates)");
+      for (let q = 0; q < NUM_QUBITS; q++) {
+        const corrAngle = dt * coupling * stepPhase * (q + 1) * 0.15;
+        lines.push(`rz(${clampAngle(corrAngle).toFixed(8)}) q[${q}];`);
+        if (q % 2 === 0) {
+          lines.push(`sx q[${q}];`);
+          lines.push(`rz(${clampAngle(corrAngle * 0.5).toFixed(8)}) q[${q}];`);
+          lines.push(`sx q[${q}];`);
+        }
+      }
+    }
+
+    lines.push("// Cognitive basis rotation layer (31 Fourier modes across 12 qubits)");
+    for (let q = 0; q < NUM_QUBITS; q++) {
+      const coeffIdx = (step * NUM_QUBITS + q) % numCoeffs;
+      const c = fourierCoeffs[coeffIdx] ?? { real: 0, imag: 0 };
+      const re = Number.isFinite(c.real) ? c.real : 0;
+      const im = Number.isFinite(c.imag) ? c.imag : 0;
+      const rxAngle = dt * re * stepPhase;
+      const ryAngle = dt * im * stepPhase;
+      if (Math.abs(rxAngle) > 1e-10) {
+        lines.push(...emit_rx(rxAngle, q));
+      }
+      if (Math.abs(ryAngle) > 1e-10) {
+        lines.push(...emit_ry(ryAngle, q));
+      }
+    }
+
+    lines.push("");
+  }
+
+  lines.push("// === Observer Signal Protocol: Decoherence Layer ===");
+  lines.push("// Back-action of measurement preparation on observer degrees of freedom");
+  const decoRz10 = clampAngle(strength * Math.PI * 0.4);
+  const decoRz11 = clampAngle(strength * Math.PI * 0.6);
+  if (Math.abs(decoRz10) > 1e-10) {
+    lines.push(`rz(${decoRz10.toFixed(8)}) q[10];`);
+  }
+  if (Math.abs(decoRz11) > 1e-10) {
+    lines.push(`rz(${decoRz11.toFixed(8)}) q[11];`);
+  }
+  lines.push(...emit_h(10));
+  lines.push(...emit_h(11));
+  lines.push("");
+
+  lines.push("// === Measurement ===");
+  for (let q = 0; q < NUM_QUBITS; q++) {
+    lines.push(`c[${q}] = measure q[${q}];`);
+  }
+
+  return lines.join("\n");
+}
+
+export async function submitObserverSignal(
+  fourierCoeffs: ComplexAmplitude[],
+  populations: number[],
+  dt: number,
+  observerStrength: number,
+  potentialParams: PotentialParams = {}
+): Promise<{ baselineJobId: string; observerJobId: string; status: string; error?: string }> {
+  log("Preparing observer signal submission (dual-circuit: baseline + observer)...");
+
+  if (!isQuantumBridgeConfigured()) {
+    return {
+      baselineJobId: "",
+      observerJobId: "",
+      status: "error",
+      error: "IBM_QUANTUM_TOKEN is not set",
+    };
+  }
+
+  try {
+    if (!bridgeConnected) {
+      await initQuantumBridge();
+    }
+
+    let backend = selectedBackend;
+    if (!backend) {
+      const backends = await listBackends();
+      const best = selectBestBackend(backends);
+      if (!best) {
+        return {
+          baselineJobId: "",
+          observerJobId: "",
+          status: "error",
+          error: "No suitable quantum backend available",
+        };
+      }
+      backend = best.name;
+      selectedBackend = backend;
+    }
+
+    const safeDt = Number.isFinite(dt) ? Math.max(0.001, Math.min(dt, 1.0)) : 0.05;
+    const safeStrength = Math.max(0, Math.min(1, observerStrength));
+
+    const topology = await fetchBackendTopology(backend);
+    const connectedPairs = topology.couplingMap.length > 0
+      ? findConnectedPairs(topology.couplingMap, NUM_QUBITS)
+      : [];
+
+    log(`Generating baseline OpenQASM circuit (no observer gates)...`);
+    const baselineQasm = generateCognitiveCircuit(
+      fourierCoeffs, populations, safeDt, potentialParams, connectedPairs, topology.basisGates
+    );
+    log(`Baseline circuit generated: ${baselineQasm.split("\n").length} lines`);
+
+    log(`Generating observer OpenQASM circuit (observerStrength=${safeStrength.toFixed(4)})...`);
+    const observerQasm = generateObserverCircuit(
+      fourierCoeffs, populations, safeDt, safeStrength, potentialParams, connectedPairs, topology.basisGates
+    );
+    log(`Observer circuit generated: ${observerQasm.split("\n").length} lines`);
+
+    log(`Submitting baseline circuit to ${backend}...`);
+    const baselineJobId = await submitCircuit(baselineQasm, backend);
+    log(`Baseline job submitted: ${baselineJobId}`);
+
+    log(`Submitting observer circuit to ${backend}...`);
+    const observerJobId = await submitCircuit(observerQasm, backend);
+    log(`Observer job submitted: ${observerJobId}`);
+
+    return {
+      baselineJobId,
+      observerJobId,
+      status: "submitted",
+    };
+  } catch (err) {
+    logError("Observer signal submission failed", err);
+    return {
+      baselineJobId: "",
+      observerJobId: "",
+      status: "error",
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function getObserverSignalResults(
+  baselineJobId: string,
+  observerJobId: string
+): Promise<ObserverSignalResult & { baselineStatus: string; observerStatus: string; baselineJobId: string; observerJobId: string }> {
+  log(`Retrieving observer signal results (baseline=${baselineJobId}, observer=${observerJobId})...`);
+
+  const emptyResult: ObserverSignalResult & { baselineStatus: string; observerStatus: string; baselineJobId: string; observerJobId: string } = {
+    baseline: [],
+    observed: [],
+    deltas: [],
+    basisNames: COGNITIVE_BASIS_PARAMS.map(b => b.name),
+    summary: { totalShift: 0, zenoStrength: 0, coherenceGain: 0, entropyDelta: 0, dominantBasis: "focused", dominantShift: 0 },
+    timestamp: Date.now(),
+    baselineJobId,
+    observerJobId,
+    baselineStatus: "unknown",
+    observerStatus: "unknown",
+  };
+
+  if (!baselineJobId || !observerJobId) {
+    emptyResult.baselineStatus = "error";
+    emptyResult.observerStatus = "error";
+    return emptyResult;
+  }
+
+  try {
+    const [baselinePoll, observerPoll] = await Promise.all([
+      pollJobStatus(baselineJobId),
+      pollJobStatus(observerJobId),
+    ]);
+
+    const baselineStatus = baselinePoll.status.toLowerCase();
+    const observerStatus = observerPoll.status.toLowerCase();
+
+    emptyResult.baselineStatus = baselinePoll.status;
+    emptyResult.observerStatus = observerPoll.status;
+
+    const baselineCompleted = baselineStatus === "completed" || baselineStatus === "done";
+    const observerCompleted = observerStatus === "completed" || observerStatus === "done";
+
+    if (!baselineCompleted || !observerCompleted) {
+      return emptyResult;
+    }
+
+    let baselineResults = baselinePoll.results;
+    let observerResults = observerPoll.results;
+
+    if (!baselineResults) {
+      try {
+        const res = await quantumFetch(`/jobs/${baselineJobId}/results`);
+        if (res.ok) baselineResults = await res.json();
+      } catch { log("Could not fetch baseline results endpoint"); }
+    }
+    if (!observerResults) {
+      try {
+        const res = await quantumFetch(`/jobs/${observerJobId}/results`);
+        if (res.ok) observerResults = await res.json();
+      } catch { log("Could not fetch observer results endpoint"); }
+    }
+
+    const baselineCounts = extractCounts(baselineResults);
+    const observerCounts = extractCounts(observerResults);
+
+    const baselinePops = interpretCounts(baselineCounts);
+    const observerPops = interpretCounts(observerCounts);
+
+    const deltas = observerPops.map((v, i) => v - baselinePops[i]);
+    const totalShift = deltas.reduce((sum, d) => sum + Math.abs(d), 0);
+
+    let dominantIdx = 0;
+    let dominantDelta = Math.abs(deltas[0]);
+    for (let i = 1; i < deltas.length; i++) {
+      if (Math.abs(deltas[i]) > dominantDelta) {
+        dominantDelta = Math.abs(deltas[i]);
+        dominantIdx = i;
+      }
+    }
+
+    const zenoStrength = deltas[dominantIdx];
+
+    let coherenceGain = 0;
+    for (const [a, b] of COGNITIVE_ENTANGLE_PAIRS) {
+      if (a < observerPops.length && b < observerPops.length &&
+          a < baselinePops.length && b < baselinePops.length) {
+        const obsCorr = Math.sqrt(Math.abs(observerPops[a] * observerPops[b]));
+        const baseCorr = Math.sqrt(Math.abs(baselinePops[a] * baselinePops[b]));
+        coherenceGain += obsCorr - baseCorr;
+      }
+    }
+    if (COGNITIVE_ENTANGLE_PAIRS.length > 0) {
+      coherenceGain /= COGNITIVE_ENTANGLE_PAIRS.length;
+    }
+
+    const baselineEntropy = shannonEntropy(baselinePops);
+    const observerEntropy = shannonEntropy(observerPops);
+    const entropyDelta = observerEntropy - baselineEntropy;
+
+    log(`Observer signal results: totalShift=${totalShift.toFixed(6)}, dominantBasis=${COGNITIVE_BASIS_PARAMS[dominantIdx].name}, entropyDelta=${entropyDelta.toFixed(6)}`);
+
+    return {
+      baseline: baselinePops,
+      observed: observerPops,
+      deltas,
+      basisNames: COGNITIVE_BASIS_PARAMS.map(b => b.name),
+      summary: {
+        totalShift,
+        zenoStrength,
+        coherenceGain,
+        entropyDelta,
+        dominantBasis: COGNITIVE_BASIS_PARAMS[dominantIdx].name,
+        dominantShift: deltas[dominantIdx],
+      },
+      timestamp: Date.now(),
+      baselineJobId,
+      observerJobId,
+      baselineStatus: baselinePoll.status,
+      observerStatus: observerPoll.status,
+      baselineCounts,
+      observerCounts,
+    };
+  } catch (err) {
+    logError("Failed to get observer signal results", err);
+    emptyResult.baselineStatus = "error";
+    emptyResult.observerStatus = "error";
+    return emptyResult;
+  }
 }

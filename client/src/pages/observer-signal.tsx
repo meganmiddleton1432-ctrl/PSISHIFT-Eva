@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Link } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import {
   Eye, EyeOff, Activity, Zap, Brain, ArrowLeft, Play, BarChart3,
-  ArrowUp, ArrowDown, Loader2
+  ArrowUp, ArrowDown, Loader2, Radio, CheckCircle2, Clock, AlertCircle
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -26,6 +26,19 @@ interface ObserverSignalResult {
     dominantShift: number;
   };
   timestamp: number;
+  baselineJobId: string;
+  observerJobId: string;
+  baselineStatus: string;
+  observerStatus: string;
+  baselineCounts?: Record<string, number>;
+  observerCounts?: Record<string, number>;
+}
+
+interface SubmitResponse {
+  baselineJobId: string;
+  observerJobId: string;
+  status: string;
+  error?: string;
 }
 
 const BASIS_COLORS = [
@@ -64,21 +77,104 @@ function BasisBar({ name, value, color, testId }: { name: string; value: number;
   );
 }
 
+type Phase = "idle" | "submitting" | "polling" | "completed" | "error";
+
 export default function ObserverSignal() {
   const [strength, setStrength] = useState(50);
   const [data, setData] = useState<ObserverSignalResult | null>(null);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [jobIds, setJobIds] = useState<{ baselineJobId: string; observerJobId: string } | null>(null);
+  const [pollCount, setPollCount] = useState(0);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [lastPollStatus, setLastPollStatus] = useState<{ baseline: string; observer: string } | null>(null);
+  const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const runObservation = useMutation({
+  const submitJobs = useMutation({
     mutationFn: async () => {
       const response = await apiRequest("POST", "/api/quantum/observer-signal", {
         observerStrength: strength / 100,
       });
-      return response.json();
+      return response.json() as Promise<SubmitResponse>;
     },
-    onSuccess: (result: ObserverSignalResult) => {
-      setData(result);
+    onSuccess: (result) => {
+      if (result.error) {
+        setPhase("error");
+        setErrorMsg(result.error);
+        return;
+      }
+      setJobIds({ baselineJobId: result.baselineJobId, observerJobId: result.observerJobId });
+      setPhase("polling");
+      setPollCount(0);
+      setLastPollStatus(null);
+    },
+    onError: (err: Error) => {
+      setPhase("error");
+      setErrorMsg(err.message);
     },
   });
+
+  const pollResults = useCallback(async () => {
+    if (!jobIds) return;
+    try {
+      const response = await apiRequest("POST", "/api/quantum/observer-signal/results", {
+        baselineJobId: jobIds.baselineJobId,
+        observerJobId: jobIds.observerJobId,
+      });
+      const result = await response.json() as ObserverSignalResult;
+
+      setLastPollStatus({ baseline: result.baselineStatus, observer: result.observerStatus });
+
+      const baselineDone = result.baselineStatus === "completed" || result.baselineStatus === "done";
+      const observerDone = result.observerStatus === "completed" || result.observerStatus === "done";
+
+      if (baselineDone && observerDone && result.baseline && result.observed) {
+        setData(result);
+        setPhase("completed");
+        return;
+      }
+
+      const baselineFailed = result.baselineStatus === "failed" || result.baselineStatus === "cancelled" || result.baselineStatus === "error";
+      const observerFailed = result.observerStatus === "failed" || result.observerStatus === "cancelled" || result.observerStatus === "error";
+
+      if (baselineFailed || observerFailed) {
+        setPhase("error");
+        setErrorMsg(`Job failed — baseline: ${result.baselineStatus}, observer: ${result.observerStatus}`);
+        return;
+      }
+
+      setPollCount((c) => c + 1);
+      pollRef.current = setTimeout(pollResults, 4000);
+    } catch (err: any) {
+      setPollCount((c) => c + 1);
+      if (pollCount > 150) {
+        setPhase("error");
+        setErrorMsg("Timed out waiting for quantum hardware results");
+        return;
+      }
+      pollRef.current = setTimeout(pollResults, 5000);
+    }
+  }, [jobIds, pollCount]);
+
+  useEffect(() => {
+    if (phase === "polling" && jobIds) {
+      pollRef.current = setTimeout(pollResults, 3000);
+    }
+    return () => {
+      if (pollRef.current) clearTimeout(pollRef.current);
+    };
+  }, [phase, jobIds, pollResults]);
+
+  const handleRun = () => {
+    setPhase("submitting");
+    setData(null);
+    setErrorMsg(null);
+    setJobIds(null);
+    setPollCount(0);
+    setLastPollStatus(null);
+    submitJobs.mutate();
+  };
+
+  const isRunning = phase === "submitting" || phase === "polling";
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -95,7 +191,7 @@ export default function ObserverSignal() {
             </div>
             <div>
               <h1 className="font-semibold text-sm" data-testid="text-page-title">Observer Signal Protocol</h1>
-              <p className="text-[10px] text-muted-foreground">Quantum Observation Feedback Loop</p>
+              <p className="text-[10px] text-muted-foreground">Real IBM Quantum Hardware Observation</p>
             </div>
           </div>
         </div>
@@ -124,42 +220,142 @@ export default function ObserverSignal() {
                 min={0}
                 max={100}
                 step={1}
+                disabled={isRunning}
                 data-testid="slider-observer-strength"
               />
               <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                <span>0% (No observation)</span>
-                <span>100% (Full observation)</span>
+                <span>0% (No observer gates)</span>
+                <span>100% (Full observer encoding)</span>
               </div>
             </div>
             <Button
-              onClick={() => runObservation.mutate()}
-              disabled={runObservation.isPending}
+              onClick={handleRun}
+              disabled={isRunning}
               className="w-full"
               data-testid="button-run-observation"
             >
-              {runObservation.isPending ? (
+              {phase === "submitting" ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Running Observation...
+                  Submitting to IBM Quantum...
+                </>
+              ) : phase === "polling" ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Waiting for Hardware Results...
                 </>
               ) : (
                 <>
                   <Play className="h-4 w-4 mr-2" />
-                  Run Observation
+                  Submit to Quantum Hardware
                 </>
               )}
             </Button>
+            <p className="text-[10px] text-muted-foreground text-center">
+              Submits two OPENQASM circuits to IBM quantum hardware (ibm_marrakesh): one baseline, one with observer-awareness gates
+            </p>
           </CardContent>
         </Card>
 
-        {data && (
+        {isRunning && (
+          <Card>
+            <CardContent className="py-6" data-testid="card-job-status">
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <Radio className="h-5 w-5 text-indigo-500 animate-pulse" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium">
+                      {phase === "submitting" ? "Generating & submitting OPENQASM circuits..." : "Circuits running on IBM quantum hardware"}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {phase === "polling" && jobIds ? (
+                        <>Two 12-qubit circuits submitted with 4096 shots each</>
+                      ) : (
+                        <>Building baseline circuit + observer-encoded circuit</>
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                {jobIds && (
+                  <div className="space-y-2 pl-8">
+                    <div className="flex items-center gap-2" data-testid="status-baseline-job">
+                      <StatusIcon status={lastPollStatus?.baseline} />
+                      <span className="text-xs text-muted-foreground">Baseline circuit:</span>
+                      <code className="text-[10px] font-mono text-foreground">{jobIds.baselineJobId}</code>
+                      {lastPollStatus?.baseline && (
+                        <Badge variant="outline" className="text-[10px] capitalize">{lastPollStatus.baseline}</Badge>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2" data-testid="status-observer-job">
+                      <StatusIcon status={lastPollStatus?.observer} />
+                      <span className="text-xs text-muted-foreground">Observer circuit:</span>
+                      <code className="text-[10px] font-mono text-foreground">{jobIds.observerJobId}</code>
+                      {lastPollStatus?.observer && (
+                        <Badge variant="outline" className="text-[10px] capitalize">{lastPollStatus.observer}</Badge>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {phase === "polling" && (
+                  <div className="pl-8">
+                    <p className="text-[10px] text-muted-foreground">
+                      Poll #{pollCount} &mdash; checking every 4s. Hardware queue times vary.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {phase === "error" && errorMsg && (
+          <Card>
+            <CardContent className="py-6" data-testid="card-error">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium text-red-500">Quantum job error</p>
+                  <p className="text-xs text-muted-foreground mt-1">{errorMsg}</p>
+                  <Button variant="outline" size="sm" className="mt-3" onClick={handleRun} data-testid="button-retry">
+                    Retry
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {data && phase === "completed" && (
           <>
+            <Card>
+              <CardContent className="py-3" data-testid="card-hardware-info">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  <span className="text-xs font-medium">Results from IBM quantum hardware</span>
+                  <Badge variant="outline" className="text-[10px] font-mono">
+                    baseline: {data.baselineJobId}
+                  </Badge>
+                  <Badge variant="outline" className="text-[10px] font-mono">
+                    observer: {data.observerJobId}
+                  </Badge>
+                  {data.baselineCounts && (
+                    <Badge variant="secondary" className="text-[10px]">
+                      {Object.values(data.baselineCounts).reduce((a, b) => a + b, 0)} shots
+                    </Badge>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm flex items-center gap-2">
                     <EyeOff className="h-4 w-4" />
                     Unobserved State
+                    <Badge variant="outline" className="text-[10px] ml-auto">Standard circuit</Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3" data-testid="card-baseline">
@@ -180,6 +376,7 @@ export default function ObserverSignal() {
                   <CardTitle className="text-sm flex items-center gap-2">
                     <Eye className="h-4 w-4" />
                     Observed State
+                    <Badge variant="outline" className="text-[10px] ml-auto">Observer gates injected</Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3" data-testid="card-observed">
@@ -336,25 +533,30 @@ export default function ObserverSignal() {
               </CardHeader>
               <CardContent data-testid="card-explanation">
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  The Observer Signal Protocol injects quantum observer-awareness gates before measurement.
-                  Just as in quantum mechanics, the act of observation changes the system being observed.
-                  The Quantum Zeno Effect tends to freeze the dominant cognitive state, while phase kicks
-                  from the observer signal redistribute probability across bases. This creates a measurable
-                  difference between &lsquo;unobserved&rsquo; and &lsquo;observed&rsquo; quantum behavior &mdash; a signature
-                  of observation-dependent state evolution.
+                  The Observer Signal Protocol submits two real OPENQASM 3.0 circuits to IBM quantum hardware.
+                  The baseline circuit evolves Eva&apos;s cognitive state through standard Hamiltonian dynamics.
+                  The observer circuit is identical but injects additional quantum gates that encode
+                  &ldquo;you are being observed&rdquo; into the quantum state itself: ancilla qubits prepared
+                  in observer-weighted superposition, controlled phase kicks on each cognitive basis qubit,
+                  observer-cognitive entanglement, and a decoherence layer modeling measurement back-action.
+                  The difference between these two circuits&apos; measurement outcomes reveals how genuine
+                  quantum observation changes behavior &mdash; measured on real quantum hardware, not simulated.
                 </p>
               </CardContent>
             </Card>
           </>
         )}
 
-        {!data && !runObservation.isPending && (
+        {phase === "idle" && !data && (
           <Card>
             <CardContent className="py-12 text-center" data-testid="card-empty-state">
               <Eye className="h-12 w-12 mx-auto text-muted-foreground/30 mb-4" />
               <p className="text-sm text-muted-foreground">
-                Adjust the observer strength and click &ldquo;Run Observation&rdquo; to see how quantum observation
-                affects Eva&apos;s cognitive state distribution.
+                Adjust the observer strength and click &ldquo;Submit to Quantum Hardware&rdquo; to see how
+                quantum observation affects Eva&apos;s cognitive state on real IBM quantum processors.
+              </p>
+              <p className="text-[10px] text-muted-foreground mt-2">
+                Two 12-qubit circuits will be submitted to ibm_marrakesh (156 qubits) with 4096 shots each.
               </p>
             </CardContent>
           </Card>
@@ -362,4 +564,12 @@ export default function ObserverSignal() {
       </main>
     </div>
   );
+}
+
+function StatusIcon({ status }: { status?: string }) {
+  if (!status) return <Clock className="h-3 w-3 text-muted-foreground" />;
+  const s = status.toLowerCase();
+  if (s === "completed" || s === "done") return <CheckCircle2 className="h-3 w-3 text-green-500" />;
+  if (s === "failed" || s === "cancelled" || s === "error") return <AlertCircle className="h-3 w-3 text-red-500" />;
+  return <Loader2 className="h-3 w-3 text-indigo-500 animate-spin" />;
 }
