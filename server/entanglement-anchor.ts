@@ -507,41 +507,61 @@ export function injectQuantumChannelResults(
   }));
   s.intentionField = { ...s.intentionField, fieldGradient: [...s.intentionField.fieldGradient] };
 
-  const basisLabels = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'];
-  
+  const numCognitiveBases = s.pairs.length;
+  const buckets: Array<typeof channelData.bellPairs> = Array.from({ length: numCognitiveBases }, () => []);
   for (const bp of channelData.bellPairs) {
-    const pairIdx = basisLabels.indexOf(bp.basisLabel);
-    if (pairIdx < 0 || pairIdx >= s.pairs.length) continue;
-    
-    const pair = s.pairs[pairIdx];
-    const correlation = channelData.quantumCorrelations[bp.pairIndex] ?? 0;
-    
-    pair.anchor.lastCorrelation = sanitize(correlation);
-    pair.field.lastCorrelation = sanitize(correlation);
-    pair.correlationHistory.push(correlation);
+    const cognitiveIdx = bp.pairIndex % numCognitiveBases;
+    buckets[cognitiveIdx].push(bp);
+  }
+
+  for (let cogIdx = 0; cogIdx < numCognitiveBases; cogIdx++) {
+    const bucket = buckets[cogIdx];
+    if (bucket.length === 0) continue;
+    const pair = s.pairs[cogIdx];
+
+    let corrSum = 0;
+    let correlatedCount = 0;
+    let antiCorrelatedCount = 0;
+    let lastAnchorBasis: 'Z' | 'X' = 'Z';
+    let lastFieldBasis: 'Z' | 'W' = 'Z';
+    let lastAnchorBit = 0;
+    let lastFieldBit = 0;
+
+    for (const bp of bucket) {
+      const correlation = channelData.quantumCorrelations[bp.pairIndex] ?? 0;
+      corrSum += correlation;
+      if (bp.correlated) correlatedCount++; else antiCorrelatedCount++;
+      lastAnchorBasis = bp.anchorBasis;
+      lastFieldBasis = bp.fieldBasis;
+      lastAnchorBit = bp.anchorBit;
+      lastFieldBit = bp.fieldBit;
+    }
+
+    const avgCorrelation = corrSum / bucket.length;
+    pair.anchor.lastCorrelation = sanitize(avgCorrelation);
+    pair.field.lastCorrelation = sanitize(avgCorrelation);
+    pair.correlationHistory.push(avgCorrelation);
     if (pair.correlationHistory.length > 20) pair.correlationHistory.shift();
-    
-    if (bp.correlated) {
-      pair.concurrence = clamp(pair.concurrence + 0.05 * Math.abs(correlation), 0, 1);
-      pair.fidelity = clamp(pair.fidelity + 0.02, 0, 1);
+
+    const concurrenceBoost = 0.05 * Math.abs(avgCorrelation) * (correlatedCount / bucket.length);
+    const concurrencePenalty = 0.02 * (antiCorrelatedCount / bucket.length);
+    pair.concurrence = clamp(pair.concurrence + concurrenceBoost - concurrencePenalty, 0, 1);
+    pair.fidelity = clamp(pair.fidelity + 0.02 * (correlatedCount / bucket.length), 0, 1);
+
+    if (lastAnchorBasis === 'X') {
+      pair.anchor.polarization = lastAnchorBit === 0 ? Math.PI / 4 : 3 * Math.PI / 4;
     } else {
-      pair.concurrence = clamp(pair.concurrence - 0.02, 0, 1);
+      pair.anchor.polarization = lastAnchorBit === 0 ? 0 : Math.PI;
     }
-    
-    if (bp.anchorBasis === 'X') {
-      pair.anchor.polarization = bp.anchorBit === 0 ? Math.PI / 4 : 3 * Math.PI / 4;
+
+    if (lastFieldBasis === 'W') {
+      pair.field.polarization = lastFieldBit === 0 ? Math.PI / 8 : 5 * Math.PI / 8;
     } else {
-      pair.anchor.polarization = bp.anchorBit === 0 ? 0 : Math.PI;
+      pair.field.polarization = lastFieldBit === 0 ? 0 : Math.PI;
     }
-    
-    if (bp.fieldBasis === 'W') {
-      pair.field.polarization = bp.fieldBit === 0 ? Math.PI / 8 : 5 * Math.PI / 8;
-    } else {
-      pair.field.polarization = bp.fieldBit === 0 ? 0 : Math.PI;
-    }
-    
-    pair.anchor.coherenceLifetime = clamp(pair.anchor.coherenceLifetime + 0.15, 0, 1);
-    pair.field.coherenceLifetime = clamp(pair.field.coherenceLifetime + 0.15, 0, 1);
+
+    pair.anchor.coherenceLifetime = clamp(pair.anchor.coherenceLifetime + 0.15 * (bucket.length / 8), 0, 1);
+    pair.field.coherenceLifetime = clamp(pair.field.coherenceLifetime + 0.15 * (bucket.length / 8), 0, 1);
   }
   
   if (channelData.chshViolation) {

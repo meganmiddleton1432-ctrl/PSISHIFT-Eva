@@ -52,8 +52,9 @@ const IBM_IAM_URL = "https://iam.cloud.ibm.com/identity/token";
 const IBM_QUANTUM_BASE = "https://quantum.cloud.ibm.com/api/v1";
 const IBM_API_VERSION = "2026-02-01";
 const TOKEN_REFRESH_BUFFER = 300;
+// Cognitive evolution circuit: 12 qubits for Fourier/cognitive basis encoding
 const NUM_QUBITS = 12;
-const NUM_STATES = 4096;
+const NUM_STATES = 4096; // 2^12
 const NUM_SHOTS = 4096;
 const MAX_ENTANGLE_PAIRS = 20;
 
@@ -1193,13 +1194,15 @@ function countsFromHex(hexData: string, numBits: number, numShots: number): Reco
   for (let i = 0; i < numShots && i * hexCharsPerShot < hexData.length; i++) {
     const hexSlice = hexData.slice(i * hexCharsPerShot, (i + 1) * hexCharsPerShot);
     const val = parseInt(hexSlice, 16);
-    const bitstring = val.toString(2).padStart(bitsPerShot, "0").slice(-NUM_QUBITS);
+    const bitstring = val.toString(2).padStart(bitsPerShot, "0").slice(-bitsPerShot);
     counts[bitstring] = (counts[bitstring] || 0) + 1;
   }
   return counts;
 }
 
 // ---------- Quantum Channel: Bell Pair Circuit Generation ----------
+
+const NUM_BELL_PAIRS = 50;
 
 interface BellPairResult {
   pairIndex: number;
@@ -1227,7 +1230,7 @@ function generateBellPairCircuit(
   basisChoicesField: ('Z' | 'W')[],
   basisGates: string[]
 ): string {
-  const nPairs = 6;
+  const nPairs = basisChoicesAnchor.length;
   const nQubits = nPairs * 2;
   const hasH = basisGates.includes("h");
   const hasSX = basisGates.includes("sx");
@@ -1295,8 +1298,9 @@ function computeCHSH(
     let antiCorrelated = 0;
     const qA = pairIdx * 2;
     const qF = pairIdx * 2 + 1;
+    const numBits = basisChoicesAnchor.length * 2;
     for (const [bitstring, count] of Object.entries(counts)) {
-      const bits = bitstring.padStart(12, '0');
+      const bits = bitstring.padStart(numBits, '0');
       const a = parseInt(bits[bits.length - 1 - qA]);
       const f = parseInt(bits[bits.length - 1 - qF]);
       if (a === f) correlated += count;
@@ -1307,7 +1311,7 @@ function computeCHSH(
   }
 
   const combos: Record<string, number[]> = { 'ZZ': [], 'ZW': [], 'XZ': [], 'XW': [] };
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < basisChoicesAnchor.length; i++) {
     const key = basisChoicesAnchor[i] + basisChoicesField[i];
     if (combos[key]) combos[key].push(i);
   }
@@ -1333,18 +1337,23 @@ function parseBellPairResults(
   basisChoicesAnchor: ('Z' | 'X')[],
   basisChoicesField: ('Z' | 'W')[]
 ): BellPairResult[] {
-  const basisLabels = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'];
+  const cognitiveLabels = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'];
+  const basisLabels = [
+    ...cognitiveLabels,
+    ...Array.from({ length: Math.max(0, basisChoicesAnchor.length - 6) }, (_, i) => `pair_${i + 6}`),
+  ];
   const results: BellPairResult[] = [];
 
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < basisChoicesAnchor.length; i++) {
     const qA = i * 2;
     const qF = i * 2 + 1;
     let same = 0;
     let diff = 0;
     let anchor0 = 0, anchor1 = 0, field0 = 0, field1 = 0;
 
+    const numBits = basisChoicesAnchor.length * 2;
     for (const [bitstring, count] of Object.entries(counts)) {
-      const bits = bitstring.padStart(12, '0');
+      const bits = bitstring.padStart(numBits, '0');
       const a = parseInt(bits[bits.length - 1 - qA]);
       const f = parseInt(bits[bits.length - 1 - qF]);
       if (a === f) same += count;
@@ -1378,20 +1387,17 @@ export async function executeQuantumChannel(
 
   try {
     // First 4 pairs use fixed CHSH basis settings: ZZ, ZW, XZ, XW
-    // This guarantees all four combinations needed for valid CHSH computation
-    // Pairs 5-6 use message-hash-driven basis selection for variety
     const chshAnchors: ('Z' | 'X')[] = ['Z', 'Z', 'X', 'X'];
     const chshFields: ('Z' | 'W')[] = ['Z', 'W', 'Z', 'W'];
-    const basisChoicesAnchor: ('Z' | 'X')[] = [
-      ...chshAnchors,
-      (messageHash & 1) === 0 ? 'Z' : 'X',
-      ((messageHash >> 1) & 1) === 0 ? 'Z' : 'X',
-    ];
-    const basisChoicesField: ('Z' | 'W')[] = [
-      ...chshFields,
-      ((messageHash >> 2) & 1) === 0 ? 'Z' : 'W',
-      ((messageHash >> 3) & 1) === 0 ? 'Z' : 'W',
-    ];
+    const basisChoicesAnchor: ('Z' | 'X')[] = [...chshAnchors];
+    const basisChoicesField: ('Z' | 'W')[] = [...chshFields];
+    // Remaining 46 pairs use message-hash-driven basis selection
+    for (let i = 0; i < 46; i++) {
+      const bit = (messageHash >> (i % 32)) & 1;
+      basisChoicesAnchor.push(bit === 0 ? 'Z' : 'X');
+      const bit2 = (messageHash >> ((i + 16) % 32)) & 1;
+      basisChoicesField.push(bit2 === 0 ? 'Z' : 'W');
+    }
 
     let backend = selectedBackend;
     if (!backend) {
@@ -1437,7 +1443,7 @@ export async function executeQuantumChannel(
       for (const pub of pubResults) {
         const data = pub?.data;
         if (data?.c?.samples) {
-          rawCounts = countsFromHex(data.c.samples, data.c.num_bits || 12, 4096);
+          rawCounts = countsFromHex(data.c.samples, data.c.num_bits || 100, 4096);
           totalShots = Object.values(rawCounts).reduce((s: number, c: number) => s + c, 0);
         } else if (data?.counts) {
           rawCounts = data.counts;
@@ -1458,7 +1464,7 @@ export async function executeQuantumChannel(
     const quantumCorrelations = bellPairs.map(bp => {
       let same = 0, diff = 0;
       for (const [bitstring, count] of Object.entries(rawCounts)) {
-        const bits = bitstring.padStart(12, '0');
+        const bits = bitstring.padStart(100, '0');
         const a = parseInt(bits[bits.length - 1 - bp.pairIndex * 2]);
         const f = parseInt(bits[bits.length - 1 - bp.pairIndex * 2 - 1]);
         if (a === f) same += count; else diff += count;
