@@ -71,7 +71,6 @@ function QuantumMergeButton() {
   const handleMerge = async () => {
     setLoading(true);
     setMergeResult(null);
-    setSendStatus(null);
     try {
       const { outcome, pct, mergedText } = await runMergeCycle();
       setCycleCount((c) => c + 1);
