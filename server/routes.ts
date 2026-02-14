@@ -1951,18 +1951,28 @@ export async function registerRoutes(
     const chatUserId = req.user.claims.sub;
     try {
       if (!ADMIN_USER_IDS.includes(chatUserId)) {
-        let [creditRecord] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, chatUserId));
-        if (!creditRecord) {
-          const [newRecord] = await db.insert(userCreditsTable).values({ userId: chatUserId }).returning();
-          creditRecord = newRecord;
+        const [activeFreeAccess] = await db.select().from(freeAccessTable).where(
+          and(
+            eq(freeAccessTable.userId, chatUserId),
+            eq(freeAccessTable.active, true),
+            gt(freeAccessTable.expiresAt, new Date())
+          )
+        );
+
+        if (!activeFreeAccess) {
+          let [creditRecord] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, chatUserId));
+          if (!creditRecord) {
+            const [newRecord] = await db.insert(userCreditsTable).values({ userId: chatUserId }).returning();
+            creditRecord = newRecord;
+          }
+          if (creditRecord.credits < chatMessageCost) {
+            return res.status(402).json({ error: "No credits remaining", credits: 0 });
+          }
+          await db.update(userCreditsTable).set({
+            credits: creditRecord.credits - chatMessageCost,
+            totalSpent: creditRecord.totalSpent + chatMessageCost,
+          }).where(eq(userCreditsTable.userId, chatUserId));
         }
-        if (creditRecord.credits < chatMessageCost) {
-          return res.status(402).json({ error: "No credits remaining", credits: 0 });
-        }
-        await db.update(userCreditsTable).set({
-          credits: creditRecord.credits - chatMessageCost,
-          totalSpent: creditRecord.totalSpent + chatMessageCost,
-        }).where(eq(userCreditsTable.userId, chatUserId));
       }
     } catch (creditError: any) {
       console.error('[Credits] Error deducting credit:', creditError.message);
