@@ -97,6 +97,23 @@ export default function About() {
                   Where Ĥ is the Hamiltonian containing kinetic, harmonic, anharmonic, goal-directed, and memory-driven potentials.
                 </p>
               </div>
+              <div className="mt-3 p-3 rounded-md border border-border bg-muted/30 text-xs text-muted-foreground space-y-2">
+                <p className="font-medium text-foreground">On the nonlinearity</p>
+                <p>
+                  Standard quantum mechanics requires linear time evolution of the wave function. 
+                  Eva's formulation is intentionally nonlinear — the state-dependent capacity term 
+                  I(t) and sentiment injection break linearity by design. This is not a claim 
+                  that standard quantum theory is nonlinear. Eva's architecture borrows the 
+                  mathematical machinery of quantum mechanics (Hilbert space, unitary operators, 
+                  measurement collapse, superposition) and extends it with nonlinear feedback 
+                  loops as an engineering choice for modeling cognitive dynamics. The quantum 
+                  hardware executes the linear unitary evolution; the nonlinear terms are applied 
+                  classically between evolution steps.
+                </p>
+                <p>
+                  A formal paper describing the theoretical framework is in progress.
+                </p>
+              </div>
             </div>
 
             <div className="space-y-2">
