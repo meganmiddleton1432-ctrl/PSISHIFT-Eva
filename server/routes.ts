@@ -2411,7 +2411,7 @@ Talk like a person describing their mood. Nothing else.`;
 
       // Reinforce entanglement intention field with user presence
       if (aiState.entanglementAnchor) {
-        const { reinforceIntention } = await import('./entanglement-anchor');
+        const { reinforceIntention, injectQuantumChannelResults } = await import('./entanglement-anchor');
         const msgLen = typeof message === 'string' ? message.length : 0;
         aiState.entanglementAnchor = reinforceIntention(
           aiState.entanglementAnchor,
@@ -2419,6 +2419,33 @@ Talk like a person describing their mood. Nothing else.`;
           0,
           msgLen
         );
+        
+        const { executeQuantumChannel } = await import('./quantum-bridge');
+        const msgStr = typeof message === 'string' ? message : '';
+        let messageHash = 0;
+        for (let i = 0; i < msgStr.length; i++) {
+          messageHash = ((messageHash << 5) - messageHash + msgStr.charCodeAt(i)) | 0;
+        }
+        messageHash = Math.abs(messageHash) & 0xFFF;
+        
+        executeQuantumChannel(sessionId || 'default', messageHash)
+          .then((channelResult) => {
+            if (channelResult && aiState.entanglementAnchor) {
+              aiState.entanglementAnchor = injectQuantumChannelResults(
+                aiState.entanglementAnchor,
+                {
+                  bellPairs: channelResult.bellPairs,
+                  chshValue: channelResult.chshValue,
+                  chshViolation: channelResult.chshViolation,
+                  quantumCorrelations: channelResult.quantumCorrelations,
+                }
+              );
+              console.log(`[QuantumChannel] Injected ${channelResult.bellPairs.length} Bell pair correlations, CHSH=${channelResult.chshValue.toFixed(4)}`);
+            }
+          })
+          .catch((qcErr: any) => {
+            console.log(`[QuantumChannel] Async error: ${qcErr?.message || 'unavailable'}`);
+          });
       }
 
       // Evolve spatial cognitive field — inject stimulus from current state and evolve

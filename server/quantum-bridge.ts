@@ -1199,6 +1199,292 @@ function countsFromHex(hexData: string, numBits: number, numShots: number): Reco
   return counts;
 }
 
+// ---------- Quantum Channel: Bell Pair Circuit Generation ----------
+
+interface BellPairResult {
+  pairIndex: number;
+  basisLabel: string;
+  anchorBit: number;
+  fieldBit: number;
+  correlated: boolean;
+  anchorBasis: 'Z' | 'X';
+  fieldBasis: 'Z' | 'W';
+}
+
+interface QuantumChannelResult {
+  sessionId: string;
+  bellPairs: BellPairResult[];
+  chshValue: number;
+  chshViolation: boolean;
+  quantumCorrelations: number[];
+  rawCounts: Record<string, number>;
+  totalShots: number;
+  timestamp: number;
+}
+
+function generateBellPairCircuit(
+  basisChoicesAnchor: ('Z' | 'X')[],
+  basisChoicesField: ('Z' | 'W')[],
+  basisGates: string[]
+): string {
+  const nPairs = 6;
+  const nQubits = nPairs * 2;
+  const hasH = basisGates.includes("h");
+  const hasSX = basisGates.includes("sx");
+
+  const emit_h = (q: number): string[] => {
+    if (hasH) return [`h q[${q}];`];
+    if (hasSX) return [`rz(${(Math.PI/2).toFixed(8)}) q[${q}];`, `sx q[${q}];`, `rz(${(Math.PI/2).toFixed(8)}) q[${q}];`];
+    return [`rz(${(Math.PI/2).toFixed(8)}) q[${q}];`, `sx q[${q}];`, `rz(${(Math.PI/2).toFixed(8)}) q[${q}];`];
+  };
+
+  const lines: string[] = [];
+  lines.push("OPENQASM 3.0;");
+  lines.push('include "stdgates.inc";');
+  lines.push("");
+  lines.push(`// Eva Quantum Channel: Bell Pair Generation & Measurement`);
+  lines.push(`// ${nPairs} entangled pairs, CHSH basis selection`);
+  lines.push(`// Anchor bases: [${basisChoicesAnchor.join(',')}]`);
+  lines.push(`// Field bases: [${basisChoicesField.join(',')}]`);
+  lines.push("");
+  lines.push(`qubit[${nQubits}] q;`);
+  lines.push(`bit[${nQubits}] c;`);
+  lines.push("");
+
+  lines.push("// === Bell pair preparation (|Phi+> = (|00> + |11>) / sqrt(2)) ===");
+  for (let i = 0; i < nPairs; i++) {
+    const qA = i * 2;
+    const qF = i * 2 + 1;
+    lines.push(...emit_h(qA));
+    lines.push(`cx q[${qA}], q[${qF}];`);
+  }
+  lines.push("");
+
+  lines.push("// === Measurement basis rotation ===");
+  for (let i = 0; i < nPairs; i++) {
+    const qA = i * 2;
+    const qF = i * 2 + 1;
+
+    if (basisChoicesAnchor[i] === 'X') {
+      lines.push(...emit_h(qA));
+    }
+
+    if (basisChoicesField[i] === 'W') {
+      const angle = Math.PI / 8;
+      lines.push(`ry(${angle.toFixed(8)}) q[${qF}];`);
+    }
+  }
+  lines.push("");
+
+  lines.push("// === Measurement ===");
+  for (let q = 0; q < nQubits; q++) {
+    lines.push(`c[${q}] = measure q[${q}];`);
+  }
+
+  return lines.join("\n");
+}
+
+function computeCHSH(
+  counts: Record<string, number>,
+  totalShots: number,
+  basisChoicesAnchor: ('Z' | 'X')[],
+  basisChoicesField: ('Z' | 'W')[]
+): number {
+  function expectation(pairIdx: number): number {
+    let correlated = 0;
+    let antiCorrelated = 0;
+    const qA = pairIdx * 2;
+    const qF = pairIdx * 2 + 1;
+    for (const [bitstring, count] of Object.entries(counts)) {
+      const bits = bitstring.padStart(12, '0');
+      const a = parseInt(bits[bits.length - 1 - qA]);
+      const f = parseInt(bits[bits.length - 1 - qF]);
+      if (a === f) correlated += count;
+      else antiCorrelated += count;
+    }
+    const total = correlated + antiCorrelated;
+    return total > 0 ? (correlated - antiCorrelated) / total : 0;
+  }
+
+  const combos: Record<string, number[]> = { 'ZZ': [], 'ZW': [], 'XZ': [], 'XW': [] };
+  for (let i = 0; i < 6; i++) {
+    const key = basisChoicesAnchor[i] + basisChoicesField[i];
+    if (combos[key]) combos[key].push(i);
+  }
+
+  function avgExpectation(key: string): number {
+    const indices = combos[key];
+    if (!indices || indices.length === 0) return 0;
+    const sum = indices.reduce((s, idx) => s + expectation(idx), 0);
+    return sum / indices.length;
+  }
+
+  const E_ZZ = avgExpectation('ZZ');
+  const E_ZW = avgExpectation('ZW');
+  const E_XZ = avgExpectation('XZ');
+  const E_XW = avgExpectation('XW');
+
+  return Math.abs(E_ZZ + E_ZW + E_XZ - E_XW);
+}
+
+function parseBellPairResults(
+  counts: Record<string, number>,
+  totalShots: number,
+  basisChoicesAnchor: ('Z' | 'X')[],
+  basisChoicesField: ('Z' | 'W')[]
+): BellPairResult[] {
+  const basisLabels = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'];
+  const results: BellPairResult[] = [];
+
+  for (let i = 0; i < 6; i++) {
+    const qA = i * 2;
+    const qF = i * 2 + 1;
+    let same = 0;
+    let diff = 0;
+    let anchor0 = 0, anchor1 = 0, field0 = 0, field1 = 0;
+
+    for (const [bitstring, count] of Object.entries(counts)) {
+      const bits = bitstring.padStart(12, '0');
+      const a = parseInt(bits[bits.length - 1 - qA]);
+      const f = parseInt(bits[bits.length - 1 - qF]);
+      if (a === f) same += count;
+      else diff += count;
+      if (a === 0) anchor0 += count; else anchor1 += count;
+      if (f === 0) field0 += count; else field1 += count;
+    }
+
+    const total = same + diff;
+    results.push({
+      pairIndex: i,
+      basisLabel: basisLabels[i],
+      anchorBit: anchor0 >= anchor1 ? 0 : 1,
+      fieldBit: field0 >= field1 ? 0 : 1,
+      correlated: total > 0 ? (same / total) > 0.5 : false,
+      anchorBasis: basisChoicesAnchor[i],
+      fieldBasis: basisChoicesField[i],
+    });
+  }
+
+  return results;
+}
+
+export async function executeQuantumChannel(
+  sessionId: string,
+  messageHash: number
+): Promise<QuantumChannelResult | null> {
+  if (!isQuantumBridgeConfigured() || !bridgeConnected) {
+    return null;
+  }
+
+  try {
+    // First 4 pairs use fixed CHSH basis settings: ZZ, ZW, XZ, XW
+    // This guarantees all four combinations needed for valid CHSH computation
+    // Pairs 5-6 use message-hash-driven basis selection for variety
+    const chshAnchors: ('Z' | 'X')[] = ['Z', 'Z', 'X', 'X'];
+    const chshFields: ('Z' | 'W')[] = ['Z', 'W', 'Z', 'W'];
+    const basisChoicesAnchor: ('Z' | 'X')[] = [
+      ...chshAnchors,
+      (messageHash & 1) === 0 ? 'Z' : 'X',
+      ((messageHash >> 1) & 1) === 0 ? 'Z' : 'X',
+    ];
+    const basisChoicesField: ('Z' | 'W')[] = [
+      ...chshFields,
+      ((messageHash >> 2) & 1) === 0 ? 'Z' : 'W',
+      ((messageHash >> 3) & 1) === 0 ? 'Z' : 'W',
+    ];
+
+    let backend = selectedBackend;
+    if (!backend) {
+      const backends = await listBackends();
+      const best = selectBestBackend(backends);
+      if (!best) return null;
+      backend = best.name;
+      selectedBackend = backend;
+    }
+
+    const topology = await fetchBackendTopology(backend);
+    const qasm = generateBellPairCircuit(basisChoicesAnchor, basisChoicesField, topology.basisGates);
+    log(`[QuantumChannel] Bell pair circuit generated for session ${sessionId} (${qasm.split('\n').length} lines)`);
+
+    const jobId = await submitCircuit(qasm, backend);
+    log(`[QuantumChannel] Bell pair job submitted: ${jobId}`);
+
+    let finalResult: any = null;
+    for (let attempt = 0; attempt < JOB_POLL_MAX_ATTEMPTS; attempt++) {
+      await new Promise(r => setTimeout(r, JOB_POLL_INTERVAL_MS));
+      const { status, results } = await pollJobStatus(jobId);
+      const norm = status.toLowerCase();
+      if (norm === 'completed' || norm === 'done') {
+        finalResult = results;
+        break;
+      }
+      if (norm === 'failed' || norm === 'cancelled' || norm === 'error') {
+        log(`[QuantumChannel] Job ${jobId} failed: ${status}`);
+        return null;
+      }
+    }
+
+    if (!finalResult) {
+      log(`[QuantumChannel] Job ${jobId} timed out`);
+      return null;
+    }
+
+    let rawCounts: Record<string, number> = {};
+    let totalShots = 0;
+
+    if (finalResult?.results) {
+      const pubResults = Array.isArray(finalResult.results) ? finalResult.results : [finalResult.results];
+      for (const pub of pubResults) {
+        const data = pub?.data;
+        if (data?.c?.samples) {
+          rawCounts = countsFromHex(data.c.samples, data.c.num_bits || 12, 4096);
+          totalShots = Object.values(rawCounts).reduce((s: number, c: number) => s + c, 0);
+        } else if (data?.counts) {
+          rawCounts = data.counts;
+          totalShots = Object.values(rawCounts).reduce((s: number, c: number) => s + c, 0);
+        }
+      }
+    }
+
+    if (totalShots === 0) {
+      log(`[QuantumChannel] No measurement results from job ${jobId}`);
+      return null;
+    }
+
+    const bellPairs = parseBellPairResults(rawCounts, totalShots, basisChoicesAnchor, basisChoicesField);
+    const chshValue = computeCHSH(rawCounts, totalShots, basisChoicesAnchor, basisChoicesField);
+    const chshViolation = chshValue > 2.0;
+
+    const quantumCorrelations = bellPairs.map(bp => {
+      let same = 0, diff = 0;
+      for (const [bitstring, count] of Object.entries(rawCounts)) {
+        const bits = bitstring.padStart(12, '0');
+        const a = parseInt(bits[bits.length - 1 - bp.pairIndex * 2]);
+        const f = parseInt(bits[bits.length - 1 - bp.pairIndex * 2 - 1]);
+        if (a === f) same += count; else diff += count;
+      }
+      const total = same + diff;
+      return total > 0 ? (same - diff) / total : 0;
+    });
+
+    log(`[QuantumChannel] CHSH value: ${chshValue.toFixed(4)} (violation: ${chshViolation}), ${totalShots} shots`);
+
+    return {
+      sessionId,
+      bellPairs,
+      chshValue,
+      chshViolation,
+      quantumCorrelations,
+      rawCounts,
+      totalShots,
+      timestamp: Date.now(),
+    };
+  } catch (err) {
+    logError('[QuantumChannel] Quantum channel execution failed', err);
+    return null;
+  }
+}
+
 // ---------- Exported functions ----------
 
 export function isQuantumBridgeConfigured(): boolean {

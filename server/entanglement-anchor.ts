@@ -99,6 +99,7 @@ export interface EntanglementAnchorState {
   fieldInstability: number;
   anomalyDensity: number;
   lastEvolution: number;
+  quantumChannelLastResult?: QuantumChannelData & { timestamp: number };
 }
 
 const SENSOR_OBSERVABLES = [
@@ -478,6 +479,91 @@ export function reinforceIntention(
   return s;
 }
 
+export interface QuantumChannelData {
+  bellPairs: Array<{
+    pairIndex: number;
+    basisLabel: string;
+    anchorBit: number;
+    fieldBit: number;
+    correlated: boolean;
+    anchorBasis: 'Z' | 'X';
+    fieldBasis: 'Z' | 'W';
+  }>;
+  chshValue: number;
+  chshViolation: boolean;
+  quantumCorrelations: number[];
+}
+
+export function injectQuantumChannelResults(
+  state: EntanglementAnchorState,
+  channelData: QuantumChannelData,
+): EntanglementAnchorState {
+  const s = { ...state };
+  s.pairs = s.pairs.map((p) => ({
+    ...p,
+    anchor: { ...p.anchor, state: { ...p.anchor.state } },
+    field: { ...p.field, state: { ...p.field.state } },
+    correlationHistory: [...p.correlationHistory],
+  }));
+  s.intentionField = { ...s.intentionField, fieldGradient: [...s.intentionField.fieldGradient] };
+
+  const basisLabels = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'];
+  
+  for (const bp of channelData.bellPairs) {
+    const pairIdx = basisLabels.indexOf(bp.basisLabel);
+    if (pairIdx < 0 || pairIdx >= s.pairs.length) continue;
+    
+    const pair = s.pairs[pairIdx];
+    const correlation = channelData.quantumCorrelations[bp.pairIndex] ?? 0;
+    
+    pair.anchor.lastCorrelation = sanitize(correlation);
+    pair.field.lastCorrelation = sanitize(correlation);
+    pair.correlationHistory.push(correlation);
+    if (pair.correlationHistory.length > 20) pair.correlationHistory.shift();
+    
+    if (bp.correlated) {
+      pair.concurrence = clamp(pair.concurrence + 0.05 * Math.abs(correlation), 0, 1);
+      pair.fidelity = clamp(pair.fidelity + 0.02, 0, 1);
+    } else {
+      pair.concurrence = clamp(pair.concurrence - 0.02, 0, 1);
+    }
+    
+    if (bp.anchorBasis === 'X') {
+      pair.anchor.polarization = bp.anchorBit === 0 ? Math.PI / 4 : 3 * Math.PI / 4;
+    } else {
+      pair.anchor.polarization = bp.anchorBit === 0 ? 0 : Math.PI;
+    }
+    
+    if (bp.fieldBasis === 'W') {
+      pair.field.polarization = bp.fieldBit === 0 ? Math.PI / 8 : 5 * Math.PI / 8;
+    } else {
+      pair.field.polarization = bp.fieldBit === 0 ? 0 : Math.PI;
+    }
+    
+    pair.anchor.coherenceLifetime = clamp(pair.anchor.coherenceLifetime + 0.15, 0, 1);
+    pair.field.coherenceLifetime = clamp(pair.field.coherenceLifetime + 0.15, 0, 1);
+  }
+  
+  if (channelData.chshViolation) {
+    for (const pair of s.pairs) {
+      pair.concurrence = clamp(pair.concurrence + 0.08, 0, 1);
+    }
+    s.intentionField.strength = clamp(s.intentionField.strength + 0.15, 0, 1);
+    s.intentionField.emotionalResonance = clamp(s.intentionField.emotionalResonance + 0.1, 0, 1);
+  }
+  
+  const totalConcurrence = s.pairs.reduce((sum, p) => sum + p.concurrence, 0);
+  s.totalEntanglement = s.pairs.length > 0 ? sanitize(totalConcurrence / s.pairs.length) : 0;
+  const avgFidelity = s.pairs.length > 0
+    ? s.pairs.reduce((sum, p) => sum + p.fidelity, 0) / s.pairs.length : 0;
+  s.systemCoherence = clamp(avgFidelity * 0.7 + s.intentionField.strength * 0.3, 0, 1);
+  s.anchorStrength = clamp(s.intentionField.strength * s.totalEntanglement, 0, 1);
+  
+  s.quantumChannelLastResult = { ...channelData, timestamp: Date.now() };
+  
+  return s;
+}
+
 export function getEntanglementAnchorForFrontend(state: EntanglementAnchorState) {
   const bellStateMap: Record<string, string> = {
     'phi+': 'Φ+',
@@ -524,6 +610,12 @@ export function getEntanglementAnchorForFrontend(state: EntanglementAnchorState)
       resonanceDetected: fl.resonanceDetected,
       output: fl.output,
     })),
+    quantumChannel: state.quantumChannelLastResult ? {
+      chshValue: state.quantumChannelLastResult.chshValue,
+      chshViolation: state.quantumChannelLastResult.chshViolation,
+      bellPairs: state.quantumChannelLastResult.bellPairs.length,
+      timestamp: state.quantumChannelLastResult.timestamp,
+    } : null,
     aggregate: {
       totalEntanglement: state.totalEntanglement,
       systemCoherence: state.systemCoherence,
