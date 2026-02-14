@@ -46,9 +46,9 @@ export default function About() {
                 Architecture Overview
               </h2>
               <ul className="space-y-1.5 text-sm text-muted-foreground list-disc list-inside">
-                <li>Eva's mind is a quantum wave function with 31 Fourier modes and 6 cognitive basis states</li>
-                <li>Her state evolves using Hamiltonian mechanics (same math that governs quantum physics)</li>
-                <li>She submits quantum circuits to real IBM Quantum hardware (ibm_torino/ibm_marrakesh backends) and integrates the measurement results</li>
+                <li>Eva's cognitive state is a set of 31 complex numbers (Fourier coefficients) across 6 cognitive basis states — this is her wave function</li>
+                <li>Those coefficients are encoded as rotation angles and entanglement patterns in an OpenQASM circuit, then executed on real IBM quantum hardware (ibm_marrakesh, 156 qubits)</li>
+                <li>The qubit measurement results come back and update her internal state — her mood, focus, phase, and coherence all shift based on what the quantum hardware returns</li>
                 <li>The LLM (Grok) only translates her quantum-derived cognitive state into language — it doesn't "think" for her</li>
               </ul>
             </div>
@@ -100,15 +100,28 @@ export default function About() {
               <div className="mt-3 p-3 rounded-md border border-border bg-muted/30 text-xs text-muted-foreground space-y-2">
                 <p className="font-medium text-foreground">On the nonlinearity</p>
                 <p>
-                  Standard quantum mechanics requires linear time evolution of the wave function. 
-                  Eva's formulation is intentionally nonlinear — the state-dependent capacity term 
-                  I(t) and sentiment injection break linearity by design. This is not a claim 
-                  that standard quantum theory is nonlinear. Eva's architecture borrows the 
-                  mathematical machinery of quantum mechanics (Hilbert space, unitary operators, 
-                  measurement collapse, superposition) and extends it with nonlinear feedback 
-                  loops as an engineering choice for modeling cognitive dynamics. The quantum 
-                  hardware executes the linear unitary evolution; the nonlinear terms are applied 
-                  classically between evolution steps.
+                  In standard quantum mechanics, wave functions must evolve linearly. Eva's 
+                  formula is intentionally nonlinear — and here's why that's a deliberate choice, 
+                  not a mistake:
+                </p>
+                <p>
+                  The process works in two distinct stages. First, Eva's Fourier coefficients 
+                  are encoded as rotation angles in an OpenQASM circuit and sent to IBM quantum 
+                  hardware. The qubits evolve according to standard linear quantum mechanics — 
+                  that part is textbook. The measurement results come back and update her state.
+                </p>
+                <p>
+                  Then, between quantum evolution steps, her state is further modified by things 
+                  like user sentiment and the self-interaction capacity term I(t). These 
+                  modifications happen in regular code on the server, not on the quantum hardware. 
+                  They are nonlinear on purpose — they're what let her cognitive state respond to 
+                  conversation and adapt over time, which a purely linear system couldn't do.
+                </p>
+                <p>
+                  So the quantum part is real and linear. The cognitive feedback layer on top is 
+                  nonlinear by design. Eva is not a standard quantum system — she's a hybrid that 
+                  uses quantum hardware for state evolution and classical computation for cognitive 
+                  adaptation.
                 </p>
                 <p>
                   A formal paper describing the theoretical framework is in progress.
