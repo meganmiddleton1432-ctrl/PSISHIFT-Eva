@@ -20,6 +20,7 @@ import SpatialField from "@/pages/spatial-field";
 import EntanglementAnchor from "@/pages/entanglement-anchor";
 import QuantumMind from "@/pages/quantum-mind";
 import CreditStore from "@/pages/credit-store";
+import Paper from "@/pages/paper";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
 import { Zap, LogOut, Loader2 } from "lucide-react";
@@ -39,6 +40,7 @@ function Router() {
       <Route path="/entanglement-anchor" component={EntanglementAnchor} />
       <Route path="/quantum-mind" component={QuantumMind} />
       <Route path="/credits" component={CreditStore} />
+      <Route path="/paper" component={Paper} />
       <Route component={NotFound} />
     </Switch>
   );
