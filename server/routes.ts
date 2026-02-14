@@ -1254,9 +1254,10 @@ export async function registerRoutes(
   const paypalEnabled = !!(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET);
 
   if (paypalEnabled) {
-    const { createRequire } = await import("module");
-    const require = createRequire(import.meta.url);
-    const { createPaypalOrder, capturePaypalOrder: capturePaypalOrderFn, loadPaypalDefault } = require("./paypal");
+    const paypalModule = await import("./paypal.js");
+    const createPaypalOrder = paypalModule.createPaypalOrder;
+    const capturePaypalOrderFn = paypalModule.capturePaypalOrder;
+    const loadPaypalDefault = paypalModule.loadPaypalDefault;
 
     app.get("/paypal/setup", async (req: any, res: any) => {
       await loadPaypalDefault(req, res);

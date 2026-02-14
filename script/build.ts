@@ -6,6 +6,7 @@ import { rm, readFile } from "fs/promises";
 // which helps cold start times
 const allowlist = [
   "@google/generative-ai",
+  "@paypal/paypal-server-sdk",
   "axios",
   "complex.js",
   "connect-pg-simple",
