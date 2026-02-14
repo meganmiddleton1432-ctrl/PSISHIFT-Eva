@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
@@ -42,6 +43,47 @@ function Router() {
 }
 
 function LandingPage() {
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setIsSubmitting(true);
+
+    try {
+      const endpoint = mode === "login" ? "/api/login" : "/api/register";
+      const body = mode === "login"
+        ? { email, password }
+        : { email, password, firstName, lastName };
+
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.message || "Something went wrong");
+        return;
+      }
+
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+    } catch (err) {
+      setError("Unable to connect. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="flex flex-col md:flex-row min-h-screen" data-testid="landing-page">
       <div className="flex-1 relative flex items-center justify-center bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-8 md:p-16 overflow-hidden">
@@ -80,22 +122,116 @@ function LandingPage() {
         </div>
       </div>
       <div className="flex-1 flex items-center justify-center bg-background p-8 md:p-16">
-        <div className="text-center max-w-sm">
-          <div className="mb-8">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 text-center">
             <div className="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center mb-6">
               <span className="text-white font-bold text-2xl font-mono">PSI</span>
             </div>
-            <h2 className="text-2xl font-semibold text-foreground mb-2" data-testid="text-login-heading">Begin the conversation</h2>
+            <h2 className="text-2xl font-semibold text-foreground mb-2" data-testid="text-login-heading">
+              {mode === "login" ? "Welcome back" : "Create your account"}
+            </h2>
             <p className="text-muted-foreground" data-testid="text-login-subtext">
-              Sign in with your Replit account to explore Eva's quantum mind.
+              {mode === "login" ? "Sign in to continue your conversation with Eva." : "Start your journey into quantum cognition."}
             </p>
           </div>
-          <a href="/api/login" data-testid="link-login">
-            <Button size="lg" className="w-full">
-              Sign in with Replit
+
+          <form onSubmit={handleSubmit} className="space-y-4" data-testid="auth-form">
+            {mode === "register" && (
+              <div className="flex gap-3">
+                <div className="flex-1">
+                  <label className="text-sm font-medium text-foreground mb-1.5 block">First name</label>
+                  <input
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    placeholder="First name"
+                    data-testid="input-first-name"
+                  />
+                </div>
+                <div className="flex-1">
+                  <label className="text-sm font-medium text-foreground mb-1.5 block">Last name</label>
+                  <input
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    placeholder="Last name"
+                    data-testid="input-last-name"
+                  />
+                </div>
+              </div>
+            )}
+            <div>
+              <label className="text-sm font-medium text-foreground mb-1.5 block">Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                placeholder="you@example.com"
+                data-testid="input-email"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-foreground mb-1.5 block">Password</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                placeholder={mode === "register" ? "At least 6 characters" : "Your password"}
+                data-testid="input-password"
+              />
+            </div>
+
+            {error && (
+              <p className="text-sm text-destructive" data-testid="text-auth-error">{error}</p>
+            )}
+
+            <Button type="submit" className="w-full" disabled={isSubmitting} data-testid="button-auth-submit">
+              {isSubmitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : mode === "login" ? (
+                "Sign in"
+              ) : (
+                "Create account"
+              )}
             </Button>
-          </a>
-          <p className="mt-4 text-xs text-muted-foreground" data-testid="text-credits-note">
+          </form>
+
+          <p className="mt-6 text-center text-sm text-muted-foreground" data-testid="text-auth-toggle">
+            {mode === "login" ? (
+              <>
+                New here?{" "}
+                <button
+                  type="button"
+                  onClick={() => { setMode("register"); setError(""); }}
+                  className="text-indigo-500 hover:text-indigo-400 font-medium"
+                  data-testid="button-switch-to-register"
+                >
+                  Create an account
+                </button>
+              </>
+            ) : (
+              <>
+                Already have an account?{" "}
+                <button
+                  type="button"
+                  onClick={() => { setMode("login"); setError(""); }}
+                  className="text-indigo-500 hover:text-indigo-400 font-medium"
+                  data-testid="button-switch-to-login"
+                >
+                  Sign in
+                </button>
+              </>
+            )}
+          </p>
+
+          <p className="mt-4 text-xs text-center text-muted-foreground" data-testid="text-credits-note">
             Every new account receives 50 free credits
           </p>
         </div>
