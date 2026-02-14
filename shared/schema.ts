@@ -479,6 +479,58 @@ export const insertFreeAccessSchema = createInsertSchema(freeAccessTable).omit({
 export type InsertFreeAccess = z.infer<typeof insertFreeAccessSchema>;
 export type FreeAccess = typeof freeAccessTable.$inferSelect;
 
+// Discount codes for credit purchases
+export const discountCodesTable = pgTable("discount_codes", {
+  id: serial("id").primaryKey(),
+  code: varchar("code", { length: 30 }).notNull().unique(),
+  userId: varchar("user_id").references(() => users.id),
+  discountPercent: integer("discount_percent").notNull(),
+  type: varchar("type", { length: 30 }).notNull(),
+  used: boolean("used").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at"),
+});
+
+export const insertDiscountCodeSchema = createInsertSchema(discountCodesTable).omit({ id: true, createdAt: true });
+export type InsertDiscountCode = z.infer<typeof insertDiscountCodeSchema>;
+export type DiscountCode = typeof discountCodesTable.$inferSelect;
+
+// Purchase history for tracking user loyalty
+export const purchaseHistoryTable = pgTable("purchase_history", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  packageId: varchar("package_id").notNull(),
+  credits: integer("credits").notNull(),
+  amountPaid: varchar("amount_paid").notNull(),
+  originalPrice: varchar("original_price").notNull(),
+  discountCodeUsed: varchar("discount_code_used"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertPurchaseHistorySchema = createInsertSchema(purchaseHistoryTable).omit({ id: true, createdAt: true });
+export type InsertPurchaseHistory = z.infer<typeof insertPurchaseHistorySchema>;
+export type PurchaseHistory = typeof purchaseHistoryTable.$inferSelect;
+
+// Subscriptions for recurring credit access
+export const subscriptionsTable = pgTable("subscriptions", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  plan: varchar("plan", { length: 30 }).notNull(),
+  status: varchar("status", { length: 20 }).default("active").notNull(),
+  creditsPerMonth: integer("credits_per_month").notNull(),
+  pricePerMonth: varchar("price_per_month").notNull(),
+  paypalSubscriptionId: varchar("paypal_subscription_id"),
+  safetyCodesGranted: boolean("safety_codes_granted").default(false).notNull(),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  cancelledAt: timestamp("cancelled_at"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertSubscriptionSchema = createInsertSchema(subscriptionsTable).omit({ id: true, createdAt: true, startedAt: true });
+export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
+export type Subscription = typeof subscriptionsTable.$inferSelect;
+
 // Re-export chat models for integrations
 export * from "./models/chat";
 export * from "./models/auth";

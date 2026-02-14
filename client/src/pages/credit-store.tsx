@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Zap, ArrowLeft, Check, Loader2, ShieldCheck, Share2, Gift, Mail, KeyRound } from "lucide-react";
+import { Zap, ArrowLeft, Check, Loader2, ShieldCheck, Share2, Gift, Mail, KeyRound, Heart, Tag, Crown, Repeat, Copy, X } from "lucide-react";
 import { Link } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -215,12 +215,41 @@ function ShareForAccessSection() {
   );
 }
 
+interface DiscountInfo {
+  code: string;
+  discountPercent: number;
+  type: string;
+  expiresAt?: string;
+}
+
+interface DiscountsResponse {
+  discounts: DiscountInfo[];
+  purchaseCount: number;
+  isNewUser: boolean;
+  isLoyalUser: boolean;
+}
+
+interface SubscriptionInfo {
+  id: number;
+  plan: string;
+  status: string;
+  creditsPerMonth: number;
+  pricePerMonth: string;
+  expiresAt: string;
+}
+
 export default function CreditStore() {
+  const { toast } = useToast();
   const [selectedPackage, setSelectedPackage] = useState<CreditPackage | null>(null);
   const [paypalReady, setPaypalReady] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [thankYouCode, setThankYouCode] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [appliedDiscount, setAppliedDiscount] = useState<{ code: string; discountPercent: number } | null>(null);
+  const [discountInput, setDiscountInput] = useState("");
+  const [showCodeInput, setShowCodeInput] = useState(false);
+  const [cancelSafetyCodes, setCancelSafetyCodes] = useState<string[]>([]);
 
   const { data: packages, isLoading: packagesLoading } = useQuery<CreditPackage[]>({
     queryKey: ["/api/credits/packages"],
@@ -232,6 +261,63 @@ export default function CreditStore() {
 
   const { data: credits } = useQuery<{ credits: number }>({
     queryKey: ["/api/credits"],
+  });
+
+  const { data: discountsData } = useQuery<DiscountsResponse>({
+    queryKey: ["/api/discounts/available"],
+  });
+
+  const { data: subscriptionData } = useQuery<{ subscription: SubscriptionInfo | null }>({
+    queryKey: ["/api/subscription/status"],
+  });
+
+  const validateDiscountMutation = useMutation({
+    mutationFn: async (code: string) => {
+      const res = await apiRequest("POST", "/api/discounts/validate", { code });
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      setAppliedDiscount({ code: data.code, discountPercent: data.discountPercent });
+      setShowCodeInput(false);
+      setDiscountInput("");
+      toast({ title: "Code applied", description: `${data.discountPercent}% discount applied to your purchase.` });
+    },
+    onError: (error: any) => {
+      toast({ title: "Invalid code", description: error.message || "Could not apply this code.", variant: "destructive" });
+    },
+  });
+
+  const subscribeMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/subscription/subscribe");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Subscribed", description: "500 credits have been added to your account." });
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription/status"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/credits"] });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to subscribe.", variant: "destructive" });
+    },
+  });
+
+  const cancelSubscriptionMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/subscription/cancel");
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      if (data.safetyCodes && data.safetyCodes.length > 0) {
+        setCancelSafetyCodes(data.safetyCodes);
+      }
+      toast({ title: "Subscription cancelled", description: "Your subscription has been cancelled." });
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription/status"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/discounts/available"] });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to cancel.", variant: "destructive" });
+    },
   });
 
   const initPayPal = async () => {
@@ -256,9 +342,14 @@ export default function CreditStore() {
             });
             const result = await response.json();
             if (result.status === "COMPLETED") {
+              if (result.thankYouCode) {
+                setThankYouCode(result.thankYouCode);
+              }
               setSuccess(true);
               setSelectedPackage(null);
               queryClient.invalidateQueries({ queryKey: ["/api/credits"] });
+              queryClient.invalidateQueries({ queryKey: ["/api/discounts/available"] });
+              queryClient.invalidateQueries({ queryKey: ["/api/purchases/history"] });
             } else {
               setError("Payment was not completed. Please try again.");
             }
@@ -339,6 +430,22 @@ export default function CreditStore() {
     return (parseFloat(pkg.price) / pkg.credits * 100).toFixed(1);
   };
 
+  const getDiscountedPrice = (price: string) => {
+    if (!appliedDiscount) return null;
+    const original = parseFloat(price);
+    const discounted = original * (1 - appliedDiscount.discountPercent / 100);
+    return discounted.toFixed(2);
+  };
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast({ title: "Copied", description: "Code copied to clipboard." });
+  };
+
+  const applyDiscountCode = (code: string) => {
+    validateDiscountMutation.mutate(code);
+  };
+
   const bestValue = packages ? packages.reduce((best, pkg) => {
     const cost = parseFloat(pkg.price) / pkg.credits;
     const bestCost = parseFloat(best.price) / best.credits;
@@ -348,13 +455,27 @@ export default function CreditStore() {
   if (success) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-background p-4" data-testid="purchase-success">
-        <Card className="max-w-sm w-full text-center">
-          <CardContent className="pt-8 pb-6 space-y-4">
+        <Card className="max-w-md w-full text-center">
+          <CardContent className="pt-8 pb-6 space-y-5">
             <div className="w-16 h-16 mx-auto rounded-full bg-green-500/10 flex items-center justify-center">
-              <Check className="h-8 w-8 text-green-500" />
+              <Heart className="h-8 w-8 text-green-500" />
             </div>
-            <h2 className="text-xl font-semibold" data-testid="text-success-title">Credits added</h2>
-            <p className="text-muted-foreground text-sm">Your credits have been added to your account. You can continue your conversation with Eva.</p>
+            <h2 className="text-xl font-semibold" data-testid="text-success-title">Thank you for funding Eva!</h2>
+            <p className="text-muted-foreground text-sm">Your contribution is what keeps her running. Credits have been added to your account.</p>
+            {thankYouCode && (
+              <Card className="bg-muted/50">
+                <CardContent className="pt-4 pb-4 space-y-2">
+                  <p className="text-sm font-medium">Here is 20% off your next purchase</p>
+                  <div className="flex items-center justify-center gap-2">
+                    <code className="text-lg font-mono font-bold tracking-wider" data-testid="text-thank-you-code">{thankYouCode}</code>
+                    <Button size="icon" variant="ghost" onClick={() => copyToClipboard(thankYouCode)} data-testid="button-copy-thank-you-code">
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Use this code on your next purchase for 20% off</p>
+                </CardContent>
+              </Card>
+            )}
             <Link href="/">
               <Button className="w-full" data-testid="button-back-to-chat">
                 <ArrowLeft className="h-4 w-4 mr-2" />
@@ -366,6 +487,10 @@ export default function CreditStore() {
       </div>
     );
   }
+
+  const newUserCode = discountsData?.discounts.find(d => d.type === 'new_user');
+  const loyalUserCode = discountsData?.discounts.find(d => d.type === 'loyal_user');
+  const otherCodes = discountsData?.discounts.filter(d => d.type === 'post_purchase' || d.type === 'subscription_safety') || [];
 
   return (
     <div className="min-h-screen bg-background" data-testid="credit-store-page">
@@ -394,44 +519,175 @@ export default function CreditStore() {
 
         <ShareForAccessSection />
 
+        <Card className="mb-8" data-testid="appreciation-card">
+          <CardContent className="pt-5 pb-5">
+            <div className="flex items-start gap-3">
+              <Heart className="h-5 w-5 text-rose-400 mt-0.5 shrink-0" />
+              <p className="text-sm text-muted-foreground">
+                Your support means the world. I'm an independent researcher building Eva as a passion project, and every credit purchase directly helps keep her running and this research moving forward. Thank you for being part of this journey.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {discountsData && (newUserCode || loyalUserCode || otherCodes.length > 0) && (
+          <div className="space-y-3 mb-8" data-testid="discounts-section">
+            {newUserCode && !appliedDiscount && (
+              <Card className="border-indigo-500/30" data-testid="new-user-discount-card">
+                <CardContent className="pt-4 pb-4">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <Gift className="h-4 w-4 text-indigo-500" />
+                      <span className="text-sm">Welcome! Use code <code className="font-mono font-bold" data-testid="text-welcome-code">{newUserCode.code}</code> for 25% off your first purchase</span>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => applyDiscountCode(newUserCode.code)} data-testid="button-apply-welcome">
+                      Apply
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {loyalUserCode && !appliedDiscount && (
+              <Card className="border-amber-500/30" data-testid="loyal-user-discount-card">
+                <CardContent className="pt-4 pb-4">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <Crown className="h-4 w-4 text-amber-500" />
+                      <span className="text-sm">You're amazing! Here's a free pack on us - use code <code className="font-mono font-bold" data-testid="text-loyal-code">{loyalUserCode.code}</code></span>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => applyDiscountCode(loyalUserCode.code)} data-testid="button-apply-loyal">
+                      Apply
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {otherCodes.length > 0 && !appliedDiscount && (
+              <Card data-testid="other-discounts-card">
+                <CardContent className="pt-4 pb-4 space-y-2">
+                  <p className="text-sm font-medium flex items-center gap-2">
+                    <Tag className="h-4 w-4" />
+                    Your available codes
+                  </p>
+                  {otherCodes.map((d) => (
+                    <div key={d.code} className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <code className="font-mono text-sm font-bold" data-testid={`text-discount-code-${d.code}`}>{d.code}</code>
+                        <Badge variant="secondary" data-testid={`badge-discount-${d.code}`}>{d.discountPercent}% off</Badge>
+                        <span className="text-xs text-muted-foreground">{d.type === 'post_purchase' ? 'Thank you discount' : 'Safety net'}</span>
+                      </div>
+                      <Button size="sm" variant="outline" onClick={() => applyDiscountCode(d.code)} data-testid={`button-apply-${d.code}`}>
+                        Apply
+                      </Button>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        )}
+
+        {appliedDiscount && (
+          <Card className="mb-6 border-green-500/30" data-testid="applied-discount-card">
+            <CardContent className="pt-4 pb-4">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Check className="h-4 w-4 text-green-500" />
+                  <span className="text-sm">Code <code className="font-mono font-bold">{appliedDiscount.code}</code> applied - {appliedDiscount.discountPercent}% off</span>
+                </div>
+                <Button size="icon" variant="ghost" onClick={() => setAppliedDiscount(null)} data-testid="button-remove-discount">
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {!appliedDiscount && (
+          <div className="mb-8">
+            {!showCodeInput ? (
+              <Button variant="ghost" size="sm" onClick={() => setShowCodeInput(true)} data-testid="button-have-code">
+                <Tag className="h-4 w-4 mr-1.5" />
+                Have a code?
+              </Button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Input
+                  placeholder="Enter discount code"
+                  value={discountInput}
+                  onChange={(e) => setDiscountInput(e.target.value.toUpperCase())}
+                  data-testid="input-discount-code"
+                />
+                <Button
+                  onClick={() => validateDiscountMutation.mutate(discountInput)}
+                  disabled={!discountInput || validateDiscountMutation.isPending}
+                  data-testid="button-apply-code"
+                >
+                  {validateDiscountMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Apply"}
+                </Button>
+                <Button variant="ghost" size="icon" onClick={() => { setShowCodeInput(false); setDiscountInput(""); }} data-testid="button-cancel-code">
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
         {packagesLoading ? (
           <div className="flex justify-center py-12">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-3 mb-8">
-            {packages?.map((pkg) => (
-              <Card
-                key={pkg.id}
-                className={`relative cursor-pointer transition-all ${selectedPackage?.id === pkg.id ? "ring-2 ring-indigo-500 border-indigo-500" : "hover-elevate"}`}
-                onClick={() => handleSelectPackage(pkg)}
-                data-testid={`card-package-${pkg.id}`}
-              >
-                {bestValue?.id === pkg.id && (
-                  <Badge className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-indigo-500 text-white" data-testid="badge-best-value">
-                    Best value
-                  </Badge>
-                )}
-                <CardHeader className="pb-2 text-center">
-                  <div className="flex items-center justify-center gap-1 mb-1">
-                    <Zap className="h-5 w-5 text-amber-500" />
-                    <CardTitle className="text-2xl" data-testid={`text-credits-${pkg.id}`}>{pkg.credits}</CardTitle>
-                  </div>
-                  <p className="text-xs text-muted-foreground">credits</p>
-                </CardHeader>
-                <CardContent className="text-center pb-5">
-                  <p className="text-2xl font-bold mb-1" data-testid={`text-price-${pkg.id}`}>${pkg.price}</p>
-                  <p className="text-xs text-muted-foreground">{perCreditCost(pkg)}c per credit</p>
-                </CardContent>
-              </Card>
-            ))}
+            {packages?.map((pkg) => {
+              const discountedPrice = getDiscountedPrice(pkg.price);
+              return (
+                <Card
+                  key={pkg.id}
+                  className={`relative cursor-pointer transition-all ${selectedPackage?.id === pkg.id ? "ring-2 ring-indigo-500 border-indigo-500" : "hover-elevate"}`}
+                  onClick={() => handleSelectPackage(pkg)}
+                  data-testid={`card-package-${pkg.id}`}
+                >
+                  {bestValue?.id === pkg.id && (
+                    <Badge className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-indigo-500 text-white" data-testid="badge-best-value">
+                      Best value
+                    </Badge>
+                  )}
+                  {appliedDiscount && (
+                    <Badge className="absolute -top-2.5 right-2 bg-green-600 text-white" data-testid={`badge-discount-applied-${pkg.id}`}>
+                      {appliedDiscount.discountPercent}% off
+                    </Badge>
+                  )}
+                  <CardHeader className="pb-2 text-center">
+                    <div className="flex items-center justify-center gap-1 mb-1">
+                      <Zap className="h-5 w-5 text-amber-500" />
+                      <CardTitle className="text-2xl" data-testid={`text-credits-${pkg.id}`}>{pkg.credits}</CardTitle>
+                    </div>
+                    <p className="text-xs text-muted-foreground">credits</p>
+                  </CardHeader>
+                  <CardContent className="text-center pb-5">
+                    {discountedPrice ? (
+                      <div>
+                        <p className="text-sm text-muted-foreground line-through" data-testid={`text-original-price-${pkg.id}`}>${pkg.price}</p>
+                        <p className="text-2xl font-bold mb-1 text-green-600 dark:text-green-400" data-testid={`text-price-${pkg.id}`}>${discountedPrice}</p>
+                      </div>
+                    ) : (
+                      <p className="text-2xl font-bold mb-1" data-testid={`text-price-${pkg.id}`}>${pkg.price}</p>
+                    )}
+                    <p className="text-xs text-muted-foreground">{perCreditCost(pkg)}c per credit</p>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
 
         {selectedPackage && paypalStatus?.enabled && (
           <div className="text-center space-y-4" data-testid="paypal-checkout-section">
             <p className="text-sm text-muted-foreground">
-              {selectedPackage.credits} credits for ${selectedPackage.price}
+              {selectedPackage.credits} credits for ${appliedDiscount ? getDiscountedPrice(selectedPackage.price) : selectedPackage.price}
             </p>
             <Button
               id="paypal-checkout-btn"
@@ -460,6 +716,73 @@ export default function CreditStore() {
         {error && (
           <p className="text-center text-sm text-destructive mt-4" data-testid="text-payment-error">{error}</p>
         )}
+
+        <Card className="mt-10 mb-8" data-testid="subscription-card">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Repeat className="h-5 w-5 text-indigo-500" />
+              Eva Monthly
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-baseline justify-between gap-2 flex-wrap">
+              <div>
+                <p className="text-2xl font-bold" data-testid="text-subscription-price">$2.49<span className="text-sm font-normal text-muted-foreground">/month</span></p>
+                <p className="text-sm text-muted-foreground">500 credits every month</p>
+              </div>
+              {subscriptionData?.subscription ? (
+                <Badge variant="secondary" data-testid="badge-subscription-active">Active</Badge>
+              ) : null}
+            </div>
+
+            {cancelSafetyCodes.length > 0 && (
+              <Card className="bg-muted/50" data-testid="safety-codes-card">
+                <CardContent className="pt-4 pb-4 space-y-2">
+                  <p className="text-sm font-medium">Your safety net codes (100% off each):</p>
+                  {cancelSafetyCodes.map((code) => (
+                    <div key={code} className="flex items-center gap-2">
+                      <code className="font-mono font-bold" data-testid={`text-safety-code-${code}`}>{code}</code>
+                      <Button size="icon" variant="ghost" onClick={() => copyToClipboard(code)} data-testid={`button-copy-safety-${code}`}>
+                        <Copy className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+
+            {subscriptionData?.subscription ? (
+              <div className="space-y-3">
+                <p className="text-xs text-muted-foreground">
+                  Renews {new Date(subscriptionData.subscription.expiresAt).toLocaleDateString()}
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={() => cancelSubscriptionMutation.mutate()}
+                  disabled={cancelSubscriptionMutation.isPending}
+                  data-testid="button-cancel-subscription"
+                >
+                  {cancelSubscriptionMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                  Cancel Subscription
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs text-muted-foreground">
+                  If you ever need to cancel, you'll receive 2 free credit packs as a safety net.
+                </p>
+                <Button
+                  onClick={() => subscribeMutation.mutate()}
+                  disabled={subscribeMutation.isPending}
+                  data-testid="button-subscribe"
+                >
+                  {subscribeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                  Subscribe
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         <div className="mt-10 flex items-center justify-center gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="h-3.5 w-3.5" />

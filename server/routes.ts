@@ -33,7 +33,7 @@ import {
 } from "./awareness-engine";
 import { evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
-import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable } from "@shared/schema";
+import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { conversations, messages as messagesTable } from "@shared/models/chat";
 import { eq, and, gt, gte } from "drizzle-orm";
@@ -1302,6 +1302,7 @@ export async function registerRoutes(
         });
 
         const captureResult = JSON.parse(String(body));
+        let thankYouCode: string | undefined;
 
         if (captureResult.status === "COMPLETED") {
           const paidAmount = captureResult.purchase_units?.[0]?.payments?.captures?.[0]?.amount?.value
@@ -1327,10 +1328,41 @@ export async function registerRoutes(
               });
             }
             console.log(`[Credits] Added ${creditsToAdd} credits to user ${userId} (PayPal order ${orderID})`);
+
+            await db.insert(purchaseHistoryTable).values({
+              userId,
+              packageId: pkg?.id || 'unknown',
+              credits: creditsToAdd,
+              amountPaid: paidAmount,
+              originalPrice: pkg?.price || paidAmount,
+              discountCodeUsed: null,
+            });
+
+            thankYouCode = 'THANKS' + Math.random().toString(36).substring(2, 7).toUpperCase();
+            await db.insert(discountCodesTable).values({
+              code: thankYouCode,
+              userId,
+              discountPercent: 20,
+              type: 'post_purchase',
+              used: false,
+              expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+            });
+
+            const allPurchases = await db.select().from(purchaseHistoryTable).where(eq(purchaseHistoryTable.userId, userId));
+            if (allPurchases.length === 3) {
+              const loyalCode = 'LOYAL' + Math.random().toString(36).substring(2, 7).toUpperCase();
+              await db.insert(discountCodesTable).values({
+                code: loyalCode,
+                userId,
+                discountPercent: 100,
+                type: 'loyal_user',
+                used: false,
+              });
+            }
           }
         }
 
-        res.status(httpResponse.statusCode).json(captureResult);
+        res.status(httpResponse.statusCode).json({ ...captureResult, thankYouCode });
       } catch (error: any) {
         console.error("Failed to capture order:", error);
         res.status(500).json({ error: "Failed to capture order." });
@@ -1480,6 +1512,166 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error('[Share] Error redeeming code:', error.message);
       res.status(500).json({ error: 'Failed to redeem code' });
+    }
+  });
+
+  app.get('/api/discounts/available', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const purchases = await db.select().from(purchaseHistoryTable).where(eq(purchaseHistoryTable.userId, userId));
+      const purchaseCount = purchases.length;
+      const userCodes = await db.select().from(discountCodesTable).where(
+        and(
+          eq(discountCodesTable.userId, userId),
+          eq(discountCodesTable.used, false)
+        )
+      );
+      if (purchaseCount === 0) {
+        const existingWelcome = userCodes.find(c => c.type === 'new_user');
+        if (!existingWelcome) {
+          const welcomeCode = 'WELCOME' + Math.random().toString(36).substring(2, 7).toUpperCase();
+          const [created] = await db.insert(discountCodesTable).values({
+            code: welcomeCode,
+            userId,
+            discountPercent: 25,
+            type: 'new_user',
+            used: false,
+            expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          }).returning();
+          userCodes.push(created);
+        }
+      }
+      if (purchaseCount >= 3) {
+        const existingLoyal = userCodes.find(c => c.type === 'loyal_user');
+        if (!existingLoyal) {
+          const loyalCode = 'LOYAL' + Math.random().toString(36).substring(2, 7).toUpperCase();
+          const [created] = await db.insert(discountCodesTable).values({
+            code: loyalCode,
+            userId,
+            discountPercent: 100,
+            type: 'loyal_user',
+            used: false,
+          }).returning();
+          userCodes.push(created);
+        }
+      }
+      res.json({
+        discounts: userCodes.filter(c => !c.used),
+        purchaseCount,
+        isNewUser: purchaseCount === 0,
+        isLoyalUser: purchaseCount >= 3,
+      });
+    } catch (error: any) {
+      console.error('[Discounts] Error:', error.message);
+      res.status(500).json({ error: 'Failed to fetch discounts' });
+    }
+  });
+
+  app.post('/api/discounts/validate', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { code, packageId } = req.body;
+      if (!code) return res.status(400).json({ error: 'Code is required' });
+      const [discount] = await db.select().from(discountCodesTable).where(
+        and(
+          eq(discountCodesTable.code, code.toUpperCase()),
+          eq(discountCodesTable.used, false)
+        )
+      );
+      if (!discount) return res.status(404).json({ error: 'Invalid or already used code' });
+      if (discount.userId && discount.userId !== userId) return res.status(403).json({ error: 'This code is not for your account' });
+      if (discount.expiresAt && discount.expiresAt < new Date()) return res.status(410).json({ error: 'This code has expired' });
+      res.json({ valid: true, discountPercent: discount.discountPercent, type: discount.type, code: discount.code });
+    } catch (error: any) {
+      res.status(500).json({ error: 'Failed to validate code' });
+    }
+  });
+
+  app.get('/api/subscription/status', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const [sub] = await db.select().from(subscriptionsTable).where(
+        and(
+          eq(subscriptionsTable.userId, userId),
+          eq(subscriptionsTable.status, 'active')
+        )
+      );
+      res.json({ subscription: sub || null });
+    } catch (error: any) {
+      res.status(500).json({ error: 'Failed to fetch subscription status' });
+    }
+  });
+
+  app.post('/api/subscription/subscribe', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const [existing] = await db.select().from(subscriptionsTable).where(
+        and(eq(subscriptionsTable.userId, userId), eq(subscriptionsTable.status, 'active'))
+      );
+      if (existing) return res.status(400).json({ error: 'You already have an active subscription' });
+      const [sub] = await db.insert(subscriptionsTable).values({
+        userId,
+        plan: 'monthly',
+        status: 'active',
+        creditsPerMonth: 500,
+        pricePerMonth: '2.49',
+        safetyCodesGranted: false,
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      }).returning();
+      const [creditRecord] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, userId));
+      if (creditRecord) {
+        await db.update(userCreditsTable).set({
+          credits: creditRecord.credits + 500,
+          totalEarned: creditRecord.totalEarned + 500,
+        }).where(eq(userCreditsTable.userId, userId));
+      }
+      res.json({ subscription: sub });
+    } catch (error: any) {
+      res.status(500).json({ error: 'Failed to create subscription' });
+    }
+  });
+
+  app.post('/api/subscription/cancel', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const [sub] = await db.select().from(subscriptionsTable).where(
+        and(eq(subscriptionsTable.userId, userId), eq(subscriptionsTable.status, 'active'))
+      );
+      if (!sub) return res.status(404).json({ error: 'No active subscription found' });
+      await db.update(subscriptionsTable).set({
+        status: 'cancelled',
+        cancelledAt: new Date(),
+      }).where(eq(subscriptionsTable.id, sub.id));
+      if (!sub.safetyCodesGranted) {
+        const codes = [];
+        for (let i = 0; i < 2; i++) {
+          const code = 'SAFETY' + Math.random().toString(36).substring(2, 7).toUpperCase();
+          const [created] = await db.insert(discountCodesTable).values({
+            code,
+            userId,
+            discountPercent: 100,
+            type: 'subscription_safety',
+            used: false,
+          }).returning();
+          codes.push(created);
+        }
+        await db.update(subscriptionsTable).set({ safetyCodesGranted: true }).where(eq(subscriptionsTable.id, sub.id));
+        res.json({ cancelled: true, safetyCodes: codes.map(c => c.code) });
+      } else {
+        res.json({ cancelled: true, safetyCodes: [] });
+      }
+    } catch (error: any) {
+      res.status(500).json({ error: 'Failed to cancel subscription' });
+    }
+  });
+
+  app.get('/api/purchases/history', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const purchases = await db.select().from(purchaseHistoryTable).where(eq(purchaseHistoryTable.userId, userId));
+      res.json({ purchases, count: purchases.length });
+    } catch (error: any) {
+      res.status(500).json({ error: 'Failed to fetch purchase history' });
     }
   });
 
