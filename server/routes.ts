@@ -1248,7 +1248,9 @@ export async function registerRoutes(
   const paypalEnabled = !!(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET);
 
   if (paypalEnabled) {
-    const { createPaypalOrder, capturePaypalOrder, loadPaypalDefault } = require("./paypal");
+    const { createRequire } = await import("module");
+    const require = createRequire(import.meta.url);
+    const { createPaypalOrder, capturePaypalOrder: capturePaypalOrderFn, loadPaypalDefault } = require("./paypal");
 
     app.get("/paypal/setup", async (req: any, res: any) => {
       await loadPaypalDefault(req, res);
@@ -1263,9 +1265,7 @@ export async function registerRoutes(
         const userId = req.user.claims.sub;
         const { orderID } = req.params;
 
-        // First capture the PayPal order
-        const { capturePaypalOrder: captureOrder } = require("./paypal");
-        const { Client, Environment, OrdersController } = require("@paypal/paypal-server-sdk");
+        const { Client, Environment, OrdersController } = await import("@paypal/paypal-server-sdk");
 
         // Use the original capture logic but intercept the result
         const paypalClient = new Client({
