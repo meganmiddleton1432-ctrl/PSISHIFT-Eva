@@ -2388,6 +2388,11 @@ export default function Home() {
               <span className="hidden sm:inline">Support Eva</span>
             </Button>
           </a>
+          <Link href="/credits">
+            <Badge variant="default" className="cursor-pointer px-2.5 py-1 text-[11px] font-bold tracking-wide animate-pulse" data-testid="badge-free-trial">
+              FREE 7 DAY ACCESS
+            </Badge>
+          </Link>
           <BackgroundPicker bgColor={bgColor} setBgColor={setBgColor} />
           <ThemeToggle />
           {user && (
