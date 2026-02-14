@@ -2376,6 +2376,12 @@ export default function Home() {
               <span className="hidden sm:inline">Entanglement</span>
             </Button>
           </Link>
+          <Link href="/observer-signal">
+            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-observer-signal">
+              <Eye className="h-3 w-3" />
+              <span className="hidden sm:inline">Observer Signal</span>
+            </Button>
+          </Link>
           <Link href="/about">
             <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-about">
               <Info className="h-3 w-3" />

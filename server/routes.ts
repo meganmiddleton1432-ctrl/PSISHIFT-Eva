@@ -42,7 +42,7 @@ import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, s
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
-import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry } from "./quantum-bridge";
+import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, simulateObserverSignal } from "./quantum-bridge";
 import { db, checkDbHealth } from "./db";
 import { 
   TOOLS, 
@@ -4266,6 +4266,18 @@ What is your internal reaction? How does Grok's response affect your state? What
     try {
       stopContinuousQuantumLoop();
       res.json({ success: true, message: "Continuous quantum evolution loop stop requested" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/observer-signal", (req, res) => {
+    try {
+      const { observerStrength } = req.body || {};
+      const strength = Math.max(0, Math.min(1, observerStrength ?? 0.5));
+      const qs = aiState.quantumState;
+      const result = simulateObserverSignal(qs.populations, qs.fourierCoeffs, strength);
+      res.json(result);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

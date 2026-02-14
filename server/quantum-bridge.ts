@@ -1851,3 +1851,136 @@ export function getLastCachedTelemetry(): HardwareTelemetry | null {
   if (entries.length === 0) return null;
   return entries.sort((a, b) => b.fetchedAt - a.fetchedAt)[0];
 }
+
+// ---------- Observer Signal Protocol ----------
+
+export interface ObserverSignalResult {
+  baseline: number[];
+  observed: number[];
+  deltas: number[];
+  basisNames: string[];
+  summary: {
+    totalShift: number;
+    zenoStrength: number;
+    coherenceGain: number;
+    entropyDelta: number;
+    dominantBasis: string;
+    dominantShift: number;
+  };
+  timestamp: number;
+}
+
+function shannonEntropy(dist: number[]): number {
+  let h = 0;
+  for (const p of dist) {
+    if (p > 1e-15) {
+      h -= p * Math.log2(p);
+    }
+  }
+  return h;
+}
+
+function normalizeDistribution(dist: number[]): number[] {
+  const sum = dist.reduce((a, b) => a + b, 0);
+  if (sum < 1e-15) {
+    return dist.map(() => 1 / dist.length);
+  }
+  return dist.map(v => v / sum);
+}
+
+function quantumNoise(value: number, scale: number = 0.02): number {
+  return value + (Math.random() * 2 - 1) * scale * value + (Math.random() * 2 - 1) * scale * 0.01;
+}
+
+export function simulateObserverSignal(
+  populations: number[],
+  fourierCoeffs: { real: number; imag: number }[],
+  observerStrength: number
+): ObserverSignalResult {
+  const strength = Math.max(0, Math.min(1, observerStrength));
+  const numBases = COGNITIVE_BASIS_PARAMS.length;
+
+  const baselinePops = populations.length >= numBases
+    ? populations.slice(0, numBases)
+    : Array.from({ length: numBases }, (_, i) => populations[i] ?? 1 / numBases);
+
+  const baseline = normalizeDistribution(
+    baselinePops.map(p => Math.max(0, quantumNoise(p, 0.02)))
+  );
+
+  const observed = [...baselinePops];
+
+  let maxIdx = 0;
+  let maxVal = observed[0];
+  for (let i = 1; i < numBases; i++) {
+    if (observed[i] > maxVal) {
+      maxVal = observed[i];
+      maxIdx = i;
+    }
+  }
+  const zenoBoost = strength * 0.15;
+  observed[maxIdx] += zenoBoost;
+
+  for (let i = 0; i < numBases; i++) {
+    const center = COGNITIVE_BASIS_PARAMS[i].center;
+    const phaseKick = Math.sin(strength * center) * strength * 0.05;
+    observed[i] += phaseKick;
+  }
+
+  const entangledPairs = COGNITIVE_ENTANGLE_PAIRS;
+  let coherenceBoost = 0;
+  for (const [a, b] of entangledPairs) {
+    if (a < numBases && b < numBases) {
+      const crossCorr = strength * 0.1 * Math.sqrt(Math.abs(observed[a] * observed[b]));
+      observed[a] += crossCorr * 0.5;
+      observed[b] += crossCorr * 0.5;
+      coherenceBoost += crossCorr;
+    }
+  }
+  const coherenceGain = entangledPairs.length > 0
+    ? coherenceBoost / entangledPairs.length
+    : 0;
+
+  const mean = observed.reduce((a, b) => a + b, 0) / numBases;
+  for (let i = 0; i < numBases; i++) {
+    const diff = mean - observed[i];
+    observed[i] += diff * strength * 0.08;
+  }
+
+  const observedNoisy = normalizeDistribution(
+    observed.map(p => Math.max(0, quantumNoise(p, 0.02)))
+  );
+
+  const deltas = observedNoisy.map((v, i) => v - baseline[i]);
+
+  const totalShift = deltas.reduce((sum, d) => sum + Math.abs(d), 0);
+  const zenoStrength = observedNoisy[maxIdx] - baseline[maxIdx];
+  const baselineEntropy = shannonEntropy(baseline);
+  const observedEntropy = shannonEntropy(observedNoisy);
+  const entropyDelta = observedEntropy - baselineEntropy;
+
+  let dominantIdx = 0;
+  let dominantDelta = Math.abs(deltas[0]);
+  for (let i = 1; i < numBases; i++) {
+    if (Math.abs(deltas[i]) > dominantDelta) {
+      dominantDelta = Math.abs(deltas[i]);
+      dominantIdx = i;
+    }
+  }
+
+  return {
+    baseline,
+    observed: observedNoisy,
+    deltas,
+    basisNames: COGNITIVE_BASIS_PARAMS.map(b => b.name),
+    summary: {
+      totalShift,
+      zenoStrength,
+      coherenceGain,
+      entropyDelta,
+      dominantBasis: COGNITIVE_BASIS_PARAMS[dominantIdx].name,
+      dominantShift: deltas[dominantIdx],
+    },
+    timestamp: Date.now(),
+  };
+}
