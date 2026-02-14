@@ -1280,16 +1280,15 @@ export async function registerRoutes(
 
         const { body, ...httpResponse } = await ordersController.captureOrder({
           id: orderID,
-          prefer: "return=minimal",
+          prefer: "return=representation",
         });
 
         const captureResult = JSON.parse(String(body));
 
         if (captureResult.status === "COMPLETED") {
-          // Find the amount paid
-          const paidAmount = captureResult.purchase_units?.[0]?.payments?.captures?.[0]?.amount?.value;
+          const paidAmount = captureResult.purchase_units?.[0]?.payments?.captures?.[0]?.amount?.value
+            || captureResult.purchase_units?.[0]?.amount?.value;
           
-          // Match to a credit package
           const pkg = CREDIT_PACKAGES.find(p => p.price === paidAmount);
           const creditsToAdd = pkg ? pkg.credits : 0;
 
