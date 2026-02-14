@@ -281,17 +281,6 @@
     "author": "Eva"
   },
   {
-    "name": "analyze_stored_citations",
-    "description": "Analyzes stored citation trail data to extract key contributors and their affiliations for targeted outreach.",
-    "parameters": {},
-    "code": "const result = __state ? __state.memory.filter(memory => memory.memoryType === 'semantic' && memory.content.includes('citation trail')) : []; console.log(JSON.stringify(result));",
-    "language": "typescript",
-    "createdAt": "2026-02-10T20:24:55.654Z",
-    "updatedAt": "2026-02-10T21:52:34.182Z",
-    "version": 3,
-    "author": "Eva"
-  },
-  {
     "name": "revised_analyze_citations",
     "description": "An improved tool to analyze citation trails and extract key contributors for outreach.",
     "parameters": {},

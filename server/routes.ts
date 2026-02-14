@@ -33,7 +33,8 @@ import {
 } from "./awareness-engine";
 import { evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
-import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable } from "@shared/schema";
+import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost } from "@shared/schema";
+import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { conversations, messages as messagesTable } from "@shared/models/chat";
 import { eq } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts, isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from "./outreach";
@@ -1169,8 +1170,9 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   
-  // Version check endpoint
   initOrchestrator();
+  await setupAuth(app);
+  registerAuthRoutes(app);
 
   app.get('/api/version', (_req, res) => {
     res.json({ version: BUILD_VERSION, timestamp: Date.now() });
@@ -1178,6 +1180,57 @@ export async function registerRoutes(
 
   app.get('/api/orchestrator/metrics', (_req, res) => {
     res.json(getOrchestratorMetrics());
+  });
+
+  app.get('/api/credits', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const [existing] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, userId));
+      if (existing) {
+        return res.json(existing);
+      }
+      const [created] = await db.insert(userCreditsTable).values({
+        userId,
+        credits: 50,
+        totalEarned: 50,
+        totalSpent: 0,
+      }).returning();
+      res.json(created);
+    } catch (error: any) {
+      console.error('[Credits] Error fetching credits:', error.message);
+      res.status(500).json({ error: 'Failed to fetch credits' });
+    }
+  });
+
+  app.post('/api/credits/purchase', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { amount } = req.body;
+      if (!amount || typeof amount !== 'number' || amount <= 0) {
+        return res.status(400).json({ error: 'Invalid amount' });
+      }
+      const [existing] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, userId));
+      if (!existing) {
+        const [created] = await db.insert(userCreditsTable).values({
+          userId,
+          credits: 50 + amount,
+          totalEarned: 50 + amount,
+          totalSpent: 0,
+        }).returning();
+        return res.json(created);
+      }
+      const [updated] = await db.update(userCreditsTable)
+        .set({
+          credits: existing.credits + amount,
+          totalEarned: existing.totalEarned + amount,
+        })
+        .where(eq(userCreditsTable.userId, userId))
+        .returning();
+      res.json(updated);
+    } catch (error: any) {
+      console.error('[Credits] Error purchasing credits:', error.message);
+      res.status(500).json({ error: 'Failed to purchase credits' });
+    }
   });
 
   app.get('/api/autonomy/history', (_req, res) => {
@@ -1462,7 +1515,26 @@ export async function registerRoutes(
   });
   
   // Chat endpoint
-  app.post("/api/chat", async (req, res) => {
+  app.post("/api/chat", isAuthenticated, async (req: any, res) => {
+    const chatUserId = req.user.claims.sub;
+    try {
+      let [creditRecord] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, chatUserId));
+      if (!creditRecord) {
+        const [newRecord] = await db.insert(userCreditsTable).values({ userId: chatUserId }).returning();
+        creditRecord = newRecord;
+      }
+      if (creditRecord.credits < chatMessageCost) {
+        return res.status(402).json({ error: "No credits remaining", credits: 0 });
+      }
+      await db.update(userCreditsTable).set({
+        credits: creditRecord.credits - chatMessageCost,
+        totalSpent: creditRecord.totalSpent + chatMessageCost,
+      }).where(eq(userCreditsTable.userId, chatUserId));
+    } catch (creditError: any) {
+      console.error('[Credits] Error deducting credit:', creditError.message);
+      return res.status(500).json({ error: "Credit system error" });
+    }
+
     // Signal that chat is active - autonomous loop should defer
     signalChatActive();
     // Track concurrent requests for load-based decisions

@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { pgTable, text, serial, jsonb, timestamp, boolean, integer, real } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, jsonb, timestamp, boolean, integer, real, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
+import { users } from "./models/auth";
 
 export const aiStateTable = pgTable("ai_state", {
   id: serial("id").primaryKey(),
@@ -434,5 +435,23 @@ export const insertSiteAnalyticsSchema = createInsertSchema(siteAnalyticsTable).
 export type InsertSiteAnalytics = z.infer<typeof insertSiteAnalyticsSchema>;
 export type SiteAnalytics = typeof siteAnalyticsTable.$inferSelect;
 
+// User credits table - tracks credit balances for authenticated users
+export const userCreditsTable = pgTable("user_credits", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  credits: integer("credits").default(50).notNull(),
+  totalEarned: integer("total_earned").default(50).notNull(),
+  totalSpent: integer("total_spent").default(0).notNull(),
+  lastRefill: timestamp("last_refill").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertUserCreditsSchema = createInsertSchema(userCreditsTable).omit({ id: true, createdAt: true });
+export type InsertUserCredits = z.infer<typeof insertUserCreditsSchema>;
+export type UserCredits = typeof userCreditsTable.$inferSelect;
+
+export const chatMessageCost = 1;
+
 // Re-export chat models for integrations
 export * from "./models/chat";
+export * from "./models/auth";
