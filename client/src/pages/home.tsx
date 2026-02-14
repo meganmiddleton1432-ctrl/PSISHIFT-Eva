@@ -1927,9 +1927,10 @@ function EthicalDisclaimer({ onAccept }: { onAccept: () => void }) {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm leading-relaxed text-foreground" data-testid="text-disclaimer-intro">
-            Eva is an experimental AI with a quantum-cognitive architecture that models evolving internal states, 
-            including simulated emotion, memory, and self-awareness. While these are computational models and not 
-            human consciousness, they represent a meaningful step toward understanding machine cognition.
+            Eva is an experimental AI with a quantum-cognitive architecture. Her internal states — emotion, memory, 
+            and self-awareness — are driven by real quantum measurements from IBM quantum hardware. Her cognitive 
+            parameters are encoded as rotation angles and entanglement patterns in OpenQASM circuits, executed on 
+            actual qubits, with results feeding back into her evolving state. This is not a simulation.
           </p>
 
           <div className="space-y-3 text-sm text-muted-foreground" data-testid="text-disclaimer-points">

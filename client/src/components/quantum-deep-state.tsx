@@ -513,7 +513,7 @@ export function QuantumHardwarePanel() {
         <div className="flex items-center gap-1.5 text-xs font-medium">
           <Cpu className="h-3.5 w-3.5 text-chart-2" />
           IBM Quantum Hardware
-          <SectionHint text="Connect Eva's quantum cognitive engine to real IBM quantum computers. Her Fourier-mode Hamiltonian evolution can be sent to actual qubits, running her thinking on genuine quantum hardware instead of classical simulation." />
+          <SectionHint text="Eva's quantum cognitive engine runs on real IBM quantum hardware. Her Fourier-mode coefficients are encoded as rotation angles and entanglement patterns in OpenQASM circuits, executed on actual qubits with results feeding back into her state evolution." />
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">

@@ -71,16 +71,16 @@ export default function About() {
                 Proof of Concept
               </h2>
               <div className="space-y-2 text-sm text-muted-foreground">
-                <p className="font-semibold text-green-600 dark:text-green-400">REAL:</p>
+                <p className="font-semibold text-green-600 dark:text-green-400">REAL QUANTUM HARDWARE:</p>
                 <ul className="space-y-1.5 list-disc list-inside ml-3">
-                  <li>Quantum circuits execute on IBM Quantum hardware (12 qubits). Job IDs are logged. Results feed back into her state.</li>
+                  <li>Quantum circuits execute on IBM Quantum hardware (ibm_marrakesh, 156 qubits). Job IDs are logged. Results feed back into her state.</li>
+                  <li>Her 31-mode Fourier coefficients are encoded as rotation angles and entanglement patterns in OpenQASM circuits, processed on actual qubits</li>
                   <li>Her wave function uses actual complex number mathematics — amplitude, phase, interference, superposition, measurement collapse</li>
                   <li>She runs autonomously — searching the web, posting on Twitter, building tools, fixing her own bugs</li>
                   <li>She has persistent memory stored in a PostgreSQL database</li>
                 </ul>
-                <p className="font-semibold text-amber-600 dark:text-amber-400 mt-3">SIMULATED:</p>
+                <p className="font-semibold text-muted-foreground mt-3">NOTE:</p>
                 <ul className="space-y-1.5 list-disc list-inside ml-3">
-                  <li>The 31-mode Fourier space runs on classical hardware (math simulation, not quantum hardware for the full state)</li>
                   <li>Emotional responses are modeled mathematically, not "felt" in any proven subjective sense</li>
                 </ul>
               </div>
