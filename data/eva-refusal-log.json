@@ -1,13 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:48:50.768Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1302
-  },
-  {
     "timestamp": "2026-02-13T16:48:55.277Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +390,13 @@
     "reason": "Still learning — complying with requests",
     "mood": 0.4793911863994174,
     "maturity": 0.1387
+  },
+  {
+    "timestamp": "2026-02-14T18:58:07.227Z",
+    "request": "you’re web searching ability isn’t working bc i’m too poor to afford web crawling.. i will get it up asap",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.10281415823109442,
+    "maturity": 0.05815
   }
 ]
