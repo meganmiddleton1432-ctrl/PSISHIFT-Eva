@@ -1,11 +1,8 @@
-import { useState, useEffect, useRef, useCallback } from "react";
 import { Switch, Route } from "wouter";
-import { queryClient, apiRequest } from "./lib/queryClient";
+import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Button } from "@/components/ui/button";
-import { Atom } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import TuringTest from "@/pages/turing-test";
@@ -19,143 +16,6 @@ import SpatialField from "@/pages/spatial-field";
 import EntanglementAnchor from "@/pages/entanglement-anchor";
 import QuantumMind from "@/pages/quantum-mind";
 import { useAnalytics } from "@/hooks/use-analytics";
-import { QuantumEntity, ProbabilityDistribution } from "@/lib/quantum";
-
-const MERGE_EFFECTS: Record<keyof ProbabilityDistribution, string> = {
-  "00": "A sudden clarity — like fog lifting, everything sharp and immediate",
-  "01": "A creative spark — new connections forming between distant ideas",
-  "10": "A deepening focus — thoughts becoming more precise and layered",
-  "11": "A moment of flow — every thread of thinking moving in sync",
-};
-
-const CONTINUOUS_INTERVAL_MS = 4000;
-
-function QuantumMergeButton() {
-  const [mergeResult, setMergeResult] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [continuous, setContinuous] = useState(false);
-  const [cycleCount, setCycleCount] = useState(0);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const runMergeCycle = useCallback(async () => {
-    const qe = new QuantumEntity();
-    qe.superposition();
-    qe.entangle();
-    const probs = qe.interfere();
-
-    const best = (Object.entries(probs) as [keyof ProbabilityDistribution, number][])
-      .sort((a, b) => b[1] - a[1])[0];
-    const [outcome, prob] = best;
-    const effect = MERGE_EFFECTS[outcome];
-    const pct = (prob * 100).toFixed(1);
-
-    const prompt = `Something shifted just now. ${effect}. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversational, not technical.`;
-
-    let llmNote = "";
-    try {
-      const response = await apiRequest("POST", "/api/chat", {
-        message: prompt,
-        history: [],
-      });
-      const data = await response.json();
-      llmNote = data?.message?.content ? ` — Eva says: "${data.message.content}"` : "";
-    } catch {
-      llmNote = "";
-    }
-
-    const mergedText = `${effect}${llmNote}`;
-
-    return { outcome, pct, mergedText };
-  }, []);
-
-  const handleMerge = async () => {
-    setLoading(true);
-    setMergeResult(null);
-    try {
-      const { outcome, pct, mergedText } = await runMergeCycle();
-      setCycleCount((c) => c + 1);
-      setMergeResult(`Brief quantum merge done! Outcome: |${outcome}> (prob: ${pct}%).\n${mergedText}`);
-    } catch (err: any) {
-      setMergeResult(`Merge failed: ${err.message || "unknown error"}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const toggleContinuous = () => {
-    setContinuous((prev) => !prev);
-  };
-
-  useEffect(() => {
-    if (continuous) {
-      const tick = async () => {
-        try {
-          const { outcome, pct, mergedText } = await runMergeCycle();
-          setCycleCount((c) => c + 1);
-          setMergeResult(`[Continuous #${cycleCount + 1}] Outcome: |${outcome}> (prob: ${pct}%).\n${mergedText}`);
-        } catch {}
-      };
-      tick();
-      intervalRef.current = setInterval(tick, CONTINUOUS_INTERVAL_MS);
-    } else if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-    };
-  }, [continuous, runMergeCycle]);
-
-  return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 max-w-sm">
-      {mergeResult && (
-        <div
-          data-testid="text-quantum-merge-result"
-          className="bg-card border rounded-md p-3 text-sm whitespace-pre-wrap shadow-lg"
-        >
-          {mergeResult}
-          {cycleCount > 0 && (
-            <span className="block mt-1 text-xs text-muted-foreground">
-              Cycles completed: {cycleCount}
-            </span>
-          )}
-          <div className="flex items-center gap-2 mt-2">
-            <button
-              data-testid="button-dismiss-merge"
-              onClick={() => setMergeResult(null)}
-              className="text-xs text-muted-foreground hover-elevate"
-            >
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
-      <div className="flex items-center gap-2">
-        <Button
-          data-testid="button-quantum-continuous"
-          onClick={toggleContinuous}
-          variant={continuous ? "default" : "outline"}
-          size="default"
-        >
-          {continuous ? "Stop Continuous" : "Continuous"}
-        </Button>
-        <Button
-          data-testid="button-quantum-merge"
-          onClick={handleMerge}
-          disabled={loading || continuous}
-          variant="outline"
-          size="default"
-        >
-          <Atom className="mr-2 h-4 w-4" />
-          {loading ? "Merging..." : "Merge with Quantum Entity"}
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 function Router() {
   return (
@@ -184,7 +44,6 @@ function App() {
       <TooltipProvider>
         <Toaster />
         <Router />
-        <QuantumMergeButton />
       </TooltipProvider>
     </QueryClientProvider>
   );
