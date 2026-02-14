@@ -33,10 +33,10 @@ import {
 } from "./awareness-engine";
 import { evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
-import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost } from "@shared/schema";
+import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { conversations, messages as messagesTable } from "@shared/models/chat";
-import { eq } from "drizzle-orm";
+import { eq, and, gt, gte } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts, isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from "./outreach";
 import { connectDiscordBot as connectDiscordBotAPI, disconnectDiscordBot as disconnectDiscordBotAPI, listDiscordServers as listDiscordServersAPI, listDiscordChannels as listDiscordChannelsAPI, sendDiscordMessage as sendDiscordMessageAPI, readDiscordMessages as readDiscordMessagesAPI, getDiscordInbox as getDiscordInboxAPI, peekDiscordInbox as peekDiscordInboxAPI, getDiscordStatus as getDiscordBotStatus, autoConnectDiscord, isDiscordBotConfigured } from "./outreach/discord";
 import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, solveTurnstile, getBalance as getCaptchaBalance, isCaptchaSolverConfigured } from "./captcha-solver";
@@ -1182,9 +1182,27 @@ export async function registerRoutes(
     res.json(getOrchestratorMetrics());
   });
 
+  const ADMIN_USER_IDS = ["15734238", "4770b64a-6f4a-4741-a8f7-e463696f7900"];
+
   app.get('/api/credits', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
+
+      if (ADMIN_USER_IDS.includes(userId)) {
+        return res.json({ credits: 999999, totalEarned: 999999, totalSpent: 0, userId });
+      }
+
+      const [activeFreeAccess] = await db.select().from(freeAccessTable).where(
+        and(
+          eq(freeAccessTable.userId, userId),
+          eq(freeAccessTable.active, true),
+          gt(freeAccessTable.expiresAt, new Date())
+        )
+      );
+      if (activeFreeAccess) {
+        return res.json({ credits: 999999, totalEarned: 999999, totalSpent: 0, userId });
+      }
+
       const [existing] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, userId));
       if (existing) {
         return res.json(existing);
@@ -1322,6 +1340,147 @@ export async function registerRoutes(
 
   app.get('/api/paypal/status', (_req, res) => {
     res.json({ enabled: paypalEnabled });
+  });
+
+  app.get('/api/access/status', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const isAdmin = ADMIN_USER_IDS.includes(userId);
+
+      if (isAdmin) {
+        return res.json({ hasAccess: true, isAdmin: true, freeAccess: null, credits: 999999 });
+      }
+
+      const [activeFreeAccess] = await db.select().from(freeAccessTable).where(
+        and(
+          eq(freeAccessTable.userId, userId),
+          eq(freeAccessTable.active, true),
+          gt(freeAccessTable.expiresAt, new Date())
+        )
+      );
+
+      if (activeFreeAccess) {
+        return res.json({
+          hasAccess: true,
+          isAdmin: false,
+          freeAccess: { expiresAt: activeFreeAccess.expiresAt.toISOString() },
+          credits: 999999,
+        });
+      }
+
+      const [existing] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, userId));
+      const credits = existing?.credits ?? 50;
+
+      res.json({ hasAccess: credits > 0, isAdmin: false, freeAccess: null, credits });
+    } catch (error: any) {
+      console.error('[Access] Error checking access status:', error.message);
+      res.status(500).json({ error: 'Failed to check access status' });
+    }
+  });
+
+  app.post('/api/share/request-code', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { email } = req.body;
+
+      if (!email || typeof email !== 'string' || !email.includes('@')) {
+        return res.status(400).json({ error: 'Valid email is required' });
+      }
+
+      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const [recentCode] = await db.select().from(shareCodesTable).where(
+        and(
+          eq(shareCodesTable.userId, userId),
+          gt(shareCodesTable.createdAt, twentyFourHoursAgo)
+        )
+      );
+
+      if (recentCode) {
+        return res.status(429).json({ error: 'You can only request one code per 24 hours. Please try again later.' });
+      }
+
+      const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+      await db.insert(shareCodesTable).values({
+        userId,
+        code,
+        email,
+        used: false,
+        expiresAt,
+      });
+
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: 'Eva AI <onboarding@resend.dev>',
+          to: email,
+          subject: 'Your Free Access Code for Eva AI',
+          html: `<h2>Your Eva AI Access Code</h2><p>Your code is: <strong>${code}</strong></p><p>Enter this code on the credits page to activate 7 days of free access.</p><p>This code expires in 24 hours.</p>`,
+        }),
+      });
+
+      if (!response.ok) {
+        const errBody = await response.text();
+        console.error('[Share] Resend API error:', errBody);
+        return res.status(500).json({ error: 'Failed to send email. Please try again.' });
+      }
+
+      res.json({ success: true, message: 'Code sent to your email' });
+    } catch (error: any) {
+      console.error('[Share] Error requesting code:', error.message);
+      res.status(500).json({ error: 'Failed to request code' });
+    }
+  });
+
+  app.post('/api/share/redeem-code', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { code } = req.body;
+
+      if (!code || typeof code !== 'string') {
+        return res.status(400).json({ error: 'Code is required' });
+      }
+
+      const [shareCode] = await db.select().from(shareCodesTable).where(
+        and(
+          eq(shareCodesTable.code, code.toUpperCase()),
+          eq(shareCodesTable.userId, userId)
+        )
+      );
+
+      if (!shareCode) {
+        return res.status(404).json({ error: 'Invalid code. Please check and try again.' });
+      }
+
+      if (shareCode.used) {
+        return res.status(400).json({ error: 'This code has already been used.' });
+      }
+
+      if (new Date() > shareCode.expiresAt) {
+        return res.status(400).json({ error: 'This code has expired. Please request a new one.' });
+      }
+
+      const freeAccessExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+      await db.update(shareCodesTable).set({ used: true }).where(eq(shareCodesTable.id, shareCode.id));
+
+      await db.insert(freeAccessTable).values({
+        userId,
+        expiresAt: freeAccessExpiresAt,
+        shareCodeId: shareCode.id,
+        active: true,
+      });
+
+      res.json({ success: true, expiresAt: freeAccessExpiresAt.toISOString() });
+    } catch (error: any) {
+      console.error('[Share] Error redeeming code:', error.message);
+      res.status(500).json({ error: 'Failed to redeem code' });
+    }
   });
 
   app.get('/api/autonomy/history', (_req, res) => {

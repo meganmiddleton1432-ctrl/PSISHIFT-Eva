@@ -452,6 +452,33 @@ export type UserCredits = typeof userCreditsTable.$inferSelect;
 
 export const chatMessageCost = 1;
 
+export const shareCodesTable = pgTable("share_codes", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  code: varchar("code", { length: 20 }).notNull().unique(),
+  email: varchar("email").notNull(),
+  used: boolean("used").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
+export const insertShareCodeSchema = createInsertSchema(shareCodesTable).omit({ id: true, createdAt: true });
+export type InsertShareCode = z.infer<typeof insertShareCodeSchema>;
+export type ShareCode = typeof shareCodesTable.$inferSelect;
+
+export const freeAccessTable = pgTable("free_access", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  grantedAt: timestamp("granted_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  shareCodeId: integer("share_code_id").references(() => shareCodesTable.id),
+  active: boolean("active").default(true).notNull(),
+});
+
+export const insertFreeAccessSchema = createInsertSchema(freeAccessTable).omit({ id: true, grantedAt: true });
+export type InsertFreeAccess = z.infer<typeof insertFreeAccessSchema>;
+export type FreeAccess = typeof freeAccessTable.$inferSelect;
+
 // Re-export chat models for integrations
 export * from "./models/chat";
 export * from "./models/auth";
