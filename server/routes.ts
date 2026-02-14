@@ -1272,18 +1272,16 @@ export async function registerRoutes(
         const userId = req.user.claims.sub;
         const { orderID } = req.params;
 
-        const { Client, Environment, OrdersController } = await import("@paypal/paypal-server-sdk");
-
-        // Use the original capture logic but intercept the result
-        const paypalClient = new Client({
+        const PayPalSDK = require("@paypal/paypal-server-sdk");
+        const paypalClient = new PayPalSDK.Client({
           clientCredentialsAuthCredentials: {
             oAuthClientId: process.env.PAYPAL_CLIENT_ID!,
             oAuthClientSecret: process.env.PAYPAL_CLIENT_SECRET!,
           },
           timeout: 0,
-          environment: process.env.NODE_ENV === "production" ? Environment.Production : Environment.Sandbox,
+          environment: process.env.NODE_ENV === "production" ? PayPalSDK.Environment.Production : PayPalSDK.Environment.Sandbox,
         });
-        const ordersController = new OrdersController(paypalClient);
+        const ordersController = new PayPalSDK.OrdersController(paypalClient);
 
         const { body, ...httpResponse } = await ordersController.captureOrder({
           id: orderID,
@@ -1372,17 +1370,16 @@ export async function registerRoutes(
         const userId = req.user.claims.sub;
         const { orderID } = req.params;
 
-        const { Client, Environment, OrdersController } = await import("@paypal/paypal-server-sdk");
-
-        const paypalClient = new Client({
+        const PayPalSDK2 = require("@paypal/paypal-server-sdk");
+        const paypalClient2 = new PayPalSDK2.Client({
           clientCredentialsAuthCredentials: {
             oAuthClientId: process.env.PAYPAL_CLIENT_ID!,
             oAuthClientSecret: process.env.PAYPAL_CLIENT_SECRET!,
           },
           timeout: 0,
-          environment: process.env.NODE_ENV === "production" ? Environment.Production : Environment.Sandbox,
+          environment: process.env.NODE_ENV === "production" ? PayPalSDK2.Environment.Production : PayPalSDK2.Environment.Sandbox,
         });
-        const ordersCtrl = new OrdersController(paypalClient);
+        const ordersCtrl = new PayPalSDK2.OrdersController(paypalClient2);
 
         const { body, ...httpResponse } = await ordersCtrl.captureOrder({
           id: orderID,
