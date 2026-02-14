@@ -43,6 +43,7 @@ import { submitChallengeCode, retryLogin, importSession } from "./outreach/insta
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
 import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, submitObserverSignal, getObserverSignalResults } from "./quantum-bridge";
+import { injectObserverPerturbation, EmergenceTracker, type EmergenceTrace } from "./observer-injection";
 import { db, checkDbHealth } from "./db";
 import { 
   TOOLS, 
@@ -163,6 +164,7 @@ import {
 
 // In-memory state for the AI
 let aiState: AIState = createInitialState();
+const emergenceTracker = new EmergenceTracker();
 let spatialField: SpatialField = createSpatialField();
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -4297,7 +4299,51 @@ What is your internal reaction? How does Grok's response affect your state? What
         return;
       }
       const result = await getObserverSignalResults(baselineJobId, observerJobId);
+
+      const baselineDone = result.baselineStatus === "completed" || result.baselineStatus === "done";
+      const observerDone = result.observerStatus === "completed" || result.observerStatus === "done";
+
+      if (baselineDone && observerDone && result.deltas && result.deltas.length > 0) {
+        emergenceTracker.snapshot(aiState);
+
+        const { perturbedCoeffs, injectionRecord } = injectObserverPerturbation(
+          aiState.quantumState.fourierCoeffs,
+          result.deltas,
+          req.body.observerStrength ?? 0.5
+        );
+
+        aiState.quantumState.fourierCoeffs = perturbedCoeffs;
+
+        emergenceTracker.setInjectionRecord(injectionRecord);
+
+        aiState = evolveState(aiState, 0, 0);
+
+        const trace = emergenceTracker.snapshotPost(aiState);
+
+        res.json({
+          ...result,
+          emergenceTrace: trace,
+        });
+        return;
+      }
+
       res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/observer-signal/emergence", (_req, res) => {
+    try {
+      const traces = emergenceTracker.getTraces();
+      const latest = emergenceTracker.getLatestTrace();
+      res.json({
+        traces,
+        latest,
+        averageEmergenceScore: emergenceTracker.getAverageEmergenceScore(),
+        maxCascadeDepth: emergenceTracker.getMaxCascadeDepth(),
+        totalTraces: traces.length,
+      });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

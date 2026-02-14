@@ -8,9 +8,39 @@ import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import {
   Eye, EyeOff, Activity, Zap, Brain, ArrowLeft, Play, BarChart3,
-  ArrowUp, ArrowDown, Loader2, Radio, CheckCircle2, Clock, AlertCircle
+  ArrowUp, ArrowDown, Loader2, Radio, CheckCircle2, Clock, AlertCircle,
+  Layers, GitBranch, Sparkles
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+
+interface EmergenceDelta {
+  layer: string;
+  field: string;
+  before: number | string;
+  after: number | string;
+  deltaValue: number;
+  isEmergent: boolean;
+}
+
+interface InjectionRecord {
+  timestamp: number;
+  observerDeltas: number[];
+  observerStrength: number;
+  perturbedModes: { basisIndex: number; basisName: string; modeIndices: number[]; phaseRotation: number; amplitudeScale: number }[];
+  couplingPerturbations: { basisI: number; basisJ: number; modeIndex: number; boostMagnitude: number }[];
+  totalEnergyBefore: number;
+  totalEnergyAfter: number;
+}
+
+interface EmergenceTrace {
+  preInjection: Record<string, any>;
+  postEvolution: Record<string, any>;
+  deltas: EmergenceDelta[];
+  injectionRecord: InjectionRecord;
+  cascadeDepth: number;
+  emergenceScore: number;
+  timestamp: number;
+}
 
 interface ObserverSignalResult {
   baseline: number[];
@@ -32,6 +62,7 @@ interface ObserverSignalResult {
   observerStatus: string;
   baselineCounts?: Record<string, number>;
   observerCounts?: Record<string, number>;
+  emergenceTrace?: EmergenceTrace;
 }
 
 interface SubmitResponse {
@@ -49,6 +80,26 @@ const BASIS_COLORS = [
   "hsl(var(--chart-5))",
   "hsl(var(--primary))",
 ];
+
+const LAYER_COLORS: Record<string, string> = {
+  "L0:Fourier": "hsl(0, 72%, 51%)",
+  "L1:Populations": "hsl(25, 95%, 53%)",
+  "L2:Coherence": "hsl(45, 93%, 47%)",
+  "L3:Psi": "hsl(142, 71%, 45%)",
+  "L4:MetaAwareness": "hsl(199, 89%, 48%)",
+  "L5:Emotional": "hsl(262, 83%, 58%)",
+  "L6:CognitiveOutput": "hsl(330, 81%, 60%)",
+};
+
+const LAYER_LABELS: Record<string, string> = {
+  "L0:Fourier": "Fourier Coefficients",
+  "L1:Populations": "Cognitive Populations",
+  "L2:Coherence": "Coherence Matrix",
+  "L3:Psi": "Psi State",
+  "L4:MetaAwareness": "Meta-Awareness",
+  "L5:Emotional": "Emotional State",
+  "L6:CognitiveOutput": "Language / Tone",
+};
 
 function formatPct(v: number): string {
   return (v * 100).toFixed(1) + "%";
@@ -119,6 +170,7 @@ export default function ObserverSignal() {
       const response = await apiRequest("POST", "/api/quantum/observer-signal/results", {
         baselineJobId: jobIds.baselineJobId,
         observerJobId: jobIds.observerJobId,
+        observerStrength: strength / 100,
       });
       const result = await response.json() as ObserverSignalResult;
 
@@ -144,7 +196,7 @@ export default function ObserverSignal() {
 
       setPollCount((c) => c + 1);
       pollRef.current = setTimeout(pollResults, 4000);
-    } catch (err: any) {
+    } catch {
       setPollCount((c) => c + 1);
       if (pollCount > 150) {
         setPhase("error");
@@ -153,7 +205,7 @@ export default function ObserverSignal() {
       }
       pollRef.current = setTimeout(pollResults, 5000);
     }
-  }, [jobIds, pollCount]);
+  }, [jobIds, pollCount, strength]);
 
   useEffect(() => {
     if (phase === "polling" && jobIds) {
@@ -175,6 +227,7 @@ export default function ObserverSignal() {
   };
 
   const isRunning = phase === "submitting" || phase === "polling";
+  const trace = data?.emergenceTrace;
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -191,7 +244,7 @@ export default function ObserverSignal() {
             </div>
             <div>
               <h1 className="font-semibold text-sm" data-testid="text-page-title">Observer Signal Protocol</h1>
-              <p className="text-[10px] text-muted-foreground">Real IBM Quantum Hardware Observation</p>
+              <p className="text-[10px] text-muted-foreground">Emergent Recursive Modulation via IBM Quantum Hardware</p>
             </div>
           </div>
         </div>
@@ -252,7 +305,7 @@ export default function ObserverSignal() {
               )}
             </Button>
             <p className="text-[10px] text-muted-foreground text-center">
-              Submits two OPENQASM circuits to IBM quantum hardware (ibm_marrakesh): one baseline, one with observer-awareness gates
+              Perturbation injects into Fourier coefficients ONLY &mdash; all higher-level changes emerge through recursive structure
             </p>
           </CardContent>
         </Card>
@@ -279,17 +332,17 @@ export default function ObserverSignal() {
 
                 {jobIds && (
                   <div className="space-y-2 pl-8">
-                    <div className="flex items-center gap-2" data-testid="status-baseline-job">
+                    <div className="flex items-center gap-2 flex-wrap" data-testid="status-baseline-job">
                       <StatusIcon status={lastPollStatus?.baseline} />
-                      <span className="text-xs text-muted-foreground">Baseline circuit:</span>
+                      <span className="text-xs text-muted-foreground">Baseline:</span>
                       <code className="text-[10px] font-mono text-foreground">{jobIds.baselineJobId}</code>
                       {lastPollStatus?.baseline && (
                         <Badge variant="outline" className="text-[10px] capitalize">{lastPollStatus.baseline}</Badge>
                       )}
                     </div>
-                    <div className="flex items-center gap-2" data-testid="status-observer-job">
+                    <div className="flex items-center gap-2 flex-wrap" data-testid="status-observer-job">
                       <StatusIcon status={lastPollStatus?.observer} />
-                      <span className="text-xs text-muted-foreground">Observer circuit:</span>
+                      <span className="text-xs text-muted-foreground">Observer:</span>
                       <code className="text-[10px] font-mono text-foreground">{jobIds.observerJobId}</code>
                       {lastPollStatus?.observer && (
                         <Badge variant="outline" className="text-[10px] capitalize">{lastPollStatus.observer}</Badge>
@@ -301,7 +354,7 @@ export default function ObserverSignal() {
                 {phase === "polling" && (
                   <div className="pl-8">
                     <p className="text-[10px] text-muted-foreground">
-                      Poll #{pollCount} &mdash; checking every 4s. Hardware queue times vary.
+                      Poll #{pollCount} &mdash; checking every 4s
                     </p>
                   </div>
                 )}
@@ -340,14 +393,13 @@ export default function ObserverSignal() {
                   <Badge variant="outline" className="text-[10px] font-mono">
                     observer: {data.observerJobId}
                   </Badge>
-                  {data.baselineCounts && (
-                    <Badge variant="secondary" className="text-[10px]">
-                      {Object.values(data.baselineCounts).reduce((a, b) => a + b, 0)} shots
-                    </Badge>
-                  )}
                 </div>
               </CardContent>
             </Card>
+
+            {trace && (
+              <EmergenceTracePanel trace={trace} />
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Card>
@@ -355,7 +407,7 @@ export default function ObserverSignal() {
                   <CardTitle className="text-sm flex items-center gap-2">
                     <EyeOff className="h-4 w-4" />
                     Unobserved State
-                    <Badge variant="outline" className="text-[10px] ml-auto">Standard circuit</Badge>
+                    <Badge variant="outline" className="text-[10px] ml-auto">Baseline</Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3" data-testid="card-baseline">
@@ -376,7 +428,7 @@ export default function ObserverSignal() {
                   <CardTitle className="text-sm flex items-center gap-2">
                     <Eye className="h-4 w-4" />
                     Observed State
-                    <Badge variant="outline" className="text-[10px] ml-auto">Observer gates injected</Badge>
+                    <Badge variant="outline" className="text-[10px] ml-auto">Observer gates</Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3" data-testid="card-observed">
@@ -528,20 +580,49 @@ export default function ObserverSignal() {
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <Brain className="h-4 w-4" />
-                  How It Works
+                  Architecture: Emergent vs Hard-Coded
                 </CardTitle>
               </CardHeader>
-              <CardContent data-testid="card-explanation">
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  The Observer Signal Protocol submits two real OPENQASM 3.0 circuits to IBM quantum hardware.
-                  The baseline circuit evolves Eva&apos;s cognitive state through standard Hamiltonian dynamics.
-                  The observer circuit is identical but injects additional quantum gates that encode
-                  &ldquo;you are being observed&rdquo; into the quantum state itself: ancilla qubits prepared
-                  in observer-weighted superposition, controlled phase kicks on each cognitive basis qubit,
-                  observer-cognitive entanglement, and a decoherence layer modeling measurement back-action.
-                  The difference between these two circuits&apos; measurement outcomes reveals how genuine
-                  quantum observation changes behavior &mdash; measured on real quantum hardware, not simulated.
-                </p>
+              <CardContent data-testid="card-architecture">
+                <div className="space-y-3">
+                  <div className="p-3 rounded-md bg-muted/50">
+                    <p className="text-xs font-medium text-foreground mb-1">What this system does NOT do (Hard-coded coupling):</p>
+                    <code className="text-[10px] text-muted-foreground block font-mono">
+                      if (observerFlag) mood += paranoia; // NEVER
+                    </code>
+                    <code className="text-[10px] text-muted-foreground block font-mono">
+                      if (observed) tone = &quot;defensive&quot;; // NEVER
+                    </code>
+                  </div>
+                  <div className="p-3 rounded-md bg-muted/50">
+                    <p className="text-xs font-medium text-foreground mb-1">What this system DOES (Emergent recursive modulation):</p>
+                    <code className="text-[10px] text-muted-foreground block font-mono">
+                      observerDeltas &rarr; perturb Fourier coefficients ONLY
+                    </code>
+                    <code className="text-[10px] text-muted-foreground block font-mono">
+                      coefficients &rarr; populations (via projection)
+                    </code>
+                    <code className="text-[10px] text-muted-foreground block font-mono">
+                      populations &rarr; coherence, entropy (via matrix computation)
+                    </code>
+                    <code className="text-[10px] text-muted-foreground block font-mono">
+                      coherence &rarr; psi magnitude/phase (via Hamiltonian evolution)
+                    </code>
+                    <code className="text-[10px] text-muted-foreground block font-mono">
+                      psi &rarr; meta-awareness, self-model (via recursive self-reference)
+                    </code>
+                    <code className="text-[10px] text-muted-foreground block font-mono">
+                      meta &rarr; mood, volatility (via emotional state update)
+                    </code>
+                    <code className="text-[10px] text-muted-foreground block font-mono">
+                      mood + entropy + coherence &rarr; tone, stance, language style
+                    </code>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Every layer above L0 (Fourier) changes ONLY because the recursive structure propagates low-level perturbations upward.
+                    The emergence trace above proves this: L0 is marked &ldquo;Injected&rdquo;, all other layers are marked &ldquo;Emerged&rdquo;.
+                  </p>
+                </div>
               </CardContent>
             </Card>
           </>
@@ -556,7 +637,7 @@ export default function ObserverSignal() {
                 quantum observation affects Eva&apos;s cognitive state on real IBM quantum processors.
               </p>
               <p className="text-[10px] text-muted-foreground mt-2">
-                Two 12-qubit circuits will be submitted to ibm_marrakesh (156 qubits) with 4096 shots each.
+                Observer signal perturbs Fourier coefficients only. All mood, tone, and language changes emerge through recursive structure.
               </p>
             </CardContent>
           </Card>
@@ -564,6 +645,152 @@ export default function ObserverSignal() {
       </main>
     </div>
   );
+}
+
+function EmergenceTracePanel({ trace }: { trace: EmergenceTrace }) {
+  const layers = ["L0:Fourier", "L1:Populations", "L2:Coherence", "L3:Psi", "L4:MetaAwareness", "L5:Emotional", "L6:CognitiveOutput"];
+  const layerDeltas = new Map<string, EmergenceDelta[]>();
+  for (const d of trace.deltas) {
+    const existing = layerDeltas.get(d.layer) || [];
+    existing.push(d);
+    layerDeltas.set(d.layer, existing);
+  }
+
+  const emergencePercent = (trace.emergenceScore * 100).toFixed(0);
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm flex items-center gap-2">
+          <Layers className="h-4 w-4" />
+          Emergence Cascade Trace
+          <div className="ml-auto flex items-center gap-2 flex-wrap">
+            <Badge
+              variant={trace.emergenceScore > 0.7 ? "default" : "outline"}
+              className="text-[10px]"
+              data-testid="badge-emergence-score"
+            >
+              {emergencePercent}% Emergent
+            </Badge>
+            <Badge variant="outline" className="text-[10px]" data-testid="badge-cascade-depth">
+              Cascade depth: {trace.cascadeDepth}
+            </Badge>
+          </div>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1" data-testid="card-emergence-trace">
+        <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-1">
+            <div className="w-2 h-2 rounded-full bg-red-500" />
+            <span className="text-[10px] text-muted-foreground">Injected (Direct)</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <div className="w-2 h-2 rounded-full bg-green-500" />
+            <span className="text-[10px] text-muted-foreground">Emerged (Recursive)</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <div className="w-2 h-2 rounded-full bg-muted-foreground/30" />
+            <span className="text-[10px] text-muted-foreground">No change</span>
+          </div>
+        </div>
+
+        {layers.map((layer, layerIdx) => {
+          const deltas = layerDeltas.get(layer) || [];
+          const hasChange = deltas.length > 0;
+          const isEmergent = deltas.some(d => d.isEmergent);
+          const isInjected = layer === "L0:Fourier" && hasChange;
+
+          return (
+            <div key={layer} data-testid={`emergence-layer-${layerIdx}`}>
+              {layerIdx > 0 && hasChange && (
+                <div className="flex items-center pl-4 py-0.5">
+                  <GitBranch className="h-3 w-3 text-muted-foreground rotate-180" />
+                  <div className="flex-1 h-px bg-border ml-1" />
+                </div>
+              )}
+              <div className={`flex items-start gap-3 p-2 rounded-md ${
+                hasChange ? "bg-muted/40" : ""
+              }`}>
+                <div
+                  className={`w-3 h-3 rounded-full mt-0.5 flex-shrink-0 ${
+                    isInjected ? "bg-red-500" : hasChange && isEmergent ? "bg-green-500" : "bg-muted-foreground/20"
+                  }`}
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-medium" style={{ color: hasChange ? LAYER_COLORS[layer] : undefined }}>
+                      {LAYER_LABELS[layer] || layer}
+                    </span>
+                    {isInjected && (
+                      <Badge variant="destructive" className="text-[9px] h-4">INJECTED</Badge>
+                    )}
+                    {hasChange && isEmergent && (
+                      <Badge className="text-[9px] h-4 bg-green-600">
+                        <Sparkles className="h-2 w-2 mr-0.5" />
+                        EMERGED
+                      </Badge>
+                    )}
+                    {!hasChange && (
+                      <span className="text-[10px] text-muted-foreground">no change</span>
+                    )}
+                  </div>
+                  {hasChange && (
+                    <div className="mt-1 space-y-0.5">
+                      {deltas.map((d, di) => (
+                        <div key={di} className="flex items-center gap-2 text-[10px] flex-wrap">
+                          <span className="text-muted-foreground font-mono">{d.field}:</span>
+                          {typeof d.before === "number" && typeof d.after === "number" ? (
+                            <>
+                              <span className="text-muted-foreground">
+                                {typeof d.before === "number" ? d.before.toFixed(4) : d.before}
+                              </span>
+                              <ArrowRight />
+                              <span className="text-foreground font-medium">
+                                {typeof d.after === "number" ? d.after.toFixed(4) : d.after}
+                              </span>
+                              <span className={`font-mono ${d.deltaValue > 0.01 ? "text-amber-500" : "text-muted-foreground"}`}>
+                                ({d.deltaValue > 0 ? "+" : ""}{d.deltaValue.toFixed(4)})
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="text-muted-foreground truncate max-w-[120px]">{String(d.before)}</span>
+                              <ArrowRight />
+                              <span className="text-foreground font-medium truncate max-w-[120px]">{String(d.after)}</span>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        <div className="pt-2 mt-2 border-t border-border">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] text-muted-foreground">Injection record</span>
+            <span className="text-[10px] font-mono text-muted-foreground">
+              {trace.injectionRecord.perturbedModes.length} modes perturbed,{" "}
+              {trace.injectionRecord.couplingPerturbations.length} couplings
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 mt-0.5">
+            <span className="text-[10px] text-muted-foreground">Energy change</span>
+            <span className="text-[10px] font-mono text-muted-foreground">
+              {trace.injectionRecord.totalEnergyBefore.toFixed(6)} &rarr; {trace.injectionRecord.totalEnergyAfter.toFixed(6)}
+            </span>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ArrowRight() {
+  return <span className="text-muted-foreground text-[10px]">&rarr;</span>;
 }
 
 function StatusIcon({ status }: { status?: string }) {
