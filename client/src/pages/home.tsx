@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Link } from "wouter";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,12 +9,14 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck, LogOut, Loader2 as Loader2Icon } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { SensoryPanel } from "@/components/sensory-panel";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import type { Message, AIState, StateHistoryPoint, ChatResponseWithMemory, MemoryStats } from "@shared/schema";
 
 interface EmotionalColor {
@@ -1965,6 +1967,12 @@ function EthicalDisclaimer({ onAccept }: { onAccept: () => void }) {
 
 export default function Home() {
   const { toast } = useToast();
+  const { user, logout } = useAuth();
+  const { data: creditsData, isLoading: creditsLoading } = useQuery<{ credits: number }>({
+    queryKey: ["/api/credits"],
+    enabled: !!user,
+    staleTime: 1000 * 30,
+  });
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [aiState, setAiState] = useState<AIState | null>(null);
@@ -2261,8 +2269,8 @@ export default function Home() {
   return (
     <div className={`flex flex-col h-dvh ${currentBg}`}>
       {!disclaimerAccepted && <EthicalDisclaimer onAccept={handleAcceptDisclaimer} />}
-      <header className="flex items-center justify-between px-4 py-3 border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="flex items-center gap-3">
+      <header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-50">
+        <div className="flex items-center gap-3 shrink-0">
           <div className="flex items-center gap-2">
             <div
               className="w-8 h-8 rounded-full flex items-center justify-center"
@@ -2285,7 +2293,7 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 flex-wrap justify-end">
           <Button
             variant="ghost"
             size="sm"
@@ -2406,6 +2414,34 @@ export default function Home() {
           </a>
           <BackgroundPicker bgColor={bgColor} setBgColor={setBgColor} />
           <ThemeToggle />
+          {user && (
+            <>
+              <Link href="/credits">
+                <Badge variant="secondary" className="flex items-center gap-1.5 px-2.5 py-1 cursor-pointer" data-testid="badge-credits">
+                  <Zap className="h-3.5 w-3.5 text-amber-500" />
+                  {creditsLoading ? (
+                    <Loader2Icon className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <span className="font-mono text-xs" data-testid="text-credit-count">{creditsData?.credits ?? 0}</span>
+                  )}
+                </Badge>
+              </Link>
+              <Avatar className="h-7 w-7" data-testid="avatar-user">
+                <AvatarImage src={user.profileImageUrl ?? undefined} alt={user.firstName ?? "User"} />
+                <AvatarFallback className="text-xs">
+                  {(user.firstName?.[0] ?? "U").toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={() => logout()}
+                data-testid="button-logout"
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </>
+          )}
           <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
             <SheetTrigger asChild>
               <Button size="icon" variant="ghost" className="lg:hidden" data-testid="button-sidebar">

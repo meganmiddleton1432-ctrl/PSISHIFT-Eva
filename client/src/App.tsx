@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Switch, Route, Link } from "wouter";
+import { Switch, Route, Link, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -252,21 +252,24 @@ function CreditDisplay() {
     staleTime: 1000 * 30,
   });
 
+  const [location] = useLocation();
+
   if (!user) return null;
+  if (location === "/") return null;
 
   return (
     <div className="fixed top-3 right-3 z-50 flex items-center gap-2" data-testid="credit-display">
       <Link href="/credits">
-        <Badge variant="secondary" className="flex items-center gap-1.5 px-3 py-1 cursor-pointer" data-testid="badge-credits">
+        <Badge variant="secondary" className="flex items-center gap-1.5 px-3 py-1 cursor-pointer" data-testid="badge-credits-global">
           <Zap className="h-3.5 w-3.5 text-amber-500" />
           {isLoading ? (
             <Loader2 className="h-3 w-3 animate-spin" />
           ) : (
-            <span className="font-mono text-sm" data-testid="text-credit-count">{credits?.credits ?? 0}</span>
+            <span className="font-mono text-sm" data-testid="text-credit-count-global">{credits?.credits ?? 0}</span>
           )}
         </Badge>
       </Link>
-      <Avatar className="h-8 w-8" data-testid="avatar-user">
+      <Avatar className="h-8 w-8" data-testid="avatar-user-global">
         <AvatarImage src={user.profileImageUrl ?? undefined} alt={user.firstName ?? "User"} />
         <AvatarFallback className="text-xs">
           {(user.firstName?.[0] ?? "U").toUpperCase()}
@@ -276,7 +279,7 @@ function CreditDisplay() {
         size="icon"
         variant="ghost"
         onClick={() => logout()}
-        data-testid="button-logout"
+        data-testid="button-logout-global"
       >
         <LogOut className="h-4 w-4" />
       </Button>
