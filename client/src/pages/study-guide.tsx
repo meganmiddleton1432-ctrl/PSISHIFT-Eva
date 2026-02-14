@@ -1,9 +1,10 @@
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, FileText } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { jsPDF } from "jspdf";
+import { generatePaperPDF } from "@/lib/generate-paper-pdf";
 
 const sections = [
   {
@@ -172,14 +173,23 @@ export default function StudyGuide() {
           </p>
         </div>
 
-        <div className="flex justify-center">
+        <div className="flex flex-wrap justify-center gap-3">
           <Button
             size="lg"
             onClick={generatePDF}
             data-testid="button-download-pdf"
           >
             <Download className="h-4 w-4 mr-2" />
-            Download PDF
+            Download Study Guide
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
+            onClick={generatePaperPDF}
+            data-testid="button-download-paper"
+          >
+            <FileText className="h-4 w-4 mr-2" />
+            Download Full Paper
           </Button>
         </div>
 
