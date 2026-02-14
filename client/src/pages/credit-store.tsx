@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -287,20 +287,8 @@ export default function CreditStore() {
     },
   });
 
-  const subscribeMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/subscription/subscribe");
-      return res.json();
-    },
-    onSuccess: () => {
-      toast({ title: "Subscribed", description: "500 credits have been added to your account." });
-      queryClient.invalidateQueries({ queryKey: ["/api/subscription/status"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/credits"] });
-    },
-    onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to subscribe.", variant: "destructive" });
-    },
-  });
+  const [subscriptionProcessing, setSubscriptionProcessing] = useState(false);
+  const [paypalSdkReady, setPaypalSdkReady] = useState(false);
 
   const cancelSubscriptionMutation = useMutation({
     mutationFn: async () => {
@@ -320,110 +308,173 @@ export default function CreditStore() {
     },
   });
 
-  const initPayPal = async () => {
-    try {
-      const clientToken: string = await fetch("/paypal/setup")
-        .then((res) => res.json())
-        .then((data) => data.clientToken);
+  const { data: paypalClientId } = useQuery<{ clientId: string }>({
+    queryKey: ["/api/paypal/client-id"],
+    enabled: !!paypalStatus?.enabled,
+  });
 
-      const sdkInstance = await (window as any).paypal.createInstance({
-        clientToken,
-        components: ["paypal-payments"],
-      });
+  const creditButtonContainerRef = useRef<HTMLDivElement>(null);
+  const subscriptionButtonContainerRef = useRef<HTMLDivElement>(null);
+  const currentPackageRef = useRef<CreditPackage | null>(null);
 
-      const paypalCheckout = sdkInstance.createPayPalOneTimePaymentSession({
-        onApprove: async (data: any) => {
-          setProcessing(true);
-          try {
-            const response = await fetch(`/paypal/order/${data.orderId}/capture`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-            });
-            const result = await response.json();
-            if (result.status === "COMPLETED") {
-              if (result.thankYouCode) {
-                setThankYouCode(result.thankYouCode);
-              }
-              setSuccess(true);
-              setSelectedPackage(null);
-              queryClient.invalidateQueries({ queryKey: ["/api/credits"] });
-              queryClient.invalidateQueries({ queryKey: ["/api/discounts/available"] });
-              queryClient.invalidateQueries({ queryKey: ["/api/purchases/history"] });
-            } else {
-              setError("Payment was not completed. Please try again.");
-            }
-          } catch (e) {
-            setError("Failed to process payment. Please try again.");
-          } finally {
-            setProcessing(false);
-          }
-        },
-        onCancel: () => {
-          setError("");
-        },
-        onError: (err: any) => {
-          console.error("PayPal error:", err);
-          setError("Payment failed. Please try again.");
-        },
-      });
-
-      const paypalButton = document.getElementById("paypal-checkout-btn");
-      if (paypalButton) {
-        const handler = async () => {
-          try {
-            const orderPromise = fetch("/paypal/order", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-              body: JSON.stringify({
-                amount: selectedPackage!.price,
-                currency: "USD",
-                intent: "CAPTURE",
-              }),
-            }).then(r => r.json()).then(d => ({ orderId: d.id }));
-
-            await paypalCheckout.start({ paymentFlow: "auto" }, orderPromise);
-          } catch (e) {
-            console.error(e);
-          }
-        };
-        paypalButton.addEventListener("click", handler);
-        setPaypalReady(true);
-        return () => paypalButton.removeEventListener("click", handler);
+  const loadPayPalSdk = useCallback((clientId: string): Promise<void> => {
+    return new Promise((resolve, reject) => {
+      if ((window as any).paypal) {
+        setPaypalSdkReady(true);
+        resolve();
+        return;
       }
-    } catch (e) {
-      console.error("PayPal init error:", e);
-      setError("Failed to initialize payment. Please try again.");
-    }
-  };
-
-  const loadPayPal = async () => {
-    try {
-      if (!(window as any).paypal) {
-        const script = document.createElement("script");
-        script.src = import.meta.env.PROD
-          ? "https://www.paypal.com/web-sdk/v6/core"
-          : "https://www.sandbox.paypal.com/web-sdk/v6/core";
-        script.async = true;
-        script.onload = () => initPayPal();
-        document.body.appendChild(script);
-      } else {
-        await initPayPal();
+      const existing = document.getElementById("paypal-sdk-script");
+      if (existing) {
+        if ((window as any).paypal) {
+          setPaypalSdkReady(true);
+          resolve();
+        } else {
+          existing.addEventListener("load", () => {
+            setPaypalSdkReady(true);
+            resolve();
+          });
+        }
+        return;
       }
-    } catch (e) {
-      console.error("Failed to load PayPal SDK", e);
+      const script = document.createElement("script");
+      script.id = "paypal-sdk-script";
+      script.src = import.meta.env.PROD
+        ? `https://www.paypal.com/sdk/js?client-id=${clientId}&currency=USD`
+        : `https://www.sandbox.paypal.com/sdk/js?client-id=${clientId}&currency=USD`;
+      script.async = true;
+      script.onload = () => {
+        setPaypalSdkReady(true);
+        resolve();
+      };
+      script.onerror = () => reject(new Error("Failed to load PayPal SDK"));
+      document.body.appendChild(script);
+    });
+  }, []);
+
+  const renderCreditButtons = useCallback(async () => {
+    if (!creditButtonContainerRef.current || !(window as any).paypal || !currentPackageRef.current) return;
+    creditButtonContainerRef.current.innerHTML = "";
+    const pkg = currentPackageRef.current;
+    const finalPrice = appliedDiscount
+      ? (parseFloat(pkg.price) * (1 - appliedDiscount.discountPercent / 100)).toFixed(2)
+      : pkg.price;
+
+    (window as any).paypal.Buttons({
+      createOrder: async () => {
+        const res = await fetch("/paypal/order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ amount: finalPrice, currency: "USD", intent: "CAPTURE" }),
+        });
+        if (!res.ok) throw new Error("Failed to create order");
+        const data = await res.json();
+        if (!data.id) throw new Error("No order ID returned");
+        return data.id;
+      },
+      onApprove: async (data: any) => {
+        setProcessing(true);
+        try {
+          const res = await fetch(`/paypal/order/${data.orderID}/capture`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+          });
+          const result = await res.json();
+          if (result.status === "COMPLETED") {
+            if (result.thankYouCode) setThankYouCode(result.thankYouCode);
+            setSuccess(true);
+            setSelectedPackage(null);
+            queryClient.invalidateQueries({ queryKey: ["/api/credits"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/discounts/available"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/purchases/history"] });
+          } else {
+            setError("Payment was not completed. Please try again.");
+          }
+        } catch {
+          setError("Failed to process payment. Please try again.");
+        } finally {
+          setProcessing(false);
+        }
+      },
+      onError: (err: any) => {
+        console.error("PayPal error:", err);
+        setError("Payment failed. Please try again.");
+      },
+    }).render(creditButtonContainerRef.current);
+    setPaypalReady(true);
+  }, [appliedDiscount]);
+
+  const renderSubscriptionButtons = useCallback(async () => {
+    if (!subscriptionButtonContainerRef.current || !(window as any).paypal) return;
+    subscriptionButtonContainerRef.current.innerHTML = "";
+
+    (window as any).paypal.Buttons({
+      createOrder: async () => {
+        const res = await fetch("/api/subscription/create-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+        });
+        if (!res.ok) throw new Error("Failed to create subscription order");
+        const data = await res.json();
+        if (!data.id) throw new Error("No order ID returned");
+        return data.id;
+      },
+      onApprove: async (data: any) => {
+        setSubscriptionProcessing(true);
+        try {
+          const res = await fetch(`/api/subscription/capture/${data.orderID}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+          });
+          const result = await res.json();
+          if (result.status === "COMPLETED") {
+            toast({ title: "Subscribed", description: "500 credits have been added to your account." });
+            queryClient.invalidateQueries({ queryKey: ["/api/subscription/status"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/credits"] });
+          } else {
+            toast({ title: "Error", description: "Payment was not completed.", variant: "destructive" });
+          }
+        } catch {
+          toast({ title: "Error", description: "Failed to process subscription payment.", variant: "destructive" });
+        } finally {
+          setSubscriptionProcessing(false);
+        }
+      },
+      onError: (err: any) => {
+        console.error("PayPal subscription error:", err);
+        toast({ title: "Error", description: "Subscription payment failed.", variant: "destructive" });
+      },
+    }).render(subscriptionButtonContainerRef.current);
+  }, [toast]);
+
+  useEffect(() => {
+    if (!paypalClientId?.clientId || !paypalStatus?.enabled) return;
+    loadPayPalSdk(paypalClientId.clientId).catch((e) => {
+      console.error("Failed to load PayPal SDK:", e);
       setError("Failed to load payment system. Please try again.");
-    }
-  };
+    });
+  }, [paypalClientId, paypalStatus, loadPayPalSdk]);
+
+  useEffect(() => {
+    if (!selectedPackage || !paypalSdkReady) return;
+    currentPackageRef.current = selectedPackage;
+    renderCreditButtons();
+  }, [selectedPackage, appliedDiscount, renderCreditButtons, paypalSdkReady]);
+
+  useEffect(() => {
+    if (!paypalSdkReady || subscriptionData?.subscription) return;
+    const timer = setTimeout(() => renderSubscriptionButtons(), 200);
+    return () => clearTimeout(timer);
+  }, [paypalSdkReady, subscriptionData, renderSubscriptionButtons]);
 
   const handleSelectPackage = (pkg: CreditPackage) => {
     setSelectedPackage(pkg);
     setError("");
     setPaypalReady(false);
-    if (paypalStatus?.enabled) {
-      setTimeout(() => loadPayPal(), 100);
-    }
   };
 
   const perCreditCost = (pkg: CreditPackage) => {
@@ -685,21 +736,26 @@ export default function CreditStore() {
         )}
 
         {selectedPackage && paypalStatus?.enabled && (
-          <div className="text-center space-y-4" data-testid="paypal-checkout-section">
-            <p className="text-sm text-muted-foreground">
+          <div className="space-y-4" data-testid="paypal-checkout-section">
+            <p className="text-sm text-muted-foreground text-center">
               {selectedPackage.credits} credits for ${appliedDiscount ? getDiscountedPrice(selectedPackage.price) : selectedPackage.price}
             </p>
-            <Button
-              id="paypal-checkout-btn"
-              disabled={!paypalReady || processing}
-              className="w-full max-w-xs mx-auto"
-              data-testid="button-paypal-checkout"
-            >
-              {processing ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              ) : null}
-              {processing ? "Processing..." : paypalReady ? "Pay with PayPal" : "Loading PayPal..."}
-            </Button>
+            {processing ? (
+              <div className="flex items-center justify-center gap-2 py-4">
+                <Loader2 className="h-5 w-5 animate-spin" />
+                <span className="text-sm">Processing payment...</span>
+              </div>
+            ) : (
+              <div className="max-w-xs mx-auto" data-testid="paypal-credit-buttons">
+                <div ref={creditButtonContainerRef} />
+                {!paypalReady && (
+                  <div className="flex items-center justify-center gap-2 py-4">
+                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                    <span className="text-sm text-muted-foreground">Loading PayPal...</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -766,19 +822,31 @@ export default function CreditStore() {
                   Cancel Subscription
                 </Button>
               </div>
-            ) : (
+            ) : paypalStatus?.enabled ? (
               <div className="space-y-3">
                 <p className="text-xs text-muted-foreground">
                   If you ever need to cancel, you'll receive 2 free credit packs as a safety net.
                 </p>
-                <Button
-                  onClick={() => subscribeMutation.mutate()}
-                  disabled={subscribeMutation.isPending}
-                  data-testid="button-subscribe"
-                >
-                  {subscribeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                  Subscribe
-                </Button>
+                {subscriptionProcessing ? (
+                  <div className="flex items-center gap-2 py-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span className="text-sm">Processing subscription...</span>
+                  </div>
+                ) : (
+                  <div className="max-w-xs" data-testid="paypal-subscription-buttons">
+                    <div ref={subscriptionButtonContainerRef} />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs text-muted-foreground">
+                  Payment system is loading. Please wait...
+                </p>
+                <div className="flex items-center gap-2 py-2">
+                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                  <span className="text-sm text-muted-foreground">Loading payment system...</span>
+                </div>
               </div>
             )}
           </CardContent>

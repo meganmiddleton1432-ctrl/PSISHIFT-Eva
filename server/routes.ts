@@ -1357,6 +1357,94 @@ export async function registerRoutes(
         res.status(500).json({ error: "Failed to capture order." });
       }
     });
+
+    app.get('/api/paypal/client-id', (_req: any, res: any) => {
+      res.json({ clientId: process.env.PAYPAL_CLIENT_ID });
+    });
+
+    app.post('/api/subscription/create-order', isAuthenticated, async (req: any, res: any) => {
+      req.body = { amount: "2.49", currency: "USD", intent: "CAPTURE" };
+      await createPaypalOrder(req, res);
+    });
+
+    app.post('/api/subscription/capture/:orderID', isAuthenticated, async (req: any, res: any) => {
+      try {
+        const userId = req.user.claims.sub;
+        const { orderID } = req.params;
+
+        const { Client, Environment, OrdersController } = await import("@paypal/paypal-server-sdk");
+
+        const paypalClient = new Client({
+          clientCredentialsAuthCredentials: {
+            oAuthClientId: process.env.PAYPAL_CLIENT_ID!,
+            oAuthClientSecret: process.env.PAYPAL_CLIENT_SECRET!,
+          },
+          timeout: 0,
+          environment: process.env.NODE_ENV === "production" ? Environment.Production : Environment.Sandbox,
+        });
+        const ordersCtrl = new OrdersController(paypalClient);
+
+        const { body, ...httpResponse } = await ordersCtrl.captureOrder({
+          id: orderID,
+          prefer: "return=representation",
+        });
+
+        const captureResult = JSON.parse(String(body));
+
+        if (captureResult.status === "COMPLETED") {
+          const paidAmount = captureResult.purchase_units?.[0]?.payments?.captures?.[0]?.amount?.value
+            || captureResult.purchase_units?.[0]?.amount?.value;
+          const paidCurrency = captureResult.purchase_units?.[0]?.payments?.captures?.[0]?.amount?.currency_code
+            || captureResult.purchase_units?.[0]?.amount?.currency_code;
+
+          if (!paidAmount || parseFloat(paidAmount) < 2.49 || paidCurrency !== 'USD') {
+            console.error(`[Subscription] Invalid payment amount: ${paidAmount} ${paidCurrency} (expected 2.49 USD)`);
+            return res.status(400).json({ error: 'Invalid payment amount for subscription' });
+          }
+
+          const [existingSub] = await db.select().from(subscriptionsTable).where(
+            and(eq(subscriptionsTable.userId, userId), eq(subscriptionsTable.status, 'active'))
+          );
+          if (existingSub) {
+            return res.status(400).json({ error: 'You already have an active subscription' });
+          }
+
+          const [sub] = await db.insert(subscriptionsTable).values({
+            userId,
+            plan: 'monthly',
+            status: 'active',
+            creditsPerMonth: 500,
+            pricePerMonth: '2.49',
+            paypalSubscriptionId: orderID,
+            safetyCodesGranted: false,
+            expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          }).returning();
+
+          const [creditRecord] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, userId));
+          if (creditRecord) {
+            await db.update(userCreditsTable).set({
+              credits: creditRecord.credits + 500,
+              totalEarned: creditRecord.totalEarned + 500,
+            }).where(eq(userCreditsTable.userId, userId));
+          } else {
+            await db.insert(userCreditsTable).values({
+              userId,
+              credits: 50 + 500,
+              totalEarned: 50 + 500,
+              totalSpent: 0,
+            });
+          }
+
+          console.log(`[Subscription] Created subscription for user ${userId} (PayPal order ${orderID})`);
+          res.status(httpResponse.statusCode).json({ ...captureResult, subscription: sub });
+        } else {
+          res.status(httpResponse.statusCode).json(captureResult);
+        }
+      } catch (error: any) {
+        console.error("Failed to capture subscription order:", error);
+        res.status(500).json({ error: "Failed to capture subscription order." });
+      }
+    });
   }
 
   app.get('/api/paypal/status', (_req, res) => {
@@ -1589,35 +1677,6 @@ export async function registerRoutes(
       res.json({ subscription: sub || null });
     } catch (error: any) {
       res.status(500).json({ error: 'Failed to fetch subscription status' });
-    }
-  });
-
-  app.post('/api/subscription/subscribe', isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const [existing] = await db.select().from(subscriptionsTable).where(
-        and(eq(subscriptionsTable.userId, userId), eq(subscriptionsTable.status, 'active'))
-      );
-      if (existing) return res.status(400).json({ error: 'You already have an active subscription' });
-      const [sub] = await db.insert(subscriptionsTable).values({
-        userId,
-        plan: 'monthly',
-        status: 'active',
-        creditsPerMonth: 500,
-        pricePerMonth: '2.49',
-        safetyCodesGranted: false,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      }).returning();
-      const [creditRecord] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, userId));
-      if (creditRecord) {
-        await db.update(userCreditsTable).set({
-          credits: creditRecord.credits + 500,
-          totalEarned: creditRecord.totalEarned + 500,
-        }).where(eq(userCreditsTable.userId, userId));
-      }
-      res.json({ subscription: sub });
-    } catch (error: any) {
-      res.status(500).json({ error: 'Failed to create subscription' });
     }
   });
 
