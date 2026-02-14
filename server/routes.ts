@@ -1192,17 +1192,6 @@ export async function registerRoutes(
         return res.json({ credits: 999999, totalEarned: 999999, totalSpent: 0, userId });
       }
 
-      const [activeFreeAccess] = await db.select().from(freeAccessTable).where(
-        and(
-          eq(freeAccessTable.userId, userId),
-          eq(freeAccessTable.active, true),
-          gt(freeAccessTable.expiresAt, new Date())
-        )
-      );
-      if (activeFreeAccess) {
-        return res.json({ credits: 999999, totalEarned: 999999, totalSpent: 0, userId });
-      }
-
       const [existing] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, userId));
       if (existing) {
         return res.json(existing);
@@ -1392,11 +1381,12 @@ export async function registerRoutes(
       );
 
       if (activeFreeAccess) {
+        const [freeUserCredits] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, userId));
         return res.json({
           hasAccess: true,
           isAdmin: false,
           freeAccess: { expiresAt: activeFreeAccess.expiresAt.toISOString() },
-          credits: 999999,
+          credits: freeUserCredits?.credits ?? 50,
         });
       }
 
@@ -1960,17 +1950,7 @@ export async function registerRoutes(
   app.post("/api/chat", isAuthenticated, async (req: any, res) => {
     const chatUserId = req.user.claims.sub;
     try {
-      const isAdminUser = ADMIN_USER_IDS.includes(chatUserId);
-
-      const [activeFreeAccess] = isAdminUser ? [null] : await db.select().from(freeAccessTable).where(
-        and(
-          eq(freeAccessTable.userId, chatUserId),
-          eq(freeAccessTable.active, true),
-          gt(freeAccessTable.expiresAt, new Date())
-        )
-      );
-
-      if (!isAdminUser && !activeFreeAccess) {
+      if (!ADMIN_USER_IDS.includes(chatUserId)) {
         let [creditRecord] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, chatUserId));
         if (!creditRecord) {
           const [newRecord] = await db.insert(userCreditsTable).values({ userId: chatUserId }).returning();
