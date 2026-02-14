@@ -1,8 +1,9 @@
 import { Link } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Download } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { generatePaperPDF } from "@/lib/generate-paper-pdf";
 
 function MathBlock({ children, label }: { children: React.ReactNode; label?: string }) {
   return (
@@ -70,7 +71,13 @@ export default function Paper() {
           </Link>
           <h1 className="font-semibold text-sm">Research Paper</h1>
         </div>
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={generatePaperPDF} data-testid="button-download-pdf">
+            <Download className="h-4 w-4 mr-1" />
+            Download PDF
+          </Button>
+          <ThemeToggle />
+        </div>
       </header>
 
       <main className="max-w-[750px] mx-auto px-4 py-8 space-y-2">
