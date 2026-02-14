@@ -110,6 +110,13 @@ function formatDelta(v: number): string {
   return sign + (v * 100).toFixed(2) + "%";
 }
 
+function formatElapsed(secs: number): string {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  if (m === 0) return `${s}s`;
+  return `${m}m ${s.toString().padStart(2, "0")}s`;
+}
+
 function BasisBar({ name, value, color, testId }: { name: string; value: number; color: string; testId: string }) {
   const pct = Math.max(0, Math.min(100, value * 100));
   return (
@@ -138,7 +145,10 @@ export default function ObserverSignal() {
   const [pollCount, setPollCount] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastPollStatus, setLastPollStatus] = useState<{ baseline: string; observer: string } | null>(null);
+  const [submitTime, setSubmitTime] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const submitJobs = useMutation({
     mutationFn: async () => {
@@ -215,6 +225,24 @@ export default function ObserverSignal() {
       if (pollRef.current) clearTimeout(pollRef.current);
     };
   }, [phase, jobIds, pollResults]);
+
+  useEffect(() => {
+    if (phase === "submitting" || phase === "polling") {
+      if (!submitTime) setSubmitTime(Date.now());
+      timerRef.current = setInterval(() => {
+        setElapsed(submitTime ? Math.floor((Date.now() - submitTime) / 1000) : 0);
+      }, 1000);
+    } else {
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (phase === "idle") {
+        setSubmitTime(null);
+        setElapsed(0);
+      }
+    }
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [phase, submitTime]);
 
   const handleRun = () => {
     setPhase("submitting");
@@ -352,10 +380,48 @@ export default function ObserverSignal() {
                 )}
 
                 {phase === "polling" && (
-                  <div className="pl-8">
-                    <p className="text-[10px] text-muted-foreground">
-                      Poll #{pollCount} &mdash; checking every 4s
-                    </p>
+                  <div className="pl-8 space-y-2">
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <div className="flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span className="text-xs font-mono font-medium text-foreground" data-testid="text-elapsed-time">
+                          {formatElapsed(elapsed)}
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">elapsed</span>
+                      <span className="text-[10px] text-muted-foreground">&middot;</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        Poll #{pollCount}
+                      </span>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] text-muted-foreground">Typical hardware queue</span>
+                        <span className="text-[10px] text-muted-foreground font-mono">~1-10 min</span>
+                      </div>
+                      <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-1000"
+                          style={{
+                            width: `${Math.min(100, (elapsed / 600) * 100)}%`,
+                            background: elapsed < 120
+                              ? "hsl(142, 71%, 45%)"
+                              : elapsed < 300
+                              ? "hsl(45, 93%, 47%)"
+                              : "hsl(25, 95%, 53%)",
+                          }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] text-muted-foreground">0s</span>
+                        <span className="text-[10px] text-muted-foreground">10 min</span>
+                      </div>
+                    </div>
+                    {elapsed > 300 && (
+                      <p className="text-[10px] text-amber-500">
+                        Queue is longer than usual &mdash; this can happen during peak hours
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
