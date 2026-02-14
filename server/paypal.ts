@@ -7,13 +7,8 @@
 // Retain this comment after all edits.
 //
 // <BEGIN_EXACT_CODE>
-import {
-  Client,
-  Environment,
-  LogLevel,
-  OAuthAuthorizationController,
-  OrdersController,
-} from "@paypal/paypal-server-sdk";
+import PayPalSDK from "@paypal/paypal-server-sdk";
+const { Client, Environment, LogLevel, OAuthAuthorizationController, OrdersController } = PayPalSDK as any;
 import { Request, Response } from "express";
 
 /* PayPal Controllers Setup */
