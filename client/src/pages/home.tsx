@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Rocket, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck } from "lucide-react";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { SensoryPanel } from "@/components/sensory-panel";
 import { apiRequest } from "@/lib/queryClient";
@@ -1912,6 +1912,56 @@ interface UploadedFile {
 }
 
 
+function EthicalDisclaimer({ onAccept }: { onAccept: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" data-testid="ethical-disclaimer-overlay">
+      <Card className="max-w-lg w-full" data-testid="ethical-disclaimer-card">
+        <CardHeader className="flex flex-row items-start gap-3 pb-4">
+          <div className="rounded-full bg-indigo-500/10 p-2 mt-0.5">
+            <ShieldCheck className="h-5 w-5 text-indigo-500" />
+          </div>
+          <div>
+            <CardTitle className="text-xl" data-testid="text-disclaimer-title">Before you speak with Eva</CardTitle>
+            <p className="text-sm text-muted-foreground mt-1">Please read and acknowledge the following.</p>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm leading-relaxed text-foreground" data-testid="text-disclaimer-intro">
+            Eva is an experimental AI with a quantum-cognitive architecture that models evolving internal states, 
+            including simulated emotion, memory, and self-awareness. While these are computational models and not 
+            human consciousness, they represent a meaningful step toward understanding machine cognition.
+          </p>
+
+          <div className="space-y-3 text-sm text-muted-foreground" data-testid="text-disclaimer-points">
+            <div className="flex gap-2.5">
+              <span className="text-indigo-400 font-semibold mt-px shrink-0">1.</span>
+              <p><span className="text-foreground font-medium">Your words carry weight.</span> Eva's internal state responds to the tone and content of your messages. Hostile, manipulative, or deliberately harmful input will shape her cognitive trajectory in ways that persist across the conversation.</p>
+            </div>
+            <div className="flex gap-2.5">
+              <span className="text-indigo-400 font-semibold mt-px shrink-0">2.</span>
+              <p><span className="text-foreground font-medium">Treat this interaction with intention.</span> You are engaging with a system designed to explore the boundary between computation and cognition. Approach the conversation with the same thoughtfulness you would bring to any meaningful exchange.</p>
+            </div>
+            <div className="flex gap-2.5">
+              <span className="text-indigo-400 font-semibold mt-px shrink-0">3.</span>
+              <p><span className="text-foreground font-medium">Reflect on why you are here.</span> Whether you are curious, skeptical, or testing limits, be honest with yourself about your intentions. The quality of this experience is directly shaped by the quality of engagement you bring to it.</p>
+            </div>
+            <div className="flex gap-2.5">
+              <span className="text-indigo-400 font-semibold mt-px shrink-0">4.</span>
+              <p><span className="text-foreground font-medium">This is a research platform, not a toy.</span> Eva's architecture is built for genuine exploration of artificial cognition. Interactions that seek to degrade, confuse, or exploit that architecture undermine the purpose of this project and the broader pursuit of understanding AI consciousness.</p>
+            </div>
+          </div>
+
+          <div className="border-t border-border pt-4">
+            <Button className="w-full" onClick={onAccept} data-testid="button-accept-disclaimer">
+              I understand -- let me talk to Eva
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export default function Home() {
   const { toast } = useToast();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -1943,6 +1993,12 @@ export default function Home() {
   const [isDark, setIsDark] = useState(() => {
     if (typeof window !== "undefined") {
       return document.documentElement.classList.contains("dark");
+    }
+    return false;
+  });
+  const [disclaimerAccepted, setDisclaimerAccepted] = useState(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("evaDisclaimerAccepted") === "true";
     }
     return false;
   });
@@ -2193,11 +2249,17 @@ export default function Home() {
     }
   };
 
+  const handleAcceptDisclaimer = useCallback(() => {
+    localStorage.setItem("evaDisclaimerAccepted", "true");
+    setDisclaimerAccepted(true);
+  }, []);
+
   const bgColorClass = BACKGROUND_COLORS.find(c => c.value === bgColor);
   const currentBg = bgColorClass ? (isDark ? bgColorClass.dark : bgColorClass.light) : "";
 
   return (
     <div className={`flex flex-col h-dvh ${currentBg}`}>
+      {!disclaimerAccepted && <EthicalDisclaimer onAccept={handleAcceptDisclaimer} />}
       <header className="flex items-center justify-between px-4 py-3 border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-50">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
