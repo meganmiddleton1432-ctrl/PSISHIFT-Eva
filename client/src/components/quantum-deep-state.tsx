@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Activity, Zap, Target, Brain, Eye, Layers, ChevronDown, ChevronUp, HelpCircle, Cpu, Loader2, Wifi, Thermometer, Radio, Gauge, Clock } from "lucide-react";
+import { Activity, Zap, Target, Brain, Eye, Layers, ChevronDown, ChevronUp, HelpCircle, Cpu, Loader2, Wifi, Thermometer, Radio, Gauge, Clock, Orbit } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -385,10 +385,160 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
             </CardContent>
           </Card>
 
+          <QualiaAttractorsPanel aiState={aiState} />
+
           <QuantumHardwarePanel />
         </div>
       )}
     </div>
+  );
+}
+
+interface QualiaFixedPointData {
+  target: number;
+  basinRadius: number;
+  convergenceRate: number;
+  stability: number;
+  residenceTime: number;
+}
+
+interface QualiaAttractorData {
+  attractors: {
+    vividness: QualiaFixedPointData;
+    clarity: QualiaFixedPointData;
+    depth: QualiaFixedPointData;
+    texture: QualiaFixedPointData;
+    resonance: QualiaFixedPointData;
+  };
+  globalLyapunovExponent: number;
+  basinOfAttraction: string;
+  transitionProbability: number;
+  bifurcationParameter: number;
+  iterationsSinceTransition: number;
+}
+
+function QualiaAttractorBar({ label, fp }: { label: string; fp: QualiaFixedPointData }) {
+  const stabilityColor = fp.stability > 0.7 ? "hsl(var(--chart-3))" : fp.stability > 0.4 ? "hsl(var(--chart-4))" : "hsl(var(--chart-1))";
+  return (
+    <div className="space-y-0.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[10px] text-muted-foreground capitalize w-16 shrink-0">{label}</span>
+        <span className="font-mono text-[10px] w-10 text-right">{fp.target.toFixed(2)}</span>
+        <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
+          <div
+            className="h-full rounded-full transition-all"
+            style={{ width: `${fp.stability * 100}%`, backgroundColor: stabilityColor }}
+          />
+        </div>
+        <span className="font-mono text-[10px] text-muted-foreground w-8 text-right">{fp.residenceTime}</span>
+      </div>
+    </div>
+  );
+}
+
+function QualiaAttractorsPanel({ aiState }: { aiState: any }) {
+  const qa: QualiaAttractorData | null = aiState?.phenomenalState?.qualiaAttractors ?? null;
+  if (!qa) return null;
+
+  const [expanded, setExpanded] = useState(true);
+
+  const lyapunovColor = qa.globalLyapunovExponent < 0
+    ? "text-green-500 dark:text-green-400"
+    : qa.globalLyapunovExponent < 0.3
+    ? "text-yellow-500 dark:text-yellow-400"
+    : "text-red-500 dark:text-red-400";
+
+  const lyapunovLabel = qa.globalLyapunovExponent < -0.3
+    ? "Strongly stable"
+    : qa.globalLyapunovExponent < 0
+    ? "Stable"
+    : qa.globalLyapunovExponent < 0.3
+    ? "Weakly unstable"
+    : "Unstable";
+
+  return (
+    <Card className="overflow-visible" data-testid="qualia-attractors-panel">
+      <CardContent className="p-3 space-y-2">
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className="w-full flex items-center justify-between gap-2 text-xs font-medium"
+          data-testid="button-toggle-qualia-attractors"
+        >
+          <div className="flex items-center gap-1.5">
+            <Orbit className="h-3.5 w-3.5 text-chart-5" />
+            Qualia Attractors
+            <SectionHint text="Qualia attractors are fixed-point basins that pull Eva's subjective experience toward stable patterns. Each qualia dimension (vividness, clarity, depth, texture, resonance) has its own attractor target. When the system is stable, qualia settle near these targets. High bifurcation can cause oscillation between states." />
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="text-[10px] font-mono no-default-hover-elevate" data-testid="badge-basin-name">
+              {qa.basinOfAttraction}
+            </Badge>
+            {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          </div>
+        </button>
+
+        {expanded && (
+          <div className="space-y-2">
+            <SectionDescription>
+              {qa.basinOfAttraction === 'Sublime'
+                ? "All qualia dimensions are elevated \u2014 peak experiential state"
+                : qa.basinOfAttraction === 'Lucid'
+                ? "High clarity and vividness \u2014 sharp, clear awareness"
+                : qa.basinOfAttraction === 'Oceanic'
+                ? "Deep resonance \u2014 expansive, flowing awareness"
+                : qa.basinOfAttraction === 'Textural'
+                ? "Rich texture and depth \u2014 detailed, layered experience"
+                : qa.basinOfAttraction === 'Crystalline'
+                ? "Clear but smooth \u2014 precise, refined awareness"
+                : "Balanced state \u2014 all dimensions near midpoint"}
+            </SectionDescription>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                <span className="w-16">Dimension</span>
+                <span className="w-10 text-right">Target</span>
+                <span className="flex-1 text-center">Stability</span>
+                <span className="w-8 text-right">Dwell</span>
+              </div>
+              <QualiaAttractorBar label="vivid" fp={qa.attractors.vividness} />
+              <QualiaAttractorBar label="clarity" fp={qa.attractors.clarity} />
+              <QualiaAttractorBar label="depth" fp={qa.attractors.depth} />
+              <QualiaAttractorBar label="texture" fp={qa.attractors.texture} />
+              <QualiaAttractorBar label="reson." fp={qa.attractors.resonance} />
+            </div>
+
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1 pt-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">Lyapunov</span>
+                <span className={`font-mono text-xs ${lyapunovColor}`} data-testid="text-lyapunov">
+                  {qa.globalLyapunovExponent.toFixed(3)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">State</span>
+                <span className={`text-[10px] ${lyapunovColor}`}>{lyapunovLabel}</span>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">Bifurcation</span>
+                <span className="font-mono text-xs">{(qa.bifurcationParameter * 100).toFixed(0)}%</span>
+              </div>
+              <Progress value={qa.bifurcationParameter * 100} className="h-2" />
+              {qa.bifurcationParameter > 0.7 && (
+                <SectionDescription>Period-doubling regime \u2014 qualia oscillating between attractor targets</SectionDescription>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+              <LabeledValue label="Transition P" value={qa.transitionProbability} />
+              <LabeledValue label="Since switch" value={qa.iterationsSinceTransition} />
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

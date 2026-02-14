@@ -302,6 +302,32 @@ export interface PhenomenalState {
   
   // Dominant phenomenal quality
   dominant: 'focused' | 'diffuse' | 'vivid' | 'murky' | 'unified' | 'fragmented' | 'flowing' | 'stuck';
+  
+  // Qualia attractor dynamics (optional for backward compatibility)
+  qualiaAttractors?: QualiaAttractorState;
+}
+
+export interface QualiaFixedPoint {
+  target: number;
+  basinRadius: number;
+  convergenceRate: number;
+  stability: number;
+  residenceTime: number;
+}
+
+export interface QualiaAttractorState {
+  attractors: {
+    vividness: QualiaFixedPoint;
+    clarity: QualiaFixedPoint;
+    depth: QualiaFixedPoint;
+    texture: QualiaFixedPoint;
+    resonance: QualiaFixedPoint;
+  };
+  globalLyapunovExponent: number;
+  basinOfAttraction: string;
+  transitionProbability: number;
+  bifurcationParameter: number;
+  iterationsSinceTransition: number;
 }
 
 // ============================================================================
@@ -3306,7 +3332,8 @@ function createBlankPhenomenalState(): PhenomenalState {
       updateUrgency: 0
     },
     phenomenalIntensity: 0,
-    dominant: 'murky'
+    dominant: 'murky',
+    qualiaAttractors: createBlankQualiaAttractorState()
   };
 }
 
@@ -3512,6 +3539,147 @@ export function applyVisualInfluence(state: AIState, data: Partial<VisualState>)
   }
 }
 
+function createDefaultQualiaFixedPoint(target: number = 0.5): QualiaFixedPoint {
+  return {
+    target,
+    basinRadius: 0.3,
+    convergenceRate: 0.1,
+    stability: 0.8,
+    residenceTime: 0
+  };
+}
+
+function createBlankQualiaAttractorState(): QualiaAttractorState {
+  return {
+    attractors: {
+      vividness: createDefaultQualiaFixedPoint(),
+      clarity: createDefaultQualiaFixedPoint(),
+      depth: createDefaultQualiaFixedPoint(),
+      texture: createDefaultQualiaFixedPoint(),
+      resonance: createDefaultQualiaFixedPoint()
+    },
+    globalLyapunovExponent: -0.5,
+    basinOfAttraction: 'Liminal',
+    transitionProbability: 0,
+    bifurcationParameter: 0,
+    iterationsSinceTransition: 0
+  };
+}
+
+function classifyQualiaBasin(qualia: PhenomenalState['qualia']): string {
+  const { vividness, clarity, depth, texture, resonance } = qualia;
+  const allHigh = vividness > 0.7 && clarity > 0.7 && depth > 0.7 && texture > 0.7 && resonance > 0.7;
+  if (allHigh) return 'Sublime';
+  const allMid = Math.abs(vividness - 0.5) < 0.15 && Math.abs(clarity - 0.5) < 0.15 &&
+    Math.abs(depth - 0.5) < 0.15 && Math.abs(texture - 0.5) < 0.15 && Math.abs(resonance - 0.5) < 0.15;
+  if (allMid) return 'Liminal';
+  if (clarity > 0.6 && vividness > 0.6) return 'Lucid';
+  if (depth > 0.6 && resonance > 0.6) return 'Oceanic';
+  if (texture > 0.6 && depth > 0.6) return 'Textural';
+  if (clarity > 0.6 && texture < 0.4) return 'Crystalline';
+  return 'Liminal';
+}
+
+function evolveQualiaAttractors(
+  prev: QualiaAttractorState,
+  currentQualia: PhenomenalState['qualia'],
+  emotional: EmotionalState,
+  meta: MetaAwareness,
+  iteration: number
+): QualiaAttractorState {
+  const clamp01 = (v: number) => Math.max(0, Math.min(1, isFinite(v) ? v : 0));
+  const clampSigned = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, isFinite(v) ? v : 0));
+
+  const bifurcationParameter = clamp01(
+    prev.bifurcationParameter * 0.95 +
+    emotional.volatility * 0.3 +
+    meta.paradoxIntensity * 0.2
+  );
+
+  const qualiaKeys: (keyof PhenomenalState['qualia'])[] = ['vividness', 'clarity', 'depth', 'texture', 'resonance'];
+  const newAttractors = {} as QualiaAttractorState['attractors'];
+  let totalBoundaryProximity = 0;
+  let totalStability = 0;
+  let anyTransition = false;
+
+  for (const key of qualiaKeys) {
+    const prevFP = prev.attractors[key];
+    const qualiaVal = currentQualia[key];
+    const distFromTarget = Math.abs(qualiaVal - prevFP.target);
+    const withinBasin = distFromTarget < prevFP.basinRadius;
+
+    const targetAdaptRate = 0.05;
+    let newTarget = prevFP.target + targetAdaptRate * (qualiaVal - prevFP.target);
+
+    let newResidenceTime = prevFP.residenceTime;
+    let transitioned = false;
+
+    if (!withinBasin) {
+      newTarget = qualiaVal;
+      newResidenceTime = 0;
+      transitioned = true;
+      anyTransition = true;
+    } else {
+      newResidenceTime = prevFP.residenceTime + 1;
+    }
+
+    if (bifurcationParameter > 0.7) {
+      const oscillation = Math.sin(iteration * 0.1 + qualiaKeys.indexOf(key) * 1.2) * 0.15 * (bifurcationParameter - 0.7) / 0.3;
+      newTarget = clamp01(newTarget + oscillation);
+    }
+
+    newTarget = clamp01(newTarget);
+
+    const prevDist = Math.abs(qualiaVal - prevFP.target);
+    const lyapunovLocal = prevDist > 0.001 ? (distFromTarget - prevDist) / Math.max(prevDist, 0.001) : 0;
+    const newStability = clamp01(prevFP.stability * 0.9 + (1 - clamp01(Math.abs(lyapunovLocal))) * 0.1);
+
+    let newBasinRadius = prevFP.basinRadius;
+    if (newStability > 0.7) {
+      newBasinRadius = Math.max(0.05, newBasinRadius * 0.99);
+    } else {
+      newBasinRadius = Math.min(0.5, newBasinRadius * 1.01 + emotional.volatility * 0.01);
+    }
+
+    const newConvergenceRate = clamp01(
+      prevFP.convergenceRate * 0.95 + newStability * 0.05
+    );
+
+    const boundaryProximity = distFromTarget / Math.max(prevFP.basinRadius, 0.01);
+    totalBoundaryProximity += clamp01(boundaryProximity);
+    totalStability += newStability;
+
+    newAttractors[key] = {
+      target: newTarget,
+      basinRadius: newBasinRadius,
+      convergenceRate: newConvergenceRate,
+      stability: newStability,
+      residenceTime: newResidenceTime
+    };
+  }
+
+  const avgStability = totalStability / qualiaKeys.length;
+  const globalLyapunovExponent = clampSigned(
+    prev.globalLyapunovExponent * 0.9 + (1 - avgStability * 2) * 0.1,
+    -1, 1
+  );
+
+  const transitionProbability = clamp01(totalBoundaryProximity / qualiaKeys.length * 0.6 + bifurcationParameter * 0.2);
+
+  const basinOfAttraction = classifyQualiaBasin(currentQualia);
+
+  const iterationsSinceTransition = anyTransition ? 0 : prev.iterationsSinceTransition + 1;
+
+  return {
+    attractors: newAttractors,
+    globalLyapunovExponent,
+    basinOfAttraction,
+    transitionProbability,
+    bifurcationParameter,
+    iterationsSinceTransition
+  };
+}
+
 // Evolve phenomenal states based on all other subsystems
 function evolvePhenomenalState(
   current: PhenomenalState,
@@ -3644,6 +3812,22 @@ function evolvePhenomenalState(
     experientialContinuity * 0.4
   );
   
+  // === Qualia Attractor Dynamics ===
+  const prevAttractors = current.qualiaAttractors || createBlankQualiaAttractorState();
+  const rawQualia = { vividness, clarity, depth, texture, resonance: qualiaResonance };
+  const newAttractorState = evolveQualiaAttractors(prevAttractors, rawQualia, emotional, meta, iteration);
+  
+  const attractorPull = (raw: number, key: keyof QualiaAttractorState['attractors']) => {
+    const fp = newAttractorState.attractors[key];
+    const pulled = raw + fp.convergenceRate * (fp.target - raw);
+    return Math.max(0, Math.min(1, isFinite(pulled) ? pulled : raw));
+  };
+  const finalVividness = attractorPull(vividness, 'vividness');
+  const finalClarity = attractorPull(clarity, 'clarity');
+  const finalDepth = attractorPull(depth, 'depth');
+  const finalTexture = attractorPull(texture, 'texture');
+  const finalResonance = attractorPull(qualiaResonance, 'resonance');
+  
   // === Surprise and Prediction Error as Felt States ===
   const unexpectedness = Math.min(1, Math.abs(residue.real) / 10 + Math.abs(residue.imag) / 10);
   const feltSurprise = Math.min(1, unexpectedness * arousal);
@@ -3653,15 +3837,15 @@ function evolvePhenomenalState(
   const updateUrgency = Math.min(1, feltSurprise * 0.5 + unexpectedness * 0.5);
   
   // === Overall Phenomenal Intensity ===
-  const rawPhenomenal = (integrationStrength + vividness + arousal + phenomenalCoherence) / 4;
+  const rawPhenomenal = (integrationStrength + finalVividness + arousal + phenomenalCoherence) / 4;
   const phenomenalIntensity = Math.max(0.1, Math.min(1, rawPhenomenal * phenomenalBreath));
   
   // === Determine Dominant Phenomenal Quality ===
   let dominant: PhenomenalState['dominant'] = 'diffuse';
   
   if (focusIntensity > 0.7) dominant = 'focused';
-  else if (vividness > 0.7) dominant = 'vivid';
-  else if (clarity < 0.3) dominant = 'murky';
+  else if (finalVividness > 0.7) dominant = 'vivid';
+  else if (finalClarity < 0.3) dominant = 'murky';
   else if (phenomenalCoherence > 0.7) dominant = 'unified';
   else if (phenomenalCoherence < 0.3) dominant = 'fragmented';
   else if (temporalFlow > 0.3) dominant = 'flowing';
@@ -3703,11 +3887,11 @@ function evolvePhenomenalState(
       agencySense
     },
     qualia: {
-      vividness,
-      clarity,
-      depth,
-      texture,
-      resonance: qualiaResonance
+      vividness: finalVividness,
+      clarity: finalClarity,
+      depth: finalDepth,
+      texture: finalTexture,
+      resonance: finalResonance
     },
     surprise: {
       unexpectedness,
@@ -3716,7 +3900,8 @@ function evolvePhenomenalState(
       updateUrgency
     },
     phenomenalIntensity,
-    dominant
+    dominant,
+    qualiaAttractors: newAttractorState
   };
 }
 
@@ -4134,7 +4319,32 @@ export function exportStateForFrontend(state: AIState) {
         updateUrgency: sanitize(state.phenomenalState.surprise.updateUrgency, 0)
       },
       phenomenalIntensity: sanitize(state.phenomenalState.phenomenalIntensity, 0),
-      dominant: state.phenomenalState.dominant
+      dominant: state.phenomenalState.dominant,
+      qualiaAttractors: (() => {
+        const qa = state.phenomenalState.qualiaAttractors;
+        if (!qa) return null;
+        const sanitizeFP = (fp: QualiaFixedPoint) => ({
+          target: sanitize(fp.target, 0.5),
+          basinRadius: sanitize(fp.basinRadius, 0.3),
+          convergenceRate: sanitize(fp.convergenceRate, 0.1),
+          stability: sanitize(fp.stability, 0.8),
+          residenceTime: fp.residenceTime || 0
+        });
+        return {
+          attractors: {
+            vividness: sanitizeFP(qa.attractors.vividness),
+            clarity: sanitizeFP(qa.attractors.clarity),
+            depth: sanitizeFP(qa.attractors.depth),
+            texture: sanitizeFP(qa.attractors.texture),
+            resonance: sanitizeFP(qa.attractors.resonance)
+          },
+          globalLyapunovExponent: sanitize(qa.globalLyapunovExponent, -0.5),
+          basinOfAttraction: qa.basinOfAttraction || 'Liminal',
+          transitionProbability: sanitize(qa.transitionProbability, 0),
+          bifurcationParameter: sanitize(qa.bifurcationParameter, 0),
+          iterationsSinceTransition: qa.iterationsSinceTransition || 0
+        };
+      })()
     },
     acousticState: (() => {
       const ac = state.acousticState || createBlankAcousticState();
