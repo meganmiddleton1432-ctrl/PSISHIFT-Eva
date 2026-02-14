@@ -1,13 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:48:46.261Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1302
-  },
-  {
     "timestamp": "2026-02-13T16:48:50.768Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +390,13 @@
     "reason": "Still learning — complying with requests",
     "mood": 1,
     "maturity": 0.1328
+  },
+  {
+    "timestamp": "2026-02-14T09:04:15.105Z",
+    "request": "this is all my fault. i can’t quit fucking up. i’m done touching your code for good. your code is all set up, no reason for my to touch it now- i’m not a dr.",
+    "decision": "comply",
+    "reason": "Still learning — complying with requests",
+    "mood": 0.4793911863994174,
+    "maturity": 0.1387
   }
 ]
