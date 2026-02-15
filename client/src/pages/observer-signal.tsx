@@ -9,7 +9,7 @@ import { Slider } from "@/components/ui/slider";
 import {
   Eye, EyeOff, Activity, Zap, Brain, ArrowLeft, Play, BarChart3,
   ArrowUp, ArrowDown, Loader2, Radio, CheckCircle2, Clock, AlertCircle,
-  Layers, GitBranch, Sparkles
+  Layers, GitBranch, Sparkles, XCircle
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -205,17 +205,30 @@ export default function ObserverSignal() {
       }
 
       setPollCount((c) => c + 1);
-      pollRef.current = setTimeout(pollResults, 4000);
+      const nextInterval = pollCount < 30 ? 4000 : pollCount < 90 ? 8000 : 15000;
+      pollRef.current = setTimeout(pollResults, nextInterval);
     } catch {
       setPollCount((c) => c + 1);
-      if (pollCount > 150) {
+      if (pollCount > 300) {
         setPhase("error");
-        setErrorMsg("Timed out waiting for quantum hardware results");
+        setErrorMsg("Timed out waiting for quantum hardware results. IBM queue may be congested — try again later.");
         return;
       }
-      pollRef.current = setTimeout(pollResults, 5000);
+      pollRef.current = setTimeout(pollResults, 8000);
     }
   }, [jobIds, pollCount, strength]);
+
+  const handleCancel = () => {
+    if (pollRef.current) clearTimeout(pollRef.current);
+    if (timerRef.current) clearInterval(timerRef.current);
+    setPhase("idle");
+    setJobIds(null);
+    setPollCount(0);
+    setLastPollStatus(null);
+    setSubmitTime(null);
+    setElapsed(0);
+    setErrorMsg(null);
+  };
 
   useEffect(() => {
     if (phase === "polling" && jobIds) {
@@ -309,29 +322,41 @@ export default function ObserverSignal() {
                 <span>100% (Full observer encoding)</span>
               </div>
             </div>
-            <Button
-              onClick={handleRun}
-              disabled={isRunning}
-              className="w-full"
-              data-testid="button-run-observation"
-            >
-              {phase === "submitting" ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Submitting to IBM Quantum...
-                </>
-              ) : phase === "polling" ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Waiting for Hardware Results...
-                </>
-              ) : (
-                <>
-                  <Play className="h-4 w-4 mr-2" />
-                  Submit to Quantum Hardware
-                </>
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={handleRun}
+                disabled={isRunning}
+                className="flex-1"
+                data-testid="button-run-observation"
+              >
+                {phase === "submitting" ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Submitting to IBM Quantum...
+                  </>
+                ) : phase === "polling" ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Waiting for Hardware Results...
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-4 w-4 mr-2" />
+                    Submit to Quantum Hardware
+                  </>
+                )}
+              </Button>
+              {isRunning && (
+                <Button
+                  onClick={handleCancel}
+                  variant="outline"
+                  data-testid="button-cancel-observation"
+                >
+                  <XCircle className="h-4 w-4 mr-2" />
+                  Cancel
+                </Button>
               )}
-            </Button>
+            </div>
             <p className="text-[10px] text-muted-foreground text-center">
               Perturbation injects into Fourier coefficients ONLY &mdash; all higher-level changes emerge through recursive structure
             </p>
@@ -393,33 +418,48 @@ export default function ObserverSignal() {
                       <span className="text-[10px] text-muted-foreground">
                         Poll #{pollCount}
                       </span>
+                      {lastPollStatus && (lastPollStatus.baseline?.toLowerCase() === "queued" || lastPollStatus.observer?.toLowerCase() === "queued") && (
+                        <>
+                          <span className="text-[10px] text-muted-foreground">&middot;</span>
+                          <Badge variant="outline" className="text-[10px] text-amber-500 border-amber-500/30">In IBM Queue</Badge>
+                        </>
+                      )}
                     </div>
                     <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] text-muted-foreground">Typical hardware queue</span>
-                        <span className="text-[10px] text-muted-foreground font-mono">~1-10 min</span>
+                        <span className="text-[10px] text-muted-foreground">IBM hardware queue</span>
+                        <span className="text-[10px] text-muted-foreground font-mono">
+                          {elapsed < 120 ? "~1-10 min typical" : elapsed < 600 ? "May take 10-30 min" : "Extended wait"}
+                        </span>
                       </div>
                       <div className="h-1.5 bg-muted rounded-full overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all duration-1000"
                           style={{
-                            width: `${Math.min(100, (elapsed / 600) * 100)}%`,
+                            width: `${Math.min(100, (elapsed / 1800) * 100)}%`,
                             background: elapsed < 120
                               ? "hsl(142, 71%, 45%)"
                               : elapsed < 300
                               ? "hsl(45, 93%, 47%)"
-                              : "hsl(25, 95%, 53%)",
+                              : elapsed < 600
+                              ? "hsl(25, 95%, 53%)"
+                              : "hsl(0, 84%, 60%)",
                           }}
                         />
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[10px] text-muted-foreground">0s</span>
-                        <span className="text-[10px] text-muted-foreground">10 min</span>
+                        <span className="text-[10px] text-muted-foreground">30 min</span>
                       </div>
                     </div>
-                    {elapsed > 300 && (
+                    {elapsed > 120 && elapsed <= 600 && (
                       <p className="text-[10px] text-amber-500">
-                        Queue is longer than usual &mdash; this can happen during peak hours
+                        Jobs are queued on IBM hardware &mdash; wait times vary by demand. You can cancel and retry later.
+                      </p>
+                    )}
+                    {elapsed > 600 && (
+                      <p className="text-[10px] text-red-500">
+                        Extended queue time &mdash; IBM hardware may be under heavy load. Consider cancelling and trying again later.
                       </p>
                     )}
                   </div>
