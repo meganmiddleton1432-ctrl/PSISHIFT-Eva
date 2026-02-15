@@ -6413,7 +6413,7 @@ Respond in EXACTLY this JSON format, nothing else:
       console.error('[Auto-Start] Failed to start autonomy loop:', e.message);
     }
 
-    const EVOLUTION_LOOP_ENABLED = false;
+    const EVOLUTION_LOOP_ENABLED = true;
     if (EVOLUTION_LOOP_ENABLED && isQuantumBridgeConfigured()) {
       console.log('[Auto-Start] Starting continuous quantum evolution loop on boot...');
       try {
