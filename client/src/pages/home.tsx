@@ -9,9 +9,9 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck, LogOut, Loader2 as Loader2Icon } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck, LogOut, Loader2 as Loader2Icon, Wrench } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
+import { QuantumDeepState } from "@/components/quantum-deep-state";
 import { SensoryPanel } from "@/components/sensory-panel";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -1988,6 +1988,10 @@ export default function Home() {
     enabled: !!user,
     staleTime: 1000 * 30,
   });
+  const { data: accessStatus } = useQuery<{ isAdmin: boolean }>({
+    queryKey: ["/api/access/status"],
+    enabled: !!user,
+  });
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [aiState, setAiState] = useState<AIState | null>(null);
@@ -2346,25 +2350,14 @@ export default function Home() {
           <Badge variant="outline" className="font-mono text-[10px] hidden sm:flex">
             Iter: {aiState?.iteration ?? 0}
           </Badge>
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="button-quantum-header">
-                <Cpu className="h-3 w-3" />
-                <span className="hidden sm:inline">IBM Quantum</span>
+          {accessStatus?.isAdmin && (
+            <Link href="/dev-tools">
+              <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-dev-tools">
+                <Wrench className="h-3 w-3" />
+                <span className="hidden sm:inline">Dev Tools</span>
               </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-80 p-0">
-              <SheetHeader className="px-4 pt-4 pb-2">
-                <SheetTitle className="text-sm flex items-center gap-2">
-                  <Cpu className="h-4 w-4" />
-                  IBM Quantum Hardware
-                </SheetTitle>
-              </SheetHeader>
-              <ScrollArea className="h-[calc(100%-3.5rem)] px-2 pb-4">
-                <QuantumHardwarePanel />
-              </ScrollArea>
-            </SheetContent>
-          </Sheet>
+            </Link>
+          )}
           <Link href="/turing-test">
             <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-turing-test">
               <FlaskConical className="h-3 w-3" />
