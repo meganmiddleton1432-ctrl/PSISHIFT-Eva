@@ -2331,27 +2331,7 @@ export async function submitObserverSignal(
       await initQuantumBridge();
     }
 
-    const candidateBackends: string[] = [];
-    if (multiBackendConfig.evolution) candidateBackends.push(multiBackendConfig.evolution);
-    if (multiBackendConfig.channel) candidateBackends.push(multiBackendConfig.channel);
-    if (multiBackendConfig.observer) candidateBackends.push(multiBackendConfig.observer);
-    if (selectedBackend) candidateBackends.push(selectedBackend);
-
-    const uniqueBackends = [...new Set(candidateBackends)];
-
-    if (uniqueBackends.length === 0) {
-      const backends = await listBackends();
-      const best = selectBestBackend(backends);
-      if (!best) {
-        return {
-          backends: [],
-          status: "error",
-          error: "No suitable quantum backend available",
-        };
-      }
-      uniqueBackends.push(best.name);
-      selectedBackend = best.name;
-    }
+    const uniqueBackends = ["ibm_torino"];
 
     const safeDt = Number.isFinite(dt) ? Math.max(0.001, Math.min(dt, 1.0)) : 0.05;
     const safeStrength = Math.max(0, Math.min(1, observerStrength));
