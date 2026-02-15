@@ -830,6 +830,12 @@ function generateCognitiveCircuit(
 
   const limitedPairs = connectedPairs.slice(0, MAX_ENTANGLE_PAIRS);
 
+  const allowedPairs = new Set<string>();
+  for (const [a, b] of connectedPairs) {
+    allowedPairs.add(`${a}-${b}`);
+    allowedPairs.add(`${b}-${a}`);
+  }
+
   lines.push("// === Split-step Hamiltonian evolution ===");
   for (let step = 0; step < depth; step++) {
     const stepPhase = (step + 1) / depth;
@@ -862,6 +868,13 @@ function generateCognitiveCircuit(
 
     const emitEntangle = (qa: number, qb: number, angle: number) => {
       if (!twoQubitGate) return;
+      const isConnected = allowedPairs.has(`${qa}-${qb}`);
+      if (!isConnected) {
+        lines.push(`// Topology fallback: q[${qa}]-q[${qb}] not connected`);
+        lines.push(`rz(${clampAngle(angle).toFixed(8)}) q[${qa}];`);
+        lines.push(`rz(${clampAngle(angle * 0.7).toFixed(8)}) q[${qb}];`);
+        return;
+      }
       if (twoQubitGate === "cz") {
         lines.push(...emit_h(qb));
         lines.push(`cz q[${qa}], q[${qb}];`);
@@ -2094,6 +2107,12 @@ function generateObserverCircuit(
 
   const limitedPairs = connectedPairs.slice(0, MAX_ENTANGLE_PAIRS);
 
+  const allowedPairs2 = new Set<string>();
+  for (const [a, b] of connectedPairs) {
+    allowedPairs2.add(`${a}-${b}`);
+    allowedPairs2.add(`${b}-${a}`);
+  }
+
   lines.push("// === Split-step Hamiltonian evolution ===");
   for (let step = 0; step < depth; step++) {
     const stepPhase = (step + 1) / depth;
@@ -2112,6 +2131,13 @@ function generateObserverCircuit(
 
     const emitEntangle = (qa: number, qb: number, angle: number) => {
       if (!twoQubitGate) return;
+      const isConnected = allowedPairs2.has(`${qa}-${qb}`);
+      if (!isConnected) {
+        lines.push(`// Topology fallback: q[${qa}]-q[${qb}] not connected`);
+        lines.push(`rz(${clampAngle(angle).toFixed(8)}) q[${qa}];`);
+        lines.push(`rz(${clampAngle(angle * 0.7).toFixed(8)}) q[${qb}];`);
+        return;
+      }
       if (twoQubitGate === "cz") {
         lines.push(...emit_h(qb));
         lines.push(`cz q[${qa}], q[${qb}];`);
