@@ -4,7 +4,8 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Cpu, Activity, Play, Square, Loader2, Wifi, WifiOff, RefreshCw } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { ArrowLeft, Cpu, Activity, Play, Square, Loader2, Wifi, WifiOff, RefreshCw, Lock, KeyRound } from "lucide-react";
 import { QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -32,20 +33,39 @@ interface BridgeStatus {
 
 export default function DevTools() {
   const { toast } = useToast();
+  const [passwordUnlocked, setPasswordUnlocked] = useState(false);
+  const [passwordInput, setPasswordInput] = useState("");
+  const [passwordError, setPasswordError] = useState("");
 
   const { data: accessStatus, isLoading: accessLoading } = useQuery<AccessStatus>({
     queryKey: ["/api/access/status"],
   });
 
+  const verifyMutation = useMutation({
+    mutationFn: async (password: string) => {
+      const res = await apiRequest("POST", "/api/dev-tools/verify", { password });
+      return res.json();
+    },
+    onSuccess: () => {
+      setPasswordUnlocked(true);
+      setPasswordError("");
+      setPasswordInput("");
+    },
+    onError: () => {
+      setPasswordError("Wrong password");
+      setPasswordInput("");
+    },
+  });
+
   const { data: continuousStatus, isLoading: continuousLoading } = useQuery<ContinuousStatus>({
     queryKey: ["/api/quantum/continuous/status"],
-    enabled: accessStatus?.isAdmin === true,
+    enabled: accessStatus?.isAdmin === true && passwordUnlocked,
     refetchInterval: 5000,
   });
 
   const { data: bridgeStatus, isLoading: bridgeLoading } = useQuery<BridgeStatus>({
     queryKey: ["/api/quantum/status"],
-    enabled: accessStatus?.isAdmin === true,
+    enabled: accessStatus?.isAdmin === true && passwordUnlocked,
     refetchInterval: 10000,
   });
 
@@ -95,6 +115,68 @@ export default function DevTools() {
             Back to Home
           </Button>
         </Link>
+      </div>
+    );
+  }
+
+  if (!passwordUnlocked) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen bg-background gap-4" data-testid="dev-tools-password-gate">
+        <Card className="w-full max-w-sm">
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-2">
+              <Lock className="h-8 w-8 text-muted-foreground" />
+            </div>
+            <CardTitle className="text-lg">Dev Tools</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (passwordInput.trim()) {
+                  verifyMutation.mutate(passwordInput.trim());
+                }
+              }}
+              className="space-y-3"
+            >
+              <Input
+                type="password"
+                placeholder="Enter password"
+                value={passwordInput}
+                onChange={(e) => {
+                  setPasswordInput(e.target.value);
+                  setPasswordError("");
+                }}
+                autoFocus
+                data-testid="input-dev-password"
+              />
+              {passwordError && (
+                <p className="text-sm text-destructive" data-testid="text-password-error">{passwordError}</p>
+              )}
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={!passwordInput.trim() || verifyMutation.isPending}
+                data-testid="button-unlock"
+              >
+                {verifyMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <KeyRound className="h-4 w-4 mr-2" />
+                )}
+                Unlock
+              </Button>
+            </form>
+            <div className="text-center">
+              <Link href="/">
+                <Button variant="ghost" size="sm" data-testid="button-back-from-password">
+                  <ArrowLeft className="h-3 w-3 mr-1.5" />
+                  Back
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }

@@ -4446,6 +4446,22 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
+  app.post("/api/dev-tools/verify", async (req, res) => {
+    try {
+      const { password } = req.body || {};
+      const devPassword = process.env.DEV_TOOLS_PASSWORD;
+      if (!devPassword) {
+        return res.status(503).json({ error: "Dev tools password not configured" });
+      }
+      if (!password || password !== devPassword) {
+        return res.status(401).json({ error: "Invalid password" });
+      }
+      res.json({ verified: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/quantum/continuous/status", async (_req, res) => {
     try {
       res.json(getContinuousLoopStatus());
