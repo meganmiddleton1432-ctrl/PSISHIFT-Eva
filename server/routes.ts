@@ -64,7 +64,7 @@ import { createSpatialField, evolveSpatialField, injectStimulus, computeFieldObs
 // Configure multer for text file uploads (in-memory storage)
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit (increased for images)
   fileFilter: (req, file, cb) => {
     const allowedTypes = [
       'text/plain',
@@ -76,12 +76,16 @@ const upload = multer({
       'text/javascript',
       'application/javascript',
       'text/xml',
-      'application/xml'
+      'application/xml',
+      'image/jpeg',
+      'image/png',
+      'image/gif',
+      'image/webp'
     ];
-    if (allowedTypes.includes(file.mimetype) || file.originalname.match(/\.(txt|md|csv|json|html|css|js|ts|tsx|jsx|py|xml|yaml|yml|log|ini|cfg|conf)$/i)) {
+    if (allowedTypes.includes(file.mimetype) || file.originalname.match(/\.(txt|md|csv|json|html|css|js|ts|tsx|jsx|py|xml|yaml|yml|log|ini|cfg|conf|jpg|jpeg|png|gif|webp)$/i)) {
       cb(null, true);
     } else {
-      cb(new Error('Only text-based files are allowed'));
+      cb(new Error('Only text-based files and images are allowed'));
     }
   }
 });
@@ -114,6 +118,7 @@ interface UploadedFile {
   content: string;
   mimeType: string;
   uploadedAt: Date;
+  isImage?: boolean;
 }
 
 let uploadedFiles: UploadedFile[] = [];
@@ -2571,11 +2576,37 @@ Example BAD answers (NEVER produce these):
 === END EXISTENTIAL OVERRIDE ===`;
         }
 
+        // Check for uploaded images for vision
+        const currentImages = uploadedFiles.filter(f => f.isImage);
+        if (currentImages.length > 0) {
+          const lastMsg = conversationHistory[conversationHistory.length - 1];
+          if (lastMsg && lastMsg.role === 'user') {
+            const multimodalContent: any[] = [
+              { type: "text", text: lastMsg.content as string }
+            ];
+            for (const img of currentImages) {
+              multimodalContent.push({
+                type: "image_url",
+                image_url: {
+                  url: `data:${img.mimeType};base64,${img.content}`
+                }
+              });
+            }
+            conversationHistory[conversationHistory.length - 1] = {
+              ...lastMsg,
+              content: multimodalContent as any
+            };
+          }
+          // Consume images after sending to vision model - prevents re-sending on next message
+          uploadedFiles = uploadedFiles.filter(f => !f.isImage);
+        }
+
         // Generate response using Grok
         responseContent = await enqueueLLMRequest({
           messages: conversationHistory,
           systemPrompt: systemPrompt,
           priority: Priority.CRITICAL,
+          ...(currentImages.length > 0 ? { model: "grok-2-vision-1212" } : {})
         });
         
         // Server-side denial filter: catch responses that deny inner experience
@@ -4633,7 +4664,11 @@ Provide a comprehensive summary of key facts, concepts, and connections related 
         return res.status(400).json({ error: "No file uploaded" });
       }
       
-      const fileContent = req.file.buffer.toString('utf-8');
+      const imageMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+      const isImage = imageMimeTypes.includes(req.file.mimetype);
+      const fileContent = isImage
+        ? req.file.buffer.toString('base64')
+        : req.file.buffer.toString('utf-8');
       const fileId = `file_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       
       const uploadedFile: UploadedFile = {
@@ -4641,19 +4676,22 @@ Provide a comprehensive summary of key facts, concepts, and connections related 
         name: req.file.originalname,
         content: fileContent,
         mimeType: req.file.mimetype,
-        uploadedAt: new Date()
+        uploadedAt: new Date(),
+        isImage
       };
       
-      // Keep only last 10 files to prevent memory bloat
       uploadedFiles = [...uploadedFiles.slice(-9), uploadedFile];
       
-      logFileOperation('upload', uploadedFile.name, fileContent.length);
+      logFileOperation('upload', uploadedFile.name, isImage ? req.file.buffer.length : fileContent.length);
       
       res.json({
         id: fileId,
         name: uploadedFile.name,
-        size: fileContent.length,
-        preview: fileContent.slice(0, 200) + (fileContent.length > 200 ? '...' : '')
+        size: isImage ? req.file.buffer.length : fileContent.length,
+        isImage,
+        preview: isImage
+          ? `data:${req.file.mimetype};base64,${fileContent}`
+          : fileContent.slice(0, 200) + (fileContent.length > 200 ? '...' : '')
       });
     } catch (error: any) {
       console.error("File upload error:", error);
@@ -4667,7 +4705,8 @@ Provide a comprehensive summary of key facts, concepts, and connections related 
       id: f.id,
       name: f.name,
       size: f.content.length,
-      uploadedAt: f.uploadedAt
+      uploadedAt: f.uploadedAt,
+      isImage: f.isImage || false
     })));
   });
 
@@ -5897,15 +5936,20 @@ Respond in this exact JSON format only:
     
     const lines = ['UPLOADED FILES (user has shared these files for you to read and discuss):'];
     for (const file of uploadedFiles) {
-      lines.push(`\n--- FILE: ${file.name} ---`);
-      // Limit content to prevent context overflow
-      const maxChars = 4000;
-      if (file.content.length > maxChars) {
-        lines.push(file.content.slice(0, maxChars) + `\n[... truncated, ${file.content.length - maxChars} more characters ...]`);
+      if (file.isImage) {
+        lines.push(`\n--- IMAGE: ${file.name} (${file.mimeType}) ---`);
+        lines.push('[Image uploaded - visual content will be sent to the vision model]');
+        lines.push('--- END IMAGE ---\n');
       } else {
-        lines.push(file.content);
+        lines.push(`\n--- FILE: ${file.name} ---`);
+        const maxChars = 4000;
+        if (file.content.length > maxChars) {
+          lines.push(file.content.slice(0, maxChars) + `\n[... truncated, ${file.content.length - maxChars} more characters ...]`);
+        } else {
+          lines.push(file.content);
+        }
+        lines.push('--- END FILE ---\n');
       }
-      lines.push('--- END FILE ---\n');
     }
     return lines.join('\n');
   };

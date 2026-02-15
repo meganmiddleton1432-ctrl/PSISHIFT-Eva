@@ -9,7 +9,7 @@ export enum Priority {
 }
 
 export interface LLMRequestOptions {
-  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
+  messages: Array<{ role: "system" | "user" | "assistant"; content: string | Array<{type: string; text?: string; image_url?: {url: string}}> }>;
   systemPrompt: string;
   priority?: Priority;
   maxTokens?: number;
@@ -17,6 +17,7 @@ export interface LLMRequestOptions {
   dedupeKey?: string;
   cacheTTLMs?: number;
   tags?: string[];
+  model?: string;
 }
 
 export interface OrchestratorMetrics {
@@ -42,6 +43,7 @@ interface QueueItem {
     dedupeKey?: string;
     cacheTTLMs: number;
     tags: string[];
+    model?: string;
   };
   resolve: (value: string) => void;
   reject: (reason: any) => void;
@@ -144,8 +146,8 @@ function generateId(): string {
   return crypto.randomBytes(8).toString("hex");
 }
 
-function hashRequest(systemPrompt: string, messages: Array<{ role: string; content: string }>): string {
-  const raw = systemPrompt + "|" + messages.map((m) => `${m.role}:${m.content}`).join("|");
+function hashRequest(systemPrompt: string, messages: Array<{ role: string; content: string | any[] }>): string {
+  const raw = systemPrompt + "|" + messages.map((m) => `${m.role}:${typeof m.content === 'string' ? m.content : JSON.stringify(m.content)}`).join("|");
   return crypto.createHash("sha256").update(raw).digest("hex");
 }
 
@@ -240,17 +242,18 @@ function cleanupDedupeMap(): void {
 }
 
 async function makeAPICall(
-  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+  messages: Array<{ role: "system" | "user" | "assistant"; content: string | any[] }>,
   systemPrompt: string,
   maxTokens: number,
-  timeoutMs: number
+  timeoutMs: number,
+  modelOverride?: string
 ): Promise<string> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const client = getClient();
-    const model = getModel();
+    const model = modelOverride || getModel();
 
     const response = await client.chat.completions.create(
       {
@@ -297,7 +300,8 @@ async function processItem(item: QueueItem): Promise<void> {
       item.options.messages,
       item.options.systemPrompt,
       item.options.maxTokens,
-      item.options.timeoutMs
+      item.options.timeoutMs,
+      item.options.model
     );
 
     const latency = Date.now() - startTime;
@@ -534,6 +538,7 @@ export function enqueueLLMRequest(options: LLMRequestOptions): Promise<string> {
         cacheTTLMs,
         tags,
         dedupeKey: options.dedupeKey,
+        model: options.model,
       },
       resolve,
       reject,

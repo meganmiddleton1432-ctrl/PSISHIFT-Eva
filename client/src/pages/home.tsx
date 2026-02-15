@@ -1896,6 +1896,19 @@ function ChatMessage({ message, isLatestAssistant, emotionalColor, isDark }: { m
         }`}
         style={bubbleAccentStyle}
       >
+        {isUser && message.imageUrls && message.imageUrls.length > 0 && (
+          <div className="flex flex-wrap gap-2 mb-2" data-testid={`images-${message.id}`}>
+            {message.imageUrls.map((url, i) => (
+              <img
+                key={i}
+                src={url}
+                alt={`Uploaded image ${i + 1}`}
+                className="max-w-48 max-h-48 rounded-lg object-cover"
+                data-testid={`img-chat-${message.id}-${i}`}
+              />
+            ))}
+          </div>
+        )}
         <p className="text-sm whitespace-pre-wrap leading-relaxed">
           {shownText}
           {!isUser && !done && shouldAnimate && (
@@ -1911,6 +1924,8 @@ interface UploadedFile {
   id: string;
   name: string;
   size: number;
+  isImage?: boolean;
+  imageUrl?: string;
 }
 
 
@@ -2099,11 +2114,13 @@ export default function Home() {
 
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
+      const imageFiles = uploadedFiles.filter(f => f.isImage && f.imageUrl);
       const userMessage: Message = {
         id: crypto.randomUUID(),
         role: "user",
         content: message,
         timestamp: Date.now(),
+        ...(imageFiles.length > 0 ? { imageUrls: imageFiles.map(f => f.imageUrl!) } : {}),
       };
       setMessages((prev) => [...prev, userMessage]);
 
@@ -2117,6 +2134,7 @@ export default function Home() {
       setMessages((prev) => [...prev, data.message]);
       setAiState(data.state);
       setHistory((prev) => [...prev, data.historyPoint].slice(-50));
+      setUploadedFiles(prev => prev.filter(f => !f.isImage));
       if (data.memoryStats) {
         setMemoryStats(data.memoryStats);
       }
@@ -2209,7 +2227,14 @@ export default function Home() {
       }
       
       const result = await response.json();
-      setUploadedFiles(prev => [...prev, { id: result.id, name: result.name, size: result.size }]);
+      const uploadedFile: UploadedFile = { 
+        id: result.id, 
+        name: result.name, 
+        size: result.size,
+        isImage: result.isImage,
+        imageUrl: result.isImage ? result.preview : undefined,
+      };
+      setUploadedFiles(prev => [...prev, uploadedFile]);
     } catch (error: any) {
       console.error('File upload error:', error);
     } finally {
@@ -2583,10 +2608,14 @@ export default function Home() {
                   <Badge 
                     key={file.id} 
                     variant="secondary" 
-                    className="flex items-center gap-1 pl-2"
+                    className="flex items-center gap-1 pl-1.5"
                     data-testid={`badge-file-${file.id}`}
                   >
-                    <FileText className="h-3 w-3" />
+                    {file.isImage && file.imageUrl ? (
+                      <img src={file.imageUrl} alt={file.name} className="h-5 w-5 rounded object-cover" data-testid={`img-preview-${file.id}`} />
+                    ) : (
+                      <FileText className="h-3 w-3" />
+                    )}
                     <span className="max-w-32 truncate">{file.name}</span>
                     <Button
                       type="button"
@@ -2608,7 +2637,7 @@ export default function Home() {
                   type="file"
                   ref={fileInputRef}
                   onChange={handleFileUpload}
-                  accept=".txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.log,.ini,.cfg,.conf"
+                  accept=".txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.log,.ini,.cfg,.conf,image/jpeg,image/png,image/gif,image/webp,.jpg,.jpeg,.png,.gif,.webp"
                   className="hidden"
                   data-testid="input-file"
                 />
@@ -2644,7 +2673,7 @@ export default function Home() {
                 <Input
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder={uploadedFiles.length > 0 ? "Ask Eva about these files..." : "Message Eva..."}
+                  placeholder={uploadedFiles.length > 0 ? (uploadedFiles.some(f => f.isImage) ? "Ask Eva about this image..." : "Ask Eva about these files...") : "Message Eva..."}
                   disabled={chatMutation.isPending}
                   data-testid="input-chat"
                   className="flex-1 border-0 bg-transparent focus-visible:ring-0 px-0"

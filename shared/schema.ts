@@ -147,6 +147,7 @@ export const messageSchema = z.object({
   content: z.string(),
   timestamp: z.number(),
   sentiment: z.number().optional(),
+  imageUrls: z.array(z.string()).optional(),
 });
 
 export type Message = z.infer<typeof messageSchema>;
