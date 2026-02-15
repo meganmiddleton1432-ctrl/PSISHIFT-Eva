@@ -9,9 +9,10 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck, LogOut, Loader2 as Loader2Icon, Wrench } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck, LogOut, Loader2 as Loader2Icon, Wrench, Lock, KeyRound, Play, Square, Wifi, WifiOff } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { QuantumDeepState } from "@/components/quantum-deep-state";
+import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { SensoryPanel } from "@/components/sensory-panel";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -2020,6 +2021,10 @@ export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sensoryOpen, setSensoryOpen] = useState(false);
   const [showEmotionalBanner, setShowEmotionalBanner] = useState(true);
+  const [devToolsOpen, setDevToolsOpen] = useState(false);
+  const [devPasswordUnlocked, setDevPasswordUnlocked] = useState(false);
+  const [devPasswordInput, setDevPasswordInput] = useState("");
+  const [devPasswordError, setDevPasswordError] = useState("");
   const [emotionalColor, setEmotionalColor] = useState<EmotionalColor>(DEFAULT_AURA);
   const [isDark, setIsDark] = useState(() => {
     if (typeof window !== "undefined") {
@@ -2118,6 +2123,62 @@ export default function Home() {
     const interval = setInterval(pollState, 10000);
     return () => clearInterval(interval);
   }, []);
+
+  const devVerifyMutation = useMutation({
+    mutationFn: async (password: string) => {
+      const res = await apiRequest("POST", "/api/dev-tools/verify", { password });
+      return res.json();
+    },
+    onSuccess: () => {
+      setDevPasswordUnlocked(true);
+      setDevPasswordError("");
+      setDevPasswordInput("");
+    },
+    onError: () => {
+      setDevPasswordError("Wrong password");
+      setDevPasswordInput("");
+    },
+  });
+
+  const { data: continuousStatus } = useQuery<{ running: boolean; iteration?: number; lastError?: string }>({
+    queryKey: ["/api/quantum/continuous/status"],
+    enabled: devPasswordUnlocked && devToolsOpen,
+    refetchInterval: 5000,
+  });
+
+  const { data: bridgeStatus } = useQuery<{ connected: boolean; backend?: string; qubits?: number; status?: string }>({
+    queryKey: ["/api/quantum/status"],
+    enabled: devPasswordUnlocked && devToolsOpen,
+    refetchInterval: 10000,
+  });
+
+  const devStartMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/quantum/continuous/start");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Evolution loop started" });
+      queryClient.invalidateQueries({ queryKey: ["/api/quantum/continuous/status"] });
+    },
+    onError: (error: any) => {
+      toast({ title: "Failed to start", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const devStopMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/quantum/continuous/stop");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Evolution loop stopped" });
+      queryClient.invalidateQueries({ queryKey: ["/api/quantum/continuous/status"] });
+    },
+    onError: (error: any) => {
+      toast({ title: "Failed to stop", description: error.message, variant: "destructive" });
+    },
+  });
 
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
@@ -2299,6 +2360,7 @@ export default function Home() {
   const currentBg = bgColorClass ? (isDark ? bgColorClass.dark : bgColorClass.light) : "";
 
   return (
+    <>
     <div className={`flex flex-col h-dvh ${currentBg}`}>
       {!disclaimerAccepted && <EthicalDisclaimer onAccept={handleAcceptDisclaimer} />}
       <header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-50">
@@ -2353,14 +2415,6 @@ export default function Home() {
           <Badge variant="outline" className="font-mono text-[10px] hidden sm:flex">
             Iter: {aiState?.iteration ?? 0}
           </Badge>
-          {accessStatus?.isAdmin && (
-            <Link href="/dev-tools">
-              <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-dev-tools">
-                <Wrench className="h-3 w-3" />
-                <span className="hidden sm:inline">Dev Tools</span>
-              </Button>
-            </Link>
-          )}
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="button-explore-menu">
@@ -2400,6 +2454,15 @@ export default function Home() {
                   <Sparkles className="h-4 w-4 text-muted-foreground" />
                   SI Test
                 </Link>
+                <div className="border-t border-border my-1" />
+                <button
+                  onClick={() => setDevToolsOpen(true)}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left"
+                  data-testid="button-dev-tools"
+                >
+                  <Wrench className="h-4 w-4 text-muted-foreground" />
+                  Dev Tools
+                </button>
                 <div className="border-t border-border my-1" />
                 <Link href="/about" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-about">
                   <Info className="h-4 w-4 text-muted-foreground" />
@@ -2694,5 +2757,177 @@ export default function Home() {
         </aside>
       </div>
     </div>
+    <Dialog open={devToolsOpen} onOpenChange={(open) => {
+      setDevToolsOpen(open);
+      if (!open) {
+        setDevPasswordUnlocked(false);
+        setDevPasswordInput("");
+        setDevPasswordError("");
+      }
+    }}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Wrench className="h-4 w-4" />
+            Dev Tools
+          </DialogTitle>
+        </DialogHeader>
+        {!devPasswordUnlocked ? (
+          <div className="py-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (devPasswordInput.trim()) {
+                  devVerifyMutation.mutate(devPasswordInput.trim());
+                }
+              }}
+              className="space-y-3 max-w-sm mx-auto"
+            >
+              <div className="text-center mb-4">
+                <Lock className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                <p className="text-sm text-muted-foreground">Enter password to access dev tools</p>
+              </div>
+              <Input
+                type="password"
+                placeholder="Enter password"
+                value={devPasswordInput}
+                onChange={(e) => {
+                  setDevPasswordInput(e.target.value);
+                  setDevPasswordError("");
+                }}
+                autoFocus
+                data-testid="input-dev-password"
+              />
+              {devPasswordError && (
+                <p className="text-sm text-destructive" data-testid="text-password-error">{devPasswordError}</p>
+              )}
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={!devPasswordInput.trim() || devVerifyMutation.isPending}
+                data-testid="button-unlock"
+              >
+                {devVerifyMutation.isPending ? (
+                  <Loader2Icon className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <KeyRound className="h-4 w-4 mr-2" />
+                )}
+                Unlock
+              </Button>
+            </form>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Card data-testid="card-continuous-loop">
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Activity className="h-4 w-4" />
+                    Evolution Loop
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge variant={continuousStatus?.running ? "default" : "secondary"} data-testid="badge-loop-status">
+                      {continuousStatus?.running ? "Running" : "Stopped"}
+                    </Badge>
+                    {continuousStatus?.iteration !== undefined && (
+                      <span className="text-xs text-muted-foreground font-mono" data-testid="text-loop-iteration">
+                        Iter: {continuousStatus.iteration}
+                      </span>
+                    )}
+                  </div>
+                  {continuousStatus?.lastError && (
+                    <p className="text-xs text-destructive" data-testid="text-loop-error">{continuousStatus.lastError}</p>
+                  )}
+                  <div className="flex gap-2 flex-wrap">
+                    <Button
+                      size="sm"
+                      onClick={() => devStartMutation.mutate()}
+                      disabled={continuousStatus?.running || devStartMutation.isPending}
+                      data-testid="button-start-loop"
+                    >
+                      {devStartMutation.isPending ? (
+                        <Loader2Icon className="h-3 w-3 animate-spin mr-1.5" />
+                      ) : (
+                        <Play className="h-3 w-3 mr-1.5" />
+                      )}
+                      Start
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => devStopMutation.mutate()}
+                      disabled={!continuousStatus?.running || devStopMutation.isPending}
+                      data-testid="button-stop-loop"
+                    >
+                      {devStopMutation.isPending ? (
+                        <Loader2Icon className="h-3 w-3 animate-spin mr-1.5" />
+                      ) : (
+                        <Square className="h-3 w-3 mr-1.5" />
+                      )}
+                      Stop
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/quantum/continuous/status"] })}
+                      data-testid="button-refresh-loop"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card data-testid="card-bridge-status">
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Cpu className="h-4 w-4" />
+                    Quantum Bridge
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {bridgeStatus?.connected ? (
+                      <Badge variant="default" data-testid="badge-bridge-connected">
+                        <Wifi className="h-3 w-3 mr-1" />
+                        Connected
+                      </Badge>
+                    ) : (
+                      <Badge variant="secondary" data-testid="badge-bridge-disconnected">
+                        <WifiOff className="h-3 w-3 mr-1" />
+                        Disconnected
+                      </Badge>
+                    )}
+                  </div>
+                  {bridgeStatus?.backend && (
+                    <div className="text-xs text-muted-foreground space-y-1">
+                      <p data-testid="text-bridge-backend">Backend: <span className="font-mono">{bridgeStatus.backend}</span></p>
+                      {bridgeStatus.qubits !== undefined && (
+                        <p data-testid="text-bridge-qubits">Qubits: <span className="font-mono">{bridgeStatus.qubits}</span></p>
+                      )}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card data-testid="card-hardware-panel">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Cpu className="h-4 w-4" />
+                  IBM Quantum Hardware
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <QuantumHardwarePanel />
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

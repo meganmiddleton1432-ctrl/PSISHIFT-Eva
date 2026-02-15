@@ -20,7 +20,6 @@ import EntanglementAnchor from "@/pages/entanglement-anchor";
 import QuantumMind from "@/pages/quantum-mind";
 import CreditStore from "@/pages/credit-store";
 import ObserverSignal from "@/pages/observer-signal";
-import DevTools from "@/pages/dev-tools";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
 import { Zap, LogOut, Loader2 } from "lucide-react";
@@ -40,7 +39,6 @@ function Router() {
       <Route path="/quantum-mind" component={QuantumMind} />
       <Route path="/credits" component={CreditStore} />
       <Route path="/observer-signal" component={ObserverSignal} />
-      <Route path="/dev-tools" component={DevTools} />
       <Route component={NotFound} />
     </Switch>
   );
