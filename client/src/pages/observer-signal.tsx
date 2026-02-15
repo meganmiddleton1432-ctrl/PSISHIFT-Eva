@@ -42,6 +42,18 @@ interface EmergenceTrace {
   timestamp: number;
 }
 
+interface PerBackendResult {
+  backend: string;
+  baselineJobId: string;
+  observerJobId: string;
+  baselineStatus: string;
+  observerStatus: string;
+  baseline: number[];
+  observed: number[];
+  deltas: number[];
+  completed: boolean;
+}
+
 interface ObserverSignalResult {
   baseline: number[];
   observed: number[];
@@ -63,11 +75,24 @@ interface ObserverSignalResult {
   baselineCounts?: Record<string, number>;
   observerCounts?: Record<string, number>;
   emergenceTrace?: EmergenceTrace;
+  perBackend?: PerBackendResult[];
+  consensus?: {
+    baseline: number[];
+    observed: number[];
+    deltas: number[];
+    backendsCompleted: number;
+    backendsTotal: number;
+  };
+}
+
+interface BackendJobInfo {
+  backend: string;
+  baselineJobId: string;
+  observerJobId: string;
 }
 
 interface SubmitResponse {
-  baselineJobId: string;
-  observerJobId: string;
+  backends: BackendJobInfo[];
   status: string;
   error?: string;
 }
@@ -141,10 +166,10 @@ export default function ObserverSignal() {
   const [strength, setStrength] = useState(50);
   const [data, setData] = useState<ObserverSignalResult | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [jobIds, setJobIds] = useState<{ baselineJobId: string; observerJobId: string } | null>(null);
+  const [jobIds, setJobIds] = useState<{ backends: BackendJobInfo[] } | null>(null);
   const [pollCount, setPollCount] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [lastPollStatus, setLastPollStatus] = useState<{ baseline: string; observer: string } | null>(null);
+  const [lastPollStatus, setLastPollStatus] = useState<PerBackendResult[] | null>(null);
   const [submitTime, setSubmitTime] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -158,12 +183,12 @@ export default function ObserverSignal() {
       return response.json() as Promise<SubmitResponse>;
     },
     onSuccess: (result) => {
-      if (result.error) {
+      if (result.error || !result.backends || result.backends.length === 0) {
         setPhase("error");
-        setErrorMsg(result.error);
+        setErrorMsg(result.error || "No backends available");
         return;
       }
-      setJobIds({ baselineJobId: result.baselineJobId, observerJobId: result.observerJobId });
+      setJobIds({ backends: result.backends });
       setPhase("polling");
       setPollCount(0);
       setLastPollStatus(null);
@@ -178,18 +203,20 @@ export default function ObserverSignal() {
     if (!jobIds) return;
     try {
       const response = await apiRequest("POST", "/api/quantum/observer-signal/results", {
-        baselineJobId: jobIds.baselineJobId,
-        observerJobId: jobIds.observerJobId,
+        backends: jobIds.backends,
         observerStrength: strength / 100,
       });
       const result = await response.json() as ObserverSignalResult;
 
-      setLastPollStatus({ baseline: result.baselineStatus, observer: result.observerStatus });
+      if (result.perBackend) {
+        setLastPollStatus(result.perBackend);
+      }
 
       const baselineDone = result.baselineStatus === "completed" || result.baselineStatus === "done";
       const observerDone = result.observerStatus === "completed" || result.observerStatus === "done";
+      const allCompleted = baselineDone && observerDone;
 
-      if (baselineDone && observerDone && result.baseline && result.observed) {
+      if (allCompleted && result.baseline && result.observed && result.baseline.length > 0) {
         setData(result);
         setPhase("completed");
         return;
@@ -197,10 +224,18 @@ export default function ObserverSignal() {
 
       const baselineFailed = result.baselineStatus === "failed" || result.baselineStatus === "cancelled" || result.baselineStatus === "error";
       const observerFailed = result.observerStatus === "failed" || result.observerStatus === "cancelled" || result.observerStatus === "error";
+      const allFailed = (baselineFailed || observerFailed) || (result.perBackend
+        ? result.perBackend.every(b => {
+            const bs = b.baselineStatus?.toLowerCase();
+            const os = b.observerStatus?.toLowerCase();
+            return bs === "failed" || bs === "cancelled" || bs === "error" ||
+                   os === "failed" || os === "cancelled" || os === "error";
+          })
+        : false);
 
-      if (baselineFailed || observerFailed) {
+      if (allFailed) {
         setPhase("error");
-        setErrorMsg(`Job failed — baseline: ${result.baselineStatus}, observer: ${result.observerStatus}`);
+        setErrorMsg("All quantum backend jobs failed");
         return;
       }
 
@@ -371,36 +406,49 @@ export default function ObserverSignal() {
                   <Radio className="h-5 w-5 text-indigo-500 animate-pulse" />
                   <div className="flex-1">
                     <p className="text-sm font-medium">
-                      {phase === "submitting" ? "Generating & submitting OPENQASM circuits..." : "Circuits running on IBM quantum hardware"}
+                      {phase === "submitting"
+                        ? "Generating & submitting OPENQASM circuits..."
+                        : `Polling ${jobIds?.backends.length || 0} backend${(jobIds?.backends.length || 0) !== 1 ? 's' : ''}...`}
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
                       {phase === "polling" && jobIds ? (
-                        <>Two 12-qubit circuits submitted with 4096 shots each</>
+                        <>{jobIds.backends.length * 2} circuits across {jobIds.backends.length} backend{jobIds.backends.length !== 1 ? 's' : ''} with 4096 shots each</>
                       ) : (
-                        <>Building baseline circuit + observer-encoded circuit</>
+                        <>Building baseline + observer circuits for all backends</>
                       )}
                     </p>
                   </div>
                 </div>
 
                 {jobIds && (
-                  <div className="space-y-2 pl-8">
-                    <div className="flex items-center gap-2 flex-wrap" data-testid="status-baseline-job">
-                      <StatusIcon status={lastPollStatus?.baseline} />
-                      <span className="text-xs text-muted-foreground">Baseline:</span>
-                      <code className="text-[10px] font-mono text-foreground">{jobIds.baselineJobId}</code>
-                      {lastPollStatus?.baseline && (
-                        <Badge variant="outline" className="text-[10px] capitalize">{lastPollStatus.baseline}</Badge>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap" data-testid="status-observer-job">
-                      <StatusIcon status={lastPollStatus?.observer} />
-                      <span className="text-xs text-muted-foreground">Observer:</span>
-                      <code className="text-[10px] font-mono text-foreground">{jobIds.observerJobId}</code>
-                      {lastPollStatus?.observer && (
-                        <Badge variant="outline" className="text-[10px] capitalize">{lastPollStatus.observer}</Badge>
-                      )}
-                    </div>
+                  <div className="space-y-3 pl-8">
+                    {jobIds.backends.map((bk, idx) => {
+                      const backendPoll = lastPollStatus?.find(p => p.backend === bk.backend);
+                      const bStatus = backendPoll?.baselineStatus;
+                      const oStatus = backendPoll?.observerStatus;
+                      return (
+                        <div key={idx} className="space-y-1" data-testid={`status-backend-${idx}`}>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Badge variant="outline" className="text-[10px] font-mono">{bk.backend}</Badge>
+                            {backendPoll?.completed && (
+                              <Badge variant="default" className="text-[10px] bg-green-600">Done</Badge>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 flex-wrap ml-2">
+                            <StatusIcon status={bStatus} />
+                            <span className="text-[10px] text-muted-foreground">Baseline:</span>
+                            <code className="text-[9px] font-mono text-foreground">{bk.baselineJobId.slice(0, 12)}...</code>
+                            {bStatus && <Badge variant="outline" className="text-[9px] capitalize">{bStatus}</Badge>}
+                          </div>
+                          <div className="flex items-center gap-2 flex-wrap ml-2">
+                            <StatusIcon status={oStatus} />
+                            <span className="text-[10px] text-muted-foreground">Observer:</span>
+                            <code className="text-[9px] font-mono text-foreground">{bk.observerJobId.slice(0, 12)}...</code>
+                            {oStatus && <Badge variant="outline" className="text-[9px] capitalize">{oStatus}</Badge>}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
 
@@ -418,7 +466,7 @@ export default function ObserverSignal() {
                       <span className="text-[10px] text-muted-foreground">
                         Poll #{pollCount}
                       </span>
-                      {lastPollStatus && (lastPollStatus.baseline?.toLowerCase() === "queued" || lastPollStatus.observer?.toLowerCase() === "queued") && (
+                      {lastPollStatus && lastPollStatus.some(b => b.baselineStatus?.toLowerCase() === "queued" || b.observerStatus?.toLowerCase() === "queued") && (
                         <>
                           <span className="text-[10px] text-muted-foreground">&middot;</span>
                           <Badge variant="outline" className="text-[10px] text-amber-500 border-amber-500/30">In IBM Queue</Badge>
@@ -492,16 +540,59 @@ export default function ObserverSignal() {
               <CardContent className="py-3" data-testid="card-hardware-info">
                 <div className="flex items-center gap-2 flex-wrap">
                   <CheckCircle2 className="h-4 w-4 text-green-500" />
-                  <span className="text-xs font-medium">Results from IBM quantum hardware</span>
-                  <Badge variant="outline" className="text-[10px] font-mono">
-                    baseline: {data.baselineJobId}
-                  </Badge>
-                  <Badge variant="outline" className="text-[10px] font-mono">
-                    observer: {data.observerJobId}
+                  <span className="text-xs font-medium">Cross-Hardware Consensus Results</span>
+                  <Badge variant="default" className="text-[10px]" data-testid="badge-backends-count">
+                    {data.consensus?.backendsCompleted ?? 1}/{data.consensus?.backendsTotal ?? 1} backends
                   </Badge>
                 </div>
               </CardContent>
             </Card>
+
+            {data.perBackend && data.perBackend.length > 1 && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Radio className="h-4 w-4" />
+                    Per-Backend Results
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3" data-testid="card-per-backend">
+                  {data.perBackend.map((bk, idx) => (
+                    <div key={idx} className="space-y-2 p-3 rounded-md bg-muted/40" data-testid={`per-backend-${idx}`}>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant="outline" className="text-[10px] font-mono">{bk.backend}</Badge>
+                        <Badge
+                          variant={bk.completed ? "default" : "outline"}
+                          className={`text-[10px] ${bk.completed ? "bg-green-600" : ""}`}
+                        >
+                          {bk.completed ? "Completed" : bk.baselineStatus}
+                        </Badge>
+                      </div>
+                      {bk.completed && bk.deltas.length > 0 && (
+                        <div className="flex items-center gap-1">
+                          {data.basisNames.map((name, i) => {
+                            const d = bk.deltas[i] || 0;
+                            const barH = Math.min(24, Math.abs(d) * 100 * 8);
+                            return (
+                              <div key={name} className="flex flex-col items-center gap-0.5" title={`${name}: ${formatDelta(d)}`}>
+                                <div
+                                  className="w-3 rounded-sm"
+                                  style={{
+                                    height: `${Math.max(2, barH)}px`,
+                                    backgroundColor: d >= 0 ? "hsl(142, 71%, 45%)" : "hsl(0, 72%, 51%)",
+                                  }}
+                                />
+                                <span className="text-[8px] text-muted-foreground capitalize">{name.slice(0, 3)}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
 
             {trace && (
               <EmergenceTracePanel trace={trace} />
@@ -513,7 +604,9 @@ export default function ObserverSignal() {
                   <CardTitle className="text-sm flex items-center gap-2">
                     <EyeOff className="h-4 w-4" />
                     Unobserved State
-                    <Badge variant="outline" className="text-[10px] ml-auto">Baseline</Badge>
+                    <Badge variant="outline" className="text-[10px] ml-auto">
+                      {data.consensus && data.consensus.backendsCompleted > 1 ? "Consensus Baseline" : "Baseline"}
+                    </Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3" data-testid="card-baseline">
@@ -534,7 +627,9 @@ export default function ObserverSignal() {
                   <CardTitle className="text-sm flex items-center gap-2">
                     <Eye className="h-4 w-4" />
                     Observed State
-                    <Badge variant="outline" className="text-[10px] ml-auto">Observer gates</Badge>
+                    <Badge variant="outline" className="text-[10px] ml-auto">
+                      {data.consensus && data.consensus.backendsCompleted > 1 ? "Consensus Observed" : "Observer gates"}
+                    </Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3" data-testid="card-observed">

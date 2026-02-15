@@ -42,7 +42,7 @@ import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, s
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
-import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, submitObserverSignal, getObserverSignalResults, getMultiBackendConfig, setMultiBackendConfig, initMultiBackend } from "./quantum-bridge";
+import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, submitObserverSignal, getObserverSignalResults, getMultiBackendObserverResults, getMultiBackendConfig, setMultiBackendConfig, initMultiBackend } from "./quantum-bridge";
 import { injectObserverPerturbation, EmergenceTracker, type EmergenceTrace } from "./observer-injection";
 import { db, checkDbHealth } from "./db";
 import { 
@@ -4343,22 +4343,27 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.post("/api/quantum/observer-signal/results", async (req, res) => {
     try {
-      const { baselineJobId, observerJobId } = req.body || {};
-      if (!baselineJobId || !observerJobId) {
-        res.status(400).json({ error: "baselineJobId and observerJobId are required" });
+      let backendsArray: Array<{ backend: string; baselineJobId: string; observerJobId: string }> = [];
+
+      if (req.body.backends && Array.isArray(req.body.backends)) {
+        backendsArray = req.body.backends;
+      } else if (req.body.baselineJobId && req.body.observerJobId) {
+        backendsArray = [{ backend: "unknown", baselineJobId: req.body.baselineJobId, observerJobId: req.body.observerJobId }];
+      }
+
+      if (backendsArray.length === 0) {
+        res.status(400).json({ error: "backends array or baselineJobId/observerJobId are required" });
         return;
       }
-      const result = await getObserverSignalResults(baselineJobId, observerJobId);
 
-      const baselineDone = result.baselineStatus === "completed" || result.baselineStatus === "done";
-      const observerDone = result.observerStatus === "completed" || result.observerStatus === "done";
+      const multiResult = await getMultiBackendObserverResults(backendsArray);
 
-      if (baselineDone && observerDone && result.deltas && result.deltas.length > 0) {
+      if (multiResult.allCompleted && multiResult.consensus.deltas.length > 0) {
         emergenceTracker.snapshot(aiState);
 
         const { perturbedCoeffs, injectionRecord } = injectObserverPerturbation(
           aiState.quantumState.fourierCoeffs,
-          result.deltas,
+          multiResult.consensus.deltas,
           req.body.observerStrength ?? 0.5
         );
 
@@ -4370,14 +4375,56 @@ What is your internal reaction? How does Grok's response affect your state? What
 
         const trace = emergenceTracker.snapshotPost(aiState);
 
+        const firstBackend = multiResult.perBackend[0];
         res.json({
-          ...result,
+          baseline: multiResult.consensus.baseline,
+          observed: multiResult.consensus.observed,
+          deltas: multiResult.consensus.deltas,
+          basisNames: multiResult.consensus.basisNames,
+          summary: multiResult.consensus.summary,
+          timestamp: multiResult.timestamp,
+          baselineJobId: firstBackend?.baselineJobId || "",
+          observerJobId: firstBackend?.observerJobId || "",
+          baselineStatus: multiResult.allCompleted ? "completed" : "running",
+          observerStatus: multiResult.allCompleted ? "completed" : "running",
+          perBackend: multiResult.perBackend,
+          consensus: {
+            baseline: multiResult.consensus.baseline,
+            observed: multiResult.consensus.observed,
+            deltas: multiResult.consensus.deltas,
+            backendsCompleted: multiResult.consensus.backendsCompleted,
+            backendsTotal: multiResult.consensus.backendsTotal,
+          },
           emergenceTrace: trace,
         });
         return;
       }
 
-      res.json(result);
+      const firstBackend = multiResult.perBackend[0];
+      const hasSuccessfulBackends = multiResult.consensus.backendsCompleted > 0;
+      const completionStatus = multiResult.allCompleted
+        ? (hasSuccessfulBackends ? "completed" : "failed")
+        : "running";
+      res.json({
+        baseline: multiResult.consensus.baseline,
+        observed: multiResult.consensus.observed,
+        deltas: multiResult.consensus.deltas,
+        basisNames: multiResult.consensus.basisNames,
+        summary: multiResult.consensus.summary,
+        timestamp: multiResult.timestamp,
+        baselineJobId: firstBackend?.baselineJobId || "",
+        observerJobId: firstBackend?.observerJobId || "",
+        baselineStatus: completionStatus,
+        observerStatus: completionStatus,
+        perBackend: multiResult.perBackend,
+        consensus: {
+          baseline: multiResult.consensus.baseline,
+          observed: multiResult.consensus.observed,
+          deltas: multiResult.consensus.deltas,
+          backendsCompleted: multiResult.consensus.backendsCompleted,
+          backendsTotal: multiResult.consensus.backendsTotal,
+        },
+      });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

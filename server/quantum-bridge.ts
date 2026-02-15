@@ -2257,19 +2257,44 @@ function generateObserverCircuit(
   return lines.join("\n");
 }
 
+export interface MultiBackendObserverResult {
+  perBackend: Array<{
+    backend: string;
+    baselineJobId: string;
+    observerJobId: string;
+    baselineStatus: string;
+    observerStatus: string;
+    baseline: number[];
+    observed: number[];
+    deltas: number[];
+    completed: boolean;
+    done: boolean;
+  }>;
+  consensus: {
+    baseline: number[];
+    observed: number[];
+    deltas: number[];
+    basisNames: string[];
+    summary: { totalShift: number; zenoStrength: number; coherenceGain: number; entropyDelta: number; dominantBasis: string; dominantShift: number };
+    backendsCompleted: number;
+    backendsTotal: number;
+  };
+  allCompleted: boolean;
+  timestamp: number;
+}
+
 export async function submitObserverSignal(
   fourierCoeffs: ComplexAmplitude[],
   populations: number[],
   dt: number,
   observerStrength: number,
   potentialParams: PotentialParams = {}
-): Promise<{ baselineJobId: string; observerJobId: string; status: string; error?: string }> {
-  log("Preparing observer signal submission (dual-circuit: baseline + observer)...");
+): Promise<{ backends: Array<{ backend: string; baselineJobId: string; observerJobId: string }>; status: string; error?: string }> {
+  log("Preparing observer signal submission (multi-backend: baseline + observer on ALL backends)...");
 
   if (!isQuantumBridgeConfigured()) {
     return {
-      baselineJobId: "",
-      observerJobId: "",
+      backends: [],
       status: "error",
       error: "IBM_QUANTUM_TOKEN is not set",
     };
@@ -2280,65 +2305,253 @@ export async function submitObserverSignal(
       await initQuantumBridge();
     }
 
-    let backend = getBackendForWorkload('observer') || selectedBackend;
-    if (!backend) {
+    const candidateBackends: string[] = [];
+    if (multiBackendConfig.evolution) candidateBackends.push(multiBackendConfig.evolution);
+    if (multiBackendConfig.channel) candidateBackends.push(multiBackendConfig.channel);
+    if (multiBackendConfig.observer) candidateBackends.push(multiBackendConfig.observer);
+    if (selectedBackend) candidateBackends.push(selectedBackend);
+
+    const uniqueBackends = [...new Set(candidateBackends)];
+
+    if (uniqueBackends.length === 0) {
       const backends = await listBackends();
       const best = selectBestBackend(backends);
       if (!best) {
         return {
-          baselineJobId: "",
-          observerJobId: "",
+          backends: [],
           status: "error",
           error: "No suitable quantum backend available",
         };
       }
-      backend = best.name;
-      selectedBackend = backend;
-      if (!multiBackendConfig.observer) multiBackendConfig.observer = backend;
+      uniqueBackends.push(best.name);
+      selectedBackend = best.name;
     }
 
     const safeDt = Number.isFinite(dt) ? Math.max(0.001, Math.min(dt, 1.0)) : 0.05;
     const safeStrength = Math.max(0, Math.min(1, observerStrength));
 
-    const topology = await fetchBackendTopology(backend);
-    const connectedPairs = topology.couplingMap.length > 0
-      ? findConnectedPairs(topology.couplingMap, NUM_QUBITS)
-      : [];
+    log(`Submitting observer signal to ${uniqueBackends.length} backends: [${uniqueBackends.join(', ')}]`);
 
-    log(`Generating baseline OpenQASM circuit (no observer gates)...`);
-    const baselineQasm = generateCognitiveCircuit(
-      fourierCoeffs, populations, safeDt, potentialParams, connectedPairs, topology.basisGates
+    const submitResults = await Promise.allSettled(
+      uniqueBackends.map(async (backend) => {
+        const topology = await fetchBackendTopology(backend);
+        const connectedPairs = topology.couplingMap.length > 0
+          ? findConnectedPairs(topology.couplingMap, NUM_QUBITS)
+          : [];
+
+        log(`[${backend}] Generating baseline + observer circuits...`);
+        const baselineQasm = generateCognitiveCircuit(
+          fourierCoeffs, populations, safeDt, potentialParams, connectedPairs, topology.basisGates
+        );
+        const observerQasm = generateObserverCircuit(
+          fourierCoeffs, populations, safeDt, safeStrength, potentialParams, connectedPairs, topology.basisGates
+        );
+
+        log(`[${backend}] Submitting baseline circuit...`);
+        const baselineJobId = await submitCircuit(baselineQasm, backend);
+        log(`[${backend}] Baseline job: ${baselineJobId}`);
+
+        log(`[${backend}] Submitting observer circuit...`);
+        const observerJobId = await submitCircuit(observerQasm, backend);
+        log(`[${backend}] Observer job: ${observerJobId}`);
+
+        return { backend, baselineJobId, observerJobId };
+      })
     );
-    log(`Baseline circuit generated: ${baselineQasm.split("\n").length} lines`);
 
-    log(`Generating observer OpenQASM circuit (observerStrength=${safeStrength.toFixed(4)})...`);
-    const observerQasm = generateObserverCircuit(
-      fourierCoeffs, populations, safeDt, safeStrength, potentialParams, connectedPairs, topology.basisGates
-    );
-    log(`Observer circuit generated: ${observerQasm.split("\n").length} lines`);
+    const successfulBackends: Array<{ backend: string; baselineJobId: string; observerJobId: string }> = [];
+    for (const result of submitResults) {
+      if (result.status === 'fulfilled') {
+        successfulBackends.push(result.value);
+      } else {
+        logError("Backend submission failed", result.reason);
+      }
+    }
 
-    log(`Submitting baseline circuit to ${backend}...`);
-    const baselineJobId = await submitCircuit(baselineQasm, backend);
-    log(`Baseline job submitted: ${baselineJobId}`);
+    if (successfulBackends.length === 0) {
+      return {
+        backends: [],
+        status: "error",
+        error: "All backend submissions failed",
+      };
+    }
 
-    log(`Submitting observer circuit to ${backend}...`);
-    const observerJobId = await submitCircuit(observerQasm, backend);
-    log(`Observer job submitted: ${observerJobId}`);
+    log(`Observer signal submitted to ${successfulBackends.length}/${uniqueBackends.length} backends`);
 
     return {
-      baselineJobId,
-      observerJobId,
+      backends: successfulBackends,
       status: "submitted",
     };
   } catch (err) {
     logError("Observer signal submission failed", err);
     return {
-      baselineJobId: "",
-      observerJobId: "",
+      backends: [],
       status: "error",
       error: err instanceof Error ? err.message : String(err),
     };
   }
+}
+
+export async function getMultiBackendObserverResults(
+  backends: Array<{ backend: string; baselineJobId: string; observerJobId: string }>
+): Promise<MultiBackendObserverResult> {
+  log(`Retrieving multi-backend observer results for ${backends.length} backends...`);
+
+  const basisNames = COGNITIVE_BASIS_PARAMS.map(b => b.name);
+  const numBases = COGNITIVE_BASIS_PARAMS.length;
+
+  const emptyConsensus = {
+    baseline: new Array(numBases).fill(0),
+    observed: new Array(numBases).fill(0),
+    deltas: new Array(numBases).fill(0),
+    basisNames,
+    summary: { totalShift: 0, zenoStrength: 0, coherenceGain: 0, entropyDelta: 0, dominantBasis: "focused", dominantShift: 0 },
+    backendsCompleted: 0,
+    backendsTotal: backends.length,
+  };
+
+  if (backends.length === 0) {
+    return { perBackend: [], consensus: emptyConsensus, allCompleted: false, timestamp: Date.now() };
+  }
+
+  const pollResults = await Promise.allSettled(
+    backends.map(async ({ backend, baselineJobId, observerJobId }) => {
+      const [baselinePoll, observerPoll] = await Promise.all([
+        pollJobStatus(baselineJobId),
+        pollJobStatus(observerJobId),
+      ]);
+
+      const baselineStatus = baselinePoll.status.toLowerCase();
+      const observerStatus = observerPoll.status.toLowerCase();
+      const baselineCompleted = baselineStatus === "completed" || baselineStatus === "done";
+      const observerCompleted = observerStatus === "completed" || observerStatus === "done";
+      const baselineFailed = baselineStatus === "failed" || baselineStatus === "cancelled" || baselineStatus === "error";
+      const observerFailed = observerStatus === "failed" || observerStatus === "cancelled" || observerStatus === "error";
+      const completed = baselineCompleted && observerCompleted;
+      const done = completed || baselineFailed || observerFailed;
+
+      let baselinePops: number[] = [];
+      let observerPops: number[] = [];
+      let deltas: number[] = [];
+
+      if (completed) {
+        let baselineResults = baselinePoll.results;
+        let observerResults = observerPoll.results;
+
+        if (!baselineResults) {
+          try {
+            const res = await quantumFetch(`/jobs/${baselineJobId}/results`);
+            if (res.ok) baselineResults = await res.json();
+          } catch { log(`[${backend}] Could not fetch baseline results endpoint`); }
+        }
+        if (!observerResults) {
+          try {
+            const res = await quantumFetch(`/jobs/${observerJobId}/results`);
+            if (res.ok) observerResults = await res.json();
+          } catch { log(`[${backend}] Could not fetch observer results endpoint`); }
+        }
+
+        const baselineCounts = extractCounts(baselineResults);
+        const observerCounts = extractCounts(observerResults);
+        baselinePops = interpretCounts(baselineCounts);
+        observerPops = interpretCounts(observerCounts);
+        deltas = observerPops.map((v, i) => v - baselinePops[i]);
+      }
+
+      return {
+        backend,
+        baselineJobId,
+        observerJobId,
+        baselineStatus: baselinePoll.status,
+        observerStatus: observerPoll.status,
+        baseline: baselinePops,
+        observed: observerPops,
+        deltas,
+        completed,
+        done,
+      };
+    })
+  );
+
+  const perBackend: MultiBackendObserverResult['perBackend'] = [];
+  for (const result of pollResults) {
+    if (result.status === 'fulfilled') {
+      perBackend.push(result.value);
+    } else {
+      logError("Backend poll failed", result.reason);
+    }
+  }
+
+  const completedBackends = perBackend.filter(b => b.completed);
+  const backendsCompleted = completedBackends.length;
+  const allDone = perBackend.length === backends.length && backends.length > 0 && perBackend.every(b => b.done);
+  const allCompleted = allDone;
+
+  let consensusBaseline = new Array(numBases).fill(0);
+  let consensusObserved = new Array(numBases).fill(0);
+  let consensusDeltas = new Array(numBases).fill(0);
+
+  if (backendsCompleted > 0) {
+    for (const b of completedBackends) {
+      for (let i = 0; i < numBases; i++) {
+        consensusBaseline[i] += (b.baseline[i] || 0) / backendsCompleted;
+        consensusObserved[i] += (b.observed[i] || 0) / backendsCompleted;
+        consensusDeltas[i] += (b.deltas[i] || 0) / backendsCompleted;
+      }
+    }
+
+    const totalShift = consensusDeltas.reduce((sum, d) => sum + Math.abs(d), 0);
+
+    let dominantIdx = 0;
+    let dominantDelta = Math.abs(consensusDeltas[0]);
+    for (let i = 1; i < consensusDeltas.length; i++) {
+      if (Math.abs(consensusDeltas[i]) > dominantDelta) {
+        dominantDelta = Math.abs(consensusDeltas[i]);
+        dominantIdx = i;
+      }
+    }
+
+    const zenoStrength = consensusDeltas[dominantIdx];
+
+    let coherenceGain = 0;
+    for (const [a, b] of COGNITIVE_ENTANGLE_PAIRS) {
+      if (a < consensusObserved.length && b < consensusObserved.length &&
+          a < consensusBaseline.length && b < consensusBaseline.length) {
+        const obsCorr = Math.sqrt(Math.abs(consensusObserved[a] * consensusObserved[b]));
+        const baseCorr = Math.sqrt(Math.abs(consensusBaseline[a] * consensusBaseline[b]));
+        coherenceGain += obsCorr - baseCorr;
+      }
+    }
+    if (COGNITIVE_ENTANGLE_PAIRS.length > 0) {
+      coherenceGain /= COGNITIVE_ENTANGLE_PAIRS.length;
+    }
+
+    const baselineEntropy = shannonEntropy(consensusBaseline);
+    const observerEntropy = shannonEntropy(consensusObserved);
+    const entropyDelta = observerEntropy - baselineEntropy;
+
+    emptyConsensus.baseline = consensusBaseline;
+    emptyConsensus.observed = consensusObserved;
+    emptyConsensus.deltas = consensusDeltas;
+    emptyConsensus.summary = {
+      totalShift,
+      zenoStrength,
+      coherenceGain,
+      entropyDelta,
+      dominantBasis: COGNITIVE_BASIS_PARAMS[dominantIdx].name,
+      dominantShift: consensusDeltas[dominantIdx],
+    };
+    emptyConsensus.backendsCompleted = backendsCompleted;
+  }
+
+  log(`Multi-backend results: ${backendsCompleted}/${backends.length} completed, allDone=${allCompleted}`);
+
+  return {
+    perBackend,
+    consensus: emptyConsensus,
+    allCompleted,
+    timestamp: Date.now(),
+  };
 }
 
 export async function getObserverSignalResults(
