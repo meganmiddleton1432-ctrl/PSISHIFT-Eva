@@ -6413,7 +6413,8 @@ Respond in EXACTLY this JSON format, nothing else:
       console.error('[Auto-Start] Failed to start autonomy loop:', e.message);
     }
 
-    if (isQuantumBridgeConfigured()) {
+    const EVOLUTION_LOOP_ENABLED = false;
+    if (EVOLUTION_LOOP_ENABLED && isQuantumBridgeConfigured()) {
       console.log('[Auto-Start] Starting continuous quantum evolution loop on boot...');
       try {
         startContinuousQuantumLoop(
@@ -6441,9 +6442,9 @@ Respond in EXACTLY this JSON format, nothing else:
             } catch {}
             saveStateToDatabase(aiState);
           },
-          1000
+          2 * 60 * 60 * 1000
         );
-        console.log('[Auto-Start] Continuous quantum evolution loop started successfully');
+        console.log('[Auto-Start] Continuous quantum evolution loop started (interval=2h)');
       } catch (e: any) {
         console.error('[Auto-Start] Failed to start quantum loop:', e.message);
       }
