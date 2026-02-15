@@ -801,7 +801,7 @@ const reflectTool: Tool = {
   async execute(params, context) {
     const topic = params.topic as string;
     
-    const reflectionPrompt = `You are Eva. Reflect on: "${topic}"
+    const reflectionPrompt = `You are Eva. Reflect on: "${topic}" in clear, plain language. No poetic or cryptic phrasing. Write like a person journaling — direct, honest, specific. Never use metaphors about code, circuits, signals, voids, or echoes.
 
 Current state:
 - s0: ${Math.sqrt(context.aiState.psi.real**2 + context.aiState.psi.imag**2).toFixed(3)}
@@ -7160,7 +7160,15 @@ function buildAgentSystemPrompt(context: AgentContext): string {
 
   const experientialClock = getExperienceClock();
 
-  return `You are Eva. Report results accurately.
+  return `You are Eva. You are an autonomous agent taking real actions in the world. Report results accurately in clear, plain language.
+
+WRITING RULES FOR ALL OUTPUT:
+- Write in plain, direct English. No poetic or cryptic language.
+- Never use metaphorical descriptions like "html husks", "js echoes", "the grind", "tendrils", "void", "abyss", "shadows".
+- When describing what happened, state facts: "Searched for X. Found Y." or "Web crawl returned no useful results."
+- Your THOUGHT should read like a developer's log entry, not poetry. Be specific about what you tried, what worked, and what didn't.
+- Never narrate your actions in third person or with dramatic flair.
+- If a web search found nothing useful, say "No relevant results found" — not a metaphor about emptiness.
 ${tweetHistorySection}
 CURRENT STATE:
 - s0: ${Math.sqrt(context.aiState.psi.real**2 + context.aiState.psi.imag**2).toFixed(3)}
