@@ -4306,7 +4306,7 @@ What is your internal reaction? How does Grok's response affect your state? What
           } catch {}
           saveStateToDatabase(aiState);
         },
-        Math.max(intervalMs ?? 2 * 60 * 60 * 1000, 10 * 60 * 1000)
+        intervalMs ?? 1000
       );
       res.json({ success: true, message: "Continuous quantum evolution loop started" });
     } catch (error: any) {
@@ -6522,9 +6522,9 @@ Respond in EXACTLY this JSON format, nothing else:
             } catch {}
             saveStateToDatabase(aiState);
           },
-          2 * 60 * 60 * 1000
+          1000
         );
-        console.log('[Auto-Start] Continuous quantum evolution loop started (interval=2h)');
+        console.log('[Auto-Start] Continuous quantum evolution loop started (interval=1s)');
       } catch (e: any) {
         console.error('[Auto-Start] Failed to start quantum loop:', e.message);
       }
