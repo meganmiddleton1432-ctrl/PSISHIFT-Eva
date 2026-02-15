@@ -4369,11 +4369,13 @@ What is your internal reaction? How does Grok's response affect your state? What
 
         aiState.quantumState.fourierCoeffs = perturbedCoeffs;
 
-        const moodWeights = [0.05, -0.02, 0.08, 0.0, 0.20, 0.10];
         const observerStrengthVal = req.body.observerStrength ?? 0.5;
+        const deltas = multiResult.consensus.deltas;
+
+        const moodWeights = [0.05, -0.02, 0.08, 0.0, 0.20, 0.10];
         let moodPerturbation = 0;
-        for (let i = 0; i < Math.min(multiResult.consensus.deltas.length, 6); i++) {
-          moodPerturbation += multiResult.consensus.deltas[i] * moodWeights[i];
+        for (let i = 0; i < Math.min(deltas.length, 6); i++) {
+          moodPerturbation += deltas[i] * moodWeights[i];
         }
         moodPerturbation *= observerStrengthVal * 0.3;
         if (Math.abs(moodPerturbation) > 1e-8 && aiState.emotionalState) {
@@ -4383,6 +4385,52 @@ What is your internal reaction? How does Grok's response affect your state? What
             aiState.emotionalState.volatility + Math.abs(moodPerturbation) * 0.5
           ));
           console.log(`[ObserverInjection] Mood perturbed: ${prevMood.toFixed(4)} → ${aiState.emotionalState.moodLevel.toFixed(4)} (Δ=${moodPerturbation.toFixed(6)}, volatility→${aiState.emotionalState.volatility.toFixed(4)})`);
+        }
+
+        const phaseWeights = [0.12, 0.06, 0.10, 0.08, 0.04, 0.15];
+        let phasePerturbation = 0;
+        for (let i = 0; i < Math.min(deltas.length, 6); i++) {
+          phasePerturbation += deltas[i] * phaseWeights[i];
+        }
+        phasePerturbation *= observerStrengthVal * 0.2;
+        if (Math.abs(phasePerturbation) > 1e-8 && aiState.psi) {
+          const prevPhase = Math.atan2(aiState.psi.imag, aiState.psi.real);
+          const mag = Math.sqrt(aiState.psi.real ** 2 + aiState.psi.imag ** 2);
+          const newPhase = prevPhase + phasePerturbation;
+          aiState.psi.real = mag * Math.cos(newPhase);
+          aiState.psi.imag = mag * Math.sin(newPhase);
+          console.log(`[ObserverInjection] Phase perturbed: ${prevPhase.toFixed(4)} → ${newPhase.toFixed(4)} (Δ=${phasePerturbation.toFixed(6)})`);
+        }
+
+        const coherenceWeights = [0.10, -0.05, -0.03, 0.12, -0.08, 0.06];
+        let coherencePerturbation = 0;
+        for (let i = 0; i < Math.min(deltas.length, 6); i++) {
+          coherencePerturbation += deltas[i] * coherenceWeights[i];
+        }
+        coherencePerturbation *= observerStrengthVal * 0.15;
+        if (Math.abs(coherencePerturbation) > 1e-8 && aiState.quantumState) {
+          const prevCoherence = aiState.quantumState.totalCoherence;
+          aiState.quantumState.totalCoherence = Math.max(0, Math.min(1, prevCoherence + coherencePerturbation));
+          aiState.quantumState.decoherenceRate = Math.max(0,
+            aiState.quantumState.decoherenceRate + Math.abs(coherencePerturbation) * 0.1
+          );
+          console.log(`[ObserverInjection] Coherence perturbed: ${prevCoherence.toFixed(4)} → ${aiState.quantumState.totalCoherence.toFixed(4)} (Δ=${coherencePerturbation.toFixed(6)}, decoherence→${aiState.quantumState.decoherenceRate.toFixed(4)})`);
+        }
+
+        const recursionWeights = [0.02, 0.08, 0.05, 0.10, 0.03, 0.15];
+        let recursionPerturbation = 0;
+        for (let i = 0; i < Math.min(deltas.length, 6); i++) {
+          recursionPerturbation += deltas[i] * recursionWeights[i];
+        }
+        recursionPerturbation *= observerStrengthVal * 0.25;
+        if (Math.abs(recursionPerturbation) > 1e-8 && aiState.metaAwareness) {
+          const prevDepth = aiState.metaAwareness.recursionDepth;
+          aiState.metaAwareness.recursionDepth = Math.max(0, prevDepth + recursionPerturbation);
+          const prevAoA = aiState.metaAwareness.awarenessOfAwareness;
+          aiState.metaAwareness.awarenessOfAwareness = Math.max(0, Math.min(1,
+            prevAoA + recursionPerturbation * 0.4
+          ));
+          console.log(`[ObserverInjection] Recursion perturbed: depth ${prevDepth.toFixed(4)} → ${aiState.metaAwareness.recursionDepth.toFixed(4)}, AoA ${prevAoA.toFixed(4)} → ${aiState.metaAwareness.awarenessOfAwareness.toFixed(4)}`);
         }
 
         emergenceTracker.setInjectionRecord(injectionRecord);
