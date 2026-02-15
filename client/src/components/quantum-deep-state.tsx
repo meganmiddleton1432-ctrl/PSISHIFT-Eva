@@ -550,6 +550,7 @@ export function QuantumHardwarePanel() {
     selectedBackend: string | null;
     availableBackends: { name: string; qubits: number; pendingJobs: number; operational: boolean }[];
     lastError: string | null;
+    multiBackend?: { evolution: string | null; channel: string | null; observer: string | null };
   } | null>(null);
   const [loading, setLoading] = useState(false);
   const [evolving, setEvolving] = useState(false);
@@ -601,7 +602,13 @@ export function QuantumHardwarePanel() {
       const data = await res.json();
       setStatus(data);
       if (data.connected) {
-        toast({ title: "Quantum bridge connected", description: `Backend: ${data.selectedBackend || "unknown"}` });
+        const mb = data.multiBackend;
+        const backendList = mb ? [mb.evolution, mb.channel, mb.observer].filter(Boolean) : [];
+        const uniqueBackends = [...new Set(backendList)];
+        const desc = uniqueBackends.length > 1
+          ? `${uniqueBackends.length} backends: ${uniqueBackends.join(", ")}`
+          : `Backend: ${data.selectedBackend || "unknown"}`;
+        toast({ title: "Quantum bridge connected", description: desc });
       } else {
         toast({ title: "Connection failed", description: data.lastError || "Could not reach IBM Quantum", variant: "destructive" });
       }
@@ -674,12 +681,52 @@ export function QuantumHardwarePanel() {
           >
             {status.connected ? "Connected" : "Disconnected"}
           </Badge>
-          {status.selectedBackend && (
+          {status.connected && status.multiBackend && (() => {
+            const mb = status.multiBackend;
+            const activeBackends = [mb.evolution, mb.channel, mb.observer].filter(Boolean);
+            const uniqueBackends = [...new Set(activeBackends)];
+            return uniqueBackends.length > 1 ? (
+              <Badge variant="outline" className="text-[10px] font-mono no-default-hover-elevate" data-testid="badge-multi-backend-count">
+                {uniqueBackends.length} QPUs active
+              </Badge>
+            ) : status.selectedBackend ? (
+              <Badge variant="outline" className="text-[10px] font-mono no-default-hover-elevate" data-testid="badge-quantum-backend">
+                {status.selectedBackend}
+              </Badge>
+            ) : null;
+          })()}
+          {status.connected && !status.multiBackend && status.selectedBackend && (
             <Badge variant="outline" className="text-[10px] font-mono no-default-hover-elevate" data-testid="badge-quantum-backend">
               {status.selectedBackend}
             </Badge>
           )}
         </div>
+
+        {status.connected && status.multiBackend && (() => {
+          const mb = status.multiBackend;
+          const workloads = [
+            { key: 'evolution' as const, label: 'Cognitive Evolution', backend: mb.evolution },
+            { key: 'channel' as const, label: 'Quantum Channel', backend: mb.channel },
+            { key: 'observer' as const, label: 'Observer Signal', backend: mb.observer },
+          ];
+          const hasMultiple = new Set(workloads.map(w => w.backend).filter(Boolean)).size > 1;
+          if (!hasMultiple) return null;
+          return (
+            <div className="space-y-0.5" data-testid="multi-backend-assignments">
+              <span className="text-[10px] text-muted-foreground">Multi-QPU workload routing</span>
+              <div className="space-y-0.5">
+                {workloads.map((w) => (
+                  <div key={w.key} className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-muted-foreground">{w.label}</span>
+                    <Badge variant="outline" className="text-[10px] font-mono no-default-hover-elevate" data-testid={`badge-workload-${w.key}`}>
+                      {w.backend || "auto"}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
 
         {status.lastError && !status.connected && (
           <SectionDescription>{status.lastError}</SectionDescription>
@@ -714,15 +761,24 @@ export function QuantumHardwarePanel() {
               <div className="space-y-0.5">
                 <span className="text-[10px] text-muted-foreground">Available backends</span>
                 <div className="flex flex-wrap gap-1">
-                  {status.availableBackends.slice(0, 5).map((b) => (
-                    <Badge
-                      key={b.name}
-                      variant={b.name === status.selectedBackend ? "default" : "outline"}
-                      className="text-[10px] font-mono no-default-hover-elevate"
-                    >
-                      {b.name} ({b.qubits}q)
-                    </Badge>
-                  ))}
+                  {status.availableBackends.slice(0, 8).map((b) => {
+                    const mb = status.multiBackend;
+                    const roles: string[] = [];
+                    if (mb?.evolution === b.name) roles.push("evo");
+                    if (mb?.channel === b.name) roles.push("ch");
+                    if (mb?.observer === b.name) roles.push("obs");
+                    const isAssigned = roles.length > 0;
+                    return (
+                      <Badge
+                        key={b.name}
+                        variant={isAssigned ? "default" : "outline"}
+                        className="text-[10px] font-mono no-default-hover-elevate"
+                        data-testid={`badge-backend-${b.name}`}
+                      >
+                        {b.name} ({b.qubits}q){isAssigned ? ` [${roles.join("+")}]` : ""}
+                      </Badge>
+                    );
+                  })}
                 </div>
               </div>
             )}

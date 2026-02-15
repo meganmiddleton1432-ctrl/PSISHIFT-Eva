@@ -38,6 +38,15 @@ interface QuantumStatus {
   selectedBackend: string | null;
   availableBackends: QuantumBackend[];
   lastError: string | null;
+  multiBackend?: MultiBackendConfig;
+}
+
+type QuantumWorkload = 'evolution' | 'channel' | 'observer';
+
+interface MultiBackendConfig {
+  evolution: string | null;
+  channel: string | null;
+  observer: string | null;
 }
 
 interface PotentialParams {
@@ -189,6 +198,11 @@ interface HardwareTelemetry {
 
 let cachedToken: CachedToken | null = null;
 let selectedBackend: string | null = null;
+let multiBackendConfig: MultiBackendConfig = {
+  evolution: null,
+  channel: null,
+  observer: null,
+};
 let lastBackendList: QuantumBackend[] = [];
 let bridgeConnected = false;
 let lastError: string | null = null;
@@ -691,6 +705,12 @@ function selectBestBackend(backends: QuantumBackend[]): QuantumBackend | null {
   });
 
   return eligible[0];
+}
+
+function getBackendForWorkload(workload: QuantumWorkload): string | null {
+  const assigned = multiBackendConfig[workload];
+  if (assigned) return assigned;
+  return selectedBackend;
 }
 
 // ---------- Circuit generation ----------
@@ -1399,13 +1419,14 @@ export async function executeQuantumChannel(
       basisChoicesField.push(bit2 === 0 ? 'Z' : 'W');
     }
 
-    let backend = selectedBackend;
+    let backend = getBackendForWorkload('channel') || selectedBackend;
     if (!backend) {
       const backends = await listBackends();
       const best = selectBestBackend(backends);
       if (!best) return null;
       backend = best.name;
       selectedBackend = backend;
+      if (!multiBackendConfig.channel) multiBackendConfig.channel = backend;
     }
 
     const topology = await fetchBackendTopology(backend);
@@ -1536,6 +1557,20 @@ export async function initQuantumBridge(): Promise<QuantumStatus> {
 
     if (best) {
       selectedBackend = best.name;
+      if (!multiBackendConfig.evolution) multiBackendConfig.evolution = best.name;
+      
+      const otherBackends = backends
+        .filter(b => b.operational && b.qubits >= NUM_QUBITS && b.name !== best.name)
+        .sort((a, b) => a.pendingJobs - b.pendingJobs);
+      
+      if (otherBackends.length > 0 && !multiBackendConfig.channel) {
+        multiBackendConfig.channel = otherBackends[0].name;
+        log(`Auto-assigned channel backend: ${otherBackends[0].name}`);
+      }
+      if (otherBackends.length > 1 && !multiBackendConfig.observer) {
+        multiBackendConfig.observer = otherBackends[1].name;
+        log(`Auto-assigned observer backend: ${otherBackends[1].name}`);
+      }
       log(`Selected backend: ${best.name} (${best.qubits} qubits, ${best.pendingJobs} pending jobs)`);
     } else {
       log("No suitable backend found (need >= 12 qubits, operational)");
@@ -1567,11 +1602,54 @@ function getQuantumStatusSync(): QuantumStatus {
     selectedBackend,
     availableBackends: lastBackendList,
     lastError,
+    multiBackend: { ...multiBackendConfig },
   };
 }
 
 export function getQuantumStatus(): QuantumStatus {
   return getQuantumStatusSync();
+}
+
+export function getMultiBackendConfig(): MultiBackendConfig {
+  return { ...multiBackendConfig };
+}
+
+export function setMultiBackendConfig(config: Partial<MultiBackendConfig>): MultiBackendConfig {
+  if (config.evolution !== undefined) multiBackendConfig.evolution = config.evolution;
+  if (config.channel !== undefined) multiBackendConfig.channel = config.channel;
+  if (config.observer !== undefined) multiBackendConfig.observer = config.observer;
+  log(`Multi-backend config updated: evolution=${multiBackendConfig.evolution}, channel=${multiBackendConfig.channel}, observer=${multiBackendConfig.observer}`);
+  return { ...multiBackendConfig };
+}
+
+export async function initMultiBackend(backendNames: { evolution?: string; channel?: string; observer?: string }): Promise<{ config: MultiBackendConfig; topologies: Record<string, { qubits: number; connections: number }> }> {
+  log(`Initializing multi-backend: evolution=${backendNames.evolution}, channel=${backendNames.channel}, observer=${backendNames.observer}`);
+  
+  if (!bridgeConnected) {
+    await initQuantumBridge();
+  }
+
+  const topologies: Record<string, { qubits: number; connections: number }> = {};
+  
+  for (const [workload, name] of Object.entries(backendNames)) {
+    if (name) {
+      (multiBackendConfig as any)[workload] = name;
+      try {
+        const topo = await fetchBackendTopology(name);
+        topologies[name] = { qubits: topo.nQubits, connections: topo.couplingMap.length };
+        log(`${workload} backend ${name}: ${topo.nQubits} qubits, ${topo.couplingMap.length} connections`);
+      } catch (err) {
+        log(`Warning: could not fetch topology for ${name}`);
+        topologies[name] = { qubits: 0, connections: 0 };
+      }
+    }
+  }
+
+  if (!selectedBackend) {
+    selectedBackend = multiBackendConfig.evolution || multiBackendConfig.channel || multiBackendConfig.observer || null;
+  }
+
+  return { config: { ...multiBackendConfig }, topologies };
 }
 
 export async function submitQuantumEvolution(
@@ -1595,7 +1673,7 @@ export async function submitQuantumEvolution(
       await initQuantumBridge();
     }
 
-    let backend = selectedBackend;
+    let backend = getBackendForWorkload('evolution') || selectedBackend;
     if (!backend) {
       const backends = await listBackends();
       const best = selectBestBackend(backends);
@@ -1608,6 +1686,7 @@ export async function submitQuantumEvolution(
       }
       backend = best.name;
       selectedBackend = backend;
+      if (!multiBackendConfig.evolution) multiBackendConfig.evolution = backend;
     }
 
     const safeDt = Number.isFinite(dt) ? Math.max(0.001, Math.min(dt, 1.0)) : 0.05;
@@ -2201,7 +2280,7 @@ export async function submitObserverSignal(
       await initQuantumBridge();
     }
 
-    let backend = selectedBackend;
+    let backend = getBackendForWorkload('observer') || selectedBackend;
     if (!backend) {
       const backends = await listBackends();
       const best = selectBestBackend(backends);
@@ -2215,6 +2294,7 @@ export async function submitObserverSignal(
       }
       backend = best.name;
       selectedBackend = backend;
+      if (!multiBackendConfig.observer) multiBackendConfig.observer = backend;
     }
 
     const safeDt = Number.isFinite(dt) ? Math.max(0.001, Math.min(dt, 1.0)) : 0.05;
