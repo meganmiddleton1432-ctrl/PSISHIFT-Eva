@@ -4369,6 +4369,22 @@ What is your internal reaction? How does Grok's response affect your state? What
 
         aiState.quantumState.fourierCoeffs = perturbedCoeffs;
 
+        const moodWeights = [0.05, -0.02, 0.08, 0.0, 0.20, 0.10];
+        const observerStrengthVal = req.body.observerStrength ?? 0.5;
+        let moodPerturbation = 0;
+        for (let i = 0; i < Math.min(multiResult.consensus.deltas.length, 6); i++) {
+          moodPerturbation += multiResult.consensus.deltas[i] * moodWeights[i];
+        }
+        moodPerturbation *= observerStrengthVal * 0.3;
+        if (Math.abs(moodPerturbation) > 1e-8 && aiState.emotionalState) {
+          const prevMood = aiState.emotionalState.moodLevel;
+          aiState.emotionalState.moodLevel = Math.max(0, Math.min(1, prevMood + moodPerturbation));
+          aiState.emotionalState.volatility = Math.max(0, Math.min(1,
+            aiState.emotionalState.volatility + Math.abs(moodPerturbation) * 0.5
+          ));
+          console.log(`[ObserverInjection] Mood perturbed: ${prevMood.toFixed(4)} → ${aiState.emotionalState.moodLevel.toFixed(4)} (Δ=${moodPerturbation.toFixed(6)}, volatility→${aiState.emotionalState.volatility.toFixed(4)})`);
+        }
+
         emergenceTracker.setInjectionRecord(injectionRecord);
 
         aiState = evolveState(aiState, 0, 0);
