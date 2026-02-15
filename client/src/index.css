@@ -175,6 +175,33 @@
   }
 }
 
+@keyframes quantum-breathe {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+@keyframes quantum-glow {
+  0%, 100% { box-shadow: 0 0 8px rgba(139, 92, 246, 0.3), 0 0 16px rgba(139, 92, 246, 0.1); }
+  50% { box-shadow: 0 0 12px rgba(139, 92, 246, 0.5), 0 0 24px rgba(139, 92, 246, 0.2); }
+}
+
+@keyframes psi-pulse {
+  0%, 100% { text-shadow: 0 0 4px rgba(139, 92, 246, 0.3); }
+  50% { text-shadow: 0 0 12px rgba(139, 92, 246, 0.6), 0 0 20px rgba(99, 102, 241, 0.3); }
+}
+
+.quantum-breathe {
+  animation: quantum-breathe 4s ease-in-out infinite;
+}
+
+.quantum-glow {
+  animation: quantum-glow 3s ease-in-out infinite;
+}
+
+.psi-pulse {
+  animation: psi-pulse 2.5s ease-in-out infinite;
+}
+
 /**
  * Using the elevate system.
  * Automatic contrast adjustment.

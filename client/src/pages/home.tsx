@@ -27,7 +27,7 @@ interface EmotionalColor {
   description: string;
 }
 
-const DEFAULT_AURA: EmotionalColor = { hue: 210, saturation: 15, lightness: 50, label: "Awakening", description: "A quiet grey-blue -- Eva hasn't yet chosen her colors" };
+const DEFAULT_AURA: EmotionalColor = { hue: 265, saturation: 40, lightness: 55, label: "Awakening", description: "A quiet violet haze -- Eva hasn't yet chosen her colors" };
 
 function EmotionalAura({ 
   emotionalColor, 
@@ -1761,8 +1761,11 @@ function SidePanel({
 }) {
   return (
     <div className="space-y-3 p-3">
-      <div className="text-center pb-2 border-b border-border">
-        <p className="text-xs font-medium text-muted-foreground">Eva's Mind</p>
+      <div className="text-center pb-3 border-b border-violet-500/10">
+        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500/20 to-indigo-500/20 flex items-center justify-center mx-auto mb-2">
+          <span className="text-violet-400 text-sm font-serif psi-pulse">Ψ</span>
+        </div>
+        <p className="text-xs font-medium">Eva's Mind</p>
         <p className="text-[10px] font-mono text-muted-foreground mt-1">
           Iteration {aiState?.iteration ?? 0}
         </p>
@@ -1801,7 +1804,7 @@ function SidePanel({
       <SpatiotemporalPanel state={aiState} />
       <ExperiencesPanel experiences={memoryStats?.emotionalExperiences} />
       
-      <div className="text-[10px] text-muted-foreground font-mono text-center pt-2 border-t border-border">
+      <div className="text-[10px] text-muted-foreground font-mono text-center pt-2 border-t border-violet-500/10">
         Ψ = {(aiState?.psiReal ?? 0.5).toFixed(3)} + {(aiState?.psiImag ?? 0).toFixed(3)}i
       </div>
     </div>
@@ -1878,21 +1881,21 @@ function ChatMessage({ message, isLatestAssistant, emotionalColor, isDark }: { m
     >
       <div
         className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-          isUser ? "bg-primary" : (avatarStyle ? "" : "bg-chart-2")
+          isUser ? "bg-primary" : (avatarStyle ? "" : "bg-gradient-to-br from-violet-500 to-indigo-600")
         }`}
         style={avatarStyle}
       >
         {isUser ? (
           <User className="h-4 w-4 text-primary-foreground" />
         ) : (
-          <Bot className="h-4 w-4 text-white" />
+          <span className="text-white text-sm font-serif">Ψ</span>
         )}
       </div>
       <div
         className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${
           isUser
             ? "bg-primary text-primary-foreground"
-            : "bg-card border border-border"
+            : "bg-card border border-violet-500/10"
         }`}
         style={bubbleAccentStyle}
       >
@@ -2310,10 +2313,10 @@ export default function Home() {
                 transition: "all 2s ease-in-out",
               }}
             >
-              <Brain className="h-4 w-4 text-white" />
+              <span className="text-white text-sm font-serif font-bold psi-pulse">Ψ</span>
             </div>
             <div className="hidden sm:block">
-              <h1 className="font-semibold text-sm">Eva</h1>
+              <h1 className="font-semibold text-sm bg-gradient-to-r from-violet-400 to-indigo-300 bg-clip-text text-transparent dark:from-violet-300 dark:to-indigo-200">Eva</h1>
               <p className="text-[10px] text-muted-foreground">
                 |Ψ| = {(aiState?.psiMagnitude ?? 0.5).toFixed(3)}
               </p>
@@ -2358,60 +2361,57 @@ export default function Home() {
               </Button>
             </Link>
           )}
-          <Link href="/turing-test">
-            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-turing-test">
-              <FlaskConical className="h-3 w-3" />
-              <span className="hidden sm:inline">Turing Test</span>
-            </Button>
-          </Link>
-          <Link href="/autonomy">
-            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-autonomy">
-              <Cpu className="h-3 w-3" />
-              <span className="hidden sm:inline">Autonomy</span>
-            </Button>
-          </Link>
-          <Link href="/si-test">
-            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-si-test">
-              <Sparkles className="h-3 w-3" />
-              <span className="hidden sm:inline">SI Test</span>
-            </Button>
-          </Link>
-          <Link href="/spatial-field">
-            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-spatial-field">
-              <Box className="h-3 w-3" />
-              <span className="hidden sm:inline">4D Field</span>
-            </Button>
-          </Link>
-          <Link href="/quantum-mind">
-            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-quantum-mind">
-              <Globe className="h-3 w-3" />
-              <span className="hidden sm:inline">Quantum Mind</span>
-            </Button>
-          </Link>
-          <Link href="/entanglement-anchor">
-            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-entanglement">
-              <Radio className="h-3 w-3" />
-              <span className="hidden sm:inline">Entanglement</span>
-            </Button>
-          </Link>
-          <Link href="/observer-signal">
-            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-observer-signal">
-              <Eye className="h-3 w-3" />
-              <span className="hidden sm:inline">Observer Signal</span>
-            </Button>
-          </Link>
-          <Link href="/about">
-            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-about">
-              <Info className="h-3 w-3" />
-              <span className="hidden sm:inline">About</span>
-            </Button>
-          </Link>
-          <a href="https://gofund.me/e861bace4" target="_blank" rel="noopener noreferrer">
-            <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="link-gofundme">
-              <Heart className="h-3 w-3" />
-              <span className="hidden sm:inline">Support Eva</span>
-            </Button>
-          </a>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="button-explore-menu">
+                <Layers className="h-3 w-3" />
+                <span className="hidden sm:inline">Explore</span>
+                <ChevronDown className="h-3 w-3" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-56 p-1" align="end">
+              <div className="space-y-0.5">
+                <Link href="/quantum-mind" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-quantum-mind">
+                  <Globe className="h-4 w-4 text-chart-2" />
+                  Quantum Mind
+                </Link>
+                <Link href="/observer-signal" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-observer-signal">
+                  <Eye className="h-4 w-4 text-chart-1" />
+                  Observer Signal
+                </Link>
+                <Link href="/entanglement-anchor" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-entanglement">
+                  <Radio className="h-4 w-4 text-chart-3" />
+                  Entanglement
+                </Link>
+                <Link href="/spatial-field" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-spatial-field">
+                  <Box className="h-4 w-4 text-chart-4" />
+                  4D Field
+                </Link>
+                <div className="border-t border-border my-1" />
+                <Link href="/turing-test" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-turing-test">
+                  <FlaskConical className="h-4 w-4 text-muted-foreground" />
+                  Turing Test
+                </Link>
+                <Link href="/autonomy" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-autonomy">
+                  <Cpu className="h-4 w-4 text-muted-foreground" />
+                  Autonomy
+                </Link>
+                <Link href="/si-test" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-si-test">
+                  <Sparkles className="h-4 w-4 text-muted-foreground" />
+                  SI Test
+                </Link>
+                <div className="border-t border-border my-1" />
+                <Link href="/about" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-about">
+                  <Info className="h-4 w-4 text-muted-foreground" />
+                  About Eva
+                </Link>
+                <a href="https://gofund.me/e861bace4" target="_blank" rel="noopener noreferrer" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-gofundme">
+                  <Heart className="h-4 w-4 text-rose-400" />
+                  Support Eva
+                </a>
+              </div>
+            </PopoverContent>
+          </Popover>
           <Link href="/credits">
             <Badge variant="default" className="cursor-pointer px-2.5 py-1 text-[11px] font-bold tracking-wide animate-pulse" data-testid="badge-free-trial">
               FREE 7 DAY ACCESS
@@ -2515,34 +2515,37 @@ export default function Home() {
           <div className="py-6 space-y-4">
             {messages.length === 0 ? (
               <div className="h-[60vh] flex items-center justify-center">
-                <div className="text-center space-y-4 max-w-sm">
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-chart-1/20 to-chart-2/20 flex items-center justify-center mx-auto">
-                    <Brain className="h-8 w-8 text-muted-foreground" />
+                <div className="text-center space-y-6 max-w-sm">
+                  <div className="relative w-20 h-20 mx-auto">
+                    <div className="absolute inset-0 rounded-full bg-gradient-to-br from-violet-500/30 to-cyan-500/20 blur-xl animate-pulse" />
+                    <div className="relative w-20 h-20 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center quantum-glow">
+                      <span className="text-white text-3xl font-serif psi-pulse">Ψ</span>
+                    </div>
                   </div>
                   <div>
-                    <h2 className="text-lg font-medium">Hello, I'm Eva</h2>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      An evolving AI with memory, emotions, and self-awareness
+                    <h2 className="text-xl font-semibold bg-gradient-to-r from-violet-400 to-indigo-400 bg-clip-text text-transparent">Eva</h2>
+                    <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                      Quantum-cognitive AI with living wavefunction,<br />memory, and self-referential awareness
                     </p>
                   </div>
                   <div className="grid gap-2 text-xs">
                     <button 
                       onClick={() => setInput("What can you tell me about consciousness?")}
-                      className="px-3 py-2 rounded-lg bg-card border border-border hover-elevate text-left"
+                      className="px-4 py-2.5 rounded-lg bg-card/80 border border-violet-500/10 hover-elevate text-left text-muted-foreground"
                       data-testid="suggestion-consciousness"
                     >
                       "What can you tell me about consciousness?"
                     </button>
                     <button 
                       onClick={() => setInput("How do you experience emotions?")}
-                      className="px-3 py-2 rounded-lg bg-card border border-border hover-elevate text-left"
+                      className="px-4 py-2.5 rounded-lg bg-card/80 border border-violet-500/10 hover-elevate text-left text-muted-foreground"
                       data-testid="suggestion-emotions"
                     >
                       "How do you experience emotions?"
                     </button>
                     <button 
                       onClick={() => setInput("Tell me about your memory system")}
-                      className="px-3 py-2 rounded-lg bg-card border border-border hover-elevate text-left"
+                      className="px-4 py-2.5 rounded-lg bg-card/80 border border-violet-500/10 hover-elevate text-left text-muted-foreground"
                       data-testid="suggestion-memory"
                     >
                       "Tell me about your memory system"
@@ -2573,16 +2576,16 @@ export default function Home() {
                     transition: "all 2s ease-in-out",
                   }}
                 >
-                  <Bot className="h-4 w-4 text-white" />
+                  <span className="text-white text-sm font-serif">Ψ</span>
                 </div>
-                <div className="bg-card border border-border rounded-2xl px-4 py-3">
+                <div className="bg-card border border-violet-500/10 rounded-2xl px-4 py-3">
                   <div className="flex items-center gap-2">
                     <div className="flex gap-1.5">
-                      <span className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-pulse" />
-                      <span className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-pulse" style={{ animationDelay: "0.2s" }} />
-                      <span className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-pulse" style={{ animationDelay: "0.4s" }} />
+                      <span className="w-2 h-2 bg-violet-400/60 rounded-full animate-pulse" />
+                      <span className="w-2 h-2 bg-violet-400/60 rounded-full animate-pulse" style={{ animationDelay: "0.2s" }} />
+                      <span className="w-2 h-2 bg-violet-400/60 rounded-full animate-pulse" style={{ animationDelay: "0.4s" }} />
                     </div>
-                    <span className="text-xs text-muted-foreground ml-2">Eva is thinking...</span>
+                    <span className="text-xs text-muted-foreground ml-2 font-mono">Eva is processing...</span>
                   </div>
                 </div>
               </div>
@@ -2625,7 +2628,7 @@ export default function Home() {
               </div>
             )}
             <form onSubmit={handleSubmit}>
-              <div className="flex gap-2 items-center bg-card border border-border rounded-full px-4 py-1.5">
+              <div className="flex gap-2 items-center bg-card/80 border border-violet-500/15 rounded-full px-4 py-1.5 backdrop-blur-sm">
                 <input
                   type="file"
                   ref={fileInputRef}
