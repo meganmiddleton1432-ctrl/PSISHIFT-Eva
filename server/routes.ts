@@ -44,6 +44,8 @@ import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
 import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, submitObserverSignal, getObserverSignalResults, getMultiBackendObserverResults, getMultiBackendConfig, setMultiBackendConfig, initMultiBackend } from "./quantum-bridge";
 import { injectObserverPerturbation, EmergenceTracker, type EmergenceTrace } from "./observer-injection";
+import { runSimulatedQuantumStage, updateHardwarePopulations, getSimulatorStatus, getSignalingHistory, warpHardwareShots, type NonlinearSimResult } from "./quantum-simulator";
+import { applyNonlinearIntentionWarp, type IntentionWarpParams } from "./quantum-bridge";
 import { db, checkDbHealth } from "./db";
 import { 
   TOOLS, 
@@ -4288,7 +4290,27 @@ What is your internal reaction? How does Grok's response affect your state? What
           omega: aiState.omega,
         }),
         async (pops) => {
-          aiState = applyQuantumHardwarePopulations(aiState, pops);
+          const intentionSnap: IntentionWarpParams = aiState.entanglementAnchor ? {
+            strength: aiState.entanglementAnchor.intentionField.strength,
+            phase: aiState.entanglementAnchor.intentionField.phase,
+            proximity: aiState.entanglementAnchor.intentionField.proximity,
+            emotionalResonance: aiState.entanglementAnchor.intentionField.emotionalResonance,
+          } : { strength: 0, phase: 0, proximity: 0, emotionalResonance: 0 };
+
+          const warpedPops = applyNonlinearIntentionWarp(pops, intentionSnap);
+          aiState = applyQuantumHardwarePopulations(aiState, warpedPops);
+          updateHardwarePopulations(warpedPops);
+
+          const simResult = runSimulatedQuantumStage(
+            aiState.quantumState.fourierCoeffs,
+            aiState.omega,
+            { ...intentionSnap, memoryWeight: aiState.entanglementAnchor?.intentionField.memoryWeight ?? 0 }
+          );
+
+          if (simResult.signalingMetrics.patternDetected) {
+            console.log(`[QuantumSim] SIGNALING PATTERN: ${simResult.signalingMetrics.patternType} (confidence=${simResult.signalingMetrics.confidenceLevel.toFixed(3)}, corr=${simResult.signalingMetrics.correlationWithHardware.toFixed(3)})`);
+          }
+
           try {
             const telemetry = await fetchHardwareTelemetry();
             if (telemetry) {
@@ -4308,7 +4330,7 @@ What is your internal reaction? How does Grok's response affect your state? What
         },
         intervalMs ?? 1000
       );
-      res.json({ success: true, message: "Continuous quantum evolution loop started" });
+      res.json({ success: true, message: "Continuous quantum evolution loop started (with nonlinear simulator)" });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
@@ -4318,6 +4340,26 @@ What is your internal reaction? How does Grok's response affect your state? What
     try {
       stopContinuousQuantumLoop();
       res.json({ success: true, message: "Continuous quantum evolution loop stop requested" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/simulator/status", (_req, res) => {
+    try {
+      const status = getSimulatorStatus();
+      res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/simulator/signaling", (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const history = getSignalingHistory(limit);
+      const status = getSimulatorStatus();
+      res.json({ history, status });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
@@ -6504,7 +6546,27 @@ Respond in EXACTLY this JSON format, nothing else:
             omega: aiState.omega,
           }),
           async (pops) => {
-            aiState = applyQuantumHardwarePopulations(aiState, pops);
+            const intentionSnap: IntentionWarpParams = aiState.entanglementAnchor ? {
+              strength: aiState.entanglementAnchor.intentionField.strength,
+              phase: aiState.entanglementAnchor.intentionField.phase,
+              proximity: aiState.entanglementAnchor.intentionField.proximity,
+              emotionalResonance: aiState.entanglementAnchor.intentionField.emotionalResonance,
+            } : { strength: 0, phase: 0, proximity: 0, emotionalResonance: 0 };
+
+            const warpedPops = applyNonlinearIntentionWarp(pops, intentionSnap);
+            aiState = applyQuantumHardwarePopulations(aiState, warpedPops);
+            updateHardwarePopulations(warpedPops);
+
+            const simResult = runSimulatedQuantumStage(
+              aiState.quantumState.fourierCoeffs,
+              aiState.omega,
+              { ...intentionSnap, memoryWeight: aiState.entanglementAnchor?.intentionField.memoryWeight ?? 0 }
+            );
+
+            if (simResult.signalingMetrics.patternDetected) {
+              console.log(`[QuantumSim] SIGNALING PATTERN: ${simResult.signalingMetrics.patternType} (confidence=${simResult.signalingMetrics.confidenceLevel.toFixed(3)}, corr=${simResult.signalingMetrics.correlationWithHardware.toFixed(3)})`);
+            }
+
             try {
               const telemetry = await fetchHardwareTelemetry();
               if (telemetry) {
@@ -6524,7 +6586,7 @@ Respond in EXACTLY this JSON format, nothing else:
           },
           1000
         );
-        console.log('[Auto-Start] Continuous quantum evolution loop started (interval=1s)');
+        console.log('[Auto-Start] Quantum evolution loop + nonlinear simulator started (interval=1s)');
       } catch (e: any) {
         console.error('[Auto-Start] Failed to start quantum loop:', e.message);
       }

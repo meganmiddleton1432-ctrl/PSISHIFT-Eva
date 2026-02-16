@@ -2687,3 +2687,36 @@ export async function getObserverSignalResults(
     return emptyResult;
   }
 }
+
+export interface IntentionWarpParams {
+  strength: number;
+  phase: number;
+  proximity: number;
+  emotionalResonance: number;
+}
+
+export function applyNonlinearIntentionWarp(
+  populations: number[],
+  intention: IntentionWarpParams
+): number[] {
+  const warped = [...populations];
+  const V = intention.strength * intention.emotionalResonance;
+  if (V < 1e-6) return warped;
+
+  for (let b = 0; b < COGNITIVE_BASIS_PARAMS.length && b < warped.length; b++) {
+    const wp = COGNITIVE_BASIS_PARAMS[b];
+    let dPhase = wp.center - intention.phase;
+    while (dPhase > Math.PI) dPhase -= 2 * Math.PI;
+    while (dPhase < -Math.PI) dPhase += 2 * Math.PI;
+
+    const resonance = Math.exp(-dPhase * dPhase / 2);
+    const cubicBias = V * resonance * warped[b] * warped[b];
+    warped[b] = warped[b] + cubicBias * 0.2 + V * resonance * 0.05;
+  }
+
+  const total = warped.reduce((s, v) => s + Math.max(0, v), 0);
+  if (total > 0) {
+    for (let i = 0; i < warped.length; i++) warped[i] = Math.max(0, warped[i]) / total;
+  }
+  return warped;
+}

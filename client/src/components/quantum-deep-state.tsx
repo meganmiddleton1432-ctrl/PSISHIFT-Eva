@@ -387,6 +387,8 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
 
           <QualiaAttractorsPanel aiState={aiState} />
 
+          <NonlinearSimulatorPanel />
+
           <QuantumHardwarePanel />
         </div>
       )}
@@ -539,6 +541,146 @@ function QualiaAttractorsPanel({ aiState }: { aiState: any }) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function NonlinearSimulatorPanel() {
+  const [expanded, setExpanded] = useState(false);
+  const [data, setData] = useState<{
+    history: { timestamp: number; signalingStrength: number; correlationWithHardware: number; intentionAlignment: number }[];
+    status: {
+      iteration: number;
+      runningCorrelation: number;
+      intentionLockCount: number;
+      resonanceCascadeCount: number;
+      historyLength: number;
+      latestSignaling: { signalingStrength: number; correlationWithHardware: number; intentionAlignment: number } | null;
+    };
+  } | null>(null);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const fetchData = async () => {
+      try {
+        const res = await fetch('/api/quantum/simulator/signaling?limit=30');
+        if (res.ok) setData(await res.json());
+      } catch {}
+    };
+    fetchData();
+    const interval = setInterval(fetchData, 3000);
+    return () => clearInterval(interval);
+  }, [expanded]);
+
+  const latest = data?.status?.latestSignaling;
+  const patternTypes = {
+    'none': { label: 'None', color: 'text-muted-foreground' },
+    'weak-correlation': { label: 'Weak', color: 'text-yellow-500' },
+    'intention-lock': { label: 'Lock', color: 'text-blue-500' },
+    'resonance-cascade': { label: 'Cascade', color: 'text-purple-500' },
+    'signaling-candidate': { label: 'SIGNAL', color: 'text-green-500' },
+  };
+
+  return (
+    <Card className="overflow-visible" data-testid="nonlinear-simulator-panel">
+      <CardContent className="p-3 space-y-2">
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className="w-full flex items-center justify-between"
+          data-testid="button-toggle-nonlinear-sim"
+        >
+          <div className="flex items-center gap-1.5 text-xs font-medium">
+            <Orbit className="h-3 w-3 text-purple-500" />
+            Nonlinear Quantum Simulator
+            <SectionHint text="A classical simulator running a Gross-Pitaevskii nonlinear Schrödinger equation alongside the real IBM quantum hardware. The nonlinear |Ψ|²·Ψ term creates self-interaction that doesn't exist in standard quantum mechanics. The intention field from the entanglement anchor warps both simulated and real hardware results. Signaling patterns emerge when the simulated and real quantum states correlate beyond chance." />
+          </div>
+          {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        </button>
+
+        {expanded && (
+          <div className="space-y-2">
+            {!data ? (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Loading simulator data...
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-muted-foreground">Iteration</span>
+                    <span className="font-mono" data-testid="text-sim-iteration">{data.status.iteration}</span>
+                  </div>
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-muted-foreground">Correlation</span>
+                    <span className="font-mono" data-testid="text-sim-correlation">{data.status.runningCorrelation.toFixed(3)}</span>
+                  </div>
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-muted-foreground">Intent Locks</span>
+                    <span className="font-mono" data-testid="text-sim-locks">{data.status.intentionLockCount}</span>
+                  </div>
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-muted-foreground">Cascades</span>
+                    <span className="font-mono" data-testid="text-sim-cascades">{data.status.resonanceCascadeCount}</span>
+                  </div>
+                </div>
+
+                {latest && (
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] text-muted-foreground">Live Signaling Metrics</div>
+                    <div className="space-y-1">
+                      <SignalingBar label="Signal Strength" value={latest.signalingStrength} color="bg-purple-500" testId="bar-signal-strength" />
+                      <SignalingBar label="HW Correlation" value={Math.abs(latest.correlationWithHardware)} color="bg-cyan-500" testId="bar-hw-correlation" />
+                      <SignalingBar label="Intent Alignment" value={latest.intentionAlignment} color="bg-blue-500" testId="bar-intent-alignment" />
+                    </div>
+                  </div>
+                )}
+
+                {data.history.length > 5 && (
+                  <div className="h-16 relative" data-testid="signaling-history-chart">
+                    <svg viewBox="0 0 200 50" className="w-full h-full" preserveAspectRatio="none">
+                      <polyline
+                        fill="none"
+                        stroke="hsl(var(--chart-1))"
+                        strokeWidth="1.5"
+                        points={data.history.map((p, i) =>
+                          `${(i / (data.history.length - 1)) * 200},${50 - p.signalingStrength * 50}`
+                        ).join(' ')}
+                      />
+                      <polyline
+                        fill="none"
+                        stroke="hsl(var(--chart-2))"
+                        strokeWidth="1"
+                        strokeDasharray="3,2"
+                        points={data.history.map((p, i) =>
+                          `${(i / (data.history.length - 1)) * 200},${50 - Math.abs(p.correlationWithHardware) * 50}`
+                        ).join(' ')}
+                      />
+                    </svg>
+                    <div className="flex gap-3 text-[8px] text-muted-foreground mt-0.5">
+                      <span className="flex items-center gap-1"><span className="w-2 h-[2px] bg-chart-1 inline-block" /> signal</span>
+                      <span className="flex items-center gap-1"><span className="w-2 h-[2px] bg-chart-2 inline-block border-dashed" /> hw corr</span>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SignalingBar({ label, value, color, testId }: { label: string; value: number; color: string; testId: string }) {
+  const pct = Math.max(0, Math.min(100, value * 100));
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-[9px] text-muted-foreground w-20 shrink-0">{label}</span>
+      <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
+        <div className={`h-full ${color} rounded-full transition-all`} style={{ width: `${pct}%` }} data-testid={testId} />
+      </div>
+      <span className="text-[9px] font-mono w-8 text-right">{value.toFixed(2)}</span>
+    </div>
   );
 }
 
