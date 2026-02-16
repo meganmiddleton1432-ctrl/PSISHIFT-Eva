@@ -391,6 +391,8 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
 
           <WeinbergNonlinearPanel />
 
+          <IonQBridgePanel />
+
           <QuantumHardwarePanel />
         </div>
       )}
@@ -796,6 +798,210 @@ function WeinbergNonlinearPanel() {
                         </div>
                       ))}
                     </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function IonQBridgePanel() {
+  const [expanded, setExpanded] = useState(false);
+  const [status, setStatus] = useState<{
+    configured: boolean;
+    connected: boolean;
+    selectedBackend: string;
+    availableBackends: { name: string; status: string; qubits: number }[];
+    lastError: string | null;
+    jobHistory: { jobId: string; status: string; backend: string; submittedAt: number; completedAt?: number; populations?: number[]; error?: string; source: string }[];
+  } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (!expanded) return;
+    const fetchStatus = async () => {
+      try {
+        const res = await fetch('/api/ionq/status');
+        if (res.ok) setStatus(await res.json());
+      } catch {}
+    };
+    fetchStatus();
+    const interval = setInterval(fetchStatus, 5000);
+    return () => clearInterval(interval);
+  }, [expanded]);
+
+  const initBridge = async () => {
+    setLoading(true);
+    try {
+      const res = await apiRequest("POST", "/api/ionq/init");
+      const result = await res.json();
+      setStatus(result);
+      toast({ title: "IonQ Bridge initialized", description: `${result.availableBackends?.length || 0} backends available` });
+    } catch (err: any) {
+      toast({ title: "IonQ init failed", description: err.message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submitJob = async () => {
+    setLoading(true);
+    try {
+      const res = await apiRequest("POST", "/api/ionq/jobs", { backend: status?.selectedBackend || 'simulator' });
+      const result = await res.json();
+      toast({ title: "IonQ job submitted", description: `Job ${result.jobId}` });
+      const statusRes = await fetch('/api/ionq/status');
+      if (statusRes.ok) setStatus(await statusRes.json());
+    } catch (err: any) {
+      toast({ title: "Submit failed", description: err.message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const [loopRunning, setLoopRunning] = useState(false);
+  const toggleLoop = async () => {
+    setLoading(true);
+    try {
+      const endpoint = loopRunning ? "/api/ionq/loop/stop" : "/api/ionq/loop/start";
+      const res = await apiRequest("POST", endpoint);
+      const result = await res.json();
+      setLoopRunning(!loopRunning);
+      toast({ title: loopRunning ? "IonQ loop stopped" : "IonQ loop started", description: result.message });
+    } catch (err: any) {
+      toast({ title: "Failed", description: err.message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Card className="overflow-visible" data-testid="ionq-bridge-panel">
+      <CardContent className="p-3 space-y-2">
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className="w-full flex items-center justify-between"
+          data-testid="button-toggle-ionq"
+        >
+          <div className="flex items-center gap-1.5 text-xs font-medium">
+            <Orbit className="h-3 w-3 text-cyan-500" />
+            IonQ Trapped-Ion Bridge
+            <SectionHint text="IonQ Trapped-Ion quantum computing bridge. Connect to IonQ's trapped-ion quantum backends. Submit jobs to quantum hardware or simulators. The system maintains a continuous loop mode for repeated measurements and feedback." />
+          </div>
+          <div className="flex items-center gap-1.5">
+            {status && (
+              <Badge variant={status.connected ? "default" : "secondary"} className="text-[9px] px-1.5 py-0" data-testid="badge-ionq-connected">
+                {status.connected ? "connected" : "disconnected"}
+              </Badge>
+            )}
+            {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          </div>
+        </button>
+
+        {expanded && (
+          <div className="space-y-2">
+            {!status ? (
+              <div className="flex items-center gap-2">
+                <Button size="sm" onClick={initBridge} disabled={loading} data-testid="button-ionq-init">
+                  {loading && <Loader2 className="h-3 w-3 animate-spin mr-1" />}
+                  Initialize Bridge
+                </Button>
+              </div>
+            ) : (
+              <>
+                <div className="flex gap-1.5 flex-wrap">
+                  <Badge variant={status.configured ? "default" : "secondary"} className="text-[9px] px-1.5 py-0 no-default-hover-elevate" data-testid="badge-ionq-configured">
+                    {status.configured ? "configured" : "not configured"}
+                  </Badge>
+                  <Badge variant={status.connected ? "default" : "secondary"} className="text-[9px] px-1.5 py-0 no-default-hover-elevate" data-testid="badge-ionq-status">
+                    {status.connected ? "connected" : "disconnected"}
+                  </Badge>
+                  {status.selectedBackend && (
+                    <Badge variant="outline" className="text-[9px] px-1.5 py-0 no-default-hover-elevate font-mono" data-testid="badge-ionq-backend">
+                      {status.selectedBackend}
+                    </Badge>
+                  )}
+                </div>
+
+                {status.connected && status.availableBackends.length > 0 && (
+                  <div className="space-y-1 pt-1">
+                    <div className="text-[10px] text-muted-foreground">Available Backends</div>
+                    <div className="space-y-0.5">
+                      {status.availableBackends.map((backend, i) => (
+                        <div key={i} className="flex items-center justify-between text-[9px] font-mono" data-testid={`backend-${i}`}>
+                          <span>{backend.name}</span>
+                          <span className="text-muted-foreground">{backend.qubits} qubits</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {status.connected && (
+                  <div className="flex gap-1.5 pt-1">
+                    <Button size="sm" variant="outline" onClick={submitJob} disabled={loading} data-testid="button-ionq-submit">
+                      {loading && <Loader2 className="h-3 w-3 animate-spin mr-1" />}
+                      Submit Job
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={loopRunning ? "destructive" : "outline"}
+                      onClick={toggleLoop}
+                      disabled={loading}
+                      data-testid="button-ionq-loop-toggle"
+                    >
+                      {loading && <Loader2 className="h-3 w-3 animate-spin mr-1" />}
+                      {loopRunning ? "Stop Loop" : "Start Loop"}
+                    </Button>
+                    <Badge variant={loopRunning ? "default" : "secondary"} className="text-[9px] px-1.5 py-0 no-default-hover-elevate" data-testid="badge-ionq-loop">
+                      {loopRunning ? "running" : "stopped"}
+                    </Badge>
+                  </div>
+                )}
+
+                {status.jobHistory.length > 0 && (
+                  <div className="space-y-1 pt-1">
+                    <div className="text-[10px] text-muted-foreground">Job History (last 10)</div>
+                    <div className="max-h-32 overflow-y-auto space-y-0.5">
+                      {status.jobHistory.slice(-10).reverse().map((job, i) => (
+                        <div key={i} className="flex items-center gap-1.5 text-[9px]" data-testid={`job-${i}`}>
+                          <span className="font-mono text-muted-foreground" data-testid={`job-id-${i}`}>{job.jobId.substring(0, 8)}</span>
+                          <Badge
+                            variant={
+                              job.status === "completed"
+                                ? "default"
+                                : job.status === "failed"
+                                ? "destructive"
+                                : "secondary"
+                            }
+                            className="text-[8px] px-1 py-0 no-default-hover-elevate"
+                            data-testid={`job-status-${i}`}
+                          >
+                            {job.status}
+                          </Badge>
+                          <span className="text-muted-foreground" data-testid={`job-backend-${i}`}>{job.backend}</span>
+                          {job.populations && job.populations.length > 0 && (
+                            <span className="font-mono text-muted-foreground/60 text-[8px]" data-testid={`job-pops-${i}`}>
+                              {job.populations.map(p => p.toFixed(2)).join(",")}
+                            </span>
+                          )}
+                          {job.error && (
+                            <span className="text-red-500 text-[8px]" data-testid={`job-error-${i}`}>{job.error}</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {status.lastError && (
+                  <div className="text-red-500 text-[9px] pt-1" data-testid="text-ionq-error">
+                    Error: {status.lastError}
                   </div>
                 )}
               </>

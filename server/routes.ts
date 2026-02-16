@@ -46,6 +46,7 @@ import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResu
 import { injectObserverPerturbation, EmergenceTracker, type EmergenceTrace } from "./observer-injection";
 import { runSimulatedQuantumStage, updateHardwarePopulations, getSimulatorStatus, getSignalingHistory, warpHardwareShots, startSimulatedWeinbergLoop, stopSimulatedWeinbergLoop, getSimulatedWeinbergStatus, type NonlinearSimResult } from "./quantum-simulator";
 import { applyNonlinearIntentionWarp, type IntentionWarpParams } from "./quantum-bridge";
+import { isIonQConfigured, initIonQBridge, listIonQBackends, submitIonQEvolution, getIonQJobStatus, pollIonQJobResult, startIonQContinuousLoop, stopIonQContinuousLoop, getIonQStatus } from "./ionq-bridge";
 import { db, checkDbHealth } from "./db";
 import { 
   TOOLS, 
@@ -4598,6 +4599,84 @@ What is your internal reaction? How does Grok's response affect your state? What
     try {
       const status = getSimulatedWeinbergStatus();
       res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ===== IonQ Quantum Bridge Endpoints =====
+
+  app.get("/api/ionq/status", async (_req, res) => {
+    try {
+      const status = getIonQStatus();
+      res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/ionq/init", async (_req, res) => {
+    try {
+      const status = await initIonQBridge();
+      res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/ionq/backends", async (_req, res) => {
+    try {
+      const backends = await listIonQBackends();
+      res.json({ backends });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/ionq/jobs", async (req, res) => {
+    try {
+      const { populations, backend } = req.body || {};
+      const pops = Array.isArray(populations) ? populations : new Array(6).fill(1 / 6);
+      const result = await submitIonQEvolution(pops, backend);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/ionq/jobs/:id", async (req, res) => {
+    try {
+      const result = await getIonQJobStatus(req.params.id);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/ionq/jobs/:id/poll", async (req, res) => {
+    try {
+      const result = await pollIonQJobResult(req.params.id);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/ionq/loop/start", (req, res) => {
+    try {
+      const { intervalMs } = req.body || {};
+      const interval = typeof intervalMs === 'number' && intervalMs > 0 ? intervalMs : 15000;
+      const result = startIonQContinuousLoop(interval);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/ionq/loop/stop", (_req, res) => {
+    try {
+      const result = stopIonQContinuousLoop();
+      res.json(result);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
