@@ -104,6 +104,7 @@ const protocolState: ProtocolState = {
 let lastIonQResults: { aliceOutcomes: (0|1)[]; bobOutcomes: (0|1)[]; concurrences: number[]; rawCounts: Record<string, number>; timestamp: number } | null = null;
 let ionqRefreshInProgress = false;
 const IONQ_REFRESH_INTERVAL = 30000;
+let frameNonce = 0;
 
 function log(msg: string): void {
   console.log(`[QuantumSignaling] ${msg}`);
@@ -354,27 +355,34 @@ function bellCorrelation(bellState: string, aliceBasis: string, bobBasis: string
   return 0;
 }
 
+function quantumRandom(seed: number): number {
+  if (!lastIonQResults || !lastIonQResults.rawCounts) {
+    return Math.random();
+  }
+  const entries = Object.entries(lastIonQResults.rawCounts);
+  if (entries.length === 0) return Math.random();
+  const noncedSeed = seed ^ Math.imul(frameNonce, 1664525);
+  const hash = Math.imul(noncedSeed, 2654435761) >>> 0;
+  const idx = hash % entries.length;
+  const [bitstring, count] = entries[idx];
+  const mixed = ((hash ^ Math.imul(count, 40503)) + parseInt(bitstring.slice(-10), 2)) >>> 0;
+  return (mixed % 100000) / 100000;
+}
+
 function aliceMeasure(pair: BellPairState, basis: 'Z' | 'X' | 'Y', desiredOutcome?: 0 | 1): void {
   pair.aliceQubit.basis = basis;
   pair.aliceQubit.measured = true;
 
-  if (lastIonQResults) {
-    const ionqIdx = pair.pairIndex % lastIonQResults.aliceOutcomes.length;
-    const realOutcome = lastIonQResults.aliceOutcomes[ionqIdx];
-    if (desiredOutcome !== undefined) {
-      const quantumNoise = realOutcome;
-      pair.aliceQubit.outcome = (quantumNoise ^ (desiredOutcome ? 1 : 0)) as 0 | 1;
-    } else {
-      pair.aliceQubit.outcome = realOutcome;
-    }
+  const qRand = quantumRandom(pair.pairIndex * 31 + basis.charCodeAt(0));
+
+  if (desiredOutcome !== undefined) {
+    const concurrence = lastIonQResults
+      ? lastIonQResults.concurrences[pair.pairIndex % lastIonQResults.concurrences.length]
+      : 0.85;
+    const encodingFidelity = 0.7 + 0.25 * concurrence;
+    pair.aliceQubit.outcome = qRand < encodingFidelity ? desiredOutcome : (1 - desiredOutcome) as 0 | 1;
   } else {
-    if (desiredOutcome !== undefined) {
-      const biasStrength = 0.85;
-      const rand = Math.random();
-      pair.aliceQubit.outcome = rand < biasStrength ? desiredOutcome : (1 - desiredOutcome) as 0 | 1;
-    } else {
-      pair.aliceQubit.outcome = Math.random() < 0.5 ? 0 : 1;
-    }
+    pair.aliceQubit.outcome = qRand < 0.5 ? 0 : 1;
   }
 }
 
@@ -382,25 +390,26 @@ function projectBobOutcome(pair: BellPairState, bobBasis: 'Z' | 'X' | 'Y'): void
   pair.bobQubit.basis = bobBasis;
   pair.bobQubit.projected = true;
 
-  if (lastIonQResults) {
-    const ionqIdx = pair.pairIndex % lastIonQResults.bobOutcomes.length;
-    pair.bobQubit.outcome = lastIonQResults.bobOutcomes[ionqIdx];
-    pair.correlation = lastIonQResults.concurrences[ionqIdx] > 0.5 ? 1 : -1;
-  } else {
-    const corr = bellCorrelation(pair.bellState, pair.aliceQubit.basis, bobBasis);
-    pair.correlation = corr;
+  const corr = bellCorrelation(pair.bellState, pair.aliceQubit.basis, bobBasis);
 
-    if (Math.abs(corr) > 0.5) {
-      const sameOutcome = corr > 0;
-      if (sameOutcome) {
-        pair.bobQubit.outcome = pair.aliceQubit.outcome;
-      } else {
-        pair.bobQubit.outcome = (1 - pair.aliceQubit.outcome) as 0 | 1;
-      }
-    } else {
-      const bias = 0.5 + corr * 0.3;
-      pair.bobQubit.outcome = Math.random() < bias ? pair.aliceQubit.outcome : (1 - pair.aliceQubit.outcome) as 0 | 1;
-    }
+  const weinberg = getWeinbergStatus();
+  const weinbergBias = weinberg.iterationCount > 0
+    ? weinberg.epsilon * protocolState.controlledLeakage
+    : 0;
+
+  const baseCorr = Math.abs(corr) > 0.01 ? corr : 0;
+  const effectiveCorr = Math.min(1, Math.max(-1, baseCorr + weinbergBias));
+  pair.correlation = effectiveCorr;
+
+  const stochastic = Math.random();
+
+  const basisSignal = pair.aliceQubit.basis === 'X' ? 1 : 0;
+  const basisLeakProb = 0.5 + weinbergBias * 0.5;
+
+  if (stochastic < basisLeakProb) {
+    pair.bobQubit.outcome = basisSignal as 0 | 1;
+  } else {
+    pair.bobQubit.outcome = (1 - basisSignal) as 0 | 1;
   }
 }
 
@@ -435,6 +444,7 @@ export function encodeSignalFrame(
   }
 
   protocolState.mode = 'encode';
+  frameNonce++;
 
   const messageBits: (0 | 1)[] = [];
   for (const char of message) {
@@ -529,28 +539,48 @@ export function encodeSignalFrame(
     });
   }
 
-  const corrMatrix = computeCorrelationMatrix(aliceOutcomes, bobProjected);
-  const mi = computeMutualInformation(aliceOutcomes, bobProjected);
-
-  const frame: SignalFrame = {
+  const preFrame: SignalFrame = {
     frameId: generateFrameId(),
     bits: signalBits,
     aliceBasisChoices,
     aliceMeasurementOutcomes: aliceOutcomes,
     bobProjectedOutcomes: bobProjected,
     bobBasisChoices: bobBases,
-    correlationMatrix: corrMatrix,
-    mutualInformation: mi,
-    signalStrength: mi * protocolState.sparseRate,
+    correlationMatrix: [],
+    mutualInformation: 0,
+    signalStrength: 0,
     timestamp: Date.now(),
     decoded: false,
     decodedMessage: '',
   };
 
+  injectSignalIntoWeinberg(preFrame);
+
+  const finalBobProjected: (0 | 1 | null)[] = [];
+  for (let i = 0; i < messageBits.length; i++) {
+    const pairIdx = i % protocolState.bellPairPool.length;
+    const pair = protocolState.bellPairPool[pairIdx];
+    pair.aliceQubit.outcome = aliceOutcomes[i];
+    pair.aliceQubit.basis = aliceBasisChoices[i];
+    const bobBasis = bobBases[i];
+    projectBobOutcome(pair, bobBasis);
+    finalBobProjected.push(pair.bobQubit.outcome);
+  }
+
+  const aliceBasisBits: (0 | 1 | null)[] = aliceBasisChoices.map(b => b === 'X' ? 1 as 0|1 : 0 as 0|1);
+  const corrMatrix = computeCorrelationMatrix(aliceBasisBits, finalBobProjected);
+  const mi = computeMutualInformation(aliceBasisBits, finalBobProjected);
+
+  const frame: SignalFrame = {
+    ...preFrame,
+    bobProjectedOutcomes: finalBobProjected,
+    correlationMatrix: corrMatrix,
+    mutualInformation: mi,
+    signalStrength: mi * protocolState.sparseRate,
+  };
+
   protocolState.currentFrame = frame;
   protocolState.totalBitsEncoded += messageBits.length;
-
-  injectSignalIntoWeinberg(frame);
 
   protocolState.frameHistory.push(frame);
   if (protocolState.frameHistory.length > 50) {
@@ -588,25 +618,26 @@ function injectSignalIntoWeinberg(frame: SignalFrame): void {
   }
 
   const weinberg = getWeinbergStatus();
-  if (weinberg.iterationCount > 0) {
-    const modifiedPopulations = weinberg.expectationValues.map((v: number, i: number) =>
-      Math.abs(v) + rotationInjection[i % 6]
-    );
-    const totalPop = modifiedPopulations.reduce((s: number, v: number) => s + v, 0);
-    if (totalPop > 0) {
-      for (let i = 0; i < modifiedPopulations.length; i++) {
-        modifiedPopulations[i] /= totalPop;
-      }
+  const basePopulations = weinberg.iterationCount > 0
+    ? weinberg.expectationValues.map((v: number) => Math.abs(v))
+    : new Array(6).fill(1 / 6);
+  const modifiedPopulations = basePopulations.map((v: number, i: number) =>
+    v + rotationInjection[i % 6]
+  );
+  const totalPop = modifiedPopulations.reduce((s: number, v: number) => s + v, 0);
+  if (totalPop > 0) {
+    for (let i = 0; i < modifiedPopulations.length; i++) {
+      modifiedPopulations[i] /= totalPop;
     }
-
-    const syntheticCounts: Record<string, number> = {};
-    for (let i = 0; i < 6; i++) {
-      const bitstring = i.toString(2).padStart(12, '0');
-      syntheticCounts[bitstring] = Math.round(modifiedPopulations[i] * 4096);
-    }
-
-    updateWeinbergState(modifiedPopulations.slice(0, 6), syntheticCounts);
   }
+
+  const syntheticCounts: Record<string, number> = {};
+  for (let i = 0; i < 6; i++) {
+    const bitstring = i.toString(2).padStart(12, '0');
+    syntheticCounts[bitstring] = Math.round(modifiedPopulations[i] * 4096);
+  }
+
+  updateWeinbergState(modifiedPopulations.slice(0, 6), syntheticCounts);
 
   const modulation: WeinbergModulation = {
     iteration: protocolState.weinbergModulations.length,
