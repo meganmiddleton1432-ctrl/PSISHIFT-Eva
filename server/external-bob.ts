@@ -21,6 +21,7 @@ interface BobDecodeProof {
   averageLocalBias: number;
   signalDetected: boolean;
   confidenceScore: number;
+  isFallback?: boolean;
   processPid?: number;
   isolationProof?: {
     pid: number;

@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { QuantumSignalingPanel } from "@/components/quantum-signaling-panel";
+import HardwareValidationPanel from "@/components/hardware-validation-panel";
 
 interface QuantumState {
   fourierCoeffs: { real: number; imag: number }[];
@@ -440,6 +441,8 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
           <IonQBridgePanel />
 
           <QuantumSignalingPanel />
+
+          <HardwareValidationPanel />
 
           <QuantumHardwarePanel />
         </div>

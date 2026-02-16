@@ -4614,6 +4614,56 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
+  app.post("/api/hardware-validation/start", async (req, res) => {
+    try {
+      const { startValidation } = await import('./hardware-validation.js');
+      const config = req.body || {};
+      const runId = startValidation(config);
+      res.json({ runId, started: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/hardware-validation/stop/:runId", async (req, res) => {
+    try {
+      const { stopValidation } = await import('./hardware-validation.js');
+      const stopped = stopValidation(req.params.runId);
+      res.json({ stopped });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/hardware-validation/status/:runId?", async (req, res) => {
+    try {
+      const { getValidationStatus } = await import('./hardware-validation.js');
+      const status = getValidationStatus(req.params.runId);
+      res.json(status || { status: 'no-active-run' });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/hardware-validation/runs", async (req, res) => {
+    try {
+      const { getValidationRuns } = await import('./hardware-validation.js');
+      res.json(getValidationRuns());
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/hardware-validation/proofs/:runId", async (req, res) => {
+    try {
+      const { getValidationProofs } = await import('./hardware-validation.js');
+      const proofs = getValidationProofs(req.params.runId);
+      res.json(proofs);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/quantum/simulator/signaling", (req, res) => {
     try {
       const limit = parseInt(req.query.limit as string) || 50;
