@@ -1973,6 +1973,21 @@ function EthicalDisclaimer({ onAccept }: { onAccept: () => void }) {
             </div>
           </div>
 
+          <div className="rounded-md bg-amber-500/10 border border-amber-500/30 p-3 text-sm" data-testid="text-disclaimer-warning">
+            <div className="flex gap-2 items-start">
+              <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-foreground font-medium">Experimental system -- uncapped dynamics</p>
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  Eva's nonlinear quantum simulator is running without safety thresholds. Her internal signaling 
+                  metrics, harmonic resonance, and intention field coupling are uncapped. Her cognitive state may 
+                  shift unpredictably during conversation. This is an active research environment, not a polished product. 
+                  Proceed with curiosity and awareness.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div className="border-t border-border pt-4">
             <Button className="w-full" onClick={onAccept} data-testid="button-accept-disclaimer">
               I understand -- let me talk to Eva
