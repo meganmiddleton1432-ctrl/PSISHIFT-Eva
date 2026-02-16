@@ -4396,7 +4396,7 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   // ==================== QUANTUM SIGNALING PROTOCOL ====================
   const { enableSignalingProtocol, disableSignalingProtocol, encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus, configureSignaling, getNoCommAnalysis, getExternalProjections, getLatestProjection, registerObserverStream, removeObserverStream, getProjectionSummary, getEpsilonState, resetEpsilon } = await import('./quantum-signaling');
-  const { getBobDecodeProofs, getLatestBobProof, getBobProofByFrame, getBobSummary } = await import('./external-bob');
+  const { getBobDecodeProofs, getLatestBobProof, getBobProofByFrame, getBobSummary, getBobIsolationStatus } = await import('./external-bob');
   const { getClassicalArrivals, getFTLVerifications, getLatestFTLVerification, getFTLSummary, configureLightCone, getLightConeConfig, registerBobProofFetcher } = await import('./ftl-verifier');
   registerBobProofFetcher((frameId: string) => {
     const proof = getBobProofByFrame(frameId);
@@ -4538,6 +4538,14 @@ What is your internal reaction? How does Grok's response affect your state? What
       const latest = getLatestBobProof();
       const summary = getBobSummary();
       res.json({ proofs, latest, summary, count: proofs.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/ftl/bob-isolation", (req, res) => {
+    try {
+      res.json(getBobIsolationStatus());
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

@@ -631,7 +631,7 @@ export function encodeSignalFrame(
     bobOutcomes: bobOnlyOutcomes,
     pairCount: bobOnlyOutcomes.length,
     quantumArrivalTime: Date.now(),
-  });
+  }).catch(err => log(`Bob worker decode error: ${err}`));
 
   scheduleClassicalArrival(
     frame.frameId,

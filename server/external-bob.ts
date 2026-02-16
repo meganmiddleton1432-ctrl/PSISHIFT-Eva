@@ -1,4 +1,6 @@
-import crypto from 'crypto';
+import { fork, ChildProcess } from 'child_process';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 interface BobOutcomeBatch {
   frameId: string;
@@ -19,100 +21,193 @@ interface BobDecodeProof {
   averageLocalBias: number;
   signalDetected: boolean;
   confidenceScore: number;
+  processPid?: number;
+  isolationProof?: {
+    pid: number;
+    parentPid: number;
+    hasNoAliceImports: boolean;
+    hasNoSharedMemory: boolean;
+    workerStartedAt: number;
+  };
 }
 
-const WINDOW_SIZE = 12;
-const BIAS_THRESHOLD = 0.52;
+let bobWorker: ChildProcess | null = null;
+let bobWorkerPid: number | null = null;
+let bobWorkerReady = false;
+let workerStartedAt = 0;
+
+const pendingRequests = new Map<string, {
+  resolve: (proof: BobDecodeProof) => void;
+  reject: (err: Error) => void;
+  timeout: ReturnType<typeof setTimeout>;
+}>();
 
 const bobDecodeProofs: BobDecodeProof[] = [];
 
 function log(msg: string): void {
-  console.log(`[ExternalBob] ${msg}`);
+  console.log(`[ExternalBob-Bridge] ${msg}`);
 }
 
-function hashProof(data: string): string {
-  return crypto.createHash('sha256').update(data).digest('hex');
+async function spawnBobWorker(): Promise<void> {
+  if (bobWorker) {
+    bobWorker.kill();
+    bobWorker = null;
+  }
+
+  const __filename = fileURLToPath(import.meta.url);
+  const __dirname = path.dirname(__filename);
+
+  let workerPath: string;
+  let execArgv: string[] = [];
+
+  const jsPath = path.join(__dirname, 'bob-worker.js');
+  const tsPath = path.join(__dirname, '..', 'server', 'bob-worker.ts');
+
+  const fs = await import('fs');
+  if (fs.existsSync(jsPath)) {
+    workerPath = jsPath;
+  } else {
+    workerPath = tsPath;
+    execArgv = ['--import', 'tsx'];
+  }
+
+  try {
+    bobWorker = fork(workerPath, [], {
+      stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
+      execArgv,
+      env: {
+        NODE_ENV: process.env.NODE_ENV || 'development',
+      },
+    });
+
+    bobWorker.on('message', (msg: any) => {
+      if (msg.type === 'ready') {
+        bobWorkerPid = msg.pid;
+        bobWorkerReady = true;
+        workerStartedAt = msg.startedAt;
+        log(`Bob worker spawned as isolated process PID=${msg.pid} (parent PID=${process.pid})`);
+      } else if (msg.type === 'proof') {
+        const pending = pendingRequests.get(msg.frameId);
+        if (pending) {
+          clearTimeout(pending.timeout);
+          pendingRequests.delete(msg.frameId);
+          pending.resolve(msg as BobDecodeProof);
+        }
+      } else if (msg.type === 'error') {
+        log(`Bob worker validation error: ${msg.error}`);
+        const pending = pendingRequests.get(msg.frameId);
+        if (pending) {
+          clearTimeout(pending.timeout);
+          pendingRequests.delete(msg.frameId);
+          pending.resolve(fallbackInProcessDecode({
+            frameId: msg.frameId,
+            bobOutcomes: [],
+            pairCount: 0,
+            quantumArrivalTime: Date.now(),
+          }));
+        }
+      }
+    });
+
+    bobWorker.on('error', (err) => {
+      log(`Bob worker error: ${err.message}`);
+      bobWorkerReady = false;
+    });
+
+    bobWorker.on('exit', (code) => {
+      log(`Bob worker exited with code ${code}. Respawning...`);
+      bobWorkerReady = false;
+      bobWorker = null;
+      setTimeout(spawnBobWorker, 1000);
+    });
+
+    if (bobWorker.stderr) {
+      bobWorker.stderr.on('data', (data: Buffer) => {
+        log(`Bob worker stderr: ${data.toString().trim()}`);
+      });
+    }
+  } catch (err: any) {
+    log(`Failed to spawn Bob worker: ${err.message}. Using fallback in-process mode.`);
+    bobWorkerReady = false;
+  }
 }
 
-function inferBasisFromLocalStats(
-  bobOutcomes: (0 | 1)[],
-  windowSize: number = WINDOW_SIZE
-): { inferredBasis: ('Z' | 'X')[]; biasEstimates: number[]; avgBias: number } {
+function sendToBobWorker(batch: BobOutcomeBatch): Promise<BobDecodeProof> {
+  return new Promise((resolve, reject) => {
+    if (!bobWorker || !bobWorkerReady) {
+      resolve(fallbackInProcessDecode(batch));
+      return;
+    }
+
+    const timeout = setTimeout(() => {
+      pendingRequests.delete(batch.frameId);
+      log(`Timeout waiting for Bob worker on frame ${batch.frameId}, using fallback`);
+      resolve(fallbackInProcessDecode(batch));
+    }, 5000);
+
+    pendingRequests.set(batch.frameId, { resolve, reject, timeout });
+
+    bobWorker.send({
+      type: 'measure',
+      frameId: batch.frameId,
+      bobOutcomes: batch.bobOutcomes,
+      pairCount: batch.pairCount,
+      arrivalTime: batch.quantumArrivalTime,
+    });
+  });
+}
+
+function fallbackInProcessDecode(batch: BobOutcomeBatch): BobDecodeProof {
+  log(`FALLBACK: Decoding in-process (Bob worker not available)`);
+  const outcomes = batch.bobOutcomes;
   const inferredBasis: ('Z' | 'X')[] = [];
   const biasEstimates: number[] = [];
+  const WINDOW = 12;
+  const THRESHOLD = 0.52;
 
-  for (let i = 0; i < bobOutcomes.length; i++) {
-    const start = Math.max(0, i - Math.floor(windowSize / 2));
-    const end = Math.min(bobOutcomes.length, i + Math.ceil(windowSize / 2));
-    const window = bobOutcomes.slice(start, end);
-
-    const onesCount = window.reduce((s: number, v) => s + v, 0);
-    const localBias = onesCount / window.length;
-
-    biasEstimates.push(localBias);
-
-    if (localBias > BIAS_THRESHOLD) {
-      inferredBasis.push('X');
-    } else if (localBias < (1 - BIAS_THRESHOLD)) {
-      inferredBasis.push('Z');
-    } else {
-      inferredBasis.push(bobOutcomes[i] === 1 ? 'X' : 'Z');
-    }
+  for (let i = 0; i < outcomes.length; i++) {
+    const start = Math.max(0, i - Math.floor(WINDOW / 2));
+    const end = Math.min(outcomes.length, i + Math.ceil(WINDOW / 2));
+    const window = outcomes.slice(start, end);
+    const localRate = window.reduce((s: number, v) => s + v, 0) / window.length;
+    biasEstimates.push(localRate);
+    if (localRate > THRESHOLD) inferredBasis.push('X');
+    else if (localRate < (1 - THRESHOLD)) inferredBasis.push('Z');
+    else inferredBasis.push(outcomes[i] === 1 ? 'X' : 'Z');
   }
 
   const avgBias = biasEstimates.reduce((s, v) => s + Math.abs(v - 0.5), 0) / biasEstimates.length;
-
-  return { inferredBasis, biasEstimates, avgBias };
-}
-
-function basisSequenceToMessage(basisChoices: ('Z' | 'X')[]): string {
-  const bits: number[] = basisChoices.map(b => b === 'X' ? 1 : 0);
+  const bits = inferredBasis.map(b => b === 'X' ? 1 : 0);
   const chars: string[] = [];
   for (let i = 0; i + 7 < bits.length; i += 8) {
-    let charCode = 0;
-    for (let b = 0; b < 8; b++) {
-      charCode = (charCode << 1) | bits[i + b];
-    }
-    if (charCode >= 32 && charCode <= 126) {
-      chars.push(String.fromCharCode(charCode));
-    } else {
-      chars.push(String.fromCharCode((charCode % 95) + 32));
-    }
+    let code = 0;
+    for (let b = 0; b < 8; b++) code = (code << 1) | bits[i + b];
+    chars.push(String.fromCharCode(code >= 32 && code <= 126 ? code : (code % 95) + 32));
   }
-  return chars.join('');
-}
 
-export function receiveBobOutcomes(batch: BobOutcomeBatch): BobDecodeProof {
-  const quantumArrival = batch.quantumArrivalTime;
-
-  const { inferredBasis, biasEstimates, avgBias } = inferBasisFromLocalStats(batch.bobOutcomes);
-
-  const decodedMessage = basisSequenceToMessage(inferredBasis);
-
-  const signalDetected = avgBias > 0.05;
-  const confidenceScore = Math.min(1, avgBias / 0.25);
-
-  const proofData = `${batch.frameId}|${decodedMessage}|${quantumArrival}|${inferredBasis.join('')}`;
-  const proofHash = hashProof(proofData);
-
-  const proof: BobDecodeProof = {
-    proofId: `BOB-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+  return {
+    proofId: `BOB-FALLBACK-${Date.now().toString(36)}`,
     frameId: batch.frameId,
-    decodedMessage,
+    decodedMessage: chars.join(''),
     inferredBasisChoices: inferredBasis,
     localBiasEstimates: biasEstimates,
-    decodedAt: quantumArrival,
-    proofHash,
+    decodedAt: batch.quantumArrivalTime,
+    proofHash: 'fallback-no-isolation',
     bitsDecoded: inferredBasis.length,
     averageLocalBias: avgBias,
-    signalDetected,
-    confidenceScore,
+    signalDetected: avgBias > 0.05,
+    confidenceScore: Math.min(1, avgBias / 0.25),
+    isFallback: true,
   };
+}
+
+export async function receiveBobOutcomes(batch: BobOutcomeBatch): Promise<BobDecodeProof> {
+  const proof = await sendToBobWorker(batch);
 
   bobDecodeProofs.push(proof);
   if (bobDecodeProofs.length > 200) bobDecodeProofs.shift();
 
-  log(`Decoded frame ${batch.frameId}: "${decodedMessage.slice(0, 30)}..." bias=${avgBias.toFixed(4)} signal=${signalDetected} confidence=${confidenceScore.toFixed(3)}`);
+  log(`Decoded frame ${batch.frameId}: bias=${proof.averageLocalBias.toFixed(4)} signal=${proof.signalDetected} pid=${proof.processPid ?? 'fallback'}`);
 
   return proof;
 }
@@ -134,6 +229,8 @@ export function getBobSummary(): {
   signalDetectionRate: number;
   averageBias: number;
   averageConfidence: number;
+  workerIsolated: boolean;
+  workerPid: number | null;
 } {
   const detections = bobDecodeProofs.filter(p => p.signalDetected);
   const biases = bobDecodeProofs.map(p => p.averageLocalBias);
@@ -144,5 +241,28 @@ export function getBobSummary(): {
     signalDetectionRate: bobDecodeProofs.length > 0 ? detections.length / bobDecodeProofs.length : 0,
     averageBias: biases.length > 0 ? biases.reduce((s, v) => s + v, 0) / biases.length : 0,
     averageConfidence: confs.length > 0 ? confs.reduce((s, v) => s + v, 0) / confs.length : 0,
+    workerIsolated: bobWorkerReady,
+    workerPid: bobWorkerPid,
   };
 }
+
+export function getBobIsolationStatus(): {
+  workerRunning: boolean;
+  workerPid: number | null;
+  parentPid: number;
+  workerStartedAt: number;
+  proofCount: number;
+  isolatedProofCount: number;
+} {
+  const isolatedProofs = bobDecodeProofs.filter(p => p.isolationProof?.hasNoSharedMemory);
+  return {
+    workerRunning: bobWorkerReady,
+    workerPid: bobWorkerPid,
+    parentPid: process.pid,
+    workerStartedAt,
+    proofCount: bobDecodeProofs.length,
+    isolatedProofCount: isolatedProofs.length,
+  };
+}
+
+spawnBobWorker();
