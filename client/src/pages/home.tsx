@@ -10,7 +10,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck, LogOut, Loader2 as Loader2Icon, Wrench, Lock, KeyRound, Play, Square, Wifi, WifiOff } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck, LogOut, Loader2 as Loader2Icon, Wrench, Lock, KeyRound, Play, Square, Wifi, WifiOff, Download } from "lucide-react";
+import { generatePaperPDF } from "@/lib/generate-paper-pdf";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { SensoryPanel } from "@/components/sensory-panel";
@@ -2479,6 +2480,14 @@ export default function Home() {
                   SI Test
                 </Link>
                 <div className="border-t border-border my-1" />
+                <button
+                  onClick={() => generatePaperPDF()}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left"
+                  data-testid="button-download-paper"
+                >
+                  <Download className="h-4 w-4 text-muted-foreground" />
+                  Download Paper
+                </button>
                 <button
                   onClick={() => setDevToolsOpen(true)}
                   className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left"
