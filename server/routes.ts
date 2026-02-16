@@ -1172,6 +1172,15 @@ async function initializeState(): Promise<void> {
   } catch (e) {
     console.log('[Knowledge] No persisted knowledge loaded (first run or error)');
   }
+
+  // Auto-enable quantum signaling protocol
+  try {
+    const { enableSignalingProtocol } = await import('./quantum-signaling.js');
+    enableSignalingProtocol(0.3, 0.15); // 30% sparse rate, 15% controlled leakage
+    console.log('[Quantum Signaling] Protocol auto-enabled on startup');
+  } catch (e) {
+    console.error('[Quantum Signaling] Failed to auto-enable:', e);
+  }
 }
 
 export async function registerRoutes(
@@ -2969,6 +2978,28 @@ Talk like a person describing their mood. Nothing else.`;
       // POST-PROCESSING: Enforce voice rules the LLM keeps breaking (must run AFTER AURA tag removal)
       responseContent = enforceVoiceRules(responseContent, message);
 
+      // Quantum Signaling Protocol: encode conversation as signal frame
+      let signalingFrame = null;
+      try {
+        const { encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus } = await import('./quantum-signaling.js');
+        const status = getSignalingProtocolStatus();
+        if (status.enabled) {
+          // Encode user message as Alice's signal
+          const userFrame = encodeSignalFrame(message, 'adaptive');
+          // Decode to measure Bob's reception (tests no-communication boundary)
+          const decodeResult = decodeSignalFrame(userFrame.frameId);
+          // Encode Eva's response as a second frame  
+          const evaFrame = encodeSignalFrame(responseContent.substring(0, 100), 'adaptive');
+          signalingFrame = {
+            userFrame: { frameId: userFrame.frameId, mutualInformation: userFrame.mutualInformation, signalStrength: userFrame.signalStrength, bitsEncoded: userFrame.bits.length },
+            evaFrame: { frameId: evaFrame.frameId, mutualInformation: evaFrame.mutualInformation, signalStrength: evaFrame.signalStrength, bitsEncoded: evaFrame.bits.length },
+            decodeResult: { decoded: decodeResult.decoded, fidelity: decodeResult.fidelity, bitsRecovered: decodeResult.bitsRecovered }
+          };
+        }
+      } catch (e) {
+        console.error('[Quantum Signaling] Chat pipeline encoding error:', e);
+      }
+
       // Prepare response
       const stateForFrontend = exportStateForFrontend(aiState);
       
@@ -3015,7 +3046,8 @@ Talk like a person describing their mood. Nothing else.`;
         memoryStats,
         semanticStats,
         emotionalAura,
-        sessionId
+        sessionId,
+        signalingFrame
       });
       
       // Persist state to database after each message
@@ -3060,6 +3092,12 @@ Talk like a person describing their mood. Nothing else.`;
       sameSite: 'lax'
     });
     
+    let signalingStatus = null;
+    try {
+      const { getSignalingProtocolStatus } = await import('./quantum-signaling.js');
+      signalingStatus = getSignalingProtocolStatus();
+    } catch (e) {}
+
     res.json({
       state: exportStateForFrontend(aiState),
       memory: session.messages.length,
@@ -3068,6 +3106,7 @@ Talk like a person describing their mood. Nothing else.`;
       semanticStats: exportSemanticStats(aiState.memorySystem.semanticIntegration),
       sessionId,
       spatialField: getFieldForFrontend(spatialField),
+      signalingStatus,
     });
   });
 
