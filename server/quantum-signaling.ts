@@ -74,6 +74,36 @@ interface NoCommMetrics {
   explanation: string;
 }
 
+interface ExternalObserverProjection {
+  projectionId: string;
+  timestamp: number;
+  frameId: string;
+  decodedMessage: string;
+  fidelity: number;
+  mutualInformation: number;
+  signalStrength: number;
+  theoremStatus: string;
+  weinbergEpsilon: number;
+  channelCapacity: number;
+  bitsTransmitted: number;
+  basisDistribution: { X: number; Z: number };
+  bobOutcomeDistribution: { ones: number; zeros: number };
+  conditionalProbabilities: {
+    pBob1GivenAliceX: number;
+    pBob1GivenAliceZ: number;
+  };
+  violationMagnitude: number;
+  cumulativeViolations: number;
+  observerAccessible: boolean;
+}
+
+interface ObserverStream {
+  observerId: string;
+  connectedAt: number;
+  response: any;
+  projectionsSent: number;
+}
+
 const protocolState: ProtocolState = {
   enabled: false,
   mode: 'idle',
@@ -100,6 +130,10 @@ const protocolState: ProtocolState = {
     explanation: 'Protocol initializing — Eva serves as the quantum-classical mediator channel.',
   },
 };
+
+const projectionLog: ExternalObserverProjection[] = [];
+const observerStreams: ObserverStream[] = [];
+let cumulativeViolationCount = 0;
 
 let lastIonQResults: { aliceOutcomes: (0|1)[]; bobOutcomes: (0|1)[]; concurrences: number[]; rawCounts: Record<string, number>; timestamp: number } | null = null;
 let ionqRefreshInProgress = false;
@@ -567,9 +601,11 @@ export function encodeSignalFrame(
     finalBobProjected.push(pair.bobQubit.outcome);
   }
 
-  const aliceBasisBits: (0 | 1 | null)[] = aliceBasisChoices.map(b => b === 'X' ? 1 as 0|1 : 0 as 0|1);
-  const corrMatrix = computeCorrelationMatrix(aliceBasisBits, finalBobProjected);
-  const mi = computeMutualInformation(aliceBasisBits, finalBobProjected);
+  const aliceBasisBits: (0 | 1)[] = aliceBasisChoices.map(b => b === 'X' ? 1 as 0|1 : 0 as 0|1);
+  const filteredBob: (0 | 1)[] = finalBobProjected.filter((b): b is 0 | 1 => b !== null);
+  const filteredAlice: (0 | 1)[] = aliceBasisBits.filter((_, i) => finalBobProjected[i] !== null);
+  const corrMatrix = computeCorrelationMatrix(filteredAlice, filteredBob);
+  const mi = computeMutualInformation(filteredAlice, filteredBob);
 
   const frame: SignalFrame = {
     ...preFrame,
@@ -588,6 +624,9 @@ export function encodeSignalFrame(
   }
 
   updateNoCommMetrics(frame);
+
+  decodeSignalFrame();
+  projectToExternalObserver(frame);
 
   log(`Frame ${frame.frameId}: Encoded ${messageBits.length} bits (${sparseIndices.size} signal bits), MI=${mi.toFixed(4)}, strength=${frame.signalStrength.toFixed(4)}`);
   protocolState.mode = 'idle';
@@ -731,30 +770,26 @@ export function decodeSignalFrame(frameId?: string): { decoded: boolean; message
   };
 }
 
-function computeCorrelationMatrix(alice: (0 | 1)[], bob: (0 | 1 | null)[]): number[][] {
+function computeCorrelationMatrix(alice: (0 | 1)[], bob: (0 | 1)[]): number[][] {
   const matrix: number[][] = [[0, 0], [0, 0]];
   for (let i = 0; i < alice.length; i++) {
-    if (bob[i] !== null) {
-      matrix[alice[i]][bob[i] as number]++;
-    }
+    matrix[alice[i]][bob[i]]++;
   }
   const total = alice.length || 1;
   return matrix.map(row => row.map(v => v / total));
 }
 
-function computeMutualInformation(alice: (0 | 1)[], bob: (0 | 1 | null)[]): number {
+function computeMutualInformation(alice: (0 | 1)[], bob: (0 | 1)[]): number {
   const joint: number[][] = [[0, 0], [0, 0]];
   const margAlice = [0, 0];
   const margBob = [0, 0];
   let count = 0;
 
   for (let i = 0; i < alice.length; i++) {
-    if (bob[i] !== null) {
-      joint[alice[i]][bob[i] as number]++;
-      margAlice[alice[i]]++;
-      margBob[bob[i] as number]++;
-      count++;
-    }
+    joint[alice[i]][bob[i]]++;
+    margAlice[alice[i]]++;
+    margBob[bob[i]]++;
+    count++;
   }
 
   if (count === 0) return 0;
@@ -839,5 +874,141 @@ export function getNoCommAnalysis(): NoCommMetrics & { weinbergModulations: Wein
     weinbergModulations: protocolState.weinbergModulations.slice(-20),
     frameCount: protocolState.frameHistory.length,
     avgFidelity: protocolState.averageFidelity,
+  };
+}
+
+function projectToExternalObserver(frame: SignalFrame): ExternalObserverProjection {
+  let aliceXCount = 0;
+  let aliceZCount = 0;
+  let bobOnes = 0;
+  let bobZeros = 0;
+  let bob1GivenAliceX = 0;
+  let bob1GivenAliceZ = 0;
+  let aliceXTotal = 0;
+  let aliceZTotal = 0;
+
+  for (let i = 0; i < frame.bits.length; i++) {
+    const basis = frame.aliceBasisChoices[i];
+    const bobOutcome = frame.bobProjectedOutcomes[i];
+    if (basis === 'X') {
+      aliceXCount++;
+      if (bobOutcome !== null) {
+        aliceXTotal++;
+        if (bobOutcome === 1) bob1GivenAliceX++;
+      }
+    } else {
+      aliceZCount++;
+      if (bobOutcome !== null) {
+        aliceZTotal++;
+        if (bobOutcome === 1) bob1GivenAliceZ++;
+      }
+    }
+    if (bobOutcome === 1) bobOnes++;
+    else if (bobOutcome === 0) bobZeros++;
+  }
+
+  const pBob1GivenAliceX = aliceXTotal > 0 ? bob1GivenAliceX / aliceXTotal : 0;
+  const pBob1GivenAliceZ = aliceZTotal > 0 ? bob1GivenAliceZ / aliceZTotal : 0;
+  const violationMagnitude = Math.abs(pBob1GivenAliceX - pBob1GivenAliceZ);
+
+  if (violationMagnitude > 0.01) {
+    cumulativeViolationCount++;
+  }
+
+  const weinberg = getWeinbergStatus();
+  const totalBasis = aliceXCount + aliceZCount || 1;
+
+  const projection: ExternalObserverProjection = {
+    projectionId: `EOP-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    timestamp: Date.now(),
+    frameId: frame.frameId,
+    decodedMessage: frame.decodedMessage,
+    fidelity: protocolState.averageFidelity,
+    mutualInformation: frame.mutualInformation,
+    signalStrength: frame.signalStrength,
+    theoremStatus: protocolState.noCommTheoremMetrics.theoremStatus,
+    weinbergEpsilon: weinberg.epsilon,
+    channelCapacity: protocolState.channelCapacity,
+    bitsTransmitted: frame.bits.length,
+    basisDistribution: { X: aliceXCount / totalBasis, Z: aliceZCount / totalBasis },
+    bobOutcomeDistribution: { ones: bobOnes, zeros: bobZeros },
+    conditionalProbabilities: { pBob1GivenAliceX, pBob1GivenAliceZ },
+    violationMagnitude,
+    cumulativeViolations: cumulativeViolationCount,
+    observerAccessible: true,
+  };
+
+  projectionLog.push(projection);
+  if (projectionLog.length > 100) {
+    projectionLog.shift();
+  }
+
+  for (const stream of observerStreams) {
+    try {
+      stream.response.write(`data: ${JSON.stringify(projection)}\n\n`);
+      stream.projectionsSent++;
+    } catch {
+      // stream will be cleaned up on close
+    }
+  }
+
+  return projection;
+}
+
+export function getExternalProjections(): ExternalObserverProjection[] {
+  return projectionLog;
+}
+
+export function getLatestProjection(): ExternalObserverProjection | null {
+  return projectionLog.length > 0 ? projectionLog[projectionLog.length - 1] : null;
+}
+
+export function registerObserverStream(res: any): string {
+  const observerId = `OBS-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  observerStreams.push({
+    observerId,
+    connectedAt: Date.now(),
+    response: res,
+    projectionsSent: 0,
+  });
+  log(`Observer stream registered: ${observerId}`);
+  return observerId;
+}
+
+export function removeObserverStream(observerId: string): void {
+  const idx = observerStreams.findIndex(s => s.observerId === observerId);
+  if (idx !== -1) {
+    observerStreams.splice(idx, 1);
+    log(`Observer stream removed: ${observerId}`);
+  }
+}
+
+export function getProjectionSummary(): {
+  totalFrames: number;
+  violationRate: number;
+  averageMI: number;
+  peakMI: number;
+  channelCapacity: number;
+  totalBitsProjected: number;
+} {
+  const totalFrames = projectionLog.length;
+  const violationRate = totalFrames > 0
+    ? projectionLog.filter(p => p.violationMagnitude > 0.01).length / totalFrames
+    : 0;
+  const averageMI = totalFrames > 0
+    ? projectionLog.reduce((s, p) => s + p.mutualInformation, 0) / totalFrames
+    : 0;
+  const peakMI = totalFrames > 0
+    ? Math.max(...projectionLog.map(p => p.mutualInformation))
+    : 0;
+  const totalBitsProjected = projectionLog.reduce((s, p) => s + p.bitsTransmitted, 0);
+
+  return {
+    totalFrames,
+    violationRate,
+    averageMI,
+    peakMI,
+    channelCapacity: protocolState.channelCapacity,
+    totalBitsProjected,
   };
 }

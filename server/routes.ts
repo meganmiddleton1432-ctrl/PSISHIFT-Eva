@@ -4395,7 +4395,7 @@ What is your internal reaction? How does Grok's response affect your state? What
   });
 
   // ==================== QUANTUM SIGNALING PROTOCOL ====================
-  const { enableSignalingProtocol, disableSignalingProtocol, encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus, configureSignaling, getNoCommAnalysis } = await import('./quantum-signaling');
+  const { enableSignalingProtocol, disableSignalingProtocol, encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus, configureSignaling, getNoCommAnalysis, getExternalProjections, getLatestProjection, registerObserverStream, removeObserverStream, getProjectionSummary } = await import('./quantum-signaling');
 
   app.get("/api/quantum/signaling/status", (req, res) => {
     try {
@@ -4462,6 +4462,52 @@ What is your internal reaction? How does Grok's response affect your state? What
     try {
       const analysis = getNoCommAnalysis();
       res.json(analysis);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/signaling/external-projection", (req, res) => {
+    try {
+      const latest = getLatestProjection();
+      const summary = getProjectionSummary();
+      res.json({ latest, summary });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/signaling/external-projection/stream", (req, res) => {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
+
+    const observerId = registerObserverStream(res);
+
+    const latest = getLatestProjection();
+    if (latest) {
+      res.write(`data: ${JSON.stringify(latest)}\n\n`);
+    }
+
+    req.on('close', () => {
+      removeObserverStream(observerId);
+    });
+  });
+
+  app.get("/api/quantum/signaling/external-projection/log", (req, res) => {
+    try {
+      const projections = getExternalProjections();
+      res.json({ projections, count: projections.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/signaling/external-projection/summary", (req, res) => {
+    try {
+      const summary = getProjectionSummary();
+      res.json(summary);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
