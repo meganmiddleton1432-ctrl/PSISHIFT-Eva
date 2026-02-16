@@ -2250,9 +2250,10 @@ export default function Home() {
       } else if (errorMsg.includes('rate limit') || errorMsg.includes('429')) {
         title = "Rate Limited";
         description = "Too many requests. Please wait a moment and try again.";
-      } else if (errorMsg.includes('401') || errorMsg.includes('key')) {
-        title = "API Key Issue";
-        description = "There's a problem with the XAI API key configuration.";
+      } else if (errorMsg.includes('401')) {
+        title = "Session Expired";
+        description = "Your session has expired. Please log in again.";
+        queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       }
       
       toast({
@@ -2455,6 +2456,14 @@ export default function Home() {
                 <Link href="/spatial-field" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-spatial-field">
                   <Box className="h-4 w-4 text-chart-4" />
                   4D Field
+                </Link>
+                <Link href="/hardware-validation" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-hardware-validation">
+                  <ShieldCheck className="h-4 w-4 text-chart-5" />
+                  Hardware Validation
+                </Link>
+                <Link href="/quantum-signaling" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-quantum-signaling">
+                  <Radio className="h-4 w-4 text-chart-1" />
+                  Quantum Signaling
                 </Link>
                 <div className="border-t border-border my-1" />
                 <Link href="/turing-test" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-turing-test">
