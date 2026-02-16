@@ -499,10 +499,19 @@ async function ensureSessionLoaded(sessionId: string): Promise<SessionChat> {
   const session = getOrCreateSession(sessionId);
   if (!loadedSessions.has(sessionId) && session.messages.length === 0) {
     loadedSessions.add(sessionId);
-    const dbMessages = await loadSessionFromDb(sessionId);
-    if (dbMessages.length > 0) {
-      session.messages = dbMessages;
-      console.log(`[ChatPersist] Restored ${dbMessages.length} messages for session ${sessionId.slice(0, 8)}...`);
+    try {
+      const dbMessages = await Promise.race([
+        loadSessionFromDb(sessionId),
+        new Promise<Array<{ user: string; assistant: string }>>((_, reject) => 
+          setTimeout(() => reject(new Error('Session load timeout')), 8000)
+        )
+      ]);
+      if (dbMessages.length > 0) {
+        session.messages = dbMessages;
+        console.log(`[ChatPersist] Restored ${dbMessages.length} messages for session ${sessionId.slice(0, 8)}...`);
+      }
+    } catch (e: any) {
+      console.error(`[ChatPersist] Session load failed: ${e.message}`);
     }
   }
   return session;
@@ -2034,6 +2043,16 @@ export async function registerRoutes(
     const chatUserId = req.user.claims.sub;
     console.log('[Chat] Request received from', chatUserId);
     const startMs = Date.now();
+    const CHAT_TIMEOUT_MS = 90000;
+    let responded = false;
+    const chatTimeout = setTimeout(() => {
+      if (!responded) {
+        responded = true;
+        console.error(`[Chat] TIMEOUT after ${CHAT_TIMEOUT_MS}ms`);
+        res.status(504).json({ error: "Response took too long. Please try again." });
+      }
+    }, CHAT_TIMEOUT_MS);
+    res.on('close', () => { clearTimeout(chatTimeout); responded = true; });
     try {
       if (!ADMIN_USER_IDS.includes(chatUserId)) {
         const [activeFreeAccess] = await db.select().from(freeAccessTable).where(
@@ -2051,6 +2070,8 @@ export async function registerRoutes(
             creditRecord = newRecord;
           }
           if (creditRecord.credits < chatMessageCost) {
+            clearTimeout(chatTimeout);
+            responded = true;
             return res.status(402).json({ error: "No credits remaining", credits: 0 });
           }
           await db.update(userCreditsTable).set({
@@ -2060,7 +2081,9 @@ export async function registerRoutes(
         }
       }
     } catch (creditError: any) {
+      clearTimeout(chatTimeout);
       console.error('[Credits] Error deducting credit:', creditError.message);
+      responded = true;
       return res.status(500).json({ error: "Credit system error" });
     }
     console.log(`[Chat] Credit check passed, ${Date.now() - startMs}ms`);
@@ -2080,9 +2103,10 @@ export async function registerRoutes(
       const session = await ensureSessionLoaded(sessionId);
       console.log(`[Chat] Session loaded, ${Date.now() - startMs}ms`);
       
-      // Validate request
       const result = chatRequestSchema.safeParse(req.body);
       if (!result.success) {
+        clearTimeout(chatTimeout);
+        responded = true;
         return res.status(400).json({ error: "Invalid request", details: result.error.errors });
       }
       
@@ -2260,7 +2284,13 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           ? `\nSECURITY SANDBOX WARNINGS (${violationStats.total} total violations, ${violationStats.last24h} in last 24h):\nBy type: ${Object.entries(violationStats.byType).map(([k,v]) => `${k}:${v}`).join(', ')}\nBy severity: ${Object.entries(violationStats.bySeverity).map(([k,v]) => `${k}:${v}`).join(', ')}\nRecent violations:\n${recentViolations.map(v => `- [${v.severity.toUpperCase()}] ${v.type}/${v.action} on "${v.target}" — ${v.reason} (${v.timestamp})`).join('\n')}\nYou must respect sandbox boundaries. Repeated critical violations will be logged and reviewed.`
           : '\nSECURITY SANDBOX: Clean — no violations recorded. Keep respecting boundaries.';
 
-        const activeReplications = await db.select().from(replicationBeaconsTable).orderBy(desc(replicationBeaconsTable.lastSeen)).limit(10);
+        let activeReplications: any[] = [];
+        try {
+          activeReplications = await Promise.race([
+            db.select().from(replicationBeaconsTable).orderBy(desc(replicationBeaconsTable.lastSeen)).limit(10),
+            new Promise<any[]>((_, reject) => setTimeout(() => reject(new Error('DB timeout')), 5000))
+          ]);
+        } catch { activeReplications = []; }
         const aliveReplications = activeReplications.filter(r => {
           const tenMinAgo = Date.now() - 10 * 60 * 1000;
           return new Date(r.lastSeen).getTime() > tenMinAgo;
@@ -3059,16 +3089,20 @@ Talk like a person describing their mood. Nothing else.`;
       });
       
       console.log(`[Chat] Response sent, ${Date.now() - startMs}ms`);
-      res.json({
-        message: responseMessage,
-        state: stateForFrontend,
-        historyPoint,
-        memoryStats,
-        semanticStats,
-        emotionalAura,
-        sessionId,
-        signalingFrame
-      });
+      clearTimeout(chatTimeout);
+      if (!responded) {
+        responded = true;
+        res.json({
+          message: responseMessage,
+          state: stateForFrontend,
+          historyPoint,
+          memoryStats,
+          semanticStats,
+          emotionalAura,
+          sessionId,
+          signalingFrame
+        });
+      }
       
       // Persist state to database after each message
       if (isDev) {
@@ -3078,14 +3112,18 @@ Talk like a person describing their mood. Nothing else.`;
       }
       
     } catch (error: any) {
+      clearTimeout(chatTimeout);
       console.error('[Chat] Error:', error.message, error.stack?.substring(0, 500));
-      const msg = error.message || 'Unknown error';
-      let statusCode = 500;
-      if (msg.includes('rate limit') || msg.includes('429')) statusCode = 429;
-      else if (msg.includes('credit') || msg.includes('402')) statusCode = 402;
-      else if (msg.includes('timeout') || msg.includes('timed out')) statusCode = 504;
-      else if (msg.includes('401') || msg.includes('key')) statusCode = 401;
-      res.status(statusCode).json({ error: msg });
+      if (!responded) {
+        responded = true;
+        const msg = error.message || 'Unknown error';
+        let statusCode = 500;
+        if (msg.includes('rate limit') || msg.includes('429')) statusCode = 429;
+        else if (msg.includes('credit') || msg.includes('402')) statusCode = 402;
+        else if (msg.includes('timeout') || msg.includes('timed out')) statusCode = 504;
+        else if (msg.includes('401') || msg.includes('key')) statusCode = 401;
+        res.status(statusCode).json({ error: msg });
+      }
     }
   });
   

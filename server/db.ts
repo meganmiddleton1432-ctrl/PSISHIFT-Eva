@@ -8,10 +8,11 @@ if (!process.env.DATABASE_URL) {
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  connectionTimeoutMillis: 15000,
-  idleTimeoutMillis: 60000,
-  max: 10,
+  connectionTimeoutMillis: 10000,
+  idleTimeoutMillis: 30000,
+  max: 20,
   allowExitOnIdle: false,
+  statement_timeout: 30000,
 });
 
 pool.on('error', (err) => {
