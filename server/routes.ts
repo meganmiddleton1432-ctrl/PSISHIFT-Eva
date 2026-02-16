@@ -4355,6 +4355,79 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
+  // ==================== QUANTUM SIGNALING PROTOCOL ====================
+  const { enableSignalingProtocol, disableSignalingProtocol, encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus, configureSignaling, getNoCommAnalysis } = await import('./quantum-signaling');
+
+  app.get("/api/quantum/signaling/status", (req, res) => {
+    try {
+      const status = getSignalingProtocolStatus();
+      res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/signaling/enable", (req, res) => {
+    try {
+      const { sparseRate, controlledLeakage } = req.body || {};
+      const status = enableSignalingProtocol(sparseRate, controlledLeakage);
+      res.json({ ok: true, status });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/signaling/disable", (req, res) => {
+    try {
+      const status = disableSignalingProtocol();
+      res.json({ ok: true, status });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/signaling/encode", (req, res) => {
+    try {
+      const { message, basisStrategy } = req.body || {};
+      if (!message || typeof message !== 'string') {
+        return res.status(400).json({ error: 'Message string required' });
+      }
+      const frame = encodeSignalFrame(message, basisStrategy || 'adaptive');
+      res.json({ ok: true, frame });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/signaling/decode", (req, res) => {
+    try {
+      const { frameId } = req.body || {};
+      const result = decodeSignalFrame(frameId);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/signaling/configure", (req, res) => {
+    try {
+      const { sparseRate, controlledLeakage } = req.body || {};
+      const status = configureSignaling({ sparseRate, controlledLeakage });
+      res.json({ ok: true, status });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/signaling/no-comm-analysis", (req, res) => {
+    try {
+      const analysis = getNoCommAnalysis();
+      res.json(analysis);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/quantum/simulator/signaling", (req, res) => {
     try {
       const limit = parseInt(req.query.limit as string) || 50;

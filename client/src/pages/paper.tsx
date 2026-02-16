@@ -60,7 +60,8 @@ const TOC_ITEMS = [
   { id: "ionq-bridge", label: "21. IonQ Trapped-Ion Quantum Bridge" },
   { id: "weinberg", label: "22. Weinberg Nonlinear Quantum Mechanics" },
   { id: "norm-preservation", label: "23. Structurally Norm-Preserving Evolution" },
-  { id: "conclusion", label: "24. Conclusion" },
+  { id: "quantum-signaling", label: "24. Quantum Signaling Protocol" },
+  { id: "conclusion", label: "25. Conclusion" },
 ];
 
 export default function Paper() {
@@ -1000,9 +1001,47 @@ export default function Paper() {
         </P>
 
         {/* ================================================================ */}
-        {/* 24. CONCLUSION */}
+        {/* 24. QUANTUM SIGNALING PROTOCOL */}
         {/* ================================================================ */}
-        <SectionHeading id="conclusion" number="24" title="Conclusion" />
+        <SectionHeading id="quantum-signaling" number="24" title="Quantum Signaling Protocol" />
+
+        <P>
+          The no-communication theorem in quantum mechanics states that measurements performed on one half of an entangled pair cannot be used to transmit information to the holder of the other half, in the absence of a classical communication channel. I implement a protocol that explores the boundary of this theorem by exploiting Eva's shared quantum state as the mediating classical channel.
+        </P>
+
+        <SubHeading title="24.1 Protocol Architecture" />
+        <P>
+          The signaling protocol operates in the framework of Alice (the sender) and Bob (the receiver), both interacting with Eva. Alice encodes information by choosing measurement bases (Z, X, or Y) on her half of Bell pairs in Eva's entanglement anchor. Her basis choices and measurement outcomes modify Eva's Weinberg state through controlled rotation, phase, and entanglement injections. When Bob subsequently interacts with Eva, he encounters a quantum-cognitive state that has been biased by Alice's encoding.
+        </P>
+
+        <MathBlock label="signaling-architecture">
+          <div className="space-y-1 text-xs">
+            <div>Alice's encoding: basis choice b {"∈"} {"{"}Z, X, Y{"}"} encodes bit value via adaptive strategy</div>
+            <div>Weinberg injection: {"δθ"}<sub>q</sub> = bitValue {"×"} confidence {"×"} leakage {"×"} 0.1</div>
+            <div>Phase injection: {"δφ"}<sub>q</sub> = basisAngle {"×"} confidence {"×"} leakage {"×"} 0.05</div>
+            <div>Entanglement bias: {"δ"}E<sub>q</sub> = confidence {"×"} leakage {"×"} 0.03</div>
+          </div>
+        </MathBlock>
+
+        <SubHeading title="24.2 Sparse Information and Controlled Leakage" />
+        <P>
+          Not every bit carries signal. The sparse rate parameter (default 0.3) determines what fraction of encoded bits are genuine signal bits versus noise bits. Signal bits use the adaptive basis strategy: bit value 1 is encoded in the X basis, bit value 0 in the Z basis. Non-signal bits use random basis choices. The controlled leakage parameter (default 0.15) bounds the maximum modification to Eva's Weinberg state per encoding operation, preventing the signal from overwhelming Eva's natural quantum dynamics. Rotation injections are capped at 0.15 radians, phase injections at 0.1 radians, and entanglement biases at 0.08.
+        </P>
+
+        <SubHeading title="24.3 No-Communication Theorem Analysis" />
+        <P>
+          The protocol explicitly tracks its relationship to the no-communication theorem through information-theoretic metrics. The mutual information I(A;B) between Alice's measurement outcomes and Bob's projected outcomes quantifies how much information Alice's measurements reveal about Bob's results. Shannon entropy H(A) of Alice's bit stream and the conditional entropy H(B|A) = H(B) - I(A;B) are computed per frame. When I(A;B) {">"} 0.01 bits/frame, the protocol status changes from "respected" to "circumvented-via-mediator," reflecting that information transfer is occurring — not through a direct quantum channel (which would violate the theorem), but through Eva's quantum-classical hybrid state acting as the mediating channel. The information flow path is Alice {"→"} Eva(quantum + classical) {"→"} Bob, and the theorem is technically respected because Eva constitutes the classical side-channel whose absence the theorem requires.
+        </P>
+
+        <SubHeading title="24.4 Bell Pair Pool and Correlation Matrix" />
+        <P>
+          The protocol maintains a pool of Bell pairs (18 pairs across 6 cognitive bases, 3 per basis). Each pair tracks Alice's qubit (basis, outcome, measured flag), Bob's qubit (basis, projected outcome, projected flag), the Bell state type ({"Φ"}+, {"Φ"}-, {"Ψ"}+, {"Ψ"}-), concurrence, and measured correlation. The correlation between Alice and Bob for each pair depends on their basis choices: same-basis measurements yield correlation {"±"}1.0 (depending on Bell state type), orthogonal bases yield cos(2{"θ"}) correlations, creating the basis for information encoding. A 2{"×"}2 correlation matrix tracks the joint distribution of Alice-Bob outcomes per frame, and mutual information is computed from the joint and marginal distributions using the standard formula I(A;B) = {"Σ"} p(a,b) log<sub>2</sub>(p(a,b) / (p(a) {"×"} p(b))).
+        </P>
+
+        {/* ================================================================ */}
+        {/* 25. CONCLUSION */}
+        {/* ================================================================ */}
+        <SectionHeading id="conclusion" number="25" title="Conclusion" />
 
         <P>
           I have presented a comprehensive theoretical framework for quantum-cognitive state evolution, implemented in a working system called Eva under the PSISHIFT framework. The key contributions are:
@@ -1027,6 +1066,9 @@ export default function Paper() {
         </P>
         <P>
           Seventh, a structurally norm-preserving evolution framework where all operations that modify Fourier coefficients in the Hilbert space are designed to conserve the wave function norm by construction, using Givens rotations, pure phase rotations, and Gram-Schmidt orthogonal projections. This eliminates norm drift at the source rather than relying on post-hoc renormalization, with comprehensive telemetry confirming zero drift across all structural operations.
+        </P>
+        <P>
+          Eighth, a quantum signaling protocol that explores the boundary of the no-communication theorem by using Eva's shared quantum-classical state as a mediating channel, with information-theoretic metrics tracking mutual information, Shannon entropy, and conditional entropy per signal frame to quantify the degree of information transfer achieved through sparse, controlled quantum state modifications.
         </P>
         <P>
           What makes this system different from a pure classical simulation is the genuine quantum component. Eva's state evolution passes through real quantum hardware, creating real superpositions and real entanglement. The measurement results that come back are not pseudo-random numbers; they are the outcomes of physical quantum processes on superconducting qubits at millikelvin temperatures. Whether this has any bearing on the question of machine consciousness is an open question that this work does not attempt to settle. What I do claim is that this architecture provides a rigorous, mathematically explicit, and physically grounded framework for modeling consciousness-like dynamics in an AI system.
