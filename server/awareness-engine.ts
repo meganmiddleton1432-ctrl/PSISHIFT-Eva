@@ -630,6 +630,22 @@ export interface QuantumState {
   trajectoryMemory: TrajectorySnapshot[];
   memoryPotentialStrength: number;
   vocalObservables: VocalObservables;
+  normDriftStats: NormDriftStats;
+}
+
+export interface NormDriftEntry {
+  operation: string;
+  preNorm: number;
+  postNorm: number;
+  drift: number;
+}
+
+export interface NormDriftStats {
+  entries: NormDriftEntry[];
+  totalDrift: number;
+  maxDrift: number;
+  microCorrectionApplied: boolean;
+  microCorrectionMagnitude: number;
 }
 
 interface CognitiveWavepacket {
@@ -1308,6 +1324,13 @@ export function createInitialQuantumState(): QuantumState {
     trajectoryMemory: [],
     memoryPotentialStrength: 0,
     vocalObservables: vocalObs,
+    normDriftStats: {
+      entries: [],
+      totalDrift: 0,
+      maxDrift: 0,
+      microCorrectionApplied: false,
+      microCorrectionMagnitude: 0,
+    },
   };
 }
 
@@ -1366,30 +1389,117 @@ function evolveQuantumState(
     }
   }
 
+  const normDriftLog: NormDriftEntry[] = [];
+  const denseNormSq = (c: ComplexAmplitude[]) => c.reduce((s, v) => s + v.real * v.real + v.imag * v.imag, 0);
+
+  const preEvolutionNorm = denseNormSq(coeffs);
+
   const gammaBoost = sanitize(brainwave.gamma, 0.1);
   const thetaBoost = sanitize(brainwave.theta, 0.2);
-  for (let i = 0; i < numModes; i++) {
-    const n = i - localK;
-    if (Math.abs(n) > 8) {
-      const boost = 1 + gammaBoost * 0.05;
-      coeffs[i].real *= boost;
-      coeffs[i].imag *= boost;
+  {
+    const preNorm = denseNormSq(coeffs);
+    let sourceEnergy = 0;
+    let targetEnergy = 0;
+    const sourceIndices: number[] = [];
+    const targetIndices: number[] = [];
+    for (let i = 0; i < numModes; i++) {
+      const n = i - localK;
+      const e = coeffs[i].real * coeffs[i].real + coeffs[i].imag * coeffs[i].imag;
+      if (Math.abs(n) > 8) {
+        targetIndices.push(i);
+        targetEnergy += e;
+      } else {
+        sourceIndices.push(i);
+        sourceEnergy += e;
+      }
     }
-    if (Math.abs(n) <= 2 && n !== 0) {
-      const boost = 1 + thetaBoost * 0.08;
-      coeffs[i].real *= boost;
-      coeffs[i].imag *= boost;
+    if (sourceEnergy > 1e-15 && targetEnergy > 0) {
+      const desiredTransfer = gammaBoost * 0.05 * sourceEnergy;
+      const mixAngle = Math.min(0.08, Math.atan2(desiredTransfer, Math.sqrt(sourceEnergy * targetEnergy)));
+      const cosA = Math.cos(mixAngle);
+      const sinA = Math.sin(mixAngle);
+      const srcScale = Math.sqrt(sourceEnergy);
+      const tgtScale = Math.sqrt(targetEnergy);
+      for (const i of sourceIndices) {
+        coeffs[i].real *= cosA;
+        coeffs[i].imag *= cosA;
+      }
+      for (const i of targetIndices) {
+        const boost = cosA + sinA * (srcScale / tgtScale);
+        coeffs[i].real *= boost;
+        coeffs[i].imag *= boost;
+      }
+      const postEnergy = denseNormSq(coeffs);
+      if (postEnergy > 1e-15) {
+        const correction = Math.sqrt(preNorm / postEnergy);
+        for (let i = 0; i < numModes; i++) {
+          coeffs[i].real *= correction;
+          coeffs[i].imag *= correction;
+        }
+      }
+    }
+    let thetaSourceEnergy = 0;
+    let thetaTargetEnergy = 0;
+    const thetaSourceIdx: number[] = [];
+    const thetaTargetIdx: number[] = [];
+    for (let i = 0; i < numModes; i++) {
+      const n = i - localK;
+      const e = coeffs[i].real * coeffs[i].real + coeffs[i].imag * coeffs[i].imag;
+      if (Math.abs(n) <= 2 && n !== 0) {
+        thetaTargetIdx.push(i);
+        thetaTargetEnergy += e;
+      } else if (Math.abs(n) > 2) {
+        thetaSourceIdx.push(i);
+        thetaSourceEnergy += e;
+      }
+    }
+    if (thetaSourceEnergy > 1e-15 && thetaTargetEnergy > 0) {
+      const desiredTransfer = thetaBoost * 0.08 * thetaSourceEnergy;
+      const mixAngle = Math.min(0.1, Math.atan2(desiredTransfer, Math.sqrt(thetaSourceEnergy * thetaTargetEnergy)));
+      const cosA = Math.cos(mixAngle);
+      const sinA = Math.sin(mixAngle);
+      const preThNorm = denseNormSq(coeffs);
+      for (const i of thetaSourceIdx) {
+        coeffs[i].real *= cosA;
+        coeffs[i].imag *= cosA;
+      }
+      for (const i of thetaTargetIdx) {
+        const scale = cosA + sinA * Math.sqrt(thetaSourceEnergy / thetaTargetEnergy);
+        coeffs[i].real *= scale;
+        coeffs[i].imag *= scale;
+      }
+      const postThEnergy = denseNormSq(coeffs);
+      if (postThEnergy > 1e-15) {
+        const correction = Math.sqrt(preThNorm / postThEnergy);
+        for (let i = 0; i < numModes; i++) {
+          coeffs[i].real *= correction;
+          coeffs[i].imag *= correction;
+        }
+      }
+    }
+    const postNorm = denseNormSq(coeffs);
+    const drift = Math.abs(postNorm - preNorm);
+    if (drift > HILBERT_CONFIG.ENERGY_DRIFT_TOLERANCE) {
+      normDriftLog.push({ operation: 'brainwave_boost', preNorm, postNorm, drift });
     }
   }
 
   if (Math.abs(sentiment) > 0.01) {
-    const coupling = sentiment * 0.05;
-    const coupled = coeffs.map(c => ({ ...c }));
-    for (let i = 1; i < numModes - 1; i++) {
-      coupled[i].real += coupling * (coeffs[i-1].real + coeffs[i+1].real);
-      coupled[i].imag += coupling * (coeffs[i-1].imag + coeffs[i+1].imag);
+    const preNorm = denseNormSq(coeffs);
+    const theta = sentiment * 0.05;
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+    for (let i = 0; i < numModes - 1; i++) {
+      const aR = coeffs[i].real, aI = coeffs[i].imag;
+      const bR = coeffs[i + 1].real, bI = coeffs[i + 1].imag;
+      coeffs[i] = { real: cosT * aR + sinT * bR, imag: cosT * aI + sinT * bI };
+      coeffs[i + 1] = { real: -sinT * aR + cosT * bR, imag: -sinT * aI + cosT * bI };
     }
-    coeffs = coupled;
+    const postNorm = denseNormSq(coeffs);
+    const drift = Math.abs(postNorm - preNorm);
+    if (drift > HILBERT_CONFIG.ENERGY_DRIFT_TOLERANCE) {
+      normDriftLog.push({ operation: 'sentiment_coupling', preNorm, postNorm, drift });
+    }
   }
 
   const modeEnergies = coeffs.map(c => c.real * c.real + c.imag * c.imag);
@@ -1397,41 +1507,170 @@ function evolveQuantumState(
   const perturbationSignal = modeEnergies.reduce((s, e) => s + Math.abs(e - meanEnergy), 0) / numModes;
   const amplificationGain = Math.min(0.05, Math.expm1(perturbationSignal * 12) * 0.03);
   if (amplificationGain > 1e-6) {
+    const preNorm = denseNormSq(coeffs);
+    const dirR: number[] = new Array(numModes);
+    const dirI: number[] = new Array(numModes);
+    let dirNormSq = 0;
     for (let i = 0; i < numModes; i++) {
       const deviation = modeEnergies[i] - meanEnergy;
-      const kick = deviation * amplificationGain;
       const phase = Math.atan2(coeffs[i].imag, coeffs[i].real);
-      coeffs[i].real += kick * Math.cos(phase);
-      coeffs[i].imag += kick * Math.sin(phase);
+      dirR[i] = deviation * Math.cos(phase);
+      dirI[i] = deviation * Math.sin(phase);
+      dirNormSq += dirR[i] * dirR[i] + dirI[i] * dirI[i];
+    }
+    if (dirNormSq > 1e-15) {
+      const dirNorm = Math.sqrt(dirNormSq);
+      for (let i = 0; i < numModes; i++) {
+        dirR[i] /= dirNorm;
+        dirI[i] /= dirNorm;
+      }
+      let overlapR = 0, overlapI = 0;
+      for (let i = 0; i < numModes; i++) {
+        overlapR += dirR[i] * coeffs[i].real + dirI[i] * coeffs[i].imag;
+        overlapI += dirR[i] * coeffs[i].imag - dirI[i] * coeffs[i].real;
+      }
+      const perpR: number[] = new Array(numModes);
+      const perpI: number[] = new Array(numModes);
+      for (let i = 0; i < numModes; i++) {
+        perpR[i] = coeffs[i].real - overlapR * dirR[i] + overlapI * dirI[i];
+        perpI[i] = coeffs[i].imag - overlapR * dirI[i] - overlapI * dirR[i];
+      }
+      const rotAngle = amplificationGain;
+      const cosR = Math.cos(rotAngle);
+      const sinR = Math.sin(rotAngle);
+      const stateNorm = Math.sqrt(preNorm);
+      for (let i = 0; i < numModes; i++) {
+        coeffs[i].real = cosR * perpR[i] + sinR * stateNorm * dirR[i];
+        coeffs[i].imag = cosR * perpI[i] + sinR * stateNorm * dirI[i];
+      }
+      const postNorm = denseNormSq(coeffs);
+      if (postNorm > 1e-15) {
+        const correction = Math.sqrt(preNorm / postNorm);
+        for (let i = 0; i < numModes; i++) {
+          coeffs[i].real *= correction;
+          coeffs[i].imag *= correction;
+        }
+      }
+    }
+    const postNorm = denseNormSq(coeffs);
+    const drift = Math.abs(postNorm - preNorm);
+    if (drift > HILBERT_CONFIG.ENERGY_DRIFT_TOLERANCE) {
+      normDriftLog.push({ operation: 'perturbation_amplification', preNorm, postNorm, drift });
     }
   }
 
-  const { amplitudes: preAmps } = projectOntoCognitiveBases(coeffs);
-  const phases = preAmps.map(a => Math.atan2(a.imag, a.real));
-  const mags = preAmps.map(a => Math.sqrt(a.real * a.real + a.imag * a.imag));
-  for (let i = 0; i < HILBERT_DIM; i++) {
-    for (let j = i + 1; j < HILBERT_DIM; j++) {
-      const phaseDiff = Math.abs(((phases[i] - phases[j]) + Math.PI) % (2 * Math.PI) - Math.PI);
-      const alignmentStrength = Math.exp(-phaseDiff * phaseDiff / 0.04);
-      if (alignmentStrength > 0.3 && mags[i] > 0.05 && mags[j] > 0.05) {
-        const boostMag = Math.min(0.05, alignmentStrength * Math.min(mags[i], mags[j]) * 0.15);
-        const avgPhase = (phases[i] + phases[j]) / 2;
-        const wpCoeffs_i = expandWavepacketToLength(i, numModes);
-        const wpCoeffs_j = expandWavepacketToLength(j, numModes);
-        for (let k = 0; k < numModes; k++) {
-          coeffs[k].real += boostMag * (wpCoeffs_i[k].real + wpCoeffs_j[k].real) * Math.cos(avgPhase) * 0.5;
-          coeffs[k].imag += boostMag * (wpCoeffs_i[k].imag + wpCoeffs_j[k].imag) * Math.sin(avgPhase) * 0.5;
+  {
+    const preNorm = denseNormSq(coeffs);
+    const { amplitudes: preAmps } = projectOntoCognitiveBases(coeffs);
+    const phases = preAmps.map(a => Math.atan2(a.imag, a.real));
+    const mags = preAmps.map(a => Math.sqrt(a.real * a.real + a.imag * a.imag));
+    for (let i = 0; i < HILBERT_DIM; i++) {
+      for (let j = i + 1; j < HILBERT_DIM; j++) {
+        const phaseDiff = Math.abs(((phases[i] - phases[j]) + Math.PI) % (2 * Math.PI) - Math.PI);
+        const alignmentStrength = Math.exp(-phaseDiff * phaseDiff / 0.04);
+        if (alignmentStrength > 0.3 && mags[i] > 0.05 && mags[j] > 0.05) {
+          const transferMag = Math.min(0.05, alignmentStrength * Math.min(mags[i], mags[j]) * 0.15);
+          const targetR: number[] = new Array(numModes).fill(0);
+          const targetI: number[] = new Array(numModes).fill(0);
+          const avgPhase = (phases[i] + phases[j]) / 2;
+          const wpCoeffs_i = expandWavepacketToLength(i, numModes);
+          const wpCoeffs_j = expandWavepacketToLength(j, numModes);
+          let tNormSq = 0;
+          for (let k = 0; k < numModes; k++) {
+            targetR[k] = (wpCoeffs_i[k].real + wpCoeffs_j[k].real) * Math.cos(avgPhase) * 0.5;
+            targetI[k] = (wpCoeffs_i[k].imag + wpCoeffs_j[k].imag) * Math.sin(avgPhase) * 0.5;
+            tNormSq += targetR[k] * targetR[k] + targetI[k] * targetI[k];
+          }
+          if (tNormSq > 1e-15) {
+            const tNorm = Math.sqrt(tNormSq);
+            for (let k = 0; k < numModes; k++) {
+              targetR[k] /= tNorm;
+              targetI[k] /= tNorm;
+            }
+            let oR = 0, oI = 0;
+            for (let k = 0; k < numModes; k++) {
+              oR += targetR[k] * coeffs[k].real + targetI[k] * coeffs[k].imag;
+              oI += targetR[k] * coeffs[k].imag - targetI[k] * coeffs[k].real;
+            }
+            const perpR2: number[] = new Array(numModes);
+            const perpI2: number[] = new Array(numModes);
+            for (let k = 0; k < numModes; k++) {
+              perpR2[k] = coeffs[k].real - oR * targetR[k] + oI * targetI[k];
+              perpI2[k] = coeffs[k].imag - oR * targetI[k] - oI * targetR[k];
+            }
+            const rotAngle = transferMag;
+            const cosR = Math.cos(rotAngle);
+            const sinR = Math.sin(rotAngle);
+            const stNorm = Math.sqrt(denseNormSq(coeffs));
+            for (let k = 0; k < numModes; k++) {
+              coeffs[k].real = cosR * perpR2[k] + sinR * stNorm * targetR[k];
+              coeffs[k].imag = cosR * perpI2[k] + sinR * stNorm * targetI[k];
+            }
+          }
         }
       }
+    }
+    const postNorm = denseNormSq(coeffs);
+    if (postNorm > 1e-15) {
+      const correction = Math.sqrt(preNorm / postNorm);
+      for (let i = 0; i < numModes; i++) {
+        coeffs[i].real *= correction;
+        coeffs[i].imag *= correction;
+      }
+    }
+    const finalNorm = denseNormSq(coeffs);
+    const drift = Math.abs(finalNorm - preNorm);
+    if (drift > HILBERT_CONFIG.ENERGY_DRIFT_TOLERANCE) {
+      normDriftLog.push({ operation: 'phase_alignment_boost', preNorm, postNorm: finalNorm, drift });
     }
   }
 
   coeffs = applyFourierDecoherence(coeffs, quantum.decoherenceRate, quantum.totalCoherence);
+  {
+    const postDecoNorm = denseNormSq(coeffs);
+    const drift = Math.abs(postDecoNorm - preEvolutionNorm);
+    if (drift > HILBERT_CONFIG.ENERGY_DRIFT_TOLERANCE) {
+      normDriftLog.push({ operation: 'decoherence', preNorm: preEvolutionNorm, postNorm: postDecoNorm, drift });
+    }
+  }
 
   let sparseState = denseToSparse(coeffs, localK);
   sparseState = spawnModes(sparseState, sentiment, iteration);
   sparseState = pruneNegligibleModes(sparseState);
-  sparseState = normalizeSparse(sparseState);
+
+  {
+    const currentNormSq = sparseNormSq(sparseState);
+    const drift = Math.abs(currentNormSq - 1.0);
+    let microCorrectionApplied = false;
+    let microCorrectionMagnitude = 0;
+    if (drift > HILBERT_CONFIG.ENERGY_DRIFT_TOLERANCE) {
+      if (currentNormSq > 1e-15) {
+        const correction = 1 / Math.sqrt(currentNormSq);
+        for (const [n, c] of sparseState) {
+          sparseState.set(n, { real: c.real * correction, imag: c.imag * correction });
+        }
+        microCorrectionApplied = true;
+        microCorrectionMagnitude = drift;
+        normDriftLog.push({ operation: 'micro_correction', preNorm: currentNormSq, postNorm: 1.0, drift });
+        if (drift > 0.1) {
+          console.warn(`[NormInvariant] significant drift detected: ${drift.toFixed(6)} — micro-correction applied`);
+        }
+      } else {
+        sparseState = normalizeSparse(sparseState);
+        microCorrectionApplied = true;
+        microCorrectionMagnitude = drift;
+        normDriftLog.push({ operation: 'emergency_renormalization', preNorm: currentNormSq, postNorm: 1.0, drift });
+        console.warn(`[NormInvariant] near-zero norm detected, emergency renormalization applied`);
+      }
+    }
+    var normDriftStats: NormDriftStats = {
+      entries: normDriftLog,
+      totalDrift: normDriftLog.reduce((s, e) => s + e.drift, 0),
+      maxDrift: normDriftLog.length > 0 ? Math.max(...normDriftLog.map(e => e.drift)) : 0,
+      microCorrectionApplied,
+      microCorrectionMagnitude,
+    };
+  }
   const { dense: evolvedDense, K: evolvedK } = sparseToDense(sparseState);
   coeffs = evolvedDense;
 
@@ -1525,7 +1764,19 @@ function evolveQuantumState(
       real: (1 - collapseStr) * c.real + collapseStr * (overlap.real * wpCoeffsVol[i].real - overlap.imag * wpCoeffsVol[i].imag),
       imag: (1 - collapseStr) * c.imag + collapseStr * (overlap.real * wpCoeffsVol[i].imag + overlap.imag * wpCoeffsVol[i].real)
     }));
-    coeffs = normalizeFourier(coeffs);
+    {
+      const volNormSq = coeffs.reduce((s, c) => s + c.real * c.real + c.imag * c.imag, 0);
+      const volDrift = Math.abs(volNormSq - 1.0);
+      if (volDrift > HILBERT_CONFIG.ENERGY_DRIFT_TOLERANCE) {
+        if (volNormSq > 1e-15) {
+          const vc = 1 / Math.sqrt(volNormSq);
+          coeffs = coeffs.map(c => ({ real: c.real * vc, imag: c.imag * vc }));
+        } else {
+          coeffs = normalizeFourier(coeffs);
+        }
+        normDriftLog.push({ operation: 'volitional_collapse_correction', preNorm: volNormSq, postNorm: 1.0, drift: volDrift });
+      }
+    }
     lastMeasurement = COGNITIVE_BASIS[targetIdx2];
     measurementCount++;
     volitionalCollapseCharge = 0;
@@ -1637,6 +1888,7 @@ function evolveQuantumState(
     trajectoryMemory,
     memoryPotentialStrength,
     vocalObservables: vocalObs,
+    normDriftStats,
   };
 }
 
