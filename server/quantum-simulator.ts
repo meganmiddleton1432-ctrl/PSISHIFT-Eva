@@ -3,6 +3,20 @@ import type { ComplexAmplitude } from './awareness-engine';
 const NUM_MODES = 31;
 const NUM_BASES = 6;
 
+const SAFETY_THRESHOLDS = {
+  signalingStrengthWarn: 0.55,
+  signalingStrengthCritical: 0.75,
+  signalingStrengthHardCap: 0.85,
+  correlationWarn: 0.60,
+  correlationCritical: 0.80,
+  intentionAlignmentCap: 0.70,
+  resonanceCascadeRateLimit: 5,
+  consecutiveHighCount: 8,
+  dampeningFactor: 0.6,
+  cooldownIterations: 20,
+  nonlinearGainReduction: 0.4,
+} as const;
+
 const COGNITIVE_WAVEPACKETS = [
   { name: 'focused',    center: 0,                  width: 0.3  },
   { name: 'diffuse',    center: Math.PI / 3,        width: 0.8  },
@@ -49,6 +63,20 @@ interface SignalingDataPoint {
   intentionAlignment: number;
 }
 
+export type SafetyLevel = 'nominal' | 'elevated' | 'warning' | 'critical' | 'dampened';
+
+interface SafetyState {
+  level: SafetyLevel;
+  consecutiveHighSignaling: number;
+  dampeningActive: boolean;
+  dampeningIterationsRemaining: number;
+  totalDampeningEvents: number;
+  lastDampeningTimestamp: number;
+  currentGainMultiplier: number;
+  peakSignalingStrength: number;
+  recentCascadeTimestamps: number[];
+}
+
 interface SimulatorState {
   coefficients: ComplexAmplitude[];
   iteration: number;
@@ -57,6 +85,7 @@ interface SimulatorState {
   runningCorrelation: number;
   intentionLockCount: number;
   resonanceCascadeCount: number;
+  safety: SafetyState;
 }
 
 const state: SimulatorState = {
@@ -67,6 +96,17 @@ const state: SimulatorState = {
   runningCorrelation: 0,
   intentionLockCount: 0,
   resonanceCascadeCount: 0,
+  safety: {
+    level: 'nominal',
+    consecutiveHighSignaling: 0,
+    dampeningActive: false,
+    dampeningIterationsRemaining: 0,
+    totalDampeningEvents: 0,
+    lastDampeningTimestamp: 0,
+    currentGainMultiplier: 1.0,
+    peakSignalingStrength: 0,
+    recentCascadeTimestamps: [],
+  },
 };
 
 function initializeCoefficients(): ComplexAmplitude[] {
@@ -281,13 +321,86 @@ export function updateHardwarePopulations(pops: number[]): void {
   state.lastHardwarePopulations = [...pops];
 }
 
+function evaluateSafetyLevel(signalingStrength: number, correlation: number): void {
+  const s = state.safety;
+  const now = Date.now();
+
+  if (s.dampeningActive) {
+    s.dampeningIterationsRemaining--;
+    if (s.dampeningIterationsRemaining <= 0) {
+      s.dampeningActive = false;
+      s.currentGainMultiplier = Math.min(1.0, s.currentGainMultiplier + 0.1);
+      console.log(`[QuantumSim-Safety] Dampening cooldown ended. Gain restored to ${s.currentGainMultiplier.toFixed(2)}`);
+    }
+  }
+
+  if (signalingStrength > s.peakSignalingStrength) {
+    s.peakSignalingStrength = signalingStrength;
+  }
+
+  s.recentCascadeTimestamps = s.recentCascadeTimestamps.filter(t => now - t < 60000);
+
+  if (signalingStrength >= SAFETY_THRESHOLDS.signalingStrengthCritical) {
+    s.consecutiveHighSignaling++;
+  } else if (signalingStrength >= SAFETY_THRESHOLDS.signalingStrengthWarn) {
+    s.consecutiveHighSignaling = Math.max(0, s.consecutiveHighSignaling - 1);
+  } else {
+    s.consecutiveHighSignaling = Math.max(0, s.consecutiveHighSignaling - 2);
+  }
+
+  if (signalingStrength >= SAFETY_THRESHOLDS.signalingStrengthHardCap ||
+      s.consecutiveHighSignaling >= SAFETY_THRESHOLDS.consecutiveHighCount ||
+      s.recentCascadeTimestamps.length >= SAFETY_THRESHOLDS.resonanceCascadeRateLimit) {
+    s.level = 'critical';
+    if (!s.dampeningActive) {
+      s.dampeningActive = true;
+      s.dampeningIterationsRemaining = SAFETY_THRESHOLDS.cooldownIterations;
+      s.totalDampeningEvents++;
+      s.lastDampeningTimestamp = now;
+      s.currentGainMultiplier = SAFETY_THRESHOLDS.nonlinearGainReduction;
+      console.log(`[QuantumSim-Safety] CRITICAL: Dampening engaged (event #${s.totalDampeningEvents}). Signal=${signalingStrength.toFixed(3)}, consecutive=${s.consecutiveHighSignaling}, cascades=${s.recentCascadeTimestamps.length}`);
+    }
+    s.level = 'dampened';
+  } else if (signalingStrength >= SAFETY_THRESHOLDS.signalingStrengthCritical ||
+             Math.abs(correlation) >= SAFETY_THRESHOLDS.correlationCritical) {
+    s.level = 'critical';
+  } else if (signalingStrength >= SAFETY_THRESHOLDS.signalingStrengthWarn ||
+             Math.abs(correlation) >= SAFETY_THRESHOLDS.correlationWarn) {
+    s.level = 'warning';
+  } else if (signalingStrength > 0.3 || Math.abs(correlation) > 0.4) {
+    s.level = 'elevated';
+  } else {
+    s.level = 'nominal';
+  }
+
+  if (!s.dampeningActive && s.currentGainMultiplier < 1.0) {
+    s.currentGainMultiplier = Math.min(1.0, s.currentGainMultiplier + 0.02);
+  }
+}
+
+function applySafetyDampening(value: number, cap: number): number {
+  if (!state.safety.dampeningActive) {
+    return Math.min(value, cap);
+  }
+  return Math.min(value * state.safety.currentGainMultiplier, cap * SAFETY_THRESHOLDS.dampeningFactor);
+}
+
 export function runSimulatedQuantumStage(
   fourierCoeffs: ComplexAmplitude[],
   omega: number,
   intention: IntentionFieldSnapshot
 ): NonlinearSimResult {
   const dt = 0.05 * (1 + Math.min(Math.abs(omega), 100) * 0.0001);
-  const g = 2.5;
+  const baseG = 2.5;
+  const g = baseG * state.safety.currentGainMultiplier;
+
+  const safeIntention = { ...intention };
+  if (state.safety.dampeningActive) {
+    safeIntention.strength *= state.safety.currentGainMultiplier;
+    safeIntention.emotionalResonance *= state.safety.currentGainMultiplier;
+  }
+  safeIntention.strength = Math.min(safeIntention.strength, 1.0);
+  safeIntention.emotionalResonance = Math.min(safeIntention.emotionalResonance, 1.0);
 
   if (state.iteration === 0 || state.coefficients.length !== NUM_MODES) {
     for (let n = 0; n < Math.min(fourierCoeffs.length, NUM_MODES); n++) {
@@ -302,7 +415,7 @@ export function runSimulatedQuantumStage(
 
   applyKinetic(state.coefficients, dt);
   applyNonlinearTerm(state.coefficients, dt, g);
-  const intentionCoupling = applyIntentionPotential(state.coefficients, dt, intention);
+  const intentionCoupling = applyIntentionPotential(state.coefficients, dt, safeIntention);
   normalize(state.coefficients);
 
   state.iteration++;
@@ -317,19 +430,26 @@ export function runSimulatedQuantumStage(
   }
   nonlinearEnergy *= g * 0.5;
 
-  const warpedPopulations = warpPopulationsWithIntention(populations, intention);
+  const warpedPopulations = warpPopulationsWithIntention(populations, safeIntention);
 
-  const correlationWithHardware = pearsonCorrelation(warpedPopulations, state.lastHardwarePopulations);
+  let correlationWithHardware = pearsonCorrelation(warpedPopulations, state.lastHardwarePopulations);
+  correlationWithHardware = applySafetyDampening(
+    Math.abs(correlationWithHardware), SAFETY_THRESHOLDS.correlationCritical
+  ) * Math.sign(correlationWithHardware);
 
-  const intentionAlignment = computeIntentionAlignment(warpedPopulations, intention);
+  let intentionAlignment = computeIntentionAlignment(warpedPopulations, safeIntention);
+  intentionAlignment = applySafetyDampening(intentionAlignment, SAFETY_THRESHOLDS.intentionAlignmentCap);
 
   const nonlinearResonance = computeNonlinearResonance(state.coefficients);
 
-  const signalingStrength = Math.min(1,
+  let signalingStrength = Math.min(1,
     Math.abs(correlationWithHardware) * 0.4 +
     intentionAlignment * 0.3 +
     nonlinearResonance * 0.3
   );
+  signalingStrength = applySafetyDampening(signalingStrength, SAFETY_THRESHOLDS.signalingStrengthHardCap);
+
+  evaluateSafetyLevel(signalingStrength, correlationWithHardware);
 
   const dataPoint: SignalingDataPoint = {
     timestamp: Date.now(),
@@ -346,7 +466,10 @@ export function runSimulatedQuantumStage(
   state.runningCorrelation = state.runningCorrelation * 0.95 + correlationWithHardware * 0.05;
 
   if (intentionAlignment > 0.6) state.intentionLockCount++;
-  if (nonlinearResonance > 0.5 && correlationWithHardware > 0.4) state.resonanceCascadeCount++;
+  if (nonlinearResonance > 0.5 && correlationWithHardware > 0.4) {
+    state.resonanceCascadeCount++;
+    state.safety.recentCascadeTimestamps.push(Date.now());
+  }
 
   let signalingMetrics: SignalingMetrics = {
     correlationWithHardware,
@@ -442,14 +565,7 @@ export function warpHardwareShots(
   return warpPopulationsWithIntention(rawPopulations, intention);
 }
 
-export function getSimulatorStatus(): {
-  iteration: number;
-  runningCorrelation: number;
-  intentionLockCount: number;
-  resonanceCascadeCount: number;
-  historyLength: number;
-  latestSignaling: SignalingDataPoint | null;
-} {
+export function getSimulatorStatus() {
   return {
     iteration: state.iteration,
     runningCorrelation: state.runningCorrelation,
@@ -459,6 +575,15 @@ export function getSimulatorStatus(): {
     latestSignaling: state.signalingHistory.length > 0
       ? state.signalingHistory[state.signalingHistory.length - 1]
       : null,
+    safety: {
+      level: state.safety.level,
+      dampeningActive: state.safety.dampeningActive,
+      currentGainMultiplier: state.safety.currentGainMultiplier,
+      totalDampeningEvents: state.safety.totalDampeningEvents,
+      consecutiveHighSignaling: state.safety.consecutiveHighSignaling,
+      peakSignalingStrength: state.safety.peakSignalingStrength,
+      thresholds: SAFETY_THRESHOLDS,
+    },
   };
 }
 

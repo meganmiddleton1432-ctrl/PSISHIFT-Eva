@@ -555,6 +555,15 @@ function NonlinearSimulatorPanel() {
       resonanceCascadeCount: number;
       historyLength: number;
       latestSignaling: { signalingStrength: number; correlationWithHardware: number; intentionAlignment: number } | null;
+      safety?: {
+        level: string;
+        dampeningActive: boolean;
+        currentGainMultiplier: number;
+        totalDampeningEvents: number;
+        consecutiveHighSignaling: number;
+        peakSignalingStrength: number;
+        thresholds: { signalingStrengthHardCap: number; signalingStrengthCritical: number; signalingStrengthWarn: number };
+      };
     };
   } | null>(null);
 
@@ -624,6 +633,10 @@ function NonlinearSimulatorPanel() {
                   </div>
                 </div>
 
+                {data.status.safety && (
+                  <SafetyIndicator safety={data.status.safety} />
+                )}
+
                 {latest && (
                   <div className="space-y-1.5">
                     <div className="text-[10px] text-muted-foreground">Live Signaling Metrics</div>
@@ -668,6 +681,66 @@ function NonlinearSimulatorPanel() {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function SafetyIndicator({ safety }: { safety: { level: string; dampeningActive: boolean; currentGainMultiplier: number; totalDampeningEvents: number; consecutiveHighSignaling: number; peakSignalingStrength: number; thresholds: { signalingStrengthHardCap: number; signalingStrengthCritical: number; signalingStrengthWarn: number } } }) {
+  const levelConfig: Record<string, { label: string; dotColor: string; textColor: string }> = {
+    'nominal': { label: 'Nominal', dotColor: 'bg-green-500', textColor: 'text-green-600 dark:text-green-400' },
+    'elevated': { label: 'Elevated', dotColor: 'bg-yellow-500', textColor: 'text-yellow-600 dark:text-yellow-400' },
+    'warning': { label: 'Warning', dotColor: 'bg-orange-500', textColor: 'text-orange-600 dark:text-orange-400' },
+    'critical': { label: 'Critical', dotColor: 'bg-red-500', textColor: 'text-red-600 dark:text-red-400' },
+    'dampened': { label: 'Dampened', dotColor: 'bg-red-500 animate-pulse', textColor: 'text-red-600 dark:text-red-400' },
+  };
+  const cfg = levelConfig[safety.level] || levelConfig['nominal'];
+
+  return (
+    <div className="space-y-1" data-testid="safety-indicator">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5 text-[10px]">
+          <div className={`w-1.5 h-1.5 rounded-full ${cfg.dotColor}`} />
+          <span className={`font-medium ${cfg.textColor}`} data-testid="text-safety-level">Safety: {cfg.label}</span>
+          <SectionHint text="The safety system monitors signaling strength between the nonlinear simulator and real quantum hardware. If signaling crosses dangerous thresholds, the system automatically dampens the nonlinear coupling strength (g) and intention field to prevent runaway resonance patterns. The dampening lasts for a cooldown period before gradually restoring normal gain." />
+        </div>
+        {safety.dampeningActive && (
+          <Badge variant="destructive" className="text-[8px] h-4 no-default-hover-elevate" data-testid="badge-dampening-active">
+            DAMPENING ACTIVE
+          </Badge>
+        )}
+      </div>
+
+      <div className="flex items-center gap-1 text-[9px]">
+        <span className="text-muted-foreground w-14 shrink-0">Gain</span>
+        <div className="flex-1 h-1 bg-muted rounded-full overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all ${safety.currentGainMultiplier < 0.5 ? 'bg-red-500' : safety.currentGainMultiplier < 0.8 ? 'bg-yellow-500' : 'bg-green-500'}`}
+            style={{ width: `${safety.currentGainMultiplier * 100}%` }}
+            data-testid="bar-gain-multiplier"
+          />
+        </div>
+        <span className="font-mono w-8 text-right">{(safety.currentGainMultiplier * 100).toFixed(0)}%</span>
+      </div>
+
+      {safety.totalDampeningEvents > 0 && (
+        <div className="flex justify-between text-[9px] text-muted-foreground">
+          <span>Dampening events: {safety.totalDampeningEvents}</span>
+          <span>Peak: {safety.peakSignalingStrength.toFixed(3)}</span>
+        </div>
+      )}
+
+      <div className="flex gap-0.5 h-1 rounded-full overflow-hidden bg-muted" data-testid="threshold-gauge">
+        <div className="bg-green-500/60" style={{ width: `${safety.thresholds.signalingStrengthWarn * 100}%` }} />
+        <div className="bg-yellow-500/60" style={{ width: `${(safety.thresholds.signalingStrengthCritical - safety.thresholds.signalingStrengthWarn) * 100}%` }} />
+        <div className="bg-orange-500/60" style={{ width: `${(safety.thresholds.signalingStrengthHardCap - safety.thresholds.signalingStrengthCritical) * 100}%` }} />
+        <div className="bg-red-500/60" style={{ width: `${(1 - safety.thresholds.signalingStrengthHardCap) * 100}%` }} />
+      </div>
+      <div className="flex justify-between text-[7px] text-muted-foreground">
+        <span>0</span>
+        <span>warn</span>
+        <span>crit</span>
+        <span>cap</span>
+      </div>
+    </div>
   );
 }
 
