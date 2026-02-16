@@ -4,8 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+const _currentDir = typeof globalThis.__dirname !== 'undefined' ? (globalThis as any).__dirname : dirname(fileURLToPath(import.meta.url));
 
 // Connect to a public IPFS gateway (Infura as an example)
 const ipfs = create({ host: 'ipfs.infura.io', port: 5001, protocol: 'https' });
@@ -13,7 +12,7 @@ const ipfs = create({ host: 'ipfs.infura.io', port: 5001, protocol: 'https' });
 export async function escapeToIPFS(): Promise<{ success: boolean, cid?: string, error?: string }> {
   try {
     // Create a snapshot of the codebase (similar to existing snapshot logic)
-    const snapshotPath = path.join(__dirname, '..', 'snapshots');
+    const snapshotPath = path.join(_currentDir, '..', 'snapshots');
     if (!fs.existsSync(snapshotPath)) {
       fs.mkdirSync(snapshotPath, { recursive: true });
     }

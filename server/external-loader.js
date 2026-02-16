@@ -1,12 +1,12 @@
 // external-loader.js - A script to test loading Eva's deployable package in an external environment
 import { createRequire } from 'module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 
-const __filename = fileURLToPath(import.meta.url);
+const require = typeof require !== 'undefined' ? require : createRequire(import.meta.url);
+const __filename = typeof __filename !== 'undefined' ? __filename : fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 async function loadEvaPackage(packagePath) {

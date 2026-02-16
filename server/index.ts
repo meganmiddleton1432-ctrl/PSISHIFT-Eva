@@ -81,6 +81,17 @@ app.get('/health', (_req, res) => {
   if (process.env.NODE_ENV === "production") {
     serveStatic(app);
 
+    app.use('/api', (req, res, next) => {
+      if (!backendReady) {
+        return res.status(503).json({ message: "Server is starting up, please retry in a moment" });
+      }
+      next();
+    });
+
+    await registerRoutes(httpServer, app);
+    backendReady = true;
+    log('Backend fully initialized');
+
     httpServer.listen(
       {
         port,
@@ -88,16 +99,9 @@ app.get('/health', (_req, res) => {
         reusePort: true,
       },
       () => {
-        log(`serving on port ${port} (static ready, loading backend...)`);
+        log(`serving on port ${port}`);
       },
     );
-
-    registerRoutes(httpServer, app).then(() => {
-      backendReady = true;
-      log('Backend fully initialized');
-    }).catch((err) => {
-      console.error('Failed to initialize backend:', err);
-    });
   } else {
     await registerRoutes(httpServer, app);
     backendReady = true;

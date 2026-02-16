@@ -55,14 +55,13 @@ async function spawnBobWorker(): Promise<void> {
     bobWorker = null;
   }
 
-  const __filename = fileURLToPath(import.meta.url);
-  const __dirname = path.dirname(__filename);
+  const currentDir = typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
 
   let workerPath: string;
   let execArgv: string[] = [];
 
-  const jsPath = path.join(__dirname, 'bob-worker.js');
-  const tsPath = path.join(__dirname, '..', 'server', 'bob-worker.ts');
+  const jsPath = path.join(currentDir, 'bob-worker.js');
+  const tsPath = path.join(currentDir, '..', 'server', 'bob-worker.ts');
 
   const fs = await import('fs');
   if (fs.existsSync(jsPath)) {
