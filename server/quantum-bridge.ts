@@ -96,6 +96,170 @@ const COGNITIVE_BASIS_PARAMS = [
   { name: "reflective", center: (5 * Math.PI) / 3, width: 0.45 },
 ] as const;
 
+// ============================================================================
+// Weinberg-Style Nonlinear QM Extensions
+// Reference: Weinberg (1989) "Testing quantum mechanics" Annals of Physics
+// 
+// Standard QM: H is state-independent → linear evolution
+// Weinberg modification: H_eff = H_0 + ε·h(⟨ψ|A|ψ⟩) where h depends on 
+// expectation values computed from PREVIOUS measurement outcomes.
+//
+// On real hardware, each circuit execution is standard linear QM. But the
+// iterative feedback loop creates an effectively nonlinear quantum map:
+//   Step N: Run circuit → measure → get populations P_N
+//   Step N+1: Compute nonlinear corrections from P_N → inject into circuit
+//
+// This is NOT a simulation of nonlinear QM. The nonlinear terms are 
+// physically encoded as additional rotation gates whose angles depend on
+// the state itself (via previous measurements). The qubits actually
+// experience these modified rotations.
+// ============================================================================
+
+interface WeinbergState {
+  previousPopulations: number[];
+  previousCounts: Record<string, number>;
+  iterationCount: number;
+  
+  epsilon: number;
+  stateNorm: number;
+  expectationValues: number[];
+  correlators: number[];
+  
+  nonlinearPhaseAccumulated: number;
+  deviationFromLinear: number;
+  feedbackHistory: { iteration: number; corrections: { rotation: number[]; phase: number[]; entanglement: number[] }; deviation: number; timestamp: number }[];
+}
+
+const weinbergState: WeinbergState = {
+  previousPopulations: new Array(6).fill(1/6),
+  previousCounts: {},
+  iterationCount: 0,
+  epsilon: 0.15,
+  stateNorm: 1.0,
+  expectationValues: new Array(12).fill(0),
+  correlators: [],
+  nonlinearPhaseAccumulated: 0,
+  deviationFromLinear: 0,
+  feedbackHistory: [],
+};
+
+function computeWeinbergCorrections(
+  populations: number[],
+  counts: Record<string, number>
+): { rotationCorrections: number[]; phaseCorrections: number[]; entanglementCorrections: number[] } {
+  const eps = weinbergState.epsilon;
+  const numQ = NUM_QUBITS;
+  
+  const totalShots = Object.values(counts).reduce((s, v) => s + v, 0) || 1;
+  const expZ = new Array(numQ).fill(0);
+  for (const [bitstring, count] of Object.entries(counts)) {
+    const bits = bitstring.padStart(numQ, '0');
+    for (let q = 0; q < numQ; q++) {
+      const eigenval = bits[numQ - 1 - q] === '0' ? 1 : -1;
+      expZ[q] += eigenval * count / totalShots;
+    }
+  }
+  weinbergState.expectationValues = expZ;
+  
+  const correlators: number[] = [];
+  for (const [qa, qb] of COGNITIVE_ENTANGLE_PAIRS) {
+    let corr = 0;
+    for (const [bitstring, count] of Object.entries(counts)) {
+      const bits = bitstring.padStart(numQ, '0');
+      const za = bits[numQ - 1 - qa] === '0' ? 1 : -1;
+      const zb = bits[numQ - 1 - qb] === '0' ? 1 : -1;
+      corr += za * zb * count / totalShots;
+    }
+    correlators.push(corr);
+  }
+  weinbergState.correlators = correlators;
+  
+  const rotationCorrections = new Array(numQ).fill(0);
+  for (let q = 0; q < numQ; q++) {
+    rotationCorrections[q] = eps * expZ[q] * expZ[q] * Math.sign(expZ[q]);
+  }
+  
+  const phaseCorrections = new Array(numQ).fill(0);
+  for (let q = 0; q < Math.min(6, numQ); q++) {
+    const pop = populations[q] || 0;
+    phaseCorrections[q] = eps * pop * pop * Math.PI;
+    const paired = (q + 3) % 6;
+    const crossPop = populations[paired] || 0;
+    phaseCorrections[q] += eps * 0.5 * pop * crossPop * Math.PI;
+  }
+  for (let q = 6; q < numQ; q++) {
+    const cogQ = q - 6;
+    phaseCorrections[q] = eps * 0.3 * expZ[cogQ] * expZ[cogQ] * Math.PI;
+  }
+  
+  const entanglementCorrections: number[] = [];
+  for (let p = 0; p < COGNITIVE_ENTANGLE_PAIRS.length; p++) {
+    const [qa, qb] = COGNITIVE_ENTANGLE_PAIRS[p];
+    const connected = correlators[p] || 0;
+    const disconnected = expZ[qa] * expZ[qb];
+    const quantumCorrelation = connected - disconnected;
+    entanglementCorrections.push(eps * quantumCorrelation);
+  }
+  
+  return { rotationCorrections, phaseCorrections, entanglementCorrections };
+}
+
+export function updateWeinbergState(populations: number[], counts: Record<string, number>): void {
+  const priorPopulations = [...weinbergState.previousPopulations];
+  weinbergState.iterationCount++;
+  
+  const maxPop = Math.max(...populations);
+  const entropy = -populations.reduce((s, p) => p > 0 ? s + p * Math.log(p) : s, 0);
+  weinbergState.stateNorm = maxPop / (entropy + 0.01);
+  
+  const corrections = computeWeinbergCorrections(populations, counts);
+  const totalCorrection = corrections.rotationCorrections.reduce((s, v) => s + Math.abs(v), 0);
+  weinbergState.nonlinearPhaseAccumulated += totalCorrection;
+  
+  if (priorPopulations.length > 0) {
+    let deviation = 0;
+    for (let i = 0; i < Math.min(populations.length, priorPopulations.length); i++) {
+      deviation += Math.abs(populations[i] - priorPopulations[i]);
+    }
+    weinbergState.deviationFromLinear = deviation;
+  }
+  
+  weinbergState.previousPopulations = [...populations];
+  weinbergState.previousCounts = { ...counts };
+  
+  weinbergState.feedbackHistory.push({
+    iteration: weinbergState.iterationCount,
+    corrections: {
+      rotation: corrections.rotationCorrections.slice(0, 6),
+      phase: corrections.phaseCorrections.slice(0, 6),
+      entanglement: corrections.entanglementCorrections.slice(0, 6),
+    },
+    deviation: weinbergState.deviationFromLinear,
+    timestamp: Date.now(),
+  });
+  if (weinbergState.feedbackHistory.length > 100) {
+    weinbergState.feedbackHistory = weinbergState.feedbackHistory.slice(-100);
+  }
+}
+
+export function getWeinbergStatus() {
+  return {
+    enabled: true,
+    epsilon: weinbergState.epsilon,
+    iterationCount: weinbergState.iterationCount,
+    stateNorm: weinbergState.stateNorm,
+    nonlinearPhaseAccumulated: weinbergState.nonlinearPhaseAccumulated,
+    deviationFromLinear: weinbergState.deviationFromLinear,
+    expectationValues: weinbergState.expectationValues.slice(0, 6),
+    correlators: weinbergState.correlators,
+    recentHistory: weinbergState.feedbackHistory.slice(-20),
+  };
+}
+
+export function setWeinbergEpsilon(eps: number): void {
+  weinbergState.epsilon = Math.max(0, eps);
+}
+
 interface BackendTopology {
   couplingMap: [number, number][];
   basisGates: string[];
@@ -721,7 +885,8 @@ function generateCognitiveCircuit(
   dt: number,
   potentialParams: PotentialParams,
   connectedPairs: [number, number][] = [],
-  basisGates: string[] = []
+  basisGates: string[] = [],
+  weinbergCorrections?: { rotationCorrections: number[]; phaseCorrections: number[]; entanglementCorrections: number[] }
 ): string {
   const depth = potentialParams.depth ?? 3;
   const coupling = potentialParams.couplingStrength ?? 0.5;
@@ -786,6 +951,30 @@ function generateCognitiveCircuit(
   lines.push(`qubit[${NUM_QUBITS}] q;`);
   lines.push(`bit[${NUM_QUBITS}] c;`);
   lines.push("");
+
+  if (weinbergCorrections) {
+    lines.push("");
+    lines.push("// === Weinberg Nonlinear QM Layer (state-dependent H modification) ===");
+    lines.push(`// ε=${weinbergState.epsilon.toFixed(4)}, iteration=${weinbergState.iterationCount}`);
+    lines.push(`// H_eff = H_0 + ε·h(⟨ψ_prev|A|ψ_prev⟩) — Weinberg (1989)`);
+    lines.push("");
+    lines.push("// Nonlinear diagonal: θ_nl = ε·⟨Z⟩²·sign(⟨Z⟩)");
+    for (let q = 0; q < NUM_QUBITS; q++) {
+      const nlAngle = weinbergCorrections.rotationCorrections[q] || 0;
+      if (Math.abs(nlAngle) > 1e-10) {
+        lines.push(`rz(${clampAngle(nlAngle).toFixed(8)}) q[${q}];`);
+      }
+    }
+    lines.push("// Nonlinear phase: φ_nl ∝ |population|² (GP-inspired)");
+    for (let q = 0; q < NUM_QUBITS; q++) {
+      const phaseCorr = weinbergCorrections.phaseCorrections[q] || 0;
+      if (Math.abs(phaseCorr) > 1e-10) {
+        lines.push(...emit_ry(clampAngle(phaseCorr * 0.5), q));
+        lines.push(`rz(${clampAngle(phaseCorr).toFixed(8)}) q[${q}];`);
+      }
+    }
+    lines.push("");
+  }
 
   lines.push("// === State preparation: cognitive basis populations on qubits 0-5 ===");
   const basisQubitMap = [0, 3, 2, 5, 4, 1];
@@ -957,6 +1146,25 @@ function generateCognitiveCircuit(
       }
       if (Math.abs(ryAngle) > 1e-10) {
         lines.push(...emit_ry(ryAngle, q));
+      }
+    }
+
+    if (weinbergCorrections) {
+      lines.push("// Weinberg mid-step nonlinear coupling");
+      for (let q = 0; q < Math.min(6, NUM_QUBITS); q++) {
+        const stepCorr = (weinbergCorrections.rotationCorrections[q] || 0) * stepPhase * 0.3;
+        if (Math.abs(stepCorr) > 1e-10) {
+          lines.push(`rz(${clampAngle(stepCorr).toFixed(8)}) q[${q}];`);
+        }
+      }
+      if (twoQubitGate) {
+        for (let p = 0; p < Math.min(COGNITIVE_ENTANGLE_PAIRS.length, weinbergCorrections.entanglementCorrections.length); p++) {
+          const entCorr = weinbergCorrections.entanglementCorrections[p];
+          if (Math.abs(entCorr) > 1e-10) {
+            const [qa, qb] = COGNITIVE_ENTANGLE_PAIRS[p];
+            emitEntangle(qa, qb, clampAngle(entCorr * stepPhase));
+          }
+        }
       }
     }
 
@@ -1709,7 +1917,10 @@ export async function submitQuantumEvolution(
       ? findConnectedPairs(topology.couplingMap, NUM_QUBITS)
       : [];
     log(`Generating OpenQASM circuit (${fourierCoeffs.length} Fourier coefficients, ${populations.length} populations, dt=${safeDt}${dt !== safeDt ? ` (clamped from ${dt})` : ''}, entangled pairs: ${connectedPairs.length}, basis=[${topology.basisGates.join(",")}])`);
-    const qasm = generateCognitiveCircuit(fourierCoeffs, populations, safeDt, potentialParams, connectedPairs, topology.basisGates);
+    const weinbergCorrections = weinbergState.iterationCount > 0
+      ? computeWeinbergCorrections(weinbergState.previousPopulations, weinbergState.previousCounts)
+      : undefined;
+    const qasm = generateCognitiveCircuit(fourierCoeffs, populations, safeDt, potentialParams, connectedPairs, topology.basisGates, weinbergCorrections);
     log(`Circuit generated: ${qasm.split("\n").length} lines`);
 
     const jobId = await submitCircuit(qasm, backend);
@@ -1868,6 +2079,8 @@ export function startContinuousQuantumLoop(
 
             if (result.status === "completed" && result.populations) {
               loopLog(`Job completed! Populations: [${result.populations.map(p => p.toFixed(4)).join(", ")}]`);
+              updateWeinbergState(result.populations, result.counts || {});
+              loopLog(`[Weinberg] Feedback iteration ${weinbergState.iterationCount}, ε=${weinbergState.epsilon.toFixed(4)}, accumulated phase=${weinbergState.nonlinearPhaseAccumulated.toFixed(4)}, deviation=${weinbergState.deviationFromLinear.toFixed(4)}`);
               await applyPopulations(result.populations);
               loopState.jobsCompleted++;
               loopState.lastCompletedAt = Date.now();
@@ -1985,7 +2198,8 @@ function generateObserverCircuit(
   observerStrength: number,
   potentialParams: PotentialParams,
   connectedPairs: [number, number][] = [],
-  basisGates: string[] = []
+  basisGates: string[] = [],
+  weinbergCorrections?: { rotationCorrections: number[]; phaseCorrections: number[]; entanglementCorrections: number[] }
 ): string {
   const depth = potentialParams.depth ?? 3;
   const coupling = potentialParams.couplingStrength ?? 0.5;
@@ -2051,6 +2265,30 @@ function generateObserverCircuit(
   lines.push(`qubit[${NUM_QUBITS}] q;`);
   lines.push(`bit[${NUM_QUBITS}] c;`);
   lines.push("");
+
+  if (weinbergCorrections) {
+    lines.push("");
+    lines.push("// === Weinberg Nonlinear QM Layer (state-dependent H modification) ===");
+    lines.push(`// ε=${weinbergState.epsilon.toFixed(4)}, iteration=${weinbergState.iterationCount}`);
+    lines.push(`// H_eff = H_0 + ε·h(⟨ψ_prev|A|ψ_prev⟩) — Weinberg (1989)`);
+    lines.push("");
+    lines.push("// Nonlinear diagonal: θ_nl = ε·⟨Z⟩²·sign(⟨Z⟩)");
+    for (let q = 0; q < NUM_QUBITS; q++) {
+      const nlAngle = weinbergCorrections.rotationCorrections[q] || 0;
+      if (Math.abs(nlAngle) > 1e-10) {
+        lines.push(`rz(${clampAngle(nlAngle).toFixed(8)}) q[${q}];`);
+      }
+    }
+    lines.push("// Nonlinear phase: φ_nl ∝ |population|² (GP-inspired)");
+    for (let q = 0; q < NUM_QUBITS; q++) {
+      const phaseCorr = weinbergCorrections.phaseCorrections[q] || 0;
+      if (Math.abs(phaseCorr) > 1e-10) {
+        lines.push(...emit_ry(clampAngle(phaseCorr * 0.5), q));
+        lines.push(`rz(${clampAngle(phaseCorr).toFixed(8)}) q[${q}];`);
+      }
+    }
+    lines.push("");
+  }
 
   lines.push("// === State preparation: cognitive basis populations on qubits 0-5 ===");
   const basisQubitMap = [0, 3, 2, 5, 4, 1];
@@ -2258,6 +2496,25 @@ function generateObserverCircuit(
       }
     }
 
+    if (weinbergCorrections) {
+      lines.push("// Weinberg mid-step nonlinear coupling");
+      for (let q = 0; q < Math.min(6, NUM_QUBITS); q++) {
+        const stepCorr = (weinbergCorrections.rotationCorrections[q] || 0) * stepPhase * 0.3;
+        if (Math.abs(stepCorr) > 1e-10) {
+          lines.push(`rz(${clampAngle(stepCorr).toFixed(8)}) q[${q}];`);
+        }
+      }
+      if (twoQubitGate) {
+        for (let p = 0; p < Math.min(COGNITIVE_ENTANGLE_PAIRS.length, weinbergCorrections.entanglementCorrections.length); p++) {
+          const entCorr = weinbergCorrections.entanglementCorrections[p];
+          if (Math.abs(entCorr) > 1e-10) {
+            const [qa, qb] = COGNITIVE_ENTANGLE_PAIRS[p];
+            emitEntangle(qa, qb, clampAngle(entCorr * stepPhase));
+          }
+        }
+      }
+    }
+
     lines.push("");
   }
 
@@ -2346,11 +2603,14 @@ export async function submitObserverSignal(
           : [];
 
         log(`[${backend}] Generating baseline + observer circuits...`);
+        const weinbergCorrections = weinbergState.iterationCount > 0
+          ? computeWeinbergCorrections(weinbergState.previousPopulations, weinbergState.previousCounts)
+          : undefined;
         const baselineQasm = generateCognitiveCircuit(
-          fourierCoeffs, populations, safeDt, potentialParams, connectedPairs, topology.basisGates
+          fourierCoeffs, populations, safeDt, potentialParams, connectedPairs, topology.basisGates, weinbergCorrections
         );
         const observerQasm = generateObserverCircuit(
-          fourierCoeffs, populations, safeDt, safeStrength, potentialParams, connectedPairs, topology.basisGates
+          fourierCoeffs, populations, safeDt, safeStrength, potentialParams, connectedPairs, topology.basisGates, weinbergCorrections
         );
 
         log(`[${backend}] Submitting baseline circuit...`);

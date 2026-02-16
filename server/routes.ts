@@ -42,7 +42,7 @@ import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, s
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
-import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, submitObserverSignal, getObserverSignalResults, getMultiBackendObserverResults, getMultiBackendConfig, setMultiBackendConfig, initMultiBackend } from "./quantum-bridge";
+import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, submitObserverSignal, getObserverSignalResults, getMultiBackendObserverResults, getMultiBackendConfig, setMultiBackendConfig, initMultiBackend, getWeinbergStatus, setWeinbergEpsilon } from "./quantum-bridge";
 import { injectObserverPerturbation, EmergenceTracker, type EmergenceTrace } from "./observer-injection";
 import { runSimulatedQuantumStage, updateHardwarePopulations, getSimulatorStatus, getSignalingHistory, warpHardwareShots, type NonlinearSimResult } from "./quantum-simulator";
 import { applyNonlinearIntentionWarp, type IntentionWarpParams } from "./quantum-bridge";
@@ -4547,6 +4547,28 @@ What is your internal reaction? How does Grok's response affect your state? What
         maxCascadeDepth: emergenceTracker.getMaxCascadeDepth(),
         totalTraces: traces.length,
       });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/weinberg/status", (_req, res) => {
+    try {
+      const status = getWeinbergStatus();
+      res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/weinberg/epsilon", (req, res) => {
+    try {
+      const { epsilon } = req.body || {};
+      if (typeof epsilon !== "number" || epsilon < 0 || epsilon > 1) {
+        return res.status(400).json({ error: "epsilon must be a number between 0 and 1" });
+      }
+      setWeinbergEpsilon(epsilon);
+      res.json({ epsilon, message: `Weinberg nonlinear coupling set to ${epsilon}` });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

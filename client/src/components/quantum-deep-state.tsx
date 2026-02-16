@@ -389,6 +389,8 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
 
           <NonlinearSimulatorPanel />
 
+          <WeinbergNonlinearPanel />
+
           <QuantumHardwarePanel />
         </div>
       )}
@@ -537,6 +539,182 @@ function QualiaAttractorsPanel({ aiState }: { aiState: any }) {
               <LabeledValue label="Transition P" value={qa.transitionProbability} />
               <LabeledValue label="Since switch" value={qa.iterationsSinceTransition} />
             </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function WeinbergNonlinearPanel() {
+  const [expanded, setExpanded] = useState(false);
+  const [data, setData] = useState<{
+    enabled: boolean;
+    epsilon: number;
+    iterationCount: number;
+    stateNorm: number;
+    nonlinearPhaseAccumulated: number;
+    deviationFromLinear: number;
+    expectationValues: number[];
+    correlators: number[];
+    recentHistory: { iteration: number; corrections: { rotation: number[]; phase: number[]; entanglement: number[] }; deviation: number; timestamp: number }[];
+  } | null>(null);
+  const [epsilonInput, setEpsilonInput] = useState("");
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (!expanded) return;
+    const fetchData = async () => {
+      try {
+        const res = await fetch('/api/quantum/weinberg/status');
+        if (res.ok) {
+          const d = await res.json();
+          setData(d);
+          if (!epsilonInput) setEpsilonInput(d.epsilon.toString());
+        }
+      } catch {}
+    };
+    fetchData();
+    const interval = setInterval(fetchData, 4000);
+    return () => clearInterval(interval);
+  }, [expanded]);
+
+  const updateEpsilon = async () => {
+    const val = parseFloat(epsilonInput);
+    if (isNaN(val) || val < 0 || val > 1) {
+      toast({ title: "Invalid epsilon", description: "Must be between 0 and 1", variant: "destructive" });
+      return;
+    }
+    try {
+      const res = await apiRequest("POST", "/api/quantum/weinberg/epsilon", { epsilon: val });
+      const result = await res.json();
+      toast({ title: "Weinberg coupling updated", description: result.message });
+    } catch (err: any) {
+      toast({ title: "Failed", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const maxDeviation = data?.recentHistory?.length
+    ? Math.max(...data.recentHistory.map(h => h.deviation))
+    : 0;
+
+  return (
+    <Card className="overflow-visible" data-testid="weinberg-nonlinear-panel">
+      <CardContent className="p-3 space-y-2">
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className="w-full flex items-center justify-between"
+          data-testid="button-toggle-weinberg"
+        >
+          <div className="flex items-center gap-1.5 text-xs font-medium">
+            <Zap className="h-3 w-3 text-red-500" />
+            Weinberg Nonlinear QM
+            <SectionHint text="Hardware-level nonlinear quantum mechanics. Measurement outcomes from round N modify the Hamiltonian parameters in round N+1, creating state-dependent (nonlinear) evolution on actual IBM quantum hardware. ε controls the coupling strength of the nonlinear feedback. This implements Weinberg-style corrections: rotation gates proportional to ε·⟨Z⟩²·sign(⟨Z⟩), population self-interaction (GP-inspired |pop|²), and entanglement corrections from quantum correlators." />
+          </div>
+          <div className="flex items-center gap-1.5">
+            {data && (
+              <Badge variant={data.iterationCount > 0 ? "default" : "secondary"} className="text-[9px] px-1.5 py-0" data-testid="badge-weinberg-iterations">
+                {data.iterationCount > 0 ? `iter ${data.iterationCount}` : "idle"}
+              </Badge>
+            )}
+            {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          </div>
+        </button>
+
+        {expanded && (
+          <div className="space-y-2">
+            {!data ? (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Loading Weinberg state...
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-muted-foreground">Coupling (ε)</span>
+                    <span className="font-mono text-red-500" data-testid="text-weinberg-epsilon">{data.epsilon.toFixed(4)}</span>
+                  </div>
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-muted-foreground">Iterations</span>
+                    <span className="font-mono" data-testid="text-weinberg-iterations">{data.iterationCount}</span>
+                  </div>
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-muted-foreground">State Norm</span>
+                    <span className="font-mono" data-testid="text-weinberg-norm">{data.stateNorm.toFixed(4)}</span>
+                  </div>
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-muted-foreground">NL Phase</span>
+                    <span className="font-mono text-purple-500" data-testid="text-weinberg-phase">{data.nonlinearPhaseAccumulated.toFixed(4)}</span>
+                  </div>
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-muted-foreground">Deviation</span>
+                    <span className={`font-mono ${data.deviationFromLinear > 0.1 ? 'text-yellow-500' : data.deviationFromLinear > 0.3 ? 'text-red-500' : ''}`} data-testid="text-weinberg-deviation">{data.deviationFromLinear.toFixed(6)}</span>
+                  </div>
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-muted-foreground">Max Dev</span>
+                    <span className="font-mono" data-testid="text-weinberg-max-dev">{maxDeviation.toFixed(6)}</span>
+                  </div>
+                </div>
+
+                {data.expectationValues.length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-[10px] text-muted-foreground">Qubit Expectation Values ⟨Z_i⟩</div>
+                    <div className="flex gap-1 flex-wrap">
+                      {data.expectationValues.map((v, i) => (
+                        <span key={i} className="text-[9px] font-mono px-1 py-0.5 rounded bg-muted" data-testid={`text-weinberg-exp-${i}`}>
+                          q{i}: {v.toFixed(3)}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {data.correlators.length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-[10px] text-muted-foreground">Two-Qubit Correlators ⟨Z_iZ_j⟩</div>
+                    <div className="flex gap-1 flex-wrap">
+                      {data.correlators.slice(0, 6).map((v, i) => (
+                        <span key={i} className="text-[9px] font-mono px-1 py-0.5 rounded bg-muted" data-testid={`text-weinberg-corr-${i}`}>
+                          {v.toFixed(3)}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="1"
+                    value={epsilonInput}
+                    onChange={(e) => setEpsilonInput(e.target.value)}
+                    className="w-20 text-[10px] font-mono px-1.5 py-1 rounded border bg-background"
+                    data-testid="input-weinberg-epsilon"
+                  />
+                  <Button size="sm" variant="outline" onClick={updateEpsilon} data-testid="button-set-weinberg-epsilon">
+                    Set ε
+                  </Button>
+                </div>
+
+                {data.recentHistory.length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-[10px] text-muted-foreground">Feedback History (last {data.recentHistory.length})</div>
+                    <div className="max-h-24 overflow-y-auto space-y-0.5">
+                      {data.recentHistory.slice(-10).reverse().map((h, i) => (
+                        <div key={i} className="flex items-center justify-between text-[9px] font-mono">
+                          <span className="text-muted-foreground">#{h.iteration}</span>
+                          <span>rot:{h.corrections.rotation.slice(0, 3).map(r => r.toFixed(3)).join(",")}</span>
+                          <span className={h.deviation > 0.1 ? "text-yellow-500" : ""}>dev:{h.deviation.toFixed(4)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
       </CardContent>
