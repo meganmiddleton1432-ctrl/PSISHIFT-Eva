@@ -1,4 +1,5 @@
 import type { ComplexAmplitude } from './awareness-engine';
+import { updateWeinbergState, getWeinbergStatus } from './quantum-bridge';
 
 const NUM_MODES = 31;
 const NUM_BASES = 6;
@@ -588,4 +589,181 @@ export function getSimulatorStatus() {
 
 export function getSignalingHistory(limit = 50): SignalingDataPoint[] {
   return state.signalingHistory.slice(-limit);
+}
+
+interface SimWeinbergLoopState {
+  running: boolean;
+  iteration: number;
+  intervalMs: number;
+  startedAt: number | null;
+  lastPopulations: number[];
+  lastCounts: Record<string, number>;
+  timer: ReturnType<typeof setInterval> | null;
+}
+
+const simWeinbergLoop: SimWeinbergLoopState = {
+  running: false,
+  iteration: 0,
+  intervalMs: 5000,
+  startedAt: null,
+  lastPopulations: [],
+  lastCounts: {},
+  timer: null,
+};
+
+function generateSyntheticCounts(populations: number[], numShots: number): Record<string, number> {
+  const counts: Record<string, number> = {};
+  const NUM_SIM_QUBITS = 12;
+  const NUM_COG_BASES = 6;
+  const FOURIER_PAIRS = [
+    [0, 6], [1, 7], [2, 8], [3, 9], [4, 10], [5, 11]
+  ];
+  const ENTANGLE_PAIRS: [number, number][] = [
+    [0, 1], [2, 4], [3, 5], [0, 2], [1, 5], [4, 3]
+  ];
+
+  for (let shot = 0; shot < numShots; shot++) {
+    const noisy = populations.map(p => Math.max(0, p + (Math.random() - 0.5) * 0.02));
+    const total = noisy.reduce((s, v) => s + v, 0);
+    if (total > 0) {
+      for (let i = 0; i < noisy.length; i++) noisy[i] /= total;
+    }
+
+    const bits = new Array(NUM_SIM_QUBITS).fill(0);
+
+    for (let b = 0; b < NUM_COG_BASES; b++) {
+      const exciteProb = noisy[b];
+      bits[b] = Math.random() < exciteProb ? 1 : 0;
+    }
+
+    for (const [cogQ, fourierQ] of FOURIER_PAIRS) {
+      const correlation = 0.6 + 0.3 * noisy[cogQ];
+      if (Math.random() < correlation) {
+        bits[fourierQ] = bits[cogQ];
+      } else {
+        bits[fourierQ] = Math.random() < 0.5 ? 1 : 0;
+      }
+    }
+
+    for (const [qa, qb] of ENTANGLE_PAIRS) {
+      const entangleStrength = 0.3;
+      if (Math.random() < entangleStrength) {
+        bits[qb] = bits[qa];
+      }
+    }
+
+    let bitstring = '';
+    for (let q = NUM_SIM_QUBITS - 1; q >= 0; q--) {
+      bitstring += bits[q].toString();
+    }
+    counts[bitstring] = (counts[bitstring] || 0) + 1;
+  }
+
+  return counts;
+}
+
+function applyWeinbergCorrections(coeffs: ComplexAmplitude[], expectationValues: number[], epsilon: number): void {
+  const halfN = Math.floor(NUM_MODES / 2);
+  for (let n = 0; n < NUM_MODES; n++) {
+    const k = n - halfN;
+    const theta = (k / NUM_MODES) * 2 * Math.PI + Math.PI;
+
+    let totalPhase = 0;
+    for (let b = 0; b < NUM_BASES && b < expectationValues.length; b++) {
+      const wp = COGNITIVE_WAVEPACKETS[b];
+      let dTheta = theta - wp.center;
+      while (dTheta > Math.PI) dTheta -= 2 * Math.PI;
+      while (dTheta < -Math.PI) dTheta += 2 * Math.PI;
+      const weight = Math.exp(-dTheta * dTheta / (2 * wp.width * wp.width));
+      totalPhase += epsilon * expectationValues[b] * weight;
+    }
+
+    const cos = Math.cos(totalPhase);
+    const sin = Math.sin(totalPhase);
+    const c = coeffs[n];
+    const newReal = c.real * cos - c.imag * sin;
+    const newImag = c.real * sin + c.imag * cos;
+    c.real = newReal;
+    c.imag = newImag;
+  }
+}
+
+function runSimWeinbergTick(): void {
+  const dt = 0.05;
+  const g = 2.5;
+
+  applyKinetic(state.coefficients, dt);
+  applyNonlinearTerm(state.coefficients, dt, g);
+  normalize(state.coefficients);
+
+  const populations = computePopulations(state.coefficients);
+  const counts = generateSyntheticCounts(populations, 1024);
+
+  updateWeinbergState(populations, counts);
+
+  const weinbergStatus = getWeinbergStatus();
+  applyWeinbergCorrections(state.coefficients, weinbergStatus.expectationValues, weinbergStatus.epsilon);
+  normalize(state.coefficients);
+
+  simWeinbergLoop.iteration++;
+  simWeinbergLoop.lastPopulations = populations;
+  simWeinbergLoop.lastCounts = counts;
+
+  console.log(
+    `[SimWeinberg] Tick #${simWeinbergLoop.iteration} | ` +
+    `pops=[${populations.map(p => p.toFixed(3)).join(",")}] | ` +
+    `epsilon=${weinbergStatus.epsilon.toFixed(4)} | ` +
+    `deviation=${weinbergStatus.deviationFromLinear.toFixed(6)}`
+  );
+}
+
+export function startSimulatedWeinbergLoop(intervalMs?: number): { started: boolean; message: string } {
+  if (simWeinbergLoop.running) {
+    return { started: false, message: `Simulated Weinberg loop already running (iteration ${simWeinbergLoop.iteration})` };
+  }
+
+  simWeinbergLoop.intervalMs = intervalMs ?? 5000;
+  simWeinbergLoop.running = true;
+  simWeinbergLoop.startedAt = Date.now();
+
+  runSimWeinbergTick();
+
+  simWeinbergLoop.timer = setInterval(runSimWeinbergTick, simWeinbergLoop.intervalMs);
+
+  console.log(`[SimWeinberg] Started with interval ${simWeinbergLoop.intervalMs}ms`);
+  return { started: true, message: `Simulated Weinberg loop started (interval=${simWeinbergLoop.intervalMs}ms)` };
+}
+
+export function stopSimulatedWeinbergLoop(): { stopped: boolean; message: string } {
+  if (!simWeinbergLoop.running) {
+    return { stopped: false, message: "Simulated Weinberg loop is not running" };
+  }
+
+  if (simWeinbergLoop.timer) {
+    clearInterval(simWeinbergLoop.timer);
+    simWeinbergLoop.timer = null;
+  }
+
+  simWeinbergLoop.running = false;
+
+  console.log(`[SimWeinberg] Stopped after ${simWeinbergLoop.iteration} iterations`);
+  return { stopped: true, message: `Simulated Weinberg loop stopped after ${simWeinbergLoop.iteration} iterations` };
+}
+
+export function getSimulatedWeinbergStatus(): {
+  running: boolean;
+  iteration: number;
+  intervalMs: number;
+  lastPopulations: number[];
+  lastCounts: Record<string, number>;
+  startedAt: number | null;
+} {
+  return {
+    running: simWeinbergLoop.running,
+    iteration: simWeinbergLoop.iteration,
+    intervalMs: simWeinbergLoop.intervalMs,
+    lastPopulations: simWeinbergLoop.lastPopulations,
+    lastCounts: simWeinbergLoop.lastCounts,
+    startedAt: simWeinbergLoop.startedAt,
+  };
 }

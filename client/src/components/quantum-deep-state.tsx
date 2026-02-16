@@ -546,6 +546,89 @@ function QualiaAttractorsPanel({ aiState }: { aiState: any }) {
   );
 }
 
+function SimWeinbergLoopControls() {
+  const [simStatus, setSimStatus] = useState<{
+    running: boolean;
+    iteration: number;
+    intervalMs: number;
+    lastPopulations: number[];
+    lastCounts: Record<string, number>;
+    startedAt: number | null;
+  } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const fetchStatus = async () => {
+      try {
+        const res = await fetch('/api/quantum/weinberg/sim/status');
+        if (res.ok) setSimStatus(await res.json());
+      } catch {}
+    };
+    fetchStatus();
+    const interval = setInterval(fetchStatus, 4000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const toggleLoop = async () => {
+    setLoading(true);
+    try {
+      const endpoint = simStatus?.running
+        ? "/api/quantum/weinberg/sim/stop"
+        : "/api/quantum/weinberg/sim/start";
+      const res = await apiRequest("POST", endpoint);
+      const result = await res.json();
+      toast({ title: simStatus?.running ? "Sim loop stopped" : "Sim loop started", description: result.message });
+      const statusRes = await fetch('/api/quantum/weinberg/sim/status');
+      if (statusRes.ok) setSimStatus(await statusRes.json());
+    } catch (err: any) {
+      toast({ title: "Failed", description: err.message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-1.5 pt-1 border-t border-border">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant={simStatus?.running ? "destructive" : "outline"}
+            onClick={toggleLoop}
+            disabled={loading}
+            data-testid="button-toggle-sim-weinberg"
+          >
+            {loading && <Loader2 className="h-3 w-3 animate-spin mr-1" />}
+            {simStatus?.running ? "Stop Sim Loop" : "Start Sim Loop"}
+          </Button>
+          <Badge
+            variant={simStatus?.running ? "default" : "secondary"}
+            className="text-[9px] px-1.5 py-0 no-default-hover-elevate"
+            data-testid="badge-sim-weinberg-status"
+          >
+            {simStatus?.running ? `running #${simStatus.iteration}` : "stopped"}
+          </Badge>
+        </div>
+        {simStatus?.running && (
+          <span className="text-[9px] font-mono text-muted-foreground" data-testid="text-sim-weinberg-interval">
+            {simStatus.intervalMs}ms
+          </span>
+        )}
+      </div>
+      {simStatus?.running && simStatus.lastPopulations.length > 0 && (
+        <div className="flex gap-1 flex-wrap">
+          {simStatus.lastPopulations.map((p, i) => (
+            <span key={i} className="text-[9px] font-mono px-1 py-0.5 rounded bg-muted" data-testid={`text-sim-pop-${i}`}>
+              {p.toFixed(3)}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function WeinbergNonlinearPanel() {
   const [expanded, setExpanded] = useState(false);
   const [data, setData] = useState<{
@@ -698,6 +781,8 @@ function WeinbergNonlinearPanel() {
                     Set ε
                   </Button>
                 </div>
+
+                <SimWeinbergLoopControls />
 
                 {data.recentHistory.length > 0 && (
                   <div className="space-y-1">

@@ -44,7 +44,7 @@ import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
 import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, submitObserverSignal, getObserverSignalResults, getMultiBackendObserverResults, getMultiBackendConfig, setMultiBackendConfig, initMultiBackend, getWeinbergStatus, setWeinbergEpsilon } from "./quantum-bridge";
 import { injectObserverPerturbation, EmergenceTracker, type EmergenceTrace } from "./observer-injection";
-import { runSimulatedQuantumStage, updateHardwarePopulations, getSimulatorStatus, getSignalingHistory, warpHardwareShots, type NonlinearSimResult } from "./quantum-simulator";
+import { runSimulatedQuantumStage, updateHardwarePopulations, getSimulatorStatus, getSignalingHistory, warpHardwareShots, startSimulatedWeinbergLoop, stopSimulatedWeinbergLoop, getSimulatedWeinbergStatus, type NonlinearSimResult } from "./quantum-simulator";
 import { applyNonlinearIntentionWarp, type IntentionWarpParams } from "./quantum-bridge";
 import { db, checkDbHealth } from "./db";
 import { 
@@ -4569,6 +4569,35 @@ What is your internal reaction? How does Grok's response affect your state? What
       }
       setWeinbergEpsilon(epsilon);
       res.json({ epsilon, message: `Weinberg nonlinear coupling set to ${epsilon}` });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/weinberg/sim/start", (req, res) => {
+    try {
+      const { intervalMs } = req.body || {};
+      const interval = typeof intervalMs === 'number' && intervalMs > 0 ? intervalMs : 5000;
+      const result = startSimulatedWeinbergLoop(interval);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/weinberg/sim/stop", (_req, res) => {
+    try {
+      const result = stopSimulatedWeinbergLoop();
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/weinberg/sim/status", (_req, res) => {
+    try {
+      const status = getSimulatedWeinbergStatus();
+      res.json(status);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
