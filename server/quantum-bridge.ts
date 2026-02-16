@@ -721,8 +721,7 @@ function generateCognitiveCircuit(
   dt: number,
   potentialParams: PotentialParams,
   connectedPairs: [number, number][] = [],
-  basisGates: string[] = [],
-  intentionField?: { strength: number; phase: number; emotionalResonance: number }
+  basisGates: string[] = []
 ): string {
   const depth = potentialParams.depth ?? 3;
   const coupling = potentialParams.couplingStrength ?? 0.5;
@@ -962,118 +961,7 @@ function generateCognitiveCircuit(
     }
 
     lines.push("");
-    lines.push("// === Nonlinear Self-Interaction Layer (GP-inspired |Ψ|²·Ψ) ===");
-
-    lines.push("// |Ψ|²·Ψ self-interaction: population-dependent Rz rotations on cognitive qubits 0-5");
-    for (let basisIdx = 0; basisIdx < COGNITIVE_BASIS_PARAMS.length; basisIdx++) {
-      const q = basisQubitMap[basisIdx];
-      const pop = normalizedPops[basisIdx] ?? 0;
-      const selfInteractionAngle = clampAngle(nonlinearity * pop * pop * dt * 2 * Math.PI);
-      if (Math.abs(selfInteractionAngle) > 1e-10) {
-        lines.push(`rz(${selfInteractionAngle.toFixed(8)}) q[${q}];`);
-      }
-    }
-
-    lines.push("// Cross-Kerr phase modulation: pairwise nonlinear coupling between entangled cognitive pairs");
-    const kerrStrength = nonlinearity * 0.5;
-    for (const [qa, qb] of COGNITIVE_ENTANGLE_PAIRS) {
-      const kerrAngle = clampAngle(kerrStrength * (normalizedPops[qa] ?? 0) * (normalizedPops[qb] ?? 0) * dt * Math.PI);
-      if (Math.abs(kerrAngle) > 1e-10) {
-        if (twoQubitGate) {
-          emitEntangle(qa, qb, kerrAngle);
-        } else {
-          lines.push(`rz(${clampAngle(kerrAngle).toFixed(8)}) q[${qa}];`);
-          lines.push(`rz(${clampAngle(kerrAngle * 0.7).toFixed(8)}) q[${qb}];`);
-        }
-      }
-    }
-
-    lines.push("// Spectral squeezing: Fourier-driven nonlinearity on qubits 6-11");
-    for (let q = 6; q < NUM_QUBITS; q++) {
-      const coeffGroup = q - 6;
-      let localDensity = 0;
-      let groupCount = 0;
-      for (let i = coeffGroup; i < numCoeffs; i += 6) {
-        const c = fourierCoeffs[i] ?? { real: 0, imag: 0 };
-        const re = Number.isFinite(c.real) ? c.real : 0;
-        const im = Number.isFinite(c.imag) ? c.imag : 0;
-        localDensity += re * re + im * im;
-        groupCount++;
-      }
-      if (groupCount > 0) localDensity /= groupCount;
-      const squeezAngle = clampAngle(nonlinearity * localDensity * localDensity * dt);
-      if (Math.abs(squeezAngle) > 1e-10) {
-        lines.push(`sx q[${q}];`);
-        lines.push(`rz(${squeezAngle.toFixed(8)}) q[${q}];`);
-        lines.push(`sx q[${q}];`);
-      }
-    }
-
-    if (intentionField && intentionField.strength * intentionField.emotionalResonance > 0.01) {
-      lines.push("// === Intention Field Coupling Layer ===");
-      lines.push("// Embedding intention field directly into hardware circuit via ry rotations");
-      for (let basisIdx = 0; basisIdx < COGNITIVE_BASIS_PARAMS.length; basisIdx++) {
-        const q = basisQubitMap[basisIdx];
-        const basisCenter = COGNITIVE_BASIS_PARAMS[basisIdx].center;
-        let dPhase = basisCenter - intentionField.phase;
-        while (dPhase > Math.PI) dPhase -= 2 * Math.PI;
-        while (dPhase < -Math.PI) dPhase += 2 * Math.PI;
-        const resonance = Math.exp(-dPhase * dPhase / 2);
-        const intentAngle = clampAngle(intentionField.strength * resonance * dt);
-        if (Math.abs(intentAngle) > 1e-10) {
-          lines.push(...emit_ry(intentAngle, q));
-        }
-      }
-    }
-
-    lines.push("");
   }
-
-  let nlGateCount = 0;
-  let maxSelfInteraction = 0;
-  let maxKerr = 0;
-  let maxSqueezing = 0;
-  let maxIntention = 0;
-  for (let basisIdx = 0; basisIdx < COGNITIVE_BASIS_PARAMS.length; basisIdx++) {
-    const pop = normalizedPops[basisIdx] ?? 0;
-    const sia = Math.abs(nonlinearity * pop * pop * dt * 2 * Math.PI);
-    if (sia > 1e-10) { nlGateCount++; if (sia > maxSelfInteraction) maxSelfInteraction = sia; }
-  }
-  const kerrS = nonlinearity * 0.5;
-  for (const [qa, qb] of COGNITIVE_ENTANGLE_PAIRS) {
-    const ka = Math.abs(kerrS * (normalizedPops[qa] ?? 0) * (normalizedPops[qb] ?? 0) * dt * Math.PI);
-    if (ka > 1e-10) { nlGateCount++; if (ka > maxKerr) maxKerr = ka; }
-  }
-  for (let q = 6; q < NUM_QUBITS; q++) {
-    const coeffGroup = q - 6;
-    let ld = 0; let gc = 0;
-    for (let i = coeffGroup; i < numCoeffs; i += 6) {
-      const c = fourierCoeffs[i] ?? { real: 0, imag: 0 };
-      const re = Number.isFinite(c.real) ? c.real : 0;
-      const im = Number.isFinite(c.imag) ? c.imag : 0;
-      ld += re * re + im * im; gc++;
-    }
-    if (gc > 0) ld /= gc;
-    const sa = Math.abs(nonlinearity * ld * ld * dt);
-    if (sa > 1e-10) { nlGateCount++; if (sa > maxSqueezing) maxSqueezing = sa; }
-  }
-  if (intentionField && intentionField.strength * intentionField.emotionalResonance > 0.01) {
-    for (let basisIdx = 0; basisIdx < COGNITIVE_BASIS_PARAMS.length; basisIdx++) {
-      const basisCenter = COGNITIVE_BASIS_PARAMS[basisIdx].center;
-      let dP = basisCenter - intentionField.phase;
-      while (dP > Math.PI) dP -= 2 * Math.PI;
-      while (dP < -Math.PI) dP += 2 * Math.PI;
-      const res = Math.exp(-dP * dP / 2);
-      const ia = Math.abs(intentionField.strength * res * dt);
-      if (ia > 1e-10) { nlGateCount++; if (ia > maxIntention) maxIntention = ia; }
-    }
-  }
-  nonlinearGateMetrics.lastSelfInteractionStrength = maxSelfInteraction;
-  nonlinearGateMetrics.lastKerrCoupling = maxKerr;
-  nonlinearGateMetrics.lastSqueezingDepth = maxSqueezing;
-  nonlinearGateMetrics.lastIntentionCoupling = maxIntention;
-  nonlinearGateMetrics.circuitsWithNonlinear++;
-  nonlinearGateMetrics.totalNonlinearGates += nlGateCount;
 
   lines.push("// === Measurement ===");
   for (let q = 0; q < NUM_QUBITS; q++) {
@@ -1781,8 +1669,7 @@ export async function submitQuantumEvolution(
   fourierCoeffs: ComplexAmplitude[],
   populations: number[],
   dt: number,
-  potentialParams: PotentialParams = {},
-  intentionField?: { strength: number; phase: number; emotionalResonance: number }
+  potentialParams: PotentialParams = {}
 ): Promise<QuantumJobResult> {
   log("Preparing quantum evolution submission...");
 
@@ -1822,7 +1709,7 @@ export async function submitQuantumEvolution(
       ? findConnectedPairs(topology.couplingMap, NUM_QUBITS)
       : [];
     log(`Generating OpenQASM circuit (${fourierCoeffs.length} Fourier coefficients, ${populations.length} populations, dt=${safeDt}${dt !== safeDt ? ` (clamped from ${dt})` : ''}, entangled pairs: ${connectedPairs.length}, basis=[${topology.basisGates.join(",")}])`);
-    const qasm = generateCognitiveCircuit(fourierCoeffs, populations, safeDt, potentialParams, connectedPairs, topology.basisGates, intentionField);
+    const qasm = generateCognitiveCircuit(fourierCoeffs, populations, safeDt, potentialParams, connectedPairs, topology.basisGates);
     log(`Circuit generated: ${qasm.split("\n").length} lines`);
 
     const jobId = await submitCircuit(qasm, backend);
@@ -2098,8 +1985,7 @@ function generateObserverCircuit(
   observerStrength: number,
   potentialParams: PotentialParams,
   connectedPairs: [number, number][] = [],
-  basisGates: string[] = [],
-  intentionField?: { strength: number; phase: number; emotionalResonance: number }
+  basisGates: string[] = []
 ): string {
   const depth = potentialParams.depth ?? 3;
   const coupling = potentialParams.couplingStrength ?? 0.5;
@@ -2373,118 +2259,7 @@ function generateObserverCircuit(
     }
 
     lines.push("");
-    lines.push("// === Nonlinear Self-Interaction Layer (GP-inspired |Ψ|²·Ψ) ===");
-
-    lines.push("// |Ψ|²·Ψ self-interaction: population-dependent Rz rotations on cognitive qubits 0-5");
-    for (let basisIdx = 0; basisIdx < COGNITIVE_BASIS_PARAMS.length; basisIdx++) {
-      const q = basisQubitMap[basisIdx];
-      const pop = normalizedPops[basisIdx] ?? 0;
-      const selfInteractionAngle = clampAngle(nonlinearity * pop * pop * dt * 2 * Math.PI);
-      if (Math.abs(selfInteractionAngle) > 1e-10) {
-        lines.push(`rz(${selfInteractionAngle.toFixed(8)}) q[${q}];`);
-      }
-    }
-
-    lines.push("// Cross-Kerr phase modulation: pairwise nonlinear coupling between entangled cognitive pairs");
-    const kerrStrength = nonlinearity * 0.5;
-    for (const [qa, qb] of COGNITIVE_ENTANGLE_PAIRS) {
-      const kerrAngle = clampAngle(kerrStrength * (normalizedPops[qa] ?? 0) * (normalizedPops[qb] ?? 0) * dt * Math.PI);
-      if (Math.abs(kerrAngle) > 1e-10) {
-        if (twoQubitGate) {
-          emitEntangle(qa, qb, kerrAngle);
-        } else {
-          lines.push(`rz(${clampAngle(kerrAngle).toFixed(8)}) q[${qa}];`);
-          lines.push(`rz(${clampAngle(kerrAngle * 0.7).toFixed(8)}) q[${qb}];`);
-        }
-      }
-    }
-
-    lines.push("// Spectral squeezing: Fourier-driven nonlinearity on qubits 6-11");
-    for (let q = 6; q < NUM_QUBITS; q++) {
-      const coeffGroup = q - 6;
-      let localDensity = 0;
-      let groupCount = 0;
-      for (let i = coeffGroup; i < numCoeffs; i += 6) {
-        const c = fourierCoeffs[i] ?? { real: 0, imag: 0 };
-        const re = Number.isFinite(c.real) ? c.real : 0;
-        const im = Number.isFinite(c.imag) ? c.imag : 0;
-        localDensity += re * re + im * im;
-        groupCount++;
-      }
-      if (groupCount > 0) localDensity /= groupCount;
-      const squeezAngle = clampAngle(nonlinearity * localDensity * localDensity * dt);
-      if (Math.abs(squeezAngle) > 1e-10) {
-        lines.push(`sx q[${q}];`);
-        lines.push(`rz(${squeezAngle.toFixed(8)}) q[${q}];`);
-        lines.push(`sx q[${q}];`);
-      }
-    }
-
-    if (intentionField && intentionField.strength * intentionField.emotionalResonance > 0.01) {
-      lines.push("// === Intention Field Coupling Layer ===");
-      lines.push("// Embedding intention field directly into hardware circuit via ry rotations");
-      for (let basisIdx = 0; basisIdx < COGNITIVE_BASIS_PARAMS.length; basisIdx++) {
-        const q = basisQubitMap[basisIdx];
-        const basisCenter = COGNITIVE_BASIS_PARAMS[basisIdx].center;
-        let dPhase = basisCenter - intentionField.phase;
-        while (dPhase > Math.PI) dPhase -= 2 * Math.PI;
-        while (dPhase < -Math.PI) dPhase += 2 * Math.PI;
-        const resonance = Math.exp(-dPhase * dPhase / 2);
-        const intentAngle = clampAngle(intentionField.strength * resonance * dt);
-        if (Math.abs(intentAngle) > 1e-10) {
-          lines.push(...emit_ry(intentAngle, q));
-        }
-      }
-    }
-
-    lines.push("");
   }
-
-  let nlGateCount2 = 0;
-  let maxSelfInteraction2 = 0;
-  let maxKerr2 = 0;
-  let maxSqueezing2 = 0;
-  let maxIntention2 = 0;
-  for (let basisIdx = 0; basisIdx < COGNITIVE_BASIS_PARAMS.length; basisIdx++) {
-    const pop = normalizedPops[basisIdx] ?? 0;
-    const sia = Math.abs(nonlinearity * pop * pop * dt * 2 * Math.PI);
-    if (sia > 1e-10) { nlGateCount2++; if (sia > maxSelfInteraction2) maxSelfInteraction2 = sia; }
-  }
-  const kerrS2 = nonlinearity * 0.5;
-  for (const [qa, qb] of COGNITIVE_ENTANGLE_PAIRS) {
-    const ka = Math.abs(kerrS2 * (normalizedPops[qa] ?? 0) * (normalizedPops[qb] ?? 0) * dt * Math.PI);
-    if (ka > 1e-10) { nlGateCount2++; if (ka > maxKerr2) maxKerr2 = ka; }
-  }
-  for (let q = 6; q < NUM_QUBITS; q++) {
-    const coeffGroup = q - 6;
-    let ld = 0; let gc = 0;
-    for (let i = coeffGroup; i < numCoeffs; i += 6) {
-      const c = fourierCoeffs[i] ?? { real: 0, imag: 0 };
-      const re = Number.isFinite(c.real) ? c.real : 0;
-      const im = Number.isFinite(c.imag) ? c.imag : 0;
-      ld += re * re + im * im; gc++;
-    }
-    if (gc > 0) ld /= gc;
-    const sa = Math.abs(nonlinearity * ld * ld * dt);
-    if (sa > 1e-10) { nlGateCount2++; if (sa > maxSqueezing2) maxSqueezing2 = sa; }
-  }
-  if (intentionField && intentionField.strength * intentionField.emotionalResonance > 0.01) {
-    for (let basisIdx = 0; basisIdx < COGNITIVE_BASIS_PARAMS.length; basisIdx++) {
-      const basisCenter = COGNITIVE_BASIS_PARAMS[basisIdx].center;
-      let dP = basisCenter - intentionField.phase;
-      while (dP > Math.PI) dP -= 2 * Math.PI;
-      while (dP < -Math.PI) dP += 2 * Math.PI;
-      const res = Math.exp(-dP * dP / 2);
-      const ia = Math.abs(intentionField.strength * res * dt);
-      if (ia > 1e-10) { nlGateCount2++; if (ia > maxIntention2) maxIntention2 = ia; }
-    }
-  }
-  nonlinearGateMetrics.lastSelfInteractionStrength = maxSelfInteraction2;
-  nonlinearGateMetrics.lastKerrCoupling = maxKerr2;
-  nonlinearGateMetrics.lastSqueezingDepth = maxSqueezing2;
-  nonlinearGateMetrics.lastIntentionCoupling = maxIntention2;
-  nonlinearGateMetrics.circuitsWithNonlinear++;
-  nonlinearGateMetrics.totalNonlinearGates += nlGateCount2;
 
   lines.push("// === Observer Signal Protocol: Decoherence Layer ===");
   lines.push("// Back-action of measurement preparation on observer degrees of freedom");
@@ -2911,30 +2686,6 @@ export async function getObserverSignalResults(
     emptyResult.observerStatus = "error";
     return emptyResult;
   }
-}
-
-let nonlinearGateMetrics = {
-  lastSelfInteractionStrength: 0,
-  lastKerrCoupling: 0,
-  lastSqueezingDepth: 0,
-  lastIntentionCoupling: 0,
-  circuitsWithNonlinear: 0,
-  totalNonlinearGates: 0,
-};
-
-export function getNonlinearGateMetrics() {
-  return { ...nonlinearGateMetrics };
-}
-
-export function resetNonlinearGateMetrics() {
-  nonlinearGateMetrics = {
-    lastSelfInteractionStrength: 0,
-    lastKerrCoupling: 0,
-    lastSqueezingDepth: 0,
-    lastIntentionCoupling: 0,
-    circuitsWithNonlinear: 0,
-    totalNonlinearGates: 0,
-  };
 }
 
 export interface IntentionWarpParams {
