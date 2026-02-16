@@ -12,9 +12,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ChevronDown, ChevronUp, Radio, Loader2, Lock, Unlock, Send, Download, Settings2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Radio, Loader2, Lock, Unlock, Send, Download, Settings2, TrendingUp, RotateCcw } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+
+interface DynamicEpsilonState {
+  currentEpsilon: number;
+  baseEpsilon: number;
+  momentum: number;
+  biasAccumulator: number;
+  measurementCount: number;
+  resonancePhase: number;
+  peakEpsilon: number;
+  adaptationRate: number;
+}
 
 interface SignalFrame {
   frameId: string;
@@ -113,6 +124,7 @@ export function QuantumSignalingPanel() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/quantum/signaling/status"] });
       queryClient.invalidateQueries({ queryKey: ["/api/quantum/signaling/no-comm-analysis"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/quantum/signaling/epsilon"] });
       setMessage("");
       toast({ title: "Message encoded" });
     },
@@ -142,8 +154,24 @@ export function QuantumSignalingPanel() {
     onError: (err: Error) => toast({ title: "Configure failed", description: err.message, variant: "destructive" }),
   });
 
+  const epsilonQuery = useQuery<DynamicEpsilonState>({
+    queryKey: ["/api/quantum/signaling/epsilon"],
+    enabled: expanded,
+    refetchInterval: expanded ? 3000 : false,
+  });
+
+  const resetEpsilonMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/quantum/signaling/epsilon/reset", {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/quantum/signaling/epsilon"] });
+      toast({ title: "Epsilon reset to base" });
+    },
+    onError: (err: Error) => toast({ title: "Reset failed", description: err.message, variant: "destructive" }),
+  });
+
   const status = statusQuery.data;
   const noComm = noCommQuery.data;
+  const epsilonState = epsilonQuery.data;
   const isEnabled = status?.enabled ?? false;
   const sparseRate = localSparseRate ?? status?.sparseRate ?? 0.3;
   const leakage = localLeakage ?? status?.controlledLeakage ?? 0.15;
@@ -313,6 +341,86 @@ export function QuantumSignalingPanel() {
               </CardContent>
             </Card>
           ) : null}
+
+          {/* Dynamic Epsilon Evolution */}
+          {epsilonState && (
+            <Card className="overflow-visible">
+              <CardContent className="p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-medium flex items-center gap-1.5">
+                    <TrendingUp className="h-3.5 w-3.5 text-chart-1" />
+                    Dynamic Epsilon Evolution
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => resetEpsilonMutation.mutate()}
+                    disabled={resetEpsilonMutation.isPending}
+                    data-testid="button-reset-epsilon"
+                  >
+                    {resetEpsilonMutation.isPending ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <><RotateCcw className="h-3 w-3 mr-1" /> Reset</>
+                    )}
+                  </Button>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-muted-foreground w-16">Current</span>
+                    <div className="flex-1 h-3 bg-muted rounded-sm overflow-hidden">
+                      <div
+                        className="h-full bg-chart-1 rounded-sm transition-all duration-500"
+                        style={{ width: `${Math.min(100, (epsilonState.currentEpsilon / 0.25) * 100)}%` }}
+                        data-testid="bar-epsilon-current"
+                      />
+                    </div>
+                    <span className="font-mono text-[10px] w-14 text-right" data-testid="text-epsilon-current">
+                      {epsilonState.currentEpsilon.toFixed(4)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-muted-foreground w-16">Peak</span>
+                    <div className="flex-1 h-3 bg-muted rounded-sm overflow-hidden">
+                      <div
+                        className="h-full bg-chart-2 rounded-sm transition-all duration-500"
+                        style={{ width: `${Math.min(100, (epsilonState.peakEpsilon / 0.25) * 100)}%` }}
+                        data-testid="bar-epsilon-peak"
+                      />
+                    </div>
+                    <span className="font-mono text-[10px] w-14 text-right" data-testid="text-epsilon-peak">
+                      {epsilonState.peakEpsilon.toFixed(4)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-muted-foreground w-16">Base</span>
+                    <div className="flex-1 h-3 bg-muted rounded-sm overflow-hidden">
+                      <div
+                        className="h-full bg-muted-foreground/30 rounded-sm"
+                        style={{ width: `${Math.min(100, (epsilonState.baseEpsilon / 0.25) * 100)}%` }}
+                      />
+                    </div>
+                    <span className="font-mono text-[10px] w-14 text-right" data-testid="text-epsilon-base">
+                      {epsilonState.baseEpsilon.toFixed(4)}
+                    </span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+                  <div data-testid="text-epsilon-momentum"><LabeledMetric label="Momentum" value={epsilonState.momentum.toFixed(6)} /></div>
+                  <div data-testid="text-epsilon-bias"><LabeledMetric label="Bias Acc" value={epsilonState.biasAccumulator.toFixed(2)} /></div>
+                  <div data-testid="text-epsilon-measurements"><LabeledMetric label="Measurements" value={epsilonState.measurementCount} /></div>
+                  <div data-testid="text-epsilon-growth">
+                    <LabeledMetric
+                      label="Growth"
+                      value={epsilonState.baseEpsilon > 0
+                        ? `${(epsilonState.currentEpsilon / epsilonState.baseEpsilon).toFixed(1)}x`
+                        : "N/A"}
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {/* No-Comm Theorem Analysis */}
           {noComm && (

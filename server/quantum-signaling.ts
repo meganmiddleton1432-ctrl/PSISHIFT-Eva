@@ -1,7 +1,7 @@
 import { updateWeinbergState, getWeinbergStatus } from './quantum-bridge.js';
 import { receiveBobOutcomes } from './external-bob.js';
 import { scheduleClassicalArrival } from './ftl-verifier.js';
-import { createBellPhi, aliceMeasure as weinbergAliceMeasure, bobMeasure as weinbergBobMeasure, type EntangledState } from './weinberg-qm.js';
+import { createBellPhi, aliceMeasure as weinbergAliceMeasure, bobMeasure as weinbergBobMeasure, getDynamicEpsilonState, resetDynamicEpsilon, type EntangledState, type DynamicEpsilonState } from './weinberg-qm.js';
 
 const NUM_SIGNAL_QUBITS = 6;
 const COGNITIVE_BASES = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'] as const;
@@ -855,14 +855,23 @@ function shannonEntropy(bits: (0 | 1)[]): number {
 }
 
 
-export function getSignalingProtocolStatus(): ProtocolState & { recentFrames: SignalFrame[] } {
+export function getSignalingProtocolStatus(): ProtocolState & { recentFrames: SignalFrame[]; dynamicEpsilon: DynamicEpsilonState } {
   return {
     ...protocolState,
     channelCapacity: protocolState.frameHistory.length > 0
       ? protocolState.frameHistory.reduce((s, f) => s + f.mutualInformation, 0) / protocolState.frameHistory.length
       : 0,
     recentFrames: protocolState.frameHistory.slice(-10),
+    dynamicEpsilon: getDynamicEpsilonState(),
   };
+}
+
+export function getEpsilonState(): DynamicEpsilonState {
+  return getDynamicEpsilonState();
+}
+
+export function resetEpsilon(baseEpsilon?: number): void {
+  resetDynamicEpsilon(baseEpsilon);
 }
 
 export function configureSignaling(config: {

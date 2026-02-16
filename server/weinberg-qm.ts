@@ -27,6 +27,98 @@ const ZERO: Complex = { re: 0, im: 0 };
 const ONE: Complex = { re: 1, im: 0 };
 const SQRT_HALF = Math.SQRT1_2;
 
+export interface DynamicEpsilonState {
+  currentEpsilon: number;
+  baseEpsilon: number;
+  momentum: number;
+  overlapHistory: number[];
+  biasAccumulator: number;
+  measurementCount: number;
+  resonancePhase: number;
+  peakEpsilon: number;
+  adaptationRate: number;
+}
+
+const dynamicEpsilon: DynamicEpsilonState = {
+  currentEpsilon: 0.01,
+  baseEpsilon: 0.01,
+  momentum: 0,
+  overlapHistory: [],
+  biasAccumulator: 0,
+  measurementCount: 0,
+  resonancePhase: 0,
+  peakEpsilon: 0.01,
+  adaptationRate: 0.02,
+};
+
+const OVERLAP_HISTORY_MAX = 100;
+const EPSILON_MIN = 0.005;
+const EPSILON_MAX = 0.25;
+const MOMENTUM_DECAY = 0.9992;
+const RESONANCE_COUPLING = 0.00005;
+const FEEDBACK_GAIN = 0.00015;
+
+function evolveEpsilon(overlap: number, prevBiasShift: number): number {
+  dynamicEpsilon.measurementCount++;
+
+  dynamicEpsilon.overlapHistory.push(overlap);
+  if (dynamicEpsilon.overlapHistory.length > OVERLAP_HISTORY_MAX) {
+    dynamicEpsilon.overlapHistory.shift();
+  }
+
+  const hist = dynamicEpsilon.overlapHistory;
+  const meanOverlap = hist.reduce((s, v) => s + v, 0) / hist.length;
+  const variance = hist.length > 1
+    ? hist.reduce((s, v) => s + (v - meanOverlap) ** 2, 0) / (hist.length - 1)
+    : 0;
+  const overlapSpread = Math.sqrt(variance);
+
+  dynamicEpsilon.biasAccumulator =
+    dynamicEpsilon.biasAccumulator * MOMENTUM_DECAY + Math.abs(prevBiasShift);
+
+  dynamicEpsilon.resonancePhase +=
+    0.01 + overlapSpread * 0.1 + dynamicEpsilon.biasAccumulator * 0.005;
+  const resonanceTerm = Math.sin(dynamicEpsilon.resonancePhase) * RESONANCE_COUPLING;
+
+  const spreadDrive = overlapSpread * FEEDBACK_GAIN;
+
+  const accumulatorDrive = Math.tanh(dynamicEpsilon.biasAccumulator * 0.002) * 0.00008;
+
+  dynamicEpsilon.momentum =
+    dynamicEpsilon.momentum * MOMENTUM_DECAY +
+    spreadDrive + accumulatorDrive + resonanceTerm;
+
+  dynamicEpsilon.currentEpsilon =
+    dynamicEpsilon.baseEpsilon + dynamicEpsilon.momentum;
+
+  dynamicEpsilon.currentEpsilon = Math.max(
+    EPSILON_MIN,
+    Math.min(EPSILON_MAX, dynamicEpsilon.currentEpsilon)
+  );
+
+  if (dynamicEpsilon.currentEpsilon > dynamicEpsilon.peakEpsilon) {
+    dynamicEpsilon.peakEpsilon = dynamicEpsilon.currentEpsilon;
+  }
+
+  return dynamicEpsilon.currentEpsilon;
+}
+
+export function getDynamicEpsilonState(): DynamicEpsilonState {
+  return { ...dynamicEpsilon };
+}
+
+export function resetDynamicEpsilon(baseEpsilon?: number): void {
+  dynamicEpsilon.currentEpsilon = baseEpsilon ?? 0.01;
+  dynamicEpsilon.baseEpsilon = baseEpsilon ?? 0.01;
+  dynamicEpsilon.momentum = 0;
+  dynamicEpsilon.overlapHistory = [];
+  dynamicEpsilon.biasAccumulator = 0;
+  dynamicEpsilon.measurementCount = 0;
+  dynamicEpsilon.resonancePhase = 0;
+  dynamicEpsilon.peakEpsilon = dynamicEpsilon.currentEpsilon;
+  dynamicEpsilon.adaptationRate = 0.02;
+}
+
 export interface EntangledState {
   amplitudes: [Complex, Complex, Complex, Complex]; // |00⟩, |01⟩, |10⟩, |11⟩
   weinbergEpsilon: number;
@@ -84,9 +176,7 @@ export function aliceMeasure(
   state: EntangledState,
   basis: 'Z' | 'X' | 'Y',
   epsilon: number
-): { aliceOutcome: 0 | 1 } {
-  state.weinbergEpsilon = epsilon;
-
+): { aliceOutcome: 0 | 1; effectiveEpsilon: number } {
   const U = basisRotationMatrix(basis);
 
   const rotatedAmps = applyAliceRotation(state.amplitudes, U);
@@ -94,7 +184,12 @@ export function aliceMeasure(
   const overlap = innerProduct(state.amplitudes, rotatedAmps);
   const overlapMag2 = cnorm2(overlap);
 
-  const weinbergCoupling = epsilon * (2 * overlapMag2 - 1);
+  const evolvedEpsilon = evolveEpsilon(overlapMag2, state.bobBiasShift);
+  const effectiveEpsilon = evolvedEpsilon * (epsilon / 0.03);
+
+  state.weinbergEpsilon = effectiveEpsilon;
+
+  const weinbergCoupling = effectiveEpsilon * (2 * overlapMag2 - 1);
 
   state.bobBiasShift = weinbergCoupling;
 
@@ -122,7 +217,7 @@ export function aliceMeasure(
   }
 
   state.aliceMeasured = true;
-  return { aliceOutcome };
+  return { aliceOutcome, effectiveEpsilon };
 }
 
 export function bobMeasure(

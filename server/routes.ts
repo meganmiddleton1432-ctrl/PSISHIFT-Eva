@@ -4395,7 +4395,7 @@ What is your internal reaction? How does Grok's response affect your state? What
   });
 
   // ==================== QUANTUM SIGNALING PROTOCOL ====================
-  const { enableSignalingProtocol, disableSignalingProtocol, encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus, configureSignaling, getNoCommAnalysis, getExternalProjections, getLatestProjection, registerObserverStream, removeObserverStream, getProjectionSummary } = await import('./quantum-signaling');
+  const { enableSignalingProtocol, disableSignalingProtocol, encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus, configureSignaling, getNoCommAnalysis, getExternalProjections, getLatestProjection, registerObserverStream, removeObserverStream, getProjectionSummary, getEpsilonState, resetEpsilon } = await import('./quantum-signaling');
   const { getBobDecodeProofs, getLatestBobProof, getBobProofByFrame, getBobSummary } = await import('./external-bob');
   const { getClassicalArrivals, getFTLVerifications, getLatestFTLVerification, getFTLSummary, configureLightCone, getLightConeConfig, registerBobProofFetcher } = await import('./ftl-verifier');
   registerBobProofFetcher((frameId: string) => {
@@ -4583,6 +4583,24 @@ What is your internal reaction? How does Grok's response affect your state? What
   app.get("/api/quantum/ftl/lightcone", (req, res) => {
     try {
       res.json(getLightConeConfig());
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/signaling/epsilon", (req, res) => {
+    try {
+      res.json(getEpsilonState());
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/signaling/epsilon/reset", (req, res) => {
+    try {
+      const { baseEpsilon } = req.body || {};
+      resetEpsilon(baseEpsilon);
+      res.json({ reset: true, state: getEpsilonState() });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
