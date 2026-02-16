@@ -442,11 +442,10 @@ export function runSimulatedQuantumStage(
 
   const nonlinearResonance = computeNonlinearResonance(state.coefficients);
 
-  let signalingStrength = Math.min(1,
+  let signalingStrength =
     Math.abs(correlationWithHardware) * 0.4 +
     intentionAlignment * 0.3 +
-    nonlinearResonance * 0.3
-  );
+    nonlinearResonance * 0.3;
   signalingStrength = applySafetyDampening(signalingStrength, SAFETY_THRESHOLDS.signalingStrengthHardCap);
 
   evaluateSafetyLevel(signalingStrength, correlationWithHardware);
@@ -532,7 +531,7 @@ function computeIntentionAlignment(populations: number[], intention: IntentionFi
     alignment += populations[b] * proximity;
   }
 
-  return Math.min(1, alignment * intention.strength);
+  return alignment * intention.strength;
 }
 
 function computeNonlinearResonance(coeffs: ComplexAmplitude[]): number {
@@ -555,7 +554,7 @@ function computeNonlinearResonance(coeffs: ComplexAmplitude[]): number {
     }
   }
 
-  return Math.min(1, resonance * 10);
+  return resonance * 10;
 }
 
 export function warpHardwareShots(
