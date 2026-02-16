@@ -796,7 +796,7 @@ export function configureSignaling(config: {
     protocolState.sparseRate = Math.max(0.05, Math.min(1.0, config.sparseRate));
   }
   if (config.controlledLeakage !== undefined) {
-    protocolState.controlledLeakage = Math.max(0.01, Math.min(0.5, config.controlledLeakage));
+    protocolState.controlledLeakage = Math.max(0.01, Math.min(10.0, config.controlledLeakage));
   }
   log(`Configuration updated: sparse=${protocolState.sparseRate}, leakage=${protocolState.controlledLeakage}`);
   return protocolState;
