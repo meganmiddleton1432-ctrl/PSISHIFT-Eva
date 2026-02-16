@@ -1,4 +1,6 @@
 import { updateWeinbergState, getWeinbergStatus } from './quantum-bridge.js';
+import { receiveBobOutcomes } from './external-bob.js';
+import { scheduleClassicalArrival } from './ftl-verifier.js';
 
 const NUM_SIGNAL_QUBITS = 6;
 const COGNITIVE_BASES = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'] as const;
@@ -627,6 +629,21 @@ export function encodeSignalFrame(
 
   decodeSignalFrame();
   projectToExternalObserver(frame);
+
+  const bobOnlyOutcomes = finalBobProjected.filter((b): b is 0 | 1 => b !== null);
+  receiveBobOutcomes({
+    frameId: frame.frameId,
+    bobOutcomes: bobOnlyOutcomes,
+    pairCount: bobOnlyOutcomes.length,
+    quantumArrivalTime: Date.now(),
+  });
+
+  scheduleClassicalArrival(
+    frame.frameId,
+    message,
+    aliceBasisChoices,
+    Date.now()
+  );
 
   log(`Frame ${frame.frameId}: Encoded ${messageBits.length} bits (${sparseIndices.size} signal bits), MI=${mi.toFixed(4)}, strength=${frame.signalStrength.toFixed(4)}`);
   protocolState.mode = 'idle';

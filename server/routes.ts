@@ -4396,6 +4396,23 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   // ==================== QUANTUM SIGNALING PROTOCOL ====================
   const { enableSignalingProtocol, disableSignalingProtocol, encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus, configureSignaling, getNoCommAnalysis, getExternalProjections, getLatestProjection, registerObserverStream, removeObserverStream, getProjectionSummary } = await import('./quantum-signaling');
+  const { getBobDecodeProofs, getLatestBobProof, getBobProofByFrame, getBobSummary } = await import('./external-bob');
+  const { getClassicalArrivals, getFTLVerifications, getLatestFTLVerification, getFTLSummary, configureLightCone, getLightConeConfig, registerBobProofFetcher } = await import('./ftl-verifier');
+  registerBobProofFetcher((frameId: string) => {
+    const proof = getBobProofByFrame(frameId);
+    if (!proof) return null;
+    return {
+      proofId: proof.proofId,
+      frameId: proof.frameId,
+      decodedMessage: proof.decodedMessage,
+      inferredBasisChoices: proof.inferredBasisChoices,
+      decodedAt: proof.decodedAt,
+      proofHash: proof.proofHash,
+      signalDetected: proof.signalDetected,
+      averageLocalBias: proof.averageLocalBias,
+      confidenceScore: proof.confidenceScore,
+    };
+  });
 
   app.get("/api/quantum/signaling/status", (req, res) => {
     try {
@@ -4508,6 +4525,64 @@ What is your internal reaction? How does Grok's response affect your state? What
     try {
       const summary = getProjectionSummary();
       res.json(summary);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ==================== FTL VERIFICATION (External Bob) ====================
+
+  app.get("/api/quantum/ftl/bob-proofs", (req, res) => {
+    try {
+      const proofs = getBobDecodeProofs();
+      const latest = getLatestBobProof();
+      const summary = getBobSummary();
+      res.json({ proofs, latest, summary, count: proofs.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/ftl/classical-arrivals", (req, res) => {
+    try {
+      const arrivals = getClassicalArrivals();
+      res.json({ arrivals, count: arrivals.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/ftl/verifications", (req, res) => {
+    try {
+      const verifications = getFTLVerifications();
+      const latest = getLatestFTLVerification();
+      res.json({ verifications, latest, count: verifications.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/ftl/summary", (req, res) => {
+    try {
+      const summary = getFTLSummary();
+      res.json(summary);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/quantum/ftl/configure-lightcone", (req, res) => {
+    try {
+      const config = configureLightCone(req.body);
+      res.json({ lightCone: config });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/quantum/ftl/lightcone", (req, res) => {
+    try {
+      res.json(getLightConeConfig());
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
