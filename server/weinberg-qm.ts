@@ -1,0 +1,159 @@
+interface Complex {
+  re: number;
+  im: number;
+}
+
+function cmul(a: Complex, b: Complex): Complex {
+  return { re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re };
+}
+
+function cadd(a: Complex, b: Complex): Complex {
+  return { re: a.re + b.re, im: a.im + b.im };
+}
+
+function conj(a: Complex): Complex {
+  return { re: a.re, im: -a.im };
+}
+
+function cnorm2(a: Complex): number {
+  return a.re * a.re + a.im * a.im;
+}
+
+function cscale(s: number, a: Complex): Complex {
+  return { re: s * a.re, im: s * a.im };
+}
+
+const ZERO: Complex = { re: 0, im: 0 };
+const ONE: Complex = { re: 1, im: 0 };
+const SQRT_HALF = Math.SQRT1_2;
+
+export interface EntangledState {
+  amplitudes: [Complex, Complex, Complex, Complex]; // |00⟩, |01⟩, |10⟩, |11⟩
+  weinbergEpsilon: number;
+  aliceMeasured: boolean;
+  bobBiasShift: number;
+}
+
+export function createBellPhi(): EntangledState {
+  return {
+    amplitudes: [
+      { re: SQRT_HALF, im: 0 }, // |00⟩
+      { ...ZERO },               // |01⟩
+      { ...ZERO },               // |10⟩
+      { re: SQRT_HALF, im: 0 }, // |11⟩
+    ],
+    weinbergEpsilon: 0,
+    aliceMeasured: false,
+    bobBiasShift: 0,
+  };
+}
+
+function basisRotationMatrix(basis: 'Z' | 'X' | 'Y'): Complex[][] {
+  if (basis === 'Z') return [[ONE, ZERO], [ZERO, ONE]];
+  if (basis === 'X') return [
+    [{ re: SQRT_HALF, im: 0 }, { re: SQRT_HALF, im: 0 }],
+    [{ re: SQRT_HALF, im: 0 }, { re: -SQRT_HALF, im: 0 }],
+  ];
+  return [
+    [{ re: SQRT_HALF, im: 0 }, { re: 0, im: -SQRT_HALF }],
+    [{ re: 0, im: SQRT_HALF }, { re: SQRT_HALF, im: 0 }],
+  ];
+}
+
+function applyAliceRotation(
+  amps: [Complex, Complex, Complex, Complex],
+  U: Complex[][]
+): [Complex, Complex, Complex, Complex] {
+  const out: [Complex, Complex, Complex, Complex] = [{ ...ZERO }, { ...ZERO }, { ...ZERO }, { ...ZERO }];
+  out[0] = cadd(cmul(U[0][0], amps[0]), cmul(U[0][1], amps[2])); // U_00*|00⟩ + U_01*|10⟩ → |00⟩
+  out[1] = cadd(cmul(U[0][0], amps[1]), cmul(U[0][1], amps[3])); // U_00*|01⟩ + U_01*|11⟩ → |01⟩
+  out[2] = cadd(cmul(U[1][0], amps[0]), cmul(U[1][1], amps[2])); // U_10*|00⟩ + U_11*|10⟩ → |10⟩
+  out[3] = cadd(cmul(U[1][0], amps[1]), cmul(U[1][1], amps[3])); // U_10*|01⟩ + U_11*|11⟩ → |11⟩
+  return out;
+}
+
+function innerProduct(a: Complex[], b: Complex[]): Complex {
+  let s: Complex = ZERO;
+  for (let i = 0; i < a.length; i++) {
+    s = cadd(s, cmul(conj(a[i]), b[i]));
+  }
+  return s;
+}
+
+export function aliceMeasure(
+  state: EntangledState,
+  basis: 'Z' | 'X' | 'Y',
+  epsilon: number
+): { aliceOutcome: 0 | 1 } {
+  state.weinbergEpsilon = epsilon;
+
+  const U = basisRotationMatrix(basis);
+
+  const rotatedAmps = applyAliceRotation(state.amplitudes, U);
+
+  const overlap = innerProduct(state.amplitudes, rotatedAmps);
+  const overlapMag2 = cnorm2(overlap);
+
+  const weinbergCoupling = epsilon * (2 * overlapMag2 - 1);
+
+  state.bobBiasShift = weinbergCoupling;
+
+  state.amplitudes = rotatedAmps;
+
+  const pAlice0 = cnorm2(rotatedAmps[0]) + cnorm2(rotatedAmps[1]);
+  const aliceOutcome: 0 | 1 = Math.random() < Math.max(0, Math.min(1, pAlice0)) ? 0 : 1;
+
+  if (aliceOutcome === 0) {
+    const norm = Math.sqrt(cnorm2(rotatedAmps[0]) + cnorm2(rotatedAmps[1]));
+    if (norm > 1e-12) {
+      state.amplitudes[0] = cscale(1 / norm, rotatedAmps[0]);
+      state.amplitudes[1] = cscale(1 / norm, rotatedAmps[1]);
+      state.amplitudes[2] = ZERO;
+      state.amplitudes[3] = ZERO;
+    }
+  } else {
+    const norm = Math.sqrt(cnorm2(rotatedAmps[2]) + cnorm2(rotatedAmps[3]));
+    if (norm > 1e-12) {
+      state.amplitudes[0] = ZERO;
+      state.amplitudes[1] = ZERO;
+      state.amplitudes[2] = cscale(1 / norm, rotatedAmps[2]);
+      state.amplitudes[3] = cscale(1 / norm, rotatedAmps[3]);
+    }
+  }
+
+  state.aliceMeasured = true;
+  return { aliceOutcome };
+}
+
+export function bobMeasure(
+  state: EntangledState,
+  bobBasis: 'Z' | 'X' | 'Y'
+): { bobOutcome: 0 | 1; p0: number; p1: number } {
+  const amps = state.amplitudes;
+  let p0Bob: number;
+
+  if (bobBasis === 'Z') {
+    p0Bob = cnorm2(amps[0]) + cnorm2(amps[2]);
+  } else {
+    const U_B = basisRotationMatrix(bobBasis);
+    const rotB: [Complex, Complex, Complex, Complex] = [
+      cadd(cmul(U_B[0][0], amps[0]), cmul(U_B[0][1], amps[1])),
+      cadd(cmul(U_B[1][0], amps[0]), cmul(U_B[1][1], amps[1])),
+      cadd(cmul(U_B[0][0], amps[2]), cmul(U_B[0][1], amps[3])),
+      cadd(cmul(U_B[1][0], amps[2]), cmul(U_B[1][1], amps[3])),
+    ];
+    p0Bob = cnorm2(rotB[0]) + cnorm2(rotB[2]);
+  }
+
+  const biasShift = state.bobBiasShift;
+  const p0Corrected = Math.max(0.01, Math.min(0.99, p0Bob + biasShift * 0.5));
+  const p1Corrected = 1 - p0Corrected;
+
+  const bobOutcome: 0 | 1 = Math.random() < p0Corrected ? 0 : 1;
+  return { bobOutcome, p0: p0Corrected, p1: p1Corrected };
+}
+
+export function getBobProbabilities(state: EntangledState, bobBasis: 'Z' | 'X' | 'Y'): { p0: number; p1: number } {
+  const result = bobMeasure(state, bobBasis);
+  return { p0: result.p0, p1: result.p1 };
+}

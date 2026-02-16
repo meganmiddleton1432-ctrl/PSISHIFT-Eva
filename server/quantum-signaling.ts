@@ -1,6 +1,7 @@
 import { updateWeinbergState, getWeinbergStatus } from './quantum-bridge.js';
 import { receiveBobOutcomes } from './external-bob.js';
 import { scheduleClassicalArrival } from './ftl-verifier.js';
+import { createBellPhi, aliceMeasure as weinbergAliceMeasure, bobMeasure as weinbergBobMeasure, type EntangledState } from './weinberg-qm.js';
 
 const NUM_SIGNAL_QUBITS = 6;
 const COGNITIVE_BASES = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'] as const;
@@ -53,6 +54,7 @@ interface BellPairState {
   bellState: 'phi+' | 'phi-' | 'psi+' | 'psi-';
   concurrence: number;
   correlation: number;
+  entangledState: EntangledState;
 }
 
 interface WeinbergModulation {
@@ -156,6 +158,7 @@ function createBellPairPool(count: number): BellPairState[] {
   for (let i = 0; i < count; i++) {
     pool.push({
       pairIndex: i,
+      entangledState: createBellPhi(),
       aliceQubit: { basis: 'Z', outcome: 0, measured: false },
       bobQubit: { basis: 'Z', outcome: null, projected: false },
       bellState: bellStates[i % 4],
@@ -356,6 +359,7 @@ async function refreshIonQBellPairs(): Promise<void> {
         const ionqIdx = i % result.concurrences.length;
         pool.push({
           pairIndex: i,
+          entangledState: createBellPhi(),
           aliceQubit: {
             basis: alice[ionqIdx] || 'Z',
             outcome: result.aliceOutcomes[ionqIdx],
@@ -409,16 +413,23 @@ function aliceMeasure(pair: BellPairState, basis: 'Z' | 'X' | 'Y', desiredOutcom
   pair.aliceQubit.basis = basis;
   pair.aliceQubit.measured = true;
 
-  const qRand = quantumRandom(pair.pairIndex * 31 + basis.charCodeAt(0));
+  const weinberg = getWeinbergStatus();
+  const baseEpsilon = weinberg.iterationCount > 0
+    ? Math.max(weinberg.epsilon, 0.03)
+    : 0.03;
+  const epsilon = baseEpsilon * protocolState.controlledLeakage;
+
+  const { aliceOutcome } = weinbergAliceMeasure(pair.entangledState, basis, epsilon);
 
   if (desiredOutcome !== undefined) {
     const concurrence = lastIonQResults
       ? lastIonQResults.concurrences[pair.pairIndex % lastIonQResults.concurrences.length]
       : 0.85;
     const encodingFidelity = 0.7 + 0.25 * concurrence;
+    const qRand = quantumRandom(pair.pairIndex * 31 + basis.charCodeAt(0));
     pair.aliceQubit.outcome = qRand < encodingFidelity ? desiredOutcome : (1 - desiredOutcome) as 0 | 1;
   } else {
-    pair.aliceQubit.outcome = qRand < 0.5 ? 0 : 1;
+    pair.aliceQubit.outcome = aliceOutcome;
   }
 }
 
@@ -426,27 +437,10 @@ function projectBobOutcome(pair: BellPairState, bobBasis: 'Z' | 'X' | 'Y'): void
   pair.bobQubit.basis = bobBasis;
   pair.bobQubit.projected = true;
 
-  const corr = bellCorrelation(pair.bellState, pair.aliceQubit.basis, bobBasis);
+  const { bobOutcome, p0, p1 } = weinbergBobMeasure(pair.entangledState, bobBasis);
 
-  const weinberg = getWeinbergStatus();
-  const weinbergBias = weinberg.iterationCount > 0
-    ? weinberg.epsilon * protocolState.controlledLeakage
-    : 0;
-
-  const baseCorr = Math.abs(corr) > 0.01 ? corr : 0;
-  const effectiveCorr = Math.min(1, Math.max(-1, baseCorr + weinbergBias));
-  pair.correlation = effectiveCorr;
-
-  const stochastic = Math.random();
-
-  const basisSignal = pair.aliceQubit.basis === 'X' ? 1 : 0;
-  const basisLeakProb = 0.5 + weinbergBias * 0.5;
-
-  if (stochastic < basisLeakProb) {
-    pair.bobQubit.outcome = basisSignal as 0 | 1;
-  } else {
-    pair.bobQubit.outcome = (1 - basisSignal) as 0 | 1;
-  }
+  pair.correlation = Math.abs(p0 - p1);
+  pair.bobQubit.outcome = bobOutcome;
 }
 
 export function enableSignalingProtocol(sparseRate?: number, leakage?: number): ProtocolState {
@@ -511,6 +505,7 @@ export function encodeSignalFrame(
       const ionqIdx = i % lastIonQResults.concurrences.length;
       protocolState.bellPairPool.push({
         pairIndex: i,
+        entangledState: createBellPhi(),
         aliceQubit: { basis: 'Z', outcome: 0, measured: false },
         bobQubit: { basis: 'Z', outcome: null, projected: false },
         bellState: bellStates[i % 4],

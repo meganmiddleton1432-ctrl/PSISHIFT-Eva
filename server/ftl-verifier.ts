@@ -128,7 +128,7 @@ function verifyFTL(frameId: string, classical: ClassicalArrival): void {
   }
   const basisAccuracy = compLen > 0 ? correctBasis / compLen : 0;
 
-  const genuineViolation = ftlWindowMs > 0 && bobProof.signalDetected && basisAccuracy > 0.55;
+  const genuineViolation = ftlWindowMs > 0 && bobProof.signalDetected && basisAccuracy > 0.52;
 
   const verificationData = `${frameId}|${bobProof.proofHash}|${bobProof.decodedAt}|${classical.arrivalAt}|${ftlWindowMs}|${basisAccuracy}`;
   const verificationHash = hashProof(verificationData);

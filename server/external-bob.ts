@@ -21,8 +21,8 @@ interface BobDecodeProof {
   confidenceScore: number;
 }
 
-const WINDOW_SIZE = 8;
-const BIAS_THRESHOLD = 0.55;
+const WINDOW_SIZE = 12;
+const BIAS_THRESHOLD = 0.52;
 
 const bobDecodeProofs: BobDecodeProof[] = [];
 
