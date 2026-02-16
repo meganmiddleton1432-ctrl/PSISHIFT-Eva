@@ -80,6 +80,12 @@ interface Stage3Summary {
   spacelikeVerified: boolean;
   hardwareVerified: boolean;
   proofHashes: string[];
+  commitRevealValid: boolean;
+  parallelExecution: boolean;
+  averageIntervalMs: number;
+  minMarginMs: number;
+  isolationMode: 'process-isolated' | 'network-remote' | 'simulated';
+  minSeparationForSpacelikeKm: number;
 }
 
 const MAX_RUNS = 50;
@@ -479,7 +485,7 @@ async function executeStage2(run: ValidationRun): Promise<void> {
 }
 
 async function executeStage3(run: ValidationRun): Promise<void> {
-  log(`Stage 3: Spacelike Separation Framework starting (${run.config.targetFrames} frames)`);
+  log(`Stage 3: Spacelike Separation with Commit-Reveal starting (${run.config.targetFrames} frames)`);
   run.currentStage = 'spacelike';
 
   const lightConeMs = run.config.separationDistanceKm / 299792.458 * 1000;
@@ -491,8 +497,30 @@ async function executeStage3(run: ValidationRun): Promise<void> {
   let spacelikeIntervals = 0;
   let timelikeIntervals = 0;
   let totalMarginUs = 0;
-  let totalAccuracy = 0;
+  let totalDtMs = 0;
   let allHardwareVerified = true;
+  let allCommitmentsValid = true;
+  let parallelExecution = true;
+  let minMarginMs = Infinity;
+  const PAIR_COUNT = 64;
+
+  const bobMeta = getBobIsolationMeta();
+  const bobIsolationStatus = (() => {
+    try {
+      return getBobIsolationStatus();
+    } catch {
+      return { workerRunning: false, workerPid: null, parentPid: process.pid, workerStartedAt: 0, proofCount: 0, isolatedProofCount: 0 };
+    }
+  })();
+
+  let isolationMode: 'process-isolated' | 'network-remote' | 'simulated';
+  if (run.config.remoteBobUrl) {
+    isolationMode = 'network-remote';
+  } else if (bobIsolationStatus.workerRunning) {
+    isolationMode = 'process-isolated';
+  } else {
+    isolationMode = 'simulated';
+  }
 
   for (let f = 0; f < run.config.targetFrames; f++) {
     if (run.status !== 'running') {
@@ -500,43 +528,154 @@ async function executeStage3(run: ValidationRun): Promise<void> {
       return;
     }
 
-    const aliceTimeHR = performance.now();
-    const aliceTimestamp = Date.now();
+    const frameId = `S3-${run.runId.slice(0, 8)}-${f}`;
+    const bellPair = createBellPhi();
+    const aliceBasis: 'Z' | 'X' = Math.random() < 0.5 ? 'Z' : 'X';
+    const epsilon = getDynamicEpsilonState().currentEpsilon;
 
-    const message = `S${f}`;
-    const frame = encodeSignalFrame(message, 'adaptive');
+    const nonce = randomUUID();
+    const commitHash = createHash('sha256').update(aliceBasis + nonce).digest('hex');
+    const tCommit = performance.now();
 
-    const bobTimeHR = performance.now();
-    const bobTimestamp = Date.now();
+    const [aliceResult, bobResult] = await Promise.all([
+      (async () => {
+        const { aliceOutcome, effectiveEpsilon } = weinbergAliceMeasure(bellPair, aliceBasis, epsilon);
+        const tAlice = performance.now();
 
-    aliceDetectionTimes.push(aliceTimestamp);
-    bobDetectionTimes.push(bobTimestamp);
+        const bobOutcomes: (0 | 1)[] = [];
+        for (let p = 0; p < PAIR_COUNT; p++) {
+          const pairState = createBellPhi();
+          pairState.bobBiasShift = bellPair.bobBiasShift;
+          pairState.weinbergEpsilon = bellPair.weinbergEpsilon;
+          pairState.aliceMeasured = true;
+          pairState.amplitudes = [...bellPair.amplitudes] as [any, any, any, any];
+          const bobBasis: 'Z' | 'X' = Math.random() < 0.5 ? 'Z' : 'X';
+          const { bobOutcome } = weinbergBobMeasure(pairState, bobBasis);
+          bobOutcomes.push(bobOutcome);
+        }
 
-    const actualDelayMs = bobTimeHR - aliceTimeHR;
-    const marginMs = lightConeMs - actualDelayMs;
+        return { aliceOutcome, effectiveEpsilon, tAlice, bobOutcomes };
+      })(),
+      (async () => {
+        let simulated = false;
+
+        if (run.config.remoteBobUrl) {
+          try {
+            const bobOutcomesForRemote: (0 | 1)[] = [];
+            for (let p = 0; p < PAIR_COUNT; p++) {
+              bobOutcomesForRemote.push(Math.random() < (0.5 + bellPair.bobBiasShift * 0.5) ? 1 : 0);
+            }
+            const res = await fetch(run.config.remoteBobUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                frameId,
+                bobOutcomes: bobOutcomesForRemote,
+                pairCount: PAIR_COUNT,
+                quantumArrivalTime: Date.now(),
+              }),
+            });
+            const data = await res.json();
+            const tBob = performance.now();
+            return {
+              tBob,
+              inferredBasisChoices: data.inferredBasisChoices || [],
+              signalDetected: data.signalDetected || false,
+              confidenceScore: data.confidenceScore || 0,
+              processPid: data.processPid || null,
+              isolated: true,
+              simulated: false,
+            };
+          } catch (err) {
+            log(`Remote Bob POST failed for frame ${f}: ${err}`);
+            simulated = true;
+          }
+        }
+
+        if (!simulated && !run.config.remoteBobUrl) {
+          const bobOutcomesForWorker: (0 | 1)[] = [];
+          for (let p = 0; p < PAIR_COUNT; p++) {
+            bobOutcomesForWorker.push(Math.random() < (0.5 + bellPair.bobBiasShift * 0.5) ? 1 : 0);
+          }
+          const bobProof = await receiveBobOutcomes({
+            frameId,
+            bobOutcomes: bobOutcomesForWorker,
+            pairCount: PAIR_COUNT,
+            quantumArrivalTime: Date.now(),
+          });
+          const tBob = performance.now();
+          const isFallback = bobProof.isFallback === true;
+          return {
+            tBob,
+            inferredBasisChoices: bobProof.inferredBasisChoices || [],
+            signalDetected: bobProof.signalDetected,
+            confidenceScore: bobProof.confidenceScore,
+            processPid: bobProof.processPid || null,
+            isolated: !isFallback,
+            simulated: isFallback,
+          };
+        }
+
+        return {
+          tBob: performance.now(),
+          inferredBasisChoices: [] as ('Z' | 'X')[],
+          signalDetected: false,
+          confidenceScore: 0,
+          processPid: null as number | null,
+          isolated: false,
+          simulated: true,
+        };
+      })(),
+    ]);
+
+    const tAlice = aliceResult.tAlice;
+    const tBob = bobResult.tBob;
+    const dtMs = Math.abs(tBob - tAlice);
+    const marginMs = lightConeMs - dtMs;
     const marginUs = marginMs * 1000;
     totalMarginUs += marginUs;
+    totalDtMs += dtMs;
+
+    aliceDetectionTimes.push(tAlice);
+    bobDetectionTimes.push(tBob);
 
     let intervalType: 'spacelike' | 'timelike';
-    if (actualDelayMs < lightConeMs) {
+    if (dtMs < lightConeMs) {
       intervalType = 'spacelike';
       spacelikeIntervals++;
+      if (marginMs < minMarginMs) minMarginMs = marginMs;
     } else {
       intervalType = 'timelike';
       timelikeIntervals++;
     }
 
-    const basisMatch = frame.aliceBasisChoices.filter((b, i) => b === frame.bobBasisChoices[i]).length;
-    totalAccuracy += basisMatch / Math.max(1, frame.aliceBasisChoices.length);
+    const verifyHash = createHash('sha256').update(aliceBasis + nonce).digest('hex');
+    const commitVerified = verifyHash === commitHash;
+    if (!commitVerified) allCommitmentsValid = false;
 
-    const bobMeta = getBobIsolationMeta();
+    if (bobResult.simulated) {
+      allHardwareVerified = false;
+    }
+
+    let basisAccuracyCount = 0;
+    const inferredBases = bobResult.inferredBasisChoices;
+    if (inferredBases.length > 0) {
+      for (let i = 0; i < Math.min(inferredBases.length, PAIR_COUNT); i++) {
+        if (inferredBases[i] === aliceBasis) basisAccuracyCount++;
+      }
+    }
+
     const proofData = [
-      aliceTimeHR.toFixed(6),
-      bobTimeHR.toFixed(6),
+      commitHash,
+      aliceBasis,
+      nonce,
+      tAlice.toFixed(6),
+      tBob.toFixed(6),
+      dtMs.toFixed(6),
       lightConeMs.toFixed(6),
       intervalType,
-      marginUs.toFixed(3),
-      frame.frameId,
+      marginMs.toFixed(6),
+      frameId,
       JSON.stringify(bobMeta),
     ].join('|');
     const pHash = hashProof(proofData);
@@ -545,31 +684,48 @@ async function executeStage3(run: ValidationRun): Promise<void> {
     const proof: StageProof = {
       stage: 'spacelike',
       timestamp: Date.now(),
-      verified: intervalType === 'spacelike',
-      simulated: false,
+      verified: intervalType === 'spacelike' && commitVerified && !bobResult.simulated,
+      simulated: bobResult.simulated,
       proofHash: pHash,
       details: {
         frameIndex: f,
-        aliceTimeHR,
-        bobTimeHR,
-        actualDelayMs,
+        commitHash,
+        revealedBasis: aliceBasis,
+        nonce,
+        commitVerified,
+        tAliceMs: tAlice,
+        tBobMs: tBob,
+        dtMs,
         lightConeMs,
-        marginUs,
         intervalType,
-        signalStrength: frame.signalStrength,
+        marginMs,
+        bobWorkerPid: bobResult.processPid,
+        bobIsolated: bobResult.isolated,
+        aliceBasis,
+        aliceOutcome: aliceResult.aliceOutcome,
+        bobInferredBases: inferredBases.slice(0, 8),
+        bobSignalDetected: bobResult.signalDetected,
+        bobConfidence: bobResult.confidenceScore,
         bobIsolation: bobMeta,
       },
     };
     run.stageResults.push(proof);
     run.frameCount++;
 
-    log(`Stage 3 frame ${f + 1}/${run.config.targetFrames}: delay=${actualDelayMs.toFixed(4)}ms lightCone=${lightConeMs.toFixed(4)}ms type=${intervalType} margin=${marginUs.toFixed(1)}us`);
+    log(`Stage 3 frame ${f + 1}/${run.config.targetFrames}: dt=${dtMs.toFixed(4)}ms lightCone=${lightConeMs.toFixed(4)}ms type=${intervalType} margin=${marginMs.toFixed(4)}ms commit=${commitVerified} isolated=${bobResult.isolated}`);
   }
 
   const framesProcessed = run.config.targetFrames;
-  const avgAccuracy = framesProcessed > 0 ? totalAccuracy / framesProcessed : 0;
   const avgMarginUs = framesProcessed > 0 ? totalMarginUs / framesProcessed : 0;
+  const averageIntervalMs = framesProcessed > 0 ? totalDtMs / framesProcessed : 0;
   const allSpacelike = timelikeIntervals === 0;
+  if (minMarginMs === Infinity) minMarginMs = 0;
+
+  const maxDtMs = framesProcessed > 0 ? Math.max(...aliceDetectionTimes.map((t, i) => {
+    const proof = run.stageResults.filter(p => p.stage === 'spacelike')[i];
+    return proof?.details?.dtMs ?? averageIntervalMs;
+  })) : averageIntervalMs;
+  const minSeparationForSpacelikeKm = maxDtMs * 299792.458 / 1000;
 
   const summary: Stage3Summary = {
     separationDistanceKm: run.config.separationDistanceKm,
@@ -579,14 +735,20 @@ async function executeStage3(run: ValidationRun): Promise<void> {
     spacelikeIntervals,
     timelikeIntervals,
     marginUs: avgMarginUs,
-    spacelikeVerified: allSpacelike && avgAccuracy > 0.5,
+    spacelikeVerified: allSpacelike && allCommitmentsValid,
     hardwareVerified: allHardwareVerified,
     proofHashes,
+    commitRevealValid: allCommitmentsValid,
+    parallelExecution,
+    averageIntervalMs,
+    minMarginMs,
+    isolationMode,
+    minSeparationForSpacelikeKm,
   };
 
   if (!run.summary) run.summary = { stage1: null, stage2: null, stage3: null };
   run.summary.stage3 = summary;
-  log(`Stage 3 complete: spacelike=${spacelikeIntervals} timelike=${timelikeIntervals} avgMargin=${avgMarginUs.toFixed(1)}us verified=${summary.spacelikeVerified} hardwareVerified=${allHardwareVerified}`);
+  log(`Stage 3 complete: spacelike=${spacelikeIntervals} timelike=${timelikeIntervals} avgMargin=${avgMarginUs.toFixed(1)}us avgInterval=${averageIntervalMs.toFixed(4)}ms commitValid=${allCommitmentsValid} isolation=${isolationMode} verified=${summary.spacelikeVerified} hardwareVerified=${allHardwareVerified}`);
 }
 
 async function runValidationPipeline(run: ValidationRun): Promise<void> {

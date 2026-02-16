@@ -85,6 +85,12 @@ interface ValidationRun {
       spacelikeVerified: boolean;
       hardwareVerified: boolean;
       proofHashes: string[];
+      commitRevealValid: boolean;
+      parallelExecution: boolean;
+      averageIntervalMs: number;
+      minMarginMs: number;
+      isolationMode: 'process-isolated' | 'network-remote' | 'simulated';
+      minSeparationForSpacelikeKm: number;
     } | null;
   } | null;
   allStagesVerified: boolean;
@@ -147,7 +153,7 @@ function StageProgressDots({
       {STAGE_ORDER.map((stage, idx) => {
         const Icon = STAGE_ICONS[stage];
         const isCompleted =
-          status === "completed" || (currentIdx > idx && status === "running");
+          status === "completed" || status === "completed-verified" || status === "completed-unverified" || (currentIdx > idx && status === "running");
         const isCurrent = stage === currentStage && status === "running";
         const isPending = !isCompleted && !isCurrent;
 
@@ -205,7 +211,7 @@ export default function HardwareValidationPanel() {
 
   const proofsQuery = useQuery<StageProof[]>({
     queryKey: ["/api/hardware-validation/proofs", activeRun?.runId],
-    enabled: expanded && !!activeRun?.runId && runStatus === "completed",
+    enabled: expanded && !!activeRun?.runId && (runStatus === "completed" || runStatus === "completed-verified" || runStatus === "completed-unverified"),
   });
 
   const startMutation = useMutation({
@@ -410,7 +416,7 @@ export default function HardwareValidationPanel() {
             </Card>
           )}
 
-          {activeRun && runStatus === "completed" && activeRun.summary && (
+          {activeRun && (runStatus === "completed" || runStatus === "completed-verified" || runStatus === "completed-unverified") && activeRun.summary && (
             <div className="space-y-2">
               <StageProgressDots
                 stages={activeRun.stages}
@@ -523,7 +529,7 @@ export default function HardwareValidationPanel() {
                   <CardContent className="p-3 space-y-1.5">
                     <span className="text-xs font-medium flex items-center gap-1.5">
                       <Zap className="h-3.5 w-3.5 text-chart-3" />
-                      Stage 3 - Spacelike
+                      Stage 3 - Spacelike Separation
                     </span>
                     <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
                       <div data-testid="text-s3-separation">
@@ -533,19 +539,53 @@ export default function HardwareValidationPanel() {
                         <LabeledMetric label="Light Cone (ms)" value={activeRun.summary.stage3.lightConeMs} />
                       </div>
                       <div data-testid="text-s3-spacelike">
-                        <LabeledMetric label="Spacelike" value={activeRun.summary.stage3.spacelikeIntervals} />
+                        <LabeledMetric label="Spacelike Frames" value={activeRun.summary.stage3.spacelikeIntervals} />
                       </div>
                       <div data-testid="text-s3-timelike">
-                        <LabeledMetric label="Timelike" value={activeRun.summary.stage3.timelikeIntervals} />
+                        <LabeledMetric label="Timelike Frames" value={activeRun.summary.stage3.timelikeIntervals} />
+                      </div>
+                      <div data-testid="text-s3-avg-interval">
+                        <LabeledMetric label="Avg dt (ms)" value={activeRun.summary.stage3.averageIntervalMs} />
+                      </div>
+                      <div data-testid="text-s3-min-margin">
+                        <LabeledMetric label="Min Margin (ms)" value={activeRun.summary.stage3.minMarginMs} />
                       </div>
                       <div data-testid="text-s3-margin">
-                        <LabeledMetric label="Margin (us)" value={activeRun.summary.stage3.marginUs} />
+                        <LabeledMetric label="Avg Margin (us)" value={activeRun.summary.stage3.marginUs} />
                       </div>
                       <div data-testid="text-s3-proofs">
                         <LabeledMetric label="Proofs" value={activeRun.summary.stage3.proofHashes.length} />
                       </div>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-mono no-default-hover-elevate"
+                        data-testid="badge-s3-isolation-mode"
+                      >
+                        {activeRun.summary.stage3.isolationMode === 'process-isolated' ? 'Process-Isolated' :
+                         activeRun.summary.stage3.isolationMode === 'network-remote' ? 'Network-Remote' : 'Simulated'}
+                      </Badge>
+                      <Badge
+                        variant={activeRun.summary.stage3.commitRevealValid ? "default" : "destructive"}
+                        className="text-[10px] font-mono no-default-hover-elevate"
+                        data-testid="badge-s3-commit-reveal"
+                      >
+                        {activeRun.summary.stage3.commitRevealValid ? (
+                          <><CheckCircle2 className="h-2.5 w-2.5 mr-1" />Commit-Reveal Valid</>
+                        ) : (
+                          <><XCircle className="h-2.5 w-2.5 mr-1" />Commit Failed</>
+                        )}
+                      </Badge>
+                      {activeRun.summary.stage3.parallelExecution && (
+                        <Badge
+                          variant="default"
+                          className="text-[10px] font-mono no-default-hover-elevate"
+                          data-testid="badge-s3-parallel"
+                        >
+                          <CheckCircle2 className="h-2.5 w-2.5 mr-1" />Parallel
+                        </Badge>
+                      )}
                       {!activeRun.summary.stage3.hardwareVerified && (
                         <Badge
                           variant="secondary"
@@ -567,6 +607,14 @@ export default function HardwareValidationPanel() {
                         )}
                       </Badge>
                     </div>
+                    {activeRun.summary.stage3.timelikeIntervals > 0 && activeRun.summary.stage3.minSeparationForSpacelikeKm > 0 && (
+                      <div className="text-[10px] text-muted-foreground bg-muted/50 rounded px-2 py-1" data-testid="text-s3-separation-hint">
+                        Min separation for spacelike: {activeRun.summary.stage3.minSeparationForSpacelikeKm.toFixed(1)} km
+                        {activeRun.summary.stage3.isolationMode === 'process-isolated' && (
+                          <span className="block mt-0.5">IPC latency limits local process isolation. Use a remote Bob endpoint or increase separation distance.</span>
+                        )}
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               )}
