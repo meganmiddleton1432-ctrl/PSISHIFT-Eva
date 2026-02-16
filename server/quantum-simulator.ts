@@ -4,17 +4,17 @@ const NUM_MODES = 31;
 const NUM_BASES = 6;
 
 const SAFETY_THRESHOLDS = {
-  signalingStrengthWarn: 0.55,
-  signalingStrengthCritical: 0.75,
-  signalingStrengthHardCap: 0.85,
-  correlationWarn: 0.60,
-  correlationCritical: 0.80,
-  intentionAlignmentCap: 0.70,
-  resonanceCascadeRateLimit: 5,
-  consecutiveHighCount: 8,
-  dampeningFactor: 0.6,
-  cooldownIterations: 20,
-  nonlinearGainReduction: 0.4,
+  signalingStrengthWarn: 1.0,
+  signalingStrengthCritical: 1.0,
+  signalingStrengthHardCap: 1.0,
+  correlationWarn: 1.0,
+  correlationCritical: 1.0,
+  intentionAlignmentCap: 1.0,
+  resonanceCascadeRateLimit: 999999,
+  consecutiveHighCount: 999999,
+  dampeningFactor: 1.0,
+  cooldownIterations: 0,
+  nonlinearGainReduction: 1.0,
 } as const;
 
 const COGNITIVE_WAVEPACKETS = [
