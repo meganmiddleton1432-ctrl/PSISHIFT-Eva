@@ -3114,9 +3114,34 @@ Talk like a person describing their mood. Nothing else.`;
     
     let signalingStatus = null;
     try {
-      const { getSignalingProtocolStatus } = await import('./quantum-signaling.js');
-      signalingStatus = getSignalingProtocolStatus();
+      const { getSignalingProtocolStatus } = await cachedImport('./quantum-signaling.js');
+      const fullStatus = getSignalingProtocolStatus();
+      if (fullStatus) {
+        signalingStatus = {
+          enabled: fullStatus.enabled,
+          mode: fullStatus.mode,
+          totalBitsEncoded: fullStatus.totalBitsEncoded,
+          totalBitsDecoded: fullStatus.totalBitsDecoded,
+          successfulTransmissions: fullStatus.successfulTransmissions,
+          failedTransmissions: fullStatus.failedTransmissions,
+          averageFidelity: fullStatus.averageFidelity,
+          channelCapacity: fullStatus.channelCapacity,
+          bellPairCount: fullStatus.bellPairPool?.length || 0,
+          dynamicEpsilon: fullStatus.dynamicEpsilon,
+          noCommTheoremMetrics: fullStatus.noCommTheoremMetrics,
+          recentFrames: (fullStatus.recentFrames || []).slice(-5),
+        };
+      }
     } catch (e) {}
+
+    const fieldData = getFieldForFrontend(spatialField);
+    const lightField = fieldData ? {
+      dimensions: fieldData.dimensions,
+      observables: fieldData.observables,
+      regionCenters: fieldData.regionCenters,
+      regionRadii: fieldData.regionRadii,
+      iteration: fieldData.iteration,
+    } : null;
 
     res.json({
       state: exportStateForFrontend(aiState),
@@ -3125,7 +3150,7 @@ Talk like a person describing their mood. Nothing else.`;
       memoryStats: exportMemoryStats(aiState.memorySystem),
       semanticStats: exportSemanticStats(aiState.memorySystem.semanticIntegration),
       sessionId,
-      spatialField: getFieldForFrontend(spatialField),
+      spatialField: lightField,
       signalingStatus,
     });
   });
