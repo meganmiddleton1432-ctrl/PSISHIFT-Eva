@@ -58,7 +58,8 @@ let rateLimitState: RateLimitState = {
 };
 
 const DAILY_QUERY_LIMIT = 100;
-const MIN_QUERY_INTERVAL = 10000; // 10 seconds between queries (was 2s - too aggressive)
+const MIN_QUERY_INTERVAL = 60000; // 60 seconds between queries
+let rateLimitBackoff = 0; // additional backoff when rate-limited by Scrapfly
 const MAX_SEARCHES_PER_CYCLE = Infinity; // no budget limit per cycle
 let searchesThisCycle = 0;
 let currentCycleId = 0;
@@ -241,9 +242,14 @@ function checkRateLimit(): { allowed: boolean; reason?: string } {
     return { allowed: false, reason: 'Daily query limit reached' };
   }
   
-  // Check query interval
-  if (now - rateLimitState.lastQuery < MIN_QUERY_INTERVAL) {
-    return { allowed: false, reason: 'Query rate limit - please wait' };
+  const effectiveInterval = MIN_QUERY_INTERVAL + rateLimitBackoff;
+  if (now - rateLimitState.lastQuery < effectiveInterval) {
+    const waitSec = Math.round((effectiveInterval - (now - rateLimitState.lastQuery)) / 1000);
+    return { allowed: false, reason: `Query cooldown - ${waitSec}s remaining${rateLimitBackoff > 0 ? ' (backoff active)' : ''}` };
+  }
+  
+  if (rateLimitBackoff > 0) {
+    rateLimitBackoff = Math.max(0, rateLimitBackoff - 30000);
   }
   
   return { allowed: true };
@@ -318,6 +324,8 @@ export async function performWebSearch(query: string): Promise<SearchResult[]> {
     );
 
     if (!response.ok) {
+      rateLimitBackoff = Math.min(rateLimitBackoff + 120000, 600000);
+      console.log(`[WebLearning] Scrapfly error ${response.status}, backoff now ${rateLimitBackoff / 1000}s`);
       recordFailedQuery(query, `API error ${response.status}`);
       throw new Error(`Scrapfly API error: ${response.status}`);
     }
