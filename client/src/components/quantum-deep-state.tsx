@@ -46,6 +46,13 @@ interface QuantumState {
   activeModeCount?: number;
   currentK?: number;
   extendedModes?: number[];
+  normDriftStats?: {
+    entries: { operation: string; preNorm: number; postNorm: number; drift: number }[];
+    totalDrift: number;
+    maxDrift: number;
+    microCorrectionApplied: boolean;
+    microCorrectionMagnitude: number;
+  } | null;
 }
 
 const BASIS_NAMES = ["focused", "diffuse", "creative", "analytical", "emotional", "reflective"];
@@ -384,6 +391,44 @@ export function QuantumDeepState({ aiState }: { aiState: any }) {
               </div>
             </CardContent>
           </Card>
+
+          {qs.normDriftStats && (
+            <Card className="border-border/40" data-testid="card-norm-preservation">
+              <CardContent className="p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5">
+                    <Activity className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span className="text-xs font-medium">Norm Preservation</span>
+                  </div>
+                  <Badge variant={qs.normDriftStats.totalDrift < 1e-6 ? "default" : qs.normDriftStats.totalDrift < 1e-3 ? "secondary" : "destructive"} className="text-[10px] font-mono no-default-hover-elevate" data-testid="badge-norm-status">
+                    {qs.normDriftStats.totalDrift < 1e-10 ? "Perfect" : qs.normDriftStats.totalDrift < 1e-6 ? "Excellent" : qs.normDriftStats.totalDrift < 1e-3 ? "Good" : "Drifting"}
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+                  <div data-testid="text-total-drift"><LabeledValue label="Total drift" value={qs.normDriftStats.totalDrift.toExponential(2)} /></div>
+                  <div data-testid="text-max-drift"><LabeledValue label="Max drift" value={qs.normDriftStats.maxDrift.toExponential(2)} /></div>
+                  <div data-testid="text-norm-operations"><LabeledValue label="Operations" value={qs.normDriftStats.entries.length} /></div>
+                  <div data-testid="text-micro-corrected"><LabeledValue label="Micro-corrected" value={qs.normDriftStats.microCorrectionApplied ? "Yes" : "No"} /></div>
+                </div>
+                {qs.normDriftStats.microCorrectionApplied && (
+                  <div className="text-[10px] text-muted-foreground font-mono">
+                    Correction: {qs.normDriftStats.microCorrectionMagnitude.toExponential(2)}
+                  </div>
+                )}
+                {qs.normDriftStats.entries.length > 0 && (
+                  <div className="space-y-0.5">
+                    <span className="text-[10px] text-muted-foreground">Per-operation drift:</span>
+                    {qs.normDriftStats.entries.map((e, i) => (
+                      <div key={i} className="flex items-center justify-between text-[10px] font-mono">
+                        <span className="text-muted-foreground truncate max-w-[120px]">{e.operation.replace(/_/g, ' ')}</span>
+                        <span className={e.drift < 1e-10 ? "text-green-500" : e.drift < 1e-6 ? "text-foreground" : "text-yellow-500"}>{e.drift.toExponential(1)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           <QualiaAttractorsPanel aiState={aiState} />
 

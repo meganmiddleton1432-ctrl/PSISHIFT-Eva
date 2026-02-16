@@ -1334,7 +1334,7 @@ export function createInitialQuantumState(): QuantumState {
   };
 }
 
-function evolveQuantumState(
+export function evolveQuantumState(
   quantum: QuantumState,
   meta: MetaAwareness,
   emotional: EmotionalState,
@@ -4679,6 +4679,18 @@ export function exportStateForFrontend(state: AIState) {
         : null,
       trajectoryMemorySize: (state.quantumState.trajectoryMemory || []).length,
       memoryPotentialStrength: sanitize(state.quantumState.memoryPotentialStrength, 0),
+      normDriftStats: state.quantumState.normDriftStats ? {
+        entries: (state.quantumState.normDriftStats.entries || []).map(e => ({
+          operation: e.operation,
+          preNorm: sanitize(e.preNorm, 1),
+          postNorm: sanitize(e.postNorm, 1),
+          drift: e.drift
+        })),
+        totalDrift: state.quantumState.normDriftStats.totalDrift || 0,
+        maxDrift: state.quantumState.normDriftStats.maxDrift || 0,
+        microCorrectionApplied: state.quantumState.normDriftStats.microCorrectionApplied || false,
+        microCorrectionMagnitude: state.quantumState.normDriftStats.microCorrectionMagnitude || 0
+      } : null,
     },
     entanglementAnchor: state.entanglementAnchor
       ? getEntanglementAnchorForFrontend(state.entanglementAnchor)
