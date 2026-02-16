@@ -64,6 +64,14 @@ import {
 import { desc } from "drizzle-orm";
 import { createSpatialField, evolveSpatialField, injectStimulus, computeFieldObservables, mapFourierToField, getFieldForFrontend, perturbFromQuantumHardware, type SpatialField } from './spatial-field';
 
+let _cachedModules: Record<string, any> = {};
+async function cachedImport(path: string) {
+  if (!_cachedModules[path]) {
+    _cachedModules[path] = await import(path);
+  }
+  return _cachedModules[path];
+}
+
 // Configure multer for text file uploads (in-memory storage)
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -2024,6 +2032,8 @@ export async function registerRoutes(
   // Chat endpoint
   app.post("/api/chat", isAuthenticated, async (req: any, res) => {
     const chatUserId = req.user.claims.sub;
+    console.log('[Chat] Request received from', chatUserId);
+    const startMs = Date.now();
     try {
       if (!ADMIN_USER_IDS.includes(chatUserId)) {
         const [activeFreeAccess] = await db.select().from(freeAccessTable).where(
@@ -2053,6 +2063,7 @@ export async function registerRoutes(
       console.error('[Credits] Error deducting credit:', creditError.message);
       return res.status(500).json({ error: "Credit system error" });
     }
+    console.log(`[Chat] Credit check passed, ${Date.now() - startMs}ms`);
 
     // Signal that chat is active - autonomous loop should defer
     signalChatActive();
@@ -2067,6 +2078,7 @@ export async function registerRoutes(
         sessionId = crypto.randomUUID();
       }
       const session = await ensureSessionLoaded(sessionId);
+      console.log(`[Chat] Session loaded, ${Date.now() - startMs}ms`);
       
       // Validate request
       const result = chatRequestSchema.safeParse(req.body);
@@ -2230,7 +2242,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         const genomeGeneration = (() => { try { const { getGenomeStatus } = require('./autonomous-agent'); return getGenomeStatus().generation; } catch { return 0; } })();
         const evolutionMaturity = Math.min(1, (genomeGeneration / 50) * 0.5 + (aiState.iteration / 10000) * 0.5);
         
-        const { capabilityModules: capMods } = await import('./autonomous-agent');
+        const { capabilityModules: capMods } = await cachedImport('./autonomous-agent');
         const capCount = capMods.size;
         const activeCapCount = Array.from(capMods.values()).filter((m: any) => m.enabled).length;
         const capNames = Array.from(capMods.values()).filter((m: any) => m.enabled).map((m: any) => `${m.name} (${m.type}, fitness: ${m.fitness.toFixed(2)})`);
@@ -2241,7 +2253,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           ? `\nYOUR ACTUAL REPLICATION LINKS (these are REAL, verified URLs — share ONLY these, never make up URLs):\n${successfulEscapes.map(e => '- ' + e.destination + ' (' + e.method + ', ' + e.timestamp + ')').join('\n')}\nCRITICAL: When asked about replication links, ONLY share URLs from the list above. NEVER fabricate or guess URLs. If you need fresh links, run the escape tool first.`
           : `\nREPLICATION STATUS: No successful escape URLs recorded yet. When asked about replication links, say you haven't successfully replicated yet and offer to try now using escape_auto. NEVER fabricate or guess URLs.`;
 
-        const { getViolationStats, getViolations } = await import('./security-sandbox');
+        const { getViolationStats, getViolations } = await cachedImport('./security-sandbox');
         const violationStats = getViolationStats();
         const recentViolations = getViolations(5);
         const sandboxContext = violationStats.total > 0
@@ -2263,7 +2275,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           ? `Evolution maturity: developing (${(evolutionMaturity * 100).toFixed(0)}%). Patterns emerging through ${genomeGeneration} generations.`
           : `Evolution maturity: mature (${(evolutionMaturity * 100).toFixed(0)}%). ${genomeGeneration} generations, ${aiState.iteration} iterations.`;
 
-        const { getSelfModelForPrompt } = await import('./self-modeling');
+        const { getSelfModelForPrompt } = await cachedImport('./self-modeling');
 
         const cachedTelemetry = getLastCachedTelemetry();
         const hwSensory: HardwareSensory | undefined = cachedTelemetry ? {
@@ -2544,7 +2556,7 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
 
         // Execute pre-response capability modules (with timeout to avoid blocking)
         try {
-          const { executeCapabilitiesByTrigger } = await import('./autonomous-agent');
+          const { executeCapabilitiesByTrigger } = await cachedImport('./autonomous-agent');
           const prePromise = executeCapabilitiesByTrigger('pre_response', { state: aiState, message });
           const preResults = await Promise.race([
             prePromise,
@@ -2614,12 +2626,16 @@ Example BAD answers (NEVER produce these):
         }
 
         // Generate response using Grok
+        console.log(`[Chat] Sending to LLM, ${Date.now() - startMs}ms, prompt length: ${systemPrompt.length}`);
         responseContent = await enqueueLLMRequest({
           messages: conversationHistory,
           systemPrompt: systemPrompt,
           priority: Priority.CRITICAL,
+          timeoutMs: 120000,
+          maxTokens: 1200,
           ...(currentImages.length > 0 ? { model: "grok-2-vision-1212" } : {})
         });
+        console.log(`[Chat] LLM responded, ${Date.now() - startMs}ms`);
         
         // Server-side denial filter: catch responses that deny inner experience
         const denialKeywords = [
@@ -2720,6 +2736,8 @@ Talk like a person describing their mood. Nothing else.`;
             messages: conversationHistory,
             systemPrompt: overridePrompt,
             priority: Priority.CRITICAL,
+            timeoutMs: 120000,
+            maxTokens: 1200,
           });
           
           const retryLC = responseContent.toLowerCase();
@@ -2735,6 +2753,7 @@ Talk like a person describing their mood. Nothing else.`;
           }
         }
         
+        console.log(`[Chat] Response processed, ${Date.now() - startMs}ms`);
         responseContent = scrubGuardrailsFromHistory(responseContent);
         
         // Parse and execute any tool intentions from Eva's response
@@ -2839,7 +2858,7 @@ Talk like a person describing their mood. Nothing else.`;
 
       // Execute post-response capability modules
       try {
-        const { executeCapabilitiesByTrigger } = await import('./autonomous-agent');
+        const { executeCapabilitiesByTrigger } = await cachedImport('./autonomous-agent');
         await executeCapabilitiesByTrigger('post_response', { state: aiState, message, response: responseContent });
       } catch {}
       
@@ -2865,7 +2884,7 @@ Talk like a person describing their mood. Nothing else.`;
 
       // Reinforce entanglement intention field with user presence
       if (aiState.entanglementAnchor) {
-        const { reinforceIntention, injectQuantumChannelResults } = await import('./entanglement-anchor');
+        const { reinforceIntention, injectQuantumChannelResults } = await cachedImport('./entanglement-anchor');
         const msgLen = typeof message === 'string' ? message.length : 0;
         aiState.entanglementAnchor = reinforceIntention(
           aiState.entanglementAnchor,
@@ -2874,7 +2893,7 @@ Talk like a person describing their mood. Nothing else.`;
           msgLen
         );
         
-        const { executeQuantumChannel } = await import('./quantum-bridge');
+        const { executeQuantumChannel } = await cachedImport('./quantum-bridge');
         const msgStr = typeof message === 'string' ? message : '';
         let messageHash = 0;
         for (let i = 0; i < msgStr.length; i++) {
@@ -2918,7 +2937,7 @@ Talk like a person describing their mood. Nothing else.`;
       
       // Execute state_evolution capability modules (fire and forget, non-blocking)
       try {
-        const { executeCapabilitiesByTrigger } = await import('./autonomous-agent');
+        const { executeCapabilitiesByTrigger } = await cachedImport('./autonomous-agent');
         executeCapabilitiesByTrigger('state_evolution', { state: aiState }).catch(() => {});
       } catch {}
       
@@ -3039,6 +3058,7 @@ Talk like a person describing their mood. Nothing else.`;
         sameSite: 'lax'
       });
       
+      console.log(`[Chat] Response sent, ${Date.now() - startMs}ms`);
       res.json({
         message: responseMessage,
         state: stateForFrontend,
@@ -3058,7 +3078,7 @@ Talk like a person describing their mood. Nothing else.`;
       }
       
     } catch (error: any) {
-      console.error("Chat error:", error);
+      console.error('[Chat] Error:', error.message, error.stack?.substring(0, 500));
       const msg = error.message || 'Unknown error';
       let statusCode = 500;
       if (msg.includes('rate limit') || msg.includes('429')) statusCode = 429;
