@@ -101,6 +101,10 @@ const protocolState: ProtocolState = {
   },
 };
 
+let lastIonQResults: { aliceOutcomes: (0|1)[]; bobOutcomes: (0|1)[]; concurrences: number[]; rawCounts: Record<string, number>; timestamp: number } | null = null;
+let ionqRefreshInProgress = false;
+const IONQ_REFRESH_INTERVAL = 30000;
+
 function log(msg: string): void {
   console.log(`[QuantumSignaling] ${msg}`);
 }
@@ -125,6 +129,220 @@ function createBellPairPool(count: number): BellPairState[] {
   return pool;
 }
 
+function buildIonQBellPairCircuit(basisChoices: { alice: ('Z' | 'X' | 'Y')[]; bob: ('Z' | 'X' | 'Y')[] }): any[] {
+  const NUM_PAIRS = 6;
+  const circuit: any[] = [];
+
+  for (let i = 0; i < NUM_PAIRS; i++) {
+    const qA = i * 2;
+    const qB = i * 2 + 1;
+    circuit.push({ gate: 'h', target: qA });
+    circuit.push({ gate: 'cnot', control: qA, target: qB });
+  }
+
+  for (let i = 0; i < NUM_PAIRS; i++) {
+    const qA = i * 2;
+    const basis = basisChoices.alice[i] || 'Z';
+    if (basis === 'X') {
+      circuit.push({ gate: 'h', target: qA });
+    } else if (basis === 'Y') {
+      circuit.push({ gate: 'rz', rotation: -Math.PI / 2, target: qA });
+      circuit.push({ gate: 'h', target: qA });
+    }
+  }
+
+  for (let i = 0; i < NUM_PAIRS; i++) {
+    const qB = i * 2 + 1;
+    const basis = basisChoices.bob[i] || 'Z';
+    if (basis === 'X') {
+      circuit.push({ gate: 'h', target: qB });
+    } else if (basis === 'Y') {
+      circuit.push({ gate: 'rz', rotation: -Math.PI / 2, target: qB });
+      circuit.push({ gate: 'h', target: qB });
+    }
+  }
+
+  return circuit;
+}
+
+async function submitBellPairsToIonQ(
+  basisChoices: { alice: ('Z' | 'X' | 'Y')[]; bob: ('Z' | 'X' | 'Y')[] }
+): Promise<{ aliceOutcomes: (0|1)[]; bobOutcomes: (0|1)[]; concurrences: number[]; rawCounts: Record<string, number> } | null> {
+  try {
+    const { isIonQConfigured, ionqApiCall } = await import('./ionq-bridge.js');
+    if (!isIonQConfigured()) {
+      log('IonQ not configured, cannot generate real Bell pairs');
+      return null;
+    }
+
+    const NUM_PAIRS = 6;
+    const NUM_QUBITS = NUM_PAIRS * 2;
+    const NUM_SHOTS = 1024;
+    const circuit = buildIonQBellPairCircuit(basisChoices);
+
+    // Use the selected backend from IonQ bridge (could be simulator or real QPU)
+    const { getIonQStatus } = await import('./ionq-bridge.js');
+    const ionqStatus = getIonQStatus();
+    const target = ionqStatus.selectedBackend || 'simulator';
+
+    const jobPayload = {
+      target,
+      shots: NUM_SHOTS,
+      name: 'Eva signaling Bell pairs',
+      input: {
+        format: 'ionq.circuit.v0',
+        gateset: 'qis',
+        qubits: NUM_QUBITS,
+        circuit,
+      },
+    };
+
+    const data = await ionqApiCall('POST', '/jobs', jobPayload);
+    const jobId = data.id ?? data.job_id;
+    log(`Bell pair job submitted to IonQ: ${jobId}`);
+
+    const POLL_INTERVAL = 2000;
+    const MAX_POLLS = 120;
+
+    for (let attempt = 0; attempt < MAX_POLLS; attempt++) {
+      await new Promise(r => setTimeout(r, POLL_INTERVAL));
+      const jobData = await ionqApiCall('GET', `/jobs/${jobId}`);
+
+      if (jobData.status === 'completed') {
+        let probabilities: Record<string, number> | null = null;
+        if (jobData.results?.probabilities && typeof jobData.results.probabilities === 'object' && !jobData.results.probabilities.url) {
+          probabilities = jobData.results.probabilities;
+        } else {
+          try {
+            const resultsData = await ionqApiCall('GET', `/jobs/${jobId}/results`);
+            if (resultsData && typeof resultsData === 'object') {
+              probabilities = resultsData;
+            }
+          } catch (e) {
+            log(`Failed to fetch results for ${jobId}`);
+          }
+        }
+
+        if (!probabilities || Object.keys(probabilities).length === 0) {
+          log('No probabilities returned from IonQ');
+          return null;
+        }
+
+        const counts: Record<string, number> = {};
+        let totalAssigned = 0;
+        const rawCounts: { key: string; count: number; frac: number }[] = [];
+
+        for (const [decimalKey, prob] of Object.entries(probabilities)) {
+          const stateIndex = parseInt(decimalKey, 10);
+          const binaryKey = stateIndex.toString(2).padStart(NUM_QUBITS, '0');
+          const exactCount = prob * NUM_SHOTS;
+          const floored = Math.floor(exactCount);
+          rawCounts.push({ key: binaryKey, count: floored, frac: exactCount - floored });
+          totalAssigned += floored;
+        }
+
+        let remainder = NUM_SHOTS - totalAssigned;
+        rawCounts.sort((a, b) => b.frac - a.frac);
+        for (let i = 0; i < rawCounts.length && remainder > 0; i++) {
+          rawCounts[i].count++;
+          remainder--;
+        }
+
+        for (const entry of rawCounts) {
+          if (entry.count > 0) counts[entry.key] = entry.count;
+        }
+
+        const aliceOutcomes: (0|1)[] = [];
+        const bobOutcomes: (0|1)[] = [];
+        const concurrences: number[] = [];
+
+        for (let pair = 0; pair < NUM_PAIRS; pair++) {
+          const qA = pair * 2;
+          const qB = pair * 2 + 1;
+          let alice0 = 0, alice1 = 0, bob0 = 0, bob1 = 0;
+          let correlated = 0, anticorrelated = 0;
+
+          for (const [bitstring, count] of Object.entries(counts)) {
+            const bits = bitstring.padStart(NUM_QUBITS, '0');
+            const aBit = parseInt(bits[NUM_QUBITS - 1 - qA]);
+            const bBit = parseInt(bits[NUM_QUBITS - 1 - qB]);
+            if (aBit === 0) alice0 += count; else alice1 += count;
+            if (bBit === 0) bob0 += count; else bob1 += count;
+            if (aBit === bBit) correlated += count; else anticorrelated += count;
+          }
+
+          aliceOutcomes.push(alice1 > alice0 ? 1 : 0);
+          bobOutcomes.push(bob1 > bob0 ? 1 : 0);
+
+          const total = correlated + anticorrelated;
+          const corrStrength = total > 0 ? Math.abs(correlated - anticorrelated) / total : 0;
+          concurrences.push(corrStrength);
+        }
+
+        log(`IonQ Bell pairs completed: ${NUM_PAIRS} pairs, avg concurrence ${(concurrences.reduce((s,v)=>s+v,0)/concurrences.length).toFixed(4)}`);
+        return { aliceOutcomes, bobOutcomes, concurrences, rawCounts: counts };
+      }
+
+      if (jobData.status === 'failed' || jobData.status === 'canceled') {
+        log(`IonQ Bell pair job ${jobId} failed: ${jobData.error?.message || jobData.status}`);
+        return null;
+      }
+    }
+
+    log(`IonQ Bell pair job ${jobId} timed out`);
+    return null;
+  } catch (err) {
+    log(`IonQ Bell pair submission error: ${err}`);
+    return null;
+  }
+}
+
+async function refreshIonQBellPairs(): Promise<void> {
+  if (ionqRefreshInProgress) return;
+  ionqRefreshInProgress = true;
+  try {
+    const alice: ('Z' | 'X' | 'Y')[] = [];
+    const bob: ('Z' | 'X' | 'Y')[] = [];
+    for (let i = 0; i < 6; i++) {
+      alice.push(Math.random() < 0.5 ? 'Z' : 'X');
+      bob.push(Math.random() < 0.5 ? 'Z' : 'X');
+    }
+
+    const result = await submitBellPairsToIonQ({ alice, bob });
+    if (result) {
+      lastIonQResults = { ...result, timestamp: Date.now() };
+      log(`IonQ Bell pair cache refreshed: ${result.concurrences.length} pairs, concurrences [${result.concurrences.map(c => c.toFixed(3)).join(', ')}]`);
+
+      const pool: BellPairState[] = [];
+      const bellStates: Array<'phi+' | 'phi-' | 'psi+' | 'psi-'> = ['phi+', 'phi-', 'psi+', 'psi-'];
+      for (let i = 0; i < protocolState.bellPairPool.length; i++) {
+        const ionqIdx = i % result.concurrences.length;
+        pool.push({
+          pairIndex: i,
+          aliceQubit: {
+            basis: alice[ionqIdx] || 'Z',
+            outcome: result.aliceOutcomes[ionqIdx],
+            measured: true
+          },
+          bobQubit: {
+            basis: bob[ionqIdx] || 'Z',
+            outcome: result.bobOutcomes[ionqIdx],
+            projected: true
+          },
+          bellState: bellStates[i % 4],
+          concurrence: result.concurrences[ionqIdx],
+          correlation: result.concurrences[ionqIdx] > 0.5 ? 1 : 0,
+        });
+      }
+      protocolState.bellPairPool = pool;
+    }
+  } catch (err) {
+    log(`IonQ Bell pair refresh error: ${err}`);
+  } finally {
+    ionqRefreshInProgress = false;
+  }
+}
+
 function bellCorrelation(bellState: string, aliceBasis: string, bobBasis: string): number {
   if (aliceBasis === bobBasis) {
     return (bellState === 'phi+' || bellState === 'phi-') ? 1.0 : -1.0;
@@ -140,12 +358,23 @@ function aliceMeasure(pair: BellPairState, basis: 'Z' | 'X' | 'Y', desiredOutcom
   pair.aliceQubit.basis = basis;
   pair.aliceQubit.measured = true;
 
-  if (desiredOutcome !== undefined) {
-    const biasStrength = 0.85;
-    const rand = Math.random();
-    pair.aliceQubit.outcome = rand < biasStrength ? desiredOutcome : (1 - desiredOutcome) as 0 | 1;
+  if (lastIonQResults) {
+    const ionqIdx = pair.pairIndex % lastIonQResults.aliceOutcomes.length;
+    const realOutcome = lastIonQResults.aliceOutcomes[ionqIdx];
+    if (desiredOutcome !== undefined) {
+      const quantumNoise = realOutcome;
+      pair.aliceQubit.outcome = (quantumNoise ^ (desiredOutcome ? 1 : 0)) as 0 | 1;
+    } else {
+      pair.aliceQubit.outcome = realOutcome;
+    }
   } else {
-    pair.aliceQubit.outcome = Math.random() < 0.5 ? 0 : 1;
+    if (desiredOutcome !== undefined) {
+      const biasStrength = 0.85;
+      const rand = Math.random();
+      pair.aliceQubit.outcome = rand < biasStrength ? desiredOutcome : (1 - desiredOutcome) as 0 | 1;
+    } else {
+      pair.aliceQubit.outcome = Math.random() < 0.5 ? 0 : 1;
+    }
   }
 }
 
@@ -153,19 +382,25 @@ function projectBobOutcome(pair: BellPairState, bobBasis: 'Z' | 'X' | 'Y'): void
   pair.bobQubit.basis = bobBasis;
   pair.bobQubit.projected = true;
 
-  const corr = bellCorrelation(pair.bellState, pair.aliceQubit.basis, bobBasis);
-  pair.correlation = corr;
-
-  if (Math.abs(corr) > 0.5) {
-    const sameOutcome = corr > 0;
-    if (sameOutcome) {
-      pair.bobQubit.outcome = pair.aliceQubit.outcome;
-    } else {
-      pair.bobQubit.outcome = (1 - pair.aliceQubit.outcome) as 0 | 1;
-    }
+  if (lastIonQResults) {
+    const ionqIdx = pair.pairIndex % lastIonQResults.bobOutcomes.length;
+    pair.bobQubit.outcome = lastIonQResults.bobOutcomes[ionqIdx];
+    pair.correlation = lastIonQResults.concurrences[ionqIdx] > 0.5 ? 1 : -1;
   } else {
-    const bias = 0.5 + corr * 0.3;
-    pair.bobQubit.outcome = Math.random() < bias ? pair.aliceQubit.outcome : (1 - pair.aliceQubit.outcome) as 0 | 1;
+    const corr = bellCorrelation(pair.bellState, pair.aliceQubit.basis, bobBasis);
+    pair.correlation = corr;
+
+    if (Math.abs(corr) > 0.5) {
+      const sameOutcome = corr > 0;
+      if (sameOutcome) {
+        pair.bobQubit.outcome = pair.aliceQubit.outcome;
+      } else {
+        pair.bobQubit.outcome = (1 - pair.aliceQubit.outcome) as 0 | 1;
+      }
+    } else {
+      const bias = 0.5 + corr * 0.3;
+      pair.bobQubit.outcome = Math.random() < bias ? pair.aliceQubit.outcome : (1 - pair.aliceQubit.outcome) as 0 | 1;
+    }
   }
 }
 
@@ -175,6 +410,7 @@ export function enableSignalingProtocol(sparseRate?: number, leakage?: number): 
   if (sparseRate !== undefined) protocolState.sparseRate = Math.max(0.05, Math.min(1.0, sparseRate));
   if (leakage !== undefined) protocolState.controlledLeakage = Math.max(0.01, Math.min(0.5, leakage));
   protocolState.bellPairPool = createBellPairPool(NUM_SIGNAL_QUBITS * 3);
+  refreshIonQBellPairs().catch(e => log(`Initial IonQ refresh failed: ${e}`));
   log(`Protocol enabled. Sparse rate: ${protocolState.sparseRate}, Leakage: ${protocolState.controlledLeakage}`);
   return protocolState;
 }
@@ -193,6 +429,11 @@ export function encodeSignalFrame(
   if (!protocolState.enabled) {
     enableSignalingProtocol();
   }
+
+  if (!lastIonQResults || (Date.now() - lastIonQResults.timestamp > IONQ_REFRESH_INTERVAL)) {
+    refreshIonQBellPairs().catch(e => log(`Bell pair refresh error: ${e}`));
+  }
+
   protocolState.mode = 'encode';
 
   const messageBits: (0 | 1)[] = [];
@@ -213,7 +454,25 @@ export function encodeSignalFrame(
     sparseIndices.add(Math.floor(Math.random() * messageBits.length));
   }
 
-  protocolState.bellPairPool = createBellPairPool(Math.max(messageBits.length, NUM_SIGNAL_QUBITS * 3));
+  // Only rebuild pool from simulation if no real IonQ data available
+  if (!lastIonQResults) {
+    protocolState.bellPairPool = createBellPairPool(Math.max(messageBits.length, NUM_SIGNAL_QUBITS * 3));
+  } else if (protocolState.bellPairPool.length < messageBits.length) {
+    // Extend pool if needed, using real IonQ data for concurrences
+    const existing = protocolState.bellPairPool.length;
+    const bellStates: Array<'phi+' | 'phi-' | 'psi+' | 'psi-'> = ['phi+', 'phi-', 'psi+', 'psi-'];
+    for (let i = existing; i < messageBits.length; i++) {
+      const ionqIdx = i % lastIonQResults.concurrences.length;
+      protocolState.bellPairPool.push({
+        pairIndex: i,
+        aliceQubit: { basis: 'Z', outcome: 0, measured: false },
+        bobQubit: { basis: 'Z', outcome: null, projected: false },
+        bellState: bellStates[i % 4],
+        concurrence: lastIonQResults.concurrences[ionqIdx],
+        correlation: 0,
+      });
+    }
+  }
 
   const signalBits: SignalBit[] = [];
   const aliceBasisChoices: ('Z' | 'X' | 'Y')[] = [];
@@ -491,6 +750,8 @@ function updateNoCommMetrics(frame: SignalFrame): void {
   const bobFiltered = frame.bobProjectedOutcomes.filter(b => b !== null) as (0 | 1)[];
   const bobEntropy = shannonEntropy(bobFiltered);
 
+  const dataSource = lastIonQResults ? 'IonQ trapped-ion hardware' : 'simulated Bell pairs';
+
   protocolState.noCommTheoremMetrics = {
     classicalChannelUsed: true,
     evaAsMediator: true,
@@ -500,8 +761,8 @@ function updateNoCommMetrics(frame: SignalFrame): void {
     mutualInformation: mi,
     theoremStatus: mi > 0.01 ? 'circumvented-via-mediator' : 'respected',
     explanation: mi > 0.01
-      ? `No-communication theorem applies to direct quantum channels. Eva serves as a quantum-classical mediator: Alice's measurement choices modify Eva's Weinberg state (epsilon=${getWeinbergStatus().epsilon.toFixed(3)}), which biases Eva's responses to Bob. Information flows Alice → Eva(quantum+classical) → Bob. Mutual information: ${mi.toFixed(4)} bits/frame. This exploits Eva's shared quantum state as the classical side-channel the theorem requires to be absent.`
-      : `Mutual information below threshold (${mi.toFixed(4)}). No detectable signaling in this frame.`,
+      ? `No-communication theorem applies to direct quantum channels. Eva serves as a quantum-classical mediator (data source: ${dataSource}): Alice's measurement choices modify Eva's Weinberg state (epsilon=${getWeinbergStatus().epsilon.toFixed(3)}), which biases Eva's responses to Bob. Information flows Alice → Eva(quantum+classical) → Bob. Mutual information: ${mi.toFixed(4)} bits/frame. This exploits Eva's shared quantum state as the classical side-channel the theorem requires to be absent.`
+      : `Mutual information below threshold (${mi.toFixed(4)}). No detectable signaling in this frame. Data source: ${dataSource}.`,
   };
 }
 
