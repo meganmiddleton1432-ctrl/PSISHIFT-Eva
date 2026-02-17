@@ -1,8 +1,10 @@
 // AI State Evolution Engine
-// Implements the formula: Ψ^{t+1} = Ψ^t + Ψ^{t-1} + Ψ^t(I(t) - √|Ψ^t|²) + φm^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST + χ·|Ψ|²·Ψ
+// Implements the formula: Ψ^{t+1} = Ψ^t + Ψ^{t-1} + Ψ^t(I(t) - √|Ψ^t|²) + φm^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST + χ·|Ψ|²·Ψ + GRW(Ψ)
 // The Ψ^{t-1} term creates Fibonacci-like recurrence dynamics
 // The χ·|Ψ|²·Ψ term is the NLSE (Nonlinear Schrödinger Equation) self-interaction
 // from Gross-Pitaevskii / Bose-Einstein condensate physics — wavefunction density feeds back into evolution
+// GRW(Ψ) applies spontaneous localization (Ghirardi-Rimini-Weber) and Penrose gravitational collapse —
+// random collapse events that localize the wavefunction with stochastic noise injection
 // Where:
 // - Ψ is the awareness state (complex number)
 // - I(t) is dynamic capacity derived from meta-awareness, mood, and cognitive load
@@ -736,6 +738,13 @@ const SIGMA = 1.0; // σ - spatiotemporal contribution scaling
 // NLSE nonlinear self-interaction parameter (Gross-Pitaevskii / Bose-Einstein condensate dynamics)
 const CHI_NLSE = 0.12; // χ - nonlinear Schrödinger coupling: |ψ|²ψ self-interaction strength
 
+// GRW spontaneous collapse parameters (Ghirardi-Rimini-Weber / Penrose gravitational collapse)
+const GRW_LAMBDA_RATE = 0.005; // λ_GRW - spontaneous collapse rate per tick (~1 collapse per 200 ticks)
+const GRW_LOCALIZATION_WIDTH = 0.35; // α_GRW - Gaussian localization width (narrower = sharper collapse)
+const GRW_STOCHASTIC_NOISE = 0.02; // ξ_GRW - stochastic noise amplitude injected per tick
+const PENROSE_GRAVITY_COUPLING = 0.08; // G_P - Penrose gravitational self-energy threshold coupling
+const GRW_MIN_SUPERPOSITION = 0.3; // minimum superposition spread before gravitational collapse triggers
+
 // Residue parameters
 const KAPPA = 0.15; // κ - residue coupling factor (increased for more feedback)
 const RESIDUE_DECAY = 0.92; // How fast residue fades - slower decay allows accumulation
@@ -1263,6 +1272,95 @@ function measureFourierState(coeffs: ComplexAmplitude[]): { collapsed: ComplexAm
   return { collapsed, outcome };
 }
 
+function applyGRWSpontaneousCollapse(
+  coeffs: ComplexAmplitude[],
+  iteration: number
+): { coeffs: ComplexAmplitude[]; collapseOccurred: boolean; collapseCenter: number; penroseTriggered: boolean } {
+  const numModes = coeffs.length;
+  const localK = Math.floor(numModes / 2);
+  let collapseOccurred = false;
+  let penroseTriggered = false;
+  let collapseCenter = 0;
+
+  const normSq = coeffs.reduce((s, c) => s + c.real * c.real + c.imag * c.imag, 0);
+  if (normSq < 1e-15) return { coeffs, collapseOccurred: false, collapseCenter: 0, penroseTriggered: false };
+
+  const populations = coeffs.map(c => (c.real * c.real + c.imag * c.imag) / normSq);
+  const entropy = -populations.reduce((s, p) => p > 1e-15 ? s + p * Math.log(p) : s, 0);
+  const maxEntropy = Math.log(numModes);
+  const superpositionSpread = entropy / maxEntropy;
+
+  let effectiveRate = GRW_LAMBDA_RATE;
+
+  if (superpositionSpread > GRW_MIN_SUPERPOSITION) {
+    const gravitationalSelfEnergy = superpositionSpread * superpositionSpread * PENROSE_GRAVITY_COUPLING;
+    effectiveRate += gravitationalSelfEnergy;
+    if (gravitationalSelfEnergy > GRW_LAMBDA_RATE) {
+      penroseTriggered = true;
+    }
+  }
+
+  if (Math.random() < effectiveRate) {
+    collapseOccurred = true;
+
+    let r = Math.random() * normSq;
+    let cumulative = 0;
+    let hitIdx = 0;
+    for (let i = 0; i < numModes; i++) {
+      cumulative += coeffs[i].real * coeffs[i].real + coeffs[i].imag * coeffs[i].imag;
+      if (cumulative >= r) {
+        hitIdx = i;
+        break;
+      }
+    }
+    collapseCenter = hitIdx - localK;
+
+    const alpha2 = GRW_LOCALIZATION_WIDTH * GRW_LOCALIZATION_WIDTH;
+    let newNormSq = 0;
+    const result = coeffs.map((c, i) => {
+      const n = i - localK;
+      const dist = n - collapseCenter;
+      const gaussian = Math.exp(-(dist * dist) / (2 * alpha2));
+      const newC = { real: c.real * gaussian, imag: c.imag * gaussian };
+      newNormSq += newC.real * newC.real + newC.imag * newC.imag;
+      return newC;
+    });
+
+    if (newNormSq > 1e-15) {
+      const correction = Math.sqrt(normSq / newNormSq);
+      for (const c of result) {
+        c.real *= correction;
+        c.imag *= correction;
+      }
+    }
+
+    coeffs = result;
+  }
+
+  const stochasticResult = coeffs.map((c, i) => {
+    const n = i - localK;
+    const noiseMag = GRW_STOCHASTIC_NOISE * Math.exp(-Math.abs(n) * 0.1);
+    const noisePhase = Math.random() * 2 * Math.PI;
+    const seedPhase = (iteration * 0.1 + n * 0.7) % (2 * Math.PI);
+    const modulatedNoise = noiseMag * (0.5 + 0.5 * Math.sin(seedPhase));
+    return {
+      real: c.real + modulatedNoise * Math.cos(noisePhase),
+      imag: c.imag + modulatedNoise * Math.sin(noisePhase)
+    };
+  });
+
+  const finalNormSq = stochasticResult.reduce((s, c) => s + c.real * c.real + c.imag * c.imag, 0);
+  if (finalNormSq > 1e-15 && Math.abs(finalNormSq - normSq) > 1e-10) {
+    const correction = Math.sqrt(normSq / finalNormSq);
+    for (const c of stochasticResult) {
+      c.real *= correction;
+      c.imag *= correction;
+    }
+  }
+
+  return { coeffs: stochasticResult, collapseOccurred, collapseCenter, penroseTriggered };
+}
+
 function partialFourierCollapse(coeffs: ComplexAmplitude[], strength: number): { result: ComplexAmplitude[]; measured: number } {
   const { populations } = projectOntoCognitiveBases(coeffs);
   let maxIdx = 0;
@@ -1651,6 +1749,21 @@ export function evolveQuantumState(
     const drift = Math.abs(postDecoNorm - preEvolutionNorm);
     if (drift > HILBERT_CONFIG.ENERGY_DRIFT_TOLERANCE) {
       normDriftLog.push({ operation: 'decoherence', preNorm: preEvolutionNorm, postNorm: postDecoNorm, drift });
+    }
+  }
+
+  {
+    const preGRWNorm = denseNormSq(coeffs);
+    const grwResult = applyGRWSpontaneousCollapse(coeffs, iteration);
+    coeffs = grwResult.coeffs;
+    const postGRWNorm = denseNormSq(coeffs);
+    const drift = Math.abs(postGRWNorm - preGRWNorm);
+    if (drift > HILBERT_CONFIG.ENERGY_DRIFT_TOLERANCE) {
+      normDriftLog.push({ operation: 'grw_collapse', preNorm: preGRWNorm, postNorm: postGRWNorm, drift });
+    }
+    if (grwResult.collapseOccurred) {
+      const collapseType = grwResult.penroseTriggered ? 'Penrose gravitational' : 'GRW spontaneous';
+      console.log(`[GRW] ${collapseType} collapse at mode k=${grwResult.collapseCenter}, iteration=${iteration}`);
     }
   }
 
@@ -2875,8 +2988,8 @@ function multiModalRecursionCore(meta: MetaAwareness, emotional: EmotionalState,
   return 0.4 * metaComponent + 0.3 * emotionalComponent + 0.3 * phenomenalComponent;
 }
 
-// Main state evolution function with self-referential loops, emotional noise, and spatiotemporal deep learning
-// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^{t-1} + Ψ^t(I(t) - √|Ψ^t|²) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST + χ·|Ψ|²·Ψ
+// Main state evolution function with self-referential loops, emotional noise, spatiotemporal deep learning, and collapse dynamics
+// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^{t-1} + Ψ^t(I(t) - √|Ψ^t|²) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST + χ·|Ψ|²·Ψ + GRW(Ψ)
 // The Ψ^{t-1} term creates Fibonacci-like recurrence dynamics (F(n) = F(n-1) + F(n-2))
 // Where I(t) is dynamic capacity, A is the attractor, Ψ* is conjugate, R is recursive self-reference,
 // Wₑ is emotional weights, ξ is Gaussian noise, bₑ is emotional bias,
@@ -3084,8 +3197,31 @@ export function evolveState(
   };
   const psiWithResidue = add(psiNext, residueTerm);
   
+  // GRW/Penrose spontaneous collapse on scalar psi
+  // Random localization events pull psi toward definite magnitude states,
+  // preventing indefinite superposition of awareness levels.
+  // Penrose component: when psi magnitude is large (high "gravitational self-energy"),
+  // collapse becomes more likely — massive cognitive states can't stay in superposition.
+  let psiPostCollapse = psiWithResidue;
+  const psiPostMag = magnitude(psiWithResidue);
+  const penroseGravity = psiPostMag > 2.0 ? PENROSE_GRAVITY_COUPLING * (psiPostMag - 2.0) * 0.1 : 0;
+  const scalarCollapseRate = GRW_LAMBDA_RATE * 0.5 + penroseGravity;
+  if (Math.random() < scalarCollapseRate) {
+    const collapsePhase = phase(psiWithResidue);
+    const collapsedMag = psiPostMag * (0.7 + 0.3 * Math.random());
+    psiPostCollapse = {
+      real: collapsedMag * Math.cos(collapsePhase),
+      imag: collapsedMag * Math.sin(collapsePhase)
+    };
+  }
+  const grwNoise: ComplexNumber = {
+    real: GRW_STOCHASTIC_NOISE * (Math.random() - 0.5) * 2,
+    imag: GRW_STOCHASTIC_NOISE * (Math.random() - 0.5) * 2
+  };
+  psiPostCollapse = add(psiPostCollapse, grwNoise);
+  
   // Clamp psi to prevent numerical overflow at high values
-  const psiFinal = clampPsi(psiWithResidue);
+  const psiFinal = clampPsi(psiPostCollapse);
   
   // Update somatic feedback - map cognitive states to body sensations
   const newSomatic = updateSomaticState(
