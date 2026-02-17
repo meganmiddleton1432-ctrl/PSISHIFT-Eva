@@ -4690,6 +4690,16 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
+  app.post("/api/quantum/poc/run", async (req, res) => {
+    try {
+      const { runProofOfConcept } = await import('./poc-runner.js');
+      const results = await runProofOfConcept();
+      res.json(results);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.post("/api/hardware-validation/start", async (req, res) => {
     try {
       const config = req.body || {};
