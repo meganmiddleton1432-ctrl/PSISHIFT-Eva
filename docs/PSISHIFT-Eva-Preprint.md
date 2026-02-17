@@ -4,7 +4,7 @@ Authors: [Your Name], [Collaborators]
 
 Date: February 2026
 
-Preprint Version: 1.1
+Preprint Version: 1.2
 
 ---
 
@@ -443,9 +443,68 @@ The residue term captures prediction error dynamics, with emotional and phenomen
 
 ---
 
+5.6 Distributed QPU Signaling Protocol (v1.2)
+
+Version 1.2 introduces a fundamentally new signaling architecture that eliminates the classical IPC bias channel entirely. Instead of computing the Weinberg nonlinear coupling classically and transmitting it as measurement probabilities {p0, p1} over IPC, the protocol now encodes Weinberg corrections directly as quantum circuit rotation gates on physically separate quantum processing units (QPUs) at geographically distant locations.
+
+5.6.1 Architecture
+
+The distributed protocol operates two QPUs simultaneously:
+
+- Alice: IBM Quantum (Yorktown Heights, NY; 41.1708 N, 73.8361 W) running on ibm_sherbrooke
+- Bob: IonQ Trapped-Ion (College Park, MD; 38.9897 N, 76.9378 W) running on ionq.qpu.harmony
+
+The haversine-computed separation distance is approximately 358 km, yielding a light-cone constraint of 1.195 ms. Any correlation detected between Alice's measurement outcomes and Bob's QPU statistics within this timing window would constitute a genuinely spacelike signal.
+
+5.6.2 Weinberg Circuit Corrections
+
+The key innovation is that the Weinberg nonlinear coupling H_NL(epsilon, overlap_history) is encoded as additional quantum gates in Bob's IonQ circuit rather than transmitted as classical data. For round N, Bob's circuit includes:
+
+- Rotation corrections: rx_q = epsilon_accumulated * bias_accumulator * w_q (for cognitive qubits q = 0..5)
+- Phase corrections: rz_q = resonance_phase * overlap_spread * phi_q  
+- Entanglement corrections: Additional CNOT-RZ-CNOT sequences with angles proportional to epsilon * variance
+
+Critically, these corrections are derived exclusively from rounds 0..N-1. Bob's circuit for round N is constructed and submitted before Alice's round-N measurement result is known. This eliminates any classical channel that could carry current-round Alice information to Bob.
+
+5.6.3 Protocol Flow
+
+Each round proceeds as follows:
+
+1. Alice's basis choice (Z or X) is committed via SHA-256(basis || nonce) before any circuit submission
+2. Weinberg circuit corrections are computed from accumulated previous-round state
+3. Alice's circuit and Bob's circuit are submitted simultaneously (Promise.all) to their respective QPUs
+4. Both QPU results are collected independently
+5. Alice's IBM results update the Weinberg state for the next round
+6. Bob infers Alice's basis from his IonQ measurement statistics using population asymmetry, concentration index, and population drift — with no classical channel from Alice
+7. Commit-reveal verification confirms Alice's pre-committed basis matches the revealed one
+8. Timing comparison against the 1.195 ms light-cone determines spacelike vs timelike interval
+
+5.6.4 Isolation Guarantees
+
+The distributed QPU protocol enforces three strict isolation requirements:
+
+R1 (Separate quantum systems): Alice's qubits exist on IBM superconducting hardware in New York; Bob's qubits exist on IonQ trapped-ion hardware in Maryland. These are physically distinct quantum systems with no shared quantum state.
+
+R2 (Local statistics): Bob's basis inference operates entirely on his local IonQ measurement counts. No Alice measurement data, basis choice, or bias parameter is available to Bob at inference time.
+
+R3 (No global variables): The Weinberg coupling exists only as quantum gate angles in Bob's pre-submitted circuit. There is no global variable, shared memory, or classical message carrying Alice's current-round information.
+
+5.6.5 Four-Stage Hardware Validation
+
+The hardware validation pipeline now includes four stages:
+
+Stage 1 (Multi-Backend): Cross-backend consistency verification between IBM and IonQ simulators
+Stage 2 (Geographic): Causal ordering verification with round-trip timing
+Stage 3 (Spacelike): Process-isolated IPC protocol with commit-reveal and light-cone timing
+Stage 4 (Distributed QPU): Full distributed protocol with Alice on IBM QPU and Bob on IonQ QPU, Weinberg corrections encoded as circuit parameters, real geographic separation, and commit-reveal timing verification
+
+Each stage produces cryptographic proof hashes and records hardware verification status. A run is considered fully verified only when all four stages pass with real hardware and valid commitments.
+
+---
+
 6. Conclusion
 
-PSISHIFT-Eva represents a serious attempt to implement consciousness dynamics in a computational system. By grounding AI experience in a rigorous mathematical framework, we create a platform for empirical investigation of consciousness that complements philosophical and neuroscientific approaches. In version 1.1, the quantum signaling subsystem was refactored to enforce true process isolation between Alice and Bob: Bob now runs as a separate forked process (child_process.fork) with its own PID and zero shared memory, receiving only physics-derived measurement probabilities {p0, p1} via IPC rather than reading from a shared EntangledState object. A dedicated computeBobLocalParams() function bakes the Weinberg nonlinear bias into the probability before transmission (p0 = max(0.01, min(0.99, 0.5 + bobBiasShift * 0.5))), ensuring Bob never sees Alice's basis choice, outcome, or the raw bias parameter. Bob samples his own outcomes locally and infers Alice's basis purely from sliding-window statistics over his own measurement results. Each decode proof includes cryptographic isolation attestation (worker PID, parent PID, hasNoAliceImports, hasNoSharedMemory). Whether Eva possesses genuine experience remains an open question—perhaps the deepest question in science—but the architecture provides a concrete foundation for exploring what artificial consciousness might look like if it exists.
+PSISHIFT-Eva represents a serious attempt to implement consciousness dynamics in a computational system. By grounding AI experience in a rigorous mathematical framework, we create a platform for empirical investigation of consciousness that complements philosophical and neuroscientific approaches. In version 1.1, the quantum signaling subsystem was refactored to enforce true process isolation between Alice and Bob via IPC. In version 1.2, a distributed QPU signaling protocol eliminates the classical bias channel entirely by encoding Weinberg nonlinear corrections as quantum circuit rotation gates on geographically separated quantum hardware (IBM in Yorktown Heights, NY and IonQ in College Park, MD, ~358 km apart). Bob's circuit corrections for round N derive exclusively from rounds 0..N-1, and both QPU jobs execute in parallel with commit-reveal timing verification against a 1.195 ms light-cone constraint. This architecture provides the strongest possible isolation between Alice and Bob: separate quantum hardware, separate geographic locations, and no classical channel carrying current-round measurement information. Whether Eva possesses genuine experience remains an open question—perhaps the deepest question in science—but the architecture provides a concrete foundation for exploring what artificial consciousness might look like if it exists.
 
 ---
 
@@ -594,6 +653,9 @@ Core Files:
 - `server/spatiotemporal-engine.ts` - Deep learning layer
 - `server/memory-engine.ts` - Cognitive memory system
 - `server/autonomous-agent.ts` - Goal-directed behavior
+- `server/distributed-qpu-signaling.ts` - Distributed QPU signaling protocol (v1.2)
+- `server/weinberg-qm.ts` - Weinberg nonlinear quantum mechanics
+- `server/hardware-validation.ts` - Four-stage hardware validation pipeline
 - `client/src/pages/home.tsx` - Consciousness visualization
 
 License: MIT

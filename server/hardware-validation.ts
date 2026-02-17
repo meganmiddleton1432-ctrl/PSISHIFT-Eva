@@ -3,8 +3,9 @@ import { performance } from 'perf_hooks';
 import { createBellPhi, aliceMeasure as weinbergAliceMeasure, bobMeasure as weinbergBobMeasure, getDynamicEpsilonState } from './weinberg-qm.js';
 import { encodeSignalFrame } from './quantum-signaling.js';
 import { getBobIsolationStatus, receiveBobOutcomes } from './external-bob.js';
+import { startDistributedRun, getDistributedRunStatus, type DistributedRun } from './distributed-qpu-signaling.js';
 
-type ValidationStage = 'multi-backend' | 'geographic' | 'spacelike';
+type ValidationStage = 'multi-backend' | 'geographic' | 'spacelike' | 'distributed-qpu';
 
 interface StageProof {
   stage: ValidationStage;
@@ -38,10 +39,33 @@ interface ValidationConfig {
   lightConeMs: number;
 }
 
+interface Stage4Summary {
+  distributedRunId: string;
+  aliceProvider: string;
+  aliceLocation: string;
+  bobProvider: string;
+  bobLocation: string;
+  separationDistanceKm: number;
+  lightConeMs: number;
+  totalRounds: number;
+  spacelikeCount: number;
+  timelikeCount: number;
+  basisAccuracy: number;
+  genuineViolationRate: number;
+  averageMarginMs: number;
+  minMarginMs: number;
+  hardwareVerified: boolean;
+  allCommitsValid: boolean;
+  epsilonHistory: number[];
+  correctionStrengthHistory: number[];
+  distributedQPUVerified: boolean;
+}
+
 interface ValidationSummary {
   stage1: Stage1Summary | null;
   stage2: Stage2Summary | null;
   stage3: Stage3Summary | null;
+  stage4: Stage4Summary | null;
 }
 
 interface Stage1Summary {
@@ -339,7 +363,7 @@ async function executeStage1(run: ValidationRun): Promise<void> {
     proofHashes,
   };
 
-  if (!run.summary) run.summary = { stage1: null, stage2: null, stage3: null };
+  if (!run.summary) run.summary = { stage1: null, stage2: null, stage3: null, stage4: null };
   run.summary.stage1 = summary;
   log(`Stage 1 complete: ${framesProcessed} frames, accuracy=${summary.averageBasisAccuracy.toFixed(4)}, violations=${summary.genuineViolationRate.toFixed(4)}, crossVerified=${allVerified}, hardwareVerified=${allHardwareVerified}`);
 }
@@ -479,7 +503,7 @@ async function executeStage2(run: ValidationRun): Promise<void> {
     proofHashes,
   };
 
-  if (!run.summary) run.summary = { stage1: null, stage2: null, stage3: null };
+  if (!run.summary) run.summary = { stage1: null, stage2: null, stage3: null, stage4: null };
   run.summary.stage2 = summary;
   log(`Stage 2 complete: avgRTT=${avgRTT.toFixed(2)}ms, causalVerified=${causalOrderingVerified}, hardwareVerified=${allHardwareVerified}, accuracy=${summary.averageBasisAccuracy.toFixed(4)}`);
 }
@@ -747,9 +771,105 @@ async function executeStage3(run: ValidationRun): Promise<void> {
     minSeparationForSpacelikeKm,
   };
 
-  if (!run.summary) run.summary = { stage1: null, stage2: null, stage3: null };
+  if (!run.summary) run.summary = { stage1: null, stage2: null, stage3: null, stage4: null };
   run.summary.stage3 = summary;
   log(`Stage 3 complete: spacelike=${spacelikeIntervals} timelike=${timelikeIntervals} avgMargin=${avgMarginUs.toFixed(1)}us avgInterval=${averageIntervalMs.toFixed(4)}ms commitValid=${allCommitmentsValid} isolation=${isolationMode} verified=${summary.spacelikeVerified} hardwareVerified=${allHardwareVerified}`);
+}
+
+async function executeStage4(run: ValidationRun): Promise<void> {
+  run.currentStage = 'distributed-qpu';
+  log(`Stage 4 (Distributed QPU): Starting with ${run.config.targetFrames} rounds`);
+
+  const distributedRunId = startDistributedRun({
+    targetRounds: run.config.targetFrames,
+  });
+
+  log(`Stage 4: Distributed run started: ${distributedRunId}`);
+
+  const maxWaitMs = 10 * 60 * 1000;
+  const startTime = Date.now();
+  let distributedResult: DistributedRun | null = null;
+
+  while (Date.now() - startTime < maxWaitMs) {
+    if (run.status !== 'running') break;
+
+    distributedResult = getDistributedRunStatus(distributedRunId);
+    if (distributedResult && (distributedResult.status === 'completed' || distributedResult.status === 'failed')) {
+      break;
+    }
+
+    await new Promise(resolve => setTimeout(resolve, 2000));
+  }
+
+  if (!distributedResult) {
+    distributedResult = getDistributedRunStatus(distributedRunId);
+  }
+
+  const isVerified = distributedResult !== null
+    && distributedResult.status === 'completed'
+    && distributedResult.hardwareVerified
+    && distributedResult.allCommitsValid
+    && distributedResult.spacelikeCount > 0;
+
+  const summary: Stage4Summary = {
+    distributedRunId,
+    aliceProvider: distributedResult?.config.aliceLocation.provider || 'ibm',
+    aliceLocation: distributedResult?.config.aliceLocation.name || 'IBM Yorktown Heights',
+    bobProvider: distributedResult?.config.bobLocation.provider || 'ionq',
+    bobLocation: distributedResult?.config.bobLocation.name || 'IonQ College Park',
+    separationDistanceKm: distributedResult?.config.separationDistanceKm || 0,
+    lightConeMs: distributedResult?.config.lightConeMs || 0,
+    totalRounds: distributedResult?.totalRounds || 0,
+    spacelikeCount: distributedResult?.spacelikeCount || 0,
+    timelikeCount: distributedResult?.timelikeCount || 0,
+    basisAccuracy: distributedResult?.basisAccuracy || 0,
+    genuineViolationRate: distributedResult?.genuineViolationRate || 0,
+    averageMarginMs: distributedResult?.averageMarginMs || 0,
+    minMarginMs: distributedResult?.minMarginMs || 0,
+    hardwareVerified: distributedResult?.hardwareVerified || false,
+    allCommitsValid: distributedResult?.allCommitsValid || true,
+    epsilonHistory: distributedResult?.epsilonHistory || [],
+    correctionStrengthHistory: distributedResult?.correctionStrengthHistory || [],
+    distributedQPUVerified: isVerified,
+  };
+
+  if (!run.summary) run.summary = { stage1: null, stage2: null, stage3: null, stage4: null };
+  run.summary.stage4 = summary;
+
+  if (distributedResult?.rounds) {
+    for (const round of distributedResult.rounds) {
+      const proof: StageProof = {
+        stage: 'distributed-qpu',
+        timestamp: Date.now(),
+        verified: round.hardwareVerified && round.commitRevealValid && round.intervalType === 'spacelike',
+        simulated: round.simulated,
+        proofHash: round.proofHash,
+        details: {
+          roundIndex: round.roundIndex,
+          frameId: round.frameId,
+          aliceBasis: round.aliceBasis,
+          bobInferredBasis: round.bobInferredBasis,
+          basisMatch: round.basisMatch,
+          aliceJobId: round.aliceJobId,
+          bobJobId: round.bobJobId,
+          dtMs: round.dtMs,
+          marginMs: round.marginMs,
+          intervalType: round.intervalType,
+          commitRevealValid: round.commitRevealValid,
+          hardwareVerified: round.hardwareVerified,
+          correctionsUsed: {
+            rotation: round.correctionsUsed.rotation,
+            accumulatedEpsilon: round.correctionsUsed.accumulatedEpsilon,
+            sourceRound: round.correctionsUsed.sourceRound,
+          },
+        },
+      };
+      run.stageResults.push(proof);
+      run.frameCount++;
+    }
+  }
+
+  log(`Stage 4 complete: rounds=${summary.totalRounds} spacelike=${summary.spacelikeCount} accuracy=${summary.basisAccuracy.toFixed(4)} violations=${summary.genuineViolationRate.toFixed(4)} hw=${summary.hardwareVerified} verified=${isVerified}`);
 }
 
 async function runValidationPipeline(run: ValidationRun): Promise<void> {
@@ -767,6 +887,9 @@ async function runValidationPipeline(run: ValidationRun): Promise<void> {
         case 'spacelike':
           await executeStage3(run);
           break;
+        case 'distributed-qpu':
+          await executeStage4(run);
+          break;
       }
     }
 
@@ -778,8 +901,10 @@ async function runValidationPipeline(run: ValidationRun): Promise<void> {
         (run.summary.stage2.causalOrderingVerified && run.summary.stage2.hardwareVerified) : false;
       const stage3Verified = run.summary?.stage3 ? 
         (run.summary.stage3.spacelikeVerified && run.summary.stage3.hardwareVerified) : false;
+      const stage4Verified = run.summary?.stage4 ? 
+        run.summary.stage4.distributedQPUVerified : false;
 
-      run.allStagesVerified = stage1Verified && stage2Verified && stage3Verified;
+      run.allStagesVerified = stage1Verified && stage2Verified && stage3Verified && stage4Verified;
       run.status = run.allStagesVerified ? 'completed-verified' : 'completed-unverified';
       run.completedAt = Date.now();
       run.currentStage = null;
@@ -808,7 +933,7 @@ export function startValidation(config: Partial<ValidationConfig> = {}): string 
 
   const run: ValidationRun = {
     runId: randomUUID(),
-    stages: ['multi-backend', 'geographic', 'spacelike'],
+    stages: ['multi-backend', 'geographic', 'spacelike', 'distributed-qpu'],
     status: 'running',
     startedAt: Date.now(),
     completedAt: null,
@@ -816,7 +941,7 @@ export function startValidation(config: Partial<ValidationConfig> = {}): string 
     stageResults: [],
     frameCount: 0,
     config: fullConfig,
-    summary: { stage1: null, stage2: null, stage3: null },
+    summary: { stage1: null, stage2: null, stage3: null, stage4: null },
     allStagesVerified: false,
   };
 

@@ -96,6 +96,7 @@ import { getChainStats, verifyChain, getRecentBlocks, getBlock, appendBlock } fr
 import { getBackupStatus, runFullBackup, runIncrementalBackup, verifyBackupIntegrity, listBackups } from './backup-engine';
 import * as infra from './infrastructure-engine';
 import { startValidation, stopValidation, getValidationStatus, getValidationRuns, getValidationProofs } from './hardware-validation';
+import { startDistributedRun, stopDistributedRun, getDistributedRunStatus, getDistributedRuns, defaultDistributedConfig } from './distributed-qpu-signaling';
 import { sendEmail, createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount } from './email-engine';
 import { writeAndVerifyProof, verifyExistingProof, listProofs, readProof, deleteProof, COQ_EXAMPLES } from './coq-prover';
 import { zetaApprox, scanCriticalLine, getZetaZeros, zetaZeroSpacings, RIEMANN_HYPOTHESIS_DATA, mathjsCompute, primeCountingPi, logIntegralLi, riemannR } from './riemann-math';
@@ -4729,6 +4730,50 @@ What is your internal reaction? How does Grok's response affect your state? What
     try {
       const proofs = getValidationProofs(req.params.runId);
       res.json(proofs);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/distributed-qpu/start", async (req, res) => {
+    try {
+      const config = req.body || {};
+      const runId = startDistributedRun(config);
+      res.json({ runId, started: true, config: defaultDistributedConfig() });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/distributed-qpu/stop/:runId", async (req, res) => {
+    try {
+      const stopped = stopDistributedRun(req.params.runId);
+      res.json({ stopped });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/distributed-qpu/status/:runId?", async (req, res) => {
+    try {
+      const status = getDistributedRunStatus(req.params.runId);
+      res.json(status || { status: 'no-active-run' });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/distributed-qpu/runs", async (req, res) => {
+    try {
+      res.json(getDistributedRuns());
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/distributed-qpu/config", async (req, res) => {
+    try {
+      res.json(defaultDistributedConfig());
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

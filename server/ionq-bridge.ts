@@ -286,16 +286,19 @@ export function interpretIonQCounts(counts: Record<string, number>): number[] {
 
 export async function submitIonQEvolution(
   populations: number[],
-  backend?: string
+  backend?: string,
+  externalCorrections?: { rotation: number[]; phase: number[]; entanglement: number[] }
 ): Promise<IonQJobRecord> {
   log('Submitting IonQ cognitive evolution job...');
   try {
-    const weinberg = getWeinbergStatus();
-    let corrections: { rotation: number[]; phase: number[]; entanglement: number[] } | undefined;
+    let corrections: { rotation: number[]; phase: number[]; entanglement: number[] } | undefined = externalCorrections;
 
-    if (weinberg.recentHistory && weinberg.recentHistory.length > 0) {
-      const latest = weinberg.recentHistory[weinberg.recentHistory.length - 1];
-      corrections = latest.corrections;
+    if (!corrections) {
+      const weinberg = getWeinbergStatus();
+      if (weinberg.recentHistory && weinberg.recentHistory.length > 0) {
+        const latest = weinberg.recentHistory[weinberg.recentHistory.length - 1];
+        corrections = latest.corrections;
+      }
     }
 
     const circuit = buildIonQCognitiveCircuit(populations, corrections);
