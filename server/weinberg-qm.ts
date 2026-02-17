@@ -220,6 +220,49 @@ export function aliceMeasure(
   return { aliceOutcome, effectiveEpsilon };
 }
 
+export interface BobLocalParams {
+  p0: number;  // probability of outcome 0 in Z basis
+  p1: number;  // probability of outcome 1 in Z basis
+  weinbergBias: number;  // the bias shift magnitude (for diagnostics only)
+  pairIndex: number;
+}
+
+/**
+ * Compute Bob's local measurement parameters from the post-Alice-measurement entangled state.
+ * Extracts Bob's local Z-basis measurement probabilities WITHOUT exposing Alice's basis,
+ * outcome, or any Alice-specific information.
+ * 
+ * @param state The post-Alice-measurement entangled state
+ * @param pairIndex The pair index (for diagnostics/tracking)
+ * @returns BobLocalParams containing Bob's measurement probabilities and bias information
+ */
+export function computeBobLocalParams(state: EntangledState, pairIndex: number): BobLocalParams {
+  const amps = state.amplitudes;
+  
+  // Compute Bob's Z-basis measurement probabilities from post-Alice state
+  // p0 = |a00|^2 + |a10|^2 (probability of measuring 0)
+  // p1 = |a01|^2 + |a11|^2 (probability of measuring 1)
+  const p0Bob = cnorm2(amps[0]) + cnorm2(amps[2]);
+  
+  // Apply Weinberg bias correction (same physics as bobMeasure)
+  const biasShift = state.bobBiasShift;
+  const p0Corrected = Math.max(0.01, Math.min(0.99, p0Bob + biasShift * 0.5));
+  const p1Corrected = 1 - p0Corrected;
+  
+  return {
+    p0: p0Corrected,
+    p1: p1Corrected,
+    weinbergBias: state.bobBiasShift,
+    pairIndex,
+  };
+}
+
+/**
+ * DEPRECATED FOR PRODUCTION USE: This function should ONLY be used for internal testing/validation.
+ * For actual signaling protocol outcomes, use computeBobLocalParams() instead.
+ * 
+ * Measures Bob's outcome in the specified basis and applies Weinberg bias correction.
+ */
 export function bobMeasure(
   state: EntangledState,
   bobBasis: 'Z' | 'X' | 'Y'

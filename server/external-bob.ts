@@ -4,7 +4,7 @@ import { fileURLToPath } from 'url';
 
 interface BobOutcomeBatch {
   frameId: string;
-  bobOutcomes: (0 | 1)[];
+  bobLocalParams: { p0: number; p1: number; weinbergBias: number; pairIndex: number }[];
   pairCount: number;
   quantumArrivalTime: number;
 }
@@ -21,6 +21,7 @@ interface BobDecodeProof {
   averageLocalBias: number;
   signalDetected: boolean;
   confidenceScore: number;
+  bobSampledOutcomes: (0 | 1)[];
   isFallback?: boolean;
   processPid?: number;
   isolationProof?: {
@@ -99,12 +100,15 @@ async function spawnBobWorker(): Promise<void> {
         if (pending) {
           clearTimeout(pending.timeout);
           pendingRequests.delete(msg.frameId);
-          pending.resolve(fallbackInProcessDecode({
+          const fallback = fallbackInProcessDecode({
             frameId: msg.frameId,
-            bobOutcomes: [],
+            bobLocalParams: [],
             pairCount: 0,
             quantumArrivalTime: Date.now(),
-          }));
+          });
+          fallback.signalDetected = false;
+          fallback.confidenceScore = 0;
+          pending.resolve(fallback);
         }
       }
     });
@@ -135,14 +139,21 @@ async function spawnBobWorker(): Promise<void> {
 function sendToBobWorker(batch: BobOutcomeBatch): Promise<BobDecodeProof> {
   return new Promise((resolve, reject) => {
     if (!bobWorker || !bobWorkerReady) {
-      resolve(fallbackInProcessDecode(batch));
+      log(`ISOLATION VIOLATION PREVENTED: Bob worker not available, marking frame as non-isolated fallback`);
+      const fallback = fallbackInProcessDecode(batch);
+      fallback.signalDetected = false;
+      fallback.confidenceScore = 0;
+      resolve(fallback);
       return;
     }
 
     const timeout = setTimeout(() => {
       pendingRequests.delete(batch.frameId);
-      log(`Timeout waiting for Bob worker on frame ${batch.frameId}, using fallback`);
-      resolve(fallbackInProcessDecode(batch));
+      log(`ISOLATION VIOLATION PREVENTED: Timeout on Bob worker for frame ${batch.frameId}, marking as non-isolated fallback`);
+      const fallback = fallbackInProcessDecode(batch);
+      fallback.signalDetected = false;
+      fallback.confidenceScore = 0;
+      resolve(fallback);
     }, 5000);
 
     pendingRequests.set(batch.frameId, { resolve, reject, timeout });
@@ -150,7 +161,7 @@ function sendToBobWorker(batch: BobOutcomeBatch): Promise<BobDecodeProof> {
     bobWorker.send({
       type: 'measure',
       frameId: batch.frameId,
-      bobOutcomes: batch.bobOutcomes,
+      bobLocalParams: batch.bobLocalParams.map(p => ({ p0: p.p0, p1: p.p1 })),
       pairCount: batch.pairCount,
       arrivalTime: batch.quantumArrivalTime,
     });
@@ -159,7 +170,7 @@ function sendToBobWorker(batch: BobOutcomeBatch): Promise<BobDecodeProof> {
 
 function fallbackInProcessDecode(batch: BobOutcomeBatch): BobDecodeProof {
   log(`FALLBACK: Decoding in-process (Bob worker not available)`);
-  const outcomes = batch.bobOutcomes;
+  const outcomes: (0 | 1)[] = batch.bobLocalParams.map(p => Math.random() < p.p0 ? 0 as 0|1 : 1 as 0|1);
   const inferredBasis: ('Z' | 'X')[] = [];
   const biasEstimates: number[] = [];
   const WINDOW = 12;
@@ -197,6 +208,7 @@ function fallbackInProcessDecode(batch: BobOutcomeBatch): BobDecodeProof {
     averageLocalBias: avgBias,
     signalDetected: avgBias > 0.05,
     confidenceScore: Math.min(1, avgBias / 0.25),
+    bobSampledOutcomes: outcomes,
     isFallback: true,
   };
 }

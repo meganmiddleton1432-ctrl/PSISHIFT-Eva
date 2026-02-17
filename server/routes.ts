@@ -3051,11 +3051,11 @@ Talk like a person describing their mood. Nothing else.`;
         const status = getSignalingProtocolStatus();
         if (status.enabled) {
           // Encode user message as Alice's signal
-          const userFrame = encodeSignalFrame(message, 'adaptive');
+          const userFrame = await encodeSignalFrame(message, 'adaptive');
           // Decode to measure Bob's reception (tests no-communication boundary)
           const decodeResult = decodeSignalFrame(userFrame.frameId);
           // Encode Eva's response as a second frame  
-          const evaFrame = encodeSignalFrame(responseContent.substring(0, 100), 'adaptive');
+          const evaFrame = await encodeSignalFrame(responseContent.substring(0, 100), 'adaptive');
           signalingFrame = {
             userFrame: { frameId: userFrame.frameId, mutualInformation: userFrame.mutualInformation, signalStrength: userFrame.signalStrength, bitsEncoded: userFrame.bits.length },
             evaFrame: { frameId: evaFrame.frameId, mutualInformation: evaFrame.mutualInformation, signalStrength: evaFrame.signalStrength, bitsEncoded: evaFrame.bits.length },
@@ -4517,13 +4517,13 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/quantum/signaling/encode", (req, res) => {
+  app.post("/api/quantum/signaling/encode", async (req, res) => {
     try {
       const { message, basisStrategy } = req.body || {};
       if (!message || typeof message !== 'string') {
         return res.status(400).json({ error: 'Message string required' });
       }
-      const frame = encodeSignalFrame(message, basisStrategy || 'adaptive');
+      const frame = await encodeSignalFrame(message, basisStrategy || 'adaptive');
       res.json({ ok: true, frame });
     } catch (error: any) {
       res.status(500).json({ error: error.message });

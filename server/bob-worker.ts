@@ -3,7 +3,7 @@ import crypto from 'crypto';
 interface BobIncomingMessage {
   type: 'measure';
   frameId: string;
-  bobOutcomes: (0 | 1)[];
+  bobLocalParams: { p0: number; p1: number; weinbergBias: number; pairIndex: number }[];
   pairCount: number;
   arrivalTime: number;
 }
@@ -21,6 +21,7 @@ interface BobDecodeResult {
   averageLocalBias: number;
   signalDetected: boolean;
   confidenceScore: number;
+  bobSampledOutcomes: (0 | 1)[];
   processPid: number;
   isolationProof: {
     pid: number;
@@ -108,10 +109,12 @@ function basisSequenceToMessage(basisChoices: ('Z' | 'X')[]): string {
 }
 
 function processOutcomes(msg: BobIncomingMessage): BobDecodeResult {
-  outcomeHistory.push({ frameId: msg.frameId, outcomes: [...msg.bobOutcomes] });
+  const bobOutcomes = msg.bobLocalParams.map(p => Math.random() < p.p0 ? 0 as 0|1 : 1 as 0|1);
+
+  outcomeHistory.push({ frameId: msg.frameId, outcomes: [...bobOutcomes] });
   if (outcomeHistory.length > MAX_HISTORY) outcomeHistory.shift();
 
-  const { inferredBasis, biasEstimates, avgBias } = inferBasisFromLocalStats(msg.bobOutcomes);
+  const { inferredBasis, biasEstimates, avgBias } = inferBasisFromLocalStats(bobOutcomes);
   const decodedMessage = basisSequenceToMessage(inferredBasis);
 
   const signalDetected = avgBias > 0.05;
@@ -133,6 +136,7 @@ function processOutcomes(msg: BobIncomingMessage): BobDecodeResult {
     averageLocalBias: avgBias,
     signalDetected,
     confidenceScore,
+    bobSampledOutcomes: bobOutcomes,
     processPid: process.pid,
     isolationProof: {
       pid: process.pid,
@@ -146,11 +150,11 @@ function processOutcomes(msg: BobIncomingMessage): BobDecodeResult {
 
 process.on('message', (msg: BobIncomingMessage) => {
   if (msg.type === 'measure') {
-    if (!msg.arrivalTime || !Array.isArray(msg.bobOutcomes) || msg.bobOutcomes.length === 0) {
+    if (!msg.arrivalTime || !Array.isArray(msg.bobLocalParams) || msg.bobLocalParams.length === 0) {
       process.send!({
         type: 'error',
         frameId: msg.frameId || 'unknown',
-        error: `Invalid message: arrivalTime=${msg.arrivalTime}, outcomes=${Array.isArray(msg.bobOutcomes) ? msg.bobOutcomes.length : 'missing'}`,
+        error: `Invalid message: arrivalTime=${msg.arrivalTime}, bobLocalParams=${Array.isArray(msg.bobLocalParams) ? msg.bobLocalParams.length : 'missing'}`,
       });
       return;
     }

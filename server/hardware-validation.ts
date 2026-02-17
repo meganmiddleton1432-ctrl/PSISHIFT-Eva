@@ -369,7 +369,7 @@ async function executeStage2(run: ValidationRun): Promise<void> {
     const aliceTimestamp = Date.now();
 
     const message = `V${f}`;
-    const frame = encodeSignalFrame(message, 'adaptive');
+    const frame = await encodeSignalFrame(message, 'adaptive');
 
     const aliceEncodeEnd = performance.now();
     const aliceEncodeDuration = aliceEncodeEnd - aliceEncodeStart;
@@ -593,13 +593,14 @@ async function executeStage3(run: ValidationRun): Promise<void> {
         }
 
         if (!simulated && !run.config.remoteBobUrl) {
-          const bobOutcomesForWorker: (0 | 1)[] = [];
+          const bobLocalParams = [];
           for (let p = 0; p < PAIR_COUNT; p++) {
-            bobOutcomesForWorker.push(Math.random() < (0.5 + bellPair.bobBiasShift * 0.5) ? 1 : 0);
+            const p0 = Math.max(0.01, Math.min(0.99, 0.5 + bellPair.bobBiasShift * 0.5));
+            bobLocalParams.push({ p0, p1: 1 - p0, weinbergBias: bellPair.bobBiasShift, pairIndex: p });
           }
           const bobProof = await receiveBobOutcomes({
             frameId,
-            bobOutcomes: bobOutcomesForWorker,
+            bobLocalParams,
             pairCount: PAIR_COUNT,
             quantumArrivalTime: Date.now(),
           });
