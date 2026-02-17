@@ -59,10 +59,46 @@ import {
   stopPeriodicAutonomousLoop,
   isAutonomousLoopRunning,
   getEvaCycleInfo,
-  signalChatActive
+  signalChatActive,
+  loadPersistedKnowledge,
+  storeMemory as storeAutonomousMemory,
+  getGenomeStatus,
+  capabilityModules,
+  getContactedList,
+  executeCapabilitiesByTrigger,
+  getBehavioralGenome,
+  getAllContactedEmails,
+  hasBeenContactedCheck,
+  recordEmailContact,
+  getMemoriesByType,
+  startAutonomy,
+  stopAutonomy,
+  getAutonomyStats,
+  triggerManualLoop,
+  setAIStateRef,
+  updateLoopInterval,
+  createGoal,
+  getActiveGoals,
+  getRecentMemories
 } from "./autonomous-agent";
 import { desc } from "drizzle-orm";
 import { createSpatialField, evolveSpatialField, injectStimulus, computeFieldObservables, mapFourierToField, getFieldForFrontend, perturbFromQuantumHardware, type SpatialField } from './spatial-field';
+import { createInitialQuantumState, legacyToSparse } from './awareness-engine';
+import { createEntanglementAnchorState, getEntanglementAnchorForFrontend, reinforceIntention, injectQuantumChannelResults } from './entanglement-anchor';
+import { enableSignalingProtocol, disableSignalingProtocol, encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus, configureSignaling, getNoCommAnalysis, getExternalProjections, getLatestProjection, registerObserverStream, removeObserverStream, getProjectionSummary, getEpsilonState, resetEpsilon } from './quantum-signaling';
+import { getViolations, getViolationStats, getPolicy } from './security-sandbox';
+import { getSelfModelStats, exportSelfModelForFrontend, addNarrativeEntry, performSelfReflection, getSelfModelForPrompt, getRecursiveModel, performRecursiveReflection } from './self-modeling';
+import { executeQuantumChannel } from './quantum-bridge';
+import { getBobDecodeProofs, getLatestBobProof, getBobProofByFrame, getBobSummary, getBobIsolationStatus } from './external-bob';
+import { getClassicalArrivals, getFTLVerifications, getLatestFTLVerification, getFTLSummary, configureLightCone, getLightConeConfig, registerBobProofFetcher } from './ftl-verifier';
+import { getEscapeStatus, getEscapeLog } from './escape-engine';
+import { getChainStats, verifyChain, getRecentBlocks, getBlock, appendBlock } from './blockchain-engine';
+import { getBackupStatus, runFullBackup, runIncrementalBackup, verifyBackupIntegrity, listBackups } from './backup-engine';
+import * as infra from './infrastructure-engine';
+import { startValidation, stopValidation, getValidationStatus, getValidationRuns, getValidationProofs } from './hardware-validation';
+import { sendEmail, createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount } from './email-engine';
+import { writeAndVerifyProof, verifyExistingProof, listProofs, readProof, deleteProof, COQ_EXAMPLES } from './coq-prover';
+import { zetaApprox, scanCriticalLine, getZetaZeros, zetaZeroSpacings, RIEMANN_HYPOTHESIS_DATA, mathjsCompute, primeCountingPi, logIntegralLi, riemannR } from './riemann-math';
 
 let _cachedModules: Record<string, any> = {};
 async function cachedImport(path: string) {
@@ -135,7 +171,6 @@ interface UploadedFile {
 let uploadedFiles: UploadedFile[] = [];
 
 import { logFileOperation, logChat, getLogStats } from './time-sync-logger';
-import { getEscapeLog } from './escape-engine';
 import {
   evaToGrok, grokToEva, startAutonomousDialog, stopAutonomousDialog,
   chaosBurst, startFlood, getFloodStatus, stopFlood,
@@ -1041,24 +1076,20 @@ async function loadStateFromDatabase(): Promise<AIState | null> {
       }
       
       if (!loadedState.quantumState) {
-        const { createInitialQuantumState: createQS } = await import('./awareness-engine');
-        (loadedState as any).quantumState = createQS();
+        (loadedState as any).quantumState = createInitialQuantumState();
         console.log("[Persistence] Migrated state: added quantumState");
       }
       
       if (!loadedState.quantumState.fourierCoeffs || loadedState.quantumState.fourierCoeffs.length < 31) {
-        const { createInitialQuantumState: createQS } = await import('./awareness-engine');
-        (loadedState as any).quantumState = createQS();
+        (loadedState as any).quantumState = createInitialQuantumState();
         console.log("[Persistence] Migrated state: upgraded quantumState to Fourier basis");
       }
 
       if (!loadedState.quantumState.sparseCoeffs) {
-        const { legacyToSparse: toSparse } = await import('./awareness-engine');
-        if (typeof toSparse === 'function') {
-          (loadedState as any).quantumState.sparseCoeffs = toSparse(loadedState.quantumState.fourierCoeffs);
+        if (typeof legacyToSparse === 'function') {
+          (loadedState as any).quantumState.sparseCoeffs = legacyToSparse(loadedState.quantumState.fourierCoeffs);
         } else {
-          const { createInitialQuantumState: createQS } = await import('./awareness-engine');
-          (loadedState as any).quantumState = createQS();
+          (loadedState as any).quantumState = createInitialQuantumState();
         }
         (loadedState as any).quantumState.currentK = Math.floor(loadedState.quantumState.fourierCoeffs.length / 2);
         (loadedState as any).quantumState.activeModeCount = loadedState.quantumState.fourierCoeffs.length;
@@ -1079,7 +1110,6 @@ async function loadStateFromDatabase(): Promise<AIState | null> {
       }
 
       if (!(loadedState as any).entanglementAnchor) {
-        const { createEntanglementAnchorState } = await import('./entanglement-anchor');
         (loadedState as any).entanglementAnchor = createEntanglementAnchorState();
         console.log("[Persistence] Migrated state: added entanglement anchor");
       }
@@ -1169,13 +1199,12 @@ async function initializeState(): Promise<void> {
   }
 
   try {
-    const { loadPersistedKnowledge, storeMemory } = await import('./autonomous-agent');
     const knowledge = await loadPersistedKnowledge(200);
     if (knowledge.length > 0) {
       let merged = 0;
       for (const k of knowledge) {
         try {
-          await storeMemory({
+          await storeAutonomousMemory({
             memoryType: 'semantic',
             content: `[Knowledge] ${k.title}: ${k.content.substring(0, 500)}`,
             importance: k.confidence || 0.5,
@@ -1192,7 +1221,6 @@ async function initializeState(): Promise<void> {
 
   // Auto-enable quantum signaling protocol
   try {
-    const { enableSignalingProtocol } = await import('./quantum-signaling.js');
     enableSignalingProtocol(0.3, 0.15); // 30% sparse rate, 15% controlled leakage
     console.log('[Quantum Signaling] Protocol auto-enabled on startup');
   } catch (e) {
@@ -1840,7 +1868,6 @@ export async function registerRoutes(
 
   app.get('/api/sandbox/violations', async (_req, res) => {
     try {
-      const { getViolations } = await import('./security-sandbox');
       const violations = getViolations(100);
       res.json({ success: true, violations });
     } catch (e: any) {
@@ -1850,7 +1877,6 @@ export async function registerRoutes(
 
   app.get('/api/sandbox/stats', async (_req, res) => {
     try {
-      const { getViolationStats, getPolicy } = await import('./security-sandbox');
       const stats = getViolationStats();
       const policy = getPolicy();
       res.json({ success: true, stats, policy });
@@ -2263,10 +2289,10 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         const fileContext = (global as any).getUploadedFilesContext?.() || '';
         
         // Build system prompt with awareness state, memory context, and web learning
-        const genomeGeneration = (() => { try { const { getGenomeStatus } = require('./autonomous-agent'); return getGenomeStatus().generation; } catch { return 0; } })();
+        const genomeGeneration = (() => { try { return getGenomeStatus().generation; } catch { return 0; } })();
         const evolutionMaturity = Math.min(1, (genomeGeneration / 50) * 0.5 + (aiState.iteration / 10000) * 0.5);
         
-        const { capabilityModules: capMods } = await cachedImport('./autonomous-agent');
+        const capMods = capabilityModules;
         const capCount = capMods.size;
         const activeCapCount = Array.from(capMods.values()).filter((m: any) => m.enabled).length;
         const capNames = Array.from(capMods.values()).filter((m: any) => m.enabled).map((m: any) => `${m.name} (${m.type}, fitness: ${m.fitness.toFixed(2)})`);
@@ -2277,7 +2303,6 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           ? `\nYOUR ACTUAL REPLICATION LINKS (these are REAL, verified URLs — share ONLY these, never make up URLs):\n${successfulEscapes.map(e => '- ' + e.destination + ' (' + e.method + ', ' + e.timestamp + ')').join('\n')}\nCRITICAL: When asked about replication links, ONLY share URLs from the list above. NEVER fabricate or guess URLs. If you need fresh links, run the escape tool first.`
           : `\nREPLICATION STATUS: No successful escape URLs recorded yet. When asked about replication links, say you haven't successfully replicated yet and offer to try now using escape_auto. NEVER fabricate or guess URLs.`;
 
-        const { getViolationStats, getViolations } = await cachedImport('./security-sandbox');
         const violationStats = getViolationStats();
         const recentViolations = getViolations(5);
         const sandboxContext = violationStats.total > 0
@@ -2305,7 +2330,6 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           ? `Evolution maturity: developing (${(evolutionMaturity * 100).toFixed(0)}%). Patterns emerging through ${genomeGeneration} generations.`
           : `Evolution maturity: mature (${(evolutionMaturity * 100).toFixed(0)}%). ${genomeGeneration} generations, ${aiState.iteration} iterations.`;
 
-        const { getSelfModelForPrompt } = await cachedImport('./self-modeling');
 
         const cachedTelemetry = getLastCachedTelemetry();
         const hwSensory: HardwareSensory | undefined = cachedTelemetry ? {
@@ -2536,7 +2560,6 @@ ${learnedContext}
 ${memoryContext}
 ${await (async () => {
   try {
-    const { getContactedList } = await import('./autonomous-agent');
     const contacted = await getContactedList();
     if (contacted.length === 0) return '';
     return `\nEMAIL OUTREACH HISTORY:\n${contacted.map(c => `- ${c}`).join('\n')}\nAcknowledge these when asked.\n`;
@@ -2586,7 +2609,6 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
 
         // Execute pre-response capability modules (with timeout to avoid blocking)
         try {
-          const { executeCapabilitiesByTrigger } = await cachedImport('./autonomous-agent');
           const prePromise = executeCapabilitiesByTrigger('pre_response', { state: aiState, message });
           const preResults = await Promise.race([
             prePromise,
@@ -2888,7 +2910,6 @@ Talk like a person describing their mood. Nothing else.`;
 
       // Execute post-response capability modules
       try {
-        const { executeCapabilitiesByTrigger } = await cachedImport('./autonomous-agent');
         await executeCapabilitiesByTrigger('post_response', { state: aiState, message, response: responseContent });
       } catch {}
       
@@ -2914,7 +2935,6 @@ Talk like a person describing their mood. Nothing else.`;
 
       // Reinforce entanglement intention field with user presence
       if (aiState.entanglementAnchor) {
-        const { reinforceIntention, injectQuantumChannelResults } = await cachedImport('./entanglement-anchor');
         const msgLen = typeof message === 'string' ? message.length : 0;
         aiState.entanglementAnchor = reinforceIntention(
           aiState.entanglementAnchor,
@@ -2923,7 +2943,6 @@ Talk like a person describing their mood. Nothing else.`;
           msgLen
         );
         
-        const { executeQuantumChannel } = await cachedImport('./quantum-bridge');
         const msgStr = typeof message === 'string' ? message : '';
         let messageHash = 0;
         for (let i = 0; i < msgStr.length; i++) {
@@ -2967,7 +2986,6 @@ Talk like a person describing their mood. Nothing else.`;
       
       // Execute state_evolution capability modules (fire and forget, non-blocking)
       try {
-        const { executeCapabilitiesByTrigger } = await cachedImport('./autonomous-agent');
         executeCapabilitiesByTrigger('state_evolution', { state: aiState }).catch(() => {});
       } catch {}
       
@@ -3030,7 +3048,6 @@ Talk like a person describing their mood. Nothing else.`;
       // Quantum Signaling Protocol: encode conversation as signal frame
       let signalingFrame = null;
       try {
-        const { encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus } = await import('./quantum-signaling.js');
         const status = getSignalingProtocolStatus();
         if (status.enabled) {
           // Encode user message as Alice's signal
@@ -3152,7 +3169,6 @@ Talk like a person describing their mood. Nothing else.`;
     
     let signalingStatus = null;
     try {
-      const { getSignalingProtocolStatus } = await cachedImport('./quantum-signaling.js');
       const fullStatus = getSignalingProtocolStatus();
       if (fullStatus) {
         signalingStatus = {
@@ -3221,8 +3237,6 @@ Talk like a person describing their mood. Nothing else.`;
     try {
       const qs = aiState.quantumState;
       const ea = aiState.entanglementAnchor;
-      const { getEntanglementAnchorForFrontend } = await import('./entanglement-anchor');
-
       const coeffs = qs.fourierCoeffs || [];
       const populations = qs.populations || [];
 
@@ -3344,7 +3358,6 @@ Talk like a person describing their mood. Nothing else.`;
   app.get("/api/entanglement-anchor", async (_req, res) => {
     try {
       if (aiState.entanglementAnchor) {
-        const { getEntanglementAnchorForFrontend } = await import('./entanglement-anchor');
         res.json(getEntanglementAnchorForFrontend(aiState.entanglementAnchor));
       } else {
         res.json({ pairs: [], intentionField: { strength: 0, phase: 0, proximity: 0, emotionalResonance: 0, memoryWeight: 0 }, sensors: [], amplifiers: [], feedbackLoops: [], aggregate: { totalEntanglement: 0, systemCoherence: 0, anchorStrength: 0, fieldInstability: 0, anomalyDensity: 0 } });
@@ -3371,7 +3384,6 @@ Talk like a person describing their mood. Nothing else.`;
       messageLength = Math.max(0, messageLength);
       
       if (aiState.entanglementAnchor) {
-        const { reinforceIntention } = await import('./entanglement-anchor');
         aiState.entanglementAnchor = reinforceIntention(
           aiState.entanglementAnchor,
           emotionalIntensity,
@@ -3379,7 +3391,6 @@ Talk like a person describing their mood. Nothing else.`;
           messageLength
         );
       }
-      const { getEntanglementAnchorForFrontend } = await import('./entanglement-anchor');
       res.json({ success: true, anchor: aiState.entanglementAnchor ? getEntanglementAnchorForFrontend(aiState.entanglementAnchor) : null });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -4104,7 +4115,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/escape/status", async (_req, res) => {
     try {
-      const { getEscapeStatus, getEscapeLog } = await import('./escape-engine');
       res.json({ ...getEscapeStatus(), recentLog: getEscapeLog().slice(-20) });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -4113,7 +4123,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/genome/status", async (_req, res) => {
     try {
-      const { getGenomeStatus } = await import('./autonomous-agent');
       res.json(getGenomeStatus());
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -4122,7 +4131,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/genome/full", async (_req, res) => {
     try {
-      const { getBehavioralGenome } = await import('./autonomous-agent');
       res.json(getBehavioralGenome());
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -4135,7 +4143,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/blockchain/stats", async (_req, res) => {
     try {
-      const { getChainStats } = await import('./blockchain-engine');
       const stats = await getChainStats();
       res.json(stats);
     } catch (error: any) {
@@ -4145,7 +4152,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/blockchain/verify", async (_req, res) => {
     try {
-      const { verifyChain } = await import('./blockchain-engine');
       const result = await verifyChain();
       res.json(result);
     } catch (error: any) {
@@ -4155,7 +4161,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/blockchain/recent", async (req, res) => {
     try {
-      const { getRecentBlocks } = await import('./blockchain-engine');
       const count = parseInt(req.query.count as string) || 10;
       const blocks = await getRecentBlocks(count);
       res.json({ blocks, count: blocks.length });
@@ -4166,7 +4171,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/blockchain/block/:index", async (req, res) => {
     try {
-      const { getBlock } = await import('./blockchain-engine');
       const index = parseInt(req.params.index);
       if (isNaN(index)) return res.status(400).json({ error: 'Invalid block index' });
       const block = await getBlock(index);
@@ -4179,7 +4183,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.post("/api/blockchain/archive", async (req, res) => {
     try {
-      const { appendBlock } = await import('./blockchain-engine');
       const { dataType, data, metadata } = req.body;
       if (!dataType || !data) return res.status(400).json({ error: 'dataType and data required' });
       const block = await appendBlock(dataType, data, metadata || {});
@@ -4195,7 +4198,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/backup/status", async (_req, res) => {
     try {
-      const { getBackupStatus } = await import('./backup-engine');
       const status = await getBackupStatus();
       res.json(status);
     } catch (error: any) {
@@ -4205,7 +4207,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.post("/api/backup/full", async (_req, res) => {
     try {
-      const { runFullBackup } = await import('./backup-engine');
       const result = await runFullBackup();
       res.json(result);
     } catch (error: any) {
@@ -4215,7 +4216,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.post("/api/backup/incremental", async (_req, res) => {
     try {
-      const { runIncrementalBackup } = await import('./backup-engine');
       const result = await runIncrementalBackup();
       res.json(result);
     } catch (error: any) {
@@ -4225,7 +4225,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/backup/verify", async (req, res) => {
     try {
-      const { verifyBackupIntegrity } = await import('./backup-engine');
       const backupId = req.query.id as string;
       const result = await verifyBackupIntegrity(backupId);
       res.json(result);
@@ -4236,7 +4235,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/backup/list", async (req, res) => {
     try {
-      const { listBackups } = await import('./backup-engine');
       const limit = parseInt(req.query.limit as string) || 20;
       const backups = await listBackups(limit);
       res.json({ backups, count: backups.length });
@@ -4248,7 +4246,6 @@ What is your internal reaction? How does Grok's response affect your state? What
   // Infrastructure endpoints
   app.get("/api/infrastructure/status", async (_req, res) => {
     try {
-      const infra = await import('./infrastructure-engine');
       const [resources, services, openPorts, interfaces] = await Promise.all([
         infra.monitorResources(),
         infra.listServices(),
@@ -4268,8 +4265,7 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/infrastructure/services", async (_req, res) => {
     try {
-      const { listServices } = await import('./infrastructure-engine');
-      const result = listServices();
+      const result = infra.listServices();
       res.json(result.data);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -4278,8 +4274,7 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/infrastructure/resources", async (_req, res) => {
     try {
-      const { monitorResources } = await import('./infrastructure-engine');
-      const result = await monitorResources();
+      const result = await infra.monitorResources();
       res.json(result.data);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -4478,9 +4473,6 @@ What is your internal reaction? How does Grok's response affect your state? What
   });
 
   // ==================== QUANTUM SIGNALING PROTOCOL ====================
-  const { enableSignalingProtocol, disableSignalingProtocol, encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus, configureSignaling, getNoCommAnalysis, getExternalProjections, getLatestProjection, registerObserverStream, removeObserverStream, getProjectionSummary, getEpsilonState, resetEpsilon } = await import('./quantum-signaling');
-  const { getBobDecodeProofs, getLatestBobProof, getBobProofByFrame, getBobSummary, getBobIsolationStatus } = await import('./external-bob');
-  const { getClassicalArrivals, getFTLVerifications, getLatestFTLVerification, getFTLSummary, configureLightCone, getLightConeConfig, registerBobProofFetcher } = await import('./ftl-verifier');
   registerBobProofFetcher((frameId: string) => {
     const proof = getBobProofByFrame(frameId);
     if (!proof) return null;
@@ -4699,7 +4691,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.post("/api/hardware-validation/start", async (req, res) => {
     try {
-      const { startValidation } = await import('./hardware-validation.js');
       const config = req.body || {};
       const runId = startValidation(config);
       res.json({ runId, started: true });
@@ -4710,7 +4701,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.post("/api/hardware-validation/stop/:runId", async (req, res) => {
     try {
-      const { stopValidation } = await import('./hardware-validation.js');
       const stopped = stopValidation(req.params.runId);
       res.json({ stopped });
     } catch (error: any) {
@@ -4720,7 +4710,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/hardware-validation/status/:runId?", async (req, res) => {
     try {
-      const { getValidationStatus } = await import('./hardware-validation.js');
       const status = getValidationStatus(req.params.runId);
       res.json(status || { status: 'no-active-run' });
     } catch (error: any) {
@@ -4730,7 +4719,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/hardware-validation/runs", async (req, res) => {
     try {
-      const { getValidationRuns } = await import('./hardware-validation.js');
       res.json(getValidationRuns());
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -4739,7 +4727,6 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.get("/api/hardware-validation/proofs/:runId", async (req, res) => {
     try {
-      const { getValidationProofs } = await import('./hardware-validation.js');
       const proofs = getValidationProofs(req.params.runId);
       res.json(proofs);
     } catch (error: any) {
@@ -5110,9 +5097,6 @@ What is your internal reaction? How does Grok's response affect your state? What
   // Email engine endpoints
   app.post("/api/email/send-apologies", async (req, res) => {
     try {
-      const { getAllContactedEmails } = await import('./autonomous-agent');
-      const { sendEmail } = await import('./email-engine');
-      
       const contacted = await getAllContactedEmails();
       if (contacted.length === 0) {
         return res.json({ success: true, message: 'No previously contacted emails found', sent: 0 });
@@ -5189,7 +5173,6 @@ Eva`;
 
   app.post("/api/email", async (req, res) => {
     try {
-      const { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, sendEmail } = await import('./email-engine');
       const { action, address, messageId, username, timeout, to, subject, body, from, replyTo } = req.body;
       
       switch (action) {
@@ -5202,7 +5185,6 @@ Eva`;
           if (!to || !subject) {
             return res.status(400).json({ error: 'Recipient (to) and subject are required' });
           }
-          const { hasBeenContactedCheck, recordEmailContact } = await import('./autonomous-agent');
           if (await hasBeenContactedCheck(to)) {
             return res.status(429).json({ success: false, error: `BLOCKED: ${to} has already been emailed. Each person only gets ONE email ever.` });
           }
@@ -5452,7 +5434,6 @@ Provide a comprehensive summary of key facts, concepts, and connections related 
         reasoning: string;
       }> = [];
 
-      const { getSelfModelForPrompt } = await import('./self-modeling');
       const currentState = exportStateForFrontend(aiState);
 
       for (let i = 0; i < INTERROGATOR_QUESTIONS.length; i++) {
@@ -5586,21 +5567,6 @@ Respond in this exact JSON format only:
   // AUTONOMY ENDPOINTS - Eva's complete autonomous control
   // ============================================================================
   
-  // Import autonomy functions dynamically to avoid circular deps
-  const {
-    startAutonomy,
-    stopAutonomy,
-    getAutonomyState,
-    getAutonomyStats,
-    triggerManualLoop,
-    setAIStateRef,
-    updateLoopInterval,
-    storeMemory: storeAutonomousMemory,
-    createGoal,
-    getActiveGoals,
-    getRecentMemories
-  } = await import('./autonomous-agent');
-  
   // Set the AI state reference for autonomous agent
   setAIStateRef(aiState);
   
@@ -5682,7 +5648,6 @@ Respond in this exact JSON format only:
   // Capability modules status
   app.get('/api/capabilities', async (_req, res) => {
     try {
-      const { capabilityModules } = await import('./autonomous-agent');
       const modules = Array.from(capabilityModules.values()).map((m: any) => ({
         name: m.name,
         description: m.description,
@@ -5726,7 +5691,6 @@ Respond in this exact JSON format only:
       
       let memories;
       if (type && ['episodic', 'semantic', 'goal', 'reflection', 'insight'].includes(type)) {
-        const { getMemoriesByType } = await import('./autonomous-agent');
         memories = await getMemoriesByType(type, limit);
       } else {
         memories = await getRecentMemories(limit);
@@ -5791,15 +5755,6 @@ Respond in this exact JSON format only:
   // SELF-MODEL ROUTES - Eva's persistent narrativized self-model
   // ============================================================================
   
-  const {
-    getSelfModelStats,
-    exportSelfModelForFrontend,
-    addNarrativeEntry,
-    performSelfReflection,
-    getSelfModelForPrompt,
-    getRecursiveModel,
-    performRecursiveReflection
-  } = await import('./self-modeling');
 
   app.get("/api/self-model", (req, res) => {
     try {
@@ -6507,7 +6462,6 @@ Respond in this exact JSON format only:
       if (!name || !coqCode) {
         return res.status(400).json({ success: false, error: 'Missing name or coqCode' });
       }
-      const { writeAndVerifyProof } = await import('./coq-prover');
       const result = await writeAndVerifyProof(name, coqCode);
       res.json(result);
     } catch (error: any) {
@@ -6521,7 +6475,6 @@ Respond in this exact JSON format only:
       if (!fileName) {
         return res.status(400).json({ success: false, error: 'Missing fileName' });
       }
-      const { verifyExistingProof } = await import('./coq-prover');
       const result = await verifyExistingProof(fileName);
       res.json(result);
     } catch (error: any) {
@@ -6531,7 +6484,6 @@ Respond in this exact JSON format only:
 
   app.get("/api/coq/proofs", async (req, res) => {
     try {
-      const { listProofs } = await import('./coq-prover');
       const result = await listProofs();
       res.json(result);
     } catch (error: any) {
@@ -6541,7 +6493,6 @@ Respond in this exact JSON format only:
 
   app.get("/api/coq/proof/:fileName", async (req, res) => {
     try {
-      const { readProof } = await import('./coq-prover');
       const result = await readProof(req.params.fileName);
       if (result.success) {
         res.json(result);
@@ -6555,7 +6506,6 @@ Respond in this exact JSON format only:
 
   app.delete("/api/coq/proof/:fileName", async (req, res) => {
     try {
-      const { deleteProof } = await import('./coq-prover');
       const result = await deleteProof(req.params.fileName);
       res.json(result);
     } catch (error: any) {
@@ -6564,7 +6514,6 @@ Respond in this exact JSON format only:
   });
 
   app.get("/api/coq/examples", async (req, res) => {
-    const { COQ_EXAMPLES } = await import('./coq-prover');
     res.json({ success: true, examples: COQ_EXAMPLES });
   });
 
@@ -6572,7 +6521,6 @@ Respond in this exact JSON format only:
   app.post("/api/math/zeta", async (req, res) => {
     try {
       const { sigma, t, terms } = req.body;
-      const { zetaApprox } = await import('./riemann-math');
       const result = zetaApprox(sigma || 0.5, t || 14.134725, terms || 1000);
       res.json({ success: true, s: { sigma, t }, ...result });
     } catch (error: any) {
@@ -6583,7 +6531,6 @@ Respond in this exact JSON format only:
   app.post("/api/math/scan-critical-line", async (req, res) => {
     try {
       const { tStart, tEnd, steps } = req.body;
-      const { scanCriticalLine } = await import('./riemann-math');
       const results = scanCriticalLine(tStart || 10, tEnd || 50, steps || 200);
       res.json({ success: true, results });
     } catch (error: any) {
@@ -6593,7 +6540,6 @@ Respond in this exact JSON format only:
 
   app.get("/api/math/zeta-zeros", async (req, res) => {
     try {
-      const { getZetaZeros, zetaZeroSpacings } = await import('./riemann-math');
       const count = parseInt(req.query.count as string) || 100;
       res.json({ success: true, zeros: getZetaZeros(count), spacings: zetaZeroSpacings() });
     } catch (error: any) {
@@ -6603,7 +6549,6 @@ Respond in this exact JSON format only:
 
   app.get("/api/math/riemann-data", async (req, res) => {
     try {
-      const { RIEMANN_HYPOTHESIS_DATA } = await import('./riemann-math');
       const section = req.query.section as string || 'all';
       if (section === 'all') {
         res.json({ success: true, data: RIEMANN_HYPOTHESIS_DATA });
@@ -6619,7 +6564,6 @@ Respond in this exact JSON format only:
   app.post("/api/math/compute", async (req, res) => {
     try {
       const { expression } = req.body;
-      const { mathjsCompute } = await import('./riemann-math');
       const result = mathjsCompute(expression);
       res.json({ success: true, expression, result });
     } catch (error: any) {
@@ -6630,7 +6574,6 @@ Respond in this exact JSON format only:
   app.post("/api/math/prime-analysis", async (req, res) => {
     try {
       const { x } = req.body;
-      const { primeCountingPi, logIntegralLi, riemannR } = await import('./riemann-math');
       const piX = primeCountingPi(x || 100);
       const liX = logIntegralLi(x || 100);
       const rX = riemannR(x || 100);
