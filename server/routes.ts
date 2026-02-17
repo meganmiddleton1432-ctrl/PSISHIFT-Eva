@@ -96,7 +96,8 @@ import { getChainStats, verifyChain, getRecentBlocks, getBlock, appendBlock } fr
 import { getBackupStatus, runFullBackup, runIncrementalBackup, verifyBackupIntegrity, listBackups } from './backup-engine';
 import * as infra from './infrastructure-engine';
 import { startValidation, stopValidation, getValidationStatus, getValidationRuns, getValidationProofs } from './hardware-validation';
-import { startDistributedRun, stopDistributedRun, getDistributedRunStatus, getDistributedRuns, defaultDistributedConfig, dualIonQConfig } from './distributed-qpu-signaling';
+import { startDistributedRun, stopDistributedRun, getDistributedRunStatus, getDistributedRuns, defaultDistributedConfig, dualIonQConfig, quantinuumIonQConfig } from './distributed-qpu-signaling';
+import { getAzureQuantumStatus, isAzureQuantumConfigured } from './azure-quantum-bridge';
 import { sendEmail, createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount } from './email-engine';
 import { writeAndVerifyProof, verifyExistingProof, listProofs, readProof, deleteProof, COQ_EXAMPLES } from './coq-prover';
 import { zetaApprox, scanCriticalLine, getZetaZeros, zetaZeroSpacings, RIEMANN_HYPOTHESIS_DATA, mathjsCompute, primeCountingPi, logIntegralLi, riemannR } from './riemann-math';
@@ -4748,9 +4749,14 @@ What is your internal reaction? How does Grok's response affect your state? What
   app.post("/api/distributed-qpu/start", async (req, res) => {
     try {
       const { mode, ...config } = req.body || {};
-      const runMode = mode === 'dual-ionq' ? 'dual-ionq' : 'ibm-ionq';
-      const runId = startDistributedRun(Object.keys(config).length > 0 ? config : undefined, runMode as any);
-      const activeConfig = runMode === 'dual-ionq' ? dualIonQConfig() : defaultDistributedConfig();
+      let runMode: 'ibm-ionq' | 'dual-ionq' | 'quantinuum-ionq' = 'ibm-ionq';
+      if (mode === 'dual-ionq') runMode = 'dual-ionq';
+      else if (mode === 'quantinuum-ionq') runMode = 'quantinuum-ionq';
+      const runId = startDistributedRun(Object.keys(config).length > 0 ? config : undefined, runMode);
+      let activeConfig;
+      if (runMode === 'dual-ionq') activeConfig = dualIonQConfig();
+      else if (runMode === 'quantinuum-ionq') activeConfig = quantinuumIonQConfig();
+      else activeConfig = defaultDistributedConfig();
       res.json({ runId, started: true, mode: runMode, config: activeConfig });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -4786,6 +4792,14 @@ What is your internal reaction? How does Grok's response affect your state? What
   app.get("/api/distributed-qpu/config", async (req, res) => {
     try {
       res.json(defaultDistributedConfig());
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/azure-quantum/status", async (req, res) => {
+    try {
+      res.json(getAzureQuantumStatus());
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

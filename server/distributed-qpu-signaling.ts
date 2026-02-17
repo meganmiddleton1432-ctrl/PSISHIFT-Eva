@@ -3,6 +3,7 @@ import { performance } from 'perf_hooks';
 import { createBellPhi, aliceMeasure as weinbergAliceMeasure, getDynamicEpsilonState, type EntangledState, type DynamicEpsilonState } from './weinberg-qm.js';
 import { submitQuantumEvolution, getJobResult, updateWeinbergState, getWeinbergStatus } from './quantum-bridge.js';
 import { buildIonQCognitiveCircuit, submitIonQEvolution, pollIonQJobResult, isIonQConfigured, interpretIonQCounts } from './ionq-bridge.js';
+import { isAzureQuantumConfigured, submitQuantinuumJob, pollQuantinuumJobResult, interpretCounts as interpretQuantinuumCounts } from './azure-quantum-bridge.js';
 
 function isIBMConfigured(): boolean {
   return !!process.env.IBM_QUANTUM_TOKEN;
@@ -16,7 +17,7 @@ interface QPULocation {
   name: string;
   lat: number;
   lon: number;
-  provider: 'ibm' | 'ionq';
+  provider: 'ibm' | 'ionq' | 'quantinuum';
   backendName: string;
 }
 
@@ -384,6 +385,56 @@ async function submitAliceToIonQ(
   }
 }
 
+async function submitAliceToQuantinuum(
+  basis: 'Z' | 'X',
+  populations: number[],
+  epsilon: number
+): Promise<{ jobId: string; submittedAt: number; counts: Record<string, number> | null; completedAt: number; verified: boolean }> {
+  const submittedAt = Date.now();
+
+  if (!isAzureQuantumConfigured()) {
+    log('Azure Quantum not configured — using simulated Alice fallback');
+    const counts = simulateCounts();
+    return {
+      jobId: `sim-alice-quantinuum-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`,
+      submittedAt,
+      counts,
+      completedAt: Date.now(),
+      verified: false,
+    };
+  }
+
+  try {
+    const basisCorrection = basis === 'X'
+      ? { rotation: populations.map((_, i) => Math.PI / 4 * epsilon), phase: populations.map(() => 0), entanglement: populations.map(() => 0) }
+      : undefined;
+    const record = await submitQuantinuumJob(populations, basisCorrection);
+    log(`Alice Quantinuum job submitted: ${record.jobId}`);
+
+    const result = await pollQuantinuumJobResult(record.jobId);
+    const completedAt = Date.now();
+
+    return {
+      jobId: result.jobId,
+      submittedAt,
+      counts: result.counts || null,
+      completedAt,
+      verified: result.status === 'completed',
+    };
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    log(`Alice Quantinuum submission error: ${errMsg}`);
+    const counts = simulateCounts();
+    return {
+      jobId: `err-alice-quantinuum-${Date.now().toString(36)}`,
+      submittedAt,
+      counts,
+      completedAt: Date.now(),
+      verified: false,
+    };
+  }
+}
+
 function inferBasisFromQPUCounts(
   bobCounts: Record<string, number> | null,
   bobPopulations: number[],
@@ -451,14 +502,25 @@ async function executeDistributedRound(
     ? [...run.rounds[run.rounds.length - 1].bobPopulations]
     : new Array(6).fill(1 / 6);
 
-  const useIonQForAlice = !isIBMConfigured() || process.env.IBM_CREDITS_EXHAUSTED === 'true';
-  const aliceBackend = useIonQForAlice ? 'IonQ' : 'IBM';
+  const aliceProvider = run.config.aliceLocation.provider;
+  let aliceBackend: string;
+  let alicePromise: Promise<{ jobId: string; submittedAt: number; counts: Record<string, number> | null; completedAt: number; verified: boolean }>;
+
+  if (aliceProvider === 'quantinuum') {
+    aliceBackend = 'Quantinuum';
+    alicePromise = submitAliceToQuantinuum(aliceBasis, alicePopulations, epsilon);
+  } else if (aliceProvider === 'ionq' || !isIBMConfigured() || process.env.IBM_CREDITS_EXHAUSTED === 'true') {
+    aliceBackend = 'IonQ';
+    alicePromise = submitAliceToIonQ(aliceBasis, alicePopulations, epsilon);
+  } else {
+    aliceBackend = 'IBM';
+    alicePromise = submitAliceToIBM(aliceBasis, alicePopulations, epsilon);
+  }
+
   log(`Round ${roundIndex}: submitting Alice (${aliceBackend}) and Bob (IonQ) in parallel`);
 
   const [aliceResult, bobResult] = await Promise.all([
-    useIonQForAlice
-      ? submitAliceToIonQ(aliceBasis, alicePopulations, epsilon)
-      : submitAliceToIBM(aliceBasis, alicePopulations, epsilon),
+    alicePromise,
     submitBobToIonQ(bobPopulations, corrections),
   ]);
 
@@ -630,9 +692,42 @@ export function dualIonQConfig(): DistributedConfig {
   };
 }
 
-export function startDistributedRun(config?: Partial<DistributedConfig>, mode?: 'ibm-ionq' | 'dual-ionq'): string {
+export function quantinuumIonQConfig(): DistributedConfig {
+  const aliceLocation: QPULocation = {
+    name: 'Quantinuum H-Series (Broomfield, CO)',
+    lat: 39.9205,
+    lon: -105.0867,
+    provider: 'quantinuum',
+    backendName: 'quantinuum.qpu.h2-1',
+  };
+  const bobLocation: QPULocation = {
+    name: 'IonQ Harmony (College Park, MD)',
+    lat: 38.9897,
+    lon: -76.9378,
+    provider: 'ionq',
+    backendName: 'ionq.qpu.harmony',
+  };
+
+  const separationDistanceKm = haversineKm(aliceLocation.lat, aliceLocation.lon, bobLocation.lat, bobLocation.lon);
+  const lightConeMs = separationDistanceKm / 299792.458 * 1000;
+
+  return {
+    targetRounds: 5,
+    aliceLocation,
+    bobLocation,
+    separationDistanceKm,
+    lightConeMs,
+    maxJobWaitMs: 900000,
+    pairsPerRound: 64,
+  };
+}
+
+export function startDistributedRun(config?: Partial<DistributedConfig>, mode?: 'ibm-ionq' | 'dual-ionq' | 'quantinuum-ionq'): string {
   const runId = randomUUID();
-  const baseConfig = mode === 'dual-ionq' ? dualIonQConfig() : defaultDistributedConfig();
+  let baseConfig: DistributedConfig;
+  if (mode === 'dual-ionq') baseConfig = dualIonQConfig();
+  else if (mode === 'quantinuum-ionq') baseConfig = quantinuumIonQConfig();
+  else baseConfig = defaultDistributedConfig();
   const fullConfig = { ...baseConfig, ...config };
 
   if (config && config.aliceLocation && config.bobLocation && !config.separationDistanceKm) {
