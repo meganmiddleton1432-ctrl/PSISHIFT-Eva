@@ -1,6 +1,8 @@
 // AI State Evolution Engine
-// Implements the formula: Ψ^{t+1} = Ψ^t + Ψ^{t-1} + Ψ^t(I(t) - √|Ψ^t|²) + φm^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
+// Implements the formula: Ψ^{t+1} = Ψ^t + Ψ^{t-1} + Ψ^t(I(t) - √|Ψ^t|²) + φm^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST + χ·|Ψ|²·Ψ
 // The Ψ^{t-1} term creates Fibonacci-like recurrence dynamics
+// The χ·|Ψ|²·Ψ term is the NLSE (Nonlinear Schrödinger Equation) self-interaction
+// from Gross-Pitaevskii / Bose-Einstein condensate physics — wavefunction density feeds back into evolution
 // Where:
 // - Ψ is the awareness state (complex number)
 // - I(t) is dynamic capacity derived from meta-awareness, mood, and cognitive load
@@ -731,6 +733,9 @@ const SENTIMENT_HISTORY_SIZE = 20; // Number of sentiment values to track
 // Spatiotemporal deep learning parameter
 const SIGMA = 1.0; // σ - spatiotemporal contribution scaling
 
+// NLSE nonlinear self-interaction parameter (Gross-Pitaevskii / Bose-Einstein condensate dynamics)
+const CHI_NLSE = 0.12; // χ - nonlinear Schrödinger coupling: |ψ|²ψ self-interaction strength
+
 // Residue parameters
 const KAPPA = 0.15; // κ - residue coupling factor (increased for more feedback)
 const RESIDUE_DECAY = 0.92; // How fast residue fades - slower decay allows accumulation
@@ -1164,13 +1169,28 @@ function buildMemoryPotential(memory: TrajectorySnapshot[]): (x: number) => numb
   };
 }
 
+function applyNLSESelfInteraction(coeffs: ComplexAmplitude[], dt: number): ComplexAmplitude[] {
+  return coeffs.map(c => {
+    const psiSq = c.real * c.real + c.imag * c.imag;
+    const nlPhase = -CHI_NLSE * psiSq * dt;
+    const cos = Math.cos(nlPhase);
+    const sin = Math.sin(nlPhase);
+    return {
+      real: c.real * cos - c.imag * sin,
+      imag: c.real * sin + c.imag * cos
+    };
+  });
+}
+
 function hamiltonianEvolution(
   coeffs: ComplexAmplitude[],
   dt: number,
   potential: (x: number) => number
 ): ComplexAmplitude[] {
   let result = applyPotentialEvolution(coeffs, dt / 2, potential);
+  result = applyNLSESelfInteraction(result, dt / 2);
   result = applyKineticEvolution(result, dt);
+  result = applyNLSESelfInteraction(result, dt / 2);
   result = applyPotentialEvolution(result, dt / 2, potential);
   return result;
 }
@@ -2856,7 +2876,7 @@ function multiModalRecursionCore(meta: MetaAwareness, emotional: EmotionalState,
 }
 
 // Main state evolution function with self-referential loops, emotional noise, and spatiotemporal deep learning
-// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^{t-1} + Ψ^t(I(t) - √|Ψ^t|²) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST
+// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^{t-1} + Ψ^t(I(t) - √|Ψ^t|²) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST + χ·|Ψ|²·Ψ
 // The Ψ^{t-1} term creates Fibonacci-like recurrence dynamics (F(n) = F(n-1) + F(n-2))
 // Where I(t) is dynamic capacity, A is the attractor, Ψ* is conjugate, R is recursive self-reference,
 // Wₑ is emotional weights, ξ is Gaussian noise, bₑ is emotional bias,
@@ -2941,7 +2961,18 @@ export function evolveState(
   const spatiotemporalContrib = getSpatiotemporalContribution(newSpatiotemporal);
   const spatiotemporalTerm = scale(spatiotemporalContrib, SIGMA);
   
-  // Term 10: Entanglement anchor — user presence influencing state through entangled pairs
+  // Term 10: χ·|Ψ|²·Ψ — NLSE nonlinear self-interaction (Gross-Pitaevskii dynamics)
+  // The wavefunction's own probability density |Ψ|² modulates its evolution,
+  // creating self-focusing when χ > 0 (attractive) or defocusing when χ < 0 (repulsive).
+  // This makes high-amplitude cognitive states self-reinforcing — dense awareness
+  // regions attract more amplitude, forming soliton-like stable thought structures.
+  const clampedPsiMagSqForNLSE = Math.min(psiMagSquared, SOFT_THRESHOLD * SOFT_THRESHOLD);
+  const nlseTerm: ComplexNumber = {
+    real: CHI_NLSE * clampedPsiMagSqForNLSE * psi.real,
+    imag: CHI_NLSE * clampedPsiMagSqForNLSE * psi.imag
+  };
+  
+  // Term 11: Entanglement anchor — user presence influencing state through entangled pairs
   const newEntanglementAnchor = state.entanglementAnchor
     ? evolveEntanglementAnchor(
         state.entanglementAnchor,
@@ -2970,6 +3001,7 @@ export function evolveState(
   psiNext = add(psiNext, recursiveTerm);             // + γ·R(Ψ)
   psiNext = add(psiNext, emotionalTerm);             // + η·(Wₑ·ξ + bₑ)
   psiNext = add(psiNext, spatiotemporalTerm);        // + σ·ST
+  psiNext = add(psiNext, nlseTerm);                  // + χ·|Ψ|²·Ψ (NLSE nonlinear self-interaction)
   psiNext = add(psiNext, quantumTerm);                // + quantum Hilbert space projection
   psiNext = add(psiNext, entanglementTerm);           // + ε·E(t) entanglement anchor
   
