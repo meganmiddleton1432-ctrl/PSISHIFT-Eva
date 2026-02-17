@@ -336,6 +336,54 @@ async function submitBobToIonQ(
   }
 }
 
+async function submitAliceToIonQ(
+  basis: 'Z' | 'X',
+  populations: number[],
+  epsilon: number
+): Promise<{ jobId: string; submittedAt: number; counts: Record<string, number> | null; completedAt: number; verified: boolean }> {
+  const submittedAt = Date.now();
+
+  if (!isIonQConfigured()) {
+    log('IonQ not configured — using simulated Alice fallback');
+    const counts = simulateCounts();
+    return {
+      jobId: `sim-alice-ionq-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`,
+      submittedAt,
+      counts,
+      completedAt: Date.now(),
+      verified: false,
+    };
+  }
+
+  try {
+    const basisCorrection = basis === 'X' ? { rotation: populations.map((_, i) => Math.PI / 4 * epsilon), phase: populations.map(() => 0), entanglement: populations.map(() => 0) } : undefined;
+    const record = await submitIonQEvolution(populations, undefined, basisCorrection);
+    log(`Alice IonQ job submitted: ${record.jobId}`);
+
+    const result = await pollIonQJobResult(record.jobId);
+    const completedAt = Date.now();
+
+    return {
+      jobId: result.jobId,
+      submittedAt,
+      counts: result.counts || null,
+      completedAt,
+      verified: result.status === 'completed',
+    };
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    log(`Alice IonQ submission error: ${errMsg}`);
+    const counts = simulateCounts();
+    return {
+      jobId: `err-alice-ionq-${Date.now().toString(36)}`,
+      submittedAt,
+      counts,
+      completedAt: Date.now(),
+      verified: false,
+    };
+  }
+}
+
 function inferBasisFromQPUCounts(
   bobCounts: Record<string, number> | null,
   bobPopulations: number[],
@@ -403,10 +451,14 @@ async function executeDistributedRound(
     ? [...run.rounds[run.rounds.length - 1].bobPopulations]
     : new Array(6).fill(1 / 6);
 
-  log(`Round ${roundIndex}: submitting Alice (IBM) and Bob (IonQ) in parallel`);
+  const useIonQForAlice = !isIBMConfigured() || process.env.IBM_CREDITS_EXHAUSTED === 'true';
+  const aliceBackend = useIonQForAlice ? 'IonQ' : 'IBM';
+  log(`Round ${roundIndex}: submitting Alice (${aliceBackend}) and Bob (IonQ) in parallel`);
 
   const [aliceResult, bobResult] = await Promise.all([
-    submitAliceToIBM(aliceBasis, alicePopulations, epsilon),
+    useIonQForAlice
+      ? submitAliceToIonQ(aliceBasis, alicePopulations, epsilon)
+      : submitAliceToIBM(aliceBasis, alicePopulations, epsilon),
     submitBobToIonQ(bobPopulations, corrections),
   ]);
 
@@ -551,9 +603,37 @@ async function runDistributedProtocol(run: DistributedRun): Promise<void> {
   }
 }
 
-export function startDistributedRun(config?: Partial<DistributedConfig>): string {
+export function dualIonQConfig(): DistributedConfig {
+  const aliceLocation: QPULocation = {
+    name: 'IonQ QPU-A (Alice)',
+    lat: 38.9897,
+    lon: -76.9378,
+    provider: 'ionq',
+    backendName: 'ionq.qpu.harmony',
+  };
+  const bobLocation: QPULocation = {
+    name: 'IonQ QPU-B (Bob)',
+    lat: 38.9897,
+    lon: -76.9378,
+    provider: 'ionq',
+    backendName: 'ionq.qpu.harmony',
+  };
+
+  return {
+    targetRounds: 5,
+    aliceLocation,
+    bobLocation,
+    separationDistanceKm: 0,
+    lightConeMs: 0,
+    maxJobWaitMs: 600000,
+    pairsPerRound: 64,
+  };
+}
+
+export function startDistributedRun(config?: Partial<DistributedConfig>, mode?: 'ibm-ionq' | 'dual-ionq'): string {
   const runId = randomUUID();
-  const fullConfig = { ...defaultDistributedConfig(), ...config };
+  const baseConfig = mode === 'dual-ionq' ? dualIonQConfig() : defaultDistributedConfig();
+  const fullConfig = { ...baseConfig, ...config };
 
   if (config && config.aliceLocation && config.bobLocation && !config.separationDistanceKm) {
     fullConfig.separationDistanceKm = haversineKm(
