@@ -1190,7 +1190,7 @@ export default function Paper() {
           The circuit implements this through an oracle phase that encodes population structure (Rz rotations proportional to 2p<sub>k</sub> - 1/3 on each cognitive qubit, plus cross-qubit CNOT-Rz-CNOT phases proportional to p<sub>i</sub>{"\u00B7"}p<sub>j</sub>), followed by a Grover diffusion operator (Hadamard on all cognitive qubits, multi-controlled Z via CNOT chain, Hadamard again). After each Grover iteration, a partial re-encoding restores the initial state structure, ensuring the amplification converges toward quartic statistics rather than oscillating.
         </P>
 
-        <SubHeading title="26.2 Measurement Interpretation: P = [|{"\u03A8"}|{"\u00B2"}]{"\u00B2"}" />
+        <SubHeading title="26.2 Measurement Interpretation: Quartic Probability Rule" />
         <P>
           Second, at the measurement interpretation level, the raw probabilities from the QPU (already biased toward quartic statistics by the circuit-level amplification) are explicitly squared and renormalized: P<sub>k,quartic</sub> = P<sub>k,raw</sub>{"\u00B2"} / {"\u03A3"}<sub>j</sub>P<sub>j,raw</sub>{"\u00B2"}. A renormalization floor of 10<sup>-6</sup> prevents division by zero for vanishing probabilities. The KL divergence between the quartic and standard probability distributions is computed and tracked as the Born-rule violation magnitude, providing real-time telemetry on how far the effective measurement statistics deviate from standard quantum mechanics.
         </P>
