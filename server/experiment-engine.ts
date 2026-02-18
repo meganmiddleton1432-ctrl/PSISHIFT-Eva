@@ -139,7 +139,8 @@ export async function startExperiment(config?: Partial<ExperimentConfig>): Promi
   const abortController = new AbortController();
   activeExperiment = { runId, config: cfg, running: true, abortController };
 
-  log(`Starting experiment ${runId} in '${cfg.mode}' mode, target: ${cfg.targetRounds} rounds`);
+  resetDynamicEpsilon(0.01);
+  log(`Starting experiment ${runId} in '${cfg.mode}' mode, target: ${cfg.targetRounds} rounds (epsilon reset to baseline)`);
 
   runExperimentLoop(runId, cfg, blindingKey, abortController.signal).catch(err => {
     log(`Experiment ${runId} error: ${err.message}`);
@@ -458,5 +459,6 @@ export async function getRunningStats(runId: string): Promise<{
   const epsilonHistory = rounds.map((r: any) => r.epsilon);
   const recentRounds = rounds.slice(-20);
 
-  return { run, stats, epsilonHistory, recentRounds };
+  const { blindingKey, ...safeRun } = run;
+  return { run: safeRun, stats, epsilonHistory, recentRounds };
 }
