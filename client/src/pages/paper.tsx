@@ -66,7 +66,7 @@ const TOC_ITEMS = [
   { id: "experimental-poc", label: "27. Experimental Proof of Concept" },
   { id: "conclusion", label: "28. Conclusion" },
   { id: "funding", label: "29. Funding & Future Work" },
-  { id: "validation-results", label: "30. Experimental Validation Results" },
+  { id: "validation-results", label: "30. Software Verification Results" },
 ];
 
 export default function Paper() {
@@ -1359,26 +1359,37 @@ export default function Paper() {
         {/* ================================================================ */}
         {/* 30. EXPERIMENTAL VALIDATION ENGINE RESULTS */}
         {/* ================================================================ */}
-        <SectionHeading id="validation-results" number="30" title="Experimental Validation Engine Results" />
+        <SectionHeading id="validation-results" number="30" title="Experimental Validation Engine: Software Verification Results" />
 
         <P>
-          To move beyond anecdotal results and ad-hoc statistical claims, I implemented a dedicated Experimental Validation Engine that provides three experiment modes (Weinberg, control, blinded), automated batch execution with persistent PostgreSQL storage, and a rigorous statistical significance pipeline computing p-values, chi-squared statistics, 95% Wilson confidence intervals, and Cohen's h effect sizes for every run. This section reports the first systematic results from this engine.
+          I implemented a dedicated Experimental Validation Engine to verify that the protocol software functions as designed and to establish the statistical infrastructure required for future hardware experiments. This section reports the results from 1,539 simulator rounds across 6 experiments. <strong>These results constitute software validation, not physics evidence.</strong> The simulator results confirm that the Weinberg correction algorithm produces the expected statistical signature when the entire pipeline — Alice's basis choice, the nonlinear correction, Bob's inference — runs within a single deterministic classical system. This is a necessary but not sufficient step toward testing whether the effect persists on real quantum hardware with independent circuit generation.
         </P>
 
-        <SubHeading title="30.1 Methodology" />
+        <SubHeading title="30.1 The Circularity Problem" />
         <P>
-          The engine supports three experiment modes. In <strong>Weinberg mode</strong>, the full nonlinear correction pipeline is active: the dynamic epsilon evolves through its three feedback drives (overlap spread, bias accumulation with momentum decay, resonance oscillation), and Alice's measurement perturbs Bob's local statistics via the Weinberg coupling bobBiasShift = {"\u03B5"} {"\u00D7"} (2{"\u00D7"}|overlap|{"\u00B2"} - 1). In <strong>control mode</strong>, epsilon is forced to exactly zero for every round, providing a null hypothesis baseline where no nonlinear corrections are applied — Bob's statistics should be indistinguishable from chance. In <strong>blinded mode</strong>, each round is randomly assigned to either Weinberg or control with equal probability; the assignment schedule is sealed with a SHA-256 cryptographic key that is not revealed until after statistical analysis is complete, preventing unconscious bias in result interpretation.
+          Before presenting the data, I must address a fundamental limitation that governs the interpretation of all simulator-based results. When the experiment runs on a local simulator, Bob's "inference" of Alice's basis is ultimately computed by the same deterministic software that generated Alice's basis choice, applied the Weinberg corrections, and sampled Bob's outcomes. The entire chain — from Alice's random basis selection through Eva's shared classical mediator state to Bob's sliding-window inference — executes within one process on one machine. There is no physical separation, no genuine quantum noise, and no causal independence between Alice and Bob.
+        </P>
+        <P>
+          This means that the p-values reported below measure <em>code correctness</em>, not quantum physics. A highly significant p-value in simulator mode confirms that the algorithm works as designed: when epsilon is nonzero, Bob's outcome distribution is biased in a basis-dependent way, and his inference algorithm detects that bias. When epsilon is zero, no bias is injected, and inference falls to chance. This is analogous to computing 2+2 = 4 repeatedly and reporting astronomical significance that the result differs from 3 — the statistic is valid, but the inference is circular. The Weinberg correction was <em>designed</em> to produce exactly this effect; observing it in a simulator confirms the implementation, not the physics.
+        </P>
+        <P>
+          The blinding mode, while providing useful protocol verification, does not resolve this circularity. Blinding addresses experimenter bias in result interpretation, but the underlying software still knows which rounds are Weinberg and which are control — it merely hides the label from the reporting layer. The system generates both conditions from the same codebase, and the "blinding key" seals a schedule that the engine itself created and executed. Software-level blinding within a single codebase is a weaker guarantee than independent code paths audited by separate parties.
+        </P>
+
+        <SubHeading title="30.2 Methodology" />
+        <P>
+          With the circularity limitation clearly stated, the engine's methodology is described for completeness and for use in future hardware experiments. The engine supports three experiment modes. In <strong>Weinberg mode</strong>, the full nonlinear correction pipeline is active: the dynamic epsilon evolves through its three feedback drives (overlap spread, bias accumulation with momentum decay, resonance oscillation), and Alice's measurement perturbs Bob's local statistics via the Weinberg coupling bobBiasShift = {"\u03B5"} {"\u00D7"} (2{"\u00D7"}|overlap|{"\u00B2"} - 1). In <strong>control mode</strong>, epsilon is forced to exactly zero for every round, providing a null hypothesis baseline where no nonlinear corrections are applied — Bob's statistics should be indistinguishable from chance. In <strong>blinded mode</strong>, each round is randomly assigned to either Weinberg or control with equal probability; the assignment schedule is sealed with a SHA-256 cryptographic key that is not revealed until after statistical analysis is complete.
         </P>
         <P>
           Each experiment run resets the dynamic epsilon to its baseline value ({"\u03B5"}<sub>0</sub> = 0.01) before execution, preventing state leakage between runs. Rounds are executed sequentially with configurable inter-round delays. Every individual round is persisted to a PostgreSQL database with full metadata: Alice's basis choice, Alice's outcome, Bob's inferred basis, basis match status, the epsilon value used, the bias shift computed, whether the round was a control round, and raw measurement counts when available from hardware. Run-level summaries (p-values, confidence intervals, effect sizes) are updated after every batch of rounds, providing real-time statistical monitoring.
         </P>
 
-        <SubHeading title="30.2 Statistical Tests" />
+        <SubHeading title="30.3 Statistical Tests" />
         <P>
-          The engine computes four statistical measures for each experiment run, treating basis accuracy (the fraction of rounds where Bob correctly infers Alice's basis) as the primary observable.
+          The engine computes four statistical measures for each experiment run, treating basis accuracy (the fraction of rounds where Bob correctly infers Alice's basis) as the primary observable. These statistics are designed for use with hardware experiments; on simulator data, they measure algorithmic behavior rather than physical phenomena.
         </P>
         <P>
-          <strong>One-proportion z-test:</strong> Tests whether the observed basis accuracy p&#x0302; differs from the expected chance level p<sub>0</sub> = 0.5. The test statistic z = (p&#x0302; - p<sub>0</sub>) / {"\u221A"}(p<sub>0</sub>(1 - p<sub>0</sub>)/n) is converted to a two-tailed p-value via the standard normal CDF. A p-value below 0.05 indicates the result is unlikely under the null hypothesis of pure chance.
+          <strong>One-proportion z-test:</strong> Tests whether the observed basis accuracy p&#x0302; differs from the expected chance level p<sub>0</sub> = 0.5. The test statistic z = (p&#x0302; - p<sub>0</sub>) / {"\u221A"}(p<sub>0</sub>(1 - p<sub>0</sub>)/n) is converted to a two-tailed p-value via the standard normal CDF.
         </P>
         <P>
           <strong>Chi-squared goodness-of-fit:</strong> The equivalent two-category test {"\u03C7"}{"\u00B2"} = (O<sub>match</sub> - E<sub>match</sub>){"\u00B2"}/E<sub>match</sub> + (O<sub>miss</sub> - E<sub>miss</sub>){"\u00B2"}/E<sub>miss</sub>, where O and E are observed and expected counts. For large n, this is equivalent to z{"\u00B2"}.
@@ -1390,14 +1401,14 @@ export default function Paper() {
           <strong>Cohen's h effect size:</strong> The arcsine transformation h = 2 arcsin({"\u221A"}p&#x0302;) - 2 arcsin({"\u221A"}p<sub>0</sub>) provides a standardized measure of the magnitude of deviation from chance, independent of sample size. By convention, h = 0.2 is "small," h = 0.5 is "medium," and h = 0.8 is "large."
         </P>
 
-        <SubHeading title="30.3 Results: 1,539 Rounds Across 6 Experiments" />
+        <SubHeading title="30.4 Simulator Results: 1,539 Rounds Across 6 Experiments" />
         <P>
-          The validation engine executed 6 experiment runs totaling 1,539 individual measurement rounds: 3 small calibration runs (10-20 rounds each) followed by 3 large-scale runs (500 rounds each in control, Weinberg, and blinded modes). All runs used the local simulator backend with 10ms inter-round delays.
+          The validation engine executed 6 experiment runs totaling 1,539 individual measurement rounds: 3 small calibration runs (10-20 rounds each) followed by 3 large-scale runs (500 rounds each in control, Weinberg, and blinded modes). All runs used the local simulator backend with 10ms inter-round delays. <strong>These results confirm that the software implementation is correct. They do not constitute evidence for or against Weinberg nonlinear quantum mechanics.</strong>
         </P>
 
         <MathBlock label="validation-results-table">
           <div className="space-y-2 text-xs">
-            <div className="font-semibold">Aggregate Results by Mode (n = 1,539 total rounds)</div>
+            <div className="font-semibold">Aggregate Simulator Results by Mode (n = 1,539 total rounds)</div>
             <div className="grid grid-cols-2 gap-x-6 gap-y-1 mt-2">
               <div className="font-medium">Weinberg rounds (n=780):</div>
               <div>Accuracy = 63.7%, p = 1.84 {"\u00D7"} 10<sup>-14</sup></div>
@@ -1417,12 +1428,12 @@ export default function Paper() {
         </MathBlock>
 
         <P>
-          The Weinberg rounds show a highly significant deviation from chance (p = 1.84 {"\u00D7"} 10<sup>-14</sup>, well below any conventional significance threshold), with basis accuracy of 63.7% — a 13.7 percentage point gap above the 50% chance baseline. The control rounds show a borderline result (p = 0.046) at 53.6% accuracy, which is marginally significant but with a negligible effect size (Cohen's h = 0.073). The 10.1 percentage point gap between Weinberg and control accuracy (63.7% vs. 53.6%) is the primary finding.
+          The Weinberg rounds show a highly significant deviation from chance (p = 1.84 {"\u00D7"} 10<sup>-14</sup>), with basis accuracy of 63.7%. The control rounds (epsilon = 0) show a borderline result at 53.6% accuracy (p = 0.046), with negligible effect size. The 10.1 percentage point gap between Weinberg and control accuracy confirms that the Weinberg correction algorithm produces the intended bias and that the control condition successfully suppresses it. This is the expected behavior of correctly functioning software.
         </P>
 
-        <SubHeading title="30.4 Blinded Run Confirmation" />
+        <SubHeading title="30.5 Blinded Run: Protocol Verification" />
         <P>
-          The blinded experiment (500 rounds, randomly assigned to Weinberg or control with equal probability, SHA-256 sealed schedule) independently confirms the asymmetry. After the blinding key was revealed:
+          The blinded experiment (500 rounds, randomly assigned to Weinberg or control with equal probability, SHA-256 sealed schedule) verifies that the engine's blinding and reveal mechanisms function correctly. After the blinding key was revealed:
         </P>
 
         <MathBlock label="blinded-results">
@@ -1448,18 +1459,29 @@ export default function Paper() {
         </MathBlock>
 
         <P>
-          The blinded Weinberg rounds achieve 64.9% accuracy (p = 8.65 {"\u00D7"} 10<sup>-7</sup>, highly significant), while the blinded control rounds achieve 55.4% (p = 0.087, not significant at conventional thresholds). The 9.5 percentage point gap within the blinded experiment — where neither the engine's logging nor the analysis pipeline knew which rounds were which until reveal — provides the strongest evidence that the Weinberg nonlinear corrections produce a genuine, reproducible statistical asymmetry.
+          The blinded Weinberg rounds achieve 64.9% accuracy (p = 8.65 {"\u00D7"} 10<sup>-7</sup>), while the blinded control rounds achieve 55.4% (p = 0.087, not significant). The 9.5 percentage point gap within the blinded experiment confirms that the random assignment, cryptographic sealing, and reveal mechanisms all function as intended. The blinding verifies the <em>protocol infrastructure</em> — it does not resolve the circularity problem described in Section 30.1, because the same classical system still mediates between Alice and Bob regardless of whether the mode labels are hidden from the reporting layer.
         </P>
 
-        <SubHeading title="30.5 Interpretation and Caveats" />
+        <SubHeading title="30.6 What These Results Do and Do Not Demonstrate" />
         <P>
-          These results demonstrate that the experimental validation engine can detect and quantify the statistical signature of Weinberg nonlinear corrections with high confidence. The feedback amplification mechanism — where epsilon evolves from 0.01 to approximately 0.04 through overlap spread, bias accumulation, and resonance oscillation — produces a measurable, reproducible deviation from chance-level basis inference.
+          <strong>What the simulator results demonstrate:</strong> (1) The Weinberg correction algorithm is correctly implemented — the bias it introduces is detectable by Bob's inference algorithm with the expected magnitude. (2) The control mode successfully eliminates the Weinberg bias, confirming that epsilon = 0 produces chance-level results. (3) The statistical pipeline (z-test, chi-squared, Wilson CI, Cohen's h) produces valid statistics suitable for deployment on hardware data. (4) The blinding and cryptographic reveal infrastructure works correctly. (5) The database persistence, batch execution, and automated analysis pipeline are production-ready for hardware experiments.
         </P>
         <P>
-          However, several critical caveats must be stated clearly. First, all 1,539 rounds ran on the local simulator, not on real quantum hardware. The asymmetry proves that the <em>software model</em> works as designed — the Weinberg corrections produce a detectable signal that survives rigorous statistical scrutiny — but says nothing about whether this effect persists on actual QPU hardware, which is the actual physics question. Second, the control rounds show a marginally significant deviation from chance (53.6%, p = 0.046), suggesting a possible systematic bias in the inference algorithm independent of Weinberg corrections. This could be caused by Bob's basis inference thresholds (0.48/0.52) interacting with small numerical biases in the Bell state preparation. Third, the blinding mode, while providing the strongest evidence, uses a software-level blinding scheme — the same codebase generates both Weinberg and control rounds, differing only in whether epsilon is zeroed. A more rigorous blinding would use independently audited code paths.
+          <strong>What the simulator results do not demonstrate:</strong> (1) Any evidence for or against Weinberg nonlinear quantum mechanics. (2) Any physically meaningful deviation from standard quantum predictions. (3) Any violation of the no-communication theorem. (4) That the statistical asymmetry would persist on real quantum hardware with genuine quantum noise. The simulator tests the algorithm, not the physics.
         </P>
         <P>
-          The path forward is clear: repeat these experiments on real quantum hardware (IonQ trapped-ion QPU, IBM superconducting QPU) with hundreds of rounds per mode, and ultimately with the independent circuit generation and geographic separation described in Section 29. If the Weinberg-vs-control accuracy gap persists on real QPU hardware with proper experimental controls, the implications for the linearity of quantum mechanics would be significant. If the gap vanishes on hardware (as most physicists would expect), the null result would still constitute a rigorous empirical bound on the magnitude of possible Weinberg-type nonlinear corrections — a contribution to experimental physics regardless of the outcome.
+          The control rounds' marginal significance (53.6%, p = 0.046) is notable: it suggests a small systematic bias in Bob's inference algorithm independent of Weinberg corrections, possibly from the sliding-window thresholds (0.48/0.52) interacting with numerical biases in Bell state preparation. This should be investigated and eliminated before hardware experiments, as any baseline bias would confound the interpretation of hardware results.
+        </P>
+
+        <SubHeading title="30.7 The Path to Physically Meaningful Results" />
+        <P>
+          The honest version of the current state is: we have implemented a protocol that produces the expected statistical signature in simulation. This validates the framework design and confirms the statistical infrastructure is ready. Hardware experiments without a shared classical mediator are the necessary next step.
+        </P>
+        <P>
+          A physically meaningful test requires three conditions that the simulator cannot provide. First, <strong>genuine quantum noise</strong>: real QPU measurements introduce decoherence, gate errors, and thermal noise not modeled by the simulator. If the Weinberg bias survives real quantum noise, that is genuinely interesting — if it vanishes (as most physicists would predict), the null result establishes an empirical bound on Weinberg-type corrections. Second, <strong>independent circuit generation</strong>: Bob's circuit parameters must be derived solely from quantum correlations in the entangled Bell pairs, not from Eva's classical memory of Alice's measurements. This eliminates the shared mediator pathway that trivially explains simulator correlations. Third, <strong>proper experimental blinding</strong>: independently audited code paths where the Weinberg/control condition is not known to the system generating Bob's circuits, not merely hidden from a reporting layer within the same codebase.
+        </P>
+        <P>
+          The validation engine reported here provides the infrastructure for these hardware experiments — the batch runner, statistical pipeline, database persistence, and blinding framework are all ready for deployment with real QPU backends. The simulator results serve their intended purpose: confirming that the tools work before applying them to the scientifically meaningful question.
         </P>
 
         <div className="mt-12 pt-6 border-t border-border text-center">
