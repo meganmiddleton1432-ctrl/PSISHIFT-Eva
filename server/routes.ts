@@ -1560,16 +1560,16 @@ export async function registerRoutes(
         return res.status(400).json({ error: 'Valid email is required' });
       }
 
-      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
       const [recentCode] = await db.select().from(shareCodesTable).where(
         and(
           eq(shareCodesTable.userId, userId),
-          gt(shareCodesTable.createdAt, twentyFourHoursAgo)
+          gt(shareCodesTable.createdAt, oneHourAgo)
         )
       );
 
       if (recentCode) {
-        return res.status(429).json({ error: 'You can only request one code per 24 hours. Please try again later.' });
+        return res.status(429).json({ error: 'You already requested a code recently. Please wait about an hour before requesting another.' });
       }
 
       const code = Math.random().toString(36).substring(2, 8).toUpperCase();
