@@ -41,6 +41,8 @@ export async function getAnalyticsSummary(range: string = '7d') {
     hourlyResult,
     uniqueVisitorsResult,
     returningVisitorsResult,
+    referrerRawResult,
+    userAgentRawResult,
   ] = await Promise.all([
     db.select({ count: sql<number>`count(distinct ${siteAnalyticsTable.sessionId})` })
       .from(siteAnalyticsTable)
@@ -113,6 +115,24 @@ export async function getAnalyticsSummary(range: string = '7d') {
           .having(sql`count(distinct ${siteAnalyticsTable.sessionId}) > 1`)
           .as('returning_visitors')
       ),
+
+    db.select({
+      referrer: siteAnalyticsTable.referrer,
+      count: sql<number>`count(*)`,
+    })
+      .from(siteAnalyticsTable)
+      .where(withTime(since))
+      .groupBy(siteAnalyticsTable.referrer)
+      .orderBy(sql`count(*) desc`),
+
+    db.select({
+      userAgent: siteAnalyticsTable.userAgent,
+      count: sql<number>`count(*)`,
+    })
+      .from(siteAnalyticsTable)
+      .where(withTime(since))
+      .groupBy(siteAnalyticsTable.userAgent)
+      .orderBy(sql`count(*) desc`),
   ]);
 
   const sessionMap = new Map<string, { duration: number | null; pages: Set<string>; startTime: Date }>();
@@ -139,6 +159,51 @@ export async function getAnalyticsSummary(range: string = '7d') {
       startTime: data.startTime.toISOString(),
     }));
 
+  const referrerMap = new Map<string, number>();
+  for (const row of referrerRawResult) {
+    let source = 'Direct';
+    if (row.referrer && row.referrer.trim() !== '') {
+      try {
+        const url = new URL(row.referrer);
+        source = url.hostname;
+        if (source.endsWith('.picard.replit.dev')) {
+          source = 'replit-dev';
+        }
+      } catch {
+        source = row.referrer;
+      }
+    }
+    referrerMap.set(source, (referrerMap.get(source) || 0) + Number(row.count));
+  }
+  const referrerBreakdown = Array.from(referrerMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map(([source, count]) => ({ source, count }));
+
+  const deviceCounts = { Mobile: 0, Tablet: 0, Desktop: 0 };
+  for (const row of userAgentRawResult) {
+    const ua = row.userAgent || '';
+    const count = Number(row.count);
+    if (/iPad|Tablet/i.test(ua)) {
+      deviceCounts.Tablet += count;
+    } else if (/Mobile|Android|iPhone/i.test(ua)) {
+      deviceCounts.Mobile += count;
+    } else {
+      deviceCounts.Desktop += count;
+    }
+  }
+  const deviceBreakdown = Object.entries(deviceCounts)
+    .map(([device, count]) => ({ device, count }))
+    .filter(d => d.count > 0);
+
+  const topUserAgents = userAgentRawResult
+    .filter(r => r.userAgent && r.userAgent.trim() !== '')
+    .slice(0, 5)
+    .map(r => ({
+      userAgent: (r.userAgent || '').length > 80 ? (r.userAgent || '').slice(0, 80) + '...' : (r.userAgent || ''),
+      count: Number(r.count),
+    }));
+
   return {
     totalSessions: Number(sessionsResult[0]?.count ?? 0),
     totalPageViews: Number(pageViewsResult[0]?.count ?? 0),
@@ -150,5 +215,8 @@ export async function getAnalyticsSummary(range: string = '7d') {
     hourlyActivity: hourlyResult.map(r => ({ hour: r.hour, count: Number(r.count) })).reverse(),
     uniqueVisitors: Number(uniqueVisitorsResult[0]?.count ?? 0),
     returningVisitors: Number(returningVisitorsResult[0]?.count ?? 0),
+    referrerBreakdown,
+    deviceBreakdown,
+    topUserAgents,
   };
 }

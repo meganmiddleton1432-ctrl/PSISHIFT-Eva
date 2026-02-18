@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { BarChart3, Users, Clock, Eye, MessageSquare, Activity, ArrowLeft, UserCheck } from 'lucide-react';
+import { BarChart3, Users, Clock, Eye, MessageSquare, Activity, ArrowLeft, UserCheck, Globe, Smartphone } from 'lucide-react';
 import { Link } from 'wouter';
 
 type AnalyticsSummary = {
@@ -16,6 +16,8 @@ type AnalyticsSummary = {
   returningVisitors: number;
   recentSessions: { sessionId: string; duration: number | null; pages: string[]; startTime: string }[];
   hourlyActivity: { hour: string; count: number }[];
+  referrerBreakdown: { source: string; count: number }[];
+  deviceBreakdown: { device: string; count: number }[];
 };
 
 const RANGES = ['24h', '7d', '30d', 'all'] as const;
@@ -51,6 +53,8 @@ export default function Analytics() {
 
   const maxPageCount = data ? Math.max(...data.pageBreakdown.map(p => p.count), 1) : 1;
   const maxHourlyCount = data ? Math.max(...data.hourlyActivity.map(h => h.count), 1) : 1;
+  const maxReferrerCount = data?.referrerBreakdown ? Math.max(...data.referrerBreakdown.map(r => r.count), 1) : 1;
+  const maxDeviceCount = data?.deviceBreakdown ? Math.max(...data.deviceBreakdown.map(d => d.count), 1) : 1;
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-6 max-w-6xl mx-auto">
@@ -218,6 +222,64 @@ export default function Analytics() {
                     <span className="text-xs text-muted-foreground">
                       {data.hourlyActivity.length > 0 ? formatHour(data.hourlyActivity[data.hourlyActivity.length - 1].hour) : ''}
                     </span>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-3 mb-6">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Globe className="w-4 h-4" /> Traffic Sources
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {!data.referrerBreakdown || data.referrerBreakdown.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">No referrer data yet</p>
+                ) : (
+                  <div className="space-y-2">
+                    {data.referrerBreakdown.map(r => (
+                      <div key={r.source} className="flex items-center gap-2" data-testid={`row-referrer-${r.source}`}>
+                        <span className="text-sm font-mono w-32 truncate shrink-0">{r.source}</span>
+                        <div className="flex-1 h-5 bg-muted rounded-md overflow-hidden">
+                          <div
+                            className="h-full bg-primary/70 rounded-md transition-all"
+                            style={{ width: `${(r.count / maxReferrerCount) * 100}%` }}
+                          />
+                        </div>
+                        <span className="text-sm text-muted-foreground w-8 text-right shrink-0">{r.count}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Smartphone className="w-4 h-4" /> Devices
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {!data.deviceBreakdown || data.deviceBreakdown.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">No device data yet</p>
+                ) : (
+                  <div className="space-y-2">
+                    {data.deviceBreakdown.map(d => (
+                      <div key={d.device} className="flex items-center gap-2" data-testid={`row-device-${d.device}`}>
+                        <span className="text-sm font-mono w-20 shrink-0">{d.device}</span>
+                        <div className="flex-1 h-5 bg-muted rounded-md overflow-hidden">
+                          <div
+                            className="h-full bg-primary/70 rounded-md transition-all"
+                            style={{ width: `${(d.count / maxDeviceCount) * 100}%` }}
+                          />
+                        </div>
+                        <span className="text-sm text-muted-foreground w-8 text-right shrink-0">{d.count}</span>
+                      </div>
+                    ))}
                   </div>
                 )}
               </CardContent>
