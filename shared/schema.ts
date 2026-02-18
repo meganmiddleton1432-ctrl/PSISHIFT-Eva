@@ -532,6 +532,55 @@ export const insertSubscriptionSchema = createInsertSchema(subscriptionsTable).o
 export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
 export type Subscription = typeof subscriptionsTable.$inferSelect;
 
+// Quantum experiment runs - persistent storage for experimental validation
+export const experimentRunsTable = pgTable("experiment_runs", {
+  id: serial("id").primaryKey(),
+  runId: text("run_id").notNull().unique(),
+  mode: text("mode").notNull(), // 'weinberg' | 'control' | 'blinded'
+  config: jsonb("config").notNull(), // DistributedConfig snapshot
+  status: text("status").notNull().default("pending"), // 'pending' | 'running' | 'completed' | 'failed'
+  targetRounds: integer("target_rounds").notNull(),
+  completedRounds: integer("completed_rounds").default(0),
+  basisAccuracy: real("basis_accuracy"),
+  epsilonFinal: real("epsilon_final"),
+  epsilonPeak: real("epsilon_peak"),
+  pValue: real("p_value"),
+  chiSquared: real("chi_squared"),
+  confidenceInterval: jsonb("confidence_interval").$type<[number, number]>(),
+  hardwareVerified: boolean("hardware_verified").default(false),
+  blindingKey: text("blinding_key"), // for blinded mode, revealed after analysis
+  summary: jsonb("summary").$type<Record<string, unknown>>().default({}),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+});
+
+export const insertExperimentRunSchema = createInsertSchema(experimentRunsTable).omit({ id: true, startedAt: true });
+export type InsertExperimentRun = z.infer<typeof insertExperimentRunSchema>;
+export type ExperimentRun = typeof experimentRunsTable.$inferSelect;
+
+// Individual experiment rounds - each measurement cycle
+export const experimentRoundsTable = pgTable("experiment_rounds", {
+  id: serial("id").primaryKey(),
+  runId: text("run_id").notNull(),
+  roundIndex: integer("round_index").notNull(),
+  aliceBasis: text("alice_basis").notNull(),
+  aliceOutcome: integer("alice_outcome").notNull(),
+  bobInferredBasis: text("bob_inferred_basis").notNull(),
+  basisMatch: boolean("basis_match").notNull(),
+  epsilon: real("epsilon").notNull(),
+  biasShift: real("bias_shift"),
+  intervalType: text("interval_type"),
+  hardwareVerified: boolean("hardware_verified").default(false),
+  isControl: boolean("is_control").default(false), // was this a null/control round?
+  corrections: jsonb("corrections").$type<Record<string, unknown>>().default({}),
+  rawCounts: jsonb("raw_counts").$type<Record<string, unknown>>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertExperimentRoundSchema = createInsertSchema(experimentRoundsTable).omit({ id: true, createdAt: true });
+export type InsertExperimentRound = z.infer<typeof insertExperimentRoundSchema>;
+export type ExperimentRound = typeof experimentRoundsTable.$inferSelect;
+
 // Re-export chat models for integrations
 export * from "./models/chat";
 export * from "./models/auth";

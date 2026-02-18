@@ -4797,6 +4797,80 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
+  // ==================== EXPERIMENT VALIDATION ENGINE ====================
+
+  app.post("/api/experiments/start", async (req, res) => {
+    try {
+      const { startExperiment } = await import('./experiment-engine.js');
+      const result = await startExperiment(req.body);
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/experiments/stop", async (req, res) => {
+    try {
+      const { stopExperiment } = await import('./experiment-engine.js');
+      const result = stopExperiment();
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.get("/api/experiments/active", async (req, res) => {
+    try {
+      const { getActiveExperiment } = await import('./experiment-engine.js');
+      res.json(getActiveExperiment());
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get("/api/experiments/runs", async (req, res) => {
+    try {
+      const { getExperimentRuns } = await import('./experiment-engine.js');
+      const limit = parseInt(req.query.limit as string) || 20;
+      const runs = await getExperimentRuns(limit);
+      res.json(runs);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get("/api/experiments/run/:runId", async (req, res) => {
+    try {
+      const { getRunningStats } = await import('./experiment-engine.js');
+      const result = await getRunningStats(req.params.runId);
+      if (!result) return res.status(404).json({ error: 'Run not found' });
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get("/api/experiments/analysis", async (req, res) => {
+    try {
+      const { getComparativeAnalysis } = await import('./experiment-engine.js');
+      const analysis = await getComparativeAnalysis();
+      res.json(analysis);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/experiments/reveal/:runId", async (req, res) => {
+    try {
+      const { revealBlinding } = await import('./experiment-engine.js');
+      const result = await revealBlinding(req.params.runId);
+      if (!result) return res.status(404).json({ error: 'Not a blinded run' });
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   app.get("/api/azure-quantum/status", async (req, res) => {
     try {
       res.json(getAzureQuantumStatus());
