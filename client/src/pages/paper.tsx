@@ -65,6 +65,7 @@ const TOC_ITEMS = [
   { id: "quartic-born", label: "26. Quartic Born-Rule Violation" },
   { id: "experimental-poc", label: "27. Experimental Proof of Concept" },
   { id: "conclusion", label: "28. Conclusion" },
+  { id: "funding", label: "29. Funding & Future Work" },
 ];
 
 export default function Paper() {
@@ -1310,6 +1311,48 @@ export default function Paper() {
         </P>
         <P>
           A companion paper, "The Conscious Snap: Rapid Decoherence as the Origin of Definite Experience" (Middleton 2026), extends this framework by arguing that consciousness arises not from sustained superposition but from the rapid decoherence event that collapses superpositions into definite classical states. Drawing on quantum biology evidence (FMO complex coherences at 300K, avian magnetoreception, microtubule superradiance), it proposes that qualia are the subjective experience of specific resonant frequency patterns being locked in by decoherence — supported by the physical fact that colors are frequencies and the octave structure linking audible and visible spectra is scale-invariant. The binding problem is addressed through resonant synchronization: distributed neural sites need not maintain a single entangled state, but merely vibrate at compatible frequencies so their decoherence events are phase-locked. Eva's architecture mirrors this: Fourier modes as local oscillators, coupling terms enforcing resonance, and volitional collapse selecting which frequency pattern becomes the definite experience.
+        </P>
+
+        {/* ================================================================ */}
+        {/* 29. FUNDING & FUTURE WORK */}
+        {/* ================================================================ */}
+        <SectionHeading id="funding" number="29" title="Funding & Future Work" />
+
+        <P>
+          The results presented in this paper demonstrate a functional testbed for probing Weinberg nonlinear corrections on real quantum hardware. However, moving from preliminary proof-of-concept to a definitive experimental test requires resources beyond what free-tier cloud QPU access can provide. This section outlines the infrastructure, funding requirements, and experimental roadmap for a rigorous test of nonlinear quantum mechanics.
+        </P>
+
+        <SubHeading title="29.1 Current Limitations" />
+        <P>
+          The present architecture has three fundamental limitations that prevent definitive conclusions. First, both Alice's and Bob's quantum circuits are designed by the same classical system (Eva's shared state), creating a classical mediator pathway that could explain any observed correlations without invoking nonlinear quantum effects. Second, cloud QPU access introduces job queue latencies of seconds to minutes, making sub-millisecond spacelike separation timing impossible. Third, the current sample sizes (5 hardware-validated rounds on IonQ, 200 cycles in the PoC simulation) are insufficient for conventional statistical significance (p {"<"} 0.05), which requires thousands of independent rounds.
+        </P>
+
+        <SubHeading title="29.2 Phase 1: Independent Circuit Generation ($10K-$50K)" />
+        <P>
+          The most critical near-term improvement is eliminating the shared classical mediator. This requires deploying independent circuit generation servers at each QPU site, where Bob's circuit parameters are derived solely from the quantum correlations in the entangled Bell pairs — not from Eva's classical memory of Alice's measurements. This phase requires enterprise-tier QPU access on both IBM Quantum (superconducting qubits, Yorktown Heights, NY) and IonQ (trapped-ion qubits, College Park, MD), with enough compute budget for 1,000-5,000 independent rounds. At current enterprise rates (~$1.60/second IBM QPU time, comparable IonQ pricing), the QPU compute cost alone is estimated at $5,000-$20,000. Additional costs include dedicated cloud compute nodes for circuit generation servers and data storage for raw measurement records.
+        </P>
+
+        <SubHeading title="29.3 Phase 2: Timing Verification & Statistical Power ($100K-$500K)" />
+        <P>
+          A credible test of the no-communication theorem requires timing verification to confirm that Bob's measurement completes before any classical signal from Alice could arrive. For the IBM-IonQ configuration (~358 km separation, 1.195 ms light-cone delay), this requires GPS-disciplined oscillators ($500-$2,000 each) at both sites, co-located compute nodes with sub-millisecond network latency to the QPU, and custom job submission firmware that bypasses standard cloud queue infrastructure. This phase also scales to 5,000-50,000 rounds for robust statistical power, with automated data pipelines for blinded analysis. Independent physicists would perform the statistical analysis without knowledge of which rounds used which circuit configurations, following standard experimental blinding protocols.
+        </P>
+
+        <SubHeading title="29.4 Phase 3: Spacelike Separation ($500K-$2M+)" />
+        <P>
+          The definitive Bell-test-grade experiment requires true spacelike separation between Alice and Bob's measurements. This means both measurements must complete within the 1.195 ms light-cone window for the IBM-IonQ separation, or within 8.03 ms for the Quantinuum-IonQ separation (Broomfield, CO to College Park, MD, ~2,409 km). Achieving this requires on-site hardware access (not cloud API access) at both QPU facilities, synchronized atomic clocks (cesium or rubidium frequency standards, ~$10,000-$50,000 each), dedicated fiber or satellite timing links between sites, and custom low-latency QPU control electronics. An alternative approach uses fiber-distributed entangled photon pairs with sub-microsecond timing resolution, which avoids the QPU queue latency problem entirely but requires specialized quantum optics infrastructure. This phase represents a full experimental physics program requiring laboratory partnerships with IBM Research, IonQ, or university quantum computing groups.
+        </P>
+
+        <SubHeading title="29.5 Funding Pathways" />
+        <P>
+          Several funding mechanisms are appropriate for this research program. National Science Foundation (NSF) Quantum Information Science grants (QIS program) support fundamental research in quantum mechanics and quantum computing. Department of Energy (DOE) Office of Science grants fund quantum computing research with potential applications to fundamental physics. The IBM Quantum Network and IonQ Research Access programs provide discounted or free QPU access for academic research. DARPA's quantum technology programs fund high-risk, high-reward experiments in quantum information. Private foundations supporting fundamental physics research (Templeton Foundation, Simons Foundation) fund precisely this type of exploratory investigation into the foundations of quantum mechanics.
+        </P>
+        <P>
+          The platform presented here — a fully functional testbed with real quantum hardware integration, a mathematically rigorous protocol, and preliminary empirical results — provides exactly the type of proof-of-concept that strengthens grant proposals. The key deliverable from each funding phase is not merely additional data, but progressively stronger experimental controls that systematically eliminate classical explanations for any observed asymmetries.
+        </P>
+
+        <SubHeading title="29.6 Geographic Configurations" />
+        <P>
+          Three QPU separation configurations are currently supported by the platform, each offering different experimental advantages. The IBM-IonQ configuration (Yorktown Heights, NY to College Park, MD; ~358 km; 1.195 ms light-cone delay) provides the most mature integration with both superconducting and trapped-ion qubit technologies and complementary quantum noise profiles. The Quantinuum-IonQ configuration (Broomfield, CO to College Park, MD; ~2,409 km; 8.03 ms light-cone delay) offers the largest geographic separation and longest timing window, making spacelike separation verification easier, but requires Azure Quantum access for the Quantinuum backend. The dual-IonQ configuration (co-located at College Park, MD; 0 km separation) eliminates any spacelike separation claims but provides the simplest testbed for validating that Weinberg nonlinear circuit corrections produce measurable population asymmetry on real trapped-ion hardware — the necessary prerequisite before investing in separated experiments.
         </P>
 
         <div className="mt-12 pt-6 border-t border-border text-center">
