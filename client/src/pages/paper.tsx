@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, FileText } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { generatePaperPDF } from "@/lib/generate-paper-pdf";
 
@@ -82,6 +82,12 @@ export default function Paper() {
           <h1 className="font-semibold text-sm">Research Paper</h1>
         </div>
         <div className="flex items-center gap-2">
+          <a href="/papers/PSISHIFT-Framework-Paper.pdf" download data-testid="link-download-framework">
+            <Button variant="outline" size="sm">
+              <FileText className="h-4 w-4 mr-1" />
+              Framework Paper
+            </Button>
+          </a>
           <Button variant="outline" size="sm" onClick={generatePaperPDF} data-testid="button-download-pdf">
             <Download className="h-4 w-4 mr-1" />
             Download PDF
