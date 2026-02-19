@@ -759,7 +759,50 @@ export default function CreditStore() {
             <p className="text-sm text-muted-foreground text-center">
               {selectedPackage.credits} credits for ${appliedDiscount ? getDiscountedPrice(selectedPackage.price) : selectedPackage.price}
             </p>
-            {processing ? (
+            {appliedDiscount && appliedDiscount.discountPercent >= 100 ? (
+              <div className="max-w-xs mx-auto" data-testid="free-claim-section">
+                {processing ? (
+                  <div className="flex items-center justify-center gap-2 py-4">
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    <span className="text-sm">Claiming your free credits...</span>
+                  </div>
+                ) : (
+                  <Button
+                    className="w-full"
+                    data-testid="button-claim-free-credits"
+                    onClick={async () => {
+                      setProcessing(true);
+                      setError("");
+                      try {
+                        const res = await apiRequest("POST", "/api/credits/redeem-free", {
+                          packageId: selectedPackage.id,
+                          discountCode: appliedDiscount.code,
+                        });
+                        const result = await res.json();
+                        if (result.status === "COMPLETED") {
+                          setSuccess(true);
+                          setSelectedPackage(null);
+                          setAppliedDiscount(null);
+                          queryClient.invalidateQueries({ queryKey: ["/api/credits"] });
+                          queryClient.invalidateQueries({ queryKey: ["/api/discounts/available"] });
+                          queryClient.invalidateQueries({ queryKey: ["/api/purchases/history"] });
+                          toast({ title: "Credits claimed", description: `${result.credits} free credits added to your account.` });
+                        } else {
+                          setError(result.error || "Failed to claim credits.");
+                        }
+                      } catch (e: any) {
+                        setError(e.message || "Failed to claim free credits.");
+                      } finally {
+                        setProcessing(false);
+                      }
+                    }}
+                  >
+                    <Gift className="h-4 w-4 mr-2" />
+                    Claim {selectedPackage.credits} Free Credits
+                  </Button>
+                )}
+              </div>
+            ) : processing ? (
               <div className="flex items-center justify-center gap-2 py-4">
                 <Loader2 className="h-5 w-5 animate-spin" />
                 <span className="text-sm">Processing payment...</span>

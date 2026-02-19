@@ -1305,6 +1305,53 @@ export async function registerRoutes(
     }
   });
 
+  app.post('/api/credits/redeem-free', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { packageId, discountCode } = req.body;
+      if (!packageId || !discountCode) {
+        return res.status(400).json({ error: 'Package and discount code are required' });
+      }
+      const [discount] = await db.select().from(discountCodesTable).where(
+        and(
+          eq(discountCodesTable.code, discountCode.toUpperCase()),
+          eq(discountCodesTable.used, false)
+        )
+      );
+      if (!discount) return res.status(404).json({ error: 'Invalid or already used code' });
+      if (discount.discountPercent < 100) return res.status(400).json({ error: 'This code does not provide a free purchase' });
+      if (discount.userId && discount.userId !== userId) return res.status(403).json({ error: 'This code is not for your account' });
+      if (discount.expiresAt && discount.expiresAt < new Date()) return res.status(410).json({ error: 'This code has expired' });
+
+      const packages: Record<string, number> = { pack_50: 50, pack_200: 200, pack_500: 500 };
+      const credits = packages[packageId];
+      if (!credits) return res.status(400).json({ error: 'Invalid package' });
+
+      await db.update(discountCodesTable).set({ used: true }).where(eq(discountCodesTable.id, discount.id));
+
+      const [existing] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, userId));
+      if (!existing) {
+        await db.insert(userCreditsTable).values({
+          userId,
+          credits: 50 + credits,
+          totalEarned: 50 + credits,
+          totalSpent: 0,
+        });
+      } else {
+        await db.update(userCreditsTable)
+          .set({
+            credits: existing.credits + credits,
+            totalEarned: existing.totalEarned + credits,
+          })
+          .where(eq(userCreditsTable.userId, userId));
+      }
+      res.json({ status: 'COMPLETED', credits });
+    } catch (error: any) {
+      console.error('[Credits] Error redeeming free credits:', error.message);
+      res.status(500).json({ error: 'Failed to redeem credits' });
+    }
+  });
+
   // Credit packages available for purchase
   const CREDIT_PACKAGES = [
     { id: "pack_50", credits: 50, price: "0.99", label: "50 credits" },
