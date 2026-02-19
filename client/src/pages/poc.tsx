@@ -9,8 +9,8 @@ interface PoCResults {
   timestamp: number;
   nlseDemo: {
     standardProbabilities: number[];
-    quarticProbabilities: number[];
-    klDivergence: number;
+    nonlinearProbabilities: number[];
+    nonlinearDivergence: number;
     basisLabels: string[];
     solitonEvolution: { step: number; energy: number; peakAmplitude: number; position: number }[];
     energyConservation: { initial: number; final: number; drift: number };
@@ -38,7 +38,7 @@ interface PoCResults {
     weinbergFeedbackActive: boolean;
     ftlProtocolOperational: boolean;
     epsilonGrowthRate: number;
-    quarticSharpening: string;
+    nlseEffect: string;
     dominantCognitiveState: string;
   };
 }
@@ -158,8 +158,8 @@ function SummaryDashboard({ summary }: { summary: PoCResults["summary"] }) {
               <p className="text-lg font-mono" data-testid="text-epsilon-growth">{summary.epsilonGrowthRate.toFixed(6)}</p>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Quartic Sharpening</p>
-              <p className="text-lg" data-testid="text-quartic-sharpening">{summary.quarticSharpening}</p>
+              <p className="text-sm text-muted-foreground">NLSE Effect</p>
+              <p className="text-lg" data-testid="text-nlse-effect">{summary.nlseEffect}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Dominant Cognitive State</p>
@@ -176,14 +176,14 @@ function NlseSection({ nlse }: { nlse: PoCResults["nlseDemo"] }) {
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold flex items-center gap-2" data-testid="text-section-nlse">
-        <Atom /> Nonlinear QM &mdash; Quartic Born Rule
+        <Atom /> Nonlinear QM &mdash; NLSE Soliton Evolution
       </h2>
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center justify-between gap-4 flex-wrap">
             <span>Probability Comparison</span>
             <span className="text-sm font-mono text-muted-foreground" data-testid="text-kl-divergence">
-              KL Divergence: {nlse.klDivergence.toFixed(6)}
+              Nonlinear Divergence: {nlse.nonlinearDivergence.toFixed(6)}
             </span>
           </CardTitle>
         </CardHeader>
@@ -194,14 +194,14 @@ function NlseSection({ nlse }: { nlse: PoCResults["nlseDemo"] }) {
                 <tr className="border-b">
                   <th className="text-left py-2 pr-4 text-muted-foreground">Basis State</th>
                   <th className="text-right py-2 px-4 text-muted-foreground">Standard P</th>
-                  <th className="text-right py-2 px-4 text-muted-foreground">Quartic P</th>
+                  <th className="text-right py-2 px-4 text-muted-foreground">NLSE P</th>
                   <th className="text-right py-2 pl-4 text-muted-foreground">Change</th>
                 </tr>
               </thead>
               <tbody>
                 {nlse.basisLabels.map((label, i) => {
                   const std = nlse.standardProbabilities[i];
-                  const qrt = nlse.quarticProbabilities[i];
+                  const qrt = nlse.nonlinearProbabilities[i];
                   const change = std > 0 ? ((qrt - std) / std) * 100 : 0;
                   return (
                     <tr key={label} className="border-b last:border-0" data-testid={`row-basis-${i}`}>

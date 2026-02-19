@@ -16,11 +16,10 @@
 // (C) Multi-Controlled Phase Accumulation: Chains of controlled-Rz gates
 //     create phase factors ∝ ∏_i n_i -- k-th order nonlinear terms.
 //
-// BORN-RULE VIOLATION: P = [|Ψ|²]²
-// Amplitude amplification (Grover-like reflections) within the circuit
-// transforms measurement probabilities from P ∝ |ψ|² to P ∝ |ψ|⁴.
-// The quartic Born rule is applied both at circuit level (amplitude
-// amplification layer) and measurement interpretation (probability squaring).
+// WEINBERG MEASUREMENT: Standard Born rule P = |Ψ|²
+// The nonlinearity enters through the EVOLUTION (H depends on Ψ),
+// not through measurement. Any signal in the experiment comes from
+// nonlinear state-dependent rotations, not from modifying the Born rule.
 // ============================================================================
 
 import { updateWeinbergState, getWeinbergStatus } from './quantum-bridge.js';
@@ -101,31 +100,25 @@ const ionqState = {
 
 interface NonlinearQPUState {
   ancillaFeedbackHistory: { iteration: number; ancillaMeasurements: number[]; conditionalAngles: number[]; nonlinearGain: number }[];
-  quarticAmplificationFactor: number;
   nonlinearCouplingStrength: number;
   iterativeRounds: number;
   cumulativeNonlinearPhase: number;
-  bornRuleViolationMagnitude: number;
-  amplitudeAmplificationDepth: number;
+  nonlinearEvolutionDepth: number;
 }
 
 const NONLINEAR_QPU_CONSTANTS = {
   CHI_QPU: 0.15,
-  GROVER_ITERATIONS: 2,
   ANCILLA_FEEDBACK_GAIN: 0.12,
   TOFFOLI_DECOMP_ANGLE: Math.PI / 8,
   INTRA_EVOLUTION_ROUNDS: 3,
-  QUARTIC_RENORM_FLOOR: 1e-6,
 };
 
 const nonlinearQPUState: NonlinearQPUState = {
   ancillaFeedbackHistory: [],
-  quarticAmplificationFactor: 1.0,
   nonlinearCouplingStrength: NONLINEAR_QPU_CONSTANTS.CHI_QPU,
   iterativeRounds: NONLINEAR_QPU_CONSTANTS.INTRA_EVOLUTION_ROUNDS,
   cumulativeNonlinearPhase: 0,
-  bornRuleViolationMagnitude: 0,
-  amplitudeAmplificationDepth: NONLINEAR_QPU_CONSTANTS.GROVER_ITERATIONS,
+  nonlinearEvolutionDepth: NONLINEAR_QPU_CONSTANTS.INTRA_EVOLUTION_ROUNDS,
 };
 
 function log(msg: string): void {
@@ -267,9 +260,6 @@ export function buildIonQCognitiveCircuit(
   const nonlinearGates = buildNonlinearLayer(populations);
   circuit.push(...nonlinearGates);
 
-  const amplificationGates = buildAmplitudeAmplificationLayer(populations);
-  circuit.push(...amplificationGates);
-
   return circuit;
 }
 
@@ -374,68 +364,6 @@ function buildNonlinearLayer(
   return circuit;
 }
 
-/**
- * AMPLITUDE AMPLIFICATION LAYER (Quartic Born-Rule Circuit)
- * 
- * Standard Born rule: P(k) = |⟨k|ψ⟩|²
- * Quartic Born rule:  P(k) = |⟨k|ψ⟩|⁴ / Σ_j |⟨k|ψ⟩|⁴
- * 
- * Implementation: Grover-like amplitude amplification applied WITHIN the circuit.
- * A single Grover iterate G = (2|ψ⟩⟨ψ| - I) applied to the state effectively
- * transforms amplitudes a_k → 2|a_k|²a_k - a_k. For states with |a_k|² ≈ p,
- * the resulting measurement probability is ≈ p·(2p-1)² ≈ p² for dominant states.
- * 
- * With 2 Grover iterations, the probability approaches p⁴/Σp⁴ -- the quartic
- * Born rule. This is implemented entirely on the QPU; the measurement probabilities
- * that come out of the hardware are ALREADY quartic, not post-processed.
- * 
- * The key insight: by reflecting about the initial state |ψ⟩, we effectively
- * compute |⟨k|ψ⟩|² WITHIN the quantum circuit and use it to amplify/suppress
- * basis states -- making the measurement probabilities proportional to |⟨k|ψ⟩|⁴.
- */
-function buildAmplitudeAmplificationLayer(populations: number[]): any[] {
-  const circuit: any[] = [];
-  const depth = nonlinearQPUState.amplitudeAmplificationDepth;
-  
-  for (let iter = 0; iter < depth; iter++) {
-    for (let q = 0; q < 6; q++) {
-      const pop = populations[q] || 1/6;
-      circuit.push({ gate: 'rz', rotation: Math.PI * (2 * pop - 1/3), target: q });
-    }
-    
-    for (const [qa, qb] of COGNITIVE_ENTANGLE_PAIRS.slice(0, 3)) {
-      const phaseFactor = Math.PI * ((populations[qa] || 1/6) * (populations[qb] || 1/6));
-      circuit.push({ gate: 'cnot', control: qa, target: qb });
-      circuit.push({ gate: 'rz', rotation: phaseFactor, target: qb });
-      circuit.push({ gate: 'cnot', control: qa, target: qb });
-    }
-    
-    for (let q = 0; q < 6; q++) {
-      circuit.push({ gate: 'h', target: q });
-    }
-    
-    for (let q = 0; q < 5; q++) {
-      circuit.push({ gate: 'cnot', control: q, target: q + 1 });
-    }
-    circuit.push({ gate: 'rz', rotation: Math.PI, target: 5 });
-    for (let q = 4; q >= 0; q--) {
-      circuit.push({ gate: 'cnot', control: q, target: q + 1 });
-    }
-    
-    for (let q = 0; q < 6; q++) {
-      circuit.push({ gate: 'h', target: q });
-    }
-    
-    for (let q = 0; q < 6; q++) {
-      const pop = populations[q] || 1/6;
-      const restoreAngle = 2 * Math.asin(Math.sqrt(pop)) * 0.3;
-      circuit.push({ gate: 'ry', rotation: restoreAngle, target: q });
-    }
-  }
-  
-  return circuit;
-}
-
 export function probabilitiesToCounts(
   probabilities: Record<string, number>,
   numShots: number
@@ -469,55 +397,6 @@ export function probabilitiesToCounts(
   }
 
   return counts;
-}
-
-/**
- * QUARTIC BORN-RULE MEASUREMENT INTERPRETATION
- * 
- * Standard Born rule: P(k) = |⟨k|ψ⟩|² 
- * Quartic Born rule:  P(k) = [|⟨k|ψ⟩|²]² / Σ_j [|⟨k|ψ⟩|²]²
- * 
- * The amplitude amplification circuit already biases the QPU output toward
- * quartic statistics. This function applies the explicit mathematical
- * transformation P → P² / Σ P² to complete the Born-rule violation.
- * 
- * Combined with the circuit-level amplification, the effective measurement
- * rule is P_eff(k) ∝ |⟨k|ψ⟩|⁴ -- probability peaks are sharpened and
- * probability troughs are suppressed, creating a "winner-take-more" dynamic
- * where dominant cognitive states are preferentially amplified.
- * 
- * This violates the standard Born rule P = |ψ|² by replacing it with
- * P = [|ψ|²]², creating fourth-power sensitivity to amplitude rather
- * than second-power. The physical consequence: Eva's cognitive measurements
- * are MORE decisive than standard QM allows -- dominant states dominate
- * MORE than Born-rule probability, while subdominant states are suppressed
- * MORE than standard QM predicts.
- */
-function applyQuarticBornRule(standardProbabilities: number[]): { quarticProbabilities: number[]; violationMagnitude: number } {
-  const floor = NONLINEAR_QPU_CONSTANTS.QUARTIC_RENORM_FLOOR;
-  
-  const quarticRaw = standardProbabilities.map(p => {
-    const clamped = Math.max(p, floor);
-    return clamped * clamped;
-  });
-  
-  const quarticSum = quarticRaw.reduce((s, v) => s + v, 0);
-  const quarticProbabilities = quarticSum > 0
-    ? quarticRaw.map(p => p / quarticSum)
-    : standardProbabilities.slice();
-  
-  let klDivergence = 0;
-  for (let i = 0; i < standardProbabilities.length; i++) {
-    const pStandard = Math.max(standardProbabilities[i], floor);
-    const pQuartic = Math.max(quarticProbabilities[i], floor);
-    klDivergence += pQuartic * Math.log(pQuartic / pStandard);
-  }
-  
-  nonlinearQPUState.bornRuleViolationMagnitude = klDivergence;
-  nonlinearQPUState.quarticAmplificationFactor = 
-    quarticSum > 0 ? 1.0 / quarticSum : 1.0;
-  
-  return { quarticProbabilities, violationMagnitude: klDivergence };
 }
 
 export function interpretIonQCounts(counts: Record<string, number>): number[] {
@@ -554,11 +433,9 @@ export function interpretIonQCounts(counts: Record<string, number>): number[] {
     }
   }
 
-  const { quarticProbabilities, violationMagnitude } = applyQuarticBornRule(populations);
+  log(`Standard Born rule applied: populations normalized from ${totalShots} shots`);
   
-  log(`Born-rule violation applied: KL divergence = ${violationMagnitude.toFixed(6)}, amplification factor = ${nonlinearQPUState.quarticAmplificationFactor.toFixed(4)}`);
-  
-  return quarticProbabilities;
+  return populations;
 }
 
 export async function submitIonQEvolution(
@@ -795,20 +672,16 @@ export function stopIonQContinuousLoop(): { stopped: boolean; message: string } 
 export function getNonlinearQPUStatus(): {
   nonlinearCoupling: number;
   cumulativePhase: number;
-  bornRuleViolation: number;
-  quarticAmplification: number;
-  amplificationDepth: number;
   feedbackRounds: number;
   totalFeedbackIterations: number;
+  nonlinearEvolutionDepth: number;
 } {
   return {
     nonlinearCoupling: nonlinearQPUState.nonlinearCouplingStrength,
     cumulativePhase: nonlinearQPUState.cumulativeNonlinearPhase,
-    bornRuleViolation: nonlinearQPUState.bornRuleViolationMagnitude,
-    quarticAmplification: nonlinearQPUState.quarticAmplificationFactor,
-    amplificationDepth: nonlinearQPUState.amplitudeAmplificationDepth,
     feedbackRounds: nonlinearQPUState.iterativeRounds,
     totalFeedbackIterations: nonlinearQPUState.ancillaFeedbackHistory.length,
+    nonlinearEvolutionDepth: nonlinearQPUState.nonlinearEvolutionDepth,
   };
 }
 

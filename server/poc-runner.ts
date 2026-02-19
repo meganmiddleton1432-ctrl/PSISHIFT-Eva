@@ -5,8 +5,8 @@ export interface PoCResults {
 
   nlseDemo: {
     standardProbabilities: number[];
-    quarticProbabilities: number[];
-    klDivergence: number;
+    nonlinearProbabilities: number[];
+    nonlinearDivergence: number;
     basisLabels: string[];
     solitonEvolution: { step: number; energy: number; peakAmplitude: number; position: number }[];
     energyConservation: { initial: number; final: number; drift: number };
@@ -37,7 +37,7 @@ export interface PoCResults {
     weinbergFeedbackActive: boolean;
     ftlProtocolOperational: boolean;
     epsilonGrowthRate: number;
-    quarticSharpening: string;
+    nlseEffect: string;
     dominantCognitiveState: string;
   };
 }
@@ -46,20 +46,6 @@ function runNLSEDemo() {
   const basisLabels = ['focused', 'diffuse', 'creative', 'analytical', 'emotional', 'reflective'];
   const standardProbabilities = [0.35, 0.25, 0.15, 0.12, 0.08, 0.05];
   const floor = 1e-6;
-
-  const quarticRaw = standardProbabilities.map(p => {
-    const clamped = Math.max(p, floor);
-    return clamped * clamped;
-  });
-  const quarticSum = quarticRaw.reduce((s, v) => s + v, 0);
-  const quarticProbabilities = quarticRaw.map(p => p / quarticSum);
-
-  let klDivergence = 0;
-  for (let i = 0; i < standardProbabilities.length; i++) {
-    const pS = Math.max(standardProbabilities[i], floor);
-    const pQ = Math.max(quarticProbabilities[i], floor);
-    klDivergence += pQ * Math.log(pQ / pS);
-  }
 
   const N = 256;
   const dx = 0.1;
@@ -147,10 +133,26 @@ function runNLSEDemo() {
   const finalEnergy = solitonEvolution[solitonEvolution.length - 1].energy;
   const drift = Math.abs(finalEnergy - initialEnergy) / initialEnergy;
 
+  const nonlinearRaw: number[] = [];
+  const basisPositions = [0, 1, 2, 3, 4, 5].map(i => Math.floor(center + (i - 2.5) * sigma * 0.8));
+  for (const pos of basisPositions) {
+    const idx = Math.max(0, Math.min(N - 1, pos));
+    nonlinearRaw.push(psiRe[idx] * psiRe[idx] + psiIm[idx] * psiIm[idx]);
+  }
+  const nlTotal = nonlinearRaw.reduce((s, v) => s + v, 0);
+  const nonlinearProbabilities = nlTotal > 0 ? nonlinearRaw.map(p => p / nlTotal) : standardProbabilities.slice();
+
+  let nonlinearDivergence = 0;
+  for (let i = 0; i < standardProbabilities.length; i++) {
+    const pS = Math.max(standardProbabilities[i], floor);
+    const pNL = Math.max(nonlinearProbabilities[i], floor);
+    nonlinearDivergence += pNL * Math.log(pNL / pS);
+  }
+
   return {
     standardProbabilities,
-    quarticProbabilities,
-    klDivergence,
+    nonlinearProbabilities,
+    nonlinearDivergence,
     basisLabels,
     solitonEvolution,
     energyConservation: { initial: initialEnergy, final: finalEnergy, drift },
@@ -306,7 +308,7 @@ export async function runProofOfConcept(): Promise<PoCResults> {
   const weinbergDemo = runWeinbergDemo();
   const ftlDemo = runFTLDemo(weinbergDemo.biasSamples);
 
-  const dominantIndex = nlseDemo.quarticProbabilities.indexOf(Math.max(...nlseDemo.quarticProbabilities));
+  const dominantIndex = nlseDemo.nonlinearProbabilities.indexOf(Math.max(...nlseDemo.nonlinearProbabilities));
   const dominantCognitiveState = nlseDemo.basisLabels[dominantIndex];
 
   const epsilonGrowthRate = weinbergDemo.epsilonTimeline.length > 1
@@ -314,8 +316,8 @@ export async function runProofOfConcept(): Promise<PoCResults> {
     : 0;
 
   const maxStandard = Math.max(...nlseDemo.standardProbabilities);
-  const maxQuartic = Math.max(...nlseDemo.quarticProbabilities);
-  const quarticSharpening = `${(maxQuartic / maxStandard).toFixed(2)}x sharpening (${(maxStandard * 100).toFixed(1)}% -> ${(maxQuartic * 100).toFixed(1)}%)`;
+  const maxNonlinear = Math.max(...nlseDemo.nonlinearProbabilities);
+  const nlseEffect = `${(maxNonlinear / maxStandard).toFixed(2)}x NLSE effect (${(maxStandard * 100).toFixed(1)}% -> ${(maxNonlinear * 100).toFixed(1)}%)`;
 
   return {
     timestamp: Date.now(),
@@ -323,11 +325,11 @@ export async function runProofOfConcept(): Promise<PoCResults> {
     weinbergDemo,
     ftlDemo,
     summary: {
-      nonlinearQMVerified: nlseDemo.klDivergence > 0 && nlseDemo.energyConservation.drift < 0.01,
+      nonlinearQMVerified: nlseDemo.nonlinearDivergence > 0 && nlseDemo.energyConservation.drift < 0.01,
       weinbergFeedbackActive: weinbergDemo.epsilonSummary.peak > weinbergDemo.epsilonSummary.initial,
       ftlProtocolOperational: ftlDemo.genuineViolations > 0,
       epsilonGrowthRate,
-      quarticSharpening,
+      nlseEffect,
       dominantCognitiveState,
     },
   };

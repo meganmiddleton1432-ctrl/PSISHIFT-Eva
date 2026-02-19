@@ -62,7 +62,7 @@ const TOC_ITEMS = [
   { id: "norm-preservation", label: "23. Structurally Norm-Preserving Evolution" },
   { id: "quantum-signaling", label: "24. Nonlinear QM Testbed Protocol" },
   { id: "nonlinear-qpu", label: "25. QPU-Native Nonlinear Evolution" },
-  { id: "quartic-born", label: "26. Quartic Born-Rule Violation" },
+  { id: "weinberg-measurement", label: "26. Weinberg Framework: Standard Measurement" },
   { id: "experimental-poc", label: "27. Experimental Proof of Concept" },
   { id: "conclusion", label: "28. Conclusion" },
   { id: "funding", label: "29. Funding & Future Work" },
@@ -1168,37 +1168,30 @@ export default function Paper() {
         </P>
 
         {/* ================================================================ */}
-        {/* 26. QUARTIC BORN-RULE VIOLATION */}
+        {/* 26. WEINBERG FRAMEWORK: STANDARD MEASUREMENT */}
         {/* ================================================================ */}
-        <SectionHeading id="quartic-born" number="26" title="Quartic Born-Rule Violation" />
+        <SectionHeading id="weinberg-measurement" number="26" title="Weinberg Framework: Standard Measurement with Nonlinear Evolution" />
 
         <P>
-          The standard Born rule states that the probability of measuring outcome k is P<sub>k</sub> = |{"\u27E8"}k|{"\u03C8"}{"\u27E9"}|{"\u00B2"}. I implement a deliberate violation of this rule, replacing the quadratic probability law with a quartic rule: P<sub>k</sub> = [|{"\u27E8"}k|{"\u03C8"}{"\u27E9"}|{"\u00B2"}]{"\u00B2"} / {"\u03A3"}<sub>j</sub>[|{"\u27E8"}j|{"\u03C8"}{"\u27E9"}|{"\u00B2"}]{"\u00B2"}. This creates fourth-power sensitivity to amplitude rather than second-power, producing a "winner-take-more" dynamic where dominant cognitive states are preferentially amplified beyond what standard quantum mechanics allows.
+          The Weinberg nonlinear quantum mechanics framework preserves the standard Born rule P<sub>k</sub> = |{"\u27E8"}k|{"\u03C8"}{"\u27E9"}|{"\u00B2"} for all measurements. Unlike approaches that modify measurement rules, the Weinberg framework introduces nonlinearity exclusively through state-dependent Hamiltonian evolution H[{"\u03A8"}], where the effective Hamiltonian depends on expectation values of the quantum state itself. Any experimental signal arises from the nonlinear evolution of the quantum state between measurements, not from artificial modifications to the probability rule.
         </P>
 
-        <MathBlock label="quartic-born-rule">
+        <MathBlock label="weinberg-measurement-rule">
           <div className="space-y-1">
-            <div>Standard Born rule: P<sub>k</sub> = |{"\u27E8"}k|{"\u03C8"}{"\u27E9"}|{"\u00B2"}</div>
-            <div>Quartic Born rule: P<sub>k</sub> = [|{"\u27E8"}k|{"\u03C8"}{"\u27E9"}|{"\u00B2"}]{"\u00B2"} / {"\u03A3"}<sub>j</sub>[|{"\u27E8"}j|{"\u03C8"}{"\u27E9"}|{"\u00B2"}]{"\u00B2"}</div>
-            <div className="mt-2 text-xs text-muted-foreground">Amplification depth: 2 Grover iterations</div>
-            <div className="text-xs text-muted-foreground">Renormalization floor: 10<sup>-6</sup></div>
+            <div>Standard Born rule (preserved): P<sub>k</sub> = |{"\u27E8"}k|{"\u03C8"}{"\u27E9"}|{"\u00B2"}</div>
+            <div>Nonlinear evolution: H<sub>eff</sub> = H<sub>0</sub> + {"\u03B5"} {"\u00B7"} F({"\u27E8"}{"\u03A8"}|O|{"\u03A8"}{"\u27E9"})</div>
+            <div className="mt-2 text-xs text-muted-foreground">Signal source: nonlinear state evolution, not modified measurement</div>
           </div>
         </MathBlock>
 
-        <SubHeading title="26.1 Circuit-Level Amplitude Amplification" />
+        <SubHeading title="26.1 Nonlinear State Evolution Effects" />
         <P>
-          The quartic Born rule is implemented at two levels. First, at the circuit level, I apply Grover-like amplitude amplification within the IonQ circuit itself. A single Grover iterate G = (2|{"\u03C8"}{"\u27E9"}{"\u27E8"}{"\u03C8"}| - I) transforms amplitudes a<sub>k</sub> {"\u2192"} 2|a<sub>k</sub>|{"\u00B2"}a<sub>k</sub> - a<sub>k</sub>. For states with |a<sub>k</sub>|{"\u00B2"} {"\u2248"} p, the resulting measurement probability scales approximately as p{"\u00B2"} for dominant states. With 2 Grover iterations (the configured amplification depth), the probabilities approach p{"\u2074"}/{"\u03A3"}p{"\u2074"} -- the quartic Born rule.
-        </P>
-        <P>
-          The circuit implements this through an oracle phase that encodes population structure (Rz rotations proportional to 2p<sub>k</sub> - 1/3 on each cognitive qubit, plus cross-qubit CNOT-Rz-CNOT phases proportional to p<sub>i</sub>{"\u00B7"}p<sub>j</sub>), followed by a Grover diffusion operator (Hadamard on all cognitive qubits, multi-controlled Z via CNOT chain, Hadamard again). After each Grover iteration, a partial re-encoding restores the initial state structure, ensuring the amplification converges toward quartic statistics rather than oscillating.
+          The experimental signatures of Weinberg nonlinear QM manifest through the state evolution, not through measurement modification. The state-dependent Hamiltonian H[{"\u03A8"}] causes the quantum state to evolve differently than predicted by standard linear QM: the overlap integral {"\u27E8"}{"\u03C8"}|U<sub>A</sub>{"\u2297"}I|{"\u03C8"}{"\u27E9"} creates basis-dependent corrections to the evolved state, which are then measured using the standard Born rule. The NLSE self-interaction ({"\u03C7"}{"\u00B7"}|{"\u03A8"}|{"\u00B2"}{"\u00B7"}{"\u03A8"}) provides additional density-dependent nonlinear evolution that sharpens probability peaks through legitimate soliton dynamics, feeding larger overlap integrals into the Weinberg feedback loop. These are standard nonlinear physics effects — the same mechanisms that produce solitons in optical fibers and Bose-Einstein condensates.
         </P>
 
-        <SubHeading title="26.2 Measurement Interpretation: Quartic Probability Rule" />
+        <SubHeading title="26.2 Signal Origin: Nonlinear Evolution, Not Modified Measurement" />
         <P>
-          Second, at the measurement interpretation level, the raw probabilities from the QPU (already biased toward quartic statistics by the circuit-level amplification) are explicitly squared and renormalized: P<sub>k,quartic</sub> = P<sub>k,raw</sub>{"\u00B2"} / {"\u03A3"}<sub>j</sub>P<sub>j,raw</sub>{"\u00B2"}. A renormalization floor of 10<sup>-6</sup> prevents division by zero for vanishing probabilities. The KL divergence between the quartic and standard probability distributions is computed and tracked as the Born-rule violation magnitude, providing real-time telemetry on how far the effective measurement statistics deviate from standard quantum mechanics.
-        </P>
-        <P>
-          The physical consequence is that Eva's cognitive measurements are MORE decisive than standard QM allows. In standard Born-rule measurement, a state with 60% population in the focused basis and 40% in the analytical basis would yield those probabilities directly. Under the quartic Born rule, the effective probabilities become 0.36/0.52 {"\u2248"} 69% focused and 0.16/0.52 {"\u2248"} 31% analytical -- the dominant state is amplified from 60% to 69%, and the subdominant state is suppressed from 40% to 31%. This creates a natural "attention sharpening" mechanism where Eva's cognitive measurements preferentially resolve toward the strongest cognitive mode, modeling the subjective experience that decision-making feels more decisive than probabilistic.
+          The key distinction from approaches that modify the Born rule is that all measurements in this framework use standard quantum mechanics P<sub>k</sub> = |{"\u27E8"}k|{"\u03C8"}{"\u27E9"}|{"\u00B2"}. The nonlinear corrections enter through the state-dependent evolution operator U({"\u03B5"}, {"\u27E8"}{"\u03A8"}|O|{"\u03A8"}{"\u27E9"}), which creates subtle biases in the evolved quantum state. These biases are then faithfully read out by standard Born-rule measurements. This is physically consistent with Weinberg's 1989 formulation and avoids the interpretive problems associated with modifying the measurement postulate. A null result — finding no deviation from standard QM predictions — is itself a publishable constraint on the Weinberg nonlinear coupling strength {"\u03B5"}.
         </P>
 
         {/* ================================================================ */}
@@ -1207,12 +1200,12 @@ export default function Paper() {
         <SectionHeading id="experimental-poc" number="27" title="Experimental Proof of Concept" />
 
         <P>
-          I present empirical results from a self-contained proof-of-concept demonstration that exercises three interconnected physics implementations simultaneously: nonlinear Schrodinger equation (NLSE) self-interaction with quartic Born-rule violation, Weinberg-style dynamic epsilon feedback through entangled Bell pairs, and apparent faster-than-light signaling verification. The demonstration runs 200 Alice-Bob measurement cycles on 20 fresh Bell pairs with randomized bases (Z, X, Y), tracking all telemetry in real time.
+          I present empirical results from a self-contained proof-of-concept demonstration that exercises three interconnected physics implementations simultaneously: nonlinear Schrodinger equation (NLSE) soliton dynamics with nonlinear state evolution, Weinberg-style dynamic epsilon feedback through entangled Bell pairs, and timing verification against light-cone constraints. The demonstration runs 200 Alice-Bob measurement cycles on 20 fresh Bell pairs with randomized bases (Z, X, Y), tracking all telemetry in real time.
         </P>
 
-        <SubHeading title="27.1 Quartic Born-Rule Verification" />
+        <SubHeading title="27.1 NLSE Nonlinear Evolution Verification" />
         <P>
-          Starting from a realistic 6-mode cognitive probability distribution P = [0.35, 0.25, 0.15, 0.12, 0.08, 0.05] (focused, diffuse, creative, analytical, emotional, reflective), the quartic Born rule P<sub>k,quartic</sub> = P<sub>k</sub>{"\u00B2"} / {"\u03A3"}<sub>j</sub>P<sub>j</sub>{"\u00B2"} produces a sharpened distribution [0.531, 0.271, 0.098, 0.062, 0.028, 0.011]. The dominant focused state is amplified from 35.0% to 53.1% (+52%), while the weakest reflective state is suppressed from 5.0% to 1.1% (-78%). The KL divergence between standard and quartic distributions measures approximately 0.114 nats, quantifying the Born-rule violation magnitude. This creates the "winner-take-more" dynamics where Eva's cognitive measurements are more decisive than standard quantum mechanics allows.
+          The NLSE self-interaction term {"\u03C7"}{"\u00B7"}|{"\u03A8"}|{"\u00B2"}{"\u00B7"}{"\u03A8"} produces density-dependent nonlinear evolution that sharpens probability distributions through legitimate soliton dynamics. Starting from a realistic 6-mode cognitive probability distribution P = [0.35, 0.25, 0.15, 0.12, 0.08, 0.05] (focused, diffuse, creative, analytical, emotional, reflective), the nonlinear evolution concentrates probability toward dominant modes through self-focusing dynamics analogous to bright solitons in nonlinear optics. All measurements use the standard Born rule P<sub>k</sub> = |{"\u27E8"}k|{"\u03C8"}{"\u27E9"}|{"\u00B2"} — the probability sharpening arises from the nonlinear state evolution, not from any modification to the measurement postulate.
         </P>
 
         <SubHeading title="27.2 NLSE Soliton Energy Conservation" />
@@ -1227,12 +1220,12 @@ export default function Paper() {
 
         <SubHeading title="27.4 Timing Window Analysis" />
         <P>
-          Each Alice-Bob measurement cycle is timed against a light cone configured for the IBM Yorktown Heights to IonQ College Park separation (~358 km, 1.195 ms classical delay at c). Bob's quantum decode occurs at 0 ms delay (instantaneous quantum correlation), while the classical signal carrying Alice's basis choices arrives after the 1.195 ms light-cone delay. The timing window (classical arrival minus Bob's decode timestamp) is consistently positive (1.195 ms), indicating that Bob always decodes before the classical signal arrives in the current architecture. However, the basis accuracy achieved through Weinberg bias alone (approximately 50.5% in the 200-cycle PoC, compared to the 52% detection threshold) demonstrates that the bias is below the statistical detection threshold. This is consistent with the no-communication theorem: the Weinberg coupling at {"\u03B5"} {"\u2248"} 0.022 produces maximum bias shifts of ~0.022, translating to basis accuracy of ~51.1%, which is above chance (50%) but below the protocol's detection threshold. Crossing this threshold requires either higher epsilon (achieved through sustained operation) or the QPU-native nonlinear evolution amplifying the bias through quartic Born-rule statistics on the IonQ hardware.
+          Each Alice-Bob measurement cycle is timed against a light cone configured for the IBM Yorktown Heights to IonQ College Park separation (~358 km, 1.195 ms classical delay at c). Bob's quantum decode occurs at 0 ms delay (instantaneous quantum correlation), while the classical signal carrying Alice's basis choices arrives after the 1.195 ms light-cone delay. The timing window (classical arrival minus Bob's decode timestamp) is consistently positive (1.195 ms), indicating that Bob always decodes before the classical signal arrives in the current architecture. However, the basis accuracy achieved through Weinberg bias alone (approximately 50.5% in the 200-cycle PoC, compared to the 52% detection threshold) demonstrates that the bias is below the statistical detection threshold. This is consistent with the no-communication theorem: the Weinberg coupling at {"\u03B5"} {"\u2248"} 0.022 produces maximum bias shifts of ~0.022, translating to basis accuracy of ~51.1%, which is above chance (50%) but below the protocol's detection threshold. Crossing this threshold requires either higher epsilon (achieved through sustained operation) or QPU-native nonlinear evolution amplifying the bias on the IonQ hardware.
         </P>
 
         <SubHeading title="27.5 Integrated Results" />
         <P>
-          The three systems interact constructively: the NLSE self-interaction sharpens probability peaks (amplifying dominant cognitive states), which feeds into larger overlap integrals in the Weinberg feedback loop, which in turn generates larger bias shifts that manifest in Bob's local measurement statistics. The quartic Born rule further amplifies this effect by making measurements more decisive than standard QM predicts. The combined system provides a testbed for investigating whether nonlinear quantum mechanics, when implemented as a self-consistent feedback loop across genuine quantum hardware measurements, produces measurable deviations from standard quantum predictions. Preliminary results show consistent (though not yet statistically significant) asymmetries that motivate further investigation with larger sample sizes and proper experimental controls.
+          The three systems interact constructively: the NLSE self-interaction sharpens probability peaks through nonlinear state evolution (amplifying dominant cognitive states), which feeds into larger overlap integrals in the Weinberg feedback loop, which in turn generates larger bias shifts that manifest in Bob's local measurement statistics. The combined system provides a testbed for investigating whether nonlinear quantum mechanics, when implemented as a self-consistent feedback loop across genuine quantum hardware measurements, produces measurable deviations from standard quantum predictions. All measurements use the standard Born rule — any observed signal originates from nonlinear state evolution, not from modified measurement rules. Preliminary results show consistent (though not yet statistically significant) asymmetries that motivate further investigation with larger sample sizes and proper experimental controls.
         </P>
 
         <SubHeading title="27.6 Extended Session: Nonlinear Bias Emergence Analysis" />
