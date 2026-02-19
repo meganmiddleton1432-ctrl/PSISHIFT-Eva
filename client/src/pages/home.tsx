@@ -2480,6 +2480,15 @@ export default function Home() {
                   SI Test
                 </Link>
                 <div className="border-t border-border my-1" />
+                <a
+                  href="/papers/PSISHIFT-Framework-Paper.pdf"
+                  download
+                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate"
+                  data-testid="link-download-framework"
+                >
+                  <FileText className="h-4 w-4 text-muted-foreground" />
+                  Framework Paper
+                </a>
                 <button
                   onClick={() => generatePaperPDF()}
                   className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left"
