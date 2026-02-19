@@ -340,8 +340,8 @@ export default function CreditStore() {
       const script = document.createElement("script");
       script.id = "paypal-sdk-script";
       script.src = import.meta.env.PROD
-        ? `https://www.paypal.com/sdk/js?client-id=${clientId}&currency=USD`
-        : `https://www.sandbox.paypal.com/sdk/js?client-id=${clientId}&currency=USD`;
+        ? `https://www.paypal.com/sdk/js?client-id=${clientId}&currency=USD&intent=capture&components=buttons`
+        : `https://www.sandbox.paypal.com/sdk/js?client-id=${clientId}&currency=USD&intent=capture&components=buttons`;
       script.async = true;
       script.onload = () => {
         setPaypalSdkReady(true);
@@ -362,16 +362,26 @@ export default function CreditStore() {
 
     (window as any).paypal.Buttons({
       createOrder: async () => {
-        const res = await fetch("/paypal/order", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ amount: finalPrice, currency: "USD", intent: "CAPTURE" }),
-        });
-        if (!res.ok) throw new Error("Failed to create order");
-        const data = await res.json();
-        if (!data.id) throw new Error("No order ID returned");
-        return data.id;
+        try {
+          const res = await fetch("/paypal/order", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ amount: finalPrice, currency: "USD", intent: "CAPTURE" }),
+          });
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            console.error("PayPal create order failed:", res.status, errData);
+            throw new Error(errData.error || `Server error ${res.status}`);
+          }
+          const data = await res.json();
+          if (!data.id) throw new Error("No order ID returned");
+          return data.id;
+        } catch (e: any) {
+          console.error("PayPal createOrder error:", e);
+          setError(e.message || "Failed to create order. Please try again.");
+          throw e;
+        }
       },
       onApprove: async (data: any) => {
         setProcessing(true);
@@ -390,17 +400,26 @@ export default function CreditStore() {
             queryClient.invalidateQueries({ queryKey: ["/api/discounts/available"] });
             queryClient.invalidateQueries({ queryKey: ["/api/purchases/history"] });
           } else {
+            console.error("PayPal capture result:", result);
             setError("Payment was not completed. Please try again.");
           }
-        } catch {
+        } catch (e: any) {
+          console.error("PayPal capture error:", e);
           setError("Failed to process payment. Please try again.");
         } finally {
           setProcessing(false);
         }
       },
       onError: (err: any) => {
-        console.error("PayPal error:", err);
-        setError("Payment failed. Please try again.");
+        console.error("PayPal onError:", err);
+        const msg = err?.message || String(err);
+        if (msg.includes("INSTRUMENT_DECLINED")) {
+          setError("Your payment method was declined. Please try a different card or PayPal account.");
+        } else if (msg.includes("PAYER_ACTION_REQUIRED")) {
+          setError("Additional action is required in your PayPal account to complete payment.");
+        } else {
+          setError("Payment failed. Please try again.");
+        }
       },
     }).render(creditButtonContainerRef.current);
     setPaypalReady(true);
