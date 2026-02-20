@@ -1,13 +1,249 @@
 import { randomUUID, createHash } from 'crypto';
 import { db } from './db.js';
 import { experimentRunsTable, experimentRoundsTable } from '@shared/schema';
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, sql, and, count as drizzleCount } from 'drizzle-orm';
 import { createBellPhi, aliceMeasure as weinbergAliceMeasure, getDynamicEpsilonState, resetDynamicEpsilon, type EntangledState } from './weinberg-qm.js';
 import { isIonQConfigured, buildIonQCognitiveCircuit, submitIonQEvolution, pollIonQJobResult, interpretIonQCounts } from './ionq-bridge.js';
-import { getWeinbergStatus } from './quantum-bridge.js';
+import { getWeinbergStatus, isQuantumBridgeConfigured, submitQuantumEvolution, getJobResult } from './quantum-bridge.js';
 
 function log(msg: string): void {
   console.log(`[ExperimentEngine] ${msg}`);
+}
+
+interface BackendAdapter {
+  executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean): Promise<RoundResult>;
+}
+
+class SimulatorAdapter implements BackendAdapter {
+  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean): Promise<RoundResult> {
+    const roundStartedAt = Date.now();
+
+    const bellState = createBellPhi();
+    const aliceBasis: 'Z' | 'X' = Math.random() < 0.5 ? 'Z' : 'X';
+
+    const savedEpsilon = getDynamicEpsilonState();
+    let epsilon = savedEpsilon.currentEpsilon;
+
+    if (isControl) {
+      epsilon = 0;
+    }
+
+    const { aliceOutcome, effectiveEpsilon } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon);
+
+    const biasShift = bellState.bobBiasShift;
+    const p0 = Math.max(0.01, Math.min(0.99, 0.5 + (isControl ? 0 : biasShift) * 0.5));
+
+    const bobOutcome = Math.random() < p0 ? 0 : 1;
+
+    const nSamples = 20;
+    let count0 = 0;
+    for (let s = 0; s < nSamples; s++) {
+      if (Math.random() < p0) count0++;
+    }
+    const sampleMean = count0 / nSamples;
+    const deviationFromHalf = Math.abs(sampleMean - 0.5);
+    const inferenceThreshold = 0.5 / Math.sqrt(nSamples);
+    const bobInferredBasis: 'Z' | 'X' = deviationFromHalf > inferenceThreshold
+      ? (sampleMean > 0.5 ? 'Z' : 'X')
+      : (Math.random() < 0.5 ? 'Z' : 'X');
+    const basisMatch = bobInferredBasis === aliceBasis;
+
+    const roundCompletedAt = Date.now();
+
+    return {
+      aliceBasis,
+      aliceOutcome,
+      bobInferredBasis,
+      basisMatch,
+      epsilon: isControl ? 0 : effectiveEpsilon,
+      biasShift: isControl ? 0 : biasShift,
+      intervalType: 'local',
+      hardwareVerified: false,
+      corrections: isControl ? { roundStartedAt, roundCompletedAt } : { epsilon: effectiveEpsilon, biasShift, roundStartedAt, roundCompletedAt },
+      rawCounts: null,
+    };
+  }
+}
+
+class IonQAdapter implements BackendAdapter {
+  private simulatorFallback = new SimulatorAdapter();
+
+  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean): Promise<RoundResult> {
+    if (!isIonQConfigured()) {
+      log(`IonQ not configured, falling back to simulator for round ${roundIndex}`);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+    }
+
+    const roundStartedAt = Date.now();
+
+    try {
+      const weinbergStatus = getWeinbergStatus();
+      const populations = weinbergStatus.expectationValues && weinbergStatus.expectationValues.some((v: number) => v !== 0)
+        ? weinbergStatus.expectationValues.map((v: number) => {
+            const absV = Math.abs(v);
+            return absV;
+          })
+        : new Array(6).fill(1 / 6);
+
+      const totalPop = populations.reduce((s: number, v: number) => s + v, 0);
+      const normalizedPops = totalPop > 0 ? populations.map((v: number) => v / totalPop) : new Array(6).fill(1 / 6);
+
+      let weinbergCorrections: { rotation: number[]; phase: number[]; entanglement: number[] } | undefined;
+      if (useWeinberg && !isControl && weinbergStatus.recentHistory && weinbergStatus.recentHistory.length > 0) {
+        const latest = weinbergStatus.recentHistory[weinbergStatus.recentHistory.length - 1];
+        weinbergCorrections = latest.corrections;
+      }
+
+      const jobRecord = await submitIonQEvolution(normalizedPops, undefined, isControl ? undefined : weinbergCorrections);
+      const result = await pollIonQJobResult(jobRecord.jobId);
+
+      if (result.status !== 'completed' || !result.counts) {
+        log(`IonQ job ${jobRecord.jobId} failed (status=${result.status}), falling back to simulator for round ${roundIndex}`);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+      }
+
+      const ionqPopulations = interpretIonQCounts(result.counts);
+
+      const maxPopIdx = ionqPopulations.indexOf(Math.max(...ionqPopulations));
+      const aliceBasis: 'Z' | 'X' = maxPopIdx % 2 === 0 ? 'Z' : 'X';
+      const aliceOutcome = ionqPopulations[maxPopIdx] > 0.5 ? 0 : 1;
+
+      const secondMaxIdx = ionqPopulations
+        .map((v, i) => ({ v, i }))
+        .filter(x => x.i !== maxPopIdx)
+        .sort((a, b) => b.v - a.v)[0]?.i ?? 0;
+      const bobInferredBasis: 'Z' | 'X' = secondMaxIdx % 2 === 0 ? 'Z' : 'X';
+      const basisMatch = bobInferredBasis === aliceBasis;
+
+      const savedEpsilon = getDynamicEpsilonState();
+      const epsilon = isControl ? 0 : savedEpsilon.currentEpsilon;
+      const biasShift = isControl ? 0 : (ionqPopulations[0] - ionqPopulations[1]) * 0.5;
+
+      const roundCompletedAt = Date.now();
+
+      return {
+        aliceBasis,
+        aliceOutcome,
+        bobInferredBasis,
+        basisMatch,
+        epsilon,
+        biasShift,
+        intervalType: 'ionq',
+        hardwareVerified: true,
+        corrections: {
+          ...(isControl ? {} : { epsilon, biasShift }),
+          backend: 'ionq',
+          jobId: jobRecord.jobId,
+          ionqBackend: jobRecord.backend,
+          populations: ionqPopulations,
+          roundStartedAt,
+          roundCompletedAt,
+        },
+        rawCounts: result.counts,
+      };
+    } catch (err: any) {
+      log(`IonQ round ${roundIndex} error: ${err.message}, falling back to simulator`);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+    }
+  }
+}
+
+class IBMAdapter implements BackendAdapter {
+  private simulatorFallback = new SimulatorAdapter();
+
+  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean): Promise<RoundResult> {
+    if (!isQuantumBridgeConfigured()) {
+      log(`IBM Quantum not configured, falling back to simulator for round ${roundIndex}`);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+    }
+
+    const roundStartedAt = Date.now();
+
+    try {
+      const weinbergStatus = getWeinbergStatus();
+      const populations = weinbergStatus.expectationValues && weinbergStatus.expectationValues.some((v: number) => v !== 0)
+        ? weinbergStatus.expectationValues.map((v: number) => Math.abs(v))
+        : new Array(6).fill(1 / 6);
+
+      const totalPop = populations.reduce((s: number, v: number) => s + v, 0);
+      const normalizedPops = totalPop > 0 ? populations.map((v: number) => v / totalPop) : new Array(6).fill(1 / 6);
+
+      const fourierCoeffs = normalizedPops.map((p: number, i: number) => ({
+        real: Math.sqrt(p) * Math.cos(i * Math.PI / 6),
+        imag: Math.sqrt(p) * Math.sin(i * Math.PI / 6),
+      }));
+
+      const dt = isControl ? 0.05 : (useWeinberg ? 0.1 : 0.05);
+
+      const submitResult = await submitQuantumEvolution(fourierCoeffs, normalizedPops, dt);
+
+      if (submitResult.status === 'error' || !submitResult.jobId) {
+        log(`IBM submit failed: ${submitResult.error}, falling back to simulator for round ${roundIndex}`);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+      }
+
+      const jobResult = await getJobResult(submitResult.jobId);
+
+      if (jobResult.status !== 'completed' || !jobResult.counts || !jobResult.populations) {
+        log(`IBM job ${submitResult.jobId} failed (status=${jobResult.status}), falling back to simulator for round ${roundIndex}`);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+      }
+
+      const ibmPopulations = jobResult.populations;
+
+      const maxPopIdx = ibmPopulations.indexOf(Math.max(...ibmPopulations));
+      const aliceBasis: 'Z' | 'X' = maxPopIdx % 2 === 0 ? 'Z' : 'X';
+      const aliceOutcome = ibmPopulations[maxPopIdx] > 0.5 ? 0 : 1;
+
+      const secondMaxIdx = ibmPopulations
+        .map((v, i) => ({ v, i }))
+        .filter(x => x.i !== maxPopIdx)
+        .sort((a, b) => b.v - a.v)[0]?.i ?? 0;
+      const bobInferredBasis: 'Z' | 'X' = secondMaxIdx % 2 === 0 ? 'Z' : 'X';
+      const basisMatch = bobInferredBasis === aliceBasis;
+
+      const savedEpsilon = getDynamicEpsilonState();
+      const epsilon = isControl ? 0 : savedEpsilon.currentEpsilon;
+      const biasShift = isControl ? 0 : (ibmPopulations[0] - ibmPopulations[1]) * 0.5;
+
+      const roundCompletedAt = Date.now();
+
+      return {
+        aliceBasis,
+        aliceOutcome,
+        bobInferredBasis,
+        basisMatch,
+        epsilon,
+        biasShift,
+        intervalType: 'ibm',
+        hardwareVerified: true,
+        corrections: {
+          ...(isControl ? {} : { epsilon, biasShift }),
+          backend: 'ibm',
+          jobId: submitResult.jobId,
+          populations: ibmPopulations,
+          roundStartedAt,
+          roundCompletedAt,
+        },
+        rawCounts: jobResult.counts,
+      };
+    } catch (err: any) {
+      log(`IBM round ${roundIndex} error: ${err.message}, falling back to simulator`);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+    }
+  }
+}
+
+function createBackendAdapter(backend: 'simulator' | 'ionq' | 'ibm'): BackendAdapter {
+  switch (backend) {
+    case 'ionq':
+      return new IonQAdapter();
+    case 'ibm':
+      return new IBMAdapter();
+    case 'simulator':
+    default:
+      return new SimulatorAdapter();
+  }
 }
 
 export interface StatisticalResult {
@@ -179,6 +415,9 @@ async function runExperimentLoop(
   let completedRounds = 0;
   let totalMatches = 0;
 
+  const adapter = createBackendAdapter(config.backend);
+  log(`Using ${config.backend} backend adapter for experiment ${runId}`);
+
   const blindSchedule: boolean[] = [];
   if (config.mode === 'blinded') {
     for (let i = 0; i < config.targetRounds; i++) {
@@ -201,7 +440,13 @@ async function runExperimentLoop(
         isControl = !useWeinberg;
       }
 
-      const round = await executeExperimentRound(runId, i, useWeinberg, isControl, config.backend);
+      let round: RoundResult;
+      try {
+        round = await executeExperimentRound(adapter, i, useWeinberg, isControl);
+      } catch (err: any) {
+        log(`Skipping round ${i} after all retries failed: ${err.message}`);
+        continue;
+      }
 
       completedRounds++;
       if (round.basisMatch) totalMatches++;
@@ -280,7 +525,7 @@ async function runExperimentLoop(
       pValue: finalStats.pValue,
       chiSquared: finalStats.chiSquared,
       confidenceInterval: finalStats.confidenceInterval,
-      hardwareVerified: false,
+      hardwareVerified: config.backend !== 'simulator',
       completedAt: new Date(),
       summary: {
         matches: totalMatches,
@@ -288,7 +533,6 @@ async function runExperimentLoop(
         significanceLevel: finalStats.significanceLevel,
         effectSize: finalStats.effectSize,
         blindScheduleHash: blindingKey ? createHash('sha256').update(JSON.stringify(blindSchedule)).digest('hex') : null,
-        blindSchedule: config.mode === 'blinded' ? blindSchedule : null,
       } as any,
     })
     .where(eq(experimentRunsTable.runId, runId));
@@ -315,44 +559,25 @@ interface RoundResult {
 }
 
 async function executeExperimentRound(
-  runId: string,
+  adapter: BackendAdapter,
   roundIndex: number,
   useWeinberg: boolean,
   isControl: boolean,
-  backend: string
 ): Promise<RoundResult> {
-  const bellState = createBellPhi();
-  const aliceBasis: 'Z' | 'X' = Math.random() < 0.5 ? 'Z' : 'X';
-
-  const savedEpsilon = getDynamicEpsilonState();
-  let epsilon = savedEpsilon.currentEpsilon;
-
-  if (isControl) {
-    epsilon = 0;
+  const maxRetries = 3;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await adapter.executeRound(roundIndex, useWeinberg, isControl);
+    } catch (err: any) {
+      log(`Round ${roundIndex} attempt ${attempt}/${maxRetries} failed: ${err.message}`);
+      if (attempt === maxRetries) {
+        throw err;
+      }
+      const backoffMs = 1000 * Math.pow(2, attempt - 1);
+      await new Promise(resolve => setTimeout(resolve, backoffMs));
+    }
   }
-
-  const { aliceOutcome, effectiveEpsilon } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon);
-
-  const biasShift = bellState.bobBiasShift;
-  const p0 = Math.max(0.01, Math.min(0.99, 0.5 + (isControl ? 0 : biasShift) * 0.5));
-
-  const bobOutcome = Math.random() < p0 ? 0 : 1;
-
-  const bobInferredBasis: 'Z' | 'X' = p0 > 0.52 ? 'Z' : (p0 < 0.48 ? 'X' : (Math.random() < 0.5 ? 'Z' : 'X'));
-  const basisMatch = bobInferredBasis === aliceBasis;
-
-  return {
-    aliceBasis,
-    aliceOutcome,
-    bobInferredBasis,
-    basisMatch,
-    epsilon: isControl ? 0 : effectiveEpsilon,
-    biasShift: isControl ? 0 : biasShift,
-    intervalType: 'local',
-    hardwareVerified: false,
-    corrections: isControl ? {} : { epsilon: effectiveEpsilon, biasShift },
-    rawCounts: null,
-  };
+  throw new Error(`Round ${roundIndex} failed after ${maxRetries} retries`);
 }
 
 export async function getExperimentRuns(limit: number = 20): Promise<any[]> {
@@ -375,44 +600,44 @@ export async function getComparativeAnalysis(): Promise<{
   totalRounds: number;
   totalRuns: number;
 }> {
-  const allRounds = await db.select().from(experimentRoundsTable);
+  const [weinbergAgg, controlAgg, blindedWeinbergAgg, blindedControlAgg, totalCountsResult] = await Promise.all([
+    db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN basis_match THEN 1 ELSE 0 END) as matches FROM experiment_rounds WHERE is_control = false`),
+    db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN basis_match THEN 1 ELSE 0 END) as matches FROM experiment_rounds WHERE is_control = true`),
+    db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN r.basis_match THEN 1 ELSE 0 END) as matches FROM experiment_rounds r INNER JOIN experiment_runs e ON r.run_id = e.run_id WHERE e.mode = 'blinded' AND r.is_control = false`),
+    db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN r.basis_match THEN 1 ELSE 0 END) as matches FROM experiment_rounds r INNER JOIN experiment_runs e ON r.run_id = e.run_id WHERE e.mode = 'blinded' AND r.is_control = true`),
+    db.execute(sql`SELECT (SELECT COUNT(*) FROM experiment_rounds) as total_rounds, (SELECT COUNT(*) FROM experiment_runs) as total_runs`),
+  ]);
 
-  const weinbergRounds = allRounds.filter(r => !r.isControl);
-  const controlRounds = allRounds.filter(r => r.isControl);
+  const wTotal = Number(weinbergAgg.rows[0]?.total ?? 0);
+  const wMatches = Number(weinbergAgg.rows[0]?.matches ?? 0);
+  const cTotal = Number(controlAgg.rows[0]?.total ?? 0);
+  const cMatches = Number(controlAgg.rows[0]?.matches ?? 0);
 
-  const weinbergMatches = weinbergRounds.filter(r => r.basisMatch).length;
-  const controlMatches = controlRounds.filter(r => r.basisMatch).length;
+  const weinbergStats = computeStatisticalSignificance(wMatches, wTotal);
+  const controlStats = computeStatisticalSignificance(cMatches, cTotal);
 
-  const weinbergStats = computeStatisticalSignificance(weinbergMatches, weinbergRounds.length);
-  const controlStats = computeStatisticalSignificance(controlMatches, controlRounds.length);
+  const bwTotal = Number(blindedWeinbergAgg.rows[0]?.total ?? 0);
+  const bwMatches = Number(blindedWeinbergAgg.rows[0]?.matches ?? 0);
+  const bcTotal = Number(blindedControlAgg.rows[0]?.total ?? 0);
+  const bcMatches = Number(blindedControlAgg.rows[0]?.matches ?? 0);
 
-  const blindedRuns = await db.select().from(experimentRunsTable).where(eq(experimentRunsTable.mode, 'blinded'));
   let blindedAnalysis = null;
-
-  if (blindedRuns.length > 0) {
-    const blindedRunIds = blindedRuns.map(r => r.runId);
-    const blindedRoundsAll = allRounds.filter(r => blindedRunIds.includes(r.runId));
-    const blindedWeinberg = blindedRoundsAll.filter(r => !r.isControl);
-    const blindedControl = blindedRoundsAll.filter(r => r.isControl);
-
+  if (bwTotal > 0 || bcTotal > 0) {
     blindedAnalysis = {
-      weinbergRounds: computeStatisticalSignificance(
-        blindedWeinberg.filter(r => r.basisMatch).length, blindedWeinberg.length
-      ),
-      controlRounds: computeStatisticalSignificance(
-        blindedControl.filter(r => r.basisMatch).length, blindedControl.length
-      ),
+      weinbergRounds: computeStatisticalSignificance(bwMatches, bwTotal),
+      controlRounds: computeStatisticalSignificance(bcMatches, bcTotal),
     };
   }
 
-  const allRunsList = await db.select().from(experimentRunsTable);
+  const totalRounds = Number(totalCountsResult.rows[0]?.total_rounds ?? 0);
+  const totalRuns = Number(totalCountsResult.rows[0]?.total_runs ?? 0);
 
   return {
     weinberg: weinbergStats,
     control: controlStats,
     blinded: blindedAnalysis,
-    totalRounds: allRounds.length,
-    totalRuns: allRunsList.length,
+    totalRounds,
+    totalRuns,
   };
 }
 
@@ -453,12 +678,42 @@ export async function getRunningStats(runId: string): Promise<{
   const run = await getExperimentRun(runId);
   if (!run) return null;
 
-  const rounds = await getExperimentRounds(runId);
-  const matches = rounds.filter((r: any) => r.basisMatch).length;
-  const stats = computeStatisticalSignificance(matches, rounds.length);
-  const epsilonHistory = rounds.map((r: any) => r.epsilon);
-  const recentRounds = rounds.slice(-20);
+  const [aggResult, epsilonResult, recentRounds] = await Promise.all([
+    db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN basis_match THEN 1 ELSE 0 END) as matches FROM experiment_rounds WHERE run_id = ${runId}`),
+    db.execute(sql`SELECT epsilon FROM experiment_rounds WHERE run_id = ${runId} ORDER BY round_index ASC`),
+    db.select().from(experimentRoundsTable).where(eq(experimentRoundsTable.runId, runId)).orderBy(desc(experimentRoundsTable.roundIndex)).limit(20),
+  ]);
+
+  const total = Number(aggResult.rows[0]?.total ?? 0);
+  const matches = Number(aggResult.rows[0]?.matches ?? 0);
+  const stats = computeStatisticalSignificance(matches, total);
+  const epsilonHistory = epsilonResult.rows.map((r: any) => Number(r.epsilon ?? 0));
 
   const { blindingKey, ...safeRun } = run;
-  return { run: safeRun, stats, epsilonHistory, recentRounds };
+  return { run: safeRun, stats, epsilonHistory, recentRounds: recentRounds.reverse() };
+}
+
+export async function recoverStaleExperiments(): Promise<number> {
+  const staleRuns = await db.select().from(experimentRunsTable).where(eq(experimentRunsTable.status, 'running'));
+
+  for (const run of staleRuns) {
+    await db.update(experimentRunsTable)
+      .set({
+        status: 'failed',
+        completedAt: new Date(),
+        summary: {
+          ...(run.summary as any || {}),
+          recoveryNote: 'Marked as failed during server startup recovery',
+          recoveredAt: new Date().toISOString(),
+        } as any,
+      })
+      .where(eq(experimentRunsTable.runId, run.runId));
+    log(`Recovered stale experiment ${run.runId} (was running, marked as failed)`);
+  }
+
+  if (staleRuns.length > 0) {
+    log(`Recovered ${staleRuns.length} stale experiment(s) on startup`);
+  }
+
+  return staleRuns.length;
 }

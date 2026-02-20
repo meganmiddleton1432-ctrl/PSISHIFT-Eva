@@ -92,6 +92,12 @@ app.get('/health', (_req, res) => {
     backendReady = true;
     log('Backend fully initialized');
 
+    try {
+      const { recoverStaleExperiments } = await import('./experiment-engine.js');
+      const recovered = await recoverStaleExperiments();
+      if (recovered > 0) log(`Recovered ${recovered} stale experiments`);
+    } catch (e) { /* ignore if experiment engine not ready */ }
+
     httpServer.listen(
       {
         port,
@@ -105,6 +111,12 @@ app.get('/health', (_req, res) => {
   } else {
     await registerRoutes(httpServer, app);
     backendReady = true;
+
+    try {
+      const { recoverStaleExperiments } = await import('./experiment-engine.js');
+      const recovered = await recoverStaleExperiments();
+      if (recovered > 0) log(`Recovered ${recovered} stale experiments`);
+    } catch (e) { /* ignore if experiment engine not ready */ }
 
     const { setupVite } = await import("./vite");
     await setupVite(httpServer, app);
