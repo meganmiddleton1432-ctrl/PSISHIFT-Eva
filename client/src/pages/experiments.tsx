@@ -372,6 +372,7 @@ export default function Experiments() {
                     <SelectItem value="simulator">Simulator</SelectItem>
                     <SelectItem value="ionq">IonQ</SelectItem>
                     <SelectItem value="ibm">IBM</SelectItem>
+                    <SelectItem value="quantinuum">Quantinuum (Azure)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

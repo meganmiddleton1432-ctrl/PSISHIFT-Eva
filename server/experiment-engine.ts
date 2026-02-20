@@ -5,6 +5,7 @@ import { eq, desc, sql, and, count as drizzleCount } from 'drizzle-orm';
 import { createBellPhi, aliceMeasure as weinbergAliceMeasure, getDynamicEpsilonState, resetDynamicEpsilon, type EntangledState } from './weinberg-qm.js';
 import { isIonQConfigured, buildIonQCognitiveCircuit, submitIonQEvolution, pollIonQJobResult, interpretIonQCounts } from './ionq-bridge.js';
 import { getWeinbergStatus, isQuantumBridgeConfigured, submitQuantumEvolution, getJobResult } from './quantum-bridge.js';
+import { isAzureQuantumConfigured, submitQuantinuumJob, pollQuantinuumJobResult } from './azure-quantum-bridge.js';
 
 function log(msg: string): void {
   console.log(`[ExperimentEngine] ${msg}`);
@@ -234,12 +235,99 @@ class IBMAdapter implements BackendAdapter {
   }
 }
 
-function createBackendAdapter(backend: 'simulator' | 'ionq' | 'ibm'): BackendAdapter {
+class QuantinuumAdapter implements BackendAdapter {
+  private simulatorFallback = new SimulatorAdapter();
+
+  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean): Promise<RoundResult> {
+    if (!isAzureQuantumConfigured()) {
+      log(`Azure Quantum not configured, falling back to simulator for round ${roundIndex}`);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+    }
+
+    const roundStartedAt = Date.now();
+
+    try {
+      const weinbergStatus = getWeinbergStatus();
+      const populations = weinbergStatus.expectationValues && weinbergStatus.expectationValues.some((v: number) => v !== 0)
+        ? weinbergStatus.expectationValues.map((v: number) => Math.abs(v))
+        : new Array(6).fill(1 / 6);
+
+      const totalPop = populations.reduce((s: number, v: number) => s + v, 0);
+      const normalizedPops = totalPop > 0 ? populations.map((v: number) => v / totalPop) : new Array(6).fill(1 / 6);
+
+      let corrections: { rotation: number[]; phase: number[]; entanglement: number[] } | undefined;
+      if (useWeinberg && !isControl && weinbergStatus.recentHistory?.length > 0) {
+        const latest = weinbergStatus.recentHistory[weinbergStatus.recentHistory.length - 1];
+        corrections = latest.corrections;
+      }
+
+      const submitResult = await submitQuantinuumJob(normalizedPops, corrections);
+
+      if (!submitResult.jobId) {
+        log(`Quantinuum submit failed, falling back to simulator for round ${roundIndex}`);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+      }
+
+      const jobResult = await pollQuantinuumJobResult(submitResult.jobId);
+
+      if (jobResult.status !== 'completed' || !jobResult.counts || !jobResult.populations) {
+        log(`Quantinuum job ${submitResult.jobId} failed (status=${jobResult.status}), falling back to simulator for round ${roundIndex}`);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+      }
+
+      const qPops = jobResult.populations;
+
+      const maxPopIdx = qPops.indexOf(Math.max(...qPops));
+      const aliceBasis: 'Z' | 'X' = maxPopIdx % 2 === 0 ? 'Z' : 'X';
+      const aliceOutcome = qPops[maxPopIdx] > 0.5 ? 0 : 1;
+
+      const secondMaxIdx = qPops
+        .map((v, i) => ({ v, i }))
+        .filter(x => x.i !== maxPopIdx)
+        .sort((a, b) => b.v - a.v)[0]?.i ?? 0;
+      const bobInferredBasis: 'Z' | 'X' = secondMaxIdx % 2 === 0 ? 'Z' : 'X';
+      const basisMatch = bobInferredBasis === aliceBasis;
+
+      const savedEpsilon = getDynamicEpsilonState();
+      const epsilon = isControl ? 0 : savedEpsilon.currentEpsilon;
+      const biasShift = isControl ? 0 : (qPops[0] - qPops[1]) * 0.5;
+
+      const roundCompletedAt = Date.now();
+
+      return {
+        aliceBasis,
+        aliceOutcome,
+        bobInferredBasis,
+        basisMatch,
+        epsilon,
+        biasShift,
+        intervalType: 'quantinuum',
+        hardwareVerified: true,
+        corrections: {
+          ...(isControl ? {} : { epsilon, biasShift }),
+          backend: 'quantinuum',
+          jobId: submitResult.jobId,
+          populations: qPops,
+          roundStartedAt,
+          roundCompletedAt,
+        },
+        rawCounts: jobResult.counts,
+      };
+    } catch (err: any) {
+      log(`Quantinuum round ${roundIndex} error: ${err.message}, falling back to simulator`);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+    }
+  }
+}
+
+function createBackendAdapter(backend: 'simulator' | 'ionq' | 'ibm' | 'quantinuum'): BackendAdapter {
   switch (backend) {
     case 'ionq':
       return new IonQAdapter();
     case 'ibm':
       return new IBMAdapter();
+    case 'quantinuum':
+      return new QuantinuumAdapter();
     case 'simulator':
     default:
       return new SimulatorAdapter();
@@ -329,7 +417,7 @@ export type ExperimentMode = 'weinberg' | 'control' | 'blinded';
 export interface ExperimentConfig {
   mode: ExperimentMode;
   targetRounds: number;
-  backend: 'simulator' | 'ionq' | 'ibm';
+  backend: 'simulator' | 'ionq' | 'ibm' | 'quantinuum';
   delayBetweenRoundsMs: number;
   batchSize: number;
 }
