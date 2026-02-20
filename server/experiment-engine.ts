@@ -708,11 +708,11 @@ export async function getComparativeAnalysis(): Promise<{
   totalRuns: number;
 }> {
   const [weinbergAgg, controlAgg, blindedWeinbergAgg, blindedControlAgg, totalCountsResult] = await Promise.all([
-    db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN basis_match THEN 1 ELSE 0 END) as matches FROM experiment_rounds WHERE is_control = false`),
-    db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN basis_match THEN 1 ELSE 0 END) as matches FROM experiment_rounds WHERE is_control = true`),
-    db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN r.basis_match THEN 1 ELSE 0 END) as matches FROM experiment_rounds r INNER JOIN experiment_runs e ON r.run_id = e.run_id WHERE e.mode = 'blinded' AND r.is_control = false`),
-    db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN r.basis_match THEN 1 ELSE 0 END) as matches FROM experiment_rounds r INNER JOIN experiment_runs e ON r.run_id = e.run_id WHERE e.mode = 'blinded' AND r.is_control = true`),
-    db.execute(sql`SELECT (SELECT COUNT(*) FROM experiment_rounds) as total_rounds, (SELECT COUNT(*) FROM experiment_runs) as total_runs`),
+    db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN r.basis_match THEN 1 ELSE 0 END) as matches FROM experiment_rounds r INNER JOIN experiment_runs e ON r.run_id = e.run_id WHERE e.status = 'completed' AND r.is_control = false`),
+    db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN r.basis_match THEN 1 ELSE 0 END) as matches FROM experiment_rounds r INNER JOIN experiment_runs e ON r.run_id = e.run_id WHERE e.status = 'completed' AND r.is_control = true`),
+    db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN r.basis_match THEN 1 ELSE 0 END) as matches FROM experiment_rounds r INNER JOIN experiment_runs e ON r.run_id = e.run_id WHERE e.status = 'completed' AND e.mode = 'blinded' AND r.is_control = false`),
+    db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN r.basis_match THEN 1 ELSE 0 END) as matches FROM experiment_rounds r INNER JOIN experiment_runs e ON r.run_id = e.run_id WHERE e.status = 'completed' AND e.mode = 'blinded' AND r.is_control = true`),
+    db.execute(sql`SELECT (SELECT COUNT(*) FROM experiment_rounds r INNER JOIN experiment_runs e ON r.run_id = e.run_id WHERE e.status = 'completed') as total_rounds, (SELECT COUNT(*) FROM experiment_runs WHERE status = 'completed') as total_runs`),
   ]);
 
   const wTotal = Number(weinbergAgg.rows[0]?.total ?? 0);
