@@ -40,20 +40,20 @@ export interface DynamicEpsilonState {
 }
 
 const dynamicEpsilon: DynamicEpsilonState = {
-  currentEpsilon: 0.01,
-  baseEpsilon: 0.01,
+  currentEpsilon: 1.0,
+  baseEpsilon: 1.0,
   momentum: 0,
   overlapHistory: [],
   biasAccumulator: 0,
   measurementCount: 0,
   resonancePhase: 0,
-  peakEpsilon: 0.01,
+  peakEpsilon: 1.0,
   adaptationRate: 0.02,
 };
 
 const OVERLAP_HISTORY_MAX = 100;
 const EPSILON_MIN = 0.005;
-const EPSILON_MAX = 0.25;
+const EPSILON_MAX = 1.0;
 const MOMENTUM_DECAY = 0.9992;
 const RESONANCE_COUPLING = 0.00005;
 const FEEDBACK_GAIN = 0.00015;
@@ -108,8 +108,8 @@ export function getDynamicEpsilonState(): DynamicEpsilonState {
 }
 
 export function resetDynamicEpsilon(baseEpsilon?: number): void {
-  dynamicEpsilon.currentEpsilon = baseEpsilon ?? 0.01;
-  dynamicEpsilon.baseEpsilon = baseEpsilon ?? 0.01;
+  dynamicEpsilon.currentEpsilon = baseEpsilon ?? 1.0;
+  dynamicEpsilon.baseEpsilon = baseEpsilon ?? 1.0;
   dynamicEpsilon.momentum = 0;
   dynamicEpsilon.overlapHistory = [];
   dynamicEpsilon.biasAccumulator = 0;
