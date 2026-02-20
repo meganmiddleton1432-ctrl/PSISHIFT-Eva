@@ -29,17 +29,12 @@ class SimulatorAdapter implements BackendAdapter {
       epsilon = 0;
     }
 
-    const { aliceOutcome, effectiveEpsilon } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon);
-
-    const biasShift = bellState.bobBiasShift;
-    const p0 = Math.max(0.01, Math.min(0.99, 0.5 + (isControl ? 0 : biasShift) * 0.5));
-
-    const bobOutcome = Math.random() < p0 ? 0 : 1;
+    const { aliceOutcome, effectiveEpsilon, bobP0 } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon);
 
     const nSamples = 20;
     let count0 = 0;
     for (let s = 0; s < nSamples; s++) {
-      if (Math.random() < p0) count0++;
+      if (Math.random() < bobP0) count0++;
     }
     const sampleMean = count0 / nSamples;
     const deviationFromHalf = Math.abs(sampleMean - 0.5);
@@ -57,10 +52,10 @@ class SimulatorAdapter implements BackendAdapter {
       bobInferredBasis,
       basisMatch,
       epsilon: isControl ? 0 : effectiveEpsilon,
-      biasShift: isControl ? 0 : biasShift,
+      biasShift: 0,
       intervalType: 'local',
       hardwareVerified: false,
-      corrections: isControl ? { roundStartedAt, roundCompletedAt } : { epsilon: effectiveEpsilon, biasShift, roundStartedAt, roundCompletedAt },
+      corrections: isControl ? { roundStartedAt, roundCompletedAt } : { epsilon: effectiveEpsilon, biasShift: 0, roundStartedAt, roundCompletedAt },
       rawCounts: null,
     };
   }

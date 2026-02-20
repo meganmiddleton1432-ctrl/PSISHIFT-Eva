@@ -493,10 +493,6 @@ async function executeDistributedRound(
   const { aliceOutcome, effectiveEpsilon } = weinbergAliceMeasure(bellPair, aliceBasis, epsilon);
 
   const alicePopulations = new Array(6).fill(1 / 6);
-  alicePopulations[0] = 0.5 + bellPair.bobBiasShift * 0.3;
-  alicePopulations[1] = 0.5 - bellPair.bobBiasShift * 0.3;
-  const popTotal = alicePopulations.reduce((s: number, v: number) => s + v, 0);
-  for (let i = 0; i < alicePopulations.length; i++) alicePopulations[i] /= popTotal;
 
   const bobPopulations = run.rounds.length > 0
     ? [...run.rounds[run.rounds.length - 1].bobPopulations]

@@ -58,7 +58,7 @@ const MOMENTUM_DECAY = 0.9992;
 const RESONANCE_COUPLING = 0.00005;
 const FEEDBACK_GAIN = 0.00015;
 
-function evolveEpsilon(overlap: number, prevBiasShift: number): number {
+function evolveEpsilon(overlap: number, _prevBiasShift: number): number {
   dynamicEpsilon.measurementCount++;
 
   dynamicEpsilon.overlapHistory.push(overlap);
@@ -74,7 +74,7 @@ function evolveEpsilon(overlap: number, prevBiasShift: number): number {
   const overlapSpread = Math.sqrt(variance);
 
   dynamicEpsilon.biasAccumulator =
-    dynamicEpsilon.biasAccumulator * MOMENTUM_DECAY + Math.abs(prevBiasShift);
+    dynamicEpsilon.biasAccumulator * MOMENTUM_DECAY;
 
   dynamicEpsilon.resonancePhase +=
     0.01 + overlapSpread * 0.1 + dynamicEpsilon.biasAccumulator * 0.005;
@@ -172,11 +172,48 @@ function innerProduct(a: Complex[], b: Complex[]): Complex {
   return s;
 }
 
+function applyWeinbergNLSE(
+  amps: [Complex, Complex, Complex, Complex],
+  epsilon: number
+): [Complex, Complex, Complex, Complex] {
+  const evolved: [Complex, Complex, Complex, Complex] = [
+    { re: 0, im: 0 }, { re: 0, im: 0 }, { re: 0, im: 0 }, { re: 0, im: 0 }
+  ];
+  for (let i = 0; i < 4; i++) {
+    const norm2 = amps[i].re * amps[i].re + amps[i].im * amps[i].im;
+    const phase = -epsilon * norm2;
+    const expRe = Math.cos(phase);
+    const expIm = Math.sin(phase);
+    evolved[i] = {
+      re: amps[i].re * expRe - amps[i].im * expIm,
+      im: amps[i].re * expIm + amps[i].im * expRe
+    };
+  }
+  const totalNorm = Math.sqrt(evolved.reduce((s, a) => s + a.re*a.re + a.im*a.im, 0));
+  if (totalNorm > 1e-12) {
+    for (let i = 0; i < 4; i++) {
+      evolved[i] = { re: evolved[i].re / totalNorm, im: evolved[i].im / totalNorm };
+    }
+  }
+  return evolved;
+}
+
+export function computeBobP0(amps: [Complex, Complex, Complex, Complex]): number {
+  return (amps[0].re*amps[0].re + amps[0].im*amps[0].im) +
+         (amps[2].re*amps[2].re + amps[2].im*amps[2].im);
+}
+
 export function aliceMeasure(
   state: EntangledState,
   basis: 'Z' | 'X' | 'Y',
   epsilon: number
-): { aliceOutcome: 0 | 1; effectiveEpsilon: number } {
+): { aliceOutcome: 0 | 1; effectiveEpsilon: number; bobP0: number } {
+  if (epsilon > 0) {
+    state.amplitudes = applyWeinbergNLSE(state.amplitudes, epsilon);
+  }
+
+  const bobP0 = computeBobP0(state.amplitudes);
+
   const U = basisRotationMatrix(basis);
 
   const rotatedAmps = applyAliceRotation(state.amplitudes, U);
@@ -184,14 +221,12 @@ export function aliceMeasure(
   const overlap = innerProduct(state.amplitudes, rotatedAmps);
   const overlapMag2 = cnorm2(overlap);
 
-  const evolvedEpsilon = evolveEpsilon(overlapMag2, state.bobBiasShift);
+  const evolvedEpsilon = evolveEpsilon(overlapMag2, 0);
   const effectiveEpsilon = evolvedEpsilon * (epsilon / 0.03);
 
   state.weinbergEpsilon = effectiveEpsilon;
 
-  const weinbergCoupling = effectiveEpsilon * (2 * overlapMag2 - 1);
-
-  state.bobBiasShift = weinbergCoupling;
+  state.bobBiasShift = 0;
 
   state.amplitudes = rotatedAmps;
 
@@ -217,7 +252,7 @@ export function aliceMeasure(
   }
 
   state.aliceMeasured = true;
-  return { aliceOutcome, effectiveEpsilon };
+  return { aliceOutcome, effectiveEpsilon, bobP0 };
 }
 
 export interface BobLocalParams {
@@ -239,20 +274,13 @@ export interface BobLocalParams {
 export function computeBobLocalParams(state: EntangledState, pairIndex: number): BobLocalParams {
   const amps = state.amplitudes;
   
-  // Compute Bob's Z-basis measurement probabilities from post-Alice state
-  // p0 = |a00|^2 + |a10|^2 (probability of measuring 0)
-  // p1 = |a01|^2 + |a11|^2 (probability of measuring 1)
-  const p0Bob = cnorm2(amps[0]) + cnorm2(amps[2]);
-  
-  // Apply Weinberg bias correction (same physics as bobMeasure)
-  const biasShift = state.bobBiasShift;
-  const p0Corrected = Math.max(0.01, Math.min(0.99, p0Bob + biasShift * 0.5));
-  const p1Corrected = 1 - p0Corrected;
+  const p0 = cnorm2(amps[0]) + cnorm2(amps[2]);
+  const p1 = 1 - p0;
   
   return {
-    p0: p0Corrected,
-    p1: p1Corrected,
-    weinbergBias: state.bobBiasShift,
+    p0,
+    p1,
+    weinbergBias: 0,
     pairIndex,
   };
 }
@@ -283,9 +311,8 @@ export function bobMeasure(
     p0Bob = cnorm2(rotB[0]) + cnorm2(rotB[2]);
   }
 
-  const biasShift = state.bobBiasShift;
-  const p0Corrected = Math.max(0.01, Math.min(0.99, p0Bob + biasShift * 0.5));
-  const p1Corrected = 1 - p0Corrected;
+  const p0Corrected = p0Bob;
+  const p1Corrected = 1 - p0Bob;
 
   const bobOutcome: 0 | 1 = Math.random() < p0Corrected ? 0 : 1;
   return { bobOutcome, p0: p0Corrected, p1: p1Corrected };

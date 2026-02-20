@@ -227,7 +227,7 @@ function runWeinbergDemo() {
       basis,
       aliceOutcome,
       effectiveEpsilon,
-      bobBiasShift: pair.bobBiasShift,
+      bobBiasShift: 0,
       bobP0: bobParams.p0,
       bobP1: bobParams.p1,
     });

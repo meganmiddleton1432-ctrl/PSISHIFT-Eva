@@ -304,7 +304,7 @@ async function executeStage1(run: ValidationRun): Promise<void> {
       totalAccuracy += outcomeMatch ? 1 : 0;
     }
 
-    const biasShift = bellPair.bobBiasShift;
+    const biasShift = 0;
     if (Math.abs(biasShift) > 0.01) {
       totalViolations++;
     }
@@ -569,7 +569,7 @@ async function executeStage3(run: ValidationRun): Promise<void> {
         const bobOutcomes: (0 | 1)[] = [];
         for (let p = 0; p < PAIR_COUNT; p++) {
           const pairState = createBellPhi();
-          pairState.bobBiasShift = bellPair.bobBiasShift;
+          pairState.bobBiasShift = 0;
           pairState.weinbergEpsilon = bellPair.weinbergEpsilon;
           pairState.aliceMeasured = true;
           pairState.amplitudes = [...bellPair.amplitudes] as [any, any, any, any];
@@ -587,7 +587,7 @@ async function executeStage3(run: ValidationRun): Promise<void> {
           try {
             const bobOutcomesForRemote: (0 | 1)[] = [];
             for (let p = 0; p < PAIR_COUNT; p++) {
-              bobOutcomesForRemote.push(Math.random() < (0.5 + bellPair.bobBiasShift * 0.5) ? 1 : 0);
+              bobOutcomesForRemote.push(Math.random() < 0.5 ? 1 : 0);
             }
             const res = await fetch(run.config.remoteBobUrl, {
               method: 'POST',
@@ -619,8 +619,8 @@ async function executeStage3(run: ValidationRun): Promise<void> {
         if (!simulated && !run.config.remoteBobUrl) {
           const bobLocalParams = [];
           for (let p = 0; p < PAIR_COUNT; p++) {
-            const p0 = Math.max(0.01, Math.min(0.99, 0.5 + bellPair.bobBiasShift * 0.5));
-            bobLocalParams.push({ p0, p1: 1 - p0, weinbergBias: bellPair.bobBiasShift, pairIndex: p });
+            const p0 = 0.5;
+            bobLocalParams.push({ p0, p1: 1 - p0, weinbergBias: 0, pairIndex: p });
           }
           const bobProof = await receiveBobOutcomes({
             frameId,
