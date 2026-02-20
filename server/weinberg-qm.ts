@@ -208,15 +208,18 @@ export function aliceMeasure(
   basis: 'Z' | 'X' | 'Y',
   epsilon: number
 ): { aliceOutcome: 0 | 1; effectiveEpsilon: number; bobP0: number } {
-  if (epsilon > 0) {
-    state.amplitudes = applyWeinbergNLSE(state.amplitudes, epsilon);
-  }
-
-  const bobP0 = computeBobP0(state.amplitudes);
-
   const U = basisRotationMatrix(basis);
 
   const rotatedAmps = applyAliceRotation(state.amplitudes, U);
+
+  if (epsilon > 0) {
+    const nlseAmps = applyWeinbergNLSE(rotatedAmps, epsilon);
+    for (let i = 0; i < 4; i++) {
+      rotatedAmps[i] = nlseAmps[i];
+    }
+  }
+
+  const bobP0 = computeBobP0(rotatedAmps);
 
   const overlap = innerProduct(state.amplitudes, rotatedAmps);
   const overlapMag2 = cnorm2(overlap);
