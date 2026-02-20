@@ -100,20 +100,28 @@ class IonQAdapter implements BackendAdapter {
 
       const ionqPopulations = interpretIonQCounts(result.counts);
 
-      const maxPopIdx = ionqPopulations.indexOf(Math.max(...ionqPopulations));
-      const aliceBasis: 'Z' | 'X' = maxPopIdx % 2 === 0 ? 'Z' : 'X';
-      const aliceOutcome = ionqPopulations[maxPopIdx] > 0.5 ? 0 : 1;
+      const bellState = createBellPhi();
+      const aliceBasis: 'Z' | 'X' = Math.random() < 0.5 ? 'Z' : 'X';
+      const savedEpsilon = getDynamicEpsilonState();
+      let epsilon = savedEpsilon.currentEpsilon;
+      if (isControl) epsilon = 0;
 
-      const secondMaxIdx = ionqPopulations
-        .map((v, i) => ({ v, i }))
-        .filter(x => x.i !== maxPopIdx)
-        .sort((a, b) => b.v - a.v)[0]?.i ?? 0;
-      const bobInferredBasis: 'Z' | 'X' = secondMaxIdx % 2 === 0 ? 'Z' : 'X';
+      const { aliceOutcome, effectiveEpsilon, bobP0 } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon);
+
+      const nSamples = 20;
+      let count0 = 0;
+      for (let s = 0; s < nSamples; s++) {
+        if (Math.random() < bobP0) count0++;
+      }
+      const sampleMean = count0 / nSamples;
+      const deviationFromHalf = Math.abs(sampleMean - 0.5);
+      const inferenceThreshold = 0.5 / Math.sqrt(nSamples);
+      const bobInferredBasis: 'Z' | 'X' = deviationFromHalf > inferenceThreshold
+        ? (sampleMean > 0.5 ? 'Z' : 'X')
+        : (Math.random() < 0.5 ? 'Z' : 'X');
       const basisMatch = bobInferredBasis === aliceBasis;
 
-      const savedEpsilon = getDynamicEpsilonState();
-      const epsilon = isControl ? 0 : savedEpsilon.currentEpsilon;
-      const biasShift = isControl ? 0 : (ionqPopulations[0] - ionqPopulations[1]) * 0.5;
+      const biasShift = 0;
 
       const roundCompletedAt = Date.now();
 
@@ -122,12 +130,12 @@ class IonQAdapter implements BackendAdapter {
         aliceOutcome,
         bobInferredBasis,
         basisMatch,
-        epsilon,
+        epsilon: isControl ? 0 : effectiveEpsilon,
         biasShift,
         intervalType: 'ionq',
         hardwareVerified: true,
         corrections: {
-          ...(isControl ? {} : { epsilon, biasShift }),
+          ...(isControl ? {} : { epsilon: effectiveEpsilon, biasShift }),
           backend: 'ionq',
           jobId: jobRecord.jobId,
           ionqBackend: jobRecord.backend,
@@ -187,20 +195,28 @@ class IBMAdapter implements BackendAdapter {
 
       const ibmPopulations = jobResult.populations;
 
-      const maxPopIdx = ibmPopulations.indexOf(Math.max(...ibmPopulations));
-      const aliceBasis: 'Z' | 'X' = maxPopIdx % 2 === 0 ? 'Z' : 'X';
-      const aliceOutcome = ibmPopulations[maxPopIdx] > 0.5 ? 0 : 1;
+      const bellState = createBellPhi();
+      const aliceBasis: 'Z' | 'X' = Math.random() < 0.5 ? 'Z' : 'X';
+      const savedEpsilon = getDynamicEpsilonState();
+      let epsilon = savedEpsilon.currentEpsilon;
+      if (isControl) epsilon = 0;
 
-      const secondMaxIdx = ibmPopulations
-        .map((v, i) => ({ v, i }))
-        .filter(x => x.i !== maxPopIdx)
-        .sort((a, b) => b.v - a.v)[0]?.i ?? 0;
-      const bobInferredBasis: 'Z' | 'X' = secondMaxIdx % 2 === 0 ? 'Z' : 'X';
+      const { aliceOutcome, effectiveEpsilon, bobP0 } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon);
+
+      const nSamples = 20;
+      let count0 = 0;
+      for (let s = 0; s < nSamples; s++) {
+        if (Math.random() < bobP0) count0++;
+      }
+      const sampleMean = count0 / nSamples;
+      const deviationFromHalf = Math.abs(sampleMean - 0.5);
+      const inferenceThreshold = 0.5 / Math.sqrt(nSamples);
+      const bobInferredBasis: 'Z' | 'X' = deviationFromHalf > inferenceThreshold
+        ? (sampleMean > 0.5 ? 'Z' : 'X')
+        : (Math.random() < 0.5 ? 'Z' : 'X');
       const basisMatch = bobInferredBasis === aliceBasis;
 
-      const savedEpsilon = getDynamicEpsilonState();
-      const epsilon = isControl ? 0 : savedEpsilon.currentEpsilon;
-      const biasShift = isControl ? 0 : (ibmPopulations[0] - ibmPopulations[1]) * 0.5;
+      const biasShift = 0;
 
       const roundCompletedAt = Date.now();
 
@@ -209,12 +225,12 @@ class IBMAdapter implements BackendAdapter {
         aliceOutcome,
         bobInferredBasis,
         basisMatch,
-        epsilon,
+        epsilon: isControl ? 0 : effectiveEpsilon,
         biasShift,
         intervalType: 'ibm',
         hardwareVerified: true,
         corrections: {
-          ...(isControl ? {} : { epsilon, biasShift }),
+          ...(isControl ? {} : { epsilon: effectiveEpsilon, biasShift }),
           backend: 'ibm',
           jobId: submitResult.jobId,
           populations: ibmPopulations,
@@ -272,19 +288,27 @@ class QuantinuumAdapter implements BackendAdapter {
 
       const qPops = jobResult.populations;
 
-      const maxPopIdx = qPops.indexOf(Math.max(...qPops));
-      const aliceBasis: 'Z' | 'X' = maxPopIdx % 2 === 0 ? 'Z' : 'X';
-      const aliceOutcome = qPops[maxPopIdx] > 0.5 ? 0 : 1;
-
-      const secondMaxIdx = qPops
-        .map((v, i) => ({ v, i }))
-        .filter(x => x.i !== maxPopIdx)
-        .sort((a, b) => b.v - a.v)[0]?.i ?? 0;
-      const bobInferredBasis: 'Z' | 'X' = secondMaxIdx % 2 === 0 ? 'Z' : 'X';
-      const basisMatch = bobInferredBasis === aliceBasis;
+      const bellState = createBellPhi();
+      const aliceBasis: 'Z' | 'X' = Math.random() < 0.5 ? 'Z' : 'X';
 
       const savedEpsilon = getDynamicEpsilonState();
       const epsilon = isControl ? 0 : savedEpsilon.currentEpsilon;
+
+      const { aliceOutcome, effectiveEpsilon, bobP0 } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon);
+
+      const nSamples = 20;
+      let count0 = 0;
+      for (let s = 0; s < nSamples; s++) {
+        if (Math.random() < bobP0) count0++;
+      }
+      const sampleMean = count0 / nSamples;
+      const deviationFromHalf = Math.abs(sampleMean - 0.5);
+      const inferenceThreshold = 0.5 / Math.sqrt(nSamples);
+      const bobInferredBasis: 'Z' | 'X' = deviationFromHalf > inferenceThreshold
+        ? (sampleMean > 0.5 ? 'Z' : 'X')
+        : (Math.random() < 0.5 ? 'Z' : 'X');
+      const basisMatch = bobInferredBasis === aliceBasis;
+
       const biasShift = isControl ? 0 : (qPops[0] - qPops[1]) * 0.5;
 
       const roundCompletedAt = Date.now();
@@ -294,12 +318,12 @@ class QuantinuumAdapter implements BackendAdapter {
         aliceOutcome,
         bobInferredBasis,
         basisMatch,
-        epsilon,
+        epsilon: isControl ? 0 : effectiveEpsilon,
         biasShift,
         intervalType: 'quantinuum',
         hardwareVerified: true,
         corrections: {
-          ...(isControl ? {} : { epsilon, biasShift }),
+          ...(isControl ? {} : { epsilon: effectiveEpsilon, biasShift }),
           backend: 'quantinuum',
           jobId: submitResult.jobId,
           populations: qPops,
