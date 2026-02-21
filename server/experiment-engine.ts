@@ -439,6 +439,11 @@ export interface ExperimentConfig {
   backend: 'simulator' | 'ionq' | 'ibm' | 'quantinuum';
   delayBetweenRoundsMs: number;
   batchSize: number;
+  roundTimeoutMs: number;
+}
+
+function getDefaultRoundTimeoutMs(backend: ExperimentConfig['backend']): number {
+  return backend === 'simulator' ? 10000 : 60000;
 }
 
 const DEFAULT_CONFIG: ExperimentConfig = {
@@ -447,6 +452,7 @@ const DEFAULT_CONFIG: ExperimentConfig = {
   backend: 'simulator',
   delayBetweenRoundsMs: 500,
   batchSize: 10,
+  roundTimeoutMs: 10000,
 };
 
 let activeExperiment: {
@@ -462,6 +468,9 @@ export async function startExperiment(config?: Partial<ExperimentConfig>): Promi
   }
 
   const cfg: ExperimentConfig = { ...DEFAULT_CONFIG, ...config };
+  if (!config?.roundTimeoutMs) {
+    cfg.roundTimeoutMs = getDefaultRoundTimeoutMs(cfg.backend);
+  }
   const runId = `EXP-${randomUUID().slice(0, 8)}`;
 
   let blindingKey: string | null = null;
@@ -504,12 +513,21 @@ export function stopExperiment(): { stopped: boolean; runId?: string } {
   return { stopped: true, runId };
 }
 
-export function getActiveExperiment(): { runId: string; mode: ExperimentMode; running: boolean } | null {
+export async function getActiveExperiment(): Promise<{ runId: string; mode: ExperimentMode; running: boolean; completedRounds: number; targetRounds: number } | null> {
   if (!activeExperiment) return null;
+  let completedRounds = 0;
+  try {
+    const result = await db.execute(sql`SELECT COUNT(*) as total FROM experiment_rounds WHERE run_id = ${activeExperiment.runId}`);
+    completedRounds = Number(result.rows[0]?.total ?? 0);
+  } catch {
+    completedRounds = 0;
+  }
   return {
     runId: activeExperiment.runId,
     mode: activeExperiment.config.mode,
     running: activeExperiment.running,
+    completedRounds,
+    targetRounds: activeExperiment.config.targetRounds,
   };
 }
 
@@ -549,7 +567,7 @@ async function runExperimentLoop(
 
       let round: RoundResult;
       try {
-        round = await executeExperimentRound(adapter, i, useWeinberg, isControl);
+        round = await executeExperimentRound(adapter, i, useWeinberg, isControl, signal, config.roundTimeoutMs);
       } catch (err: any) {
         log(`Skipping round ${i} after all retries failed: ${err.message}`);
         continue;
@@ -670,13 +688,32 @@ async function executeExperimentRound(
   roundIndex: number,
   useWeinberg: boolean,
   isControl: boolean,
+  signal: AbortSignal,
+  roundTimeoutMs: number = 60000,
 ): Promise<RoundResult> {
   const maxRetries = 3;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    if (signal.aborted) {
+      throw new Error(`Experiment aborted before round ${roundIndex} attempt ${attempt}`);
+    }
     try {
-      return await adapter.executeRound(roundIndex, useWeinberg, isControl);
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        const timer = setTimeout(() => reject(new Error(`Round ${roundIndex} timed out after ${roundTimeoutMs}ms`)), roundTimeoutMs);
+        signal.addEventListener('abort', () => {
+          clearTimeout(timer);
+          reject(new Error(`Experiment aborted during round ${roundIndex}`));
+        }, { once: true });
+      });
+
+      return await Promise.race([
+        adapter.executeRound(roundIndex, useWeinberg, isControl),
+        timeoutPromise,
+      ]);
     } catch (err: any) {
       log(`Round ${roundIndex} attempt ${attempt}/${maxRetries} failed: ${err.message}`);
+      if (signal.aborted) {
+        throw new Error(`Experiment aborted during round ${roundIndex}`);
+      }
       if (attempt === maxRetries) {
         throw err;
       }

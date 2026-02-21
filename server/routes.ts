@@ -4869,7 +4869,7 @@ What is your internal reaction? How does Grok's response affect your state? What
   app.get("/api/experiments/active", async (req, res) => {
     try {
       const { getActiveExperiment } = await import('./experiment-engine.js');
-      res.json(getActiveExperiment());
+      res.json(await getActiveExperiment());
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }

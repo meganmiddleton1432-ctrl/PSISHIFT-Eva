@@ -198,7 +198,7 @@ export default function Experiments() {
   const [formDelay, setFormDelay] = useState("500");
   const [formBatchSize, setFormBatchSize] = useState("10");
 
-  const activeQuery = useQuery<{ runId: string; mode: string; running: boolean } | null>({
+  const activeQuery = useQuery<{ runId: string; mode: string; running: boolean; completedRounds: number; targetRounds: number } | null>({
     queryKey: ["/api/experiments/active"],
     refetchInterval: (query) => {
       return query.state.data ? 2000 : 5000;
@@ -325,10 +325,16 @@ export default function Experiments() {
               </div>
               <Badge variant="outline" data-testid="badge-active-run-id">{activeRun.runId}</Badge>
               <Badge variant="secondary" data-testid="badge-active-mode">{activeRun.mode}</Badge>
-              {activeRunDetail && (
-                <span className="font-mono text-sm text-muted-foreground" data-testid="text-active-progress">
-                  {activeRunDetail.completedRounds}/{activeRunDetail.targetRounds} rounds
-                </span>
+              <span className="font-mono text-sm text-muted-foreground" data-testid="text-active-progress">
+                {activeRun.completedRounds}/{activeRun.targetRounds} rounds
+              </span>
+              {activeRun.targetRounds > 0 && (
+                <div className="w-24 h-2 bg-muted rounded-full overflow-hidden" data-testid="progress-bar">
+                  <div
+                    className="h-full bg-primary rounded-full transition-all duration-300"
+                    style={{ width: `${Math.min(100, (activeRun.completedRounds / activeRun.targetRounds) * 100)}%` }}
+                  />
+                </div>
               )}
               {activeRunDetail?.basisAccuracy != null && (
                 <span className="font-mono text-sm" data-testid="text-active-accuracy">
