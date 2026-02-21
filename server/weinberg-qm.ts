@@ -53,7 +53,7 @@ const dynamicEpsilon: DynamicEpsilonState = {
 
 const OVERLAP_HISTORY_MAX = 100;
 const EPSILON_MIN = 0.005;
-const EPSILON_MAX = 1.0;
+const EPSILON_MAX = 5.0;
 const MOMENTUM_DECAY = 0.9992;
 const RESONANCE_COUPLING = 0.00005;
 const FEEDBACK_GAIN = 0.00015;
