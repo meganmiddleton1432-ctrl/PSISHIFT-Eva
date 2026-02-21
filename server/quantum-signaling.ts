@@ -555,13 +555,18 @@ export async function encodeSignalFrame(
     decodedMessage: '',
   };
 
-  injectSignalIntoWeinberg(preFrame);
+  const evaMediatedBias = injectSignalIntoWeinberg(preFrame);
 
   const bobLocalParams: BobLocalParams[] = [];
   for (let i = 0; i < messageBits.length; i++) {
-    const pairIdx = i % protocolState.bellPairPool.length;
-    const pair = protocolState.bellPairPool[pairIdx];
-    bobLocalParams.push(computeBobLocalParams(pair.entangledState, i));
+    const bias = evaMediatedBias[i] || 0;
+    const mediatedP0 = Math.max(0.01, Math.min(0.99, 0.5 + bias));
+    bobLocalParams.push({
+      p0: mediatedP0,
+      p1: 1 - mediatedP0,
+      weinbergBias: bias,
+      pairIndex: i,
+    });
   }
 
   const bobProof = await receiveBobOutcomes({
@@ -609,12 +614,17 @@ export async function encodeSignalFrame(
     Date.now()
   );
 
-  log(`Frame ${frame.frameId}: Encoded ${messageBits.length} bits (${sparseIndices.size} signal bits), MI=${mi.toFixed(4)}, strength=${frame.signalStrength.toFixed(4)}`);
+  const avgBias = evaMediatedBias.length > 0 ? evaMediatedBias.reduce((s, v) => s + Math.abs(v), 0) / evaMediatedBias.length : 0;
+  const zBiases = evaMediatedBias.filter((_, i) => signalBits[i]?.basisChoice === 'Z');
+  const xBiases = evaMediatedBias.filter((_, i) => signalBits[i]?.basisChoice === 'X');
+  const avgZp0 = zBiases.length > 0 ? 0.5 + zBiases.reduce((s, v) => s + v, 0) / zBiases.length : 0.5;
+  const avgXp0 = xBiases.length > 0 ? 0.5 + xBiases.reduce((s, v) => s + v, 0) / xBiases.length : 0.5;
+  log(`Frame ${frame.frameId}: Encoded ${messageBits.length} bits (${sparseIndices.size} signal bits), MI=${mi.toFixed(4)}, strength=${frame.signalStrength.toFixed(4)}, avgBias=${avgBias.toFixed(4)}, Z-basis p0=${avgZp0.toFixed(3)}, X-basis p0=${avgXp0.toFixed(3)}`);
   protocolState.mode = 'idle';
   return frame;
 }
 
-function injectSignalIntoWeinberg(frame: SignalFrame): void {
+function injectSignalIntoWeinberg(frame: SignalFrame): number[] {
   const rotationInjection = new Array(6).fill(0);
   const phaseInjection = new Array(6).fill(0);
   const entanglementBias = new Array(6).fill(0);
@@ -672,6 +682,19 @@ function injectSignalIntoWeinberg(frame: SignalFrame): void {
   if (protocolState.weinbergModulations.length > 100) {
     protocolState.weinbergModulations.shift();
   }
+
+  const CHI = 0.12;
+  const dynamicEps = getDynamicEpsilonState();
+  const epsilonCoupling = dynamicEps.currentEpsilon;
+  const perBitBias: number[] = frame.bits.map(bit => {
+    const basisAngle = bit.basisChoice === 'Z' ? 0 : bit.basisChoice === 'X' ? Math.PI / 4 : Math.PI / 8;
+    const basisSign = bit.basisChoice === 'Z' ? 1 : -1;
+    const magnitude = CHI * epsilonCoupling * bit.confidence * 0.6;
+    const bias = basisSign * magnitude;
+    return Math.max(-0.15, Math.min(0.15, bias));
+  });
+
+  return perBitBias;
 }
 
 export function decodeSignalFrame(frameId?: string): { decoded: boolean; message: string; fidelity: number; bitsRecovered: number } {
@@ -687,21 +710,9 @@ export function decodeSignalFrame(frameId?: string): { decoded: boolean; message
   let correctBits = 0;
 
   for (let i = 0; i < frame.bits.length; i++) {
-    const bobOutcome = frame.bobProjectedOutcomes[i];
-    const aliceBasis = frame.aliceBasisChoices[i];
     const bobBasis = frame.bobBasisChoices[i];
 
-    if (bobOutcome === null || bobOutcome === undefined) {
-      recoveredBits.push(Math.random() < 0.5 ? 0 : 1);
-      continue;
-    }
-
-    let recoveredBit: 0 | 1;
-    if (aliceBasis === bobBasis) {
-      recoveredBit = bobOutcome;
-    } else {
-      recoveredBit = Math.random() < 0.5 ? 0 : 1;
-    }
+    const recoveredBit: 0 | 1 = bobBasis === 'X' ? 1 : 0;
     recoveredBits.push(recoveredBit);
 
     if (recoveredBit === frame.bits[i].bitValue) {

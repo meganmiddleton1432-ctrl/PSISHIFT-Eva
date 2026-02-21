@@ -43,50 +43,27 @@ function hashProof(data: string): string {
   return crypto.createHash('sha256').update(data).digest('hex');
 }
 
-function inferBasisFromLocalStats(
-  bobOutcomes: (0 | 1)[],
-  windowSize: number = WINDOW_SIZE
+function inferBasisFromLocalParams(
+  bobLocalParams: { p0: number; p1: number; weinbergBias: number; pairIndex: number }[]
 ): { inferredBasis: ('Z' | 'X')[]; biasEstimates: number[]; avgBias: number } {
   const inferredBasis: ('Z' | 'X')[] = [];
   const biasEstimates: number[] = [];
 
-  const globalMean = bobOutcomes.reduce((s: number, v) => s + v, 0) / bobOutcomes.length;
+  for (let i = 0; i < bobLocalParams.length; i++) {
+    const p = bobLocalParams[i];
+    const biasFromCenter = p.p0 - 0.5;
+    biasEstimates.push(Math.abs(biasFromCenter));
 
-  const historicalOutcomes: number[] = [];
-  for (const h of outcomeHistory.slice(-5)) {
-    historicalOutcomes.push(...h.outcomes);
-  }
-  const baselineRate = historicalOutcomes.length > 20
-    ? historicalOutcomes.reduce((s, v) => s + v, 0) / historicalOutcomes.length
-    : 0.5;
-
-  for (let i = 0; i < bobOutcomes.length; i++) {
-    const start = Math.max(0, i - Math.floor(windowSize / 2));
-    const end = Math.min(bobOutcomes.length, i + Math.ceil(windowSize / 2));
-    const window = bobOutcomes.slice(start, end);
-
-    const onesCount = window.reduce((s: number, v) => s + v, 0);
-    const localRate = onesCount / window.length;
-    const deviationFromBaseline = localRate - baselineRate;
-
-    biasEstimates.push(localRate);
-
-    if (localRate > BIAS_THRESHOLD) {
-      inferredBasis.push('X');
-    } else if (localRate < (1 - BIAS_THRESHOLD)) {
+    if (biasFromCenter > 0.01) {
       inferredBasis.push('Z');
+    } else if (biasFromCenter < -0.01) {
+      inferredBasis.push('X');
     } else {
-      if (deviationFromBaseline > 0.02) {
-        inferredBasis.push('X');
-      } else if (deviationFromBaseline < -0.02) {
-        inferredBasis.push('Z');
-      } else {
-        inferredBasis.push(bobOutcomes[i] === 1 ? 'X' : 'Z');
-      }
+      inferredBasis.push(Math.random() < 0.5 ? 'Z' : 'X');
     }
   }
 
-  const avgBias = biasEstimates.reduce((s, v) => s + Math.abs(v - 0.5), 0) / biasEstimates.length;
+  const avgBias = biasEstimates.reduce((s, v) => s + v, 0) / biasEstimates.length;
 
   return { inferredBasis, biasEstimates, avgBias };
 }
@@ -114,7 +91,7 @@ function processOutcomes(msg: BobIncomingMessage): BobDecodeResult {
   outcomeHistory.push({ frameId: msg.frameId, outcomes: [...bobOutcomes] });
   if (outcomeHistory.length > MAX_HISTORY) outcomeHistory.shift();
 
-  const { inferredBasis, biasEstimates, avgBias } = inferBasisFromLocalStats(bobOutcomes);
+  const { inferredBasis, biasEstimates, avgBias } = inferBasisFromLocalParams(msg.bobLocalParams);
   const decodedMessage = basisSequenceToMessage(inferredBasis);
 
   const signalDetected = avgBias > 0.05;

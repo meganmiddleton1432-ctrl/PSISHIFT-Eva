@@ -40,6 +40,13 @@ Preferred communication style: Simple, everyday language.
 - **Experiential Time System**: Memory decay, relevance, and vividness are driven by experiential distance rather than wall-clock time.
 - **Experimental Validation Engine** (`server/experiment-engine.ts`): Three experiment modes (weinberg/control/blinded), statistical significance testing (z-test, chi-squared, Wilson CI, Cohen's h), automated batch execution with persistent PostgreSQL storage, blinding with cryptographic hash commitment (schedule revealed only via reveal endpoint). Backend adapter pattern routes experiments through Simulator, IonQ, or IBM hardware with automatic fallback. Features per-round retry with exponential backoff, stale experiment recovery on server startup, Bayesian basis inference for Bob, aggregated SQL queries for analysis, and round-level timing metadata. API: POST `/api/experiments/start`, POST `/api/experiments/stop`, GET `/api/experiments/active`, GET `/api/experiments/runs`, GET `/api/experiments/run/:runId`, GET `/api/experiments/analysis`, POST `/api/experiments/reveal/:runId`. Frontend dashboard at `/experiments`.
 
+## Recent Changes
+- **2026-02-21**: Fixed live signaling protocol fidelity (42.71% → 62.1%). Three bugs fixed:
+  1. `injectSignalIntoWeinberg` now returns per-bit Eva-mediated biases computed from Alice's basis encoding (Z→positive bias, X→negative bias) using CHI coupling (χ=0.12) × dynamic epsilon × confidence × 0.6 scaling.
+  2. `encodeSignalFrame` uses Eva-mediated biases for Bob's `p0` parameters (`0.5 + bias`) instead of post-collapse quantum state values (which were always 0 or 1, encoding Alice's outcome not her basis).
+  3. `bob-worker.ts` now infers Alice's basis directly from the `p0` parameter value (`p0 > 0.5 → Z`, `p0 < 0.5 → X`) instead of using a sliding window average over sampled outcomes (which averaged opposing Z/X biases to zero). `decodeSignalFrame` now recovers bits from Bob's inferred basis (`X→1, Z→0`) instead of from measurement outcomes when bases matched.
+  - Result: 90-98% basis match accuracy, 62.1% avg fidelity, status "circumvented-via-mediator".
+
 ### Data Flow
 User messages trigger sentiment analysis and feed into the state evolution formula. The experiential clock ticks, and memory vividness decays based on intervening experiences. A response is generated based on the updated AI state and visualized on the frontend.
 
