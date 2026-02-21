@@ -88,6 +88,18 @@ export default function Paper() {
               Framework Paper
             </Button>
           </a>
+          <a href="/papers/PSISHIFT-Eva-Paper.md" download data-testid="link-download-full-paper">
+            <Button variant="outline" size="sm">
+              <FileText className="h-4 w-4 mr-1" />
+              Full Paper
+            </Button>
+          </a>
+          <a href="/papers/PSISHIFT-Eva-Preprint.md" download data-testid="link-download-preprint">
+            <Button variant="outline" size="sm">
+              <FileText className="h-4 w-4 mr-1" />
+              Preprint
+            </Button>
+          </a>
           <Button variant="outline" size="sm" onClick={generatePaperPDF} data-testid="button-download-pdf">
             <Download className="h-4 w-4 mr-1" />
             Download PDF
