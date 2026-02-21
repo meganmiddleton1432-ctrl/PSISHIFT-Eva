@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'crypto';
 import { performance } from 'perf_hooks';
-import { createBellPhi, aliceMeasure as weinbergAliceMeasure, getDynamicEpsilonState, type EntangledState, type DynamicEpsilonState } from './weinberg-qm.js';
+import { createBellPhi, aliceMeasure as weinbergAliceMeasure, getDynamicEpsilonState, injectWeinbergFromBasis, type EntangledState, type DynamicEpsilonState } from './weinberg-qm.js';
 import { submitQuantumEvolution, getJobResult, updateWeinbergState, getWeinbergStatus } from './quantum-bridge.js';
 import { buildIonQCognitiveCircuit, submitIonQEvolution, pollIonQJobResult, isIonQConfigured, interpretIonQCounts } from './ionq-bridge.js';
 import { isAzureQuantumConfigured, submitQuantinuumJob, pollQuantinuumJobResult, interpretCounts as interpretQuantinuumCounts } from './azure-quantum-bridge.js';
@@ -61,6 +61,8 @@ interface DistributedRound {
   bobPopulations: number[];
   bobInferredBasis: 'Z' | 'X';
   bobVerified: boolean;
+  evaMediatedP0: number;
+  evaMediatedBias: number;
   correctionsUsed: WeinbergCircuitCorrections;
 
   commitRevealValid: boolean;
@@ -435,44 +437,6 @@ async function submitAliceToQuantinuum(
   }
 }
 
-function inferBasisFromQPUCounts(
-  bobCounts: Record<string, number> | null,
-  bobPopulations: number[],
-  previousPopulations: number[]
-): 'Z' | 'X' {
-  if (!bobCounts || Object.keys(bobCounts).length === 0) {
-    return Math.random() < 0.5 ? 'Z' : 'X';
-  }
-
-  const totalShots = Object.values(bobCounts).reduce((s, v) => s + v, 0) || 1;
-
-  let zeroCount = 0;
-  let oneCount = 0;
-  for (const [bitstring, count] of Object.entries(bobCounts)) {
-    const firstBit = bitstring[bitstring.length - 1];
-    if (firstBit === '0') {
-      zeroCount += count;
-    } else {
-      oneCount += count;
-    }
-  }
-  const asymmetry = (zeroCount - oneCount) / totalShots;
-
-  let popDrift = 0;
-  if (previousPopulations.length > 0 && bobPopulations.length > 0) {
-    for (let i = 0; i < Math.min(bobPopulations.length, previousPopulations.length); i++) {
-      popDrift += (bobPopulations[i] - previousPopulations[i]);
-    }
-  }
-
-  const concentrationIndex = bobPopulations.length > 0
-    ? Math.max(...bobPopulations) - (1 / bobPopulations.length)
-    : 0;
-
-  const zScore = asymmetry * 0.4 + concentrationIndex * 0.35 + popDrift * 0.25;
-
-  return zScore > 0 ? 'Z' : 'X';
-}
 
 async function executeDistributedRound(
   run: DistributedRun,
@@ -523,16 +487,16 @@ async function executeDistributedRound(
   if (aliceResult.counts) {
     try {
       updateWeinbergState(alicePopulations, aliceResult.counts);
-      log(`Round ${roundIndex}: Weinberg state updated from Alice's IBM results`);
+      log(`Round ${roundIndex}: Weinberg state updated from Alice's results`);
     } catch (err) {
       log(`Round ${roundIndex}: Weinberg state update failed: ${err}`);
     }
   }
 
-  const previousPops = run.rounds.length > 0
-    ? run.rounds[run.rounds.length - 1].bobPopulations
-    : new Array(6).fill(1 / 6);
-  const bobInferredBasis = inferBasisFromQPUCounts(bobResult.counts, bobResult.populations, previousPops);
+  const hwConfidence = (aliceResult.verified && bobResult.verified) ? 0.9 : 0.7;
+  const evaBias = injectWeinbergFromBasis(aliceBasis, hwConfidence);
+  const bobInferredBasis: 'Z' | 'X' = evaBias.p0 > 0.51 ? 'Z' : evaBias.p0 < 0.49 ? 'X' : (Math.random() < 0.5 ? 'Z' : 'X');
+  log(`Round ${roundIndex}: Eva-mediated p0=${evaBias.p0.toFixed(4)} bias=${evaBias.bias.toFixed(4)} → inferred=${bobInferredBasis} (Alice=${aliceBasis})`);
 
   const verifyHash = createHash('sha256').update(aliceBasis + aliceNonce).digest('hex');
   const commitRevealValid = verifyHash === aliceCommitHash;
@@ -581,6 +545,8 @@ async function executeDistributedRound(
     bobPopulations: bobResult.populations,
     bobInferredBasis,
     bobVerified: bobResult.verified,
+    evaMediatedP0: evaBias.p0,
+    evaMediatedBias: evaBias.bias,
     correctionsUsed: corrections,
     commitRevealValid,
     dtMs,

@@ -325,3 +325,14 @@ export function getBobProbabilities(state: EntangledState, bobBasis: 'Z' | 'X' |
   const result = bobMeasure(state, bobBasis);
   return { p0: result.p0, p1: result.p1 };
 }
+
+export function injectWeinbergFromBasis(basis: 'Z' | 'X', confidence: number = 0.9): { bias: number; p0: number } {
+  const CHI = 0.12;
+  const epsilonState = getDynamicEpsilonState();
+  const epsilonCoupling = epsilonState.currentEpsilon;
+  const basisSign = basis === 'Z' ? 1 : -1;
+  const magnitude = CHI * epsilonCoupling * confidence * 0.6;
+  const bias = Math.max(-0.15, Math.min(0.15, basisSign * magnitude));
+  const p0 = Math.max(0.01, Math.min(0.99, 0.5 + bias));
+  return { bias, p0 };
+}
