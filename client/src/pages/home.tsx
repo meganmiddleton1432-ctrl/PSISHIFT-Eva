@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck, LogOut, Loader2 as Loader2Icon, Wrench, Lock, KeyRound, Play, Square, Wifi, WifiOff, Download } from "lucide-react";
 import { generatePaperPDF } from "@/lib/generate-paper-pdf";
+import { generateSignalingPaperPDF } from "@/lib/generate-signaling-paper-pdf";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { SensoryPanel } from "@/components/sensory-panel";
@@ -2489,6 +2490,14 @@ export default function Home() {
                   <FileText className="h-4 w-4 text-muted-foreground" />
                   Framework Paper
                 </a>
+                <button
+                  onClick={() => generateSignalingPaperPDF()}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left"
+                  data-testid="button-download-signaling-paper"
+                >
+                  <FileText className="h-4 w-4 text-muted-foreground" />
+                  Signaling Paper
+                </button>
                 <button
                   onClick={() => generatePaperPDF()}
                   className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left"
