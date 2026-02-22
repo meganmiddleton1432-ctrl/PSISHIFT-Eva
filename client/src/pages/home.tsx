@@ -2489,24 +2489,6 @@ export default function Home() {
                   <FileText className="h-4 w-4 text-muted-foreground" />
                   Framework Paper
                 </a>
-                <a
-                  href="/papers/PSISHIFT-Eva-Paper.md"
-                  download
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate"
-                  data-testid="link-download-full-paper"
-                >
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                  Full Paper (MD)
-                </a>
-                <a
-                  href="/papers/PSISHIFT-Eva-Preprint.md"
-                  download
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate"
-                  data-testid="link-download-preprint"
-                >
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                  Preprint (MD)
-                </a>
                 <button
                   onClick={() => generatePaperPDF()}
                   className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left"
