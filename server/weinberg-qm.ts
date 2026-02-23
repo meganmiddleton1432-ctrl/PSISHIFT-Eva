@@ -335,6 +335,106 @@ function applyPsiShift(
   return evolved;
 }
 
+function applyAdaptivePsiShift(
+  amps: [Complex, Complex, Complex, Complex],
+  epsilon: number
+): [Complex, Complex, Complex, Complex] {
+  const BASE_PHASE = 0.12;
+  const BASE_MIX = 0.08;
+  const BASE_ASYM = 0.05;
+
+  const det = {
+    re: amps[0].re * amps[3].re - amps[0].im * amps[3].im
+      - (amps[1].re * amps[2].re - amps[1].im * amps[2].im),
+    im: amps[0].re * amps[3].im + amps[0].im * amps[3].re
+      - (amps[1].re * amps[2].im + amps[1].im * amps[2].re),
+  };
+  const concurrence = 2 * Math.sqrt(cnorm2(det));
+  const concSq = concurrence * concurrence;
+
+  const COUPLING_PHASE = BASE_PHASE * (1 + 4 * concSq);
+  const COUPLING_MIX = BASE_MIX * (1 + 6 * concSq);
+  const COUPLING_ASYM = BASE_ASYM * (1 + 3 * concSq);
+
+  const p00 = cnorm2(amps[0]);
+  const p01 = cnorm2(amps[1]);
+  const p10 = cnorm2(amps[2]);
+  const p11 = cnorm2(amps[3]);
+  const pAlice0 = p00 + p01;
+  const subsystemAsymmetry = pAlice0 - 0.5;
+
+  const evolved: [Complex, Complex, Complex, Complex] = [
+    { ...amps[0] }, { ...amps[1] }, { ...amps[2] }, { ...amps[3] }
+  ];
+
+  for (let i = 0; i < 4; i++) {
+    const norm2 = cnorm2(amps[i]);
+    const phase = -epsilon * COUPLING_PHASE * concurrence * norm2;
+    const expRe = Math.cos(phase);
+    const expIm = Math.sin(phase);
+    evolved[i] = {
+      re: evolved[i].re * expRe - evolved[i].im * expIm,
+      im: evolved[i].re * expIm + evolved[i].im * expRe,
+    };
+  }
+
+  const mixAngle00_11 = epsilon * COUPLING_MIX * concurrence;
+  const cos_m = Math.cos(mixAngle00_11);
+  const sin_m = Math.sin(mixAngle00_11);
+  const new00 = {
+    re: cos_m * evolved[0].re + sin_m * evolved[3].im,
+    im: cos_m * evolved[0].im - sin_m * evolved[3].re,
+  };
+  const new11 = {
+    re: cos_m * evolved[3].re + sin_m * evolved[0].im,
+    im: cos_m * evolved[3].im - sin_m * evolved[0].re,
+  };
+  evolved[0] = new00;
+  evolved[3] = new11;
+
+  const mixAngle01_10 = epsilon * COUPLING_MIX * concurrence * 0.7;
+  const cos_m2 = Math.cos(mixAngle01_10);
+  const sin_m2 = Math.sin(mixAngle01_10);
+  const new01 = {
+    re: cos_m2 * evolved[1].re + sin_m2 * evolved[2].im,
+    im: cos_m2 * evolved[1].im - sin_m2 * evolved[2].re,
+  };
+  const new10 = {
+    re: cos_m2 * evolved[2].re + sin_m2 * evolved[1].im,
+    im: cos_m2 * evolved[2].im - sin_m2 * evolved[1].re,
+  };
+  evolved[1] = new01;
+  evolved[2] = new10;
+
+  if (Math.abs(subsystemAsymmetry) > 0.01) {
+    const boostPhase = epsilon * COUPLING_ASYM * subsystemAsymmetry * concurrence;
+    for (let i = 0; i < 2; i++) {
+      const idx = i === 0 ? 0 : 1;
+      const ph = boostPhase;
+      const cph = Math.cos(ph);
+      const sph = Math.sin(ph);
+      const old = evolved[idx];
+      evolved[idx] = { re: old.re * cph - old.im * sph, im: old.re * sph + old.im * cph };
+    }
+    for (let i = 0; i < 2; i++) {
+      const idx = i === 0 ? 2 : 3;
+      const ph = -boostPhase;
+      const cph = Math.cos(ph);
+      const sph = Math.sin(ph);
+      const old = evolved[idx];
+      evolved[idx] = { re: old.re * cph - old.im * sph, im: old.re * sph + old.im * cph };
+    }
+  }
+
+  const totalNorm = Math.sqrt(evolved.reduce((s, a) => s + a.re * a.re + a.im * a.im, 0));
+  if (totalNorm > 1e-12) {
+    for (let i = 0; i < 4; i++) {
+      evolved[i] = { re: evolved[i].re / totalNorm, im: evolved[i].im / totalNorm };
+    }
+  }
+  return evolved;
+}
+
 function applyWeinbergNLSE(
   amps: [Complex, Complex, Complex, Complex],
   epsilon: number
@@ -370,7 +470,7 @@ export function aliceMeasure(
   state: EntangledState,
   basis: 'Z' | 'X' | 'Y',
   epsilon: number,
-  nonlinearModel?: 'weinberg' | 'doebner-goldin' | 'psishift',
+  nonlinearModel?: 'weinberg' | 'doebner-goldin' | 'psishift' | 'adaptive-psishift',
   evolutionSteps?: number
 ): { aliceOutcome: 0 | 1; effectiveEpsilon: number; bobP0: number } {
   const U = basisRotationMatrix(basis);
@@ -387,7 +487,9 @@ export function aliceMeasure(
         ? applyDoebnerGoldin(amps, eps)
         : model === 'psishift'
           ? applyPsiShift(amps, eps)
-          : applyWeinbergNLSE(amps, eps);
+          : model === 'adaptive-psishift'
+            ? applyAdaptivePsiShift(amps, eps)
+            : applyWeinbergNLSE(amps, eps);
 
     let current = rotatedAmps;
     for (let step = 0; step < steps; step++) {
