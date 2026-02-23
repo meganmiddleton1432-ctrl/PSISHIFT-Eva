@@ -2,7 +2,7 @@ import { randomUUID, createHash } from 'crypto';
 import { db } from './db.js';
 import { experimentRunsTable, experimentRoundsTable } from '@shared/schema';
 import { eq, desc, sql, and, count as drizzleCount } from 'drizzle-orm';
-import { createBellPhi, aliceMeasure as weinbergAliceMeasure, getDynamicEpsilonState, resetDynamicEpsilon, type EntangledState } from './weinberg-qm.js';
+import { createBellPhi, createAsymmetricBell, aliceMeasure as weinbergAliceMeasure, getDynamicEpsilonState, resetDynamicEpsilon, type EntangledState } from './weinberg-qm.js';
 import { isIonQConfigured, buildIonQCognitiveCircuit, submitIonQEvolution, pollIonQJobResult, interpretIonQCounts } from './ionq-bridge.js';
 import { getWeinbergStatus, isQuantumBridgeConfigured, submitQuantumEvolution, getJobResult } from './quantum-bridge.js';
 import { isAzureQuantumConfigured, submitQuantinuumJob, pollQuantinuumJobResult } from './azure-quantum-bridge.js';
@@ -12,14 +12,21 @@ function log(msg: string): void {
 }
 
 interface BackendAdapter {
-  executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean): Promise<RoundResult>;
+  executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number): Promise<RoundResult>;
+}
+
+function createInitialState(initialState?: string, asymmetry?: number): EntangledState {
+  if (initialState === 'asymmetric') {
+    return createAsymmetricBell(asymmetry ?? 0.2);
+  }
+  return createBellPhi();
 }
 
 class SimulatorAdapter implements BackendAdapter {
-  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean): Promise<RoundResult> {
+  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number): Promise<RoundResult> {
     const roundStartedAt = Date.now();
 
-    const bellState = createBellPhi();
+    const bellState = createInitialState(initialState, asymmetry);
     const aliceBasis: 'Z' | 'X' = Math.random() < 0.5 ? 'Z' : 'X';
 
     const savedEpsilon = getDynamicEpsilonState();
@@ -64,10 +71,10 @@ class SimulatorAdapter implements BackendAdapter {
 class IonQAdapter implements BackendAdapter {
   private simulatorFallback = new SimulatorAdapter();
 
-  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean): Promise<RoundResult> {
+  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number): Promise<RoundResult> {
     if (!isIonQConfigured()) {
       log(`IonQ not configured, falling back to simulator for round ${roundIndex}`);
-      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry);
     }
 
     const roundStartedAt = Date.now();
@@ -95,12 +102,12 @@ class IonQAdapter implements BackendAdapter {
 
       if (result.status !== 'completed' || !result.counts) {
         log(`IonQ job ${jobRecord.jobId} failed (status=${result.status}), falling back to simulator for round ${roundIndex}`);
-        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry);
       }
 
       const ionqPopulations = interpretIonQCounts(result.counts);
 
-      const bellState = createBellPhi();
+      const bellState = createInitialState(initialState, asymmetry);
       const aliceBasis: 'Z' | 'X' = Math.random() < 0.5 ? 'Z' : 'X';
       const savedEpsilon = getDynamicEpsilonState();
       let epsilon = savedEpsilon.currentEpsilon;
@@ -147,7 +154,7 @@ class IonQAdapter implements BackendAdapter {
       };
     } catch (err: any) {
       log(`IonQ round ${roundIndex} error: ${err.message}, falling back to simulator`);
-      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry);
     }
   }
 }
@@ -155,10 +162,10 @@ class IonQAdapter implements BackendAdapter {
 class IBMAdapter implements BackendAdapter {
   private simulatorFallback = new SimulatorAdapter();
 
-  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean): Promise<RoundResult> {
+  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number): Promise<RoundResult> {
     if (!isQuantumBridgeConfigured()) {
       log(`IBM Quantum not configured, falling back to simulator for round ${roundIndex}`);
-      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry);
     }
 
     const roundStartedAt = Date.now();
@@ -183,19 +190,19 @@ class IBMAdapter implements BackendAdapter {
 
       if (submitResult.status === 'error' || !submitResult.jobId) {
         log(`IBM submit failed: ${submitResult.error}, falling back to simulator for round ${roundIndex}`);
-        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry);
       }
 
       const jobResult = await getJobResult(submitResult.jobId);
 
       if (jobResult.status !== 'completed' || !jobResult.counts || !jobResult.populations) {
         log(`IBM job ${submitResult.jobId} failed (status=${jobResult.status}), falling back to simulator for round ${roundIndex}`);
-        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry);
       }
 
       const ibmPopulations = jobResult.populations;
 
-      const bellState = createBellPhi();
+      const bellState = createInitialState(initialState, asymmetry);
       const aliceBasis: 'Z' | 'X' = Math.random() < 0.5 ? 'Z' : 'X';
       const savedEpsilon = getDynamicEpsilonState();
       let epsilon = savedEpsilon.currentEpsilon;
@@ -241,7 +248,7 @@ class IBMAdapter implements BackendAdapter {
       };
     } catch (err: any) {
       log(`IBM round ${roundIndex} error: ${err.message}, falling back to simulator`);
-      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry);
     }
   }
 }
@@ -249,10 +256,10 @@ class IBMAdapter implements BackendAdapter {
 class QuantinuumAdapter implements BackendAdapter {
   private simulatorFallback = new SimulatorAdapter();
 
-  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean): Promise<RoundResult> {
+  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number): Promise<RoundResult> {
     if (!isAzureQuantumConfigured()) {
       log(`Azure Quantum not configured, falling back to simulator for round ${roundIndex}`);
-      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry);
     }
 
     const roundStartedAt = Date.now();
@@ -276,19 +283,19 @@ class QuantinuumAdapter implements BackendAdapter {
 
       if (!submitResult.jobId) {
         log(`Quantinuum submit failed, falling back to simulator for round ${roundIndex}`);
-        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry);
       }
 
       const jobResult = await pollQuantinuumJobResult(submitResult.jobId);
 
       if (jobResult.status !== 'completed' || !jobResult.counts || !jobResult.populations) {
         log(`Quantinuum job ${submitResult.jobId} failed (status=${jobResult.status}), falling back to simulator for round ${roundIndex}`);
-        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry);
       }
 
       const qPops = jobResult.populations;
 
-      const bellState = createBellPhi();
+      const bellState = createInitialState(initialState, asymmetry);
       const aliceBasis: 'Z' | 'X' = Math.random() < 0.5 ? 'Z' : 'X';
 
       const savedEpsilon = getDynamicEpsilonState();
@@ -334,7 +341,7 @@ class QuantinuumAdapter implements BackendAdapter {
       };
     } catch (err: any) {
       log(`Quantinuum round ${roundIndex} error: ${err.message}, falling back to simulator`);
-      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry);
     }
   }
 }
@@ -440,6 +447,8 @@ export interface ExperimentConfig {
   delayBetweenRoundsMs: number;
   batchSize: number;
   roundTimeoutMs: number;
+  initialState?: 'symmetric' | 'asymmetric';
+  asymmetry?: number;
 }
 
 function getDefaultRoundTimeoutMs(backend: ExperimentConfig['backend']): number {
@@ -492,7 +501,8 @@ export async function startExperiment(config?: Partial<ExperimentConfig>): Promi
   activeExperiment = { runId, config: cfg, running: true, abortController };
 
   resetDynamicEpsilon(0.01);
-  log(`Starting experiment ${runId} in '${cfg.mode}' mode, target: ${cfg.targetRounds} rounds (epsilon reset to baseline)`);
+  const stateLabel = cfg.initialState === 'asymmetric' ? `asymmetric (a=${cfg.asymmetry ?? 0.2})` : 'symmetric |Φ+⟩';
+  log(`Starting experiment ${runId} in '${cfg.mode}' mode, state: ${stateLabel}, target: ${cfg.targetRounds} rounds (epsilon reset to baseline)`);
 
   runExperimentLoop(runId, cfg, blindingKey, abortController.signal).catch(err => {
     log(`Experiment ${runId} error: ${err.message}`);
@@ -567,7 +577,7 @@ async function runExperimentLoop(
 
       let round: RoundResult;
       try {
-        round = await executeExperimentRound(adapter, i, useWeinberg, isControl, signal, config.roundTimeoutMs);
+        round = await executeExperimentRound(adapter, i, useWeinberg, isControl, signal, config.roundTimeoutMs, config.initialState, config.asymmetry);
       } catch (err: any) {
         log(`Skipping round ${i} after all retries failed: ${err.message}`);
         continue;
@@ -690,6 +700,8 @@ async function executeExperimentRound(
   isControl: boolean,
   signal: AbortSignal,
   roundTimeoutMs: number = 60000,
+  initialState?: string,
+  asymmetry?: number,
 ): Promise<RoundResult> {
   const maxRetries = 3;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -706,7 +718,7 @@ async function executeExperimentRound(
       });
 
       return await Promise.race([
-        adapter.executeRound(roundIndex, useWeinberg, isControl),
+        adapter.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry),
         timeoutPromise,
       ]);
     } catch (err: any) {

@@ -50,6 +50,8 @@ interface ExperimentRun {
     backend: string;
     delayBetweenRoundsMs: number;
     batchSize: number;
+    initialState?: string;
+    asymmetry?: number;
   };
   status: string;
   targetRounds: number;
@@ -197,6 +199,8 @@ export default function Experiments() {
   const [formTargetRounds, setFormTargetRounds] = useState("100");
   const [formDelay, setFormDelay] = useState("500");
   const [formBatchSize, setFormBatchSize] = useState("10");
+  const [formInitialState, setFormInitialState] = useState("symmetric");
+  const [formAsymmetry, setFormAsymmetry] = useState("0.2");
 
   const activeQuery = useQuery<{ runId: string; mode: string; running: boolean; completedRounds: number; targetRounds: number } | null>({
     queryKey: ["/api/experiments/active"],
@@ -231,6 +235,8 @@ export default function Experiments() {
         targetRounds: parseInt(formTargetRounds),
         delayBetweenRoundsMs: parseInt(formDelay),
         batchSize: parseInt(formBatchSize),
+        initialState: formInitialState,
+        asymmetry: formInitialState === 'asymmetric' ? parseFloat(formAsymmetry) : undefined,
       });
       return res.json();
     },
@@ -412,6 +418,36 @@ export default function Experiments() {
                   data-testid="input-batch-size"
                 />
               </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="exp-state">Initial State</Label>
+                <Select value={formInitialState} onValueChange={setFormInitialState}>
+                  <SelectTrigger data-testid="select-initial-state">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="symmetric">Symmetric |Φ+⟩</SelectItem>
+                    <SelectItem value="asymmetric">Asymmetric</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {formInitialState === 'asymmetric' && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="exp-asymmetry">Asymmetry (0-0.95)</Label>
+                  <Input
+                    id="exp-asymmetry"
+                    type="number"
+                    step="0.05"
+                    min="0"
+                    max="0.95"
+                    value={formAsymmetry}
+                    onChange={(e) => setFormAsymmetry(e.target.value)}
+                    data-testid="input-asymmetry"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    α₀₀={Math.sqrt(0.5 + parseFloat(formAsymmetry || "0.2") / 2).toFixed(3)}, α₁₁={Math.sqrt(Math.max(0, 0.5 - parseFloat(formAsymmetry || "0.2") / 2)).toFixed(3)}
+                  </p>
+                </div>
+              )}
               <div className="flex items-end">
                 <Button
                   onClick={() => startMutation.mutate()}
@@ -587,7 +623,12 @@ function RunRow({
       <td className="py-2 px-2">
         <Badge variant="secondary" className="text-xs">{run.mode}</Badge>
       </td>
-      <td className="py-2 px-2 text-xs">{run.config?.backend || "simulator"}</td>
+      <td className="py-2 px-2 text-xs">
+        {run.config?.backend || "simulator"}
+        {run.config?.initialState === 'asymmetric' && (
+          <span className="ml-1 text-muted-foreground">(a={run.config.asymmetry ?? 0.2})</span>
+        )}
+      </td>
       <td className="py-2 px-2">
         <span className="flex items-center gap-1 text-xs">
           {statusIcon} {run.status}

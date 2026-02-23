@@ -140,6 +140,23 @@ export function createBellPhi(): EntangledState {
   };
 }
 
+export function createAsymmetricBell(asymmetry: number = 0.2): EntangledState {
+  const clamped = Number.isFinite(asymmetry) ? Math.max(0, Math.min(0.95, asymmetry)) : 0.2;
+  const a00 = Math.sqrt(0.5 + clamped / 2);
+  const a11 = Math.sqrt(0.5 - clamped / 2);
+  return {
+    amplitudes: [
+      { re: a00, im: 0 },
+      { ...ZERO },
+      { ...ZERO },
+      { re: a11, im: 0 },
+    ],
+    weinbergEpsilon: 0,
+    aliceMeasured: false,
+    bobBiasShift: 0,
+  };
+}
+
 function basisRotationMatrix(basis: 'Z' | 'X' | 'Y'): Complex[][] {
   if (basis === 'Z') return [[ONE, ZERO], [ZERO, ONE]];
   if (basis === 'X') return [
