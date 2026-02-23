@@ -189,6 +189,57 @@ function innerProduct(a: Complex[], b: Complex[]): Complex {
   return s;
 }
 
+function applyDoebnerGoldin(
+  amps: [Complex, Complex, Complex, Complex],
+  epsilon: number
+): [Complex, Complex, Complex, Complex] {
+  const D1 = 0.15;
+  const D2 = 0.08;
+  const D3 = 0.10;
+
+  const rho = amps.map(a => cnorm2(a));
+  const totalRho = rho.reduce((s, r) => s + r, 0);
+  const meanRho = totalRho / 4;
+
+  const neighbors: number[][] = [[1, 2], [0, 3], [0, 3], [1, 2]];
+
+  const evolved: [Complex, Complex, Complex, Complex] = [
+    { re: 0, im: 0 }, { re: 0, im: 0 }, { re: 0, im: 0 }, { re: 0, im: 0 }
+  ];
+
+  for (let i = 0; i < 4; i++) {
+    const ri = Math.max(rho[i], 1e-12);
+
+    const neighborMeanRho = neighbors[i].reduce((s, j) => s + rho[j], 0) / neighbors[i].length;
+    const laplacianTerm = (neighborMeanRho - ri) / ri;
+
+    let currentTerm = 0;
+    for (const j of neighbors[i]) {
+      const corrIm = amps[i].re * amps[j].im - amps[i].im * amps[j].re;
+      currentTerm += corrIm / ri;
+    }
+
+    const logTerm = Math.log(ri / Math.max(meanRho, 1e-12));
+
+    const phase = -epsilon * (D1 * laplacianTerm + D2 * currentTerm + D3 * logTerm);
+
+    const expRe = Math.cos(phase);
+    const expIm = Math.sin(phase);
+    evolved[i] = {
+      re: amps[i].re * expRe - amps[i].im * expIm,
+      im: amps[i].re * expIm + amps[i].im * expRe,
+    };
+  }
+
+  const totalNorm = Math.sqrt(evolved.reduce((s, a) => s + a.re * a.re + a.im * a.im, 0));
+  if (totalNorm > 1e-12) {
+    for (let i = 0; i < 4; i++) {
+      evolved[i] = { re: evolved[i].re / totalNorm, im: evolved[i].im / totalNorm };
+    }
+  }
+  return evolved;
+}
+
 function applyWeinbergNLSE(
   amps: [Complex, Complex, Complex, Complex],
   epsilon: number
@@ -223,14 +274,18 @@ export function computeBobP0(amps: [Complex, Complex, Complex, Complex]): number
 export function aliceMeasure(
   state: EntangledState,
   basis: 'Z' | 'X' | 'Y',
-  epsilon: number
+  epsilon: number,
+  nonlinearModel?: 'weinberg' | 'doebner-goldin'
 ): { aliceOutcome: 0 | 1; effectiveEpsilon: number; bobP0: number } {
   const U = basisRotationMatrix(basis);
 
   const rotatedAmps = applyAliceRotation(state.amplitudes, U);
 
   if (epsilon > 0) {
-    const nlseAmps = applyWeinbergNLSE(rotatedAmps, epsilon);
+    const model = nonlinearModel || 'weinberg';
+    const nlseAmps = model === 'doebner-goldin'
+      ? applyDoebnerGoldin(rotatedAmps, epsilon)
+      : applyWeinbergNLSE(rotatedAmps, epsilon);
     for (let i = 0; i < 4; i++) {
       rotatedAmps[i] = nlseAmps[i];
     }

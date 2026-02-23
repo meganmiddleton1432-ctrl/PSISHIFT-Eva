@@ -52,6 +52,7 @@ interface ExperimentRun {
     batchSize: number;
     initialState?: string;
     asymmetry?: number;
+    nonlinearModel?: string;
   };
   status: string;
   targetRounds: number;
@@ -199,6 +200,7 @@ export default function Experiments() {
   const [formTargetRounds, setFormTargetRounds] = useState("100");
   const [formDelay, setFormDelay] = useState("500");
   const [formBatchSize, setFormBatchSize] = useState("10");
+  const [formNonlinearModel, setFormNonlinearModel] = useState("weinberg");
   const [formInitialState, setFormInitialState] = useState("symmetric");
   const [formAsymmetry, setFormAsymmetry] = useState("0.2");
 
@@ -235,6 +237,7 @@ export default function Experiments() {
         targetRounds: parseInt(formTargetRounds),
         delayBetweenRoundsMs: parseInt(formDelay),
         batchSize: parseInt(formBatchSize),
+        nonlinearModel: formNonlinearModel,
         initialState: formInitialState,
         asymmetry: formInitialState === 'asymmetric' ? parseFloat(formAsymmetry) : undefined,
       });
@@ -417,6 +420,23 @@ export default function Experiments() {
                   onChange={(e) => setFormBatchSize(e.target.value)}
                   data-testid="input-batch-size"
                 />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="exp-model">Nonlinear Model</Label>
+                <Select value={formNonlinearModel} onValueChange={setFormNonlinearModel}>
+                  <SelectTrigger data-testid="select-nonlinear-model">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="weinberg">Weinberg NLSE</SelectItem>
+                    <SelectItem value="doebner-goldin">Doebner-Goldin</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  {formNonlinearModel === 'weinberg'
+                    ? 'Self-interaction: phase \u221D |\u03C8|\u00B2 (\u03C7=0.12)'
+                    : 'Diffusion currents + logarithmic nonlinearity'}
+                </p>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="exp-state">Initial State</Label>
@@ -627,6 +647,9 @@ function RunRow({
         {run.config?.backend || "simulator"}
         {run.config?.initialState === 'asymmetric' && (
           <span className="ml-1 text-muted-foreground">(a={run.config.asymmetry ?? 0.2})</span>
+        )}
+        {run.config?.nonlinearModel === 'doebner-goldin' && (
+          <Badge variant="outline" className="ml-1 text-xs">D-G</Badge>
         )}
       </td>
       <td className="py-2 px-2">
