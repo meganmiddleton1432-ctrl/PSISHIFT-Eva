@@ -370,7 +370,8 @@ export function aliceMeasure(
   state: EntangledState,
   basis: 'Z' | 'X' | 'Y',
   epsilon: number,
-  nonlinearModel?: 'weinberg' | 'doebner-goldin' | 'psishift'
+  nonlinearModel?: 'weinberg' | 'doebner-goldin' | 'psishift',
+  evolutionSteps?: number
 ): { aliceOutcome: 0 | 1; effectiveEpsilon: number; bobP0: number } {
   const U = basisRotationMatrix(basis);
 
@@ -378,13 +379,25 @@ export function aliceMeasure(
 
   if (epsilon > 0) {
     const model = nonlinearModel || 'weinberg';
-    const nlseAmps = model === 'doebner-goldin'
-      ? applyDoebnerGoldin(rotatedAmps, epsilon)
-      : model === 'psishift'
-        ? applyPsiShift(rotatedAmps, epsilon)
-        : applyWeinbergNLSE(rotatedAmps, epsilon);
+    const steps = Math.max(1, Math.min(evolutionSteps || 1, 1000));
+    const stepEpsilon = epsilon / steps;
+
+    const applyModel = (amps: [Complex, Complex, Complex, Complex], eps: number) =>
+      model === 'doebner-goldin'
+        ? applyDoebnerGoldin(amps, eps)
+        : model === 'psishift'
+          ? applyPsiShift(amps, eps)
+          : applyWeinbergNLSE(amps, eps);
+
+    let current = rotatedAmps;
+    for (let step = 0; step < steps; step++) {
+      const evolved = applyModel(current, stepEpsilon);
+      for (let i = 0; i < 4; i++) {
+        current[i] = evolved[i];
+      }
+    }
     for (let i = 0; i < 4; i++) {
-      rotatedAmps[i] = nlseAmps[i];
+      rotatedAmps[i] = current[i];
     }
   }
 

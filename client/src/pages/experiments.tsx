@@ -53,6 +53,7 @@ interface ExperimentRun {
     initialState?: string;
     asymmetry?: number;
     nonlinearModel?: string;
+    evolutionSteps?: number;
   };
   status: string;
   targetRounds: number;
@@ -201,6 +202,7 @@ export default function Experiments() {
   const [formDelay, setFormDelay] = useState("500");
   const [formBatchSize, setFormBatchSize] = useState("10");
   const [formNonlinearModel, setFormNonlinearModel] = useState("weinberg");
+  const [formEvolutionSteps, setFormEvolutionSteps] = useState("1");
   const [formInitialState, setFormInitialState] = useState("symmetric");
   const [formAsymmetry, setFormAsymmetry] = useState("0.2");
 
@@ -238,6 +240,7 @@ export default function Experiments() {
         delayBetweenRoundsMs: parseInt(formDelay),
         batchSize: parseInt(formBatchSize),
         nonlinearModel: formNonlinearModel,
+        evolutionSteps: parseInt(formEvolutionSteps) > 1 ? parseInt(formEvolutionSteps) : undefined,
         initialState: formInitialState,
         asymmetry: formInitialState === 'asymmetric' ? parseFloat(formAsymmetry) : undefined,
       });
@@ -439,6 +442,23 @@ export default function Experiments() {
                     : formNonlinearModel === 'psishift'
                       ? 'Concurrence-driven amplitude mixing + subsystem feedback'
                       : 'Diffusion currents + logarithmic nonlinearity'}
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="exp-steps">Evolution Steps</Label>
+                <Input
+                  id="exp-steps"
+                  type="number"
+                  min="1"
+                  max="1000"
+                  value={formEvolutionSteps}
+                  onChange={(e) => setFormEvolutionSteps(e.target.value)}
+                  data-testid="input-evolution-steps"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {parseInt(formEvolutionSteps) > 1
+                    ? `Iterates nonlinear evolution ${formEvolutionSteps}× with ε/${formEvolutionSteps} per step (compounds feedback)`
+                    : 'Single-shot evolution (default)'}
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -656,6 +676,9 @@ function RunRow({
         )}
         {run.config?.nonlinearModel === 'psishift' && (
           <Badge variant="outline" className="ml-1 text-xs bg-purple-500/10 text-purple-400 border-purple-500/30">PSI</Badge>
+        )}
+        {run.config?.evolutionSteps && run.config.evolutionSteps > 1 && (
+          <Badge variant="outline" className="ml-1 text-xs bg-amber-500/10 text-amber-400 border-amber-500/30">{run.config.evolutionSteps}×</Badge>
         )}
       </td>
       <td className="py-2 px-2">

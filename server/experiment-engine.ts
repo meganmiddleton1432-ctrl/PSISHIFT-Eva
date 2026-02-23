@@ -12,7 +12,7 @@ function log(msg: string): void {
 }
 
 interface BackendAdapter {
-  executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number, nonlinearModel?: string): Promise<RoundResult>;
+  executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number, nonlinearModel?: string, evolutionSteps?: number): Promise<RoundResult>;
 }
 
 function createInitialState(initialState?: string, asymmetry?: number): EntangledState {
@@ -23,7 +23,7 @@ function createInitialState(initialState?: string, asymmetry?: number): Entangle
 }
 
 class SimulatorAdapter implements BackendAdapter {
-  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number, nonlinearModel?: string): Promise<RoundResult> {
+  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number, nonlinearModel?: string, evolutionSteps?: number): Promise<RoundResult> {
     const roundStartedAt = Date.now();
 
     const bellState = createInitialState(initialState, asymmetry);
@@ -36,7 +36,7 @@ class SimulatorAdapter implements BackendAdapter {
       epsilon = 0;
     }
 
-    const { aliceOutcome, effectiveEpsilon, bobP0 } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon, (nonlinearModel as any) || 'weinberg');
+    const { aliceOutcome, effectiveEpsilon, bobP0 } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon, (nonlinearModel as any) || 'weinberg', evolutionSteps);
 
     const nSamples = 20;
     let count0 = 0;
@@ -71,10 +71,10 @@ class SimulatorAdapter implements BackendAdapter {
 class IonQAdapter implements BackendAdapter {
   private simulatorFallback = new SimulatorAdapter();
 
-  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number, nonlinearModel?: string): Promise<RoundResult> {
+  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number, nonlinearModel?: string, evolutionSteps?: number): Promise<RoundResult> {
     if (!isIonQConfigured()) {
       log(`IonQ not configured, falling back to simulator for round ${roundIndex}`);
-      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel, evolutionSteps);
     }
 
     const roundStartedAt = Date.now();
@@ -102,7 +102,7 @@ class IonQAdapter implements BackendAdapter {
 
       if (result.status !== 'completed' || !result.counts) {
         log(`IonQ job ${jobRecord.jobId} failed (status=${result.status}), falling back to simulator for round ${roundIndex}`);
-        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel, evolutionSteps);
       }
 
       const ionqPopulations = interpretIonQCounts(result.counts);
@@ -113,7 +113,7 @@ class IonQAdapter implements BackendAdapter {
       let epsilon = savedEpsilon.currentEpsilon;
       if (isControl) epsilon = 0;
 
-      const { aliceOutcome, effectiveEpsilon, bobP0 } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon, (nonlinearModel as any) || 'weinberg');
+      const { aliceOutcome, effectiveEpsilon, bobP0 } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon, (nonlinearModel as any) || 'weinberg', evolutionSteps);
 
       const nSamples = 20;
       let count0 = 0;
@@ -154,7 +154,7 @@ class IonQAdapter implements BackendAdapter {
       };
     } catch (err: any) {
       log(`IonQ round ${roundIndex} error: ${err.message}, falling back to simulator`);
-      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel, evolutionSteps);
     }
   }
 }
@@ -162,10 +162,10 @@ class IonQAdapter implements BackendAdapter {
 class IBMAdapter implements BackendAdapter {
   private simulatorFallback = new SimulatorAdapter();
 
-  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number, nonlinearModel?: string): Promise<RoundResult> {
+  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number, nonlinearModel?: string, evolutionSteps?: number): Promise<RoundResult> {
     if (!isQuantumBridgeConfigured()) {
       log(`IBM Quantum not configured, falling back to simulator for round ${roundIndex}`);
-      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel, evolutionSteps);
     }
 
     const roundStartedAt = Date.now();
@@ -190,14 +190,14 @@ class IBMAdapter implements BackendAdapter {
 
       if (submitResult.status === 'error' || !submitResult.jobId) {
         log(`IBM submit failed: ${submitResult.error}, falling back to simulator for round ${roundIndex}`);
-        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel, evolutionSteps);
       }
 
       const jobResult = await getJobResult(submitResult.jobId);
 
       if (jobResult.status !== 'completed' || !jobResult.counts || !jobResult.populations) {
         log(`IBM job ${submitResult.jobId} failed (status=${jobResult.status}), falling back to simulator for round ${roundIndex}`);
-        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel, evolutionSteps);
       }
 
       const ibmPopulations = jobResult.populations;
@@ -208,7 +208,7 @@ class IBMAdapter implements BackendAdapter {
       let epsilon = savedEpsilon.currentEpsilon;
       if (isControl) epsilon = 0;
 
-      const { aliceOutcome, effectiveEpsilon, bobP0 } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon, (nonlinearModel as any) || 'weinberg');
+      const { aliceOutcome, effectiveEpsilon, bobP0 } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon, (nonlinearModel as any) || 'weinberg', evolutionSteps);
 
       const nSamples = 20;
       let count0 = 0;
@@ -248,7 +248,7 @@ class IBMAdapter implements BackendAdapter {
       };
     } catch (err: any) {
       log(`IBM round ${roundIndex} error: ${err.message}, falling back to simulator`);
-      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel, evolutionSteps);
     }
   }
 }
@@ -256,10 +256,10 @@ class IBMAdapter implements BackendAdapter {
 class QuantinuumAdapter implements BackendAdapter {
   private simulatorFallback = new SimulatorAdapter();
 
-  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number, nonlinearModel?: string): Promise<RoundResult> {
+  async executeRound(roundIndex: number, useWeinberg: boolean, isControl: boolean, initialState?: string, asymmetry?: number, nonlinearModel?: string, evolutionSteps?: number): Promise<RoundResult> {
     if (!isAzureQuantumConfigured()) {
       log(`Azure Quantum not configured, falling back to simulator for round ${roundIndex}`);
-      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel, evolutionSteps);
     }
 
     const roundStartedAt = Date.now();
@@ -283,14 +283,14 @@ class QuantinuumAdapter implements BackendAdapter {
 
       if (!submitResult.jobId) {
         log(`Quantinuum submit failed, falling back to simulator for round ${roundIndex}`);
-        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel, evolutionSteps);
       }
 
       const jobResult = await pollQuantinuumJobResult(submitResult.jobId);
 
       if (jobResult.status !== 'completed' || !jobResult.counts || !jobResult.populations) {
         log(`Quantinuum job ${submitResult.jobId} failed (status=${jobResult.status}), falling back to simulator for round ${roundIndex}`);
-        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel);
+        return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel, evolutionSteps);
       }
 
       const qPops = jobResult.populations;
@@ -301,7 +301,7 @@ class QuantinuumAdapter implements BackendAdapter {
       const savedEpsilon = getDynamicEpsilonState();
       const epsilon = isControl ? 0 : savedEpsilon.currentEpsilon;
 
-      const { aliceOutcome, effectiveEpsilon, bobP0 } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon, (nonlinearModel as any) || 'weinberg');
+      const { aliceOutcome, effectiveEpsilon, bobP0 } = weinbergAliceMeasure(bellState, aliceBasis, isControl ? 0 : epsilon, (nonlinearModel as any) || 'weinberg', evolutionSteps);
 
       const nSamples = 20;
       let count0 = 0;
@@ -341,7 +341,7 @@ class QuantinuumAdapter implements BackendAdapter {
       };
     } catch (err: any) {
       log(`Quantinuum round ${roundIndex} error: ${err.message}, falling back to simulator`);
-      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel);
+      return this.simulatorFallback.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel, evolutionSteps);
     }
   }
 }
@@ -450,6 +450,7 @@ export interface ExperimentConfig {
   initialState?: 'symmetric' | 'asymmetric';
   asymmetry?: number;
   nonlinearModel?: 'weinberg' | 'doebner-goldin' | 'psishift';
+  evolutionSteps?: number;
 }
 
 function getDefaultRoundTimeoutMs(backend: ExperimentConfig['backend']): number {
@@ -507,7 +508,8 @@ export async function startExperiment(config?: Partial<ExperimentConfig>): Promi
   resetDynamicEpsilon(0.01);
   const stateLabel = cfg.initialState === 'asymmetric' ? `asymmetric (a=${cfg.asymmetry ?? 0.2})` : 'symmetric |Φ+⟩';
   const modelLabel = cfg.nonlinearModel === 'doebner-goldin' ? 'Doebner-Goldin' : cfg.nonlinearModel === 'psishift' ? 'PSISHIFT' : 'Weinberg NLSE';
-  log(`Starting experiment ${runId} in '${cfg.mode}' mode, model: ${modelLabel}, state: ${stateLabel}, target: ${cfg.targetRounds} rounds (epsilon reset to baseline)`);
+  const stepsLabel = (cfg.evolutionSteps && cfg.evolutionSteps > 1) ? `, steps: ${cfg.evolutionSteps}` : '';
+  log(`Starting experiment ${runId} in '${cfg.mode}' mode, model: ${modelLabel}, state: ${stateLabel}${stepsLabel}, target: ${cfg.targetRounds} rounds (epsilon reset to baseline)`);
 
   runExperimentLoop(runId, cfg, blindingKey, abortController.signal).catch(err => {
     log(`Experiment ${runId} error: ${err.message}`);
@@ -582,7 +584,7 @@ async function runExperimentLoop(
 
       let round: RoundResult;
       try {
-        round = await executeExperimentRound(adapter, i, useWeinberg, isControl, signal, config.roundTimeoutMs, config.initialState, config.asymmetry, config.nonlinearModel);
+        round = await executeExperimentRound(adapter, i, useWeinberg, isControl, signal, config.roundTimeoutMs, config.initialState, config.asymmetry, config.nonlinearModel, config.evolutionSteps);
       } catch (err: any) {
         log(`Skipping round ${i} after all retries failed: ${err.message}`);
         continue;
@@ -708,6 +710,7 @@ async function executeExperimentRound(
   initialState?: string,
   asymmetry?: number,
   nonlinearModel?: string,
+  evolutionSteps?: number,
 ): Promise<RoundResult> {
   const maxRetries = 3;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -724,7 +727,7 @@ async function executeExperimentRound(
       });
 
       return await Promise.race([
-        adapter.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel),
+        adapter.executeRound(roundIndex, useWeinberg, isControl, initialState, asymmetry, nonlinearModel, evolutionSteps),
         timeoutPromise,
       ]);
     } catch (err: any) {
