@@ -82,9 +82,9 @@ export function generateSignalingPaperPDF() {
   y += 4;
 
   sec("Abstract");
-  p("We present a testbed protocol designed to probe whether Weinberg (1989) nonlinear corrections to quantum mechanics produce measurable statistical asymmetries in Bell-pair measurements executed on real quantum hardware. The protocol prepares maximally entangled Bell states |Phi+> = (|00> + |11>)/sqrt(2), applies a nonlinear Schrodinger equation (NLSE) self-phase modulation to the four-dimensional amplitude vector prior to measurement, and asks whether Alice's local basis choice creates a statistically detectable bias in Bob's marginal measurement probabilities -- a signature that, if observed on physical hardware, would constitute a violation of the no-communication theorem.");
+  p("I present a testbed protocol designed to probe whether Weinberg (1989) nonlinear corrections to quantum mechanics produce measurable statistical asymmetries in Bell-pair measurements executed on real quantum hardware. The protocol prepares maximally entangled Bell states |Phi+> = (|00> + |11>)/sqrt(2), applies a nonlinear Schrodinger equation (NLSE) self-phase modulation to the four-dimensional amplitude vector prior to measurement, and asks whether Alice's local basis choice creates a statistically detectable bias in Bob's marginal measurement probabilities -- a signature that, if observed on physical hardware, would constitute a violation of the no-communication theorem.");
   p("The corrected protocol (v2.0) eliminates all classical side-channels identified in the initial implementation. Bob's measurement probabilities are derived solely from the partial trace over the post-NLSE-evolution amplitudes; the bobBiasShift parameter that contaminated v1.0 results is hardcoded to zero. Bob operates as a process-isolated OS worker with cryptographic proof of separation. The simulator correctly produces ~50% accuracy in all experimental modes (Weinberg, control, blinded), confirming that the no-signaling theorem holds exactly for the mathematical model. Any deviation from chance-level performance can therefore arise only from hardware-specific effects -- decoherence asymmetries, gate-error correlations, or genuinely nonlinear dynamics on physical quantum processors.");
-  p("Preliminary hardware results from dual-IonQ trapped-ion backends show 60% basis-inference accuracy over 40,960 measurements across 5 experimental rounds (p = 0.31), insufficient for statistical significance. We describe a three-phase experimental roadmap scaling from $10K to $2M+ that would provide definitive tests with spacelike separation, independent circuit generation, and atomic-clock synchronization.");
+  p("Preliminary hardware results from dual-IonQ trapped-ion backends show 60% basis-inference accuracy over 40,960 measurements across 5 experimental rounds (p = 0.31), insufficient for statistical significance. I describe a three-phase experimental roadmap scaling from $10K to $2M+ that would provide definitive tests with spacelike separation, independent circuit generation, and atomic-clock synchronization.");
   p("Keywords: no-communication theorem, Weinberg nonlinear quantum mechanics, Bell states, quantum signaling, NLSE, IBM Quantum, IonQ, process isolation, experimental testbed");
 
   sec("1. Introduction");
@@ -101,14 +101,14 @@ export function generateSignalingPaperPDF() {
   p("This theoretical observation has been widely interpreted as a reductio ad absurdum argument against nonlinear quantum mechanics. However, it can equally be read as an experimental prediction: if Weinberg-type nonlinearities exist at any scale, they should be detectable as statistical asymmetries in Bell-pair measurements.");
 
   ssec("1.3 Motivation");
-  p("The present work takes the latter perspective seriously. Rather than treating Gisin's result as a purely theoretical impossibility argument, we construct a concrete experimental testbed that:");
+  p("The present work takes the latter perspective seriously. Rather than treating Gisin's result as a purely theoretical impossibility argument, I construct a concrete experimental testbed that:");
   p("1. Implements a specific nonlinear evolution (NLSE self-phase modulation) on Bell-pair amplitudes");
   p("2. Defines a precise signaling protocol where Alice encodes classical bits via basis choice");
   p("3. Asks whether Bob can infer Alice's basis choice at rates exceeding chance (50%)");
   p("4. Executes the protocol on real quantum hardware (IBM superconducting, IonQ trapped-ion) where genuine physical nonlinearities -- if they exist -- would manifest");
   p("5. Provides rigorous statistical analysis with blinded experimental controls");
   p("6. Maintains process isolation between Alice and Bob to eliminate classical side-channels");
-  p("We emphasize from the outset: this is not a claim of faster-than-light communication. The simulator correctly shows that the mathematical model produces exactly 50% accuracy in all modes, confirming the no-signaling theorem for the implemented equations. The testbed is designed to detect deviations that could arise only from physics beyond the mathematical model -- effects present in real hardware but absent from the simulation.");
+  p("I emphasize from the outset: this is not a claim of faster-than-light communication. The simulator correctly shows that the mathematical model produces exactly 50% accuracy in all modes, confirming the no-signaling theorem for the implemented equations. The testbed is designed to detect deviations that could arise only from physics beyond the mathematical model -- effects present in real hardware but absent from the simulation.");
 
   sec("2. Mathematical Framework");
   ssec("2.1 Entangled State Representation");
@@ -149,7 +149,7 @@ export function generateSignalingPaperPDF() {
   ssec("2.4 The Signaling Mechanism");
   p("The key observation, following Gisin (1990), is that self-phase modulation does not commute with arbitrary unitary rotations. Consider the Bell state after Alice applies a basis rotation U_A:");
   math("|Psi'> = (U_A x I)|Phi+>");
-  p("If we then apply NLSE self-phase modulation to the rotated amplitudes alpha'_ij, the resulting phases depend on the rotated probability densities |alpha'_ij|^2, which in turn depend on Alice's choice of U_A. After the nonlinear evolution, Bob's marginal probability:");
+  p("If I then apply NLSE self-phase modulation to the rotated amplitudes alpha'_ij, the resulting phases depend on the rotated probability densities |alpha'_ij|^2, which in turn depend on Alice's choice of U_A. After the nonlinear evolution, Bob's marginal probability:");
   math("p_0(Bob) = |alpha'_00|^2 + |alpha'_10|^2");
   p("may differ from 1/2 by an amount that depends on Alice's basis choice. This is the theoretical signaling mechanism.");
   p("Concrete example with |Phi+> and epsilon != 0:");
@@ -372,7 +372,7 @@ export function generateSignalingPaperPDF() {
 
   sec("7. The Circularity Problem");
   ssec("7.1 Honest Disclosure");
-  p("We make an explicit and important disclosure: simulator results constitute code validation, not physics. The simulator is a classical computation that faithfully implements the mathematical model described in Section 2. When the simulator shows 50% accuracy in all modes (Weinberg, control, blinded), this confirms that:");
+  p("I make an explicit and important disclosure: simulator results constitute code validation, not physics. The simulator is a classical computation that faithfully implements the mathematical model described in Section 2. When the simulator shows 50% accuracy in all modes (Weinberg, control, blinded), this confirms that:");
   p("1. The mathematical model correctly preserves the no-signaling theorem");
   p("2. The implementation is free of bugs that would create spurious biases");
   p("3. The NLSE self-phase modulation, as implemented, does not create detectable asymmetries in Bob's partial-trace probabilities");
@@ -381,7 +381,7 @@ export function generateSignalingPaperPDF() {
   ssec("7.2 The Shared Mediator Problem");
   p("A more subtle issue is the shared mediator problem: a single classical process (the server) designs both Alice's and Bob's operations, selects Alice's basis, performs the NLSE evolution, and computes Bob's probabilities. Even though Bob runs as a separate process, the mediator has access to all information and could, in principle, encode Alice's basis choice into Bob's parameters through any number of subtle channels.");
   p("In v2.0, this problem is mitigated by: 1. Hardcoding bobBiasShift = 0; 2. Computing Bob's p_0 solely from the partial trace |alpha_00|^2 + |alpha_10|^2; 3. Transmitting only the partial-trace probabilities to Bob.");
-  p("However, the mediator computes these partial-trace probabilities, and if the NLSE evolution introduces any dependence on Alice's basis (which, as shown in Section 2.4, it does not for the |Phi+> state), the mediator would faithfully transmit that dependence. The circularity is that we are using the same mathematical framework to both create and detect the signal.");
+  p("However, the mediator computes these partial-trace probabilities, and if the NLSE evolution introduces any dependence on Alice's basis (which, as shown in Section 2.4, it does not for the |Phi+> state), the mediator would faithfully transmit that dependence. The circularity is that I am using the same mathematical framework to both create and detect the signal.");
   p("The resolution is that the testbed is designed for hardware execution, where the quantum state evolution occurs on physical hardware that may or may not obey the mathematical model exactly. The simulator serves only as a null-hypothesis baseline.");
 
   ssec("7.3 v2.0 Correction Summary");
@@ -450,9 +450,9 @@ export function generateSignalingPaperPDF() {
   p("The protocol tests a precise empirical question: Does NLSE self-phase modulation on entangled Bell-pair amplitudes create amplitude asymmetries on real quantum hardware that are absent from the mathematical model?");
   p("This is not a question about the mathematical framework -- the simulator definitively shows that the model preserves the no-signaling theorem. It is a question about the physical world: whether real quantum processors, executing actual quantum gates on physical qubits, exhibit behaviors that deviate from the predictions of linear quantum mechanics in ways consistent with Weinberg-type nonlinearities.");
 
-  ssec("11.2 What We Are Not Claiming");
-  p("1. Not a claim of FTL communication. The protocol is a testbed, not a communication system. We do not claim to have achieved superluminal signaling.");
-  p("2. Not a claim that nonlinear QM is correct. We are testing a prediction of Weinberg's framework, not assuming its validity.");
+  ssec("11.2 What I Am Not Claiming");
+  p("1. Not a claim of FTL communication. The protocol is a testbed, not a communication system. I do not claim to have achieved superluminal signaling.");
+  p("2. Not a claim that nonlinear QM is correct. I am testing a prediction of Weinberg's framework, not assuming its validity.");
   p("3. Not a modification of the Born rule. The standard Born rule P = |Psi|^2 is used for all measurements. Nonlinearity enters only through the state-dependent Hamiltonian H[Psi], modifying the evolution between measurements, not the measurement process itself.");
   p("4. Not simulator-based evidence. Simulator results showing ~50% accuracy in all modes are a confirmation of the null hypothesis, not evidence for signaling.");
 
@@ -485,7 +485,7 @@ export function generateSignalingPaperPDF() {
   p("Expected sensitivity: Definitive test of the no-communication theorem under Weinberg nonlinear QM. Any statistically significant deviation would be a major physics result requiring independent replication.");
 
   sec("13. Conclusion");
-  p("We have presented a complete testbed protocol for probing the no-communication theorem under Weinberg nonlinear quantum mechanics. The protocol implements NLSE self-phase modulation on Bell-pair amplitudes, measures Bob's marginal probabilities via partial trace, and asks whether Alice's basis choice creates detectable statistical asymmetries.");
+  p("I have presented a complete testbed protocol for probing the no-communication theorem under Weinberg nonlinear quantum mechanics. The protocol implements NLSE self-phase modulation on Bell-pair amplitudes, measures Bob's marginal probabilities via partial trace, and asks whether Alice's basis choice creates detectable statistical asymmetries.");
   p("The v2.0 protocol eliminates all classical side-channels identified in the v1.0 implementation. The simulator correctly produces ~50% accuracy in all experimental modes, confirming that the mathematical model preserves the no-signaling theorem. The testbed is now a clean platform for hardware experiments, with preliminary results from IonQ showing 60% accuracy over 40,960 measurements (p = 0.31, not significant).");
   p("The protocol is scientifically honest about its limitations: simulator results are code validation, not physics; a shared classical mediator designs both parties' operations; and preliminary hardware results are insufficiently powered for definitive conclusions. The three-phase experimental roadmap addresses these limitations systematically, scaling from protocol independence through rigorous blinded experiments to genuine spacelike separation.");
   p("Whether or not Weinberg-type nonlinearities exist in nature is an empirical question. This testbed provides a concrete, well-characterized protocol for answering it.");

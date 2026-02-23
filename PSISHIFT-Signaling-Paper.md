@@ -8,11 +8,11 @@
 
 ## Abstract
 
-We present a testbed protocol designed to probe whether Weinberg (1989) nonlinear corrections to quantum mechanics produce measurable statistical asymmetries in Bell-pair measurements executed on real quantum hardware. The protocol prepares maximally entangled Bell states |Φ+⟩ = (|00⟩ + |11⟩)/√2, applies a nonlinear Schrödinger equation (NLSE) self-phase modulation to the four-dimensional amplitude vector prior to measurement, and asks whether Alice's local basis choice creates a statistically detectable bias in Bob's marginal measurement probabilities — a signature that, if observed on physical hardware, would constitute a violation of the no-communication theorem.
+I present a testbed protocol designed to probe whether Weinberg (1989) nonlinear corrections to quantum mechanics produce measurable statistical asymmetries in Bell-pair measurements executed on real quantum hardware. The protocol prepares maximally entangled Bell states |Φ+⟩ = (|00⟩ + |11⟩)/√2, applies a nonlinear Schrödinger equation (NLSE) self-phase modulation to the four-dimensional amplitude vector prior to measurement, and asks whether Alice's local basis choice creates a statistically detectable bias in Bob's marginal measurement probabilities — a signature that, if observed on physical hardware, would constitute a violation of the no-communication theorem.
 
 The corrected protocol (v2.0) eliminates all classical side-channels identified in the initial implementation. Bob's measurement probabilities are derived solely from the partial trace over the post-NLSE-evolution amplitudes; the `bobBiasShift` parameter that contaminated v1.0 results is hardcoded to zero. Bob operates as a process-isolated OS worker with cryptographic proof of separation. The simulator correctly produces ~50% accuracy in all experimental modes (Weinberg, control, blinded), confirming that the no-signaling theorem holds exactly for the mathematical model. Any deviation from chance-level performance can therefore arise only from hardware-specific effects — decoherence asymmetries, gate-error correlations, or genuinely nonlinear dynamics on physical quantum processors.
 
-Preliminary hardware results from dual-IonQ trapped-ion backends show 60% basis-inference accuracy over 40,960 measurements across 5 experimental rounds (p = 0.31), insufficient for statistical significance. We describe a three-phase experimental roadmap scaling from $10K to $2M+ that would provide definitive tests with spacelike separation, independent circuit generation, and atomic-clock synchronization.
+Preliminary hardware results from dual-IonQ trapped-ion backends show 60% basis-inference accuracy over 40,960 measurements across 5 experimental rounds (p = 0.31), insufficient for statistical significance. I describe a three-phase experimental roadmap scaling from $10K to $2M+ that would provide definitive tests with spacelike separation, independent circuit generation, and atomic-clock synchronization.
 
 **Keywords:** no-communication theorem, Weinberg nonlinear quantum mechanics, Bell states, quantum signaling, NLSE, IBM Quantum, IonQ, process isolation, experimental testbed
 
@@ -46,7 +46,7 @@ This theoretical observation has been widely interpreted as a reductio ad absurd
 
 ### 1.3 Motivation
 
-The present work takes the latter perspective seriously. Rather than treating Gisin's result as a purely theoretical impossibility argument, we construct a concrete experimental testbed that:
+The present work takes the latter perspective seriously. Rather than treating Gisin's result as a purely theoretical impossibility argument, I construct a concrete experimental testbed that:
 
 1. Implements a specific nonlinear evolution (NLSE self-phase modulation) on Bell-pair amplitudes
 2. Defines a precise signaling protocol where Alice encodes classical bits via basis choice
@@ -55,7 +55,7 @@ The present work takes the latter perspective seriously. Rather than treating Gi
 5. Provides rigorous statistical analysis with blinded experimental controls
 6. Maintains process isolation between Alice and Bob to eliminate classical side-channels
 
-We emphasize from the outset: *this is not a claim of faster-than-light communication*. The simulator correctly shows that the mathematical model produces exactly 50% accuracy in all modes, confirming the no-signaling theorem for the implemented equations. The testbed is designed to detect deviations that could arise only from physics beyond the mathematical model — effects present in real hardware but absent from the simulation.
+I emphasize from the outset: *this is not a claim of faster-than-light communication*. The simulator correctly shows that the mathematical model produces exactly 50% accuracy in all modes, confirming the no-signaling theorem for the implemented equations. The testbed is designed to detect deviations that could arise only from physics beyond the mathematical model — effects present in real hardware but absent from the simulation.
 
 ---
 
@@ -141,7 +141,7 @@ The key observation, following Gisin (1990), is that self-phase modulation does 
 |Ψ'⟩ = (U_A ⊗ I)|Φ+⟩
 ```
 
-If we then apply NLSE self-phase modulation to the rotated amplitudes α'_ij, the resulting phases depend on the *rotated* probability densities |α'_ij|², which in turn depend on Alice's choice of U_A. After the nonlinear evolution, Bob's marginal probability:
+If I then apply NLSE self-phase modulation to the rotated amplitudes α'_ij, the resulting phases depend on the *rotated* probability densities |α'_ij|², which in turn depend on Alice's choice of U_A. After the nonlinear evolution, Bob's marginal probability:
 
 ```
 p₀(Bob) = |α'₀₀|² + |α'₁₀|²
@@ -639,7 +639,7 @@ The experiment engine exposes a RESTful API:
 
 ### 7.1 Honest Disclosure
 
-We make an explicit and important disclosure: **simulator results constitute code validation, not physics.** The simulator is a classical computation that faithfully implements the mathematical model described in Section 2. When the simulator shows 50% accuracy in all modes (Weinberg, control, blinded), this confirms that:
+I make an explicit and important disclosure: **simulator results constitute code validation, not physics.** The simulator is a classical computation that faithfully implements the mathematical model described in Section 2. When the simulator shows 50% accuracy in all modes (Weinberg, control, blinded), this confirms that:
 
 1. The mathematical model correctly preserves the no-signaling theorem
 2. The implementation is free of bugs that would create spurious biases
@@ -657,7 +657,7 @@ In v2.0, this problem is mitigated by:
 2. Computing Bob's p₀ solely from the partial trace `|α₀₀|² + |α₁₀|²`
 3. Transmitting only the partial-trace probabilities to Bob
 
-However, the mediator *computes* these partial-trace probabilities, and if the NLSE evolution introduces any dependence on Alice's basis (which, as shown in Section 2.4, it does not for the |Φ+⟩ state), the mediator would faithfully transmit that dependence. The circularity is that we are using the same mathematical framework to both *create* and *detect* the signal.
+However, the mediator *computes* these partial-trace probabilities, and if the NLSE evolution introduces any dependence on Alice's basis (which, as shown in Section 2.4, it does not for the |Φ+⟩ state), the mediator would faithfully transmit that dependence. The circularity is that I am using the same mathematical framework to both *create* and *detect* the signal.
 
 The resolution is that the testbed is designed for hardware execution, where the quantum state evolution occurs on physical hardware that may or may not obey the mathematical model exactly. The simulator serves only as a null-hypothesis baseline.
 
@@ -800,11 +800,11 @@ The protocol tests a precise empirical question:
 
 This is not a question about the mathematical framework — the simulator definitively shows that the model preserves the no-signaling theorem. It is a question about the physical world: whether real quantum processors, executing actual quantum gates on physical qubits, exhibit behaviors that deviate from the predictions of linear quantum mechanics in ways consistent with Weinberg-type nonlinearities.
 
-### 11.2 What We Are Not Claiming
+### 11.2 What I Am Not Claiming
 
-1. **Not a claim of FTL communication.** The protocol is a testbed, not a communication system. We do not claim to have achieved superluminal signaling.
+1. **Not a claim of FTL communication.** The protocol is a testbed, not a communication system. I do not claim to have achieved superluminal signaling.
 
-2. **Not a claim that nonlinear QM is correct.** We are testing a prediction of Weinberg's framework, not assuming its validity.
+2. **Not a claim that nonlinear QM is correct.** I am testing a prediction of Weinberg's framework, not assuming its validity.
 
 3. **Not a modification of the Born rule.** The standard Born rule P = |Ψ|² is used for all measurements. Nonlinearity enters *only* through the state-dependent Hamiltonian H[Ψ], modifying the evolution between measurements, not the measurement process itself.
 
@@ -900,7 +900,7 @@ In the mathematical model (simulator), these phase shifts cancel exactly under t
 
 ## 13. Conclusion
 
-We have presented a complete testbed protocol for probing the no-communication theorem under Weinberg nonlinear quantum mechanics. The protocol implements NLSE self-phase modulation on Bell-pair amplitudes, measures Bob's marginal probabilities via partial trace, and asks whether Alice's basis choice creates detectable statistical asymmetries.
+I have presented a complete testbed protocol for probing the no-communication theorem under Weinberg nonlinear quantum mechanics. The protocol implements NLSE self-phase modulation on Bell-pair amplitudes, measures Bob's marginal probabilities via partial trace, and asks whether Alice's basis choice creates detectable statistical asymmetries.
 
 The v2.0 protocol eliminates all classical side-channels identified in the v1.0 implementation. The simulator correctly produces ~50% accuracy in all experimental modes, confirming that the mathematical model preserves the no-signaling theorem. The testbed is now a clean platform for hardware experiments, with preliminary results from IonQ showing 60% accuracy over 40,960 measurements (p = 0.31, not significant).
 
