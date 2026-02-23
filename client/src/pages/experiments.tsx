@@ -430,12 +430,15 @@ export default function Experiments() {
                   <SelectContent>
                     <SelectItem value="weinberg">Weinberg NLSE</SelectItem>
                     <SelectItem value="doebner-goldin">Doebner-Goldin</SelectItem>
+                    <SelectItem value="psishift">PSISHIFT (Entanglement Feedback)</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
                   {formNonlinearModel === 'weinberg'
                     ? 'Self-interaction: phase \u221D |\u03C8|\u00B2 (\u03C7=0.12)'
-                    : 'Diffusion currents + logarithmic nonlinearity'}
+                    : formNonlinearModel === 'psishift'
+                      ? 'Concurrence-driven amplitude mixing + subsystem feedback'
+                      : 'Diffusion currents + logarithmic nonlinearity'}
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -650,6 +653,9 @@ function RunRow({
         )}
         {run.config?.nonlinearModel === 'doebner-goldin' && (
           <Badge variant="outline" className="ml-1 text-xs">D-G</Badge>
+        )}
+        {run.config?.nonlinearModel === 'psishift' && (
+          <Badge variant="outline" className="ml-1 text-xs bg-purple-500/10 text-purple-400 border-purple-500/30">PSI</Badge>
         )}
       </td>
       <td className="py-2 px-2">

@@ -449,7 +449,7 @@ export interface ExperimentConfig {
   roundTimeoutMs: number;
   initialState?: 'symmetric' | 'asymmetric';
   asymmetry?: number;
-  nonlinearModel?: 'weinberg' | 'doebner-goldin';
+  nonlinearModel?: 'weinberg' | 'doebner-goldin' | 'psishift';
 }
 
 function getDefaultRoundTimeoutMs(backend: ExperimentConfig['backend']): number {
@@ -481,7 +481,7 @@ export async function startExperiment(config?: Partial<ExperimentConfig>): Promi
   if (!config?.roundTimeoutMs) {
     cfg.roundTimeoutMs = getDefaultRoundTimeoutMs(cfg.backend);
   }
-  if (cfg.nonlinearModel && !['weinberg', 'doebner-goldin'].includes(cfg.nonlinearModel)) {
+  if (cfg.nonlinearModel && !['weinberg', 'doebner-goldin', 'psishift'].includes(cfg.nonlinearModel)) {
     cfg.nonlinearModel = 'weinberg';
   }
   const runId = `EXP-${randomUUID().slice(0, 8)}`;
@@ -506,7 +506,7 @@ export async function startExperiment(config?: Partial<ExperimentConfig>): Promi
 
   resetDynamicEpsilon(0.01);
   const stateLabel = cfg.initialState === 'asymmetric' ? `asymmetric (a=${cfg.asymmetry ?? 0.2})` : 'symmetric |Φ+⟩';
-  const modelLabel = cfg.nonlinearModel === 'doebner-goldin' ? 'Doebner-Goldin' : 'Weinberg NLSE';
+  const modelLabel = cfg.nonlinearModel === 'doebner-goldin' ? 'Doebner-Goldin' : cfg.nonlinearModel === 'psishift' ? 'PSISHIFT' : 'Weinberg NLSE';
   log(`Starting experiment ${runId} in '${cfg.mode}' mode, model: ${modelLabel}, state: ${stateLabel}, target: ${cfg.targetRounds} rounds (epsilon reset to baseline)`);
 
   runExperimentLoop(runId, cfg, blindingKey, abortController.signal).catch(err => {
