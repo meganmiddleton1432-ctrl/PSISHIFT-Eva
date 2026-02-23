@@ -435,6 +435,7 @@ export default function Experiments() {
                     <SelectItem value="doebner-goldin">Doebner-Goldin</SelectItem>
                     <SelectItem value="psishift">PSISHIFT (Entanglement Feedback)</SelectItem>
                     <SelectItem value="adaptive-psishift">Adaptive PSISHIFT (Coupling \u221D C\u00B2)</SelectItem>
+                    <SelectItem value="hybrid-psishift">Hybrid PSISHIFT (Weinberg + Mixing)</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
@@ -444,7 +445,9 @@ export default function Experiments() {
                       ? 'Concurrence-driven amplitude mixing + subsystem feedback'
                       : formNonlinearModel === 'adaptive-psishift'
                         ? 'Coupling scales with concurrence\u00B2 \u2014 self-amplifying feedback loop'
-                        : 'Diffusion currents + logarithmic nonlinearity'}
+                        : formNonlinearModel === 'hybrid-psishift'
+                          ? 'Weinberg phase kicks + entanglement-driven amplitude mixing'
+                          : 'Diffusion currents + logarithmic nonlinearity'}
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -682,6 +685,9 @@ function RunRow({
         )}
         {run.config?.nonlinearModel === 'adaptive-psishift' && (
           <Badge variant="outline" className="ml-1 text-xs bg-emerald-500/10 text-emerald-400 border-emerald-500/30">A-PSI</Badge>
+        )}
+        {run.config?.nonlinearModel === 'hybrid-psishift' && (
+          <Badge variant="outline" className="ml-1 text-xs bg-cyan-500/10 text-cyan-400 border-cyan-500/30">H-PSI</Badge>
         )}
         {run.config?.evolutionSteps && run.config.evolutionSteps > 1 && (
           <Badge variant="outline" className="ml-1 text-xs bg-amber-500/10 text-amber-400 border-amber-500/30">{run.config.evolutionSteps}×</Badge>
