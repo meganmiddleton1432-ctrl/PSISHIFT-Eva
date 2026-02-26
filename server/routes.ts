@@ -1743,8 +1743,16 @@ export async function registerRoutes(
           userCodes.push(created);
         }
       }
+      const [hadSubscription] = await db.select().from(subscriptionsTable).where(
+        eq(subscriptionsTable.userId, userId)
+      );
+      const filteredCodes = userCodes.filter(c => {
+        if (c.used) return false;
+        if (c.type === 'subscription_safety' && !hadSubscription) return false;
+        return true;
+      });
       res.json({
-        discounts: userCodes.filter(c => !c.used),
+        discounts: filteredCodes,
         purchaseCount,
         isNewUser: purchaseCount === 0,
         isLoyalUser: purchaseCount >= 3,
