@@ -560,7 +560,7 @@ export default function CreditStore() {
 
   const newUserCode = discountsData?.discounts.find(d => d.type === 'new_user');
   const loyalUserCode = discountsData?.discounts.find(d => d.type === 'loyal_user');
-  const otherCodes = discountsData?.discounts.filter(d => d.type === 'post_purchase' || d.type === 'subscription_safety') || [];
+  const otherCodes = discountsData?.discounts.filter(d => d.type === 'post_purchase') || [];
 
   return (
     <div className="min-h-screen bg-background" data-testid="credit-store-page">
