@@ -3,6 +3,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
 import * as path from "path";
+import * as fs from "fs";
 import { evaluateRequest, getRefusalLog } from './autonomy-evaluator';
 import { precomputeReasoning, CognitiveIntent, HardwareSensory } from './cognitive-engine';
 import { z } from "zod";
@@ -1243,6 +1244,16 @@ export async function registerRoutes(
 
   app.get('/api/version', (_req, res) => {
     res.json({ version: BUILD_VERSION, timestamp: Date.now() });
+  });
+
+  app.get('/api/download/narrative-pdf', (_req, res) => {
+    const pdfPath = path.resolve('public/PSISHIFT-Eva-Phase1-Narrative.pdf');
+    if (!fs.existsSync(pdfPath)) {
+      return res.status(404).json({ error: 'PDF not yet generated' });
+    }
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'attachment; filename="PSISHIFT-Eva-Phase1-Narrative.pdf"');
+    fs.createReadStream(pdfPath).pipe(res);
   });
 
   app.get('/api/feature-flags', isAuthenticated, (_req, res) => {

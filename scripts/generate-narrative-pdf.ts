@@ -21,7 +21,7 @@ const doc = new PDFDocument({
   margins: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN },
   info: {
     Title: 'PSISHIFT-Eva: Testing Nonlinear Quantum Mechanics via Entanglement-Feedback Evolution on Real Quantum Hardware',
-    Author: 'Independent Researcher',
+    Author: 'Megan Middleton',
     Subject: 'Google Quantum AI Competition - Phase I Narrative Document',
   },
   bufferPages: true,
@@ -106,7 +106,7 @@ doc.moveDown(2);
 doc.font('Times-Bold').fontSize(FONT_SIZE_BODY);
 doc.text('Authors and Affiliations:', { align: 'center' });
 doc.font('Times-Roman').fontSize(FONT_SIZE_BODY);
-doc.text('[Author Name], Independent Researcher', { align: 'center' });
+doc.text('Megan Middleton, Independent Researcher', { align: 'center' });
 doc.moveDown(1.5);
 
 doc.font('Times-Bold').fontSize(FONT_SIZE_BODY);
@@ -411,14 +411,14 @@ addHeading('I. References');
 const references = [
   '[1] S. Weinberg, "Testing Quantum Mechanics," Annals of Physics 194, 336\u2013386 (1989).',
   '[2] N. Gisin, "Weinberg\u2019s non-linear quantum mechanics and supraluminal communications," Physics Letters A 143, 1\u20132 (1990).',
-  '[3] J. J. Bollinger et al., "Testing the linearity of quantum mechanics by rf spectroscopy of the 9Be+ ground state," Physical Review Letters 63, 1031 (1989).',
-  '[4] T. F. Jordan, "Why quantum dynamics is linear," Journal of Physics A 39, 7 (2006).',
+  '[3] J. J. Bollinger, D. J. Heinzen, W. M. Itano, S. L. Gilbert, and D. J. Wineland, "Test of the linearity of quantum mechanics by rf spectroscopy of the 9Be+ ground state," Physical Review Letters 63, 1031\u20131034 (1989).',
+  '[4] T. F. Jordan, "Why quantum dynamics is linear," Journal of Physics: Conference Series 196, 012010 (2009).',
   '[5] A. Kent, "Nonlinearity without superluminality," Physical Review A 72, 012108 (2005).',
-  '[6] D. S. Abrams and S. Lloyd, "Nonlinear Quantum Mechanics Implies Polynomial-Time Solution for NP-Complete and #P Problems," Physical Review Letters 81, 3992 (1998).',
-  '[7] G. C. Ghirardi, A. Rimini, and T. Weber, "Unified dynamics for microscopic and macroscopic systems," Physical Review D 34, 470 (1986).',
+  '[6] D. S. Abrams and S. Lloyd, "Nonlinear Quantum Mechanics Implies Polynomial-Time Solution for NP-Complete and #P Problems," Physical Review Letters 81, 3992\u20133995 (1998).',
+  '[7] G. C. Ghirardi, A. Rimini, and T. Weber, "Unified dynamics for microscopic and macroscopic systems," Physical Review D 34, 470\u2013491 (1986).',
   '[8] R. Penrose, "On Gravity\u2019s Role in Quantum State Reduction," General Relativity and Gravitation 28, 581\u2013600 (1996).',
   '[9] H.-D. Doebner and G. A. Goldin, "On a general nonlinear Schr\u00F6dinger equation admitting diffusion currents," Physics Letters A 162, 397\u2013401 (1992).',
-  '[10] W. K. Wootters, "Entanglement of Formation of an Arbitrary State of Two Qubits," Physical Review Letters 80, 2245 (1998).',
+  '[10] W. K. Wootters, "Entanglement of Formation of an Arbitrary State of Two Qubits," Physical Review Letters 80, 2245\u20132248 (1998).',
 ];
 
 for (const ref of references) {
