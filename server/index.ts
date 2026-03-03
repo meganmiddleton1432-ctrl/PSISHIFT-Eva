@@ -3,6 +3,7 @@ import cookieParser from "cookie-parser";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import { initQuantumWorkerPool } from "./workers/worker-pool";
 
 const app = express();
 const httpServer = createServer(app);
@@ -78,6 +79,11 @@ app.get('/health', (_req, res) => {
 });
 
 (async () => {
+  initQuantumWorkerPool().then(pool => {
+    if (pool) log('Quantum worker pool initialized');
+    else log('Quantum worker pool unavailable, using main-thread fallback');
+  }).catch(() => {});
+
   if (process.env.NODE_ENV === "production") {
     serveStatic(app);
 

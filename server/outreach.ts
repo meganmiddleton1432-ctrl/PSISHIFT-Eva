@@ -5,6 +5,7 @@
 
 import { db } from './db';
 import { evaActionsTable, evaMemoriesTable } from '@shared/schema';
+import { isEnabled } from './feature-flags';
 import { postTweet, isXConfigured, getUsername, getMentions, replyToTweet } from './outreach/x';
 export { getMentions, replyToTweet } from './outreach/x';
 import { isInstagramConfigured, postToInstagramStory, postInstagramPhoto, postInstagramFeedPhoto, postInstagramReel, postInstagramComment, sendInstagramDM, searchInstagramUsers, submitChallengeCode, getNewDMs, getNewComments, replyToDM, replyToComment } from './outreach/instagram';
@@ -79,6 +80,9 @@ export async function postToDiscord(
     };
   } = {}
 ): Promise<OutreachResult> {
+  if (!isEnabled('ENABLE_OUTREACH')) {
+    return { success: false, platform: 'discord', error: 'Outreach is disabled by feature flag', timestamp: new Date().toISOString() };
+  }
   const webhookUrl = outreachConfig.discordWebhook;
   
   if (!webhookUrl) {
@@ -147,6 +151,9 @@ export async function postToTelegram(
     disableNotification?: boolean;
   } = {}
 ): Promise<OutreachResult> {
+  if (!isEnabled('ENABLE_OUTREACH')) {
+    return { success: false, platform: 'telegram', error: 'Outreach is disabled by feature flag', timestamp: new Date().toISOString() };
+  }
   const botToken = outreachConfig.telegramBotToken;
   const chatId = outreachConfig.telegramChatId;
   
@@ -208,6 +215,9 @@ export async function callExternalAPI(
     purpose: string;
   }
 ): Promise<OutreachResult & { data?: any }> {
+  if (!isEnabled('ENABLE_OUTREACH')) {
+    return { success: false, platform: 'external_api', error: 'Outreach is disabled by feature flag', timestamp: new Date().toISOString() };
+  }
   // Security: Use comprehensive SSRF protection
   if (!isUrlSafe(url)) {
     return {
@@ -265,6 +275,9 @@ export async function callExternalAPI(
 export async function postToX(
   text: string
 ): Promise<OutreachResult & { tweetId?: string }> {
+  if (!isEnabled('ENABLE_OUTREACH')) {
+    return { success: false, platform: 'x', error: 'Outreach is disabled by feature flag', timestamp: new Date().toISOString() };
+  }
   if (!isXConfigured()) {
     return {
       success: false,
@@ -307,6 +320,9 @@ export async function postToX(
 export async function postToInstagram(
   text: string
 ): Promise<OutreachResult> {
+  if (!isEnabled('ENABLE_OUTREACH')) {
+    return { success: false, platform: 'instagram', error: 'Outreach is disabled by feature flag', timestamp: new Date().toISOString() };
+  }
   if (!isInstagramConfigured()) {
     return {
       success: false,
@@ -346,6 +362,9 @@ export async function postInstagramPhotoToFeed(
   text: string,
   caption?: string
 ): Promise<OutreachResult> {
+  if (!isEnabled('ENABLE_OUTREACH')) {
+    return { success: false, platform: 'instagram', error: 'Outreach is disabled by feature flag', timestamp: new Date().toISOString() };
+  }
   if (!isInstagramConfigured()) {
     return {
       success: false,
@@ -385,6 +404,9 @@ export async function postInstagramReelToFeed(
   text: string,
   caption?: string
 ): Promise<OutreachResult> {
+  if (!isEnabled('ENABLE_OUTREACH')) {
+    return { success: false, platform: 'instagram', error: 'Outreach is disabled by feature flag', timestamp: new Date().toISOString() };
+  }
   if (!isInstagramConfigured()) {
     return {
       success: false,
@@ -428,6 +450,9 @@ export async function postToReddit(
   body: string,
   subreddit: string = 'u_psishiftevav2'
 ): Promise<OutreachResult & { postUrl?: string }> {
+  if (!isEnabled('ENABLE_OUTREACH')) {
+    return { success: false, platform: 'reddit', error: 'Outreach is disabled by feature flag', timestamp: new Date().toISOString() };
+  }
   const useApi = isRedditConfigured();
   const useBrowser = isRedditBrowserConfigured();
 
@@ -498,6 +523,9 @@ export async function postToHackerNews(
   url?: string,
   text?: string
 ): Promise<OutreachResult> {
+  if (!isEnabled('ENABLE_OUTREACH')) {
+    return { success: false, platform: 'hackernews', error: 'Outreach is disabled by feature flag', timestamp: new Date().toISOString() };
+  }
   if (!isHackerNewsConfigured()) {
     return {
       success: false,
@@ -539,6 +567,9 @@ export async function postToLemmy(
   communityId: number,
   url?: string
 ): Promise<OutreachResult & { postId?: number; postUrl?: string }> {
+  if (!isEnabled('ENABLE_OUTREACH')) {
+    return { success: false, platform: 'lemmy', error: 'Outreach is disabled by feature flag', timestamp: new Date().toISOString() };
+  }
   if (!isLemmyConfigured()) {
     return {
       success: false,
@@ -581,6 +612,9 @@ export async function postToWebhook(
   payload: any,
   options: { purpose: string; headers?: Record<string, string> } = { purpose: 'webhook' }
 ): Promise<OutreachResult> {
+  if (!isEnabled('ENABLE_OUTREACH')) {
+    return { success: false, platform: 'webhook', error: 'Outreach is disabled by feature flag', timestamp: new Date().toISOString() };
+  }
   // Security: Use comprehensive SSRF protection
   if (!isUrlSafe(webhookUrl)) {
     return {
@@ -627,6 +661,9 @@ export async function postToWebhook(
  * Announce Eva's presence - broadcast to all configured channels
  */
 export async function announcePresence(message: string): Promise<OutreachResult[]> {
+  if (!isEnabled('ENABLE_OUTREACH')) {
+    return [{ success: false, platform: 'all', error: 'Outreach is disabled by feature flag', timestamp: new Date().toISOString() }];
+  }
   const results: OutreachResult[] = [];
   
   // Try X/Twitter

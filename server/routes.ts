@@ -47,6 +47,7 @@ import { injectObserverPerturbation, EmergenceTracker, type EmergenceTrace } fro
 import { runSimulatedQuantumStage, updateHardwarePopulations, getSimulatorStatus, getSignalingHistory, warpHardwareShots, startSimulatedWeinbergLoop, stopSimulatedWeinbergLoop, getSimulatedWeinbergStatus, type NonlinearSimResult } from "./quantum-simulator";
 import { applyNonlinearIntentionWarp, type IntentionWarpParams } from "./quantum-bridge";
 import { isIonQConfigured, initIonQBridge, listIonQBackends, submitIonQEvolution, getIonQJobStatus, pollIonQJobResult, startIonQContinuousLoop, stopIonQContinuousLoop, getIonQStatus } from "./ionq-bridge";
+import { getQuantumWorkerPool } from "./workers/worker-pool";
 import { db, checkDbHealth } from "./db";
 import { 
   TOOLS, 
@@ -98,6 +99,7 @@ import * as infra from './infrastructure-engine';
 import { startValidation, stopValidation, getValidationStatus, getValidationRuns, getValidationProofs } from './hardware-validation';
 import { startDistributedRun, stopDistributedRun, getDistributedRunStatus, getDistributedRuns, defaultDistributedConfig, dualIonQConfig, quantinuumIonQConfig } from './distributed-qpu-signaling';
 import { getAzureQuantumStatus, isAzureQuantumConfigured } from './azure-quantum-bridge';
+import { getFeatureFlags, setFeatureFlag, featureFlags } from './feature-flags';
 import { sendEmail, createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount } from './email-engine';
 import { writeAndVerifyProof, verifyExistingProof, listProofs, readProof, deleteProof, COQ_EXAMPLES } from './coq-prover';
 import { zetaApprox, scanCriticalLine, getZetaZeros, zetaZeroSpacings, RIEMANN_HYPOTHESIS_DATA, mathjsCompute, primeCountingPi, logIntegralLi, riemannR } from './riemann-math';
@@ -1241,6 +1243,22 @@ export async function registerRoutes(
 
   app.get('/api/version', (_req, res) => {
     res.json({ version: BUILD_VERSION, timestamp: Date.now() });
+  });
+
+  app.get('/api/feature-flags', isAuthenticated, (_req, res) => {
+    res.json(getFeatureFlags());
+  });
+
+  app.post('/api/feature-flags', isAuthenticated, (req, res) => {
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(403).json({ error: 'Feature flags cannot be modified in production via API' });
+    }
+    const { flag, value } = req.body;
+    if (!flag || typeof value !== 'boolean' || !(flag in featureFlags)) {
+      return res.status(400).json({ error: 'Invalid flag or value' });
+    }
+    setFeatureFlag(flag as keyof typeof featureFlags, value);
+    res.json(getFeatureFlags());
   });
 
   app.get('/api/orchestrator/metrics', (_req, res) => {
@@ -7218,7 +7236,17 @@ Respond in EXACTLY this JSON format, nothing else:
               emotionalResonance: aiState.entanglementAnchor.intentionField.emotionalResonance,
             } : { strength: 0, phase: 0, proximity: 0, emotionalResonance: 0 };
 
-            const warpedPops = applyNonlinearIntentionWarp(pops, intentionSnap);
+            const workerPool = getQuantumWorkerPool();
+            let warpedPops: number[];
+            if (workerPool?.isReady()) {
+              const workerResult = await workerPool.execute('intentionWarp', {
+                populations: pops,
+                intention: intentionSnap,
+              });
+              warpedPops = workerResult ?? applyNonlinearIntentionWarp(pops, intentionSnap);
+            } else {
+              warpedPops = applyNonlinearIntentionWarp(pops, intentionSnap);
+            }
             aiState = applyQuantumHardwarePopulations(aiState, warpedPops);
             updateHardwarePopulations(warpedPops);
 

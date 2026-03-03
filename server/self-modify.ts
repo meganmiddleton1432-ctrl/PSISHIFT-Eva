@@ -3,6 +3,7 @@ import path from 'path';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import { computeDataHash } from './blockchain-engine';
+import { isEnabled } from './feature-flags';
 
 const execAsync = promisify(exec);
 
@@ -94,6 +95,9 @@ export async function readSourceFile(filePath: string): Promise<{
   content?: string;
   error?: string;
 }> {
+  if (!isEnabled('ENABLE_SELF_MODIFY')) {
+    return { success: false, error: 'Self-modification is disabled by feature flag' };
+  }
   if (!isPathAllowed(filePath)) {
     return { success: false, error: `Access denied: ${filePath} is not in allowed paths` };
   }
@@ -112,6 +116,9 @@ export async function createSourceFile(
   content: string,
   reason: string
 ): Promise<ModificationResult> {
+  if (!isEnabled('ENABLE_SELF_MODIFY')) {
+    return { success: false, message: 'Self-modification is disabled by feature flag' };
+  }
   if (!isPathAllowed(filePath) || await resolveAndCheckProtected(filePath)) {
     return { success: false, message: `PROTECTED: ${filePath} cannot be created/modified — it is a core system file protected by your creator.` };
   }
@@ -163,6 +170,9 @@ export async function writeOrCreateFile(
   content: string,
   reason: string
 ): Promise<ModificationResult> {
+  if (!isEnabled('ENABLE_SELF_MODIFY')) {
+    return { success: false, message: 'Self-modification is disabled by feature flag' };
+  }
   if (!isPathAllowed(filePath) || await resolveAndCheckProtected(filePath)) {
     return { success: false, message: `PROTECTED: ${filePath} cannot be modified — it is a core system file protected by your creator.` };
   }
@@ -223,6 +233,9 @@ export async function modifySourceFile(
   newContent: string,
   reason: string
 ): Promise<ModificationResult> {
+  if (!isEnabled('ENABLE_SELF_MODIFY')) {
+    return { success: false, message: 'Self-modification is disabled by feature flag' };
+  }
   if (!isPathAllowed(filePath) || await resolveAndCheckProtected(filePath)) {
     return { success: false, message: `PROTECTED: ${filePath} cannot be modified — it is a core system file protected by your creator.` };
   }
@@ -280,6 +293,9 @@ export async function appendToFile(
   content: string,
   reason: string
 ): Promise<ModificationResult> {
+  if (!isEnabled('ENABLE_SELF_MODIFY')) {
+    return { success: false, message: 'Self-modification is disabled by feature flag' };
+  }
   if (!isPathAllowed(filePath) || await resolveAndCheckProtected(filePath)) {
     return { success: false, message: `PROTECTED: ${filePath} cannot be modified — it is a core system file protected by your creator.` };
   }

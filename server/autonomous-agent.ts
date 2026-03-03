@@ -38,6 +38,7 @@ function selectToolBasedOnContext(taskContext: string, availableTools: any[]) {
 // AGI CAPABILITIES: web crawling, code self-modification, goal decomposition, learning loops
 
 import { db } from './db';
+import { isEnabled } from './feature-flags';
 import { 
   evaMemoriesTable, 
   evaGoalsTable, 
@@ -6838,6 +6839,10 @@ async function runAutonomousCycle(): Promise<void> {
 }
 
 export function startPeriodicAutonomousLoop(getAiState: () => any, intervalMs: number = 120000, onCycleComplete?: (state: any) => void): void {
+  if (!isEnabled('ENABLE_AUTONOMOUS_AGENT')) {
+    console.log('[AutonomousLoop] Autonomous agent is disabled by feature flag');
+    return;
+  }
   if (autonomousLoopTimeout) {
     clearTimeout(autonomousLoopTimeout);
     autonomousLoopTimeout = null;
@@ -7005,6 +7010,9 @@ export async function runAgenticLoop(
   maxIterations: number = 5,
   selectedStrategy?: BehavioralGene
 ): Promise<AgentLoopResult> {
+  if (!isEnabled('ENABLE_AUTONOMOUS_AGENT')) {
+    return { steps: [], finalThought: 'Autonomous agent disabled by feature flag', actionsExecuted: 0, completed: false };
+  }
   const steps: AgentStep[] = [];
   let actionsExecuted = 0;
   let lastNextCycleMs: number | undefined;
@@ -7464,6 +7472,10 @@ export function setAIStateRef(state: AIState): void {
 }
 
 export function startAutonomy(aiState: AIState): void {
+  if (!isEnabled('ENABLE_AUTONOMOUS_AGENT')) {
+    console.log('[Autonomy] Autonomous agent is disabled by feature flag');
+    return;
+  }
   if (autonomyInterval) {
     clearTimeout(autonomyInterval);
   }
