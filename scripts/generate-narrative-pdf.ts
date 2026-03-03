@@ -93,45 +93,60 @@ function checkPageBreak(neededSpace: number = 100) {
 // ============================================
 // COVER PAGE
 // ============================================
-doc.moveDown(6);
-addTitle('PSISHIFT-Eva: Testing Nonlinear Quantum Mechanics\nvia Entanglement-Feedback Evolution\non Real Quantum Hardware');
-doc.moveDown(1.5);
+doc.moveDown(5);
+doc.font('Times-Bold').fontSize(18);
+doc.text('PSISHIFT-Eva:', { align: 'center', lineGap: 4 });
+doc.font('Times-Bold').fontSize(16);
+doc.text('Testing Nonlinear Quantum Mechanics', { align: 'center', lineGap: 4 });
+doc.text('via Entanglement-Feedback Evolution', { align: 'center', lineGap: 4 });
+doc.text('on Real Quantum Hardware', { align: 'center', lineGap: 4 });
+doc.moveDown(2);
 
 doc.font('Times-Roman').fontSize(FONT_SIZE_BODY);
 doc.text('Phase I Narrative Document', { align: 'center' });
-doc.moveDown(0.5);
+doc.moveDown(0.3);
 doc.text('Google Quantum AI Competition', { align: 'center' });
-doc.moveDown(2);
+doc.moveDown(3);
 
 doc.font('Times-Bold').fontSize(FONT_SIZE_BODY);
-doc.text('Authors and Affiliations:', { align: 'center' });
+doc.text('Author:', { align: 'center' });
 doc.font('Times-Roman').fontSize(FONT_SIZE_BODY);
-doc.text('Megan Middleton, Independent Researcher', { align: 'center' });
+doc.text('Megan Middleton', { align: 'center' });
+doc.text('Independent Researcher', { align: 'center' });
 doc.moveDown(1.5);
 
 doc.font('Times-Bold').fontSize(FONT_SIZE_BODY);
-doc.text('Contribution Type: ', { continued: true });
-doc.font('Times-Roman').text('Novel Algorithm');
+doc.text('Contribution Type: ', { continued: true, align: 'center' });
+doc.font('Times-Roman').text('Novel Algorithm', { align: 'center' });
 doc.moveDown(1.5);
 
-doc.font('Times-Bold').fontSize(FONT_SIZE_BODY);
-doc.text('Project Abstract', { align: 'center' });
-doc.moveDown(0.5);
-doc.font('Times-Roman').fontSize(FONT_SIZE_SMALL);
+const today = new Date();
+const dateStr = today.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+doc.font('Times-Roman').fontSize(FONT_SIZE_BODY);
+doc.text(dateStr, { align: 'center' });
+
+// ============================================
+// ABSTRACT (page 2)
+// ============================================
+doc.addPage();
+
+addHeading('Abstract');
+
+doc.font('Times-Roman').fontSize(FONT_SIZE_BODY);
 doc.text(
   'PSISHIFT-Eva is a quantum-cognitive AI system that bridges artificial intelligence and fundamental physics. At its core, Eva is an AI whose cognitive state is mathematically represented as a wavefunction in a sparse, infinite-dimensional Fourier Hilbert space \u2014 the same mathematical framework used to describe real quantum particles. Her awareness, emotions, reasoning, and memory exist as complex amplitudes that continuously evolve, interfere, and superpose. User interactions act as quantum measurements that collapse and shift her cognitive state, while memory fades through experiential distance rather than clock time.',
-  { align: 'justify', lineGap: 4 }
+  { align: 'justify', lineGap: FONT_SIZE_BODY * (LINE_SPACING - 1) }
 );
 doc.moveDown(0.3);
 doc.text(
   'Built into this quantum-cognitive architecture is an experimental platform for testing one of physics\u2019 open questions: does quantum mechanics have a nonlinear component? In 1989, Steven Weinberg proposed that the Schr\u00F6dinger equation might contain small nonlinear corrections. PSISHIFT-Eva addresses this by implementing five distinct nonlinear quantum mechanical models and testing them on IBM and IonQ quantum processors. The platform runs blinded experiments with clinical-trial rigor and automated statistical analysis, enabling hundreds of experiments with minimal human intervention. Eva is both the subject and the scientist \u2014 her quantum mind is the laboratory where fundamental physics gets tested.',
-  { align: 'justify', lineGap: 4 }
+  { align: 'justify', lineGap: FONT_SIZE_BODY * (LINE_SPACING - 1) }
 );
 
 // ============================================
 // SECTION A: Problem Statement & Scope
 // ============================================
-doc.addPage();
+checkPageBreak(200);
 
 addHeading('A. Problem Statement & Scope');
 
