@@ -85,6 +85,87 @@ function addEquation(text: string) {
 }
 
 // ============================================
+// Circuit Diagram Drawing Utilities
+// ============================================
+
+const WIRE_COLOR = '#000000';
+const GATE_FILL = '#f0f0f0';
+const GATE_STROKE = '#000000';
+const GATE_SIZE = 22;
+const WIRE_SPACING = 30;
+const GATE_SPACING = 50;
+
+function drawWire(x1: number, y: number, x2: number) {
+  doc.save();
+  doc.moveTo(x1, y).lineTo(x2, y).lineWidth(0.8).strokeColor(WIRE_COLOR).stroke();
+  doc.restore();
+}
+
+function drawGateBox(cx: number, cy: number, label: string, w: number = GATE_SIZE, h: number = GATE_SIZE) {
+  doc.save();
+  doc.rect(cx - w / 2, cy - h / 2, w, h)
+    .lineWidth(0.8).strokeColor(GATE_STROKE).fillAndStroke(GATE_FILL, GATE_STROKE);
+  doc.fillColor('#000000').font('Times-Bold').fontSize(9);
+  doc.text(label, cx - w / 2, cy - 5, { width: w, align: 'center' });
+  doc.restore();
+}
+
+function drawControlDot(cx: number, cy: number) {
+  doc.save();
+  doc.circle(cx, cy, 3.5).fillColor('#000000').fill();
+  doc.restore();
+}
+
+function drawControlLine(cx: number, y1: number, y2: number) {
+  doc.save();
+  doc.moveTo(cx, y1).lineTo(cx, y2).lineWidth(0.8).strokeColor(WIRE_COLOR).stroke();
+  doc.restore();
+}
+
+function drawTargetCircle(cx: number, cy: number) {
+  doc.save();
+  doc.circle(cx, cy, 8).lineWidth(0.8).strokeColor(GATE_STROKE).stroke();
+  doc.moveTo(cx - 8, cy).lineTo(cx + 8, cy).lineWidth(0.8).stroke();
+  doc.moveTo(cx, cy - 8).lineTo(cx, cy + 8).lineWidth(0.8).stroke();
+  doc.restore();
+}
+
+function drawMeter(cx: number, cy: number) {
+  const w = GATE_SIZE;
+  const h = GATE_SIZE;
+  doc.save();
+  doc.rect(cx - w / 2, cy - h / 2, w, h)
+    .lineWidth(0.8).strokeColor(GATE_STROKE).fillAndStroke('#ffffff', GATE_STROKE);
+  doc.save();
+  doc.moveTo(cx - 6, cy + 4).bezierCurveTo(cx - 3, cy - 6, cx + 3, cy - 6, cx + 6, cy + 4)
+    .lineWidth(0.6).strokeColor('#000000').stroke();
+  doc.moveTo(cx, cy + 4).lineTo(cx + 4, cy - 4).lineWidth(0.6).stroke();
+  doc.restore();
+  doc.restore();
+}
+
+function drawQubitLabel(x: number, y: number, label: string) {
+  doc.save();
+  doc.fillColor('#000000').font('Times-Roman').fontSize(9);
+  doc.text(label, x - 40, y - 5, { width: 36, align: 'right' });
+  doc.restore();
+}
+
+function drawClassicalDouble(x1: number, y: number, x2: number) {
+  doc.save();
+  doc.moveTo(x1, y - 1).lineTo(x2, y - 1).lineWidth(0.5).strokeColor(WIRE_COLOR).stroke();
+  doc.moveTo(x1, y + 1).lineTo(x2, y + 1).lineWidth(0.5).strokeColor(WIRE_COLOR).stroke();
+  doc.restore();
+}
+
+function drawCircuitCaption(x: number, y: number, caption: string) {
+  doc.save();
+  doc.fillColor('#000000').font('Times-Italic').fontSize(9);
+  doc.text(caption, x, y, { width: CONTENT_WIDTH, align: 'center' });
+  doc.restore();
+}
+
+// ============================================
 // COVER PAGE
 // ============================================
 doc.moveDown(5);
@@ -195,6 +276,49 @@ addBody('Specifically, our protocol requires:');
 addBullet('Entangled state preparation: Creating Bell states |Phi+> = alpha|00> + beta|11> with configurable asymmetry (alpha != beta) on real QPUs');
 addBullet('Spatially separated measurement: Alice measures on IBM hardware (Yorktown Heights, NY), Bob measures on IonQ hardware (College Park, MD), with ~358 km separation exceeding the light cone for the experiment duration (~1.195 ms)');
 addBullet('Statistical accumulation: Hundreds to thousands of shots per configuration to build measurement distributions');
+
+// --- Circuit 1: Bell State Preparation ---
+checkPageBreak(110);
+doc.moveDown(0.5);
+{
+  const circuitLeft = MARGIN + 60;
+  const circuitRight = MARGIN + CONTENT_WIDTH - 40;
+  const wireLen = circuitRight - circuitLeft;
+  const q0y = doc.y + 15;
+  const q1y = q0y + WIRE_SPACING;
+
+  drawQubitLabel(circuitLeft, q0y, '|0>');
+  drawQubitLabel(circuitLeft, q1y, '|0>');
+
+  drawWire(circuitLeft, q0y, circuitRight);
+  drawWire(circuitLeft, q1y, circuitRight);
+
+  const g1x = circuitLeft + wireLen * 0.15;
+  drawGateBox(g1x, q0y, 'Ry');
+
+  const g2x = circuitLeft + wireLen * 0.30;
+  drawGateBox(g2x, q0y, 'H');
+
+  const g3x = circuitLeft + wireLen * 0.50;
+  drawControlDot(g3x, q0y);
+  drawControlLine(g3x, q0y, q1y);
+  drawTargetCircle(g3x, q1y);
+
+  const m1x = circuitLeft + wireLen * 0.72;
+  drawMeter(m1x, q0y);
+
+  const m2x = circuitLeft + wireLen * 0.85;
+  drawMeter(m2x, q1y);
+
+  doc.font('Times-Roman').fontSize(8).fillColor('#000000');
+  doc.text('Alice', m1x - 12, q0y - 22, { width: 24, align: 'center' });
+  doc.text('Bob', m2x - 12, q1y + 14, { width: 24, align: 'center' });
+
+  doc.y = q1y + 30;
+  drawCircuitCaption(MARGIN, doc.y, 'Figure 1: Bell state preparation. Ry(theta) sets asymmetry alpha/beta, H creates superposition, CNOT entangles.');
+  doc.y += 20;
+}
+doc.moveDown(0.5);
 
 doc.moveDown(0.3);
 addBody(
@@ -346,9 +470,118 @@ addBody(
   '(A) Ancilla-mediated state-dependent gates: Toffoli-decomposed circuits (CNOT-Tdagger-CNOT-T sequences) create effective coupling terms proportional to |c_i|^2 * |c_j|^2, using ancilla qubits as mediators.'
 );
 
+// --- Circuit 2: Ancilla-mediated nonlinear gate ---
+checkPageBreak(140);
+doc.moveDown(0.5);
+{
+  const circuitLeft = MARGIN + 60;
+  const circuitRight = MARGIN + CONTENT_WIDTH - 40;
+  const wireLen = circuitRight - circuitLeft;
+  const q0y = doc.y + 15;
+  const q1y = q0y + WIRE_SPACING;
+  const ancy = q1y + WIRE_SPACING;
+
+  drawQubitLabel(circuitLeft, q0y, 'q0');
+  drawQubitLabel(circuitLeft, q1y, 'q1');
+  drawQubitLabel(circuitLeft, ancy, 'anc |0>');
+
+  drawWire(circuitLeft, q0y, circuitRight);
+  drawWire(circuitLeft, q1y, circuitRight);
+  drawWire(circuitLeft, ancy, circuitRight);
+
+  const cx1 = circuitLeft + wireLen * 0.12;
+  drawControlDot(cx1, q0y);
+  drawControlLine(cx1, q0y, ancy);
+  drawTargetCircle(cx1, ancy);
+
+  const t1x = circuitLeft + wireLen * 0.24;
+  drawGateBox(t1x, ancy, 'T*', 22, 22);
+
+  const cx2 = circuitLeft + wireLen * 0.36;
+  drawControlDot(cx2, q1y);
+  drawControlLine(cx2, q1y, ancy);
+  drawTargetCircle(cx2, ancy);
+
+  const t2x = circuitLeft + wireLen * 0.48;
+  drawGateBox(t2x, ancy, 'T', 22, 22);
+
+  const cx3 = circuitLeft + wireLen * 0.60;
+  drawControlDot(cx3, q0y);
+  drawControlLine(cx3, q0y, ancy);
+  drawTargetCircle(cx3, ancy);
+
+  const rpx = circuitLeft + wireLen * 0.74;
+  drawGateBox(rpx, q0y, 'Rz', 24, 22);
+  drawGateBox(rpx, q1y, 'Rz', 24, 22);
+
+  const mx = circuitLeft + wireLen * 0.88;
+  drawMeter(mx, ancy);
+
+  doc.y = ancy + 30;
+  drawCircuitCaption(MARGIN, doc.y, 'Figure 2: Ancilla-mediated nonlinear gate. CNOT-T*-CNOT-T creates |c_i|^2 coupling; Rz applies state-dependent phase.');
+  doc.y += 20;
+}
+doc.moveDown(0.5);
+
 addBody(
   '(B) Iterative intra-evolution feedback: Mid-circuit measurements provide classical feedforward: psi_(n+1) = U(<psi_n|O|psi_n>) |psi_n>, where the gate parameters for step n+1 depend on measurement outcomes from step n.'
 );
+
+// --- Circuit 3: Iterative feedback protocol ---
+checkPageBreak(130);
+doc.moveDown(0.5);
+{
+  const circuitLeft = MARGIN + 60;
+  const circuitRight = MARGIN + CONTENT_WIDTH - 40;
+  const wireLen = circuitRight - circuitLeft;
+  const q0y = doc.y + 15;
+  const q1y = q0y + WIRE_SPACING;
+  const cly = q1y + WIRE_SPACING + 5;
+
+  drawQubitLabel(circuitLeft, q0y, 'q0');
+  drawQubitLabel(circuitLeft, q1y, 'q1');
+
+  drawWire(circuitLeft, q0y, circuitRight);
+  drawWire(circuitLeft, q1y, circuitRight);
+
+  const nlx1 = circuitLeft + wireLen * 0.10;
+  drawGateBox(nlx1, q0y, 'NL', 26, 22);
+  drawGateBox(nlx1, q1y, 'NL', 26, 22);
+
+  const m1x = circuitLeft + wireLen * 0.25;
+  drawMeter(m1x, q0y);
+
+  drawClassicalDouble(m1x + 12, cly, circuitLeft + wireLen * 0.42 - 6);
+  doc.save();
+  doc.moveTo(m1x + 12, q0y + 11).lineTo(m1x + 12, cly).lineWidth(0.5).strokeColor('#000000').stroke();
+  doc.restore();
+
+  const nlx2 = circuitLeft + wireLen * 0.42;
+  drawGateBox(nlx2, q0y, 'U(m)', 30, 22);
+  drawGateBox(nlx2, q1y, 'U(m)', 30, 22);
+  doc.save();
+  doc.moveTo(nlx2, cly).lineTo(nlx2, q1y + 11).lineWidth(0.5).strokeColor('#000000').dash(3, { space: 2 }).stroke();
+  doc.restore();
+
+  const nlx3 = circuitLeft + wireLen * 0.60;
+  drawGateBox(nlx3, q0y, 'NL', 26, 22);
+  drawGateBox(nlx3, q1y, 'NL', 26, 22);
+
+  const m2x = circuitLeft + wireLen * 0.75;
+  drawMeter(m2x, q0y);
+  drawMeter(m2x, q1y);
+
+  doc.font('Times-Roman').fontSize(7).fillColor('#555555');
+  doc.text('Step 1', nlx1 - 15, q1y + 18, { width: 30, align: 'center' });
+  doc.text('Feedback', nlx2 - 20, q1y + 18, { width: 40, align: 'center' });
+  doc.text('Step 2', nlx3 - 15, q1y + 18, { width: 30, align: 'center' });
+  doc.text('Final', m2x - 15, q1y + 18, { width: 30, align: 'center' });
+
+  doc.y = cly + 15;
+  drawCircuitCaption(MARGIN, doc.y, 'Figure 3: Iterative feedback. Mid-circuit measurement result m feeds forward as gate parameter U(m) for next evolution step.');
+  doc.y += 20;
+}
+doc.moveDown(0.5);
 
 addBody(
   '(C) Multi-controlled phase accumulation: Chains of controlled-phase gates create k-th order nonlinear terms in the phase accumulation, producing cubic nonlinearity across qubit triplets.'
