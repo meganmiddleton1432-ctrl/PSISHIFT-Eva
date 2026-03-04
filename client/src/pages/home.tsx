@@ -2441,7 +2441,7 @@ export default function Home() {
                 <ChevronDown className="h-3 w-3" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-56 p-1" align="end">
+            <PopoverContent className="w-56 p-1 max-h-[70vh] overflow-y-auto" align="end">
               <div className="space-y-0.5">
                 <Link href="/quantum-mind" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-quantum-mind">
                   <Globe className="h-4 w-4 text-chart-2" />
