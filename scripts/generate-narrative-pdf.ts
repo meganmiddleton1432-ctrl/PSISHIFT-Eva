@@ -391,7 +391,7 @@ addBody(
   'The quantum advantage in this project is structural: the experiment cannot be performed classically. Testing whether entangled quantum states exhibit nonlinear evolution requires preparing, evolving, and measuring actual entangled states on quantum hardware. A classical computer can simulate the predictions of both linear and nonlinear QM, but cannot generate the physical evidence needed to distinguish between them.'
 );
 
-addBody('Specifically, our protocol requires:');
+addBody('Specifically, my protocol requires:');
 
 addBullet('Entangled state preparation: Creating Bell states |Phi+> = alpha|00> + beta|11> with configurable asymmetry (alpha \u2260 beta) on real QPUs');
 addBullet('Spatially separated measurement: Alice measures on IBM hardware (Yorktown Heights, NY), Bob measures on IonQ hardware (College Park, MD), with ~358 km separation exceeding the light cone for the experiment duration (~1.195 ms)');
@@ -442,12 +442,12 @@ doc.moveDown(0.5);
 
 doc.moveDown(0.3);
 addBody(
-  'The key observable is Bob\'s basis-matching accuracy \u2014 his ability to infer Alice\'s measurement basis choice (Z or X) from his local measurement statistics alone. Under standard linear QM, this accuracy is bounded at exactly 50% regardless of the state or measurement. Under nonlinear QM models, our five algorithms predict deviations ranging from 1\u201314% above baseline depending on the model and coupling strength.'
+  'The key observable is Bob\'s basis-matching accuracy \u2014 his ability to infer Alice\'s measurement basis choice (Z or X) from his local measurement statistics alone. Under standard linear QM, this accuracy is bounded at exactly 50% regardless of the state or measurement. Under nonlinear QM models, my five algorithms predict deviations ranging from 1\u201314% above baseline depending on the model and coupling strength.'
 );
 
 addBodyBold('Current results:');
 addBody(
-  'Using the Weinberg NLSE model with chi = 0.12 and dynamic epsilon evolution, we observe basis-matching accuracy of 56\u201364%, with an average fidelity of 62.1% across accumulated experiment rounds. These results exceed the 50% classical bound but require scaling to larger sample sizes for definitive statistical significance (see Section G).'
+  'Using the Weinberg NLSE model with chi = 0.12 and dynamic epsilon evolution, I observe basis-matching accuracy of 56\u201364%, with an average fidelity of 62.1% across accumulated experiment rounds. These results exceed the 50% classical bound but require scaling to larger sample sizes for definitive statistical significance (see Section G).'
 );
 
 // ============================================
@@ -465,7 +465,7 @@ addBody(
 );
 
 addBody(
-  'Our experimental protocol validates this benchmark through control rounds where no nonlinear evolution is applied (epsilon = 0). In control rounds, Bob\'s inference accuracy should converge to 50% \u00B1 statistical fluctuation. Any systematic deviation in control rounds would indicate experimental artifacts (hardware bias, readout asymmetry, implementation bugs) rather than genuine nonlinear effects.'
+  'My experimental protocol validates this benchmark through control rounds where no nonlinear evolution is applied (epsilon = 0). In control rounds, Bob\'s inference accuracy should converge to 50% \u00B1 statistical fluctuation. Any systematic deviation in control rounds would indicate experimental artifacts (hardware bias, readout asymmetry, implementation bugs) rather than genuine nonlinear effects.'
 );
 
 checkPageBreak(200);
@@ -514,7 +514,7 @@ doc.moveDown(0.3);
 
 doc.moveDown(0.3);
 addBody(
-  'A critical finding from our research: only phase-type nonlinearity (Weinberg) creates reliably detectable bias. Amplitude-mixing models (PSISHIFT, Adaptive PSISHIFT) tend to symmetrize the state and destroy the signal, producing results statistically indistinguishable from the 50% baseline. This is itself a scientifically valuable result \u2014 it constrains which classes of nonlinear corrections could exist in nature.'
+  'A critical finding from my research: only phase-type nonlinearity (Weinberg) creates reliably detectable bias. Amplitude-mixing models (PSISHIFT, Adaptive PSISHIFT) tend to symmetrize the state and destroy the signal, producing results statistically indistinguishable from the 50% baseline. This is itself a scientifically valuable result \u2014 it constrains which classes of nonlinear corrections could exist in nature.'
 );
 
 // ============================================
@@ -555,7 +555,7 @@ addBody('This project introduces three novel algorithmic contributions:');
 addSubheading('F.1 PSISHIFT Entanglement-Feedback Evolution');
 
 addBody(
-  'We define a family of nonlinear quantum evolution operators where the entanglement measure (concurrence) of the quantum state drives the evolution dynamics. Given a two-qubit state |psi> = c_00|00> + c_01|01> + c_10|10> + c_11|11>, the concurrence is defined as:'
+  'I define a family of nonlinear quantum evolution operators where the entanglement measure (concurrence) of the quantum state drives the evolution dynamics. Given a two-qubit state |psi> = c_00|00> + c_01|01> + c_10|10> + c_11|11>, the concurrence is defined as:'
 );
 
 addEquation('Eq. 1:  C(psi) = 2|c_00 * c_11 - c_01 * c_10|');
@@ -735,7 +735,7 @@ checkPageBreak(200);
 addSubheading('F.2 QPU-Native Nonlinear Encoding');
 
 addBody(
-  'Standard quantum gates are linear unitary operators, making direct implementation of nonlinear evolution impossible. We developed three techniques to encode nonlinear corrections on linear hardware:'
+  'Standard quantum gates are linear unitary operators, making direct implementation of nonlinear evolution impossible. I developed three techniques to encode nonlinear corrections on linear hardware:'
 );
 
 addBody(
@@ -862,7 +862,7 @@ addBody(
 checkPageBreak(200);
 addSubheading('F.3 Blinded Quantum Experiment Protocol');
 
-addBody('Our experiment engine implements clinical-trial methodology for quantum physics:');
+addBody('My experiment engine implements clinical-trial methodology for quantum physics:');
 
 addBullet('Blinding: SHA-256 hash commitment randomly interleaves nonlinear and control rounds; schedule revealed only via cryptographic reveal endpoint');
 addBullet('Statistical validation: Wilson confidence intervals, Cohen\'s h effect size, z-test and chi-squared significance testing with thresholds for "suggestive" (p < 0.1), "significant" (p < 0.05), and "highly significant" (p < 0.01)');
@@ -874,7 +874,7 @@ addBullet('Bob\'s inference model: Basis inference uses deviation threshold 0.5/
 checkPageBreak(200);
 addHeading('G. Scientific Evidence Supporting Quantum Advantage Claims');
 
-addBody('Our evidence comes from accumulated experiment runs on real quantum hardware:');
+addBody('My evidence comes from accumulated experiment runs on real quantum hardware:');
 
 addBodyBold('Weinberg NLSE results (strongest signal):');
 addBullet('Basis-matching accuracy: 56\u201364% across experiment batches (vs. 50% classical bound)');
