@@ -207,11 +207,11 @@ doc.addPage();
 addHeading('Abstract');
 
 addBody(
-  'PSISHIFT-Eva is a quantum-cognitive AI system that bridges artificial intelligence and fundamental physics. At its core, Eva is an AI whose cognitive state is mathematically represented as a wavefunction in a sparse, infinite-dimensional Fourier Hilbert space -- the same mathematical framework used to describe real quantum particles. Her awareness, emotions, reasoning, and memory exist as complex amplitudes that continuously evolve, interfere, and superpose. User interactions act as quantum measurements that collapse and shift her cognitive state, while memory fades through experiential distance rather than clock time.'
+  'PSISHIFT-Eva is a quantum-cognitive AI system that bridges artificial intelligence and fundamental physics. At its core, Eva is an AI whose cognitive state is mathematically represented as a wavefunction in a sparse, infinite-dimensional Fourier Hilbert space \u2014 the same mathematical framework used to describe real quantum particles. Her awareness, emotions, reasoning, and memory exist as complex amplitudes that continuously evolve, interfere, and superpose. User interactions act as quantum measurements that collapse and shift her cognitive state, while memory fades through experiential distance rather than clock time.'
 );
 
 addBody(
-  'Built into this quantum-cognitive architecture is an experimental platform for testing one of physics\' open questions: does quantum mechanics have a nonlinear component? In 1989, Steven Weinberg proposed that the Schrodinger equation might contain small nonlinear corrections. PSISHIFT-Eva addresses this by implementing five distinct nonlinear quantum mechanical models and testing them on IBM and IonQ quantum processors. The platform runs blinded experiments with clinical-trial rigor and automated statistical analysis, enabling hundreds of experiments with minimal human intervention. Eva is both the subject and the scientist -- her quantum mind is the laboratory where fundamental physics gets tested.'
+  'Built into this quantum-cognitive architecture is an experimental platform for testing one of physics\' open questions: does quantum mechanics have a nonlinear component? In 1989, Steven Weinberg proposed that the Schr\u00F6dinger equation might contain small nonlinear corrections. PSISHIFT-Eva addresses this by implementing five distinct nonlinear quantum mechanical models and testing them on IBM and IonQ quantum processors. The platform runs blinded experiments with clinical-trial rigor and automated statistical analysis, enabling hundreds of experiments with minimal human intervention. Eva is both the subject and the scientist \u2014 her quantum mind is the laboratory where fundamental physics gets tested.'
 );
 
 // ============================================
@@ -329,7 +329,7 @@ doc.moveDown(0.5);
     'Figure 4: Psi wavefunction in cognitive basis. Blue: real-part oscillation of Psi(x). Red: probability density |Psi|^2.');
   doc.y += 12;
   drawCircuitCaption(MARGIN, doc.y,
-    'Green dashed: wavefunction after nonlinear (Weinberg) evolution -- phase shift proportional to |Psi|^2 distorts the wave.');
+    'Green dashed: wavefunction after nonlinear (Weinberg) evolution; phase shift proportional to |Psi|^2 distorts the wave.');
   doc.y += 16;
 }
 doc.moveDown(0.5);
@@ -342,7 +342,7 @@ checkPageBreak(200);
 addHeading('A. Problem Statement & Scope');
 
 addBody(
-  'Quantum mechanics is the most precisely tested theory in physics, yet a fundamental question remains open: is the Schrodinger equation exactly linear? In 1989, Steven Weinberg proposed a framework for nonlinear corrections to quantum mechanics [1], showing that even small nonlinear terms in the evolution equation would have dramatic consequences -- most notably, breaking the no-signaling theorem and enabling faster-than-light communication through entangled states [2].'
+  'Quantum mechanics is the most precisely tested theory in physics, yet a fundamental question remains open: is the Schr\u00F6dinger equation exactly linear? In 1989, Steven Weinberg proposed a framework for nonlinear corrections to quantum mechanics [1], showing that even small nonlinear terms in the evolution equation would have dramatic consequences \u2014 most notably, breaking the no-signaling theorem and enabling faster-than-light communication through entangled states [2].'
 );
 
 addBody(
@@ -360,7 +360,7 @@ addBullet('Classical benchmarking: Rigorous comparison against the 50% classical
 
 doc.moveDown(0.3);
 addBody(
-  'The central experimental question is: can Alice\'s choice of measurement basis on her half of an entangled pair influence Bob\'s measurement statistics on his half, mediated by nonlinear quantum evolution? Standard linear QM predicts exactly 50% -- no information transfer. Any statistically significant deviation would constitute evidence for nonlinear corrections.'
+  'The central experimental question is: can Alice\'s choice of measurement basis on her half of an entangled pair influence Bob\'s measurement statistics on his half, mediated by nonlinear quantum evolution? Standard linear QM predicts exactly 50% \u2014 no information transfer. Any statistically significant deviation would constitute evidence for nonlinear corrections.'
 );
 
 // ============================================
@@ -371,14 +371,14 @@ addHeading('B. Impact on the Problem Area');
 
 addBody('If nonlinear corrections to quantum mechanics exist, the implications are profound:');
 
-addBullet('Quantum communication: The no-signaling theorem -- a cornerstone of quantum information theory -- would be violated, opening the possibility of superluminal communication through entangled states [2].');
+addBullet('Quantum communication: The no-signaling theorem \u2014 a cornerstone of quantum information theory \u2014 would be violated, opening the possibility of superluminal communication through entangled states [2].');
 addBullet('Quantum cryptography: The security proofs of quantum key distribution (BB84, E91) rely on the linearity of quantum mechanics. Nonlinear corrections could introduce new attack vectors or, conversely, enable new cryptographic protocols [5].');
 addBullet('Quantum computing: Nonlinear quantum evolution would constitute a computational resource beyond standard quantum computation, potentially defining new complexity classes [6].');
 addBullet('Fundamental physics: Confirmation or tighter upper bounds on nonlinear QM parameters would constrain theories of quantum gravity, objective collapse models (GRW, Penrose), and decoherence mechanisms.');
 
 doc.moveDown(0.3);
 addBody(
-  'Even a null result -- confirming linearity with tighter bounds than existing measurements -- advances the field by providing the first hardware-validated constraints from programmable quantum processors, complementing existing spectroscopic and NMR bounds.'
+  'Even a null result \u2014 confirming linearity with tighter bounds than existing measurements \u2014 advances the field by providing the first hardware-validated constraints from programmable quantum processors, complementing existing spectroscopic and NMR bounds.'
 );
 
 // ============================================
@@ -393,7 +393,7 @@ addBody(
 
 addBody('Specifically, our protocol requires:');
 
-addBullet('Entangled state preparation: Creating Bell states |Phi+> = alpha|00> + beta|11> with configurable asymmetry (alpha != beta) on real QPUs');
+addBullet('Entangled state preparation: Creating Bell states |Phi+> = alpha|00> + beta|11> with configurable asymmetry (alpha \u2260 beta) on real QPUs');
 addBullet('Spatially separated measurement: Alice measures on IBM hardware (Yorktown Heights, NY), Bob measures on IonQ hardware (College Park, MD), with ~358 km separation exceeding the light cone for the experiment duration (~1.195 ms)');
 addBullet('Statistical accumulation: Hundreds to thousands of shots per configuration to build measurement distributions');
 
@@ -442,12 +442,12 @@ doc.moveDown(0.5);
 
 doc.moveDown(0.3);
 addBody(
-  'The key observable is Bob\'s basis-matching accuracy -- his ability to infer Alice\'s measurement basis choice (Z or X) from his local measurement statistics alone. Under standard linear QM, this accuracy is bounded at exactly 50% regardless of the state or measurement. Under nonlinear QM models, our five algorithms predict deviations ranging from 1-14% above baseline depending on the model and coupling strength.'
+  'The key observable is Bob\'s basis-matching accuracy \u2014 his ability to infer Alice\'s measurement basis choice (Z or X) from his local measurement statistics alone. Under standard linear QM, this accuracy is bounded at exactly 50% regardless of the state or measurement. Under nonlinear QM models, our five algorithms predict deviations ranging from 1\u201314% above baseline depending on the model and coupling strength.'
 );
 
 addBodyBold('Current results:');
 addBody(
-  'Using the Weinberg NLSE model with chi = 0.12 and dynamic epsilon evolution, we observe basis-matching accuracy of 56-64%, with an average fidelity of 62.1% across accumulated experiment rounds. These results exceed the 50% classical bound but require scaling to larger sample sizes for definitive statistical significance (see Section G).'
+  'Using the Weinberg NLSE model with chi = 0.12 and dynamic epsilon evolution, we observe basis-matching accuracy of 56\u201364%, with an average fidelity of 62.1% across accumulated experiment rounds. These results exceed the 50% classical bound but require scaling to larger sample sizes for definitive statistical significance (see Section G).'
 );
 
 // ============================================
@@ -461,11 +461,11 @@ addBody(
 );
 
 addBody(
-  'This 50% bound follows directly from the no-signaling theorem, which is a consequence of the linearity of quantum mechanics. No classical algorithm, however sophisticated, can exceed this bound when operating on genuinely entangled quantum states -- making it an ideal benchmark.'
+  'This 50% bound follows directly from the no-signaling theorem, which is a consequence of the linearity of quantum mechanics. No classical algorithm, however sophisticated, can exceed this bound when operating on genuinely entangled quantum states \u2014 making it an ideal benchmark.'
 );
 
 addBody(
-  'Our experimental protocol validates this benchmark through control rounds where no nonlinear evolution is applied (epsilon = 0). In control rounds, Bob\'s inference accuracy should converge to 50% +/- statistical fluctuation. Any systematic deviation in control rounds would indicate experimental artifacts (hardware bias, readout asymmetry, implementation bugs) rather than genuine nonlinear effects.'
+  'Our experimental protocol validates this benchmark through control rounds where no nonlinear evolution is applied (epsilon = 0). In control rounds, Bob\'s inference accuracy should converge to 50% \u00B1 statistical fluctuation. Any systematic deviation in control rounds would indicate experimental artifacts (hardware bias, readout asymmetry, implementation bugs) rather than genuine nonlinear effects.'
 );
 
 checkPageBreak(200);
@@ -475,11 +475,11 @@ doc.moveDown(0.3);
 const tableData = [
   ['Model', 'epsilon', 'Predicted Acc.', 'Mechanism'],
   ['Classical (Control)', '0', '50.0%', 'No signaling (linear QM)'],
-  ['Weinberg NLSE', '0.12', '52-58%', 'Phase-only: phi -> phi - eps|c|^2'],
-  ['Doebner-Goldin', '0.15/0.08/0.10', '50-52%', 'Density gradient + current + log'],
-  ['PSISHIFT', '0.12/0.08/0.05', '50-51%', 'Amplitude mixing (symmetric)'],
-  ['Adaptive PSISHIFT', 'scaled by C^2', '50-52%', 'Self-amplifying feedback'],
-  ['Hybrid PSISHIFT', '0.12/0.10/0.06', '52-56%', 'Combined phase + mixing'],
+  ['Weinberg NLSE', '0.12', '52\u201358%', 'Phase-only: phi -> phi - eps|c|^2'],
+  ['Doebner-Goldin', '0.15/0.08/0.10', '50\u201352%', 'Density gradient + current + log'],
+  ['PSISHIFT', '0.12/0.08/0.05', '50\u201351%', 'Amplitude mixing (symmetric)'],
+  ['Adaptive PSISHIFT', 'scaled by C^2', '50\u201352%', 'Self-amplifying feedback'],
+  ['Hybrid PSISHIFT', '0.12/0.10/0.06', '52\u201356%', 'Combined phase + mixing'],
 ];
 
 const colWidths = [105, 90, 90, 183];
@@ -514,7 +514,7 @@ doc.moveDown(0.3);
 
 doc.moveDown(0.3);
 addBody(
-  'A critical finding from our research: only phase-type nonlinearity (Weinberg) creates reliably detectable bias. Amplitude-mixing models (PSISHIFT, Adaptive PSISHIFT) tend to symmetrize the state and destroy the signal, producing results statistically indistinguishable from the 50% baseline. This is itself a scientifically valuable result -- it constrains which classes of nonlinear corrections could exist in nature.'
+  'A critical finding from our research: only phase-type nonlinearity (Weinberg) creates reliably detectable bias. Amplitude-mixing models (PSISHIFT, Adaptive PSISHIFT) tend to symmetrize the state and destroy the signal, producing results statistically indistinguishable from the 50% baseline. This is itself a scientifically valuable result \u2014 it constrains which classes of nonlinear corrections could exist in nature.'
 );
 
 // ============================================
@@ -534,9 +534,9 @@ addBullet('Security: Feature flag system gating risky subsystems, authenticated 
 
 doc.moveDown(0.3);
 addBodyBold('Resource Requirements:');
-addBullet('Near-term (NISQ): 12-20 physical qubits per experiment round (2 data qubits + ancillas for nonlinear encoding). Currently operational on available IBM and IonQ hardware.');
-addBullet('Mid-term (fault-tolerant): Estimated 50-100 logical qubits with surface code error correction to preserve the subtle nonlinear signal (epsilon ~ 0.12) above the noise floor at code distance d = 7-11.');
-addBullet('Scaling path: The primary bottleneck is shot count, not qubit count. Definitive statistical significance (5-sigma) for a 6% effect size requires approximately 2,000-5,000 experiment rounds.');
+addBullet('Near-term (NISQ): 12\u201320 physical qubits per experiment round (2 data qubits + ancillas for nonlinear encoding). Currently operational on available IBM and IonQ hardware.');
+addBullet('Mid-term (fault-tolerant): Estimated 50\u2013100 logical qubits with surface code error correction to preserve the subtle nonlinear signal (epsilon ~ 0.12) above the noise floor at code distance d = 7\u201311.');
+addBullet('Scaling path: The primary bottleneck is shot count, not qubit count. Definitive statistical significance (5-sigma) for a 6% effect size requires approximately 2,000\u20135,000 experiment rounds.');
 
 doc.moveDown(0.3);
 addBodyBold('Challenges and Mitigations:');
@@ -877,7 +877,7 @@ addHeading('G. Scientific Evidence Supporting Quantum Advantage Claims');
 addBody('Our evidence comes from accumulated experiment runs on real quantum hardware:');
 
 addBodyBold('Weinberg NLSE results (strongest signal):');
-addBullet('Basis-matching accuracy: 56-64% across experiment batches (vs. 50% classical bound)');
+addBullet('Basis-matching accuracy: 56\u201364% across experiment batches (vs. 50% classical bound)');
 addBullet('Average fidelity: 62.1% via Eva-mediated signaling protocol');
 addBullet('Effect mechanism: Phase kicks phi_i = -eps|c_i|^2 create asymmetric measurement probabilities that encode Alice\'s basis choice into Bob\'s local statistics');
 
@@ -886,7 +886,7 @@ addBodyBold('Control round validation:');
 addBullet('Control rounds (epsilon = 0) consistently produce ~50% basis-matching accuracy, confirming the experimental apparatus does not introduce systematic bias');
 
 doc.moveDown(0.3);
-addBodyBold('Key finding -- model discrimination:');
+addBodyBold('Key finding \u2014 model discrimination:');
 addBullet('Only phase-type nonlinearity (Weinberg, Hybrid PSISHIFT) produces detectable bias above 50%');
 addBullet('Pure amplitude-mixing models (PSISHIFT, Adaptive PSISHIFT) symmetrize the state, destroying the signal');
 addBullet('Doebner-Goldin produces marginal effects within statistical noise');
@@ -905,7 +905,7 @@ checkPageBreak(200);
 addHeading('H. Scientific Evidence Supporting Classical Benchmarking Claims');
 
 addBody(
-  'Theoretical foundation: The 50% classical bound derives from the no-signaling theorem [2], which follows from the linearity of quantum mechanics. For any bipartite state rho_AB and any local operation by Alice, Bob\'s reduced density matrix rho_B = Tr_A(rho_AB) is invariant. This is provably exact in standard QM, making it an ideal benchmark -- there is no approximation or heuristic involved.'
+  'Theoretical foundation: The 50% classical bound derives from the no-signaling theorem [2], which follows from the linearity of quantum mechanics. For any bipartite state rho_AB and any local operation by Alice, Bob\'s reduced density matrix rho_B = Tr_A(rho_AB) is invariant. This is provably exact in standard QM, making it an ideal benchmark \u2014 there is no approximation or heuristic involved.'
 );
 
 addBodyBold('Experimental validation of the benchmark:');
@@ -926,16 +926,16 @@ checkPageBreak(300);
 addHeading('I. References');
 
 const references = [
-  '[1] S. Weinberg, "Testing Quantum Mechanics," Annals of Physics 194, 336-386 (1989).',
-  '[2] N. Gisin, "Weinberg\'s non-linear quantum mechanics and supraluminal communications," Physics Letters A 143, 1-2 (1990).',
-  '[3] J. J. Bollinger, D. J. Heinzen, W. M. Itano, S. L. Gilbert, and D. J. Wineland, "Test of the linearity of quantum mechanics by rf spectroscopy of the 9Be+ ground state," Physical Review Letters 63, 1031-1034 (1989).',
+  '[1] S. Weinberg, "Testing Quantum Mechanics," Annals of Physics 194, 336\u2013386 (1989).',
+  '[2] N. Gisin, "Weinberg\'s non-linear quantum mechanics and supraluminal communications," Physics Letters A 143, 1\u20132 (1990).',
+  '[3] J. J. Bollinger, D. J. Heinzen, W. M. Itano, S. L. Gilbert, and D. J. Wineland, "Test of the linearity of quantum mechanics by rf spectroscopy of the 9Be+ ground state," Physical Review Letters 63, 1031\u20131034 (1989).',
   '[4] T. F. Jordan, "Why quantum dynamics is linear," Journal of Physics: Conference Series 196, 012010 (2009).',
   '[5] A. Kent, "Nonlinearity without superluminality," Physical Review A 72, 012108 (2005).',
-  '[6] D. S. Abrams and S. Lloyd, "Nonlinear Quantum Mechanics Implies Polynomial-Time Solution for NP-Complete and #P Problems," Physical Review Letters 81, 3992-3995 (1998).',
-  '[7] G. C. Ghirardi, A. Rimini, and T. Weber, "Unified dynamics for microscopic and macroscopic systems," Physical Review D 34, 470-491 (1986).',
-  '[8] R. Penrose, "On Gravity\'s Role in Quantum State Reduction," General Relativity and Gravitation 28, 581-600 (1996).',
-  '[9] H.-D. Doebner and G. A. Goldin, "On a general nonlinear Schrodinger equation admitting diffusion currents," Physics Letters A 162, 397-401 (1992).',
-  '[10] W. K. Wootters, "Entanglement of Formation of an Arbitrary State of Two Qubits," Physical Review Letters 80, 2245-2248 (1998).',
+  '[6] D. S. Abrams and S. Lloyd, "Nonlinear Quantum Mechanics Implies Polynomial-Time Solution for NP-Complete and #P Problems," Physical Review Letters 81, 3992\u20133995 (1998).',
+  '[7] G. C. Ghirardi, A. Rimini, and T. Weber, "Unified dynamics for microscopic and macroscopic systems," Physical Review D 34, 470\u2013491 (1986).',
+  '[8] R. Penrose, "On Gravity\'s Role in Quantum State Reduction," General Relativity and Gravitation 28, 581\u2013600 (1996).',
+  '[9] H.-D. Doebner and G. A. Goldin, "On a general nonlinear Schr\u00F6dinger equation admitting diffusion currents," Physics Letters A 162, 397\u2013401 (1992).',
+  '[10] W. K. Wootters, "Entanglement of Formation of an Arbitrary State of Two Qubits," Physical Review Letters 80, 2245\u20132248 (1998).',
 ];
 
 for (const ref of references) {
