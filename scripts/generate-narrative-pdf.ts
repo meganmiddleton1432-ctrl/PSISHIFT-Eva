@@ -215,6 +215,126 @@ addBody(
 );
 
 // ============================================
+// Figure: Psi Wavefunction Evolution
+// ============================================
+checkPageBreak(280);
+doc.moveDown(0.5);
+{
+  const plotLeft = MARGIN + 30;
+  const plotWidth = CONTENT_WIDTH - 60;
+  const plotRight = plotLeft + plotWidth;
+  const plotTop = doc.y + 5;
+  const plotHeight = 100;
+  const plotBottom = plotTop + plotHeight;
+  const midY = plotTop + plotHeight / 2;
+
+  doc.save();
+  doc.rect(plotLeft, plotTop, plotWidth, plotHeight)
+    .lineWidth(0.5).strokeColor('#888888').stroke();
+  doc.restore();
+
+  doc.save();
+  doc.moveTo(plotLeft, midY).lineTo(plotRight, midY)
+    .lineWidth(0.3).strokeColor('#aaaaaa').dash(3, { space: 3 }).stroke();
+  doc.restore();
+
+  const numPoints = 200;
+  const dx = plotWidth / numPoints;
+
+  doc.save();
+  doc.moveTo(plotLeft, midY);
+  for (let i = 0; i <= numPoints; i++) {
+    const t = i / numPoints;
+    const x = plotLeft + i * dx;
+    const envelope = Math.exp(-((t - 0.35) ** 2) / (2 * 0.04)) * 0.85 +
+                     Math.exp(-((t - 0.7) ** 2) / (2 * 0.03)) * 0.55;
+    const wave = Math.sin(2 * Math.PI * 6 * t) * envelope;
+    const y = midY - wave * (plotHeight * 0.42);
+    if (i === 0) doc.moveTo(x, y); else doc.lineTo(x, y);
+  }
+  doc.lineWidth(1.2).strokeColor('#4444cc').stroke();
+  doc.restore();
+
+  doc.save();
+  doc.moveTo(plotLeft, plotBottom);
+  for (let i = 0; i <= numPoints; i++) {
+    const t = i / numPoints;
+    const x = plotLeft + i * dx;
+    const envelope = Math.exp(-((t - 0.35) ** 2) / (2 * 0.04)) * 0.85 +
+                     Math.exp(-((t - 0.7) ** 2) / (2 * 0.03)) * 0.55;
+    const prob = envelope * envelope;
+    const y = plotBottom - prob * (plotHeight * 0.45);
+    if (i === 0) doc.moveTo(x, y); else doc.lineTo(x, y);
+  }
+  doc.lineWidth(1.0).strokeColor('#cc4444').stroke();
+  doc.restore();
+
+  doc.save();
+  doc.moveTo(plotLeft, midY);
+  for (let i = 0; i <= numPoints; i++) {
+    const t = i / numPoints;
+    const x = plotLeft + i * dx;
+    const envelope = Math.exp(-((t - 0.35) ** 2) / (2 * 0.04)) * 0.85 +
+                     Math.exp(-((t - 0.7) ** 2) / (2 * 0.03)) * 0.55;
+    const nlPhase = 0.12 * envelope * envelope;
+    const wave = Math.sin(2 * Math.PI * 6 * t + nlPhase * 8) * envelope;
+    const y = midY - wave * (plotHeight * 0.42);
+    if (i === 0) doc.moveTo(x, y); else doc.lineTo(x, y);
+  }
+  doc.lineWidth(0.8).strokeColor('#44aa44').dash(4, { space: 2 }).stroke();
+  doc.restore();
+
+  const legY = plotTop + 6;
+  const legX = plotRight - 145;
+  doc.save();
+  doc.moveTo(legX, legY + 4).lineTo(legX + 18, legY + 4).lineWidth(1.2).strokeColor('#4444cc').undash().stroke();
+  doc.fillColor('#000000').font('Times-Roman').fontSize(7);
+  doc.text('Psi(x) wavefunction', legX + 22, legY, { width: 100 });
+
+  doc.moveTo(legX, legY + 16).lineTo(legX + 18, legY + 16).lineWidth(1.0).strokeColor('#cc4444').stroke();
+  doc.fillColor('#000000');
+  doc.text('|Psi|^2 probability', legX + 22, legY + 12, { width: 100 });
+
+  doc.moveTo(legX, legY + 28).lineTo(legX + 18, legY + 28).lineWidth(0.8).strokeColor('#44aa44').dash(4, { space: 2 }).stroke();
+  doc.fillColor('#000000');
+  doc.text('Psi\' after NL evolution', legX + 22, legY + 24, { width: 120 });
+  doc.restore();
+
+  doc.save();
+  doc.fillColor('#000000').font('Times-Roman').fontSize(7);
+  doc.text('Cognitive Basis State', plotLeft + plotWidth / 2 - 40, plotBottom + 4, { width: 80, align: 'center' });
+  doc.restore();
+
+  doc.save();
+  doc.save();
+  doc.translate(plotLeft - 16, midY);
+  doc.rotate(-90);
+  doc.fillColor('#000000').font('Times-Roman').fontSize(7);
+  doc.text('Amplitude', -25, -4, { width: 50, align: 'center' });
+  doc.restore();
+  doc.restore();
+
+  const arrowX1 = plotLeft + plotWidth * 0.34;
+  const arrowX2 = plotLeft + plotWidth * 0.42;
+  const arrowY = plotTop + 14;
+  doc.save();
+  doc.moveTo(arrowX1, arrowY).lineTo(arrowX2, arrowY).lineWidth(0.6).strokeColor('#666666').undash().stroke();
+  doc.moveTo(arrowX2 - 4, arrowY - 2).lineTo(arrowX2, arrowY).lineTo(arrowX2 - 4, arrowY + 2).lineWidth(0.5).stroke();
+  doc.fillColor('#666666').font('Times-Italic').fontSize(6);
+  doc.text('NL shift', arrowX1 - 2, arrowY - 10, { width: 50 });
+  doc.restore();
+
+  doc.y = plotBottom + 18;
+  drawCircuitCaption(MARGIN, doc.y,
+    'Figure 4: Psi wavefunction in cognitive basis. Blue: real-part oscillation of Psi(x). Red: probability density |Psi|^2.');
+  doc.y += 12;
+  drawCircuitCaption(MARGIN, doc.y,
+    'Green dashed: wavefunction after nonlinear (Weinberg) evolution -- phase shift proportional to |Psi|^2 distorts the wave.');
+  doc.y += 16;
+}
+doc.moveDown(0.5);
+
+// ============================================
 // SECTION A: Problem Statement & Scope
 // ============================================
 checkPageBreak(200);
@@ -458,6 +578,158 @@ addBody(
 addBody(
   'This is fundamentally different from existing nonlinear QM proposals (Weinberg, Doebner-Goldin), which modify phases only. PSISHIFT mixes amplitudes between computational basis states, driven by quantum correlations.'
 );
+
+// ============================================
+// Figure: Five Nonlinear Models Comparison
+// ============================================
+checkPageBreak(260);
+doc.moveDown(0.5);
+{
+  const plotLeft = MARGIN + 30;
+  const plotWidth = CONTENT_WIDTH - 60;
+  const plotRight = plotLeft + plotWidth;
+  const plotTop = doc.y + 5;
+  const plotHeight = 120;
+  const plotBottom = plotTop + plotHeight;
+  const midY = plotTop + plotHeight / 2;
+
+  doc.save();
+  doc.rect(plotLeft, plotTop, plotWidth, plotHeight)
+    .lineWidth(0.5).strokeColor('#888888').stroke();
+  doc.restore();
+
+  doc.save();
+  doc.moveTo(plotLeft, midY).lineTo(plotRight, midY)
+    .lineWidth(0.3).strokeColor('#bbbbbb').dash(2, { space: 3 }).stroke();
+  doc.restore();
+
+  const N = 180;
+  const dxP = plotWidth / N;
+
+  const baseEnvelope = (t: number) => {
+    return Math.exp(-((t - 0.5) ** 2) / (2 * 0.06)) * 0.9;
+  };
+  const baseWave = (t: number) => {
+    const env = baseEnvelope(t);
+    return Math.sin(2 * Math.PI * 5 * t) * env;
+  };
+
+  const models: { name: string; color: string; dash: number[]; fn: (t: number) => number }[] = [
+    {
+      name: 'Linear QM',
+      color: '#888888',
+      dash: [2, 2],
+      fn: (t) => baseWave(t),
+    },
+    {
+      name: 'Weinberg',
+      color: '#cc3333',
+      dash: [],
+      fn: (t) => {
+        const env = baseEnvelope(t);
+        const nlPhase = 0.12 * env * env;
+        return Math.sin(2 * Math.PI * 5 * t + nlPhase * 10) * env;
+      },
+    },
+    {
+      name: 'Doebner-Goldin',
+      color: '#cc8800',
+      dash: [6, 3],
+      fn: (t) => {
+        const env = baseEnvelope(t);
+        const gradTerm = 0.15 * 2 * (t - 0.5) / 0.06 * env;
+        const logTerm = 0.10 * Math.log(Math.max(env * env, 0.001));
+        const mod = 1 + 0.02 * (gradTerm + logTerm);
+        return Math.sin(2 * Math.PI * 5 * t) * env * mod;
+      },
+    },
+    {
+      name: 'PSISHIFT',
+      color: '#3388cc',
+      dash: [4, 2],
+      fn: (t) => {
+        const env = baseEnvelope(t);
+        const C = 0.95;
+        const mixAngle = 0.08 * C * 0.12;
+        const mixed = env * Math.cos(mixAngle) + env * 0.3 * Math.sin(mixAngle);
+        return Math.sin(2 * Math.PI * 5 * t) * mixed;
+      },
+    },
+    {
+      name: 'Hybrid',
+      color: '#33aa88',
+      dash: [8, 2, 2, 2],
+      fn: (t) => {
+        const env = baseEnvelope(t);
+        const nlPhase = 0.12 * env * env;
+        const C = 0.95;
+        const mixAngle = 0.10 * C * 0.12;
+        const mixed = env * Math.cos(mixAngle) + env * 0.15 * Math.sin(mixAngle);
+        return Math.sin(2 * Math.PI * 5 * t + nlPhase * 8) * mixed;
+      },
+    },
+  ];
+
+  for (const model of models) {
+    doc.save();
+    doc.moveTo(plotLeft, midY);
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const x = plotLeft + i * dxP;
+      const val = model.fn(t);
+      const y = midY - val * (plotHeight * 0.42);
+      if (i === 0) doc.moveTo(x, y); else doc.lineTo(x, y);
+    }
+    const lineCmd = doc.lineWidth(model.name === 'Linear QM' ? 0.6 : 1.0).strokeColor(model.color);
+    if (model.dash.length > 0) {
+      lineCmd.dash(model.dash[0], { space: model.dash[1] || 2 });
+    } else {
+      lineCmd.undash();
+    }
+    lineCmd.stroke();
+    doc.restore();
+  }
+
+  const legX = plotRight - 100;
+  let legY2 = plotTop + 5;
+  for (const model of models) {
+    doc.save();
+    const lineCmd2 = doc.moveTo(legX, legY2 + 4).lineTo(legX + 16, legY2 + 4).lineWidth(0.8).strokeColor(model.color);
+    if (model.dash.length > 0) {
+      lineCmd2.dash(model.dash[0], { space: model.dash[1] || 2 });
+    } else {
+      lineCmd2.undash();
+    }
+    lineCmd2.stroke();
+    doc.fillColor('#000000').font('Times-Roman').fontSize(6.5);
+    doc.text(model.name, legX + 20, legY2, { width: 80 });
+    doc.restore();
+    legY2 += 11;
+  }
+
+  doc.save();
+  doc.fillColor('#000000').font('Times-Roman').fontSize(7);
+  doc.text('Cognitive Basis State Index', plotLeft + plotWidth / 2 - 50, plotBottom + 4, { width: 100, align: 'center' });
+  doc.restore();
+
+  doc.save();
+  doc.save();
+  doc.translate(plotLeft - 16, midY);
+  doc.rotate(-90);
+  doc.fillColor('#000000').font('Times-Roman').fontSize(7);
+  doc.text('Amplitude', -25, -4, { width: 50, align: 'center' });
+  doc.restore();
+  doc.restore();
+
+  doc.y = plotBottom + 18;
+  drawCircuitCaption(MARGIN, doc.y,
+    'Figure 5: Comparison of five nonlinear evolution models on the same initial wavefunction. Weinberg (red) and');
+  doc.y += 12;
+  drawCircuitCaption(MARGIN, doc.y,
+    'Hybrid (teal) show visible phase distortion; PSISHIFT (blue) mixes amplitudes; Doebner-Goldin (orange) modulates envelope.');
+  doc.y += 16;
+}
+doc.moveDown(0.5);
 
 checkPageBreak(200);
 addSubheading('F.2 QPU-Native Nonlinear Encoding');
