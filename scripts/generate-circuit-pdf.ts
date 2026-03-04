@@ -160,7 +160,7 @@ doc.moveDown(0.6);
 doc.moveTo(MARGIN, doc.y).lineTo(MARGIN + CONTENT_WIDTH, doc.y).lineWidth(0.5).strokeColor('#cccccc').stroke();
 doc.moveDown(0.6);
 
-addBody('This document contains accurate quantum circuit diagrams for the three core techniques used in PSISHIFT-Eva to encode nonlinear quantum evolution on linear quantum hardware. Each diagram shows the exact gate sequences, qubit roles, and measurement points as implemented on IBM and IonQ quantum processors.');
+addBody('This document contains five quantum circuit diagrams for the PSISHIFT-Eva nonlinear quantum mechanics experiment: Bell state preparation, three encoding techniques for nonlinear evolution on linear hardware, and the full distributed QPU protocol. Each diagram shows the exact gate sequences, qubit roles, and measurement points as implemented on IBM and IonQ quantum processors.');
 
 addSectionTitle('Circuit 1: Asymmetric Bell State Preparation');
 
@@ -176,14 +176,14 @@ checkPageBreak(180);
   const q0y = doc.y + 25;
   const q1y = q0y + WIRE_SPACING;
 
-  drawQubitLabel(circLeft, q0y, '|0\u27E9');
-  drawQubitLabel(circLeft, q1y, '|0\u27E9');
+  drawQubitLabel(circLeft, q0y, '|0>');
+  drawQubitLabel(circLeft, q1y, '|0>');
 
   drawWire(circLeft, q0y, circRight);
   drawWire(circLeft, q1y, circRight);
 
   const ryX = circLeft + wireLen * 0.12;
-  drawGateBox(ryX, q0y, 'Ry(\u03B8)', 36, GATE_SIZE, '#e8f0fe');
+  drawGateBox(ryX, q0y, 'Ry(th)', 36, GATE_SIZE, '#e8f0fe');
 
   const hX = circLeft + wireLen * 0.28;
   drawGateBox(hX, q0y, 'H', GATE_SIZE, GATE_SIZE, '#e8f0fe');
@@ -218,28 +218,28 @@ checkPageBreak(180);
   doc.save();
   doc.font('Helvetica').fontSize(7).fillColor('#666666');
   const stateX = cnotX + 20;
-  doc.text('|Phi+> = \u03B1|00> + \u03B2|11>', stateX, (q0y + q1y) / 2 - 4, { width: 120 });
+  doc.text('|Phi+> = alpha|00> + beta|11>', stateX, (q0y + q1y) / 2 - 4, { width: 120 });
   doc.restore();
 
   doc.y = q1y + 40;
 }
 
-addCaption('Figure 1: Asymmetric Bell State Preparation. Ry(\u03B8) rotates qubit 0 to set the asymmetry parameter (\u03B8 = 2\u00B7arcsin(\u03B2)), controlling the ratio \u03B1/\u03B2. The Hadamard gate (H) creates superposition, and CNOT entangles the two qubits. The resulting state |Phi+> = \u03B1|00> + \u03B2|11> is the input for all nonlinear evolution experiments. Alice measures qubit 0 in a chosen basis (Z or X); Bob measures qubit 1.');
+addCaption('Figure 1: Asymmetric Bell State Preparation. Ry(theta) rotates qubit 0 to set the asymmetry parameter (theta = 2*arcsin(beta)), controlling the ratio alpha/beta. The Hadamard gate (H) creates superposition, and CNOT entangles the two qubits. The resulting state |Phi+> = alpha|00> + beta|11> is the input for all nonlinear evolution experiments. Alice measures qubit 0 in a chosen basis (Z or X); Bob measures qubit 1.');
 
 doc.moveDown(0.3);
 addBody('Gate details:');
-addEquation('Ry(\u03B8) = [[cos(\u03B8/2), -sin(\u03B8/2)], [sin(\u03B8/2), cos(\u03B8/2)]]');
+addEquation('Ry(theta) = [[cos(theta/2), -sin(theta/2)], [sin(theta/2), cos(theta/2)]]');
 addEquation('H = (1/sqrt(2)) [[1, 1], [1, -1]]');
 addEquation('CNOT = [[1,0,0,0], [0,1,0,0], [0,0,0,1], [0,0,1,0]]');
 
 doc.moveDown(0.3);
-addBody('When \u03B8 = 0: symmetric Bell state (\u03B1 = \u03B2 = 1/sqrt(2)). When \u03B8 > 0: asymmetric state with configurable \u03B1 != \u03B2. Asymmetry parameter range: 0 to 0.95.');
+addBody('When theta = 0: symmetric Bell state (alpha = beta = 1/sqrt(2)). When theta > 0: asymmetric state with configurable alpha != beta. Asymmetry parameter range: 0 to 0.95.');
 
 doc.addPage();
 
 addSectionTitle('Circuit 2: Ancilla-Mediated Nonlinear Gate');
 
-addBody('Standard quantum gates are linear unitary operators, making direct implementation of nonlinear evolution impossible. This circuit uses an ancilla qubit to create effective state-dependent coupling terms proportional to |c_i|^2 \u00B7 |c_j|^2, encoding Weinberg-type nonlinear phase kicks on linear hardware.');
+addBody('Standard quantum gates are linear unitary operators, making direct implementation of nonlinear evolution impossible. This circuit uses an ancilla qubit to create effective state-dependent coupling terms proportional to |c_i|^2 * |c_j|^2, encoding Weinberg-type nonlinear phase kicks on linear hardware.');
 
 doc.moveDown(0.3);
 
@@ -252,9 +252,9 @@ checkPageBreak(220);
   const q1y = q0y + WIRE_SPACING;
   const ancY = q1y + WIRE_SPACING;
 
-  drawQubitLabel(circLeft, q0y, 'q\u2080');
-  drawQubitLabel(circLeft, q1y, 'q\u2081');
-  drawQubitLabel(circLeft, ancY, 'anc |0\u27E9');
+  drawQubitLabel(circLeft, q0y, 'q0');
+  drawQubitLabel(circLeft, q1y, 'q1');
+  drawQubitLabel(circLeft, ancY, 'anc |0>');
 
   drawWire(circLeft, q0y, circRight);
   drawWire(circLeft, q1y, circRight);
@@ -266,7 +266,7 @@ checkPageBreak(220);
   drawTargetCircle(cx1, ancY);
 
   const tdagX = circLeft + wireLen * 0.19;
-  drawGateBox(tdagX, ancY, 'T\u2020', 28, GATE_SIZE, '#fff3e0');
+  drawGateBox(tdagX, ancY, 'Tdag', 28, GATE_SIZE, '#fff3e0');
 
   const cx2 = circLeft + wireLen * 0.30;
   drawControlDot(cx2, q1y);
@@ -282,8 +282,8 @@ checkPageBreak(220);
   drawTargetCircle(cx3, ancY);
 
   const rz1 = circLeft + wireLen * 0.66;
-  drawGateBox(rz1, q0y, 'Rz(\u03C6)', 36, GATE_SIZE, '#e8f5e9');
-  drawGateBox(rz1, q1y, 'Rz(\u03C6)', 36, GATE_SIZE, '#e8f5e9');
+  drawGateBox(rz1, q0y, 'Rz(phi)', 36, GATE_SIZE, '#e8f5e9');
+  drawGateBox(rz1, q1y, 'Rz(phi)', 36, GATE_SIZE, '#e8f5e9');
 
   const mAncX = circLeft + wireLen * 0.82;
   drawMeter(mAncX, ancY);
@@ -300,25 +300,25 @@ checkPageBreak(220);
 
   doc.save();
   doc.font('Helvetica').fontSize(7).fillColor('#cc6600');
-  doc.text('Creates |c_i|^2\u00B7|c_j|^2 coupling', cx2 - 50, ancY + 32, { width: 100, align: 'center' });
+  doc.text('Creates |c_i|^2*|c_j|^2 coupling', cx2 - 50, ancY + 32, { width: 100, align: 'center' });
   doc.restore();
 
   doc.y = ancY + 50;
 }
 
-addCaption('Figure 2: Ancilla-Mediated Nonlinear Gate. The CNOT-T\u2020-CNOT-T sequence (Toffoli decomposition) entangles the ancilla with both data qubits, creating an effective phase that depends on the product |c_i|^2 \u00B7 |c_j|^2. The Rz gates then apply state-dependent phase rotations to the data qubits, encoding the Weinberg nonlinear phase kick c_i \u2192 c_i \u00B7 exp(-i\u00B7\u03B5\u00B7\u03C7\u00B7|c_i|^2). The ancilla is measured and discarded.');
+addCaption('Figure 2: Ancilla-Mediated Nonlinear Gate. The CNOT-Tdag-CNOT-T sequence (Toffoli decomposition) entangles the ancilla with both data qubits, creating an effective phase that depends on the product |c_i|^2 * |c_j|^2. The Rz gates then apply state-dependent phase rotations to the data qubits, encoding the Weinberg nonlinear phase kick c_i -> c_i * exp(-i*epsilon*chi*|c_i|^2). The ancilla is measured and discarded.');
 
 doc.moveDown(0.3);
 addBody('How this creates nonlinearity on linear hardware:');
 addBody('1. The first CNOT copies qubit 0\'s state information onto the ancilla.');
-addBody('2. T\u2020 (T-dagger) applies a -\u03C0/8 phase rotation, conditioned on the ancilla state.');
+addBody('2. Tdag (T-dagger) applies a -pi/8 phase rotation, conditioned on the ancilla state.');
 addBody('3. The second CNOT entangles qubit 1 with the ancilla, creating a three-body correlation.');
-addBody('4. T applies a +\u03C0/8 phase rotation. The net T\u2020-T sequence creates a phase that depends on BOTH qubit states simultaneously.');
+addBody('4. T applies a +pi/8 phase rotation. The net Tdag-T sequence creates a phase that depends on BOTH qubit states simultaneously.');
 addBody('5. The third CNOT uncomputes qubit 0\'s entanglement with the ancilla.');
-addBody('6. Rz(\u03C6) applies the accumulated state-dependent phase as a rotation on each data qubit, where \u03C6 = \u03B5 \u00B7 \u03C7 \u00B7 |c_i|^2.');
+addBody('6. Rz(phi) applies the accumulated state-dependent phase as a rotation on each data qubit, where phi = epsilon * chi * |c_i|^2.');
 
 doc.moveDown(0.3);
-addBody('The effective coupling term |c_i|^2 \u00B7 |c_j|^2 is genuinely nonlinear \u2014 no single- or two-qubit linear gate can produce this dependence. The ancilla mediates it by temporarily entangling with both data qubits.');
+addBody('The effective coupling term |c_i|^2 * |c_j|^2 is genuinely nonlinear \u2014 no single- or two-qubit linear gate can produce this dependence. The ancilla mediates it by temporarily entangling with both data qubits.');
 
 doc.addPage();
 
@@ -337,8 +337,8 @@ checkPageBreak(250);
   const q1y = q0y + WIRE_SPACING;
   const clY = q1y + WIRE_SPACING + 8;
 
-  drawQubitLabel(circLeft, q0y, 'q\u2080');
-  drawQubitLabel(circLeft, q1y, 'q\u2081');
+  drawQubitLabel(circLeft, q0y, 'q0');
+  drawQubitLabel(circLeft, q1y, 'q1');
 
   drawWire(circLeft, q0y, circRight);
   drawWire(circLeft, q1y, circRight);
@@ -368,8 +368,8 @@ checkPageBreak(250);
   doc.restore();
 
   const u1X = circLeft + wireLen * 0.37;
-  drawGateBox(u1X, q0y, 'U(m\u2081)', 36, GATE_SIZE, '#e3f2fd');
-  drawGateBox(u1X, q1y, 'U(m\u2081)', 36, GATE_SIZE, '#e3f2fd');
+  drawGateBox(u1X, q0y, 'U(m1)', 36, GATE_SIZE, '#e3f2fd');
+  drawGateBox(u1X, q1y, 'U(m1)', 36, GATE_SIZE, '#e3f2fd');
 
   doc.save();
   doc.moveTo(u1X, clY).lineTo(u1X, q1y + GATE_SIZE / 2 + 1)
@@ -396,8 +396,8 @@ checkPageBreak(250);
   doc.restore();
 
   const u2X = circLeft + wireLen * 0.81;
-  drawGateBox(u2X, q0y, 'U(m\u2082)', 36, GATE_SIZE, '#e3f2fd');
-  drawGateBox(u2X, q1y, 'U(m\u2082)', 36, GATE_SIZE, '#e3f2fd');
+  drawGateBox(u2X, q0y, 'U(m2)', 36, GATE_SIZE, '#e3f2fd');
+  drawGateBox(u2X, q1y, 'U(m2)', 36, GATE_SIZE, '#e3f2fd');
 
   doc.save();
   doc.moveTo(u2X, clY).lineTo(u2X, q1y + GATE_SIZE / 2 + 1)
@@ -419,8 +419,8 @@ checkPageBreak(250);
 
   doc.save();
   doc.font('Helvetica').fontSize(7).fillColor('#cc3333');
-  doc.text('m\u2081', m1X - 8, q0y + 16, { width: 16, align: 'center' });
-  doc.text('m\u2082', m2X - 8, q0y + 16, { width: 16, align: 'center' });
+  doc.text('m1', m1X - 8, q0y + 16, { width: 16, align: 'center' });
+  doc.text('m2', m2X - 8, q0y + 16, { width: 16, align: 'center' });
   doc.restore();
 
   doc.y = clY + 20;
@@ -431,14 +431,14 @@ addCaption('Figure 3: Iterative Feedback Protocol. NL gates apply nonlinear evol
 doc.moveDown(0.3);
 addBody('The feedback loop creates effective nonlinearity:');
 addBody('1. NL gates apply the initial nonlinear phase kicks to both qubits.');
-addBody('2. Mid-circuit measurement on qubit 0 extracts state-dependent information (outcome m\u2081).');
-addBody('3. The measurement outcome m\u2081 is a function of the current quantum state \u2014 specifically, it samples from the probability distribution |c_i|^2.');
-addBody('4. U(m\u2081) gates use m\u2081 as a parameter: different measurement outcomes produce different gate angles.');
+addBody('2. Mid-circuit measurement on qubit 0 extracts state-dependent information (outcome m1).');
+addBody('3. The measurement outcome m1 is a function of the current quantum state \u2014 specifically, it samples from the probability distribution |c_i|^2.');
+addBody('4. U(m1) gates use m1 as a parameter: different measurement outcomes produce different gate angles.');
 addBody('5. This means the evolution applied in step 2 depends on the state that existed in step 1 \u2014 exactly the definition of nonlinear evolution H[psi].');
-addBody('6. The process repeats: measure again, feed forward m\u2082, apply U(m\u2082).');
+addBody('6. The process repeats: measure again, feed forward m2, apply U(m2).');
 
 doc.moveDown(0.3);
-addBody('With N evolution steps, epsilon is divided by N per step (\u03B5/N), allowing the feedback to compound across iterations. At N = 1, this reduces to a single application. At N = 100 or N = 1000, subtle nonlinear effects accumulate through repeated measurement-feedback cycles.');
+addBody('With N evolution steps, epsilon is divided by N per step (epsilon/N), allowing the feedback to compound across iterations. At N = 1, this reduces to a single application. At N = 100 or N = 1000, subtle nonlinear effects accumulate through repeated measurement-feedback cycles.');
 
 doc.addPage();
 
@@ -457,9 +457,9 @@ checkPageBreak(220);
   const q1y = q0y + WIRE_SPACING;
   const q2y = q1y + WIRE_SPACING;
 
-  drawQubitLabel(circLeft, q0y, 'q\u2080');
-  drawQubitLabel(circLeft, q1y, 'q\u2081');
-  drawQubitLabel(circLeft, q2y, 'q\u2082');
+  drawQubitLabel(circLeft, q0y, 'q0');
+  drawQubitLabel(circLeft, q1y, 'q1');
+  drawQubitLabel(circLeft, q2y, 'q2');
 
   drawWire(circLeft, q0y, circRight);
   drawWire(circLeft, q1y, circRight);
@@ -475,23 +475,23 @@ checkPageBreak(220);
   const cp1X = circLeft + wireLen * 0.12;
   drawControlDot(cp1X, q0y);
   drawControlLine(cp1X, q0y, q1y);
-  drawGateBox(cp1X, q1y, 'P(\u03C6\u2081)', 36, GATE_SIZE, '#f3e5f5');
+  drawGateBox(cp1X, q1y, 'P(phi1)', 36, GATE_SIZE, '#f3e5f5');
 
   const cp2X = circLeft + wireLen * 0.28;
   drawControlDot(cp2X, q1y);
   drawControlLine(cp2X, q1y, q2y);
-  drawGateBox(cp2X, q2y, 'P(\u03C6\u2082)', 36, GATE_SIZE, '#f3e5f5');
+  drawGateBox(cp2X, q2y, 'P(phi2)', 36, GATE_SIZE, '#f3e5f5');
 
   const ccpX = circLeft + wireLen * 0.48;
   drawControlDot(ccpX, q0y);
   drawControlDot(ccpX, q1y);
   drawControlLine(ccpX, q0y, q2y);
-  drawGateBox(ccpX, q2y, 'Rz(\u03C6\u2083)', 36, GATE_SIZE, '#ede7f6');
+  drawGateBox(ccpX, q2y, 'Rz(phi3)', 36, GATE_SIZE, '#ede7f6');
 
   const cp3X = circLeft + wireLen * 0.66;
   drawControlDot(cp3X, q0y);
   drawControlLine(cp3X, q0y, q2y);
-  drawGateBox(cp3X, q2y, 'P(\u03C6\u2084)', 36, GATE_SIZE, '#f3e5f5');
+  drawGateBox(cp3X, q2y, 'P(phi4)', 36, GATE_SIZE, '#f3e5f5');
 
   const mX = circLeft + wireLen * 0.85;
   drawMeter(mX, q0y);
@@ -503,18 +503,18 @@ checkPageBreak(220);
 
   doc.save();
   doc.font('Helvetica').fontSize(7).fillColor('#7b1fa2');
-  doc.text('|c_i|^2\u00B7|c_j|^2\u00B7|c_k|^2', ccpX - 45, q2y + 18, { width: 90, align: 'center' });
+  doc.text('|c_i|^2*|c_j|^2*|c_k|^2', ccpX - 45, q2y + 18, { width: 90, align: 'center' });
   doc.restore();
 
   doc.y = q2y + 40;
 }
 
-addCaption('Figure 4: Multi-Controlled Phase Accumulation. Controlled-Phase (CPhase) gates create pairwise coupling terms |c_i|^2\u00B7|c_j|^2 between cognitive qubits. The doubly-controlled CCPhase (controlled-controlled-Rz) gate creates a cubic nonlinear term |c_i|^2\u00B7|c_j|^2\u00B7|c_k|^2 across all three qubits. The phase angles \u03C6\u2081 through \u03C6\u2084 are proportional to the coupling constants \u03B5\u00B7\u03C7. This technique generalizes to N qubits with N-controlled gates for N-th order nonlinearity.');
+addCaption('Figure 4: Multi-Controlled Phase Accumulation. Controlled-Phase (CPhase) gates create pairwise coupling terms |c_i|^2*|c_j|^2 between cognitive qubits. The doubly-controlled CCPhase (controlled-controlled-Rz) gate creates a cubic nonlinear term |c_i|^2*|c_j|^2*|c_k|^2 across all three qubits. The phase angles phi1 through phi4 are proportional to the coupling constants epsilon*chi. This technique generalizes to N qubits with N-controlled gates for N-th order nonlinearity.');
 
 doc.moveDown(0.3);
 addBody('Nonlinear order analysis:');
-addEquation('CPhase:   \u03C6_ij  = \u03B5 \u00B7 \u03C7 \u00B7 |c_i|^2 \u00B7 |c_j|^2     (quadratic)');
-addEquation('CCPhase:  \u03C6_ijk = \u03B5 \u00B7 \u03C7 \u00B7 |c_i|^2 \u00B7 |c_j|^2 \u00B7 |c_k|^2  (cubic)');
+addEquation('CPhase:   phi_ij  = epsilon * chi * |c_i|^2 * |c_j|^2     (quadratic)');
+addEquation('CCPhase:  phi_ijk = epsilon * chi * |c_i|^2 * |c_j|^2 * |c_k|^2  (cubic)');
 doc.moveDown(0.2);
 addBody('The cubic term cannot be decomposed into products of single- or two-qubit operations \u2014 it is an irreducibly three-body interaction. This is analogous to how three-body forces in nuclear physics cannot be reduced to pairwise interactions.');
 
@@ -567,9 +567,9 @@ checkPageBreak(320);
   const aRight = splitX - 15;
   const aWireLen = aRight - aLeft;
 
-  drawQubitLabel(aLeft, q0y, '|0\u27E9');
-  drawQubitLabel(aLeft, q1y, '|0\u27E9');
-  drawQubitLabel(aLeft, ancY, 'anc |0\u27E9');
+  drawQubitLabel(aLeft, q0y, '|0>');
+  drawQubitLabel(aLeft, q1y, '|0>');
+  drawQubitLabel(aLeft, ancY, 'anc |0>');
 
   drawWire(aLeft, q0y, aRight);
   drawWire(aLeft, q1y, aRight);
@@ -592,7 +592,7 @@ checkPageBreak(320);
   drawTargetCircle(aNlCx1, ancY);
 
   const aTdX = aLeft + aWireLen * 0.56;
-  drawGateBox(aTdX, ancY, 'T\u2020', 22, 20, '#fff3e0');
+  drawGateBox(aTdX, ancY, 'Tdag', 22, 20, '#fff3e0');
 
   const aNlCx2 = aLeft + aWireLen * 0.66;
   drawControlDot(aNlCx2, q1y);
@@ -614,7 +614,7 @@ checkPageBreak(320);
   const bRight = circRight - 10;
   const bWireLen = bRight - bLeft;
 
-  drawQubitLabel(bLeft, q1y, 'q\u2081');
+  drawQubitLabel(bLeft, q1y, 'q1');
 
   drawWire(bLeft, q1y, bRight);
 
@@ -653,15 +653,17 @@ addCaption('Figure 5: Full Distributed QPU Experiment Protocol. Alice prepares t
 
 doc.addPage();
 
-addSectionTitle('Summary: Three Encoding Techniques');
+addSectionTitle('Summary: Five Circuit Diagrams');
 
 doc.moveDown(0.2);
 
 const summaryData = [
   ['Technique', 'Circuit', 'Nonlinear Order', 'Mechanism'],
-  ['Ancilla-Mediated', 'Fig. 2', 'Quadratic: |c_i|^2\u00B7|c_j|^2', 'Toffoli decomposition creates state-dependent phase via temporary ancilla entanglement'],
+  ['Bell State Prep', 'Fig. 1', 'N/A (input state)', 'Ry + H + CNOT produces asymmetric Bell state alpha|00> + beta|11>'],
+  ['Ancilla-Mediated', 'Fig. 2', 'Quadratic: |c_i|^2*|c_j|^2', 'Toffoli decomposition creates state-dependent phase via temporary ancilla entanglement'],
   ['Iterative Feedback', 'Fig. 3', 'Adaptive: H[psi]', 'Mid-circuit measurement + classical feedforward makes gate parameters state-dependent'],
-  ['Multi-Controlled Phase', 'Fig. 4', 'Cubic: |c_i|^2\u00B7|c_j|^2\u00B7|c_k|^2', 'CCPhase gates create irreducible three-body interactions'],
+  ['Multi-Controlled Phase', 'Fig. 4', 'Cubic: |c_i|^2*|c_j|^2*|c_k|^2', 'CCPhase gates create irreducible three-body interactions'],
+  ['Distributed QPU', 'Fig. 5', 'Combined (all above)', 'Full Alice-Bob protocol across IBM + IonQ (~358 km separation)'],
 ];
 
 const sumColWidths = [95, 42, 130, 200];
@@ -693,7 +695,7 @@ for (let row = 0; row < summaryData.length; row++) {
 doc.moveTo(sumTableX, doc.y).lineTo(sumTableX + CONTENT_WIDTH, doc.y).lineWidth(0.5).strokeColor('#000000').stroke();
 doc.moveDown(0.5);
 
-addBody('All three techniques share a common principle: they use classical information extracted from the quantum state (via measurement, ancilla interaction, or multi-qubit correlation) to make subsequent quantum operations depend on the current state. This creates the functional equivalent of a state-dependent Hamiltonian H[psi] \u2014 the defining characteristic of nonlinear quantum evolution \u2014 while using only standard linear quantum gates.');
+addBody('The three encoding techniques (Figs. 2\u20134) share a common principle: they use classical information extracted from the quantum state (via measurement, ancilla interaction, or multi-qubit correlation) to make subsequent quantum operations depend on the current state. This creates the functional equivalent of a state-dependent Hamiltonian H[psi] \u2014 the defining characteristic of nonlinear quantum evolution \u2014 while using only standard linear quantum gates. Figure 1 shows the input state preparation, and Figure 5 shows the complete distributed protocol combining all techniques across geographically separated QPUs.');
 
 const totalPages = doc.bufferedPageRange().count;
 for (let i = 0; i < totalPages; i++) {
