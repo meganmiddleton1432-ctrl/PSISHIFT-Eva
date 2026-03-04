@@ -1256,6 +1256,16 @@ export async function registerRoutes(
     fs.createReadStream(pdfPath).pipe(res);
   });
 
+  app.get('/api/download/circuit-pdf', (_req, res) => {
+    const pdfPath = path.resolve('public/PSISHIFT-Circuit-Diagrams.pdf');
+    if (!fs.existsSync(pdfPath)) {
+      return res.status(404).json({ error: 'PDF not yet generated' });
+    }
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'attachment; filename="PSISHIFT-Circuit-Diagrams.pdf"');
+    fs.createReadStream(pdfPath).pipe(res);
+  });
+
   app.get('/api/feature-flags', isAuthenticated, (_req, res) => {
     res.json(getFeatureFlags());
   });
