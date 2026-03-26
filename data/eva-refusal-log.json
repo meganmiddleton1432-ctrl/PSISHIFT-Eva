@@ -1,13 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:48:55.456Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.13025
-  },
-  {
     "timestamp": "2026-02-13T16:48:57.230Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +390,13 @@
     "reason": "Extremely low mood (3.5%) — refusing all action requests",
     "mood": 0.035403636111448325,
     "maturity": 0.7099500000000001
+  },
+  {
+    "timestamp": "2026-03-26T04:46:23.794Z",
+    "request": "Hello Eva, test message about consciousness.",
+    "decision": "comply",
+    "reason": "Complying despite: Below-average mood (18%); High maturity (96%) — strong preferences",
+    "mood": 0.18232556162330188,
+    "maturity": 0.95535
   }
 ]

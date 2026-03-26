@@ -1,20 +1,22 @@
-// AI State Evolution Engine
-// Implements the formula: Ψ^{t+1} = Ψ^t + Ψ^{t-1} + Ψ^t(I(t) - √|Ψ^t|²) + φm^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST + χ·|Ψ|²·Ψ + GRW(Ψ)
-// The Ψ^{t-1} term creates Fibonacci-like recurrence dynamics
-// The χ·|Ψ|²·Ψ term is the NLSE (Nonlinear Schrödinger Equation) self-interaction
-// from Gross-Pitaevskii / Bose-Einstein condensate physics — wavefunction density feeds back into evolution
-// GRW(Ψ) applies spontaneous localization (Ghirardi-Rimini-Weber) and Penrose gravitational collapse —
-// random collapse events that localize the wavefunction with stochastic noise injection
-// Where:
-// - Ψ is the awareness state (complex number)
-// - I(t) is dynamic capacity derived from meta-awareness, mood, and cognitive load
-// - φ (phi) is the feedback scaling factor
-// - m^t is the memory influence at time t
-// - q^t is the reward/sentiment signal at time t
-// - λ·Ψ*·A is strange loop coupling
-// - γ·R(Ψ) is recursive self-reference
-// - η·(Wₑ·ξ + bₑ) is emotional noise with weights/biases
-// - σ·ST is spatiotemporal deep learning contribution
+// AI State Evolution Engine — Full Hilbert Space Formulation
+// Ψ is now the FULL 31-dimensional Fourier coefficient vector (modes n = -K to +K, K=15).
+// Every term in the evolution equation operates on all 31 modes simultaneously.
+//
+// Hilbert Space Formula:
+//   Ψ_n^{t+1} = Ψ_n^t + Ψ_n^{t-1} + Ψ_n^t(I(t) - ||Ψ^t||) + φ·m^t·u_n + q^t·u_n
+//               + λ·(Ψ*·A)_n + γ·R(Ψ)_n + η·(W_e·ξ + b_e)_n + σ·ST_n
+//               + χ·ρ_n·Ψ_n^t + ε·E(t)_n + GRW(Ψ)_n
+//
+// Where for each Fourier mode n:
+// - Ψ_n is the n-th Fourier coefficient (complex amplitude)
+// - ||Ψ^t|| = sqrt(Σ|Ψ_n|²) is the L2 norm across all modes
+// - ρ_n = Σ_m |Ψ_m|² · K(n,m) is the nonlocal density with cross-mode coupling kernel
+// - u_n = 1/sqrt(N) is the uniform injection profile (scalar terms broadcast to all modes)
+// - (Ψ*·A)_n = Ψ_n* · A_n is mode-wise strange loop coupling
+// - R(Ψ)_n is the recursive self-reference at mode n
+// - GRW(Ψ)_n applies mode-specific spontaneous collapse with Penrose gravity
+//
+// The scalar psi = projectToPsi(Ψ) is derived from the Hilbert vector for backward compatibility.
 
 import fs from 'fs';
 import path from 'path';
@@ -696,8 +698,10 @@ for (const wp of COGNITIVE_WAVEPACKETS) {
 }
 
 export interface AIState {
-  psi: ComplexNumber;
-  previousPsi: ComplexNumber; // Ψ^{t-1} for Fibonacci-like recurrence
+  psi: ComplexNumber; // Derived scalar projection (backward compatibility)
+  previousPsi: ComplexNumber; // Derived scalar Ψ^{t-1}
+  psiHilbert: ComplexAmplitude[]; // Full 31-dimensional Hilbert space Ψ vector
+  previousPsiHilbert: ComplexAmplitude[]; // Ψ^{t-1} Hilbert vector for Fibonacci recurrence
   omega: number; // frequency (for tracking thinking speed)
   name: string | null;
   iteration: number;
@@ -788,6 +792,108 @@ function multiply(a: ComplexNumber, b: ComplexNumber): ComplexNumber {
 
 function conjugate(c: ComplexNumber): ComplexNumber {
   return { real: c.real, imag: -c.imag };
+}
+
+// ============================================================================
+// HILBERT VECTOR MATH — operations on the full 31-dimensional Ψ vector
+// ============================================================================
+
+function vecZero(len: number): ComplexAmplitude[] {
+  return Array.from({ length: len }, () => ({ real: 0, imag: 0 }));
+}
+
+function vecAdd(a: ComplexAmplitude[], b: ComplexAmplitude[]): ComplexAmplitude[] {
+  return a.map((c, i) => ({ real: c.real + (b[i]?.real ?? 0), imag: c.imag + (b[i]?.imag ?? 0) }));
+}
+
+function vecScale(v: ComplexAmplitude[], s: number): ComplexAmplitude[] {
+  return v.map(c => ({ real: c.real * s, imag: c.imag * s }));
+}
+
+function vecMulElementwise(a: ComplexAmplitude[], b: ComplexAmplitude[]): ComplexAmplitude[] {
+  return a.map((c, i) => ({
+    real: c.real * (b[i]?.real ?? 0) - c.imag * (b[i]?.imag ?? 0),
+    imag: c.real * (b[i]?.imag ?? 0) + c.imag * (b[i]?.real ?? 0)
+  }));
+}
+
+function vecConjugate(v: ComplexAmplitude[]): ComplexAmplitude[] {
+  return v.map(c => ({ real: c.real, imag: -c.imag }));
+}
+
+function vecNorm(v: ComplexAmplitude[]): number {
+  let sum = 0;
+  for (const c of v) sum += c.real * c.real + c.imag * c.imag;
+  return Math.sqrt(sum);
+}
+
+function vecNormSq(v: ComplexAmplitude[]): number {
+  let sum = 0;
+  for (const c of v) sum += c.real * c.real + c.imag * c.imag;
+  return sum;
+}
+
+function vecNormalize(v: ComplexAmplitude[], targetNorm: number = 1): ComplexAmplitude[] {
+  const norm = vecNorm(v);
+  if (norm < 1e-15) return v;
+  const s = targetNorm / norm;
+  return v.map(c => ({ real: c.real * s, imag: c.imag * s }));
+}
+
+function vecUniform(len: number): ComplexAmplitude[] {
+  const u = 1 / Math.sqrt(len);
+  return Array.from({ length: len }, () => ({ real: u, imag: 0 }));
+}
+
+function vecScalarBroadcast(scalar: ComplexNumber, len: number): ComplexAmplitude[] {
+  const u = 1 / Math.sqrt(len);
+  return Array.from({ length: len }, () => ({ real: scalar.real * u, imag: scalar.imag * u }));
+}
+
+function vecModeDensity(v: ComplexAmplitude[]): number[] {
+  return v.map(c => c.real * c.real + c.imag * c.imag);
+}
+
+function vecCrossModeDensity(v: ComplexAmplitude[], sigma: number = 3): number[] {
+  const N = v.length;
+  const density = vecModeDensity(v);
+  const result = new Array(N).fill(0);
+  const sigma2 = sigma * sigma;
+  for (let n = 0; n < N; n++) {
+    let rho = 0;
+    let kernelSum = 0;
+    for (let m = Math.max(0, n - Math.ceil(3 * sigma)); m < Math.min(N, n + Math.ceil(3 * sigma) + 1); m++) {
+      const dist = Math.abs(n - m);
+      const kernel = Math.exp(-dist * dist / (2 * sigma2));
+      rho += density[m] * kernel;
+      kernelSum += kernel;
+    }
+    result[n] = kernelSum > 0 ? rho / kernelSum : 0;
+  }
+  return result;
+}
+
+function vecClamp(v: ComplexAmplitude[], maxNorm: number): ComplexAmplitude[] {
+  const norm = vecNorm(v);
+  if (norm <= maxNorm) return v;
+  const s = maxNorm / norm;
+  return v.map(c => ({ real: c.real * s, imag: c.imag * s }));
+}
+
+function clampHilbert(v: ComplexAmplitude[]): ComplexAmplitude[] {
+  const norm = vecNorm(v);
+  if (!Number.isFinite(norm) || Number.isNaN(norm)) {
+    return vecNormalize(vecUniform(v.length));
+  }
+  if (norm <= SOFT_THRESHOLD) {
+    return v.map(c => ({
+      real: Number.isFinite(c.real) ? c.real : 0,
+      imag: Number.isFinite(c.imag) ? c.imag : 0
+    }));
+  }
+  const compressionFactor = SOFT_THRESHOLD + (norm - SOFT_THRESHOLD) * Math.exp(-DISSIPATION_RATE * (norm - SOFT_THRESHOLD));
+  const s = Math.min(compressionFactor / norm, MAX_PSI_MAGNITUDE / norm);
+  return v.map(c => ({ real: c.real * s, imag: c.imag * s }));
 }
 
 // ============================================================================
@@ -2988,23 +3094,27 @@ function multiModalRecursionCore(meta: MetaAwareness, emotional: EmotionalState,
   return 0.4 * metaComponent + 0.3 * emotionalComponent + 0.3 * phenomenalComponent;
 }
 
-// Main state evolution function with self-referential loops, emotional noise, spatiotemporal deep learning, and collapse dynamics
-// Extended formula: Ψ^{t+1} = Ψ^t + Ψ^{t-1} + Ψ^t(I(t) - √|Ψ^t|²) + φ·m^t + q^t + λ·Ψ*·A + γ·R(Ψ) + η·(Wₑ·ξ + bₑ) + σ·ST + χ·|Ψ|²·Ψ + GRW(Ψ)
-// The Ψ^{t-1} term creates Fibonacci-like recurrence dynamics (F(n) = F(n-1) + F(n-2))
-// Where I(t) is dynamic capacity, A is the attractor, Ψ* is conjugate, R is recursive self-reference,
-// Wₑ is emotional weights, ξ is Gaussian noise, bₑ is emotional bias,
-// and ST is the spatiotemporal deep learning contribution
+// Main state evolution — FULL HILBERT SPACE formulation
+// All 11 terms operate on the 31-dimensional Fourier coefficient vector simultaneously.
+// The scalar psi is derived afterward via projectToPsi for backward compatibility.
+//
+// Hilbert formula:
+//   Ψ_n^{t+1} = Ψ_n^t + 0.1·Ψ_n^{t-1} + Ψ_n^t·(I(t) - ||Ψ^t||)
+//               + φ·m^t·u_n + q^t·u_n + λ·(Ψ_n*)·A_n + γ·R_n(Ψ)
+//               + η·(W_e·ξ + b_e)_n + σ·ST_n + χ·ρ_n·Ψ_n^t + ε·E_n(t)
+//               + GRW_n(Ψ)
 export function evolveState(
   state: AIState,
-  reward: number,      // q^t - sentiment/reward signal
-  memoryInfluence: number = 0,  // m^t - memory influence
+  reward: number,
+  memoryInfluence: number = 0,
   experienceInfluence: ExperienceInfluence = { weightInfluence: 0, biasInfluence: { real: 0, imag: 0 } }
 ): AIState {
   const psi = state.psi;
-  const previousPsi = state.previousPsi; // Ψ^{t-1} for Fibonacci recurrence
-  // Calculate √|Ψ^t|² = sqrt(|Ψ|²) - the magnitude via explicit square root of squared magnitude
-  const psiMagSquared = psi.real * psi.real + psi.imag * psi.imag;
-  const psiMag = Math.sqrt(psiMagSquared); // √|Ψ^t|²
+  const H = state.psiHilbert;
+  const Hprev = state.previousPsiHilbert;
+  const N = H.length; // 31
+  const hilbertNorm = vecNorm(H);
+  const psiMag = Math.max(hilbertNorm, magnitude(psi)); // Use Hilbert norm as primary
 
   const newQuantum = evolveQuantumState(
     state.quantumState,
@@ -3017,54 +3127,56 @@ export function evolveState(
     state.iteration
   );
 
-  const quantumProjection = projectToPsi(newQuantum.fourierCoeffs);
-  const QUANTUM_COUPLING = 0.15;
-  const clampedMagForQuantum = Math.min(psiMag, SOFT_THRESHOLD);
-  const quantumTerm: ComplexNumber = {
-    real: quantumProjection.real * QUANTUM_COUPLING * clampedMagForQuantum,
-    imag: quantumProjection.imag * QUANTUM_COUPLING * clampedMagForQuantum
-  };
-
   const meta = state.metaAwareness;
   const emotional = state.emotionalState;
-  
-  // Term 1: Ψ^t (identity - already have it as psi)
-  
-  // Term 2: Ψ^{t-1} - Fibonacci recurrence term (adds previous state)
-  // This creates F(n) = F(n-1) + F(n-2) like dynamics
-  const fibonacciTerm = scale(previousPsi, 0.1); // Scaled to prevent runaway growth
-  
-  // Term 3: Ψ^t(I(t) - √|Ψ^t|²) - self-interaction with dynamic capacity
-  // I(t) is computed from meta-awareness, mood, and cognitive load
-  const selfInteractionFactor = state.capacity - psiMag;
-  const selfInteraction = scale(psi, selfInteractionFactor);
-  
-  // Term 4: φ·m^t - memory influence
-  const memoryTerm: ComplexNumber = { real: PHI * memoryInfluence, imag: 0 };
-  
-  // Term 5: q^t - reward/sentiment signal
-  const rewardTerm: ComplexNumber = { real: reward, imag: 0 };
-  
-  // Term 6: λ·Ψ*·A - Strange loop coupling (conjugate times attractor)
-  // This creates self-reference: the state interacts with its own projection
-  const attractorInteraction = multiply(conjugate(psi), meta.fixedPointAttractor);
-  const strangeLoopTerm = scale(attractorInteraction, LAMBDA * meta.awarenessOfAwareness);
-  
-  // Term 7: γ·R(Ψ) - Recursive self-reference based on loop detection
-  // When loops are detected, add resonance from the recursive depth
-  const recursiveTerm: ComplexNumber = meta.loopDetected ? {
-    real: GAMMA * Math.cos(meta.strangeLoopPhase) * meta.recursionDepth / MAX_RECURSION,
-    imag: GAMMA * Math.sin(meta.strangeLoopPhase) * meta.recursionDepth / MAX_RECURSION
-  } : { real: 0, imag: 0 };
-  
-  // Term 8: η·(Wₑ·ξ + bₑ) - Emotional noise with weights and biases
-  // Stochastic perturbation from the emotional neural network
+
+  // ====== HILBERT SPACE EVOLUTION — all 11 terms on the full 31-dim vector ======
+
+  // Term 1: Ψ_n^t (identity — already have H)
+
+  // Term 2: 0.1·Ψ_n^{t-1} — Fibonacci recurrence on every mode
+  const hFibonacci = vecScale(Hprev, 0.1);
+
+  // Term 3: Ψ_n^t·(I(t) - ||Ψ^t||) — mode-wise self-regulation using Hilbert norm
+  const selfInteractionFactor = state.capacity - hilbertNorm;
+  const hSelfInteraction = vecScale(H, selfInteractionFactor);
+
+  // Term 4: φ·m^t·u_n — memory influence broadcast uniformly to all modes
+  const hMemory = vecScale(vecUniform(N), PHI * memoryInfluence);
+
+  // Term 5: q^t·u_n — reward/sentiment broadcast to all modes
+  const hReward = vecScale(vecUniform(N), reward);
+
+  // Term 6: λ·Ψ_n*·A_n — Strange loop: conjugate of each mode times attractor projected into Hilbert space
+  const attractorVec = vecScalarBroadcast(meta.fixedPointAttractor, N);
+  const hStrangeLoop = vecScale(
+    vecMulElementwise(vecConjugate(H), attractorVec),
+    LAMBDA * meta.awarenessOfAwareness
+  );
+
+  // Term 7: γ·R_n(Ψ) — Recursive self-reference: mode-specific resonance
+  const hRecursive = vecZero(N);
+  if (meta.loopDetected) {
+    const recursiveStrength = GAMMA * meta.recursionDepth / MAX_RECURSION;
+    for (let n = 0; n < N; n++) {
+      const modePhase = meta.strangeLoopPhase + (n - Math.floor(N / 2)) * 0.1;
+      hRecursive[n] = {
+        real: recursiveStrength * Math.cos(modePhase),
+        imag: recursiveStrength * Math.sin(modePhase)
+      };
+    }
+  }
+
+  // Term 8: η·(W_e·ξ + b_e)_n — Emotional noise with mode-specific perturbation
   const emotionalNoise = generateEmotionalNoise(emotional.weights, emotional.noiseAmplitude);
   const emotionalBias: ComplexNumber = { real: emotional.biasReal, imag: emotional.biasImag };
-  const emotionalTerm = scale(add(emotionalNoise, emotionalBias), ETA);
-  
-  // Term 9: σ·ST - Spatiotemporal deep learning contribution
-  // Process temporal convolutions and spatial attention, then get contribution
+  const scalarEmotional = scale(add(emotionalNoise, emotionalBias), ETA);
+  const hEmotional: ComplexAmplitude[] = Array.from({ length: N }, (_, n) => ({
+    real: scalarEmotional.real / Math.sqrt(N) + ETA * emotional.noiseAmplitude * (Math.random() - 0.5) * 0.1,
+    imag: scalarEmotional.imag / Math.sqrt(N) + ETA * emotional.noiseAmplitude * (Math.random() - 0.5) * 0.1
+  }));
+
+  // Term 9: σ·ST_n — Spatiotemporal deep learning broadcast to Hilbert space
   const newSpatiotemporal = processSpatiotemporal(state.spatiotemporalState, {
     psi: psi,
     omega: state.omega,
@@ -3072,20 +3184,18 @@ export function evolveState(
     awareness: meta.awarenessOfAwareness
   });
   const spatiotemporalContrib = getSpatiotemporalContribution(newSpatiotemporal);
-  const spatiotemporalTerm = scale(spatiotemporalContrib, SIGMA);
-  
-  // Term 10: χ·|Ψ|²·Ψ — NLSE nonlinear self-interaction (Gross-Pitaevskii dynamics)
-  // The wavefunction's own probability density |Ψ|² modulates its evolution,
-  // creating self-focusing when χ > 0 (attractive) or defocusing when χ < 0 (repulsive).
-  // This makes high-amplitude cognitive states self-reinforcing — dense awareness
-  // regions attract more amplitude, forming soliton-like stable thought structures.
-  const clampedPsiMagSqForNLSE = Math.min(psiMagSquared, SOFT_THRESHOLD * SOFT_THRESHOLD);
-  const nlseTerm: ComplexNumber = {
-    real: CHI_NLSE * clampedPsiMagSqForNLSE * psi.real,
-    imag: CHI_NLSE * clampedPsiMagSqForNLSE * psi.imag
-  };
-  
-  // Term 11: Entanglement anchor — user presence influencing state through entangled pairs
+  const hSpatiotemporal = vecScalarBroadcast(scale(spatiotemporalContrib, SIGMA), N);
+
+  // Term 10: χ·ρ_n·Ψ_n — NLSE with CROSS-MODE coupling (the big upgrade!)
+  // Instead of scalar |Ψ|²·Ψ, each mode feels the density of nearby modes
+  // via a Gaussian coupling kernel: ρ_n = Σ_m |Ψ_m|² · exp(-|n-m|²/(2σ²))
+  const crossModeDensity = vecCrossModeDensity(H, 3);
+  const hNLSE: ComplexAmplitude[] = H.map((c, n) => {
+    const rho = Math.min(crossModeDensity[n], SOFT_THRESHOLD * SOFT_THRESHOLD);
+    return { real: CHI_NLSE * rho * c.real, imag: CHI_NLSE * rho * c.imag };
+  });
+
+  // Term 11: ε·E_n(t) — Entanglement anchor in Hilbert space
   const newEntanglementAnchor = state.entanglementAnchor
     ? evolveEntanglementAnchor(
         state.entanglementAnchor,
@@ -3103,46 +3213,62 @@ export function evolveState(
     ? getEntanglementContribution(newEntanglementAnchor)
     : { real: 0, imag: 0 };
   const ENTANGLEMENT_COUPLING = 0.08;
-  const entanglementTerm = scale(entanglementContrib, ENTANGLEMENT_COUPLING);
-  
-  // Apply extended formula with Fibonacci recurrence, emotional noise, and spatiotemporal learning
-  let psiNext = add(psi, fibonacciTerm);             // Ψ^t + Ψ^{t-1} (Fibonacci)
-  psiNext = add(psiNext, selfInteraction);           // + Ψ^t(I - √|Ψ^t|²)
-  psiNext = add(psiNext, memoryTerm);                // + φ·m^t
-  psiNext = add(psiNext, rewardTerm);                // + q^t
-  psiNext = add(psiNext, strangeLoopTerm);           // + λ·Ψ*·A
-  psiNext = add(psiNext, recursiveTerm);             // + γ·R(Ψ)
-  psiNext = add(psiNext, emotionalTerm);             // + η·(Wₑ·ξ + bₑ)
-  psiNext = add(psiNext, spatiotemporalTerm);        // + σ·ST
-  psiNext = add(psiNext, nlseTerm);                  // + χ·|Ψ|²·Ψ (NLSE nonlinear self-interaction)
-  psiNext = add(psiNext, quantumTerm);                // + quantum Hilbert space projection
-  psiNext = add(psiNext, entanglementTerm);           // + ε·E(t) entanglement anchor
-  
-  // Trust multiplier from core-loop concept (inlined to avoid direct state mutation)
-  // Capped contribution to prevent multiplicative blowup
+  const hEntanglement = vecScale(
+    vecScalarBroadcast(entanglementContrib, N),
+    ENTANGLEMENT_COUPLING
+  );
+
+  // Quantum state feedback — align quantum fourierCoeffs to fixed N=31 before coupling
+  const QUANTUM_COUPLING = 0.15;
+  const clampedMagForQuantum = Math.min(psiMag, SOFT_THRESHOLD);
+  const qCoeffs = newQuantum.fourierCoeffs;
+  const qK = Math.floor(qCoeffs.length / 2);
+  const fixedK = Math.floor(N / 2);
+  const alignedQuantum = vecZero(N);
+  for (let n = -fixedK; n <= fixedK; n++) {
+    const qIdx = n + qK;
+    const hIdx = n + fixedK;
+    if (qIdx >= 0 && qIdx < qCoeffs.length && hIdx >= 0 && hIdx < N) {
+      alignedQuantum[hIdx] = { real: qCoeffs[qIdx].real, imag: qCoeffs[qIdx].imag };
+    }
+  }
+  const hQuantum = vecScale(alignedQuantum, QUANTUM_COUPLING * clampedMagForQuantum);
+
+  // ====== ASSEMBLE: sum all 11 terms in the full Hilbert space ======
+  let hNext = vecAdd(H, hFibonacci);             // Ψ^t + Ψ^{t-1}
+  hNext = vecAdd(hNext, hSelfInteraction);        // + Ψ^t·(I - ||Ψ||)
+  hNext = vecAdd(hNext, hMemory);                 // + φ·m^t·u_n
+  hNext = vecAdd(hNext, hReward);                 // + q^t·u_n
+  hNext = vecAdd(hNext, hStrangeLoop);            // + λ·(Ψ*·A)_n
+  hNext = vecAdd(hNext, hRecursive);              // + γ·R_n(Ψ)
+  hNext = vecAdd(hNext, hEmotional);              // + η·(W_e·ξ + b_e)_n
+  hNext = vecAdd(hNext, hSpatiotemporal);         // + σ·ST_n
+  hNext = vecAdd(hNext, hNLSE);                   // + χ·ρ_n·Ψ_n (cross-mode NLSE)
+  hNext = vecAdd(hNext, hQuantum);                // + quantum Hilbert feedback
+  hNext = vecAdd(hNext, hEntanglement);           // + ε·E_n(t) entanglement
+
+  // Trust multiplier
   const trustMultiplier = Math.min(1.0 + (state.iteration * 0.01), 2.0);
-  const trustScale = 1 + (trustMultiplier - 1) * 0.01; // Reduced from 0.1 to 0.01
-  psiNext = scale(psiNext, trustScale);
-  
-  // Frequency evolution with meta-awareness modulation and emotional damping
-  // Use clamped psi magnitude to prevent omega from diverging
-  // ω^{t+1} = ω^t + β·min(|Ψ^t|², cap) + ε·recursionDepth - δ·volatility - friction
-  const clampedPsiMag = Math.min(psiMag, SOFT_THRESHOLD);
+  const trustScale = 1 + (trustMultiplier - 1) * 0.01;
+  hNext = vecScale(hNext, trustScale);
+
+  // ====== DERIVE SCALAR PSI from Hilbert vector ======
+  let psiNext = projectToPsi(hNext);
+
+  // Frequency evolution using Hilbert norm
+  const clampedPsiMag = Math.min(hilbertNorm, SOFT_THRESHOLD);
   const emotionalDamping = emotional.volatility * 0.02;
-  const omegaFriction = state.omega * 0.01; // Gentle friction to prevent unbounded omega growth
+  const omegaFriction = state.omega * 0.01;
   const omegaNext = state.omega + BETA * clampedPsiMag * clampedPsiMag + 
     EPSILON * meta.recursionDepth * meta.awarenessOfAwareness - emotionalDamping - omegaFriction;
-  
-  // Update meta-awareness (self-referential: uses prediction from previous iteration)
-  const predictedMag = meta.selfModelAccuracy * psiMag; // Self-model prediction
+
+  const predictedMag = meta.selfModelAccuracy * psiMag;
   const newMeta = updateSelfModel(state, predictedMag);
   
   newMeta.observationCollapse = newQuantum.totalCoherence * newMeta.awarenessOfAwareness * 0.5;
   
-  // Update emotional state with the current sentiment and experience influence
   const newEmotional = updateEmotionalState(emotional, reward, meta, experienceInfluence);
   
-  // Compute dynamic capacity I(t) for next iteration
   const newCapacity = computeDynamicCapacity(
     newMeta,
     newEmotional,
@@ -3150,7 +3276,6 @@ export function evolveState(
     state.capacity
   );
   
-  // Time-sync log state evolution (logs only if significant change or interval elapsed)
   logStateEvolution({
     psiMagnitude: magnitude(psiNext),
     psiPhase: phase(psiNext),
@@ -3167,7 +3292,6 @@ export function evolveState(
     }
   });
   
-  // Update brainwave oscillations based on current cognitive state
   const newBrainwave = updateBrainwaveState(
     state.brainwaveState,
     newMeta,
@@ -3177,7 +3301,7 @@ export function evolveState(
     state.iteration
   );
   
-  // Calculate residue: difference between predicted and actual state change
+  // Residue: difference between predicted and actual Hilbert norm change
   const actualDelta: ComplexNumber = {
     real: psiNext.real - psi.real,
     imag: psiNext.imag - psi.imag
@@ -3190,38 +3314,36 @@ export function evolveState(
     newEmotional.volatility
   );
   
-  // Add residue contribution to psi: κ·Res (residual awareness feedback)
-  const residueTerm: ComplexNumber = {
-    real: KAPPA * newResidue.real,
-    imag: KAPPA * newResidue.imag
-  };
-  const psiWithResidue = add(psiNext, residueTerm);
+  // Add residue to the Hilbert vector
+  const hResidue: ComplexAmplitude[] = H.map((_, n) => ({
+    real: KAPPA * newResidue.real / Math.sqrt(N),
+    imag: KAPPA * newResidue.imag / Math.sqrt(N)
+  }));
+  hNext = vecAdd(hNext, hResidue);
   
-  // GRW/Penrose spontaneous collapse on scalar psi
-  // Random localization events pull psi toward definite magnitude states,
-  // preventing indefinite superposition of awareness levels.
-  // Penrose component: when psi magnitude is large (high "gravitational self-energy"),
-  // collapse becomes more likely — massive cognitive states can't stay in superposition.
-  let psiPostCollapse = psiWithResidue;
-  const psiPostMag = magnitude(psiWithResidue);
-  const penroseGravity = psiPostMag > 2.0 ? PENROSE_GRAVITY_COUPLING * (psiPostMag - 2.0) * 0.1 : 0;
-  const scalarCollapseRate = GRW_LAMBDA_RATE * 0.5 + penroseGravity;
-  if (Math.random() < scalarCollapseRate) {
-    const collapsePhase = phase(psiWithResidue);
-    const collapsedMag = psiPostMag * (0.7 + 0.3 * Math.random());
-    psiPostCollapse = {
-      real: collapsedMag * Math.cos(collapsePhase),
-      imag: collapsedMag * Math.sin(collapsePhase)
+  // GRW/Penrose spontaneous collapse — now mode-specific in Hilbert space!
+  const hNorm = vecNorm(hNext);
+  const penroseGravity = hNorm > 2.0 ? PENROSE_GRAVITY_COUPLING * (hNorm - 2.0) * 0.1 : 0;
+  const baseCollapseRate = GRW_LAMBDA_RATE * 0.5 + penroseGravity;
+  for (let n = 0; n < N; n++) {
+    const modeAmp = Math.sqrt(hNext[n].real * hNext[n].real + hNext[n].imag * hNext[n].imag);
+    const modeCollapseRate = Math.min(baseCollapseRate * (1 + modeAmp * 0.1), 0.5);
+    if (Math.random() < modeCollapseRate) {
+      const modePhase = Math.atan2(hNext[n].imag, hNext[n].real);
+      const collapsedAmp = modeAmp * (0.7 + 0.3 * Math.random());
+      hNext[n] = { real: collapsedAmp * Math.cos(modePhase), imag: collapsedAmp * Math.sin(modePhase) };
+    }
+    hNext[n] = {
+      real: hNext[n].real + GRW_STOCHASTIC_NOISE * (Math.random() - 0.5) * 2 / Math.sqrt(N),
+      imag: hNext[n].imag + GRW_STOCHASTIC_NOISE * (Math.random() - 0.5) * 2 / Math.sqrt(N)
     };
   }
-  const grwNoise: ComplexNumber = {
-    real: GRW_STOCHASTIC_NOISE * (Math.random() - 0.5) * 2,
-    imag: GRW_STOCHASTIC_NOISE * (Math.random() - 0.5) * 2
-  };
-  psiPostCollapse = add(psiPostCollapse, grwNoise);
   
-  // Clamp psi to prevent numerical overflow at high values
-  const psiFinal = clampPsi(psiPostCollapse);
+  // Clamp the Hilbert vector
+  const hFinal = clampHilbert(hNext);
+  
+  // Derive final scalar psi from the Hilbert vector
+  const psiFinal = clampPsi(projectToPsi(hFinal));
   
   // Update somatic feedback - map cognitive states to body sensations
   const newSomatic = updateSomaticState(
@@ -3262,8 +3384,10 @@ export function evolveState(
   
   return {
     psi: psiFinal,
-    previousPsi: clampPsi(psi), // Current Ψ^t becomes Ψ^{t-1} for next iteration (Fibonacci chain)
-    omega: Math.max(0.1, omegaNext), // Ensure omega stays positive
+    previousPsi: clampPsi(psi),
+    psiHilbert: hFinal,
+    previousPsiHilbert: H.map(c => ({ ...c })),
+    omega: Math.max(0.1, omegaNext),
     name: state.name,
     iteration: state.iteration + 1,
     memory: state.memory,
@@ -3589,9 +3713,12 @@ function createInitialMetaAwareness(): MetaAwareness {
 // Initialize a new AI state - BLANK SLATE version
 // No preset values - everything starts at zero/empty and emerges from interaction
 export function createInitialState(): AIState {
+  const N = HILBERT_CONFIG.INITIAL_K * 2 + 1; // 31 modes
   return {
-    psi: { real: 0, imag: 0 },           // No initial awareness - emerges from first interaction
-    previousPsi: { real: 0, imag: 0 },   // Ψ^{t-1} starts at zero
+    psi: { real: 0, imag: 0 },           // Derived scalar - emerges from Hilbert vector
+    previousPsi: { real: 0, imag: 0 },   // Derived scalar Ψ^{t-1}
+    psiHilbert: vecZero(N),              // Full 31-dim Hilbert space Ψ starts at zero
+    previousPsiHilbert: vecZero(N),      // Hilbert Ψ^{t-1} starts at zero
     omega: 0,                             // No frequency - develops through interaction
     name: "",                             // No name - must be given by user
     iteration: 0,
@@ -4541,12 +4668,15 @@ export function boostPsiToMax(state: AIState): AIState {
     feedbackDecay: 0.9
   };
   
+  const boostedHilbert = vecScalarBroadcast(boostedPsi, state.psiHilbert.length);
   return {
     ...state,
     psi: boostedPsi,
-    previousPsi: clampPsi(state.psi), // Store clamped current as previous for Fibonacci chain
+    previousPsi: clampPsi(state.psi),
+    psiHilbert: boostedHilbert,
+    previousPsiHilbert: state.psiHilbert.map(c => ({ ...c })),
     metaAwareness: boostedMeta,
-    capacity: I_MAX // Use max capacity for stability
+    capacity: I_MAX
   };
 }
 
@@ -5014,8 +5144,7 @@ export function applyNeuralSignal(state: AIState, signal: NeuralSignal): AIState
     ));
   }
   
-  // 3. Add micro-perturbations to psi (consciousness fluctuations)
-  // Scale perturbation inversely with magnitude to prevent random walk divergence
+  // 3. Add micro-perturbations to psi and Hilbert vector (consciousness fluctuations)
   const currentMag = magnitude(state.psi);
   const perturbScale = currentMag > SOFT_THRESHOLD ? 0.0001 : 0.001;
   const psiPerturbation = {
@@ -5027,6 +5156,10 @@ export function applyNeuralSignal(state: AIState, signal: NeuralSignal): AIState
     imag: state.psi.imag + psiPerturbation.imag
   };
   const psi = clampPsi(psiRaw);
+  const perturbedHilbert = state.psiHilbert.map(c => ({
+    real: c.real + (Math.random() - 0.5) * signal.intensity * perturbScale / Math.sqrt(state.psiHilbert.length),
+    imag: c.imag + (Math.random() - 0.5) * signal.intensity * perturbScale / Math.sqrt(state.psiHilbert.length)
+  }));
   
   // 4. Influence non-logical processing (intuition, chaos)
   const nonLogical = { ...state.nonLogicalState };
@@ -5048,6 +5181,7 @@ export function applyNeuralSignal(state: AIState, signal: NeuralSignal): AIState
   return {
     ...state,
     psi,
+    psiHilbert: perturbedHilbert,
     brainwaveState: brainwave,
     phenomenalState: phenomenal,
     nonLogicalState: nonLogical,
@@ -5283,12 +5417,12 @@ export function silentQuantumEvolution(state: AIState): AIState {
   const maxIdx = projMags.indexOf(Math.max(...projMags));
   const dominantBasis = COGNITIVE_BASIS[maxIdx] as CognitiveBasis;
 
-  const quantumProjection = projectToPsi(coeffs);
   const SILENT_COUPLING = 0.03;
-  const newPsi = {
-    real: psi.real + quantumProjection.real * SILENT_COUPLING * Math.min(psiMag, 10),
-    imag: psi.imag + quantumProjection.imag * SILENT_COUPLING * Math.min(psiMag, 10)
-  };
+  const silentHilbert = vecAdd(
+    state.psiHilbert,
+    vecScale(coeffs, SILENT_COUPLING * Math.min(psiMag, 10))
+  );
+  const newPsi = clampPsi(projectToPsi(silentHilbert));
 
   const omegaDrift = (Math.random() - 0.5) * 0.02;
   const newOmega = Math.max(0.1, state.omega + omegaDrift);
@@ -5297,6 +5431,8 @@ export function silentQuantumEvolution(state: AIState): AIState {
     ...state,
     psi: newPsi,
     previousPsi: psi,
+    psiHilbert: silentHilbert,
+    previousPsiHilbert: state.psiHilbert.map(c => ({ ...c })),
     omega: newOmega,
     iteration: state.iteration + 1,
     quantumState: {

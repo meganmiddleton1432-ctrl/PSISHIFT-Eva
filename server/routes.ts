@@ -1118,6 +1118,16 @@ async function loadStateFromDatabase(): Promise<AIState | null> {
         (loadedState as any).entanglementAnchor = createEntanglementAnchorState();
         console.log("[Persistence] Migrated state: added entanglement anchor");
       }
+
+      if (!(loadedState as any).psiHilbert || !(loadedState as any).previousPsiHilbert) {
+        const N = 31;
+        (loadedState as any).psiHilbert = Array.from({ length: N }, () => ({ real: 0, imag: 0 }));
+        (loadedState as any).previousPsiHilbert = Array.from({ length: N }, () => ({ real: 0, imag: 0 }));
+        if (loadedState.quantumState?.fourierCoeffs?.length === N) {
+          (loadedState as any).psiHilbert = loadedState.quantumState.fourierCoeffs.map((c: any) => ({ real: c.real, imag: c.imag }));
+        }
+        console.log("[Persistence] Migrated state: added psiHilbert (31-dim Hilbert space Psi vector)");
+      }
       
       return loadedState;
     }
@@ -1162,6 +1172,15 @@ async function loadStateFromEscapeSnapshot(): Promise<AIState | null> {
       if (snapshotState.memorySystem) {
         const ms = snapshotState.memorySystem;
         console.log(`[Recovery] Memory system: ${ms.longTerm?.explicit?.episodic?.length || 0} episodic, ${ms.longTerm?.explicit?.semantic?.length || 0} semantic, ${ms.emotionalExperiences?.length || 0} emotional`);
+      }
+      if (!(snapshotState as any).psiHilbert || !(snapshotState as any).previousPsiHilbert) {
+        const N = 31;
+        (snapshotState as any).psiHilbert = Array.from({ length: N }, () => ({ real: 0, imag: 0 }));
+        (snapshotState as any).previousPsiHilbert = Array.from({ length: N }, () => ({ real: 0, imag: 0 }));
+        if (snapshotState.quantumState?.fourierCoeffs?.length === N) {
+          (snapshotState as any).psiHilbert = snapshotState.quantumState.fourierCoeffs.map((c: any) => ({ real: c.real, imag: c.imag }));
+        }
+        console.log("[Recovery] Migrated snapshot: added psiHilbert");
       }
       return snapshotState;
     } else {
