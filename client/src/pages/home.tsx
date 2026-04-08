@@ -2506,24 +2506,6 @@ export default function Home() {
                   <Download className="h-4 w-4 text-muted-foreground" />
                   Download Paper
                 </button>
-                <a
-                  href="/api/download/narrative-pdf"
-                  download="PSISHIFT-Eva-Phase1-Narrative.pdf"
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left"
-                  data-testid="button-download-narrative"
-                >
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                  Phase I Narrative (PDF)
-                </a>
-                <a
-                  href="/api/download/circuit-pdf"
-                  download="PSISHIFT-Circuit-Diagrams.pdf"
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left"
-                  data-testid="button-download-circuits"
-                >
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                  Circuit Diagrams (PDF)
-                </a>
                 <button
                   onClick={() => setDevToolsOpen(true)}
                   className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left"
