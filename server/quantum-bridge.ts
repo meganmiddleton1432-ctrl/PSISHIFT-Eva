@@ -360,6 +360,55 @@ interface HardwareTelemetry {
 
 // ---------- Module state ----------
 
+// ---------- Quantum Job Log ----------
+
+interface QuantumJobLog {
+  jobId: string;
+  backend: string;
+  submittedAt: number;
+  status: string;
+  qubits: number;
+  circuitLines: number;
+  gateCount: number;
+  gateTypes: string[];
+  circuitSnippet: string; // first 20 non-comment lines of QASM
+  dt: number;
+  populations?: number[];
+  counts?: Record<string, number>;
+  completedAt?: number;
+}
+
+const recentQuantumJobs: QuantumJobLog[] = [];
+const MAX_JOB_LOG = 10;
+
+function logQuantumJob(entry: QuantumJobLog) {
+  recentQuantumJobs.unshift(entry);
+  if (recentQuantumJobs.length > MAX_JOB_LOG) recentQuantumJobs.pop();
+}
+
+function parseCircuitStats(qasm: string): { lines: number; gateCount: number; gateTypes: string[]; snippet: string } {
+  const allLines = qasm.split('\n');
+  const nonComment = allLines.filter(l => l.trim() && !l.trim().startsWith('//'));
+  const gateLines = nonComment.filter(l => /^(rz|rx|ry|sx|x|h|cx|cz|ecr|measure)\b/i.test(l.trim()));
+  const gateTypes = [...new Set(gateLines.map(l => l.trim().split(/[\s(]/)[0].toLowerCase()))];
+  const snippet = nonComment.slice(0, 20).join('\n');
+  return { lines: allLines.length, gateCount: gateLines.length, gateTypes, snippet };
+}
+
+export function getRecentQuantumJobs(): QuantumJobLog[] {
+  return recentQuantumJobs;
+}
+
+export function updateJobLogResult(jobId: string, status: string, populations?: number[], counts?: Record<string, number>) {
+  const job = recentQuantumJobs.find(j => j.jobId === jobId);
+  if (job) {
+    job.status = status;
+    job.completedAt = Date.now();
+    if (populations) job.populations = populations;
+    if (counts) job.counts = counts;
+  }
+}
+
 let cachedToken: CachedToken | null = null;
 let selectedBackend: string | null = null;
 let multiBackendConfig: MultiBackendConfig = {
@@ -1925,6 +1974,20 @@ export async function submitQuantumEvolution(
 
     const jobId = await submitCircuit(qasm, backend);
 
+    const circuitStats = parseCircuitStats(qasm);
+    logQuantumJob({
+      jobId,
+      backend,
+      submittedAt: Date.now(),
+      status: "submitted",
+      qubits: NUM_QUBITS,
+      circuitLines: circuitStats.lines,
+      gateCount: circuitStats.gateCount,
+      gateTypes: circuitStats.gateTypes,
+      circuitSnippet: circuitStats.snippet,
+      dt: safeDt,
+    });
+
     return {
       jobId,
       status: "submitted",
@@ -1967,6 +2030,7 @@ export async function getJobResult(jobId: string): Promise<QuantumJobResult> {
       const populations = interpretCounts(counts);
 
       log(`Job ${jobId} completed — populations: [${populations.map((p) => p.toFixed(4)).join(", ")}]`);
+      updateJobLogResult(jobId, "completed", populations, counts);
 
       return {
         jobId,

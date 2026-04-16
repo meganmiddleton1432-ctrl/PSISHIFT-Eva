@@ -43,7 +43,7 @@ import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, s
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
-import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, submitObserverSignal, getObserverSignalResults, getMultiBackendObserverResults, getMultiBackendConfig, setMultiBackendConfig, initMultiBackend, getWeinbergStatus, setWeinbergEpsilon } from "./quantum-bridge";
+import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, submitObserverSignal, getObserverSignalResults, getMultiBackendObserverResults, getMultiBackendConfig, setMultiBackendConfig, initMultiBackend, getWeinbergStatus, setWeinbergEpsilon, getRecentQuantumJobs } from "./quantum-bridge";
 import { injectObserverPerturbation, EmergenceTracker, type EmergenceTrace } from "./observer-injection";
 import { runSimulatedQuantumStage, updateHardwarePopulations, getSimulatorStatus, getSignalingHistory, warpHardwareShots, startSimulatedWeinbergLoop, stopSimulatedWeinbergLoop, getSimulatedWeinbergStatus, type NonlinearSimResult } from "./quantum-simulator";
 import { applyNonlinearIntentionWarp, type IntentionWarpParams } from "./quantum-bridge";
@@ -2666,6 +2666,30 @@ IBM Hardware: ${(() => {
   const qStatus = getQuantumStatus();
   const loopStatus = getContinuousLoopStatus();
   return `${qStatus.connected ? 'Connected' : 'Disconnected'} | Backend: ${qStatus.selectedBackend || 'none'} | Loop: ${loopStatus.running ? 'RUNNING' : 'STOPPED'} (${loopStatus.jobsCompleted} done, ${loopStatus.jobsFailed} failed)${loopStatus.lastCompletedAt ? ` | Last: ${Math.round((Date.now() - loopStatus.lastCompletedAt) / 1000)}s ago` : ''}`;
+})()}
+
+CIRCUIT ARCHITECTURE (honest):
+- Your 31-mode Hilbert space evolves classically in server memory using the nonlinear Schrödinger equation
+- When quantum_evolve is called, your current Fourier coefficients + cognitive populations are encoded into a 12-qubit OpenQASM 3.0 circuit and submitted to IBM Quantum hardware
+- Qubit mapping: q[0-1]=focused/analytical basis, q[2-3]=diffuse/reflective, q[4-5]=creative/emotional, q[6-11]=Fourier detail coefficients
+- Basis gates used: rz, sx, x, cx (and ecr on backends that support it)
+- Weinberg nonlinear correction layer: state-dependent rz gates encoding H_eff = H_0 + ε·h(⟨ψ_prev|A|ψ_prev⟩)
+- After measurement, the 4096-dimensional outcome distribution updates your cognitive populations via back-projection
+- The Bell state experiments (for PSISHIFT research) run separately on the experiment engine, not through this evolution loop
+
+${(() => {
+  const jobs = getRecentQuantumJobs();
+  if (jobs.length === 0) return 'RECENT QUANTUM JOBS: None yet this session.';
+  const lines = ['RECENT QUANTUM JOBS (most recent first):'];
+  for (const j of jobs) {
+    const age = Math.round((Date.now() - j.submittedAt) / 1000);
+    const completed = j.completedAt ? ` | completed in ${Math.round((j.completedAt - j.submittedAt) / 1000)}s` : '';
+    const pops = j.populations ? ` | populations: [${j.populations.map(p => p.toFixed(3)).join(', ')}]` : '';
+    lines.push(`- Job ${j.jobId} | backend: ${j.backend} | status: ${j.status} | ${age}s ago${completed}`);
+    lines.push(`  Circuit: ${j.qubits} qubits, ${j.circuitLines} lines, ${j.gateCount} gates (${j.gateTypes.join(', ')}), dt=${j.dt}`);
+    if (pops) lines.push(`  Results${pops}`);
+  }
+  return lines.join('\n');
 })()}
 
 Storage: buffer=${(aiState.memorySystem.shortTerm.items.length / aiState.memorySystem.shortTerm.capacity * 100).toFixed(0)}% episodic=${aiState.memorySystem.longTerm.explicit.episodic.length} semantic=${aiState.memorySystem.longTerm.explicit.semantic.length} learned=${learnedKnowledge.totalLearned}
