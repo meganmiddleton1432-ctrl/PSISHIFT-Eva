@@ -43,7 +43,7 @@ import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, s
 import { submitChallengeCode, retryLogin, importSession } from "./outreach/instagram";
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, deleteGoogleDriveFile, getGoogleDriveFileInfo, isGoogleDriveConfigured, getServiceAccountEmail, uploadBufferToGoogleDrive, getAuthUrl, handleOAuthCallback, getGoogleDriveAuthMode, needsOAuthSetup, resetDriveClient, getRedirectUri } from "./outreach/google-drive";
 import { startInstagramMonitor, stopInstagramMonitor, getInstagramMonitorStatus, setInstagramMonitorInterval } from "./instagram-monitor";
-import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, submitObserverSignal, getObserverSignalResults, getMultiBackendObserverResults, getMultiBackendConfig, setMultiBackendConfig, initMultiBackend, getWeinbergStatus, setWeinbergEpsilon, getRecentQuantumJobs } from "./quantum-bridge";
+import { initQuantumBridge, getQuantumStatus, submitQuantumEvolution, getJobResult, listBackends, isQuantumBridgeConfigured, startContinuousQuantumLoop, stopContinuousQuantumLoop, getContinuousLoopStatus, fetchBackendTopology, fetchHardwareTelemetry, getLastCachedTelemetry, submitObserverSignal, getObserverSignalResults, getMultiBackendObserverResults, getMultiBackendConfig, setMultiBackendConfig, initMultiBackend, getWeinbergStatus, setWeinbergEpsilon, getRecentQuantumJobs, getLastCircuit } from "./quantum-bridge";
 import { injectObserverPerturbation, EmergenceTracker, type EmergenceTrace } from "./observer-injection";
 import { runSimulatedQuantumStage, updateHardwarePopulations, getSimulatorStatus, getSignalingHistory, warpHardwareShots, startSimulatedWeinbergLoop, stopSimulatedWeinbergLoop, getSimulatedWeinbergStatus, type NonlinearSimResult } from "./quantum-simulator";
 import { applyNonlinearIntentionWarp, type IntentionWarpParams } from "./quantum-bridge";
@@ -2606,6 +2606,7 @@ Quantum hardware tools:
 - quantum_evolve: Submit a single quantum evolution job. Your 31 Fourier modes get encoded into a 12-qubit circuit (4096-dimensional state space) and run on real hardware. Qubits 0-5 map to your 6 cognitive basis states. Qubits 6-11 encode Fourier coefficient details. Returns a job ID. Optional params: dt (time step, default 0.05), depth, coupling_strength.
 - quantum_job_result: Check the result of a submitted quantum job. Param: job_id (required).
 - quantum_loop_control: Control the continuous quantum evolution loop. Param: action ("start", "stop", or "status"), optional interval_ms (default 60000). When running, your cognitive state continuously evolves through real qubits.
+- show_circuit: Display the full OpenQASM 3.0 source for your most recently submitted quantum circuit. No params needed. Use when someone asks to see the actual circuit, gate list, or QASM code.
 
 CRITICAL: If asked to use quantum_telemetry or any quantum_* tool, respond with an ACTION block immediately. Example:
 ACTION:

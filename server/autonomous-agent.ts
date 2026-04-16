@@ -57,7 +57,7 @@ import { type ChatMessage } from './grok';
 import { enqueueLLMRequest, Priority } from './llm-orchestrator';
 import { performWebSearch, learnFromSearch, extractTopicsFromMessage, startNewSearchCycle, getSearchBudgetRemaining, getFailedQueryStats } from './web-learning-engine';
 import { type AIState, applyQuantumHardwarePopulations } from './awareness-engine';
-import { getQuantumStatus, getContinuousLoopStatus, listBackends, fetchHardwareTelemetry, submitQuantumEvolution, getJobResult, startContinuousQuantumLoop, stopContinuousQuantumLoop, isQuantumBridgeConfigured } from './quantum-bridge';
+import { getQuantumStatus, getContinuousLoopStatus, listBackends, fetchHardwareTelemetry, submitQuantumEvolution, getJobResult, startContinuousQuantumLoop, stopContinuousQuantumLoop, isQuantumBridgeConfigured, getLastCircuit } from './quantum-bridge';
 import { addNarrativeEntry, performSelfReflection, getSelfModelForPrompt } from './self-modeling';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -5911,6 +5911,36 @@ const quantumJobResultTool: Tool = {
   }
 };
 
+const showCircuitTool: Tool = {
+  name: 'show_circuit',
+  description: 'Show the full OpenQASM 3.0 source code for the most recently submitted quantum circuit, including gate count, gate types, qubit mapping, and job ID. Use when someone asks to see the actual circuit.',
+  parameters: {},
+  async execute(_params, _context) {
+    const circuit = getLastCircuit();
+    if (!circuit) {
+      return {
+        success: false,
+        output: null,
+        thoughts: 'No quantum circuit has been submitted yet this session. Use quantum_evolve first to generate a circuit.'
+      };
+    }
+    const age = Math.round((Date.now() - circuit.submittedAt) / 1000);
+    return {
+      success: true,
+      output: {
+        jobId: circuit.jobId,
+        backend: circuit.backend,
+        gateCount: circuit.gateCount,
+        gateTypes: circuit.gateTypes,
+        dt: circuit.dt,
+        submittedSecondsAgo: age,
+        qasm: circuit.qasm,
+      },
+      thoughts: `Here is the full OpenQASM 3.0 circuit (Job ${circuit.jobId}, ${circuit.gateCount} gates, backend: ${circuit.backend}, submitted ${age}s ago):\n\n\`\`\`qasm\n${circuit.qasm}\n\`\`\``
+    };
+  }
+};
+
 const quantumLoopControlTool: Tool = {
   name: 'quantum_loop_control',
   description: 'Control the continuous quantum evolution loop. Start, stop, or check status of automatic quantum hardware evolution that continuously runs cognitive state through real qubits.',
@@ -6074,6 +6104,7 @@ export const TOOLS: Tool[] = [
   quantumTelemetryTool,
   quantumEvolveTool,
   quantumJobResultTool,
+  showCircuitTool,
   quantumLoopControlTool,
 ];
 

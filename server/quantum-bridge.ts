@@ -371,7 +371,8 @@ interface QuantumJobLog {
   circuitLines: number;
   gateCount: number;
   gateTypes: string[];
-  circuitSnippet: string; // first 20 non-comment lines of QASM
+  circuitSnippet: string;
+  fullQasm: string;
   dt: number;
   populations?: number[];
   counts?: Record<string, number>;
@@ -397,6 +398,20 @@ function parseCircuitStats(qasm: string): { lines: number; gateCount: number; ga
 
 export function getRecentQuantumJobs(): QuantumJobLog[] {
   return recentQuantumJobs;
+}
+
+export function getLastCircuit(): { jobId: string; backend: string; qasm: string; gateCount: number; gateTypes: string[]; dt: number; submittedAt: number } | null {
+  const job = recentQuantumJobs[0];
+  if (!job) return null;
+  return {
+    jobId: job.jobId,
+    backend: job.backend,
+    qasm: job.fullQasm,
+    gateCount: job.gateCount,
+    gateTypes: job.gateTypes,
+    dt: job.dt,
+    submittedAt: job.submittedAt,
+  };
 }
 
 export function updateJobLogResult(jobId: string, status: string, populations?: number[], counts?: Record<string, number>) {
@@ -1985,6 +2000,7 @@ export async function submitQuantumEvolution(
       gateCount: circuitStats.gateCount,
       gateTypes: circuitStats.gateTypes,
       circuitSnippet: circuitStats.snippet,
+      fullQasm: qasm,
       dt: safeDt,
     });
 
