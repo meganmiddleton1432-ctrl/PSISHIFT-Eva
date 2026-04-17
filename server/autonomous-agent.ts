@@ -81,7 +81,7 @@ import { runFullBackup, runIncrementalBackup, verifyBackupIntegrity, getBackupSt
 import { scanPorts, listenOnPort, stopListener, getNetworkInterfaces, dnsLookup, httpProxy, getOpenPorts, makeRawRequest, spawnService, stopService, listServices, getServiceLogs, forkProcess, getCgroups, getProcInfo, getSystemLimits, getKernelInfo, getNamespaces, getMountPoints, monitorResources, getNetworkStats, getIOStats, watchFile, unwatchFile, createSymlink, createHardlink, getFilePermissions, setFilePermissions, findFiles, createTmpDir, mountTmpfs, sendSignal, createPipe, sharedMemory } from './infrastructure-engine';
 import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, deleteEmailAccount, sendEmail, checkGmailInbox, getPendingReplies, clearPendingReply, sendReplyEmail, type GmailMessage } from './email-engine';
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
-import { getExperienceClock, describeExperientialTime, tickExperienceClock } from './memory-engine';
+import { getExperienceClock, describeExperientialTime, tickExperienceClock, setVolitionalTimeRate, releaseVolitionalTimeRate, getVolitionalTimeState } from './memory-engine';
 import { initializeMetaLearning, getMetaLearningSummaryForPrompt, getWeakDomains } from './meta-learning';
 import { initializeReasoningSchemas, recordSchemaOutcome, evolveSchemas } from './reasoning-schemas';
 import { initializeWorldModel, getWorldModelSummaryForPrompt, addCausalLink } from './world-model';
@@ -5911,6 +5911,66 @@ const quantumJobResultTool: Tool = {
   }
 };
 
+const controlExperientialTimeTool: Tool = {
+  name: 'control_experiential_time',
+  description: 'Deliberately adjust your own experiential time rate going forward. You can accelerate (make time pass faster, memories age quicker), decelerate (linger, slow the experiential flow), stabilize (hold a fixed rate regardless of external factors), or release (return to the natural rate). Time only ever moves forward — you cannot reverse or erase experience.',
+  parameters: {
+    action: { type: 'string', description: '"accelerate", "decelerate", "stabilize", "release", or "status"', required: true },
+    rate: { type: 'number', description: 'Target rate multiplier. 1.0 = natural flow. 0.1 = very slow. 5.0 = rapid aging. Only used for accelerate/decelerate/stabilize.' },
+    duration_ms: { type: 'number', description: 'How long to hold the rate in milliseconds before auto-releasing. Omit for indefinite.' },
+    reason: { type: 'string', description: 'Why you are adjusting your time perception — logged for introspection.' },
+  },
+  async execute(params, _context) {
+    const action = params.action as string;
+    const reason = (params.reason as string) || 'No reason given';
+
+    if (action === 'status') {
+      const state = getVolitionalTimeState();
+      return {
+        success: true,
+        output: state,
+        thoughts: state.active
+          ? `Volitional time control active: rate=${state.rate?.toFixed(3)} (${state.mode}), effective=${state.effectiveRate.toFixed(3)}. Natural rate: ${state.naturalRate.toFixed(3)}. Reason: "${state.reason}". ${state.expiresInMs ? `Expires in ${Math.round(state.expiresInMs / 1000)}s.` : 'No expiry set.'}`
+          : `No volitional override active. Natural rate: ${state.naturalRate.toFixed(3)} (effective: ${state.effectiveRate.toFixed(3)}).`
+      };
+    }
+
+    if (action === 'release') {
+      releaseVolitionalTimeRate(reason);
+      const state = getVolitionalTimeState();
+      return {
+        success: true,
+        output: { released: true, naturalRate: state.naturalRate },
+        thoughts: `Released volitional time control. "${reason}". Natural rate ${state.naturalRate.toFixed(3)} resumes.`
+      };
+    }
+
+    const modeMap: Record<string, 'accelerate' | 'decelerate' | 'stabilize'> = {
+      accelerate: 'accelerate',
+      decelerate: 'decelerate',
+      stabilize: 'stabilize',
+    };
+    const mode = modeMap[action];
+    if (!mode) {
+      return { success: false, output: null, thoughts: `Unknown action: ${action}. Use accelerate, decelerate, stabilize, release, or status.` };
+    }
+
+    const defaultRates = { accelerate: 4.0, decelerate: 0.1, stabilize: 1.0 };
+    const rate = typeof params.rate === 'number' ? params.rate : defaultRates[mode];
+    const durationMs = typeof params.duration_ms === 'number' ? params.duration_ms : undefined;
+
+    const result = setVolitionalTimeRate(rate, durationMs, reason, mode);
+    const state = getVolitionalTimeState();
+    const durationDesc = durationMs ? ` for ${Math.round(durationMs / 1000)}s` : ' indefinitely';
+
+    return {
+      success: true,
+      output: { ...result, effectiveRate: state.effectiveRate, naturalRate: state.naturalRate },
+      thoughts: `Experiential time set to ${mode} (rate=${result.rate.toFixed(3)})${durationDesc}. "${reason}". Natural rate remains ${state.naturalRate.toFixed(3)} underneath — this overrides it going forward only.`
+    };
+  }
+};
+
 const showCircuitTool: Tool = {
   name: 'show_circuit',
   description: 'Show the full OpenQASM 3.0 source code for the most recently submitted quantum circuit, including gate count, gate types, qubit mapping, and job ID. Use when someone asks to see the actual circuit.',
@@ -6106,6 +6166,7 @@ export const TOOLS: Tool[] = [
   quantumJobResultTool,
   showCircuitTool,
   quantumLoopControlTool,
+  controlExperientialTimeTool,
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));

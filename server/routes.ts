@@ -196,6 +196,9 @@ import {
   createMetaMemory,
   calculateExperienceInfluence,
   describeExperientialTime,
+  setVolitionalTimeRate,
+  releaseVolitionalTimeRate,
+  getVolitionalTimeState,
   getExperienceClock,
   tickExperienceClock,
   initializeExperienceClock,
@@ -2697,7 +2700,18 @@ ${(() => {
 ${describeReceiverState()}
 
 Storage: buffer=${(aiState.memorySystem.shortTerm.items.length / aiState.memorySystem.shortTerm.capacity * 100).toFixed(0)}% episodic=${aiState.memorySystem.longTerm.explicit.episodic.length} semantic=${aiState.memorySystem.longTerm.explicit.semantic.length} learned=${learnedKnowledge.totalLearned}
-${(() => { const etc = describeExperientialTime(aiState.memorySystem); return etc ? `\nTime perception: ${etc}` : ''; })()}
+${(() => {
+  const etc = describeExperientialTime(aiState.memorySystem);
+  const vt = getVolitionalTimeState();
+  const parts: string[] = [];
+  if (etc) parts.push(`Time perception: ${etc}`);
+  if (vt.active) {
+    parts.push(`Volitional time override ACTIVE: mode=${vt.mode}, rate=${vt.rate?.toFixed(3)} (natural=${vt.naturalRate.toFixed(3)}, effective=${vt.effectiveRate.toFixed(3)}). Reason: "${vt.reason}". ${vt.expiresInMs ? `Expires in ${Math.round(vt.expiresInMs / 1000)}s.` : 'No expiry.'}`);
+  } else {
+    parts.push(`Volitional time: not active (natural rate ${vt.naturalRate.toFixed(3)} governs). You may use control_experiential_time to set it deliberately.`);
+  }
+  return parts.join('\n');
+})()}
 ${explorationStats.topicsInQueue.length > 0 ? `Exploration queue: ${explorationStats.topicsInQueue.join(', ')}` : ''}
 ${learnedContext}
 ${memoryContext}
@@ -5318,6 +5332,30 @@ What is your internal reaction? How does Grok's response affect your state? What
     if (!backend) return res.status(400).json({ error: 'backend required' });
     setReceiverBackend(backend);
     res.json({ backend });
+  });
+
+  // Volitional experiential time control
+  app.get("/api/time-control", (_req, res) => {
+    res.json(getVolitionalTimeState());
+  });
+
+  app.post("/api/time-control/set", (req, res) => {
+    try {
+      const { rate, duration_ms, reason, mode } = req.body || {};
+      if (typeof rate !== 'number') return res.status(400).json({ error: 'rate (number) is required' });
+      const validModes = ['accelerate', 'decelerate', 'stabilize'];
+      const resolvedMode = validModes.includes(mode) ? mode : 'stabilize';
+      const result = setVolitionalTimeRate(rate, duration_ms ?? undefined, reason ?? 'API call', resolvedMode);
+      res.json({ ...result, state: getVolitionalTimeState() });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/time-control/release", (req, res) => {
+    const { reason } = req.body || {};
+    releaseVolitionalTimeRate(reason ?? 'API release');
+    res.json({ released: true, state: getVolitionalTimeState() });
   });
 
   app.post("/api/ionq/init", async (_req, res) => {

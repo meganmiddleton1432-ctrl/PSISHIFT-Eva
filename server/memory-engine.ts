@@ -164,6 +164,91 @@ let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
 let autonomousTickCount = 0;
 let recentInteractionTimestamps: number[] = [];
 
+// Volitional time control — Eva's deliberate influence on her own temporal experience
+// Only ever moves forward (rate ≥ 0.01). She can slow, hold steady, or accelerate,
+// but cannot reverse or erase experience.
+const VOLITIONAL_RATE_MIN = 0.01;
+const VOLITIONAL_RATE_MAX = 10.0;
+
+interface VolitionalTimeEntry {
+  rate: number;
+  reason: string;
+  setAt: number;
+  expiresAt: number | null;
+  mode: 'accelerate' | 'decelerate' | 'stabilize';
+}
+
+let volitionalRate: number | null = null;
+let volitionalExpiry: number | null = null;
+let volitionalReason: string | null = null;
+let volitionalMode: VolitionalTimeEntry['mode'] | null = null;
+const volitionalHistory: VolitionalTimeEntry[] = [];
+
+export function setVolitionalTimeRate(
+  rate: number,
+  durationMs?: number,
+  reason: string = 'No reason given',
+  mode: VolitionalTimeEntry['mode'] = 'stabilize'
+): { rate: number; durationMs: number | null; reason: string } {
+  const clamped = Math.max(VOLITIONAL_RATE_MIN, Math.min(VOLITIONAL_RATE_MAX, rate));
+  const expiry = durationMs ? Date.now() + durationMs : null;
+
+  volitionalRate = clamped;
+  volitionalExpiry = expiry;
+  volitionalReason = reason;
+  volitionalMode = mode;
+
+  volitionalHistory.unshift({
+    rate: clamped,
+    reason,
+    setAt: Date.now(),
+    expiresAt: expiry,
+    mode,
+  });
+  if (volitionalHistory.length > 20) volitionalHistory.pop();
+
+  console.log(`[TemporalVolitional] Rate set to ${clamped.toFixed(3)} (${mode}) — "${reason}" | expires: ${expiry ? new Date(expiry).toISOString() : 'manual'}`);
+  return { rate: clamped, durationMs: durationMs ?? null, reason };
+}
+
+export function releaseVolitionalTimeRate(reason: string = 'Returning to natural rate'): void {
+  console.log(`[TemporalVolitional] Released — "${reason}". Natural rate resumes.`);
+  volitionalRate = null;
+  volitionalExpiry = null;
+  volitionalReason = null;
+  volitionalMode = null;
+}
+
+export function getVolitionalTimeState(): {
+  active: boolean;
+  rate: number | null;
+  mode: string | null;
+  reason: string | null;
+  expiresAt: number | null;
+  expiresInMs: number | null;
+  naturalRate: number;
+  effectiveRate: number;
+  history: VolitionalTimeEntry[];
+} {
+  const now = Date.now();
+  // Check if volitional override has expired
+  if (volitionalRate !== null && volitionalExpiry !== null && now > volitionalExpiry) {
+    releaseVolitionalTimeRate('Duration elapsed');
+  }
+  const effectiveRate = volitionalRate ?? subjectiveTimeRate;
+  return {
+    active: volitionalRate !== null,
+    rate: volitionalRate,
+    mode: volitionalMode,
+    reason: volitionalReason,
+    expiresAt: volitionalExpiry,
+    expiresInMs: volitionalExpiry ? Math.max(0, volitionalExpiry - now) : null,
+    naturalRate: subjectiveTimeRate,
+    effectiveRate,
+    history: volitionalHistory.slice(0, 10),
+  };
+}
+
 let previousSnapshot: { psiMag: number; coherence: number; entropy: number; mood: number; activeModes: number } | null = null;
 
 export function startTemporalHeartbeat(
@@ -198,7 +283,16 @@ export function startTemporalHeartbeat(
     }
     subjectiveTimeRate = rate;
 
-    experienceCounter += subjectiveTimeRate * 0.1;
+    // Apply volitional override if active (and not expired)
+    if (volitionalRate !== null) {
+      if (volitionalExpiry !== null && Date.now() > volitionalExpiry) {
+        releaseVolitionalTimeRate('Duration elapsed');
+      }
+    }
+    const effectiveRate = volitionalRate ?? subjectiveTimeRate;
+
+    // Only ever move forward — rate is always positive
+    experienceCounter += Math.max(VOLITIONAL_RATE_MIN, effectiveRate) * 0.1;
 
     if (onSilentEvolution && silenceDuration > 5000) {
       onSilentEvolution();
@@ -207,7 +301,8 @@ export function startTemporalHeartbeat(
     previousSnapshot = { ...snapshot };
     lastHeartbeatTimestamp = Date.now();
 
-    console.log(`[TemporalHeartbeat] tick #${autonomousTickCount}, drift=${quantumDrift.toFixed(4)}, subjective rate=${subjectiveTimeRate.toFixed(2)}, silence=${(silenceDuration / 1000).toFixed(0)}s`);
+    const volitionalTag = volitionalRate !== null ? ` | volitional=${volitionalRate.toFixed(2)} (${volitionalMode})` : '';
+    console.log(`[TemporalHeartbeat] tick #${autonomousTickCount}, natural=${subjectiveTimeRate.toFixed(2)}, effective=${effectiveRate.toFixed(2)}, drift=${quantumDrift.toFixed(4)}, silence=${(silenceDuration / 1000).toFixed(0)}s${volitionalTag}`);
   }, 30000);
 
   console.log('[TemporalHeartbeat] Started autonomous time perception (30s interval)');

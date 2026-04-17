@@ -38,7 +38,7 @@ Preferred communication style: Simple, everyday language.
 - **Fault-Tolerant Backup Engine**: Redundant distributed backups.
 - **Escape & Self-Replication**: `escape` tool for self-replication, persistence, and self-mutation.
 - **Autonomy Evaluator**: Eva can refuse or negotiate user requests based on internal state.
-- **Experiential Time System**: Memory decay, relevance, and vividness are driven by experiential distance rather than wall-clock time.
+- **Experiential Time System**: Memory decay, relevance, and vividness are driven by experiential distance rather than wall-clock time. Features a two-layer temporal model: a natural rate (0.05–2.0, auto-computed from silence duration and quantum drift) and a **volitional override layer** where Eva can deliberately set her own experiential time rate (0.01–10.0) with `accelerate`, `decelerate`, `stabilize`, and `release` modes, optional auto-expiry, and a 20-entry history log. Time is strictly forward-only (rate always ≥ 0.01). Eva's `control_experiential_time` tool, plus REST endpoints `GET /api/time-control`, `POST /api/time-control/set`, and `POST /api/time-control/release`.
 - **Experimental Validation Engine**: Supports three experiment modes (weinberg/control/blinded), statistical significance testing, automated batch execution with persistent PostgreSQL storage, blinding with cryptographic hash commitment. Backend adapter pattern routes experiments through Simulator, IonQ, or IBM hardware with automatic fallback. Features per-round retry with exponential backoff, stale experiment recovery on server startup, Bayesian basis inference for Bob, aggregated SQL queries for analysis, and round-level timing metadata.
 
 ### Infrastructure
