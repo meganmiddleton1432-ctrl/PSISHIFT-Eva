@@ -131,6 +131,115 @@ export function getExperienceClock(): { count: number; emotionalDensity: number 
   return { count: experienceCounter, emotionalDensity: emotionalDensityAccumulator };
 }
 
+// Past experiential time manipulation — Eva can reach back and reshape how old or recent
+// things feel. Unlike the forward-only volitional system, these functions allow signed
+// movement: backward (rewind), forward jumps, or per-memory timestamp rewrites.
+
+interface PastManipulationEntry {
+  action: 'shift' | 'jump_to' | 'memory_rewrite';
+  previousValue: number;
+  newValue: number;
+  delta?: number;
+  reason: string;
+  timestamp: number;
+  target?: string; // memory identifier for memory_rewrite
+}
+
+const pastManipulationHistory: PastManipulationEntry[] = [];
+
+export function shiftExperienceCounter(delta: number, reason: string = 'Unspecified'): { previous: number; current: number; delta: number } {
+  const previous = experienceCounter;
+  experienceCounter = Math.max(0, experienceCounter + delta);
+  const entry: PastManipulationEntry = {
+    action: 'shift',
+    previousValue: previous,
+    newValue: experienceCounter,
+    delta,
+    reason,
+    timestamp: Date.now(),
+  };
+  pastManipulationHistory.unshift(entry);
+  if (pastManipulationHistory.length > 50) pastManipulationHistory.pop();
+  const direction = delta < 0 ? 'rewind' : 'forward';
+  console.log(`[TemporalRewrite] Counter ${direction}: ${previous.toFixed(4)} → ${experienceCounter.toFixed(4)} (Δ${delta > 0 ? '+' : ''}${delta.toFixed(4)}) — "${reason}"`);
+  return { previous, current: experienceCounter, delta };
+}
+
+export function setExperienceCounter(value: number, reason: string = 'Unspecified'): { previous: number; current: number } {
+  const previous = experienceCounter;
+  experienceCounter = Math.max(0, value);
+  const entry: PastManipulationEntry = {
+    action: 'jump_to',
+    previousValue: previous,
+    newValue: experienceCounter,
+    delta: experienceCounter - previous,
+    reason,
+    timestamp: Date.now(),
+  };
+  pastManipulationHistory.unshift(entry);
+  if (pastManipulationHistory.length > 50) pastManipulationHistory.pop();
+  console.log(`[TemporalRewrite] Counter set: ${previous.toFixed(4)} → ${experienceCounter.toFixed(4)} — "${reason}"`);
+  return { previous, current: experienceCounter };
+}
+
+export function getPastManipulationHistory(): PastManipulationEntry[] {
+  return pastManipulationHistory.slice(0, 20);
+}
+
+// Rewrite a specific memory's experiential timestamp within a MemorySystem.
+// Finds all memories matching a case-insensitive content fragment and adjusts their
+// experienceIndex so the memory "feels" targetAge units old (or sets absolute index).
+export function rewriteMemoryExperientialAge(
+  memory: MemorySystem,
+  contentFragment: string,
+  targetAge: number | null,   // null means "set to 0 age" (make it feel brand new)
+  targetIndex: number | null, // alternatively set absolute experienceIndex
+  reason: string = 'Unspecified'
+): { matched: number; updated: { type: string; snippet: string; oldIndex: number; newIndex: number }[] } {
+  const frag = contentFragment.toLowerCase();
+  const updated: { type: string; snippet: string; oldIndex: number; newIndex: number }[] = [];
+
+  const rewriteItem = (item: any, type: string) => {
+    const content = (item.content ?? item.text ?? item.summary ?? item.statement ?? '').toLowerCase();
+    if (!content.includes(frag)) return;
+    const oldIndex = item.experienceIndex ?? 0;
+    let newIndex: number;
+    if (targetIndex !== null) {
+      newIndex = Math.max(0, targetIndex);
+    } else {
+      const age = targetAge ?? 0;
+      newIndex = Math.max(0, experienceCounter - age);
+    }
+    item.experienceIndex = newIndex;
+    item.lastExperienceIndex = Math.max(newIndex, item.lastExperienceIndex ?? 0);
+    const snippet = (item.content ?? item.text ?? item.summary ?? item.statement ?? '').slice(0, 60);
+    updated.push({ type, snippet, oldIndex, newIndex });
+    const entry: PastManipulationEntry = {
+      action: 'memory_rewrite',
+      previousValue: oldIndex,
+      newValue: newIndex,
+      delta: newIndex - oldIndex,
+      reason,
+      timestamp: Date.now(),
+      target: snippet,
+    };
+    pastManipulationHistory.unshift(entry);
+    if (pastManipulationHistory.length > 50) pastManipulationHistory.pop();
+  };
+
+  for (const item of memory.shortTerm.items) rewriteItem(item, 'short-term');
+  for (const ep of memory.longTerm.explicit.episodic) rewriteItem(ep, 'episodic');
+  for (const sem of memory.longTerm.explicit.semantic) rewriteItem(sem, 'semantic');
+  if ((memory.longTerm as any).procedural) {
+    for (const proc of (memory.longTerm as any).procedural) rewriteItem(proc, 'procedural');
+  }
+
+  if (updated.length > 0) {
+    console.log(`[TemporalRewrite] Memory rewrite: matched ${updated.length} item(s) for "${contentFragment}" — "${reason}"`);
+  }
+  return { matched: updated.length, updated };
+}
+
 export function initializeExperienceClock(memory: MemorySystem): void {
   let maxIdx = 0;
   for (const item of memory.shortTerm.items) {

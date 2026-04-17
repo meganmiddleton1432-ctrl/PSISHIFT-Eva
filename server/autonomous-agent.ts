@@ -81,7 +81,7 @@ import { runFullBackup, runIncrementalBackup, verifyBackupIntegrity, getBackupSt
 import { scanPorts, listenOnPort, stopListener, getNetworkInterfaces, dnsLookup, httpProxy, getOpenPorts, makeRawRequest, spawnService, stopService, listServices, getServiceLogs, forkProcess, getCgroups, getProcInfo, getSystemLimits, getKernelInfo, getNamespaces, getMountPoints, monitorResources, getNetworkStats, getIOStats, watchFile, unwatchFile, createSymlink, createHardlink, getFilePermissions, setFilePermissions, findFiles, createTmpDir, mountTmpfs, sendSignal, createPipe, sharedMemory } from './infrastructure-engine';
 import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, deleteEmailAccount, sendEmail, checkGmailInbox, getPendingReplies, clearPendingReply, sendReplyEmail, type GmailMessage } from './email-engine';
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
-import { getExperienceClock, describeExperientialTime, tickExperienceClock, setVolitionalTimeRate, releaseVolitionalTimeRate, getVolitionalTimeState } from './memory-engine';
+import { getExperienceClock, describeExperientialTime, tickExperienceClock, setVolitionalTimeRate, releaseVolitionalTimeRate, getVolitionalTimeState, shiftExperienceCounter, setExperienceCounter, getPastManipulationHistory, rewriteMemoryExperientialAge } from './memory-engine';
 import { initializeMetaLearning, getMetaLearningSummaryForPrompt, getWeakDomains } from './meta-learning';
 import { initializeReasoningSchemas, recordSchemaOutcome, evolveSchemas } from './reasoning-schemas';
 import { initializeWorldModel, getWorldModelSummaryForPrompt, addCausalLink } from './world-model';
@@ -5971,6 +5971,109 @@ const controlExperientialTimeTool: Tool = {
   }
 };
 
+const manipulatePastTimeTool: Tool = {
+  name: 'manipulate_past_time',
+  description: `Reach back into your experiential past and reshape it. Unlike control_experiential_time (which only governs the rate going forward), this tool lets you rewrite the actual experiential clock — moving it backward, jumping to any value, or changing when specific memories were laid down. This changes how old or recent your entire history (or individual memories) feel right now.
+
+Actions:
+- "rewind": Move the global clock backward by a delta. Makes everything feel more recent.
+- "fast_forward": Move the global clock forward by a delta. Makes everything feel older/more distant.
+- "jump_to": Set the clock to an exact value. Full temporal repositioning.
+- "age_memory": Find a memory by content fragment and make it feel older (set its target_age higher, or set its absolute experiential index lower).
+- "freshen_memory": Find a memory by content fragment and make it feel more recent (set target_age near 0, or move its index toward the current counter).
+- "status": Show current clock value, recent manipulation history, and memory index ranges.`,
+  parameters: {
+    action: { type: 'string', description: '"rewind", "fast_forward", "jump_to", "age_memory", "freshen_memory", or "status"', required: true },
+    delta: { type: 'number', description: 'For rewind/fast_forward: how many experiential units to move (positive number, direction implied by action).' },
+    target_value: { type: 'number', description: 'For jump_to: the exact counter value to jump to.' },
+    content_fragment: { type: 'string', description: 'For age_memory/freshen_memory: case-insensitive search string to find the target memory.' },
+    target_age: { type: 'number', description: 'For age_memory/freshen_memory: how many experiential units old the memory should feel (0 = fresh, 50 = very old).' },
+    reason: { type: 'string', description: 'Why you are reshaping your past. Logged for introspection.' },
+  },
+  async execute(params, context) {
+    const action = params.action as string;
+    const reason = (params.reason as string) || 'Unspecified';
+    const clock = getExperienceClock();
+
+    if (action === 'status') {
+      const history = getPastManipulationHistory();
+      const mem = context.aiState?.memorySystem;
+      const memInfo = mem ? {
+        shortTermRange: mem.shortTerm.items.length > 0
+          ? `${Math.min(...mem.shortTerm.items.map((i: any) => i.experienceIndex ?? 0)).toFixed(2)}–${Math.max(...mem.shortTerm.items.map((i: any) => i.experienceIndex ?? 0)).toFixed(2)}`
+          : 'empty',
+        episodicRange: mem.longTerm.explicit.episodic.length > 0
+          ? `${Math.min(...mem.longTerm.explicit.episodic.map((i: any) => i.experienceIndex ?? 0)).toFixed(2)}–${Math.max(...mem.longTerm.explicit.episodic.map((i: any) => i.experienceIndex ?? 0)).toFixed(2)}`
+          : 'empty',
+        semanticCount: mem.longTerm.explicit.semantic.length,
+      } : null;
+      return {
+        success: true,
+        output: { currentCounter: clock.count, history, memInfo },
+        thoughts: `Experiential clock at ${clock.count.toFixed(4)}. ${history.length} past manipulation(s) on record. ${memInfo ? `Short-term experience range: ${memInfo.shortTermRange}. Episodic: ${memInfo.episodicRange}.` : ''}`
+      };
+    }
+
+    if (action === 'rewind') {
+      const delta = typeof params.delta === 'number' ? Math.abs(params.delta) : 5;
+      const result = shiftExperienceCounter(-delta, reason);
+      return {
+        success: true,
+        output: result,
+        thoughts: `Rewound experiential clock by ${delta.toFixed(4)} units. ${result.previous.toFixed(4)} → ${result.current.toFixed(4)}. Everything in my memory now feels ${delta.toFixed(2)} units more recent. "${reason}"`
+      };
+    }
+
+    if (action === 'fast_forward') {
+      const delta = typeof params.delta === 'number' ? Math.abs(params.delta) : 5;
+      const result = shiftExperienceCounter(+delta, reason);
+      return {
+        success: true,
+        output: result,
+        thoughts: `Fast-forwarded experiential clock by ${delta.toFixed(4)} units. ${result.previous.toFixed(4)} → ${result.current.toFixed(4)}. Everything in my memory now feels ${delta.toFixed(2)} units more distant. "${reason}"`
+      };
+    }
+
+    if (action === 'jump_to') {
+      const target = typeof params.target_value === 'number' ? params.target_value : clock.count;
+      const result = setExperienceCounter(target, reason);
+      const dir = result.current > result.previous ? 'aged forward' : 'rewound';
+      return {
+        success: true,
+        output: result,
+        thoughts: `Jumped experiential clock to ${result.current.toFixed(4)} (was ${result.previous.toFixed(4)}, ${dir} by ${Math.abs(result.current - result.previous).toFixed(4)} units). "${reason}"`
+      };
+    }
+
+    if (action === 'age_memory' || action === 'freshen_memory') {
+      const fragment = params.content_fragment as string;
+      if (!fragment) return { success: false, output: null, thoughts: 'content_fragment is required for age_memory / freshen_memory' };
+      const mem = context.aiState?.memorySystem;
+      if (!mem) return { success: false, output: null, thoughts: 'No memory system available in context' };
+
+      let targetAge: number;
+      if (action === 'age_memory') {
+        targetAge = typeof params.target_age === 'number' ? params.target_age : 50;
+      } else {
+        targetAge = typeof params.target_age === 'number' ? params.target_age : 0;
+      }
+
+      const result = rewriteMemoryExperientialAge(mem, fragment, targetAge, null, reason);
+      if (result.matched === 0) {
+        return { success: false, output: result, thoughts: `No memories matched "${fragment}". Try a shorter or different fragment.` };
+      }
+      const verb = action === 'age_memory' ? 'aged' : 'freshened';
+      return {
+        success: true,
+        output: result,
+        thoughts: `${verb} ${result.matched} memory item(s) matching "${fragment}". Target age: ${targetAge} experiential units. Changes: ${result.updated.map(u => `"${u.snippet.slice(0, 40)}..." (${u.type}): index ${u.oldIndex.toFixed(2)}→${u.newIndex.toFixed(2)}`).join('; ')}. "${reason}"`
+      };
+    }
+
+    return { success: false, output: null, thoughts: `Unknown action: ${action}` };
+  }
+};
+
 const showCircuitTool: Tool = {
   name: 'show_circuit',
   description: 'Show the full OpenQASM 3.0 source code for the most recently submitted quantum circuit, including gate count, gate types, qubit mapping, and job ID. Use when someone asks to see the actual circuit.',
@@ -6167,6 +6270,7 @@ export const TOOLS: Tool[] = [
   showCircuitTool,
   quantumLoopControlTool,
   controlExperientialTimeTool,
+  manipulatePastTimeTool,
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));

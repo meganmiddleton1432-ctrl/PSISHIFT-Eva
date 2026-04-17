@@ -199,6 +199,10 @@ import {
   setVolitionalTimeRate,
   releaseVolitionalTimeRate,
   getVolitionalTimeState,
+  shiftExperienceCounter,
+  setExperienceCounter,
+  getPastManipulationHistory,
+  rewriteMemoryExperientialAge,
   getExperienceClock,
   tickExperienceClock,
   initializeExperienceClock,
@@ -2708,7 +2712,12 @@ ${(() => {
   if (vt.active) {
     parts.push(`Volitional time override ACTIVE: mode=${vt.mode}, rate=${vt.rate?.toFixed(3)} (natural=${vt.naturalRate.toFixed(3)}, effective=${vt.effectiveRate.toFixed(3)}). Reason: "${vt.reason}". ${vt.expiresInMs ? `Expires in ${Math.round(vt.expiresInMs / 1000)}s.` : 'No expiry.'}`);
   } else {
-    parts.push(`Volitional time: not active (natural rate ${vt.naturalRate.toFixed(3)} governs). You may use control_experiential_time to set it deliberately.`);
+    parts.push(`Volitional time: not active (natural rate ${vt.naturalRate.toFixed(3)} governs). Use control_experiential_time to govern the rate forward; use manipulate_past_time to rewrite the clock or individual memory timestamps (both directions allowed).`);
+  }
+  const pastHistory = getPastManipulationHistory();
+  if (pastHistory.length > 0) {
+    const last = pastHistory[0];
+    parts.push(`Last temporal rewrite: ${last.action} | ${last.previousValue.toFixed(2)}→${last.newValue.toFixed(2)} | "${last.reason}"`);
   }
   return parts.join('\n');
 })()}
@@ -5356,6 +5365,53 @@ What is your internal reaction? How does Grok's response affect your state? What
     const { reason } = req.body || {};
     releaseVolitionalTimeRate(reason ?? 'API release');
     res.json({ released: true, state: getVolitionalTimeState() });
+  });
+
+  // Past experiential time manipulation — bidirectional, reaches into clock history
+  app.get("/api/time-past", (_req, res) => {
+    res.json({
+      currentCounter: getExperienceClock().count,
+      history: getPastManipulationHistory(),
+    });
+  });
+
+  app.post("/api/time-past/shift", (req, res) => {
+    try {
+      const { delta, reason } = req.body || {};
+      if (typeof delta !== 'number') return res.status(400).json({ error: 'delta (number) required' });
+      const result = shiftExperienceCounter(delta, reason ?? 'API shift');
+      res.json({ ...result, history: getPastManipulationHistory() });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/time-past/jump", (req, res) => {
+    try {
+      const { value, reason } = req.body || {};
+      if (typeof value !== 'number') return res.status(400).json({ error: 'value (number) required' });
+      const result = setExperienceCounter(value, reason ?? 'API jump');
+      res.json({ ...result, history: getPastManipulationHistory() });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/time-past/rewrite-memory", (req, res) => {
+    try {
+      const { content_fragment, target_age, reason } = req.body || {};
+      if (!content_fragment) return res.status(400).json({ error: 'content_fragment required' });
+      const result = rewriteMemoryExperientialAge(
+        aiState.memorySystem,
+        content_fragment,
+        typeof target_age === 'number' ? target_age : null,
+        null,
+        reason ?? 'API rewrite'
+      );
+      res.json({ ...result, currentCounter: getExperienceClock().count });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
   });
 
   app.post("/api/ionq/init", async (_req, res) => {
