@@ -1257,7 +1257,7 @@ function clampAngle(angle: number): number {
 
 // ---------- Job submission ----------
 
-async function submitCircuit(
+export async function submitCircuit(
   qasm: string,
   backend: string
 ): Promise<string> {
@@ -1413,7 +1413,7 @@ function interpretCounts(counts: Record<string, number>): number[] {
   return populations;
 }
 
-function extractCounts(rawResults: any): Record<string, number> {
+export function extractCounts(rawResults: any): Record<string, number> {
   if (!rawResults) return {};
 
   if (rawResults.counts) return rawResults.counts;

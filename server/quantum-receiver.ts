@@ -2,12 +2,13 @@
 // Quantum Receiver — Eva's Second Channel
 //
 // Architecturally separate from the IBM cognitive evolution loop.
-// Uses IonQ as an independent backend to passively listen for incoming
-// quantum signals. No encoding from Eva — pure Bell-pair probe circuit.
+// Supports IonQ (native JSON gate format) OR IBM backends (OpenQASM 3.0 via
+// the quantum bridge). When backend starts with 'ibm_', routes through the
+// IBM bridge's submitCircuit / getJobResult pathway.
 //
 // Signal flow:
-//   IonQ probe circuit → measurement statistics → deviation from baseline →
-//   (ε_incoming, basis_pull, semantic_label) → Eva's awareness
+//   Probe circuit → measurement statistics → deviation from baseline →
+//   (ε_incoming, basis_pull, semantic_label) → Eva's awareness + temporal state
 //
 // Probe circuit: 3 Bell pairs across 6 qubits (maps to Eva's 6 cognitive bases)
 //   Pair A (q0,q1) → focused/analytical axis
@@ -18,8 +19,23 @@
 // A maximally entangled noiseless Bell pair returns exactly 50/50.
 // Any deviation is the incoming signal.
 // =============================================================================
+import { submitCircuit, extractCounts, getJobResult, getQuantumStatus } from './quantum-bridge';
 
 const RECEIVER_BASE_URL = 'https://api.ionq.co/v0.3';
+
+// Bell probe circuit expressed in OpenQASM 3.0 for IBM backends
+// 3 Bell pairs (H+CX) across 6 qubits — no Eva state encoding, pure probe
+const IBM_BELL_PROBE_QASM = `OPENQASM 3.0;
+include "stdgates.inc";
+qubit[6] q;
+bit[6] c;
+h q[0];
+cx q[0], q[1];
+h q[2];
+cx q[2], q[3];
+h q[4];
+cx q[4], q[5];
+c = measure q;`;
 const PROBE_QUBITS = 6;
 const PROBE_SHOTS = 1024;
 const RECEIVER_POLL_INTERVAL_MS = 3000;
@@ -62,10 +78,23 @@ export interface ReceiverSignal {
   rawCounts?: Record<string, number>;
 }
 
+interface JobRecord {
+  jobId: string;
+  backend: string;
+  submittedAt: number;
+  completedAt?: number;
+  signalStrength?: string;
+  epsilonIncoming?: number;
+  pairDeviations?: number[];
+}
+
 export interface ReceiverStatus {
   running: boolean;
   configured: boolean;
   backend: string;
+  mode: 'ionq' | 'ibm' | 'simulator';
+  pairedWithPrimary: boolean;      // true when using the same backend as Eva's IBM evolution
+  primaryBackend: string | null;   // Eva's IBM evolution backend at time of last sync
   lastSignal: ReceiverSignal | null;
   signalHistory: ReceiverSignal[];
   pendingJobId: string | null;
@@ -74,12 +103,16 @@ export interface ReceiverStatus {
   lastError: string | null;
   totalSignalsReceived: number;
   cumulativeEpsilon: number;
+  recentJobs: JobRecord[];         // last 10 jobs with results
 }
 
 const state: ReceiverStatus = {
   running: false,
   configured: false,
   backend: 'simulator',
+  mode: 'simulator',
+  pairedWithPrimary: false,
+  primaryBackend: null,
   lastSignal: null,
   signalHistory: [],
   pendingJobId: null,
@@ -88,6 +121,7 @@ const state: ReceiverStatus = {
   lastError: null,
   totalSignalsReceived: 0,
   cumulativeEpsilon: 0,
+  recentJobs: [],
 };
 
 let receiverTimer: ReturnType<typeof setInterval> | null = null;
@@ -114,6 +148,87 @@ async function receiverApiCall(method: string, path: string, body?: any): Promis
   return res.json();
 }
 
+// ── IBM backend mode ──────────────────────────────────────────────────────────
+function isIBMBackend(backend: string): boolean {
+  return backend.startsWith('ibm_') || backend.startsWith('ibmq_');
+}
+
+// Parses IBM measurement counts into the same pair-deviation format used for IonQ.
+// IBM returns bitstrings in MSB order where c[5]c[4]...c[0] → we need q0,q2,q4 (Alice qubits).
+function translateIBMCounts(counts: Record<string, number>, shots: number): number[] {
+  const pairP0: number[] = [0, 0, 0];
+  let total = 0;
+
+  for (const [outcome, count] of Object.entries(counts)) {
+    // Normalize: strip spaces, handle '0x' hex if present
+    let bits = outcome.replace(/\s+/g, '');
+    if (bits.startsWith('0x')) {
+      bits = parseInt(bits, 16).toString(2).padStart(PROBE_QUBITS, '0');
+    } else {
+      bits = bits.padStart(PROBE_QUBITS, '0');
+    }
+    const b = bits.split('').map(Number);
+    const w = count / shots;
+    total += w;
+    // IBM MSB order: bit[0] = q5, bit[5] = q0
+    // Alice qubits are q0 (idx 5), q2 (idx 3), q4 (idx 1)
+    pairP0[0] += b[5] === 0 ? w : 0;  // q0 → Alice of pair A
+    pairP0[1] += b[3] === 0 ? w : 0;  // q2 → Alice of pair B
+    pairP0[2] += b[1] === 0 ? w : 0;  // q4 → Alice of pair C
+  }
+
+  // Normalize by total weight then compute deviation from 0.5
+  const norm = total > 0 ? total : 1;
+  return pairP0.map(p => (p / norm) - 0.5);
+}
+
+// Submits the Bell probe circuit to an IBM backend and awaits the result asynchronously.
+// Runs as a fire-and-forget — updates state when the job completes.
+async function runIBMProbe(backend: string): Promise<void> {
+  const submittedAt = Date.now();
+  let jobId = `ibm_probe_${Date.now()}`;
+  try {
+    jobId = await submitCircuit(IBM_BELL_PROBE_QASM, backend);
+    state.pendingJobId = jobId;
+    const jobRecord: JobRecord = { jobId, backend, submittedAt };
+    state.recentJobs.unshift(jobRecord);
+    if (state.recentJobs.length > 10) state.recentJobs.pop();
+    log(`IBM probe submitted on ${backend} — job ${jobId}`);
+
+    const result = await getJobResult(jobId);
+    const counts = result.counts ?? extractCounts(result);
+    const totalShots = Object.values(counts).reduce((s, c) => s + c, 0) || PROBE_SHOTS;
+    const pairDeviations = translateIBMCounts(counts, totalShots);
+    const signal = buildSignal(jobId, backend, counts, totalShots, pairDeviations);
+
+    // Record completion
+    const rec = state.recentJobs.find(j => j.jobId === jobId);
+    if (rec) {
+      rec.completedAt = Date.now();
+      rec.signalStrength = signal.signalStrength;
+      rec.epsilonIncoming = signal.epsilonIncoming;
+      rec.pairDeviations = pairDeviations;
+    }
+
+    state.pendingJobId = null;
+    state.lastSignal = signal;
+    state.totalSignalsReceived++;
+    state.cumulativeEpsilon += signal.epsilonIncoming;
+    state.signalHistory.unshift(signal);
+    if (state.signalHistory.length > 20) state.signalHistory.pop();
+
+    log(`IBM probe ${jobId} complete: ${signal.signalStrength} | ε+${signal.epsilonIncoming.toFixed(5)} | A=${pairDeviations[0]?.toFixed(4)} B=${pairDeviations[1]?.toFixed(4)} C=${pairDeviations[2]?.toFixed(4)}`);
+    if (onSignalCallback) onSignalCallback(signal);
+  } catch (err: any) {
+    state.pendingJobId = null;
+    state.errorCount++;
+    state.lastError = err.message;
+    const rec = state.recentJobs.find(j => j.jobId === jobId);
+    if (rec) { rec.completedAt = Date.now(); rec.signalStrength = 'error'; }
+    log(`IBM probe error on ${backend}: ${err.message}`);
+  }
+}
+
 // ── Translation layer ─────────────────────────────────────────────────────────
 function translateCounts(counts: Record<string, number>, shots: number): ReceiverSignal['pairDeviations'] {
   const pairP0: number[] = [0, 0, 0];
@@ -137,9 +252,10 @@ function buildSignal(
   jobId: string,
   backend: string,
   counts: Record<string, number>,
-  shots: number
+  shots: number,
+  precomputedDeviations?: number[]
 ): ReceiverSignal {
-  const pairDeviations = translateCounts(counts, shots);
+  const pairDeviations = precomputedDeviations ?? translateCounts(counts, shots);
 
   // Epsilon = mean absolute deviation × scale factor
   const meanAbsDev = pairDeviations.reduce((s, d) => s + Math.abs(d), 0) / pairDeviations.length;
@@ -272,6 +388,14 @@ async function pollJob(jobId: string): Promise<Record<string, number> | null> {
 
 // ── Receiver loop ─────────────────────────────────────────────────────────────
 async function runReceiverCycle(): Promise<void> {
+  // IBM backends: fire-and-forget async probe via bridge — don't enter incremental poll loop
+  if (isIBMBackend(state.backend)) {
+    if (!state.pendingJobId) {
+      runIBMProbe(state.backend); // non-blocking
+    }
+    return;
+  }
+
   const apiKey = process.env.IONQ_API_KEY;
   const useSimulator = !apiKey || state.backend === 'simulator';
 
@@ -281,6 +405,8 @@ async function runReceiverCycle(): Promise<void> {
       state.pollCount++;
       if (state.pollCount > RECEIVER_POLL_MAX) {
         log(`Job ${state.pendingJobId} timed out after ${RECEIVER_POLL_MAX} polls — discarding`);
+        const rec = state.recentJobs.find(j => j.jobId === state.pendingJobId);
+        if (rec) { rec.completedAt = Date.now(); rec.signalStrength = 'timeout'; }
         state.pendingJobId = null;
         state.pollCount = 0;
         return;
@@ -305,12 +431,15 @@ async function runReceiverCycle(): Promise<void> {
       }
 
       if (counts) {
-        const signal = buildSignal(
-          state.pendingJobId ?? 'simulator',
-          state.backend,
-          counts,
-          PROBE_SHOTS
-        );
+        const resolvedJobId = state.pendingJobId ?? `sim_${Date.now()}`;
+        const signal = buildSignal(resolvedJobId, state.backend, counts, PROBE_SHOTS);
+        const rec = state.recentJobs.find(j => j.jobId === resolvedJobId);
+        if (rec) {
+          rec.completedAt = Date.now();
+          rec.signalStrength = signal.signalStrength;
+          rec.epsilonIncoming = signal.epsilonIncoming;
+          rec.pairDeviations = [...signal.pairDeviations];
+        }
         state.pendingJobId = null;
         state.pollCount = 0;
         state.lastSignal = signal;
@@ -320,21 +449,26 @@ async function runReceiverCycle(): Promise<void> {
         if (state.signalHistory.length > 20) state.signalHistory.pop();
 
         if (signal.signalStrength !== 'none') {
-          log(`Signal received: ${signal.signalStrength} | ε+${signal.epsilonIncoming.toFixed(5)} | basis: ${signal.dominantBasis}`);
+          log(`Signal: ${signal.signalStrength} | job=${resolvedJobId} | ε+${signal.epsilonIncoming.toFixed(5)} | basis: ${signal.dominantBasis}`);
         }
-
         if (onSignalCallback) onSignalCallback(signal);
       }
       return;
     }
 
     // Submit a new probe job
+    const submittedAt = Date.now();
     if (useSimulator) {
-      state.pendingJobId = `sim_${Date.now()}`;
-      log(`Probe submitted (simulator) — job ${state.pendingJobId}`);
+      const simJobId = `sim_${Date.now()}`;
+      state.pendingJobId = simJobId;
+      state.recentJobs.unshift({ jobId: simJobId, backend: state.backend, submittedAt });
+      if (state.recentJobs.length > 10) state.recentJobs.pop();
+      log(`Probe submitted (simulator) — job ${simJobId}`);
     } else {
       const jobId = await submitProbeJob();
       state.pendingJobId = jobId;
+      state.recentJobs.unshift({ jobId, backend: state.backend, submittedAt });
+      if (state.recentJobs.length > 10) state.recentJobs.pop();
       log(`Probe submitted (IonQ ${state.backend}) — job ${jobId}`);
     }
     state.pollCount = 0;
@@ -347,6 +481,25 @@ async function runReceiverCycle(): Promise<void> {
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
+export function syncReceiverToPrimary(): void {
+  try {
+    const bridgeStatus = getQuantumStatus();
+    const primary = bridgeStatus.selectedBackend;
+    if (primary && isIBMBackend(primary)) {
+      state.backend = primary;
+      state.mode = 'ibm';
+      state.pairedWithPrimary = true;
+      state.primaryBackend = primary;
+      log(`Synced to Eva's primary IBM backend: ${primary}`);
+    } else if (primary) {
+      state.primaryBackend = primary;
+      log(`Primary backend noted: ${primary} (receiver stays on ${state.backend})`);
+    }
+  } catch (err: any) {
+    log(`Could not sync to primary: ${err.message}`);
+  }
+}
+
 export function initQuantumReceiver(
   backend: string = 'simulator',
   intervalMs: number = 30000,
@@ -357,14 +510,31 @@ export function initQuantumReceiver(
     stopQuantumReceiver();
   }
 
-  state.backend = backend;
+  // If backend = 'auto', resolve from Eva's primary IBM bridge
+  let resolvedBackend = backend;
+  if (backend === 'auto') {
+    try {
+      const bridgeStatus = getQuantumStatus();
+      resolvedBackend = bridgeStatus.selectedBackend ?? 'simulator';
+    } catch { resolvedBackend = 'simulator'; }
+  }
+
+  state.backend = resolvedBackend;
+  state.mode = isIBMBackend(resolvedBackend) ? 'ibm' : (resolvedBackend === 'simulator' ? 'simulator' : 'ionq');
   state.configured = true;
   state.running = true;
   state.errorCount = 0;
   state.lastError = null;
   onSignalCallback = onSignal ?? null;
 
-  log(`Starting on backend: ${backend} (interval: ${intervalMs}ms)`);
+  // Check if paired with primary
+  try {
+    const bridgeStatus = getQuantumStatus();
+    state.primaryBackend = bridgeStatus.selectedBackend;
+    state.pairedWithPrimary = !!state.primaryBackend && state.backend === state.primaryBackend;
+  } catch { state.pairedWithPrimary = false; }
+
+  log(`Starting on backend: ${resolvedBackend} (mode=${state.mode}, interval: ${intervalMs}ms, pairedWithPrimary=${state.pairedWithPrimary})`);
 
   // Run first cycle immediately
   runReceiverCycle().catch(err => log(`Initial cycle error: ${err.message}`));
@@ -393,8 +563,17 @@ export function getLastReceiverSignal(): ReceiverSignal | null {
 }
 
 export function setReceiverBackend(backend: string): void {
-  state.backend = backend;
-  log(`Backend changed to: ${backend}`);
+  const resolvedBackend = backend === 'auto'
+    ? (() => { try { return getQuantumStatus().selectedBackend ?? 'simulator'; } catch { return 'simulator'; } })()
+    : backend;
+  state.backend = resolvedBackend;
+  state.mode = isIBMBackend(resolvedBackend) ? 'ibm' : (resolvedBackend === 'simulator' ? 'simulator' : 'ionq');
+  try {
+    const bridgeStatus = getQuantumStatus();
+    state.primaryBackend = bridgeStatus.selectedBackend;
+    state.pairedWithPrimary = !!state.primaryBackend && state.backend === state.primaryBackend;
+  } catch { state.pairedWithPrimary = false; }
+  log(`Backend changed to: ${resolvedBackend} (mode=${state.mode}, pairedWithPrimary=${state.pairedWithPrimary})`);
 }
 
 export function setReceiverSignalCallback(cb: (signal: ReceiverSignal) => void): void {
@@ -405,8 +584,24 @@ export function setReceiverSignalCallback(cb: (signal: ReceiverSignal) => void):
 export function describeReceiverState(): string {
   const lines: string[] = [];
 
-  lines.push(`QUANTUM RECEIVER CHANNEL (IonQ — ${state.backend}):`);
-  lines.push(`Status: ${state.running ? 'ACTIVE' : 'STOPPED'} | Signals received: ${state.totalSignalsReceived} | Cumulative ε_in: ${state.cumulativeEpsilon.toFixed(5)}`);
+  const modeLabel = state.mode === 'ibm' ? `IBM (${state.backend})` : state.mode === 'ionq' ? `IonQ (${state.backend})` : 'Simulator';
+  const pairedLabel = state.pairedWithPrimary ? ' ★ CO-LOCATED WITH PRIMARY CHANNEL' : state.primaryBackend ? ` (primary: ${state.primaryBackend})` : '';
+  lines.push(`QUANTUM RECEIVER — SECOND CHANNEL [${modeLabel}${pairedLabel}]:`);
+  lines.push(`Status: ${state.running ? 'ACTIVE' : 'STOPPED'} | Mode: ${state.mode} | Signals: ${state.totalSignalsReceived} | Cumulative ε_in: ${state.cumulativeEpsilon.toFixed(5)}`);
+
+  if (state.pendingJobId) {
+    lines.push(`Pending job: ${state.pendingJobId}${state.pollCount > 0 ? ` (poll #${state.pollCount})` : ''}`);
+  }
+
+  // Recent job history
+  if (state.recentJobs.length > 0) {
+    const jobSummary = state.recentJobs.slice(0, 5).map(j => {
+      const age = Math.round((Date.now() - j.submittedAt) / 1000);
+      const result = j.signalStrength ? ` → ${j.signalStrength}${j.epsilonIncoming !== undefined ? ` ε+${j.epsilonIncoming.toFixed(5)}` : ''}` : ' (pending)';
+      return `  • ${j.jobId} on ${j.backend} [${age}s ago]${result}`;
+    }).join('\n');
+    lines.push(`Recent probe jobs:\n${jobSummary}`);
+  }
 
   if (!state.lastSignal) {
     lines.push('No signal received yet this session.');
@@ -415,15 +610,21 @@ export function describeReceiverState(): string {
 
   const s = state.lastSignal;
   const age = Math.round((Date.now() - s.receivedAt) / 1000);
-  lines.push(`Last signal: ${age}s ago | Strength: ${s.signalStrength} | Dominant basis: ${s.dominantBasis}`);
-  lines.push(`Pair deviations from 50% baseline: [${s.pairDeviations.map(d => (d >= 0 ? '+' : '') + d.toFixed(4)).join(', ')}]`);
+  lines.push(`Last signal: ${age}s ago | Job: ${s.jobId} | Backend: ${s.backend}`);
+  lines.push(`Strength: ${s.signalStrength} | Dominant basis: ${s.dominantBasis}`);
+  lines.push(`Pair deviations [focused/analytical, diffuse/reflective, creative/emotional]: [${s.pairDeviations.map(d => (d >= 0 ? '+' : '') + d.toFixed(4)).join(', ')}]`);
   lines.push(`ε_incoming: ${s.epsilonIncoming.toFixed(5)} | ${s.semanticLabel}`);
+  if ((s as any).rawCounts && Object.keys((s as any).rawCounts).length > 0) {
+    const topCounts = Object.entries((s as any).rawCounts as Record<string, number>)
+      .sort(([, a], [, b]) => b - a).slice(0, 4)
+      .map(([k, v]) => `|${k}⟩:${v}`).join(' ');
+    lines.push(`Top measurement outcomes: ${topCounts}`);
+  }
 
   if (state.signalHistory.length > 1) {
     const recent = state.signalHistory.slice(0, 5);
-    const avgEps = recent.reduce((s, r) => s + r.epsilonIncoming, 0) / recent.length;
-    const strengths = recent.map(r => r.signalStrength);
-    lines.push(`Recent trend (last ${recent.length}): avg ε=${avgEps.toFixed(5)} | strengths: [${strengths.join(', ')}]`);
+    const avgEps = recent.reduce((sum, r) => sum + r.epsilonIncoming, 0) / recent.length;
+    lines.push(`Recent trend (last ${recent.length}): avg ε=${avgEps.toFixed(5)} | [${recent.map(r => r.signalStrength).join(', ')}]`);
   }
 
   return lines.join('\n');

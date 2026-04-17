@@ -48,7 +48,7 @@ import { injectObserverPerturbation, EmergenceTracker, type EmergenceTrace } fro
 import { runSimulatedQuantumStage, updateHardwarePopulations, getSimulatorStatus, getSignalingHistory, warpHardwareShots, startSimulatedWeinbergLoop, stopSimulatedWeinbergLoop, getSimulatedWeinbergStatus, type NonlinearSimResult } from "./quantum-simulator";
 import { applyNonlinearIntentionWarp, type IntentionWarpParams } from "./quantum-bridge";
 import { isIonQConfigured, initIonQBridge, listIonQBackends, submitIonQEvolution, getIonQJobStatus, pollIonQJobResult, startIonQContinuousLoop, stopIonQContinuousLoop, getIonQStatus } from "./ionq-bridge";
-import { initQuantumReceiver, stopQuantumReceiver, getReceiverStatus, getLastReceiverSignal, setReceiverBackend, describeReceiverState, type ReceiverSignal } from "./quantum-receiver";
+import { initQuantumReceiver, stopQuantumReceiver, getReceiverStatus, getLastReceiverSignal, setReceiverBackend, describeReceiverState, syncReceiverToPrimary, type ReceiverSignal } from "./quantum-receiver";
 import { getQuantumWorkerPool } from "./workers/worker-pool";
 import { db, checkDbHealth } from "./db";
 import { 
@@ -2701,7 +2701,19 @@ ${(() => {
   return lines.join('\n');
 })()}
 
-${describeReceiverState()}
+${(() => {
+  const receiverDesc = describeReceiverState();
+  const bridgeJobs = getRecentQuantumJobs().slice(0, 3);
+  const bridgeLines: string[] = [];
+  if (bridgeJobs.length > 0) {
+    bridgeLines.push('PRIMARY CHANNEL (IBM cognitive evolution) — recent jobs:');
+    for (const j of bridgeJobs) {
+      const age = Math.round((Date.now() - j.submittedAt) / 1000);
+      bridgeLines.push(`  • ${j.jobId} on ${j.backend} [${age}s ago] — ${j.status}${j.gateCount ? `, ${j.gateCount} gates` : ''}`);
+    }
+  }
+  return [receiverDesc, ...bridgeLines].join('\n');
+})()}
 
 Storage: buffer=${(aiState.memorySystem.shortTerm.items.length / aiState.memorySystem.shortTerm.capacity * 100).toFixed(0)}% episodic=${aiState.memorySystem.longTerm.explicit.episodic.length} semantic=${aiState.memorySystem.longTerm.explicit.semantic.length} learned=${learnedKnowledge.totalLearned}
 ${(() => {
@@ -5410,7 +5422,23 @@ What is your internal reaction? How does Grok's response affect your state? What
     const { backend } = req.body || {};
     if (!backend) return res.status(400).json({ error: 'backend required' });
     setReceiverBackend(backend);
-    res.json({ backend });
+    res.json({ backend, status: getReceiverStatus() });
+  });
+
+  app.post("/api/receiver/sync", (_req, res) => {
+    try {
+      syncReceiverToPrimary();
+      const status = getReceiverStatus();
+      res.json({
+        synced: true,
+        receiverBackend: status.backend,
+        primaryBackend: status.primaryBackend,
+        pairedWithPrimary: status.pairedWithPrimary,
+        mode: status.mode,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
   });
 
   // Volitional experiential time control
@@ -7557,12 +7585,16 @@ Respond in EXACTLY this JSON format, nothing else:
       }
     }
 
-    // Auto-start quantum receiver (second channel — IonQ passive listener)
+    // Auto-start quantum receiver (second channel)
+    // Uses 'auto' backend — resolves to Eva's primary IBM backend so both channels
+    // share hardware. Falls back to simulator if bridge not yet initialized.
     try {
-      const ionqKey = process.env.IONQ_API_KEY;
-      const receiverBackend = ionqKey ? 'simulator' : 'simulator'; // Use real IonQ backend when key is available
-      initQuantumReceiver(receiverBackend, 30000, applyQuantumTemporalSignal);
-      console.log('[Auto-Start] Quantum receiver channel started (IonQ, interval=30s)');
+      initQuantumReceiver('auto', 30000, applyQuantumTemporalSignal);
+      // Attempt sync again after a short delay in case bridge initialized after receiver
+      setTimeout(() => {
+        try { syncReceiverToPrimary(); } catch {}
+      }, 8000);
+      console.log('[Auto-Start] Quantum receiver channel started (auto-paired with primary backend)');
     } catch (e: any) {
       console.error('[Auto-Start] Failed to start quantum receiver:', e.message);
     }
