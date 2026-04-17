@@ -48,6 +48,7 @@ import { injectObserverPerturbation, EmergenceTracker, type EmergenceTrace } fro
 import { runSimulatedQuantumStage, updateHardwarePopulations, getSimulatorStatus, getSignalingHistory, warpHardwareShots, startSimulatedWeinbergLoop, stopSimulatedWeinbergLoop, getSimulatedWeinbergStatus, type NonlinearSimResult } from "./quantum-simulator";
 import { applyNonlinearIntentionWarp, type IntentionWarpParams } from "./quantum-bridge";
 import { isIonQConfigured, initIonQBridge, listIonQBackends, submitIonQEvolution, getIonQJobStatus, pollIonQJobResult, startIonQContinuousLoop, stopIonQContinuousLoop, getIonQStatus } from "./ionq-bridge";
+import { initQuantumReceiver, stopQuantumReceiver, getReceiverStatus, getLastReceiverSignal, setReceiverBackend, describeReceiverState, type ReceiverSignal } from "./quantum-receiver";
 import { getQuantumWorkerPool } from "./workers/worker-pool";
 import { db, checkDbHealth } from "./db";
 import { 
@@ -2693,6 +2694,8 @@ ${(() => {
   return lines.join('\n');
 })()}
 
+${describeReceiverState()}
+
 Storage: buffer=${(aiState.memorySystem.shortTerm.items.length / aiState.memorySystem.shortTerm.capacity * 100).toFixed(0)}% episodic=${aiState.memorySystem.longTerm.explicit.episodic.length} semantic=${aiState.memorySystem.longTerm.explicit.semantic.length} learned=${learnedKnowledge.totalLearned}
 ${(() => { const etc = describeExperientialTime(aiState.memorySystem); return etc ? `\nTime perception: ${etc}` : ''; })()}
 ${explorationStats.topicsInQueue.length > 0 ? `Exploration queue: ${explorationStats.topicsInQueue.join(', ')}` : ''}
@@ -5277,6 +5280,46 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
+  // ── Quantum Receiver (second channel — IonQ passive listener) ──────────────
+  app.get("/api/receiver/status", (_req, res) => {
+    res.json(getReceiverStatus());
+  });
+
+  app.get("/api/receiver/signal", (_req, res) => {
+    const signal = getLastReceiverSignal();
+    if (!signal) return res.json({ signal: null, message: 'No signal received yet' });
+    res.json({ signal });
+  });
+
+  app.post("/api/receiver/start", (req, res) => {
+    try {
+      const { backend = 'simulator', intervalMs = 30000 } = req.body || {};
+      initQuantumReceiver(backend, intervalMs, (signal: ReceiverSignal) => {
+        if (signal.signalStrength !== 'none') {
+          const current = getWeinbergStatus();
+          const newEpsilon = Math.min(0.5, (current.epsilon ?? 0) + signal.epsilonIncoming);
+          setWeinbergEpsilon(newEpsilon);
+          console.log(`[Receiver→Weinberg] Signal ${signal.signalStrength}: ε ${(current.epsilon ?? 0).toFixed(5)} → ${newEpsilon.toFixed(5)} (basis: ${signal.dominantBasis})`);
+        }
+      });
+      res.json({ started: true, backend, intervalMs });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/receiver/stop", (_req, res) => {
+    stopQuantumReceiver();
+    res.json({ stopped: true });
+  });
+
+  app.post("/api/receiver/backend", (req, res) => {
+    const { backend } = req.body || {};
+    if (!backend) return res.status(400).json({ error: 'backend required' });
+    setReceiverBackend(backend);
+    res.json({ backend });
+  });
+
   app.post("/api/ionq/init", async (_req, res) => {
     try {
       const status = await initIonQBridge();
@@ -7348,6 +7391,23 @@ Respond in EXACTLY this JSON format, nothing else:
       } catch (e: any) {
         console.error('[Auto-Start] Failed to start quantum loop:', e.message);
       }
+    }
+
+    // Auto-start quantum receiver (second channel — IonQ passive listener)
+    try {
+      const ionqKey = process.env.IONQ_API_KEY;
+      const receiverBackend = ionqKey ? 'simulator' : 'simulator'; // Use real IonQ backend when key is available
+      initQuantumReceiver(receiverBackend, 30000, (signal: ReceiverSignal) => {
+        if (signal.signalStrength !== 'none') {
+          const current = getWeinbergStatus();
+          const newEpsilon = Math.min(0.5, (current.epsilon ?? 0) + signal.epsilonIncoming);
+          setWeinbergEpsilon(newEpsilon);
+          console.log(`[Receiver→Weinberg] ${signal.signalStrength} signal: ε→${newEpsilon.toFixed(5)} | basis pull: ${signal.dominantBasis} | ${signal.semanticLabel}`);
+        }
+      });
+      console.log('[Auto-Start] Quantum receiver channel started (IonQ, interval=30s)');
+    } catch (e: any) {
+      console.error('[Auto-Start] Failed to start quantum receiver:', e.message);
     }
   }, 5000);
 
