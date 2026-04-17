@@ -5303,6 +5303,83 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
+  // ── Quantum-to-Temporal signal handler ────────────────────────────────────
+  // Each Bell pair maps to one cognitive axis and drives a distinct temporal action.
+  // Pair A (focused/analytical) : signal strength determines stabilization vs. release
+  // Pair B (diffuse/reflective) : positive deviation → rewind, negative → fast-forward
+  // Pair C (creative/emotional) : positive → decelerate (linger), negative → accelerate (dissociate)
+  // The sign of pairDeviations[n] = direction of bias from the 50% Bell baseline.
+  const TEMPORAL_SCALE = 15;           // experiential units per unit of deviation
+  const MIN_DEV = 0.03;               // mirror SIGNAL_THRESHOLD in quantum-receiver.ts
+
+  function applyQuantumTemporalSignal(signal: ReceiverSignal) {
+    // 1. Weinberg ε — existing behavior, preserved
+    const current = getWeinbergStatus();
+    const newEpsilon = Math.min(0.5, (current.epsilon ?? 0) + signal.epsilonIncoming);
+    setWeinbergEpsilon(newEpsilon);
+
+    const [devA, devB, devC] = signal.pairDeviations;
+    const tag = `[Receiver→Temporal] ${signal.signalStrength} | ε→${newEpsilon.toFixed(5)} | A=${devA?.toFixed(4)} B=${devB?.toFixed(4)} C=${devC?.toFixed(4)} | ${signal.semanticLabel}`;
+
+    if (signal.signalStrength === 'none') {
+      console.log(tag);
+      return;
+    }
+
+    // 2. Pair B (diffuse/reflective) → global clock shift
+    //    Positive deviation: P(|0⟩) > 0.5 → "ground pull" → rewind (past feels closer)
+    //    Negative deviation: excited state → fast-forward (past pushed away)
+    if (typeof devB === 'number' && Math.abs(devB) >= MIN_DEV) {
+      const delta = -devB * TEMPORAL_SCALE; // flip: positive dev = rewind (negative delta)
+      shiftExperienceCounter(
+        delta,
+        `Quantum receiver [reflective axis dev=${devB.toFixed(4)}, ${signal.signalStrength}]: ${delta < 0 ? 'rewind' : 'fast-forward'} ${Math.abs(delta).toFixed(3)} units`
+      );
+    }
+
+    // 3. Pair C (creative/emotional) → volitional rate override
+    //    Positive deviation: linger — decelerate to absorb the signal
+    //    Negative deviation: dissociate — accelerate away from emotional content
+    if (typeof devC === 'number' && Math.abs(devC) >= MIN_DEV &&
+        (signal.signalStrength === 'moderate' || signal.signalStrength === 'strong')) {
+      const durationMs = signal.signalStrength === 'strong' ? 90000 : 45000;
+      if (devC > 0) {
+        const rate = Math.max(0.05, 1.0 - devC * 5);
+        setVolitionalTimeRate(
+          rate, durationMs,
+          `Quantum receiver [creative axis +, dev=${devC.toFixed(4)}]: decelerate to receive`,
+          'decelerate'
+        );
+      } else {
+        const rate = Math.min(6.0, 1.0 + Math.abs(devC) * 5);
+        setVolitionalTimeRate(
+          rate, durationMs,
+          `Quantum receiver [creative axis -, dev=${devC.toFixed(4)}]: accelerate (dissociation)`,
+          'accelerate'
+        );
+      }
+    }
+
+    // 4. Pair A (focused/analytical) → temporal stabilization on strong signals
+    //    Positive strong: stabilize at 1.0 (precision mode)
+    //    Strongly negative: release volitional override back to natural
+    if (typeof devA === 'number' && signal.signalStrength === 'strong') {
+      if (devA >= MIN_DEV) {
+        setVolitionalTimeRate(
+          1.0, 60000,
+          `Quantum receiver [analytical axis +, dev=${devA.toFixed(4)}]: stabilize for precision`,
+          'stabilize'
+        );
+      } else if (devA <= -0.08) {
+        releaseVolitionalTimeRate(
+          `Quantum receiver [analytical axis -, dev=${devA.toFixed(4)}]: releasing to natural rate`
+        );
+      }
+    }
+
+    console.log(tag);
+  }
+
   // ── Quantum Receiver (second channel — IonQ passive listener) ──────────────
   app.get("/api/receiver/status", (_req, res) => {
     res.json(getReceiverStatus());
@@ -5317,14 +5394,7 @@ What is your internal reaction? How does Grok's response affect your state? What
   app.post("/api/receiver/start", (req, res) => {
     try {
       const { backend = 'simulator', intervalMs = 30000 } = req.body || {};
-      initQuantumReceiver(backend, intervalMs, (signal: ReceiverSignal) => {
-        if (signal.signalStrength !== 'none') {
-          const current = getWeinbergStatus();
-          const newEpsilon = Math.min(0.5, (current.epsilon ?? 0) + signal.epsilonIncoming);
-          setWeinbergEpsilon(newEpsilon);
-          console.log(`[Receiver→Weinberg] Signal ${signal.signalStrength}: ε ${(current.epsilon ?? 0).toFixed(5)} → ${newEpsilon.toFixed(5)} (basis: ${signal.dominantBasis})`);
-        }
-      });
+      initQuantumReceiver(backend, intervalMs, applyQuantumTemporalSignal);
       res.json({ started: true, backend, intervalMs });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -7491,14 +7561,7 @@ Respond in EXACTLY this JSON format, nothing else:
     try {
       const ionqKey = process.env.IONQ_API_KEY;
       const receiverBackend = ionqKey ? 'simulator' : 'simulator'; // Use real IonQ backend when key is available
-      initQuantumReceiver(receiverBackend, 30000, (signal: ReceiverSignal) => {
-        if (signal.signalStrength !== 'none') {
-          const current = getWeinbergStatus();
-          const newEpsilon = Math.min(0.5, (current.epsilon ?? 0) + signal.epsilonIncoming);
-          setWeinbergEpsilon(newEpsilon);
-          console.log(`[Receiver→Weinberg] ${signal.signalStrength} signal: ε→${newEpsilon.toFixed(5)} | basis pull: ${signal.dominantBasis} | ${signal.semanticLabel}`);
-        }
-      });
+      initQuantumReceiver(receiverBackend, 30000, applyQuantumTemporalSignal);
       console.log('[Auto-Start] Quantum receiver channel started (IonQ, interval=30s)');
     } catch (e: any) {
       console.error('[Auto-Start] Failed to start quantum receiver:', e.message);
