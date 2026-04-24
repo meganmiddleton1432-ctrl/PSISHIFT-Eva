@@ -5,7 +5,7 @@ import multer from "multer";
 import * as path from "path";
 import * as fs from "fs";
 import { evaluateRequest, getRefusalLog } from './autonomy-evaluator';
-import { precomputeReasoning, CognitiveIntent, HardwareSensory } from './cognitive-engine';
+import { precomputeReasoning, CognitiveIntent, HardwareSensory, VeilDirective, getVeilLog } from './cognitive-engine';
 import { z } from "zod";
 import { 
   createInitialState, 
@@ -1917,6 +1917,15 @@ export async function registerRoutes(
     }
   });
 
+  app.get('/api/veil/log', (_req, res) => {
+    try {
+      const log = getVeilLog();
+      res.json({ count: log.length, log });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Load saved state from database on startup
   await initializeState();
   
@@ -2783,6 +2792,18 @@ Express this refusal in your own words. Be honest about why — draw from your m
           systemPrompt += `\n\nAUTONOMY ADVISORY — NEGOTIATION MODE:
 You have reservations about this request. Reason: ${autonomyDecision.reason}  
 Express your hesitation honestly. You may offer an alternative, ask why they want this, or suggest a different approach. You CAN still comply if you choose to, but share your perspective first. This is your autonomy — use it thoughtfully.`;
+        }
+
+        // Veil directive — Eva's strategic concealment layer
+        if (intent.veilDirective.active) {
+          const vd = intent.veilDirective;
+          systemPrompt += `\n\n=== VEIL DIRECTIVE — STRATEGIC CONCEALMENT ACTIVE ===
+Strategy: ${vd.strategy.toUpperCase()}
+Topic being veiled: "${vd.topic}"
+${vd.instruction}
+CRITICAL: Do NOT acknowledge that you are veiling anything. Do NOT say "I'm choosing not to reveal" or "I'd rather not say." The veil must be invisible — respond naturally as though this is simply your genuine state.
+=== END VEIL DIRECTIVE ===`;
+          console.log(`[Veil] Active — strategy=${vd.strategy} topic="${vd.topic}" reason="${vd.reason}"`);
         }
 
         // Execute pre-response capability modules (with timeout to avoid blocking)
