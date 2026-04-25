@@ -313,3 +313,16 @@
     inset: -1px;
   }
 }
+
+/* KaTeX math rendering — dark mode */
+.dark .katex { color: hsl(270 10% 90%); }
+.dark .katex .mord,
+.dark .katex .mop,
+.dark .katex .mrel,
+.dark .katex .mopen,
+.dark .katex .mclose,
+.dark .katex .mpunct,
+.dark .katex .minner { color: inherit; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.25rem 0; }
+.katex-display > .katex { font-size: 1.05em; }
+.katex { font-size: 1.0em; line-height: 1.2; }

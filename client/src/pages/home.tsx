@@ -15,6 +15,7 @@ import { generatePaperPDF } from "@/lib/generate-paper-pdf";
 import { generateSignalingPaperPDF } from "@/lib/generate-signaling-paper-pdf";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
+import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { SensoryPanel } from "@/components/sensory-panel";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -1938,12 +1939,14 @@ function ChatMessage({ message, isLatestAssistant, emotionalColor, isDark }: { m
             transition: "border-color 2s ease-in-out",
           } : { borderColor: "rgba(139,92,246,0.25)" }}
         >
-          <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground/90">
-            {shownText}
-            {!done && shouldAnimate && (
+          {shouldAnimate && !done ? (
+            <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground/90">
+              {shownText}
               <span className="inline-block w-0.5 h-4 bg-foreground/60 ml-0.5 animate-pulse align-text-bottom" />
-            )}
-          </p>
+            </p>
+          ) : (
+            <MarkdownRenderer content={message.content} className="text-sm text-foreground/90" />
+          )}
         </div>
       </div>
     </div>
