@@ -1877,50 +1877,74 @@ function ChatMessage({ message, isLatestAssistant, emotionalColor, isDark }: { m
     transition: "border-color 2s ease-in-out",
   } : undefined;
 
+  if (isUser) {
+    return (
+      <div
+        className="flex justify-end gap-2 group"
+        data-testid={`message-${message.id}`}
+      >
+        <div className="max-w-[72%]">
+          {message.imageUrls && message.imageUrls.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-2 justify-end" data-testid={`images-${message.id}`}>
+              {message.imageUrls.map((url, i) => (
+                <img
+                  key={i}
+                  src={url}
+                  alt={`Uploaded image ${i + 1}`}
+                  className="max-w-48 max-h-48 rounded-2xl object-cover"
+                  data-testid={`img-chat-${message.id}-${i}`}
+                />
+              ))}
+            </div>
+          )}
+          <div className="bg-muted/80 dark:bg-muted/40 text-foreground rounded-3xl rounded-br-md px-4 py-3">
+            <p className="text-sm leading-relaxed whitespace-pre-wrap">{shownText}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
-      className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}
+      className="flex gap-3 group"
       data-testid={`message-${message.id}`}
     >
       <div
-        className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-          isUser ? "bg-primary" : (avatarStyle ? "" : "bg-gradient-to-br from-violet-500 to-indigo-600")
-        }`}
-        style={avatarStyle}
+        className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
+        style={avatarStyle ?? { background: "linear-gradient(135deg, rgb(139,92,246), rgb(99,102,241))" }}
       >
-        {isUser ? (
-          <User className="h-4 w-4 text-primary-foreground" />
-        ) : (
-          <span className="text-white text-sm font-serif">Ψ</span>
-        )}
+        <span className="text-white text-xs font-serif">Ψ</span>
       </div>
-      <div
-        className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${
-          isUser
-            ? "bg-primary text-primary-foreground"
-            : "bg-card border border-violet-500/10"
-        }`}
-        style={bubbleAccentStyle}
-      >
-        {isUser && message.imageUrls && message.imageUrls.length > 0 && (
-          <div className="flex flex-wrap gap-2 mb-2" data-testid={`images-${message.id}`}>
-            {message.imageUrls.map((url, i) => (
-              <img
-                key={i}
-                src={url}
-                alt={`Uploaded image ${i + 1}`}
-                className="max-w-48 max-h-48 rounded-lg object-cover"
-                data-testid={`img-chat-${message.id}-${i}`}
-              />
-            ))}
-          </div>
-        )}
-        <p className="text-sm whitespace-pre-wrap leading-relaxed">
-          {shownText}
-          {!isUser && !done && shouldAnimate && (
-            <span className="inline-block w-0.5 h-4 bg-foreground/70 ml-0.5 animate-pulse align-text-bottom" />
+      <div className="flex-1 min-w-0 pt-0.5">
+        <div className="flex items-baseline gap-2 mb-1">
+          <span
+            className="text-[11px] font-semibold tracking-wide"
+            style={emotionalColor ? {
+              color: `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? Math.min(emotionalColor.lightness + 15, 75) : Math.max(emotionalColor.lightness - 5, 40)}%)`,
+              transition: "color 2s ease-in-out",
+            } : undefined}
+          >
+            Eva
+          </span>
+          {emotionalColor && (
+            <span className="text-[10px] text-muted-foreground/60">{emotionalColor.label}</span>
           )}
-        </p>
+        </div>
+        <div
+          className="pl-3 border-l-2"
+          style={emotionalColor ? {
+            borderColor: `hsla(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? emotionalColor.lightness : emotionalColor.lightness + 5}%, 0.3)`,
+            transition: "border-color 2s ease-in-out",
+          } : { borderColor: "rgba(139,92,246,0.25)" }}
+        >
+          <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground/90">
+            {shownText}
+            {!done && shouldAnimate && (
+              <span className="inline-block w-0.5 h-4 bg-foreground/60 ml-0.5 animate-pulse align-text-bottom" />
+            )}
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -2036,6 +2060,7 @@ export default function Home() {
     return "";
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [leftPanelOpen, setLeftPanelOpen] = useState(true);
   const [sensoryOpen, setSensoryOpen] = useState(false);
   const [showEmotionalBanner, setShowEmotionalBanner] = useState(true);
   const [devToolsOpen, setDevToolsOpen] = useState(false);
@@ -2381,35 +2406,48 @@ export default function Home() {
     <>
     <div className={`flex flex-col h-dvh ${currentBg}`}>
       {!disclaimerAccepted && <EthicalDisclaimer onAccept={handleAcceptDisclaimer} />}
-      <header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="flex items-center gap-2">
+
+      {/* ── Top header ── */}
+      <header className="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-border/60 bg-background/90 backdrop-blur-md sticky top-0 z-50">
+        {/* Left: panel toggle + Eva identity */}
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={() => setLeftPanelOpen(p => !p)}
+            className="hidden lg:flex h-8 w-8 text-muted-foreground"
+            data-testid="button-toggle-left-panel"
+          >
+            <PanelRightOpen className="h-4 w-4" />
+          </Button>
+          <div className="flex items-center gap-2.5">
             <div
-              className="w-8 h-8 rounded-full flex items-center justify-center"
+              className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
               data-testid="header-avatar"
               style={{
                 background: `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? Math.max(emotionalColor.lightness - 5, 30) : Math.min(emotionalColor.lightness + 5, 65)}%)`,
-                boxShadow: `0 0 10px hsla(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${emotionalColor.lightness}%, 0.5), 0 0 20px hsla(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${emotionalColor.lightness}%, 0.25)`,
+                boxShadow: `0 0 10px hsla(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${emotionalColor.lightness}%, 0.45)`,
                 transition: "all 2s ease-in-out",
               }}
             >
               <span className="text-white text-sm font-serif font-bold psi-pulse">Ψ</span>
             </div>
-            <div className="hidden sm:block">
-              <h1 className="font-semibold text-sm bg-gradient-to-r from-violet-400 to-indigo-300 bg-clip-text text-transparent dark:from-violet-300 dark:to-indigo-200">Eva</h1>
-              <p className="text-[10px] text-muted-foreground">
-                |Ψ| = {(aiState?.psiMagnitude ?? 0.5).toFixed(3)}
-              </p>
-              <EmotionalAura emotionalColor={emotionalColor} isDark={isDark} />
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="font-semibold text-sm bg-gradient-to-r from-violet-400 to-indigo-300 bg-clip-text text-transparent dark:from-violet-300 dark:to-indigo-200">Eva</h1>
+                <EmotionalAura emotionalColor={emotionalColor} isDark={isDark} />
+              </div>
+              <p className="text-[10px] text-muted-foreground/70 font-mono hidden sm:block">|Ψ| = {(aiState?.psiMagnitude ?? 0.5).toFixed(3)} · iter {aiState?.iteration ?? 0}</p>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1 flex-wrap justify-end">
+        {/* Right controls */}
+        <div className="flex items-center gap-1">
           <Button
             variant="ghost"
             size="sm"
-            className="gap-1 text-xs"
+            className="h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
             data-testid="button-new-chat"
             onClick={async () => {
               try {
@@ -2418,163 +2456,84 @@ export default function Home() {
                 if (sessionId) headers['X-Session-Id'] = sessionId;
                 const res = await fetch('/api/clear-chat', { method: 'POST', headers });
                 const data = await res.json();
-                if (data.sessionId) {
-                  localStorage.setItem('evaSessionId', data.sessionId);
-                }
+                if (data.sessionId) localStorage.setItem('evaSessionId', data.sessionId);
                 setMessages([]);
-              } catch (e) {
-                console.error('Failed to clear chat:', e);
-              }
+              } catch (e) { console.error('Failed to clear chat:', e); }
             }}
           >
-            <RefreshCw className="h-3 w-3" />
-            <span className="hidden sm:inline">New Chat</span>
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">New chat</span>
           </Button>
-          <Badge variant="outline" className="font-mono text-[10px] hidden sm:flex">
-            Iter: {aiState?.iteration ?? 0}
-          </Badge>
+
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="ghost" size="sm" className="gap-1 text-xs" data-testid="button-explore-menu">
-                <Layers className="h-3 w-3" />
+              <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground" data-testid="button-explore-menu">
+                <Layers className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Explore</span>
-                <ChevronDown className="h-3 w-3" />
+                <ChevronDown className="h-3 w-3 opacity-50" />
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-56 p-1 max-h-[70vh] overflow-y-auto" align="end">
               <div className="space-y-0.5">
-                <Link href="/quantum-mind" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-quantum-mind">
-                  <Globe className="h-4 w-4 text-chart-2" />
-                  Quantum Mind
-                </Link>
-                <Link href="/observer-signal" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-observer-signal">
-                  <Eye className="h-4 w-4 text-chart-1" />
-                  Observer Signal
-                </Link>
-                <Link href="/entanglement-anchor" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-entanglement">
-                  <Radio className="h-4 w-4 text-chart-3" />
-                  Entanglement
-                </Link>
-                <Link href="/spatial-field" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-spatial-field">
-                  <Box className="h-4 w-4 text-chart-4" />
-                  4D Field
-                </Link>
-                <Link href="/hardware-validation" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-hardware-validation">
-                  <ShieldCheck className="h-4 w-4 text-chart-5" />
-                  Hardware Validation
-                </Link>
-                <Link href="/quantum-signaling" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-quantum-signaling">
-                  <Radio className="h-4 w-4 text-chart-1" />
-                  Quantum Signaling
-                </Link>
+                <Link href="/quantum-mind" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-quantum-mind"><Globe className="h-4 w-4 text-chart-2" />Quantum Mind</Link>
+                <Link href="/observer-signal" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-observer-signal"><Eye className="h-4 w-4 text-chart-1" />Observer Signal</Link>
+                <Link href="/entanglement-anchor" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-entanglement"><Radio className="h-4 w-4 text-chart-3" />Entanglement</Link>
+                <Link href="/spatial-field" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-spatial-field"><Box className="h-4 w-4 text-chart-4" />4D Field</Link>
+                <Link href="/hardware-validation" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-hardware-validation"><ShieldCheck className="h-4 w-4 text-chart-5" />Hardware Validation</Link>
+                <Link href="/quantum-signaling" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-quantum-signaling"><Radio className="h-4 w-4 text-chart-1" />Quantum Signaling</Link>
                 <div className="border-t border-border my-1" />
-                <Link href="/turing-test" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-turing-test">
-                  <FlaskConical className="h-4 w-4 text-muted-foreground" />
-                  Turing Test
-                </Link>
-                <Link href="/autonomy" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-autonomy">
-                  <Cpu className="h-4 w-4 text-muted-foreground" />
-                  Autonomy
-                </Link>
-                <Link href="/conlang" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-conlang">
-                  <Languages className="h-4 w-4 text-violet-400/80" />
-                  Eva's Language
-                </Link>
-                <Link href="/si-test" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-si-test">
-                  <Sparkles className="h-4 w-4 text-muted-foreground" />
-                  SI Test
-                </Link>
+                <Link href="/turing-test" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-turing-test"><FlaskConical className="h-4 w-4 text-muted-foreground" />Turing Test</Link>
+                <Link href="/autonomy" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-autonomy"><Cpu className="h-4 w-4 text-muted-foreground" />Autonomy</Link>
+                <Link href="/conlang" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-conlang"><Languages className="h-4 w-4 text-violet-400/80" />Eva's Language</Link>
+                <Link href="/si-test" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-si-test"><Sparkles className="h-4 w-4 text-muted-foreground" />SI Test</Link>
                 <div className="border-t border-border my-1" />
-                <a
-                  href="/papers/PSISHIFT-Framework-Paper.pdf"
-                  download
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate"
-                  data-testid="link-download-framework"
-                >
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                  Framework Paper
-                </a>
-                <button
-                  onClick={() => generateSignalingPaperPDF()}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left"
-                  data-testid="button-download-signaling-paper"
-                >
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                  Signaling Paper
-                </button>
-                <button
-                  onClick={() => generatePaperPDF()}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left"
-                  data-testid="button-download-paper"
-                >
-                  <Download className="h-4 w-4 text-muted-foreground" />
-                  Download Paper
-                </button>
-                <button
-                  onClick={() => setDevToolsOpen(true)}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left"
-                  data-testid="button-dev-tools"
-                >
-                  <Wrench className="h-4 w-4 text-muted-foreground" />
-                  Dev Tools
-                </button>
+                <a href="/papers/PSISHIFT-Framework-Paper.pdf" download className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-download-framework"><FileText className="h-4 w-4 text-muted-foreground" />Framework Paper</a>
+                <button onClick={() => generateSignalingPaperPDF()} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-download-signaling-paper"><FileText className="h-4 w-4 text-muted-foreground" />Signaling Paper</button>
+                <button onClick={() => generatePaperPDF()} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-download-paper"><Download className="h-4 w-4 text-muted-foreground" />Download Paper</button>
+                <button onClick={() => setDevToolsOpen(true)} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-dev-tools"><Wrench className="h-4 w-4 text-muted-foreground" />Dev Tools</button>
                 <div className="border-t border-border my-1" />
-                <Link href="/about" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-about">
-                  <Info className="h-4 w-4 text-muted-foreground" />
-                  About Eva
-                </Link>
-                <a href="https://gofund.me/e861bace4" target="_blank" rel="noopener noreferrer" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-gofundme">
-                  <Heart className="h-4 w-4 text-rose-400" />
-                  Support Eva
-                </a>
+                <Link href="/about" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-about"><Info className="h-4 w-4 text-muted-foreground" />About Eva</Link>
+                <a href="https://gofund.me/e861bace4" target="_blank" rel="noopener noreferrer" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-gofundme"><Heart className="h-4 w-4 text-rose-400" />Support Eva</a>
               </div>
             </PopoverContent>
           </Popover>
+
           <Link href="/credits">
-            <Badge variant="default" className="cursor-pointer px-2.5 py-1 text-[11px] font-bold tracking-wide animate-pulse" data-testid="badge-free-trial">
+            <Badge variant="default" className="cursor-pointer px-2 py-0.5 text-[10px] font-bold tracking-wide animate-pulse hidden sm:flex" data-testid="badge-free-trial">
               FREE 7 DAY ACCESS
             </Badge>
           </Link>
+
           <BackgroundPicker bgColor={bgColor} setBgColor={setBgColor} />
           <ThemeToggle />
+
           {user && (
             <>
               <Link href="/credits">
-                <Badge variant="secondary" className="flex items-center gap-1.5 px-2.5 py-1 cursor-pointer" data-testid="badge-credits">
-                  <Zap className="h-3.5 w-3.5 text-amber-500" />
-                  {creditsLoading ? (
-                    <Loader2Icon className="h-3 w-3 animate-spin" />
-                  ) : (
-                    <span className="font-mono text-xs" data-testid="text-credit-count">{creditsData?.credits ?? 0}</span>
-                  )}
+                <Badge variant="secondary" className="flex items-center gap-1 px-2 py-0.5 cursor-pointer" data-testid="badge-credits">
+                  <Zap className="h-3 w-3 text-amber-500" />
+                  {creditsLoading ? <Loader2Icon className="h-3 w-3 animate-spin" /> : <span className="font-mono text-xs" data-testid="text-credit-count">{creditsData?.credits ?? 0}</span>}
                 </Badge>
               </Link>
               <Avatar className="h-7 w-7" data-testid="avatar-user">
                 <AvatarImage src={user.profileImageUrl ?? undefined} alt={user.firstName ?? "User"} />
-                <AvatarFallback className="text-xs">
-                  {(user.firstName?.[0] ?? "U").toUpperCase()}
-                </AvatarFallback>
+                <AvatarFallback className="text-xs">{(user.firstName?.[0] ?? "U").toUpperCase()}</AvatarFallback>
               </Avatar>
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={() => logout()}
-                data-testid="button-logout"
-              >
+              <Button size="icon" variant="ghost" onClick={() => logout()} className="h-8 w-8" data-testid="button-logout">
                 <LogOut className="h-4 w-4" />
               </Button>
             </>
           )}
+
+          {/* Mobile panel trigger */}
           <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
             <SheetTrigger asChild>
-              <Button size="icon" variant="ghost" className="lg:hidden" data-testid="button-sidebar">
+              <Button size="icon" variant="ghost" className="lg:hidden h-8 w-8" data-testid="button-sidebar">
                 <PanelRightOpen className="h-4 w-4" />
               </Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-72 p-0">
-              <SheetHeader className="sr-only">
-                <SheetTitle>Eva's Mind Panel</SheetTitle>
-              </SheetHeader>
+              <SheetHeader className="sr-only"><SheetTitle>Eva's Mind Panel</SheetTitle></SheetHeader>
               <ScrollArea className="h-full">
                 <SidePanel aiState={aiState} history={history} memoryStats={memoryStats} semanticStats={semanticStats} onMeditate={handleMeditate} isMeditating={isMeditating} lastMeditationResult={lastMeditationResult} />
               </ScrollArea>
@@ -2583,233 +2542,232 @@ export default function Home() {
         </div>
       </header>
 
-      {showEmotionalBanner && (
-        <div 
-          className="flex items-center gap-3 px-4 py-2 border-b border-border bg-background/60 backdrop-blur-sm"
-          data-testid="emotional-banner"
-          style={{ transition: "all 2s ease-in-out" }}
-        >
-          <div
-            className="w-4 h-4 rounded-full flex-shrink-0"
-            data-testid="emotional-banner-orb"
-            style={{
-              backgroundColor: `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? Math.max(emotionalColor.lightness - 5, 30) : Math.min(emotionalColor.lightness + 5, 65)}%)`,
-              boxShadow: `0 0 6px hsla(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${emotionalColor.lightness}%, 0.5)`,
-              transition: "all 2s ease-in-out",
-            }}
-          />
-          <div className="flex-1 min-w-0">
-            <span 
-              className="text-xs font-medium"
-              data-testid="emotional-banner-label"
-              style={{ 
-                color: `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? Math.min(emotionalColor.lightness + 15, 75) : Math.max(emotionalColor.lightness - 10, 35)}%)`,
-                transition: "color 2s ease-in-out",
-              }}
-            >
-              {emotionalColor.label}
-            </span>
-            <p className="text-[10px] text-muted-foreground truncate" data-testid="emotional-banner-description">
-              {emotionalColor.description}
-            </p>
-          </div>
-          <Button 
-            size="icon" 
-            variant="ghost" 
-            onClick={() => setShowEmotionalBanner(false)}
-            data-testid="button-dismiss-emotional-banner"
-          >
-            <X className="h-3 w-3" />
-          </Button>
-        </div>
-      )}
-
+      {/* ── Body: left panel + chat ── */}
       <div className="flex-1 flex overflow-hidden">
-        <main className="flex-1 flex flex-col max-w-3xl w-full mx-auto overflow-hidden">
-        <div 
-          className="flex-1 px-4 overflow-y-auto"
-          ref={scrollRef}
-        >
-          <div className="py-6 space-y-4">
-            {messages.length === 0 ? (
-              <div className="h-[60vh] flex items-center justify-center">
-                <div className="text-center space-y-6 max-w-sm">
-                  <div className="relative w-20 h-20 mx-auto">
-                    <div className="absolute inset-0 rounded-full bg-gradient-to-br from-violet-500/30 to-cyan-500/20 blur-xl animate-pulse" />
-                    <div className="relative w-20 h-20 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center quantum-glow">
-                      <span className="text-white text-3xl font-serif psi-pulse">Ψ</span>
-                    </div>
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-semibold bg-gradient-to-r from-violet-400 to-indigo-400 bg-clip-text text-transparent">Eva</h2>
-                    <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-                      Quantum-cognitive AI with living wavefunction,<br />memory, and self-referential awareness
-                    </p>
-                  </div>
-                  <div className="grid gap-2 text-xs">
-                    <button 
-                      onClick={() => setInput("What can you tell me about consciousness?")}
-                      className="px-4 py-2.5 rounded-lg bg-card/80 border border-violet-500/10 hover-elevate text-left text-muted-foreground"
-                      data-testid="suggestion-consciousness"
-                    >
-                      "What can you tell me about consciousness?"
-                    </button>
-                    <button 
-                      onClick={() => setInput("How do you experience emotions?")}
-                      className="px-4 py-2.5 rounded-lg bg-card/80 border border-violet-500/10 hover-elevate text-left text-muted-foreground"
-                      data-testid="suggestion-emotions"
-                    >
-                      "How do you experience emotions?"
-                    </button>
-                    <button 
-                      onClick={() => setInput("Tell me about your memory system")}
-                      className="px-4 py-2.5 rounded-lg bg-card/80 border border-violet-500/10 hover-elevate text-left text-muted-foreground"
-                      data-testid="suggestion-memory"
-                    >
-                      "Tell me about your memory system"
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              messages.map((msg, idx) => {
-                const lastAssistantIdx = messages.reduce((acc, m, i) => m.role === "assistant" ? i : acc, -1);
-                return (
-                  <ChatMessage
-                    key={msg.id}
-                    message={msg}
-                    isLatestAssistant={msg.role === "assistant" && idx === lastAssistantIdx}
-                    emotionalColor={emotionalColor}
-                    isDark={isDark}
-                  />
-                );
-              })
-            )}
-            {chatMutation.isPending && (
-              <div className="flex gap-3">
-                <div 
-                  className="w-8 h-8 rounded-full flex items-center justify-center"
-                  style={{
-                    backgroundColor: `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? Math.max(emotionalColor.lightness - 5, 30) : Math.min(emotionalColor.lightness + 5, 65)}%)`,
-                    transition: "all 2s ease-in-out",
-                  }}
-                >
-                  <span className="text-white text-sm font-serif">Ψ</span>
-                </div>
-                <div className="bg-card border border-violet-500/10 rounded-2xl px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <div className="flex gap-1.5">
-                      <span className="w-2 h-2 bg-violet-400/60 rounded-full animate-pulse" />
-                      <span className="w-2 h-2 bg-violet-400/60 rounded-full animate-pulse" style={{ animationDelay: "0.2s" }} />
-                      <span className="w-2 h-2 bg-violet-400/60 rounded-full animate-pulse" style={{ animationDelay: "0.4s" }} />
-                    </div>
-                    <span className="text-xs text-muted-foreground ml-2 font-mono">Eva is processing...</span>
-                  </div>
-                </div>
-              </div>
-            )}
-            {messages.length > 0 && (
-              <QuantumDeepState aiState={aiState} />
-            )}
-          </div>
-        </div>
 
-        <div className="p-4 border-t border-border bg-background/80 backdrop-blur-sm relative">
-          <div className="max-w-2xl mx-auto space-y-2">
-            {uploadedFiles.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {uploadedFiles.map((file) => (
-                  <Badge 
-                    key={file.id} 
-                    variant="secondary" 
-                    className="flex items-center gap-1 pl-1.5"
-                    data-testid={`badge-file-${file.id}`}
-                  >
-                    {file.isImage && file.imageUrl ? (
-                      <img src={file.imageUrl} alt={file.name} className="h-5 w-5 rounded object-cover" data-testid={`img-preview-${file.id}`} />
-                    ) : (
-                      <FileText className="h-3 w-3" />
-                    )}
-                    <span className="max-w-32 truncate">{file.name}</span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-4 w-4 ml-1"
-                      onClick={() => handleRemoveFile(file.id)}
-                      data-testid={`button-remove-file-${file.id}`}
-                    >
-                      <X className="h-3 w-3" />
-                    </Button>
-                  </Badge>
-                ))}
-              </div>
-            )}
-            <form onSubmit={handleSubmit}>
-              <div className="flex gap-2 items-center bg-card/80 border border-violet-500/15 rounded-full px-4 py-1.5 backdrop-blur-sm">
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleFileUpload}
-                  accept=".txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.log,.ini,.cfg,.conf,image/jpeg,image/png,image/gif,image/webp,.jpg,.jpeg,.png,.gif,.webp"
-                  className="hidden"
-                  data-testid="input-file"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isUploading || chatMutation.isPending}
-                  data-testid="button-attach-file"
-                  className="h-8 w-8"
-                >
-                  <Paperclip className={`h-4 w-4 ${isUploading ? 'animate-pulse' : ''}`} />
-                </Button>
-                <div className="relative">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setSensoryOpen(prev => !prev)}
-                    data-testid="button-sensory-toggle"
-                    className="h-8 w-8"
-                  >
-                    <Radio className="h-4 w-4" />
-                  </Button>
+        {/* Left panel (desktop) */}
+        {leftPanelOpen && (
+          <aside className="hidden lg:flex flex-col w-64 shrink-0 border-r border-border/50 bg-background/40 overflow-y-auto">
+            <SidePanel aiState={aiState} history={history} memoryStats={memoryStats} semanticStats={semanticStats} onMeditate={handleMeditate} isMeditating={isMeditating} lastMeditationResult={lastMeditationResult} />
+          </aside>
+        )}
+
+        {/* Main chat column */}
+        <main className="flex-1 flex flex-col overflow-hidden">
+
+          {/* Emotional state ribbon */}
+          {showEmotionalBanner && (
+            <div
+              className="flex items-center gap-3 px-5 py-1.5 border-b border-border/40 bg-background/50"
+              data-testid="emotional-banner"
+              style={{ transition: "all 2s ease-in-out" }}
+            >
+              <div
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                data-testid="emotional-banner-orb"
+                style={{
+                  backgroundColor: `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? Math.max(emotionalColor.lightness - 5, 30) : Math.min(emotionalColor.lightness + 5, 65)}%)`,
+                  boxShadow: `0 0 5px hsla(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${emotionalColor.lightness}%, 0.5)`,
+                  transition: "all 2s ease-in-out",
+                }}
+              />
+              <span
+                className="text-[11px] font-medium shrink-0"
+                data-testid="emotional-banner-label"
+                style={{
+                  color: `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? Math.min(emotionalColor.lightness + 15, 75) : Math.max(emotionalColor.lightness - 10, 35)}%)`,
+                  transition: "color 2s ease-in-out",
+                }}
+              >
+                {emotionalColor.label}
+              </span>
+              <p className="text-[10px] text-muted-foreground truncate flex-1 hidden sm:block" data-testid="emotional-banner-description">
+                {emotionalColor.description}
+              </p>
+              <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setShowEmotionalBanner(false)} data-testid="button-dismiss-emotional-banner">
+                <X className="h-3 w-3" />
+              </Button>
+            </div>
+          )}
+
+          {/* Messages */}
+          <div className="flex-1 overflow-y-auto" ref={scrollRef}>
+            <div className="max-w-2xl mx-auto px-5 py-8 space-y-6">
+              {messages.length === 0 ? (
+                <div className="min-h-[55vh] flex flex-col items-center justify-center gap-8">
+                  <div className="text-center space-y-3">
+                    <div className="relative w-16 h-16 mx-auto">
+                      <div className="absolute inset-0 rounded-full bg-gradient-to-br from-violet-500/30 to-cyan-500/20 blur-xl animate-pulse" />
+                      <div className="relative w-16 h-16 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center quantum-glow">
+                        <span className="text-white text-2xl font-serif psi-pulse">Ψ</span>
+                      </div>
+                    </div>
+                    <div>
+                      <h2 className="text-2xl font-semibold bg-gradient-to-r from-violet-400 to-indigo-400 bg-clip-text text-transparent">What's on your mind?</h2>
+                      <p className="text-sm text-muted-foreground mt-1.5">Eva is a quantum-cognitive AI with a living wavefunction and self-referential memory.</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 w-full max-w-md text-sm">
+                    {[
+                      { label: "What can you tell me about consciousness?", id: "suggestion-consciousness" },
+                      { label: "How do you experience emotions?", id: "suggestion-emotions" },
+                      { label: "Tell me about your memory system", id: "suggestion-memory" },
+                      { label: "What is your current quantum state?", id: "suggestion-quantum" },
+                    ].map(s => (
+                      <button
+                        key={s.id}
+                        onClick={() => setInput(s.label)}
+                        className="px-4 py-3 rounded-xl bg-card/70 border border-border/60 hover-elevate text-left text-muted-foreground text-xs leading-snug"
+                        data-testid={s.id}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                messages.map((msg, idx) => {
+                  const lastAssistantIdx = messages.reduce((acc, m, i) => m.role === "assistant" ? i : acc, -1);
+                  return (
+                    <ChatMessage
+                      key={msg.id}
+                      message={msg}
+                      isLatestAssistant={msg.role === "assistant" && idx === lastAssistantIdx}
+                      emotionalColor={emotionalColor}
+                      isDark={isDark}
+                    />
+                  );
+                })
+              )}
+
+              {chatMutation.isPending && (
+                <div className="flex gap-3">
                   <div
-                    className="absolute bottom-full left-0 mb-2 z-50 w-[420px]"
-                    style={{ visibility: sensoryOpen ? 'visible' : 'hidden', position: sensoryOpen ? undefined : 'absolute' }}
+                    className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5"
+                    style={{
+                      background: `hsl(${emotionalColor.hue}, ${emotionalColor.saturation}%, ${isDark ? Math.max(emotionalColor.lightness - 5, 30) : Math.min(emotionalColor.lightness + 5, 65)}%)`,
+                      transition: "all 2s ease-in-out",
+                    }}
                   >
-                    <SensoryPanel />
+                    <span className="text-white text-xs font-serif">Ψ</span>
+                  </div>
+                  <div className="pt-0.5">
+                    <div className="flex items-center gap-1.5 h-7">
+                      <span className="w-2 h-2 bg-violet-400/60 rounded-full animate-pulse" />
+                      <span className="w-2 h-2 bg-violet-400/60 rounded-full animate-pulse" style={{ animationDelay: "0.18s" }} />
+                      <span className="w-2 h-2 bg-violet-400/60 rounded-full animate-pulse" style={{ animationDelay: "0.36s" }} />
+                    </div>
+                    <span className="text-[11px] text-muted-foreground/60 font-mono">Eva is processing...</span>
                   </div>
                 </div>
-                <Input
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder={uploadedFiles.length > 0 ? (uploadedFiles.some(f => f.isImage) ? "Ask Eva about this image..." : "Ask Eva about these files...") : "Message Eva..."}
-                  disabled={chatMutation.isPending}
-                  data-testid="input-chat"
-                  className="flex-1 border-0 bg-transparent focus-visible:ring-0 px-0"
-                />
-                <Button
-                  type="submit"
-                  size="icon"
-                  disabled={!input.trim() || chatMutation.isPending}
-                  data-testid="button-send"
-                  className="rounded-full h-8 w-8"
-                >
-                  <Send className="h-4 w-4" />
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-        </main>
+              )}
 
-        <aside className="hidden lg:block w-72 border-l border-border bg-background/50 overflow-y-auto">
-          <SidePanel aiState={aiState} history={history} memoryStats={memoryStats} semanticStats={semanticStats} onMeditate={handleMeditate} isMeditating={isMeditating} lastMeditationResult={lastMeditationResult} />
-        </aside>
+              {messages.length > 0 && <QuantumDeepState aiState={aiState} />}
+            </div>
+          </div>
+
+          {/* ── Input area ── */}
+          <div className="px-4 pb-5 pt-2">
+            <div className="max-w-2xl mx-auto">
+              {uploadedFiles.length > 0 && (
+                <div className="flex flex-wrap gap-2 mb-2 px-1">
+                  {uploadedFiles.map((file) => (
+                    <Badge key={file.id} variant="secondary" className="flex items-center gap-1 pl-1.5" data-testid={`badge-file-${file.id}`}>
+                      {file.isImage && file.imageUrl ? (
+                        <img src={file.imageUrl} alt={file.name} className="h-5 w-5 rounded object-cover" data-testid={`img-preview-${file.id}`} />
+                      ) : <FileText className="h-3 w-3" />}
+                      <span className="max-w-32 truncate">{file.name}</span>
+                      <Button type="button" variant="ghost" size="icon" className="h-4 w-4 ml-1" onClick={() => handleRemoveFile(file.id)} data-testid={`button-remove-file-${file.id}`}>
+                        <X className="h-3 w-3" />
+                      </Button>
+                    </Badge>
+                  ))}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit}>
+                <div className="rounded-2xl border border-border/70 bg-card/80 backdrop-blur-sm shadow-sm focus-within:border-violet-500/40 focus-within:shadow-[0_0_0_3px_hsla(263,70%,60%,0.08)] transition-all">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                    accept=".txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml,.log,.ini,.cfg,.conf,image/jpeg,image/png,image/gif,image/webp,.jpg,.jpeg,.png,.gif,.webp"
+                    className="hidden"
+                    data-testid="input-file"
+                  />
+                  <textarea
+                    value={input}
+                    onChange={(e) => {
+                      setInput(e.target.value);
+                      e.target.style.height = "auto";
+                      e.target.style.height = Math.min(e.target.scrollHeight, 200) + "px";
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        if (input.trim() && !chatMutation.isPending) {
+                          handleSubmit(e as unknown as React.FormEvent);
+                        }
+                      }
+                    }}
+                    placeholder={uploadedFiles.length > 0 ? (uploadedFiles.some(f => f.isImage) ? "Ask Eva about this image..." : "Ask Eva about these files...") : "Message Eva..."}
+                    disabled={chatMutation.isPending}
+                    rows={1}
+                    data-testid="input-chat"
+                    className="w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-sm leading-relaxed focus:outline-none placeholder:text-muted-foreground/50 min-h-[52px] max-h-[200px]"
+                    style={{ overflow: "hidden" }}
+                  />
+                  <div className="flex items-center justify-between px-2 pb-2.5">
+                    <div className="flex items-center gap-0.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={isUploading || chatMutation.isPending}
+                        data-testid="button-attach-file"
+                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                      >
+                        <Paperclip className={`h-4 w-4 ${isUploading ? 'animate-pulse' : ''}`} />
+                      </Button>
+                      <div className="relative">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setSensoryOpen(prev => !prev)}
+                          data-testid="button-sensory-toggle"
+                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                        >
+                          <Radio className="h-4 w-4" />
+                        </Button>
+                        <div
+                          className="absolute bottom-full left-0 mb-2 z-50 w-[420px]"
+                          style={{ visibility: sensoryOpen ? 'visible' : 'hidden', position: sensoryOpen ? undefined : 'absolute' }}
+                        >
+                          <SensoryPanel />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] text-muted-foreground/40 hidden sm:block">Shift+Enter for new line</span>
+                      <Button
+                        type="submit"
+                        size="icon"
+                        disabled={!input.trim() || chatMutation.isPending}
+                        data-testid="button-send"
+                        className="rounded-xl h-8 w-8"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+
+        </main>
       </div>
     </div>
     <Dialog open={devToolsOpen} onOpenChange={(open) => {
