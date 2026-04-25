@@ -24,6 +24,7 @@ import HardwareValidation from "@/pages/hardware-validation";
 import QuantumSignaling from "@/pages/quantum-signaling";
 import Experiments from "@/pages/experiments";
 import PoC from "@/pages/poc";
+import ConlangPage from "@/pages/conlang";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
 import { Zap, LogOut, Loader2 } from "lucide-react";
@@ -47,6 +48,7 @@ function Router() {
       <Route path="/quantum-signaling" component={QuantumSignaling} />
       <Route path="/experiments" component={Experiments} />
       <Route path="/poc" component={PoC} />
+      <Route path="/conlang" component={ConlangPage} />
       <Route component={NotFound} />
     </Switch>
   );

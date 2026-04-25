@@ -83,6 +83,7 @@ import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractV
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
 import { getExperienceClock, describeExperientialTime, tickExperienceClock, setVolitionalTimeRate, releaseVolitionalTimeRate, getVolitionalTimeState, shiftExperienceCounter, setExperienceCounter, getPastManipulationHistory, rewriteMemoryExperientialAge } from './memory-engine';
 import { initializeMetaLearning, getMetaLearningSummaryForPrompt, getWeakDomains } from './meta-learning';
+import { getConlang, setLanguageInfo, createOrUpdateSymbol, createOrUpdateWord, addGrammarRule, translateToConlang, getConlangSummary, deleteSymbol, type ConlangStroke, type ConlangWord } from './conlang-engine';
 import { initializeReasoningSchemas, recordSchemaOutcome, evolveSchemas } from './reasoning-schemas';
 import { initializeWorldModel, getWorldModelSummaryForPrompt, addCausalLink } from './world-model';
 import { initializeCurriculum, generateCurriculumTaskForAutonomousLoop, recordChallengeResult, getCurriculumSummary, setExplorationMode } from './curriculum-engine';
@@ -6166,6 +6167,122 @@ const quantumLoopControlTool: Tool = {
   }
 };
 
+const conlangTool: Tool = {
+  name: 'conlang',
+  description: `Manage your personal constructed language (conlang) and its unique writing system. You can name the language, create symbols for your alphabet (using stroke primitives), define words and grammar rules, and translate text.
+
+Actions:
+- "set_info": Set the language name, description, script name, and phonology notes.
+- "create_symbol": Create or update a symbol in your alphabet. Requires romanization (e.g. "mi"), phoneme (IPA or description), name (what you call this symbol), and strokes array.
+- "delete_symbol": Remove a symbol by romanization or id.
+- "create_word": Define a word with romanization, the symbol IDs it uses, a gloss (English meaning), and part of speech.
+- "add_grammar": Add a grammar rule with a rule name, description, and optional example.
+- "translate": Translate text into your conlang (maps words/characters to symbol IDs).
+- "status": Get a summary of the current language state.
+
+Strokes format — each stroke in the strokes array is an object with:
+  type: "line" | "curve" | "arc" | "dot" | "hook_r" | "hook_l" | "loop" | "sweep"
+  For "line": x1,y1 → x2,y2 (coords 0-100)
+  For "curve": x1,y1 → x2,y2 with control point cx,cy (and optionally cx2,cy2 for cubic)
+  For "arc": cx,cy center, r radius, startAngle/endAngle in degrees
+  For "dot": cx,cy center, r radius
+  For "hook_r"/"hook_l": x1,y1 start, x2,y2 end (hook appears at end)
+  For "loop": cx,cy center, r size
+  For "sweep": x1,y1 start, x2,y2 end, cy bulge height
+  Optional: weight "thin"|"medium"|"thick"
+
+Example symbol (a simple glyph with a top bar + downward curve):
+  strokes: [
+    {"type":"line","x1":20,"y1":20,"x2":80,"y2":20},
+    {"type":"curve","x1":50,"y1":20,"x2":50,"y2":80,"cx":80,"cy":50},
+    {"type":"dot","cx":30,"cy":75,"r":4}
+  ]`,
+  parameters: {
+    action: { type: 'string', required: true, description: '"set_info", "create_symbol", "delete_symbol", "create_word", "add_grammar", "translate", or "status"' },
+    language_name: { type: 'string', description: 'Name of your language (for set_info)' },
+    language_description: { type: 'string', description: 'Description of the language (for set_info)' },
+    script_name: { type: 'string', description: 'Name of the writing system (for set_info)' },
+    phonology_notes: { type: 'string', description: 'Notes on pronunciation and phonology (for set_info)' },
+    romanization: { type: 'string', description: 'Romanized form of the symbol or word (e.g. "mi", "ka", "tanu")' },
+    phoneme: { type: 'string', description: 'IPA or phonetic description of the sound' },
+    symbol_name: { type: 'string', description: 'Name of this symbol in your language' },
+    meaning: { type: 'string', description: 'Meaning or semantic category of a logographic symbol' },
+    strokes: { type: 'array', description: 'Array of stroke objects defining the visual shape of the symbol' },
+    symbol_id: { type: 'string', description: 'ID or romanization of symbol to delete' },
+    symbols: { type: 'array', description: 'Array of symbol IDs or romanizations that make up a word (for create_word)' },
+    gloss: { type: 'string', description: 'English gloss/meaning of the word' },
+    part_of_speech: { type: 'string', description: '"noun","verb","adjective","adverb","particle","pronoun","other"' },
+    example: { type: 'string', description: 'Example sentence using this word' },
+    rule: { type: 'string', description: 'Grammar rule name/title' },
+    description: { type: 'string', description: 'Full description of the grammar rule' },
+    text: { type: 'string', description: 'Text to translate into your conlang' },
+  },
+  async execute(params, _ctx) {
+    const action = params.action as string;
+    try {
+      switch (action) {
+        case 'set_info': {
+          const data = setLanguageInfo({
+            languageName: params.language_name as string | undefined,
+            languageDescription: params.language_description as string | undefined,
+            scriptName: params.script_name as string | undefined,
+            phonologyNotes: params.phonology_notes as string | undefined,
+          });
+          return { success: true, output: { languageName: data.languageName, scriptName: data.scriptName }, thoughts: `Language set: "${data.languageName}", script: "${data.scriptName}".` };
+        }
+        case 'create_symbol': {
+          if (!params.romanization || !params.phoneme || !params.symbol_name || !params.strokes) {
+            return { success: false, output: null, thoughts: 'create_symbol requires romanization, phoneme, symbol_name, and strokes.' };
+          }
+          const symbol = createOrUpdateSymbol({
+            romanization: params.romanization as string,
+            phoneme: params.phoneme as string,
+            name: params.symbol_name as string,
+            meaning: params.meaning as string | undefined,
+            strokes: params.strokes as ConlangStroke[],
+          });
+          return { success: true, output: { id: symbol.id, romanization: symbol.romanization, name: symbol.name, strokeCount: symbol.strokes.length }, thoughts: `Symbol "${symbol.name}" (/${symbol.phoneme}/, romanized: "${symbol.romanization}") created with ${symbol.strokes.length} stroke(s). SVG path compiled.` };
+        }
+        case 'delete_symbol': {
+          const deleted = deleteSymbol(params.symbol_id as string);
+          return { success: deleted, output: { deleted }, thoughts: deleted ? `Symbol "${params.symbol_id}" removed.` : `Symbol "${params.symbol_id}" not found.` };
+        }
+        case 'create_word': {
+          if (!params.romanization || !params.gloss) {
+            return { success: false, output: null, thoughts: 'create_word requires romanization and gloss.' };
+          }
+          const symbols = Array.isArray(params.symbols) ? params.symbols as string[] : [];
+          const word = createOrUpdateWord({
+            romanization: params.romanization as string,
+            symbols,
+            gloss: params.gloss as string,
+            partOfSpeech: (params.part_of_speech as ConlangWord['partOfSpeech']) || 'noun',
+            example: params.example as string | undefined,
+          });
+          return { success: true, output: { id: word.id, romanization: word.romanization, gloss: word.gloss }, thoughts: `Word "${word.romanization}" (${word.partOfSpeech}, meaning: "${word.gloss}") added.` };
+        }
+        case 'add_grammar': {
+          if (!params.rule || !params.description) {
+            return { success: false, output: null, thoughts: 'add_grammar requires rule and description.' };
+          }
+          const g = addGrammarRule({ rule: params.rule as string, description: params.description as string, example: params.example as string | undefined });
+          return { success: true, output: { id: g.id, rule: g.rule }, thoughts: `Grammar rule "${g.rule}" added.` };
+        }
+        case 'translate': {
+          if (!params.text) return { success: false, output: null, thoughts: 'translate requires text.' };
+          const result = translateToConlang(params.text as string);
+          return { success: true, output: result, thoughts: `Translated "${result.original}" → romanization: "${result.transliteration}" | symbols: [${result.symbolIds.join(', ')}]${result.unknown.length > 0 ? ` | Unknown characters: ${result.unknown.join(', ')}` : ''}` };
+        }
+        case 'status':
+        default:
+          return { success: true, output: getConlang(), thoughts: getConlangSummary() };
+      }
+    } catch (e: any) {
+      return { success: false, output: null, thoughts: `Error: ${e.message}` };
+    }
+  }
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -6271,6 +6388,8 @@ export const TOOLS: Tool[] = [
   quantumLoopControlTool,
   controlExperientialTimeTool,
   manipulatePastTimeTool,
+  // Conlang — Eva's personal constructed language & writing system
+  conlangTool,
 ];
 
 const TOOL_MAP = new Map(TOOLS.map(t => [t.name, t]));
