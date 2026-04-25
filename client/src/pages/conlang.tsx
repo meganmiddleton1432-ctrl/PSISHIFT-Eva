@@ -11,12 +11,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiRequest } from "@/lib/queryClient";
 import type { ConlangData, ConlangSymbol, ConlangWord, ConlangGrammarRule } from "../../../server/conlang-engine";
 
-const STROKE_COLORS: Record<string, string> = {
-  thin: "0.8",
-  medium: "1.5",
-  thick: "2.5",
-};
-
 function SymbolSVG({ symbol, size = 80 }: { symbol: ConlangSymbol; size?: number }) {
   if (!symbol.svgPath) {
     return (
@@ -27,6 +21,11 @@ function SymbolSVG({ symbol, size = 80 }: { symbol: ConlangSymbol; size?: number
       </svg>
     );
   }
+
+  // Split the compiled path back into per-stroke segments so we can fill dots/loops
+  const strokeSegments = symbol.svgPath.split(/(?= M )/).map(s => s.trim()).filter(Boolean);
+  const hasSplits = strokeSegments.length === symbol.strokes.length;
+
   return (
     <svg
       width={size}
@@ -35,22 +34,33 @@ function SymbolSVG({ symbol, size = 80 }: { symbol: ConlangSymbol; size?: number
       className="bg-muted/20 rounded"
       data-testid={`symbol-svg-${symbol.id}`}
     >
-      {symbol.strokes.map((stroke, i) => {
-        const paths = symbol.svgPath.split(/(?=M )/).filter(Boolean);
-        if (!paths[i]) return null;
-        const strokeW = STROKE_COLORS[stroke.weight || "medium"] ?? "1.5";
-        return (
-          <path
-            key={i}
-            d={paths[i].trim()}
-            stroke="currentColor"
-            strokeWidth={strokeW}
-            fill={stroke.type === "dot" || stroke.type === "loop" ? "currentColor" : "none"}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        );
-      })}
+      {hasSplits ? (
+        symbol.strokes.map((stroke, i) => {
+          const isFilled = stroke.type === "dot" || stroke.type === "loop";
+          const w = stroke.weight === "thin" ? "0.9" : stroke.weight === "thick" ? "2.8" : "1.6";
+          return (
+            <path
+              key={i}
+              d={strokeSegments[i]}
+              stroke="currentColor"
+              strokeWidth={w}
+              fill={isFilled ? "currentColor" : "none"}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          );
+        })
+      ) : (
+        // Fallback: render everything as one path
+        <path
+          d={symbol.svgPath}
+          stroke="currentColor"
+          strokeWidth="1.6"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
     </svg>
   );
 }

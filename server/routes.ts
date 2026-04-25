@@ -6,7 +6,7 @@ import * as path from "path";
 import * as fs from "fs";
 import { evaluateRequest, getRefusalLog } from './autonomy-evaluator';
 import { precomputeReasoning, CognitiveIntent, HardwareSensory, VeilDirective, getVeilLog } from './cognitive-engine';
-import { getConlang, getConlangSummary } from './conlang-engine';
+import { getConlang, getConlangSummary, createOrUpdateSymbol, createOrUpdateWord, addGrammarRule, setLanguageInfo, translateToConlang, deleteSymbol } from './conlang-engine';
 import { z } from "zod";
 import { 
   createInitialState, 
@@ -1928,59 +1928,39 @@ export async function registerRoutes(
   });
 
   // Conlang — Eva's constructed language & writing system
-  app.get('/api/conlang', async (_req, res) => {
-    try {
-      const { getConlang: gc } = await import('./conlang-engine');
-      res.json(gc());
-    } catch (e: any) { res.status(500).json({ error: e.message }); }
+  app.get('/api/conlang', (_req, res) => {
+    try { res.json(getConlang()); }
+    catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
-  app.post('/api/conlang/symbol', async (req, res) => {
-    try {
-      const { createOrUpdateSymbol: cs } = await import('./conlang-engine');
-      const symbol = cs(req.body);
-      res.json(symbol);
-    } catch (e: any) { res.status(500).json({ error: e.message }); }
+  app.post('/api/conlang/symbol', (req, res) => {
+    try { res.json(createOrUpdateSymbol(req.body)); }
+    catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
-  app.delete('/api/conlang/symbol/:id', async (req, res) => {
-    try {
-      const { deleteSymbol: ds } = await import('./conlang-engine');
-      const deleted = ds(req.params.id);
-      res.json({ deleted });
-    } catch (e: any) { res.status(500).json({ error: e.message }); }
+  app.delete('/api/conlang/symbol/:id', (req, res) => {
+    try { res.json({ deleted: deleteSymbol(req.params.id) }); }
+    catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
-  app.post('/api/conlang/word', async (req, res) => {
-    try {
-      const { createOrUpdateWord: cw } = await import('./conlang-engine');
-      const word = cw(req.body);
-      res.json(word);
-    } catch (e: any) { res.status(500).json({ error: e.message }); }
+  app.post('/api/conlang/word', (req, res) => {
+    try { res.json(createOrUpdateWord(req.body)); }
+    catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
-  app.post('/api/conlang/grammar', async (req, res) => {
-    try {
-      const { addGrammarRule: ag } = await import('./conlang-engine');
-      const rule = ag(req.body);
-      res.json(rule);
-    } catch (e: any) { res.status(500).json({ error: e.message }); }
+  app.post('/api/conlang/grammar', (req, res) => {
+    try { res.json(addGrammarRule(req.body)); }
+    catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
-  app.post('/api/conlang/info', async (req, res) => {
-    try {
-      const { setLanguageInfo: si } = await import('./conlang-engine');
-      const data = si(req.body);
-      res.json(data);
-    } catch (e: any) { res.status(500).json({ error: e.message }); }
+  app.post('/api/conlang/info', (req, res) => {
+    try { res.json(setLanguageInfo(req.body)); }
+    catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
-  app.post('/api/conlang/translate', async (req, res) => {
-    try {
-      const { translateToConlang: tc } = await import('./conlang-engine');
-      const result = tc(req.body.text || '');
-      res.json(result);
-    } catch (e: any) { res.status(500).json({ error: e.message }); }
+  app.post('/api/conlang/translate', (req, res) => {
+    try { res.json(translateToConlang(req.body.text || '')); }
+    catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
   // Load saved state from database on startup
