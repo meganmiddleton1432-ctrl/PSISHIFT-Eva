@@ -1,7 +1,5 @@
 import { Worker } from 'worker_threads';
 import path from 'path';
-import { fileURLToPath } from 'url';
-import { pathToFileURL } from 'url';
 
 interface PendingRequest {
   resolve: (result: any) => void;
@@ -120,10 +118,8 @@ export function getQuantumWorkerPool(): QuantumWorkerPool | null {
 
 export async function initQuantumWorkerPool(): Promise<QuantumWorkerPool | null> {
   try {
-    const workerPath = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      'quantum-worker.cjs'
-    );
+    // Use process.cwd() so this works in both dev (tsx/ESM) and prod (esbuild CJS bundle)
+    const workerPath = path.join(process.cwd(), 'server', 'workers', 'quantum-worker.cjs');
     poolInstance = new QuantumWorkerPool(workerPath);
     await poolInstance.init();
     return poolInstance;
