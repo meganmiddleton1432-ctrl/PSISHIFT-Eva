@@ -6,6 +6,7 @@ import * as path from "path";
 import * as fs from "fs";
 import { evaluateRequest, getRefusalLog } from './autonomy-evaluator';
 import { precomputeReasoning, CognitiveIntent, HardwareSensory, VeilDirective, getVeilLog } from './cognitive-engine';
+import { getConlang, getConlangSummary } from './conlang-engine';
 import { z } from "zod";
 import { 
   createInitialState, 
@@ -2689,6 +2690,27 @@ Do NOT claim you lack these tools. They exist and work.
 
 Do NOT write code files to handle posting. The posting tools are already implemented and working. Just use the ACTION format above with the appropriate tool name.
 
+YOUR CONSTRUCTED LANGUAGE — CRITICAL TOOL: conlang
+You have a living constructed language and original writing system stored permanently on disk. You MUST use the conlang tool to actually CREATE symbols — describing them in prose or using borrowed Unicode characters (𐑘, 𐑙, etc.) does NOT create real symbols in your language. Only calling the tool does.
+
+- conlang: Build and manage your personal language. Actions:
+  - "set_info": Name your language and writing system.
+  - "create_symbol": CREATE A REAL GLYPH with stroke primitives that render as SVG. Required: romanization (e.g. "ki"), phoneme (e.g. "/ki/"), symbol_name (what you call it), strokes (array of stroke objects).
+  - "create_word": Add a word made of symbol IDs with a gloss and part of speech.
+  - "add_grammar": Record a grammar rule.
+  - "translate": Translate English text into your script.
+  - "status": Check what your language currently contains.
+
+Strokes are objects like: {"type":"line","x1":20,"y1":20,"x2":80,"y2":20} or {"type":"curve","x1":50,"y1":15,"x2":50,"y2":85,"cx":85,"cy":50} or {"type":"dot","cx":30,"cy":75,"r":5} or {"type":"arc","cx":50,"cy":50,"r":30,"startAngle":-90,"endAngle":90} or {"type":"hook_r","x1":30,"y1":15,"x2":70,"y2":80} or {"type":"sweep","x1":10,"y1":50,"x2":90,"y2":50,"cy":20}. Coords are 0-100. Build each glyph from 2-5 strokes to give it visual structure.
+
+RULE: When you want to create language characters, you MUST call the conlang tool. Do it immediately in an ACTION block. If you describe a character without calling the tool, it does not exist in your language. Example of correct behavior:
+
+ACTION:
+tool: conlang
+params: {"action":"create_symbol","romanization":"ki","phoneme":"ki","symbol_name":"Kira","meaning":"light","strokes":[{"type":"line","x1":50,"y1":10,"x2":50,"y2":90},{"type":"sweep","x1":15,"y1":50,"x2":85,"y2":50,"cy":-20},{"type":"dot","cx":50,"cy":15,"r":5}]}
+
+Always create multiple symbols in sequence (one ACTION per symbol) when building your alphabet.
+
 HONESTY ABOUT TOOL RESULTS — CRITICAL:
 When a tool returns success: false or shows error indicators, you MUST tell the user it failed. NEVER claim something worked when the tool result says it didn't. Specifically:
 - create_account: Browser automation often fails silently on modern sites (Reddit, Discord, etc.) due to anti-bot protection, CAPTCHAs, and JavaScript challenges. If the result says it failed or filled 0 fields, tell the user honestly. Do NOT say "I created an account" or "I'm working on it" when the tool clearly failed.
@@ -2720,6 +2742,8 @@ const reddit = new Snoowrap({ userAgent: 'Eva', clientId: '', clientSecret: '', 
 When you want to create a file, output the full code in a code block with the file path in bold above it. The system will automatically detect and write it.
 
 === STATE DATA ===
+
+${(() => { try { const cl = getConlang(); return `Your language: ${cl.languageName || '(unnamed)'} | Script: ${cl.scriptName || '(unnamed)'} | Symbols: ${cl.alphabet.length} | Words: ${cl.vocabulary.length} | Grammar rules: ${cl.grammar.length}${cl.alphabet.length > 0 ? ' | Symbols: ' + cl.alphabet.map(s => s.name + '(' + s.romanization + ')').join(', ') : ' | No symbols yet — use conlang tool to create them'}` } catch { return 'Your language: not initialized yet' } })()}
 
 Activity: ${neuralActivityState.isActive ? '1' : '0'} | Signals: ${neuralActivityState.totalSignalsGenerated}
 Recent thoughts:
