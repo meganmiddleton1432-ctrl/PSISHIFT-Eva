@@ -422,6 +422,11 @@ export default function ConlangStudioPage() {
     return true;
   });
 
+  // Cap visible dictionary entries for performance (3000+ entries can freeze the browser)
+  const DICT_VISIBLE_CAP = 400;
+  const visibleDict = filteredDict.slice(0, DICT_VISIBLE_CAP);
+  const dictHidden = filteredDict.length - visibleDict.length;
+
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
@@ -653,39 +658,47 @@ export default function ConlangStudioPage() {
           <ScrollArea className="flex-1">
             <div className="p-4">
               {filteredDict.length > 0 ? (
-                <div className="grid gap-2">
-                  {filteredDict.map(entry => (
-                    <div key={entry.id} className="flex items-start gap-3 p-3 rounded-xl border border-border/40 bg-card/50 hover:border-violet-400/30 transition-all cursor-pointer"
-                      onClick={() => speak(entry.pronunciation, ttsLang)} data-testid={`dict-${entry.id}`}>
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded mt-0.5 shrink-0 ${LEVEL_COLORS[entry.level] ?? "bg-muted text-muted-foreground"}`}>
-                        L{entry.level}
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-baseline gap-2 flex-wrap">
-                          <span className="font-mono font-semibold text-sm text-violet-400">{entry.word}</span>
-                          <span className="text-[10px] text-muted-foreground">{entry.pronunciation}</span>
-                          <span className="text-[10px] text-muted-foreground/50">{entry.partOfSpeech}</span>
-                        </div>
-                        <div className="text-sm">{entry.english}</div>
-                        {entry.example?.conlang && (
-                          <div className="text-xs text-muted-foreground mt-0.5">
-                            <span className="font-mono text-violet-400/70">{entry.example.conlang}</span>
-                            {" · "}
-                            <span className="italic">{entry.example.english}</span>
+                <>
+                  <div className="grid gap-2">
+                    {visibleDict.map(entry => (
+                      <div key={entry.id} className="flex items-start gap-3 p-3 rounded-xl border border-border/40 bg-card/50 hover:border-violet-400/30 transition-all cursor-pointer"
+                        onClick={() => speak(entry.pronunciation, ttsLang)} data-testid={`dict-${entry.id}`}>
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded mt-0.5 shrink-0 ${LEVEL_COLORS[entry.level] ?? "bg-muted text-muted-foreground"}`}>
+                          L{entry.level}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-baseline gap-2 flex-wrap">
+                            <span className="font-mono font-semibold text-sm text-violet-400">{entry.word}</span>
+                            <span className="text-[10px] text-muted-foreground">{entry.pronunciation}</span>
+                            <span className="text-[10px] text-muted-foreground/50">{entry.partOfSpeech}</span>
                           </div>
-                        )}
+                          <div className="text-sm">{entry.english}</div>
+                          {entry.example?.conlang && (
+                            <div className="text-xs text-muted-foreground mt-0.5">
+                              <span className="font-mono text-violet-400/70">{entry.example.conlang}</span>
+                              {" · "}
+                              <span className="italic">{entry.example.english}</span>
+                            </div>
+                          )}
+                        </div>
+                        <Volume2 className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0 mt-1" />
                       </div>
-                      <Volume2 className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0 mt-1" />
+                    ))}
+                  </div>
+                  {dictHidden > 0 && (
+                    <div className="text-center text-xs text-muted-foreground/70 mt-4 py-3 border-t border-border/30" data-testid="dict-overflow-notice">
+                      Showing first {visibleDict.length} of {filteredDict.length} matching words.
+                      Use search or pick a level to narrow down.
                     </div>
-                  ))}
-                </div>
+                  )}
+                </>
               ) : (studio.dictionary?.length ?? 0) === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
                   <BookOpen className="h-10 w-10 text-violet-400/30" />
-                  <p className="text-muted-foreground text-sm">Eva will build a 120-word dictionary<br />across 6 proficiency levels.</p>
+                  <p className="text-muted-foreground text-sm">Eva will build a full HSK-style<br />dictionary of 3,800+ words across 6 levels.</p>
                   <Button onClick={() => dictMut.mutate()} disabled={dictMut.isPending || (studio.symbols?.length ?? 0) === 0} className="gap-2 mt-2">
                     {dictMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
-                    {dictMut.isPending ? "Generating… (~60s)" : "Generate dictionary"}
+                    {dictMut.isPending ? "Generating…" : "Generate dictionary"}
                   </Button>
                 </div>
               ) : (

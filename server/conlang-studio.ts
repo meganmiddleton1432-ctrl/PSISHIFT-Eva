@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import OpenAI from 'openai';
 import { compileSvgPath, type ConlangStroke } from './conlang-engine';
+import { getHskWordlist, type HskWord } from './hsk-wordlist';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const STUDIO_FILE = path.join(DATA_DIR, 'conlang-studio.json');
@@ -705,68 +706,177 @@ Make rules internally consistent. Use a variety of categories. The language shou
   return askGrokJSON<GrammarRule[]>(prompt, 3000);
 }
 
-// ── Dictionary generation ──────────────────────────────────────────────────
+// ── Dictionary generation (deterministic, no LLM) ──────────────────────────
+
+// Seeded RNG (Mulberry32) for reproducible word generation
+function mulberry32(seed: number) {
+  let s = seed >>> 0;
+  return function () {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashString(s: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
+}
+
+// Build a conlang word from English using deterministic syllable composition
+function buildConlangWord(
+  english: string,
+  symbols: StudioSymbol[],
+  pos: string,
+  level: number
+): { word: string; pronunciation: string; symbolIds: string[] } {
+  if (symbols.length === 0) {
+    return { word: english, pronunciation: english.toUpperCase(), symbolIds: [] };
+  }
+
+  const seed = hashString(english + ':' + level);
+  const rnd = mulberry32(seed);
+
+  // Number of syllables based on POS and length:
+  //   short function words → 1 syllable
+  //   common content words → 2 syllables
+  //   complex/advanced words → 2-3 syllables
+  let numSyl: number;
+  if (pos === 'pronoun' || pos === 'preposition' || pos === 'conjunction' || pos === 'particle' || pos === 'number') {
+    numSyl = 1 + (rnd() < 0.3 ? 1 : 0);
+  } else if (english.length <= 4) {
+    numSyl = 1 + Math.floor(rnd() * 2); // 1-2
+  } else if (english.length <= 7) {
+    numSyl = 2 + (rnd() < 0.4 ? 1 : 0); // 2-3
+  } else {
+    numSyl = 2 + Math.floor(rnd() * 2); // 2-3
+  }
+
+  const pickedIdx: number[] = [];
+  for (let i = 0; i < numSyl; i++) {
+    const idx = Math.floor(rnd() * symbols.length);
+    pickedIdx.push(idx);
+  }
+
+  const syllables = pickedIdx.map(i => symbols[i].romanization);
+  const symbolIds = pickedIdx.map(i => symbols[i].id);
+  const word = syllables.join('');
+
+  // Pronunciation: insert hyphens between syllables, capitalize the stressed one
+  const stressIdx = numSyl > 1 ? Math.floor(rnd() * numSyl) : 0;
+  const pronParts = syllables.map((s, i) =>
+    i === stressIdx ? s.toUpperCase() : s.toLowerCase()
+  );
+  const pronunciation = pronParts.join('-');
+
+  return { word, pronunciation, symbolIds };
+}
+
+// Deterministic example sentence using simple templates per POS
+function buildExample(
+  word: string,
+  english: string,
+  pos: string,
+  symbols: StudioSymbol[],
+  rnd: () => number
+): { conlang: string; english: string } {
+  const r1 = symbols.length ? symbols[Math.floor(rnd() * symbols.length)].romanization : 'va';
+  const r2 = symbols.length ? symbols[Math.floor(rnd() * symbols.length)].romanization : 'lo';
+
+  switch (pos) {
+    case 'verb':
+      return {
+        conlang: `${r1} ${word}.`,
+        english: `I ${english}.`,
+      };
+    case 'adjective':
+      return {
+        conlang: `${r1} ${word}.`,
+        english: `It is ${english}.`,
+      };
+    case 'adverb':
+      return {
+        conlang: `${r1} ${word} ${r2}.`,
+        english: `It moves ${english}.`,
+      };
+    case 'pronoun':
+      return {
+        conlang: `${word} ${r1}.`,
+        english: `${english.charAt(0).toUpperCase() + english.slice(1)} sees.`,
+      };
+    case 'preposition':
+      return {
+        conlang: `${r1} ${word} ${r2}.`,
+        english: `It rests ${english} the place.`,
+      };
+    case 'conjunction':
+      return {
+        conlang: `${r1} ${word} ${r2}.`,
+        english: `Day ${english} night.`,
+      };
+    case 'number':
+      return {
+        conlang: `${word} ${r1}.`,
+        english: `${english.charAt(0).toUpperCase() + english.slice(1)} stars.`,
+      };
+    case 'interjection':
+      return {
+        conlang: `${word}!`,
+        english: `${english.charAt(0).toUpperCase() + english.slice(1)}!`,
+      };
+    case 'measure':
+      return {
+        conlang: `${r1} ${word} ${r2}.`,
+        english: `One ${english} of water.`,
+      };
+    default: // noun
+      return {
+        conlang: `${r1} ${word}.`,
+        english: `The ${english}.`,
+      };
+  }
+}
 
 export async function generateDictionary(
-  languageName: string,
-  inspirations: string[],
+  _languageName: string,
+  _inspirations: string[],
   symbols: StudioSymbol[],
-  wordOrder: string
+  _wordOrder: string
 ): Promise<DictionaryEntry[]> {
-  const romList = symbols.slice(0, 20).map(s => `${s.romanization}(${s.meaning.split(',')[0].trim()})`).join(', ');
-  const levelCounts = [20, 20, 20, 20, 20, 20];
-  const levelThemes = [
-    'L1: basic greetings, numbers 1-10, colors, body parts, family members — very high frequency',
-    'L2: common verbs, weather, food/drink, household items, time words (today, now, yesterday)',
-    'L3: emotions, abstract nouns, prepositions, conjunctions, nature/environment words',
-    'L4: professional/academic vocabulary, complex verbs, nuanced adjectives, philosophical concepts',
-    'L5: rare vocabulary, specialized domains (science, art, politics), idiomatic expressions',
-    'L6: archaic forms, poetic vocabulary, technical/philosophical terms, highly nuanced distinctions',
-  ];
+  const wordlist: HskWord[] = getHskWordlist();
+  const out: DictionaryEntry[] = [];
 
-  const allWords: DictionaryEntry[] = [];
+  // Per-level counters for stable IDs
+  const levelCounters: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
 
-  for (let level = 1; level <= 6; level++) {
-    const count = levelCounts[level - 1];
-    const theme = levelThemes[level - 1];
-    const prompt = `Create ${count} vocabulary words for Level ${level} of a conlang called "${languageName}" (inspired by ${inspirations.join(', ')}, word order: ${wordOrder}).
+  for (const hsk of wordlist) {
+    const built = buildConlangWord(hsk.en, symbols, hsk.pos, hsk.level);
+    const exampleRnd = mulberry32(hashString(hsk.en + ':ex'));
+    const example = buildExample(built.word, hsk.en, hsk.pos, symbols, exampleRnd);
 
-Available root syllables from the alphabet (use 1-3 of these combined to form words): ${romList}
+    levelCounters[hsk.level] = (levelCounters[hsk.level] ?? 0) + 1;
+    const idNum = String(levelCounters[hsk.level]).padStart(4, '0');
 
-${theme}
-
-Return a JSON array of ${count} objects:
-[
-  {
-    "id": "w${level}001",
-    "word": "romanized word (combine 1-3 root syllables or invent short forms)",
-    "english": "English translation",
-    "level": ${level},
-    "partOfSpeech": "noun|verb|adjective|adverb|particle|pronoun|number|conjunction|interjection",
-    "pronunciation": "clear phonetic pronunciation guide (e.g. 'kah-MEE-ro')",
-    "symbolIds": [],
-    "example": {
-      "conlang": "example sentence using this word (romanized)",
-      "english": "English translation of example"
-    }
-  }
-]
-
-Make words feel like they belong to the same language family. Use the inspiration languages to influence sounds.`;
-
-    try {
-      const levelWords = await askGrokJSON<DictionaryEntry[]>(prompt, 2500);
-      levelWords.forEach((w, i) => {
-        w.id = `w${level}${String(i + 1).padStart(3, '0')}`;
-        w.level = level as 1 | 2 | 3 | 4 | 5 | 6;
-      });
-      allWords.push(...levelWords);
-    } catch (e: any) {
-      console.error(`[ConlangStudio] Dictionary L${level} generation failed:`, e.message);
-    }
+    out.push({
+      id: `w${hsk.level}${idNum}`,
+      word: built.word,
+      english: hsk.en,
+      level: hsk.level,
+      partOfSpeech: hsk.pos,
+      pronunciation: built.pronunciation,
+      symbolIds: built.symbolIds,
+      example,
+    });
   }
 
-  return allWords;
+  console.log(`[ConlangStudio] Generated ${out.length} dictionary entries deterministically`);
+  return out;
 }
 
 // ── URL content fetcher ────────────────────────────────────────────────────
