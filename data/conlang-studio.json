@@ -1,0 +1,1543 @@
+{
+  "id": "studio-1777402266947",
+  "languageName": "yoshai",
+  "languageDescription": "",
+  "inspirations": [
+    "Arabic",
+    "Persian"
+  ],
+  "scriptStyle": "syllabic",
+  "wordOrder": "SVO",
+  "toneLanguage": true,
+  "phonologyNotes": "",
+  "ttsLang": "ar-SA",
+  "symbols": [
+    {
+      "id": "sym-000",
+      "romanization": "ba",
+      "meaning": "water, flow",
+      "phoneme": "/ba/",
+      "ttsText": "bah",
+      "category": "nature",
+      "strokes": [
+        {
+          "type": "loop",
+          "cx": 65,
+          "cy": 25,
+          "r": 20,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 40,
+          "x2": 85,
+          "y2": 55,
+          "cx": 45,
+          "cy": 40,
+          "weight": "medium"
+        },
+        {
+          "type": "sweep",
+          "x1": 20,
+          "y1": 70,
+          "x2": 85,
+          "y2": 80,
+          "cx": 30,
+          "cy": 75,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 65,11 C 85,11 85,39 65,39 C 45,39 45,11 65,11 Z M 20,40 Q 45,40 85,55 M 20,70 Q 52.5,-5 85,80"
+    },
+    {
+      "id": "sym-001",
+      "romanization": "ta",
+      "meaning": "fire, heat",
+      "phoneme": "/ta/",
+      "ttsText": "tah",
+      "category": "nature",
+      "strokes": [
+        {
+          "type": "sweep",
+          "x1": 10,
+          "y1": 15,
+          "x2": 80,
+          "y2": 30,
+          "cx": 45,
+          "cy": 25,
+          "weight": "thick"
+        },
+        {
+          "type": "dot",
+          "cx": 40,
+          "cy": 50,
+          "r": 4,
+          "weight": "thick"
+        },
+        {
+          "type": "loop",
+          "cx": 55,
+          "cy": 75,
+          "r": 10,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 10,15 Q 45,-10 80,30 M 36,50 A 4,4 0 1 1 44,50 A 4,4 0 1 1 36,50 Z M 55,68 C 65,68 65,82 55,82 C 45,82 45,68 55,68 Z"
+    },
+    {
+      "id": "sym-002",
+      "romanization": "kha",
+      "meaning": "earth, soil",
+      "phoneme": "/xa/",
+      "ttsText": "khah",
+      "category": "nature",
+      "strokes": [
+        {
+          "type": "dot",
+          "cx": 60,
+          "cy": 25,
+          "r": 3,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 25,
+          "y1": 45,
+          "x2": 85,
+          "y2": 55,
+          "cx": 30,
+          "cy": 50,
+          "weight": "thin"
+        },
+        {
+          "type": "sweep",
+          "x1": 20,
+          "y1": 65,
+          "x2": 85,
+          "y2": 80,
+          "cx": 25,
+          "cy": 75,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 57,25 A 3,3 0 1 1 63,25 A 3,3 0 1 1 57,25 Z M 25,45 Q 30,50 85,55 M 20,65 Q 52.5,-10 85,80"
+    },
+    {
+      "id": "sym-003",
+      "romanization": "ra",
+      "meaning": "wind, breath",
+      "phoneme": "/ra/",
+      "ttsText": "rah",
+      "category": "nature",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 10,
+          "y1": 15,
+          "x2": 80,
+          "y2": 30,
+          "cx": 65,
+          "cy": 20,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 35,
+          "x2": 90,
+          "y2": 55,
+          "cx": 60,
+          "cy": 50,
+          "weight": "thin"
+        },
+        {
+          "type": "loop",
+          "cx": 40,
+          "cy": 75,
+          "r": 16,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 10,15 Q 65,20 80,30 M 20,35 Q 60,50 90,55 M 40,63.8 C 56,63.8 56,86.2 40,86.2 C 24,86.2 24,63.8 40,63.8 Z"
+    },
+    {
+      "id": "sym-004",
+      "romanization": "sha",
+      "meaning": "tree, growth",
+      "phoneme": "/ʃa/",
+      "ttsText": "shah",
+      "category": "nature",
+      "strokes": [
+        {
+          "type": "sweep",
+          "x1": 10,
+          "y1": 15,
+          "x2": 80,
+          "y2": 30,
+          "cx": 40,
+          "cy": 25,
+          "weight": "thick"
+        },
+        {
+          "type": "arc",
+          "cx": 60,
+          "cy": 50,
+          "r": 18,
+          "startAngle": -165,
+          "endAngle": 30,
+          "weight": "medium"
+        },
+        {
+          "type": "dot",
+          "cx": 75,
+          "cy": 75,
+          "r": 4,
+          "weight": "thick"
+        }
+      ],
+      "svgPath": "M 10,15 Q 45,-10 80,30 M 42.6,45.3 A 18,18 0 1 1 75.6,59.0 M 71,75 A 4,4 0 1 1 79,75 A 4,4 0 1 1 71,75 Z"
+    },
+    {
+      "id": "sym-005",
+      "romanization": "da",
+      "meaning": "go, travel",
+      "phoneme": "/da/",
+      "ttsText": "dah",
+      "category": "action",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 15,
+          "x2": 70,
+          "y2": 25,
+          "cx": 40,
+          "cy": 15,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 40,
+          "x2": 80,
+          "y2": 60,
+          "cx": 65,
+          "cy": 45,
+          "weight": "medium"
+        },
+        {
+          "type": "arc",
+          "cx": 45,
+          "cy": 75,
+          "r": 26,
+          "startAngle": -135,
+          "endAngle": 120,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 20,15 Q 40,15 70,25 M 15,40 Q 65,45 80,60 M 26.6,56.6 A 26,26 0 1 1 32.0,97.5"
+    },
+    {
+      "id": "sym-006",
+      "romanization": "za",
+      "meaning": "eat, devour",
+      "phoneme": "/za/",
+      "ttsText": "zah",
+      "category": "action",
+      "strokes": [
+        {
+          "type": "dot",
+          "cx": 65,
+          "cy": 20,
+          "r": 4,
+          "weight": "thick"
+        },
+        {
+          "type": "loop",
+          "cx": 35,
+          "cy": 40,
+          "r": 14,
+          "weight": "medium"
+        },
+        {
+          "type": "sweep",
+          "x1": 15,
+          "y1": 55,
+          "x2": 80,
+          "y2": 65,
+          "cx": 30,
+          "cy": 60,
+          "weight": "medium"
+        },
+        {
+          "type": "sweep",
+          "x1": 10,
+          "y1": 70,
+          "x2": 85,
+          "y2": 85,
+          "cx": 45,
+          "cy": 80,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 61,20 A 4,4 0 1 1 69,20 A 4,4 0 1 1 61,20 Z M 35,30.200000000000003 C 49,30.200000000000003 49,49.8 35,49.8 C 21,49.8 21,30.200000000000003 35,30.200000000000003 Z M 15,55 Q 47.5,-5 80,65 M 10,70 Q 47.5,-10 85,85"
+    },
+    {
+      "id": "sym-007",
+      "romanization": "fa",
+      "meaning": "see, perceive",
+      "phoneme": "/fa/",
+      "ttsText": "fah",
+      "category": "action",
+      "strokes": [
+        {
+          "type": "dot",
+          "cx": 55,
+          "cy": 20,
+          "r": 5,
+          "weight": "thick"
+        },
+        {
+          "type": "arc",
+          "cx": 65,
+          "cy": 40,
+          "r": 26,
+          "startAngle": -120,
+          "endAngle": 60,
+          "weight": "thin"
+        },
+        {
+          "type": "loop",
+          "cx": 70,
+          "cy": 60,
+          "r": 14,
+          "weight": "medium"
+        },
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 75,
+          "x2": 85,
+          "y2": 85,
+          "cx": 30,
+          "cy": 90,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 50,20 A 5,5 0 1 1 60,20 A 5,5 0 1 1 50,20 Z M 52.0,17.5 A 26,26 0 0 1 78.0,62.5 M 70,50.2 C 84,50.2 84,69.8 70,69.8 C 56,69.8 56,50.2 70,50.2 Z M 15,75 Q 30,90 85,85"
+    },
+    {
+      "id": "sym-008",
+      "romanization": "qa",
+      "meaning": "speak, voice",
+      "phoneme": "/qa/",
+      "ttsText": "gah",
+      "category": "action",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 15,
+          "x2": 80,
+          "y2": 25,
+          "cx": 35,
+          "cy": 30,
+          "weight": "thick"
+        },
+        {
+          "type": "sweep",
+          "x1": 20,
+          "y1": 30,
+          "x2": 90,
+          "y2": 45,
+          "cx": 40,
+          "cy": 40,
+          "weight": "thin"
+        },
+        {
+          "type": "loop",
+          "cx": 55,
+          "cy": 60,
+          "r": 14,
+          "weight": "medium"
+        },
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 75,
+          "x2": 75,
+          "y2": 85,
+          "cx": 65,
+          "cy": 70,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 15,15 Q 35,30 80,25 M 20,30 Q 55,-10 90,45 M 55,50.2 C 69,50.2 69,69.8 55,69.8 C 41,69.8 41,50.2 55,50.2 Z M 15,75 Q 65,70 75,85"
+    },
+    {
+      "id": "sym-009",
+      "romanization": "la",
+      "meaning": "hold, grasp",
+      "phoneme": "/la/",
+      "ttsText": "lah",
+      "category": "action",
+      "strokes": [
+        {
+          "type": "dot",
+          "cx": 30,
+          "cy": 20,
+          "r": 5,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 30,
+          "x2": 85,
+          "y2": 45,
+          "cx": 45,
+          "cy": 40,
+          "weight": "medium"
+        },
+        {
+          "type": "loop",
+          "cx": 60,
+          "cy": 60,
+          "r": 10,
+          "weight": "thin"
+        },
+        {
+          "type": "loop",
+          "cx": 65,
+          "cy": 80,
+          "r": 18,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 25,20 A 5,5 0 1 1 35,20 A 5,5 0 1 1 25,20 Z M 15,30 Q 45,40 85,45 M 60,53 C 70,53 70,67 60,67 C 50,67 50,53 60,53 Z M 65,67.4 C 83,67.4 83,92.6 65,92.6 C 47,92.6 47,67.4 65,67.4 Z"
+    },
+    {
+      "id": "sym-010",
+      "romanization": "ma",
+      "meaning": "life, being",
+      "phoneme": "/ma/",
+      "ttsText": "mah",
+      "category": "concept",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 15,
+          "x2": 80,
+          "y2": 25,
+          "cx": 35,
+          "cy": 30,
+          "weight": "thick"
+        },
+        {
+          "type": "dot",
+          "cx": 40,
+          "cy": 40,
+          "r": 5,
+          "weight": "thick"
+        },
+        {
+          "type": "loop",
+          "cx": 30,
+          "cy": 60,
+          "r": 16,
+          "weight": "medium"
+        },
+        {
+          "type": "sweep",
+          "x1": 10,
+          "y1": 75,
+          "x2": 75,
+          "y2": 85,
+          "cx": 25,
+          "cy": 80,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 20,15 Q 35,30 80,25 M 35,40 A 5,5 0 1 1 45,40 A 5,5 0 1 1 35,40 Z M 30,48.8 C 46,48.8 46,71.2 30,71.2 C 14,71.2 14,48.8 30,48.8 Z M 10,75 Q 42.5,-5 75,85"
+    },
+    {
+      "id": "sym-011",
+      "romanization": "na",
+      "meaning": "death, cease",
+      "phoneme": "/na/",
+      "ttsText": "nah",
+      "category": "concept",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 15,
+          "x2": 75,
+          "y2": 25,
+          "cx": 45,
+          "cy": 20,
+          "weight": "thick"
+        },
+        {
+          "type": "sweep",
+          "x1": 10,
+          "y1": 30,
+          "x2": 80,
+          "y2": 45,
+          "cx": 40,
+          "cy": 40,
+          "weight": "medium"
+        },
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 50,
+          "x2": 90,
+          "y2": 60,
+          "cx": 65,
+          "cy": 50,
+          "weight": "thin"
+        },
+        {
+          "type": "loop",
+          "cx": 45,
+          "cy": 80,
+          "r": 10,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 20,15 Q 45,20 75,25 M 10,30 Q 45,-10 80,45 M 15,50 Q 65,50 90,60 M 45,73 C 55,73 55,87 45,87 C 35,87 35,73 45,73 Z"
+    },
+    {
+      "id": "sym-012",
+      "romanization": "ha",
+      "meaning": "truth, light",
+      "phoneme": "/ha/",
+      "ttsText": "hah",
+      "category": "concept",
+      "strokes": [
+        {
+          "type": "arc",
+          "cx": 50,
+          "cy": 20,
+          "r": 18,
+          "startAngle": -165,
+          "endAngle": 15,
+          "weight": "thick"
+        },
+        {
+          "type": "dot",
+          "cx": 70,
+          "cy": 40,
+          "r": 4,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 50,
+          "x2": 80,
+          "y2": 65,
+          "cx": 65,
+          "cy": 60,
+          "weight": "medium"
+        },
+        {
+          "type": "curve",
+          "x1": 25,
+          "y1": 75,
+          "x2": 80,
+          "y2": 80,
+          "cx": 50,
+          "cy": 80,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 32.6,15.3 A 18,18 0 0 1 67.4,24.7 M 66,40 A 4,4 0 1 1 74,40 A 4,4 0 1 1 66,40 Z M 20,50 Q 65,60 80,65 M 25,75 Q 50,80 80,80"
+    },
+    {
+      "id": "sym-013",
+      "romanization": "wa",
+      "meaning": "peace, harmony",
+      "phoneme": "/wa/",
+      "ttsText": "wah",
+      "category": "concept",
+      "strokes": [
+        {
+          "type": "loop",
+          "cx": 60,
+          "cy": 30,
+          "r": 8,
+          "weight": "thick"
+        },
+        {
+          "type": "sweep",
+          "x1": 10,
+          "y1": 55,
+          "x2": 85,
+          "y2": 80,
+          "cx": 30,
+          "cy": 70,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 60,24.4 C 68,24.4 68,35.6 60,35.6 C 52,35.6 52,24.4 60,24.4 Z M 10,55 Q 47.5,-15 85,80"
+    },
+    {
+      "id": "sym-014",
+      "romanization": "ya",
+      "meaning": "power, force",
+      "phoneme": "/ja/",
+      "ttsText": "yah",
+      "category": "concept",
+      "strokes": [
+        {
+          "type": "dot",
+          "cx": 60,
+          "cy": 30,
+          "r": 5,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 50,
+          "x2": 85,
+          "y2": 85,
+          "cx": 40,
+          "cy": 70,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 55,30 A 5,5 0 1 1 65,30 A 5,5 0 1 1 55,30 Z M 15,50 Q 40,70 85,85"
+    },
+    {
+      "id": "sym-015",
+      "romanization": "ji",
+      "meaning": "one, single",
+      "phoneme": "/d͡ʒi/",
+      "ttsText": "jee",
+      "category": "quantity",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 10,
+          "x2": 75,
+          "y2": 45,
+          "cx": 40,
+          "cy": 40,
+          "weight": "thick"
+        },
+        {
+          "type": "arc",
+          "cx": 40,
+          "cy": 70,
+          "r": 16,
+          "startAngle": -180,
+          "endAngle": 105,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 15,10 Q 40,40 75,45 M 24.0,70.0 A 16,16 0 1 1 35.9,85.5"
+    },
+    {
+      "id": "sym-016",
+      "romanization": "bi",
+      "meaning": "two, pair",
+      "phoneme": "/bi/",
+      "ttsText": "bee",
+      "category": "quantity",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 20,
+          "x2": 75,
+          "y2": 45,
+          "cx": 35,
+          "cy": 25,
+          "weight": "thick"
+        },
+        {
+          "type": "dot",
+          "cx": 25,
+          "cy": 70,
+          "r": 4,
+          "weight": "thick"
+        }
+      ],
+      "svgPath": "M 20,20 Q 35,25 75,45 M 21,70 A 4,4 0 1 1 29,70 A 4,4 0 1 1 21,70 Z"
+    },
+    {
+      "id": "sym-017",
+      "romanization": "ti",
+      "meaning": "three, trio",
+      "phoneme": "/ti/",
+      "ttsText": "tee",
+      "category": "quantity",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 20,
+          "x2": 75,
+          "y2": 45,
+          "cx": 35,
+          "cy": 30,
+          "weight": "thick"
+        },
+        {
+          "type": "dot",
+          "cx": 40,
+          "cy": 70,
+          "r": 4,
+          "weight": "thick"
+        }
+      ],
+      "svgPath": "M 15,20 Q 35,30 75,45 M 36,70 A 4,4 0 1 1 44,70 A 4,4 0 1 1 36,70 Z"
+    },
+    {
+      "id": "sym-018",
+      "romanization": "zu",
+      "meaning": "many, crowd",
+      "phoneme": "/zu/",
+      "ttsText": "zoo",
+      "category": "quantity",
+      "strokes": [
+        {
+          "type": "loop",
+          "cx": 65,
+          "cy": 30,
+          "r": 18,
+          "weight": "thick"
+        },
+        {
+          "type": "loop",
+          "cx": 40,
+          "cy": 70,
+          "r": 18,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 65,17.4 C 83,17.4 83,42.6 65,42.6 C 47,42.6 47,17.4 65,17.4 Z M 40,57.4 C 58,57.4 58,82.6 40,82.6 C 22,82.6 22,57.4 40,57.4 Z"
+    },
+    {
+      "id": "sym-019",
+      "romanization": "shi",
+      "meaning": "few, little",
+      "phoneme": "/ʃi/",
+      "ttsText": "shee",
+      "category": "quantity",
+      "strokes": [
+        {
+          "type": "arc",
+          "cx": 60,
+          "cy": 30,
+          "r": 30,
+          "startAngle": -135,
+          "endAngle": 90,
+          "weight": "thick"
+        },
+        {
+          "type": "dot",
+          "cx": 65,
+          "cy": 70,
+          "r": 5,
+          "weight": "thick"
+        }
+      ],
+      "svgPath": "M 38.8,8.8 A 30,30 0 1 1 60.0,60.0 M 60,70 A 5,5 0 1 1 70,70 A 5,5 0 1 1 60,70 Z"
+    },
+    {
+      "id": "sym-020",
+      "romanization": "mi",
+      "meaning": "I, self",
+      "phoneme": "/mi/",
+      "ttsText": "mee",
+      "category": "grammar",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 15,
+          "x2": 90,
+          "y2": 30,
+          "cx": 40,
+          "cy": 15,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 45,
+          "x2": 80,
+          "y2": 55,
+          "cx": 40,
+          "cy": 50,
+          "weight": "medium"
+        },
+        {
+          "type": "sweep",
+          "x1": 15,
+          "y1": 65,
+          "x2": 85,
+          "y2": 80,
+          "cx": 30,
+          "cy": 75,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 20,15 Q 40,15 90,30 M 20,45 Q 40,50 80,55 M 15,65 Q 50,-10 85,80"
+    },
+    {
+      "id": "sym-021",
+      "romanization": "nu",
+      "meaning": "you, other",
+      "phoneme": "/nu/",
+      "ttsText": "noo",
+      "category": "grammar",
+      "strokes": [
+        {
+          "type": "arc",
+          "cx": 65,
+          "cy": 25,
+          "r": 18,
+          "startAngle": -135,
+          "endAngle": 0,
+          "weight": "thick"
+        },
+        {
+          "type": "arc",
+          "cx": 30,
+          "cy": 50,
+          "r": 28,
+          "startAngle": -165,
+          "endAngle": 105,
+          "weight": "medium"
+        },
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 65,
+          "x2": 85,
+          "y2": 85,
+          "cx": 55,
+          "cy": 75,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 52.3,12.3 A 18,18 0 0 1 83.0,25.0 M 3.0,42.8 A 28,28 0 1 1 22.8,77.0 M 15,65 Q 55,75 85,85"
+    },
+    {
+      "id": "sym-022",
+      "romanization": "lu",
+      "meaning": "we, group",
+      "phoneme": "/lu/",
+      "ttsText": "loo",
+      "category": "grammar",
+      "strokes": [
+        {
+          "type": "dot",
+          "cx": 55,
+          "cy": 25,
+          "r": 5,
+          "weight": "thick"
+        },
+        {
+          "type": "arc",
+          "cx": 45,
+          "cy": 50,
+          "r": 26,
+          "startAngle": -150,
+          "endAngle": 45,
+          "weight": "medium"
+        },
+        {
+          "type": "arc",
+          "cx": 35,
+          "cy": 75,
+          "r": 26,
+          "startAngle": -180,
+          "endAngle": 90,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 50,25 A 5,5 0 1 1 60,25 A 5,5 0 1 1 50,25 Z M 22.5,37.0 A 26,26 0 1 1 63.4,68.4 M 9.0,75.0 A 26,26 0 1 1 35.0,101.0"
+    },
+    {
+      "id": "sym-023",
+      "romanization": "hi",
+      "meaning": "this, near",
+      "phoneme": "/hi/",
+      "ttsText": "hee",
+      "category": "grammar",
+      "strokes": [
+        {
+          "type": "arc",
+          "cx": 30,
+          "cy": 25,
+          "r": 16,
+          "startAngle": -165,
+          "endAngle": 15,
+          "weight": "thick"
+        },
+        {
+          "type": "dot",
+          "cx": 35,
+          "cy": 50,
+          "r": 4,
+          "weight": "thick"
+        },
+        {
+          "type": "dot",
+          "cx": 40,
+          "cy": 75,
+          "r": 3,
+          "weight": "thick"
+        }
+      ],
+      "svgPath": "M 14.5,20.9 A 16,16 0 0 1 45.5,29.1 M 31,50 A 4,4 0 1 1 39,50 A 4,4 0 1 1 31,50 Z M 37,75 A 3,3 0 1 1 43,75 A 3,3 0 1 1 37,75 Z"
+    },
+    {
+      "id": "sym-024",
+      "romanization": "tu",
+      "meaning": "that, far",
+      "phoneme": "/tu/",
+      "ttsText": "too",
+      "category": "grammar",
+      "strokes": [
+        {
+          "type": "arc",
+          "cx": 30,
+          "cy": 25,
+          "r": 16,
+          "startAngle": -180,
+          "endAngle": 90,
+          "weight": "thick"
+        },
+        {
+          "type": "arc",
+          "cx": 30,
+          "cy": 50,
+          "r": 28,
+          "startAngle": -120,
+          "endAngle": 15,
+          "weight": "thin"
+        },
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 65,
+          "x2": 80,
+          "y2": 85,
+          "cx": 30,
+          "cy": 90,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 14.0,25.0 A 16,16 0 1 1 30.0,41.0 M 16.0,25.8 A 28,28 0 0 1 57.0,57.2 M 15,65 Q 30,90 80,85"
+    },
+    {
+      "id": "sym-025",
+      "romanization": "zhi",
+      "meaning": "joy, happy",
+      "phoneme": "/ʒi/",
+      "ttsText": "zhee",
+      "category": "emotion",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 15,
+          "x2": 80,
+          "y2": 25,
+          "cx": 30,
+          "cy": 15,
+          "weight": "thick"
+        },
+        {
+          "type": "loop",
+          "cx": 45,
+          "cy": 50,
+          "r": 16,
+          "weight": "medium"
+        },
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 65,
+          "x2": 70,
+          "y2": 85,
+          "cx": 45,
+          "cy": 65,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 15,15 Q 30,15 80,25 M 45,38.8 C 61,38.8 61,61.2 45,61.2 C 29,61.2 29,38.8 45,38.8 Z M 20,65 Q 45,65 70,85"
+    },
+    {
+      "id": "sym-026",
+      "romanization": "cha",
+      "meaning": "anger, rage",
+      "phoneme": "/t͡ʃa/",
+      "ttsText": "chah",
+      "category": "emotion",
+      "strokes": [
+        {
+          "type": "arc",
+          "cx": 70,
+          "cy": 25,
+          "r": 28,
+          "startAngle": -165,
+          "endAngle": 105,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 35,
+          "x2": 80,
+          "y2": 55,
+          "cx": 60,
+          "cy": 40,
+          "weight": "medium"
+        },
+        {
+          "type": "loop",
+          "cx": 35,
+          "cy": 75,
+          "r": 14,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 43.0,17.8 A 28,28 0 1 1 62.8,52.0 M 20,35 Q 60,40 80,55 M 35,65.2 C 49,65.2 49,84.8 35,84.8 C 21,84.8 21,65.2 35,65.2 Z"
+    },
+    {
+      "id": "sym-027",
+      "romanization": "ghu",
+      "meaning": "love, desire",
+      "phoneme": "/ɣu/",
+      "ttsText": "ghoo",
+      "category": "emotion",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 15,
+          "x2": 85,
+          "y2": 30,
+          "cx": 40,
+          "cy": 10,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 40,
+          "x2": 85,
+          "y2": 60,
+          "cx": 65,
+          "cy": 35,
+          "weight": "thin"
+        },
+        {
+          "type": "loop",
+          "cx": 45,
+          "cy": 75,
+          "r": 14,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 20,15 Q 40,10 85,30 M 20,40 Q 65,35 85,60 M 45,65.2 C 59,65.2 59,84.8 45,84.8 C 31,84.8 31,65.2 45,65.2 Z"
+    },
+    {
+      "id": "sym-028",
+      "romanization": "dhu",
+      "meaning": "fear, dread",
+      "phoneme": "/ðu/",
+      "ttsText": "thoo",
+      "category": "emotion",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 10,
+          "x2": 85,
+          "y2": 25,
+          "cx": 45,
+          "cy": 25,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 25,
+          "y1": 35,
+          "x2": 70,
+          "y2": 45,
+          "cx": 35,
+          "cy": 30,
+          "weight": "medium"
+        },
+        {
+          "type": "sweep",
+          "x1": 10,
+          "y1": 55,
+          "x2": 80,
+          "y2": 65,
+          "cx": 45,
+          "cy": 60,
+          "weight": "medium"
+        },
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 75,
+          "x2": 90,
+          "y2": 85,
+          "cx": 65,
+          "cy": 80,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 20,10 Q 45,25 85,25 M 25,35 Q 35,30 70,45 M 10,55 Q 45,-5 80,65 M 20,75 Q 65,80 90,85"
+    },
+    {
+      "id": "sym-029",
+      "romanization": "bha",
+      "meaning": "sad, sorrow",
+      "phoneme": "/bʱa/",
+      "ttsText": "bhah",
+      "category": "emotion",
+      "strokes": [
+        {
+          "type": "sweep",
+          "x1": 20,
+          "y1": 10,
+          "x2": 75,
+          "y2": 25,
+          "cx": 40,
+          "cy": 20,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 35,
+          "x2": 85,
+          "y2": 45,
+          "cx": 35,
+          "cy": 40,
+          "weight": "thin"
+        },
+        {
+          "type": "curve",
+          "x1": 10,
+          "y1": 55,
+          "x2": 85,
+          "y2": 65,
+          "cx": 60,
+          "cy": 55,
+          "weight": "thin"
+        },
+        {
+          "type": "loop",
+          "cx": 30,
+          "cy": 80,
+          "r": 14,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 20,10 Q 47.5,-10 75,25 M 15,35 Q 35,40 85,45 M 10,55 Q 60,55 85,65 M 30,70.2 C 44,70.2 44,89.8 30,89.8 C 16,89.8 16,70.2 30,70.2 Z"
+    },
+    {
+      "id": "sym-030",
+      "romanization": "ni",
+      "meaning": "now, present",
+      "phoneme": "/ni/",
+      "ttsText": "nee",
+      "category": "time",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 10,
+          "y1": 15,
+          "x2": 85,
+          "y2": 25,
+          "cx": 45,
+          "cy": 20,
+          "weight": "thick"
+        },
+        {
+          "type": "loop",
+          "cx": 55,
+          "cy": 40,
+          "r": 12,
+          "weight": "thin"
+        },
+        {
+          "type": "arc",
+          "cx": 60,
+          "cy": 60,
+          "r": 18,
+          "startAngle": -180,
+          "endAngle": 120,
+          "weight": "medium"
+        },
+        {
+          "type": "arc",
+          "cx": 55,
+          "cy": 80,
+          "r": 20,
+          "startAngle": -165,
+          "endAngle": 75,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 10,15 Q 45,20 85,25 M 55,31.6 C 67,31.6 67,48.4 55,48.4 C 43,48.4 43,31.6 55,31.6 Z M 42.0,60.0 A 18,18 0 1 1 51.0,75.6 M 35.7,74.8 A 20,20 0 1 1 60.2,99.3"
+    },
+    {
+      "id": "sym-031",
+      "romanization": "su",
+      "meaning": "past, before",
+      "phoneme": "/su/",
+      "ttsText": "soo",
+      "category": "time",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 10,
+          "y1": 15,
+          "x2": 80,
+          "y2": 25,
+          "cx": 55,
+          "cy": 10,
+          "weight": "thick"
+        },
+        {
+          "type": "loop",
+          "cx": 30,
+          "cy": 40,
+          "r": 16,
+          "weight": "medium"
+        },
+        {
+          "type": "loop",
+          "cx": 60,
+          "cy": 60,
+          "r": 10,
+          "weight": "medium"
+        },
+        {
+          "type": "arc",
+          "cx": 50,
+          "cy": 80,
+          "r": 12,
+          "startAngle": -120,
+          "endAngle": 120,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 10,15 Q 55,10 80,25 M 30,28.8 C 46,28.8 46,51.2 30,51.2 C 14,51.2 14,28.8 30,28.8 Z M 60,53 C 70,53 70,67 60,67 C 50,67 50,53 60,53 Z M 44.0,69.6 A 12,12 0 1 1 44.0,90.4"
+    },
+    {
+      "id": "sym-032",
+      "romanization": "rha",
+      "meaning": "future, after",
+      "phoneme": "/ʁa/",
+      "ttsText": "rhah",
+      "category": "time",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 15,
+          "x2": 90,
+          "y2": 25,
+          "cx": 60,
+          "cy": 15,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 35,
+          "x2": 85,
+          "y2": 40,
+          "cx": 35,
+          "cy": 50,
+          "weight": "thin"
+        },
+        {
+          "type": "arc",
+          "cx": 40,
+          "cy": 60,
+          "r": 28,
+          "startAngle": -135,
+          "endAngle": 60,
+          "weight": "medium"
+        },
+        {
+          "type": "arc",
+          "cx": 45,
+          "cy": 80,
+          "r": 22,
+          "startAngle": -120,
+          "endAngle": 120,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 20,15 Q 60,15 90,25 M 15,35 Q 35,50 85,40 M 20.2,40.2 A 28,28 0 1 1 54.0,84.2 M 34.0,60.9 A 22,22 0 1 1 34.0,99.1"
+    },
+    {
+      "id": "sym-033",
+      "romanization": "khi",
+      "meaning": "day, light-time",
+      "phoneme": "/xi/",
+      "ttsText": "khee",
+      "category": "time",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 15,
+          "x2": 80,
+          "y2": 45,
+          "cx": 40,
+          "cy": 20,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 10,
+          "y1": 50,
+          "x2": 85,
+          "y2": 80,
+          "cx": 35,
+          "cy": 60,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 20,15 Q 40,20 80,45 M 10,50 Q 35,60 85,80"
+    },
+    {
+      "id": "sym-034",
+      "romanization": "yu",
+      "meaning": "night, dark",
+      "phoneme": "/ju/",
+      "ttsText": "yoo",
+      "category": "time",
+      "strokes": [
+        {
+          "type": "sweep",
+          "x1": 10,
+          "y1": 15,
+          "x2": 75,
+          "y2": 25,
+          "cx": 45,
+          "cy": 20,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 35,
+          "x2": 85,
+          "y2": 45,
+          "cx": 35,
+          "cy": 35,
+          "weight": "medium"
+        },
+        {
+          "type": "arc",
+          "cx": 45,
+          "cy": 60,
+          "r": 18,
+          "startAngle": -135,
+          "endAngle": 60,
+          "weight": "medium"
+        },
+        {
+          "type": "dot",
+          "cx": 50,
+          "cy": 80,
+          "r": 3,
+          "weight": "thick"
+        }
+      ],
+      "svgPath": "M 10,15 Q 42.5,-5 75,25 M 20,35 Q 35,35 85,45 M 32.3,47.3 A 18,18 0 1 1 54.0,75.6 M 47,80 A 3,3 0 1 1 53,80 A 3,3 0 1 1 47,80 Z"
+    },
+    {
+      "id": "sym-035",
+      "romanization": "tha",
+      "meaning": "up, high",
+      "phoneme": "/θa/",
+      "ttsText": "thah",
+      "category": "space",
+      "strokes": [
+        {
+          "type": "sweep",
+          "x1": 10,
+          "y1": 10,
+          "x2": 75,
+          "y2": 25,
+          "cx": 30,
+          "cy": 20,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 10,
+          "y1": 35,
+          "x2": 85,
+          "y2": 45,
+          "cx": 35,
+          "cy": 45,
+          "weight": "medium"
+        },
+        {
+          "type": "loop",
+          "cx": 35,
+          "cy": 60,
+          "r": 10,
+          "weight": "medium"
+        },
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 75,
+          "x2": 85,
+          "y2": 90,
+          "cx": 30,
+          "cy": 90,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 10,10 Q 42.5,-10 75,25 M 10,35 Q 35,45 85,45 M 35,53 C 45,53 45,67 35,67 C 25,67 25,53 35,53 Z M 15,75 Q 30,90 85,90"
+    },
+    {
+      "id": "sym-036",
+      "romanization": "qi",
+      "meaning": "down, low",
+      "phoneme": "/qi/",
+      "ttsText": "ghee",
+      "category": "space",
+      "strokes": [
+        {
+          "type": "loop",
+          "cx": 45,
+          "cy": 30,
+          "r": 16,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 60,
+          "x2": 70,
+          "y2": 75,
+          "cx": 50,
+          "cy": 60,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 45,18.8 C 61,18.8 61,41.2 45,41.2 C 29,41.2 29,18.8 45,18.8 Z M 20,60 Q 50,60 70,75"
+    },
+    {
+      "id": "sym-037",
+      "romanization": "fu",
+      "meaning": "in, inside",
+      "phoneme": "/fu/",
+      "ttsText": "foo",
+      "category": "space",
+      "strokes": [
+        {
+          "type": "sweep",
+          "x1": 10,
+          "y1": 10,
+          "x2": 80,
+          "y2": 40,
+          "cx": 30,
+          "cy": 30,
+          "weight": "thick"
+        },
+        {
+          "type": "loop",
+          "cx": 40,
+          "cy": 70,
+          "r": 12,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 10,10 Q 45,-20 80,40 M 40,61.6 C 52,61.6 52,78.4 40,78.4 C 28,78.4 28,61.6 40,61.6 Z"
+    },
+    {
+      "id": "sym-038",
+      "romanization": "si",
+      "meaning": "out, outside",
+      "phoneme": "/si/",
+      "ttsText": "see",
+      "category": "space",
+      "strokes": [
+        {
+          "type": "curve",
+          "x1": 15,
+          "y1": 20,
+          "x2": 80,
+          "y2": 35,
+          "cx": 60,
+          "cy": 45,
+          "weight": "thick"
+        },
+        {
+          "type": "arc",
+          "cx": 55,
+          "cy": 70,
+          "r": 26,
+          "startAngle": -135,
+          "endAngle": 75,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 15,20 Q 60,45 80,35 M 36.6,51.6 A 26,26 0 1 1 61.7,95.1"
+    },
+    {
+      "id": "sym-039",
+      "romanization": "mra",
+      "meaning": "far, distant",
+      "phoneme": "/mɾa/",
+      "ttsText": "mrah",
+      "category": "space",
+      "strokes": [
+        {
+          "type": "sweep",
+          "x1": 15,
+          "y1": 10,
+          "x2": 80,
+          "y2": 40,
+          "cx": 20,
+          "cy": 30,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 20,
+          "y1": 50,
+          "x2": 85,
+          "y2": 75,
+          "cx": 35,
+          "cy": 55,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 15,10 Q 47.5,-20 80,40 M 20,50 Q 35,55 85,75"
+    }
+  ],
+  "grammar": [],
+  "dictionary": [],
+  "status": "grammar",
+  "createdAt": 1777402266947,
+  "lastModified": 1777402372450
+}
