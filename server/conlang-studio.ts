@@ -632,25 +632,44 @@ export async function generateSymbolSemantics(
   count = 40
 ): Promise<Array<{ romanization: string; meaning: string; phoneme: string; ttsText: string; category: string }>> {
   const inspStr = inspirations.join(', ') || 'mixed world languages';
-  const prompt = `Design ${count} unique alphabet symbols for a constructed language inspired by: ${inspStr}.
+  const prompt = `You are designing the phonology of a TRULY NOVEL constructed language inspired by: ${inspStr}.
 Script style: ${scriptStyle} (${scriptStyle === 'logographic' ? 'each symbol = a concept/morpheme' : scriptStyle === 'syllabic' ? 'each symbol = a syllable sound' : 'each symbol = a phoneme'}).
+
+CRITICAL: Do NOT use boring English-like syllables (ka, ki, ku, ke, ko, ma, mi, etc). Invent EXOTIC, novel phonemes that feel ALIEN and DISTINCT. Draw from the most interesting sounds in world languages:
+
+EXOTIC CONSONANT INVENTORY to draw from:
+- Aspirated stops: kha, pha, tha, bhi, dhu, gha
+- Retroflex sounds: ʈra, ɖu, ɳe, ʂi (write as 'tra', 'dru', 'nra', 'sri')
+- Uvular sounds: qa, qo, χu, ʁi (write as 'qha', 'qro', 'khri', 'ghre')
+- Pharyngeal: ħa, ʕu (write as 'hra', 'arh')
+- Ejectives: p'a, t'i, k'o (write as "pa'", "ti'", "ko'")
+- Lateral fricatives: ɬa, ɮu (write as 'thla', 'zlu')
+- Palatalized: kya, tyu, nyo, mwi
+- Labiovelars: kwo, gwa, ngwi
+- Click-influenced: !ka, |to, ǁsi (write as 'tska', 'tlo', 'tsri')
+- Nasalized vowels: ã, õ, ũ (write as 'an', 'on', 'un')
+- Front-rounded: ø, y, œ (write as 'eu', 'ue', 'oe')
+
+Generate ${count} symbols with sounds that NO English speaker has ever heard combined this way. Be creative!
 
 Return a JSON array of exactly ${count} objects:
 [
   {
-    "romanization": "short 1-3 char romanized form (e.g. 'ka', 'zu', 'mir')",
-    "meaning": "core concept(s) this symbol represents (e.g. 'water, flow, movement')",
-    "phoneme": "IPA notation (e.g. '/kɑː/')",
-    "ttsText": "how to pronounce it in English-readable phonetics (e.g. 'kah', 'zee', 'meer')",
+    "romanization": "novel 2-5 char romanization using rare letter combos (e.g. 'kha', 'thlu', 'qrim', 'zhre', 'mwon', 'ngyu', 'tska')",
+    "meaning": "core concept this symbol represents (e.g. 'water that remembers', 'silent observation', 'inner light')",
+    "phoneme": "IPA notation showing the actual sound (e.g. '/k͡xa/', '/ɬu/', '/qrɪm/', '/ʐe/', '/m͡wo/')",
+    "ttsText": "what to feed Web Speech API so it speaks the sound aloud — must be SPELLED so an English TTS engine produces an exotic-sounding result. Examples: 'kha' → 'kha', 'thlu' → 'thloo', 'qrim' → 'krrim', 'zhre' → 'zhray', 'mwon' → 'mwon', 'ngyu' → 'ngyoo', 'tska' → 'tska'. AVOID plain English syllables like 'kah' or 'mee'.",
     "category": "nature|action|concept|quantity|grammar|emotion|time|space"
   }
 ]
 
-Requirements:
-- Each romanization must be unique and pronounceable
-- Spread categories evenly
-- Inspiration languages: ${inspStr} — let these influence phonology (e.g. Chinese inspiration → tonal syllables like 'ma', 'ba', 'xi'; Sanskrit → 'cha', 'bha', 'kri'; Russian → 'zhe', 'shch', 'vra')
-- Make ttsText very clear and easy to say aloud`;
+ABSOLUTE REQUIREMENTS:
+- NEVER use pure English syllables like ka/ki/ku/ke/ko, ma/mi/mo, ta/ti/to alone — they must have additional consonants, clusters, or modifications
+- Each romanization MUST be globally unique across all ${count} symbols
+- At least 60% of symbols must contain consonant clusters (kh, th, zh, ng, mw, ts, kw, qr, thl, etc) or unusual vowel sequences
+- Spread the 8 categories roughly evenly (about ${Math.ceil(count / 8)} per category)
+- Meanings should be poetic and evocative, not boring (prefer "moonlight on stone" over "rock")
+- ttsText must be carefully spelled so the speech engine produces an audibly exotic result when read aloud`;
 
   return askGrokJSON<Array<{ romanization: string; meaning: string; phoneme: string; ttsText: string; category: string }>>(prompt, 2000);
 }
