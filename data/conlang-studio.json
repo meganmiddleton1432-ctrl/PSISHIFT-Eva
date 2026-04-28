@@ -3,14 +3,14 @@
   "languageName": "yoshai",
   "languageDescription": "",
   "inspirations": [
-    "Chinese",
-    "Japanese"
+    "Arabic",
+    "Persian"
   ],
   "scriptStyle": "logographic",
   "wordOrder": "SVO",
   "toneLanguage": true,
   "phonologyNotes": "",
-  "ttsLang": "zh-CN",
+  "ttsLang": "ar-SA",
   "symbols": [
     {
       "id": "sym-000",
@@ -66280,5 +66280,5 @@
   ],
   "status": "complete",
   "createdAt": 1777402266947,
-  "lastModified": 1777404648816
+  "lastModified": 1777409452056
 }

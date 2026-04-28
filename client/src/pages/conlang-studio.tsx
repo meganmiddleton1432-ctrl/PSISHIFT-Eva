@@ -427,6 +427,11 @@ export default function ConlangStudioPage() {
   const visibleDict = filteredDict.slice(0, DICT_VISIBLE_CAP);
   const dictHidden = filteredDict.length - visibleDict.length;
 
+  // Symbol lookup for rendering glyphs inline in dictionary entries
+  const symbolMap = new Map<string, StudioSymbol>(
+    (studio.symbols ?? []).map(s => [s.id, s])
+  );
+
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
@@ -660,19 +665,40 @@ export default function ConlangStudioPage() {
               {filteredDict.length > 0 ? (
                 <>
                   <div className="grid gap-2">
-                    {visibleDict.map(entry => (
+                    {visibleDict.map(entry => {
+                      const glyphs = (entry.symbolIds ?? [])
+                        .map(id => symbolMap.get(id))
+                        .filter((s): s is StudioSymbol => !!s);
+                      return (
                       <div key={entry.id} className="flex items-start gap-3 p-3 rounded-xl border border-border/40 bg-card/50 hover:border-violet-400/30 transition-all cursor-pointer"
                         onClick={() => speak(entry.pronunciation, ttsLang)} data-testid={`dict-${entry.id}`}>
                         <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded mt-0.5 shrink-0 ${LEVEL_COLORS[entry.level] ?? "bg-muted text-muted-foreground"}`}>
                           L{entry.level}
                         </span>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-baseline gap-2 flex-wrap">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {glyphs.length > 0 && (
+                              <div className="flex items-center gap-0.5 shrink-0" data-testid={`glyphs-${entry.id}`}>
+                                {glyphs.map((sym, i) => (
+                                  <button
+                                    key={`${entry.id}-g${i}`}
+                                    onClick={(e) => { e.stopPropagation(); speak(sym.ttsText || sym.name, ttsLang); setSym(sym); }}
+                                    title={`${sym.name} — click to hear & inspect`}
+                                    className="rounded-md bg-background/60 border border-border/40 hover:border-violet-400/50 hover:bg-violet-400/5 transition-all p-0.5"
+                                    data-testid={`glyph-${entry.id}-${i}`}
+                                  >
+                                    <svg width={26} height={26} viewBox="0 0 100 100" className="text-violet-300">
+                                      <path d={sym.svgPath} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                                    </svg>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                             <span className="font-mono font-semibold text-sm text-violet-400">{entry.word}</span>
                             <span className="text-[10px] text-muted-foreground">{entry.pronunciation}</span>
                             <span className="text-[10px] text-muted-foreground/50">{entry.partOfSpeech}</span>
                           </div>
-                          <div className="text-sm">{entry.english}</div>
+                          <div className="text-sm mt-0.5">{entry.english}</div>
                           {entry.example?.conlang && (
                             <div className="text-xs text-muted-foreground mt-0.5">
                               <span className="font-mono text-violet-400/70">{entry.example.conlang}</span>
@@ -683,7 +709,7 @@ export default function ConlangStudioPage() {
                         </div>
                         <Volume2 className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0 mt-1" />
                       </div>
-                    ))}
+                    );})}
                   </div>
                   {dictHidden > 0 && (
                     <div className="text-center text-xs text-muted-foreground/70 mt-4 py-3 border-t border-border/30" data-testid="dict-overflow-notice">
