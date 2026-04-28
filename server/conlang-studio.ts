@@ -135,122 +135,461 @@ export function pickTtsLang(inspirations: string[]): string {
   return 'en-US';
 }
 
-// ── Seeded deterministic character generator ────────────────────────────────
+// ── Seeded RNG ─────────────────────────────────────────────────────────────
 
 function seededRng(seed: number) {
-  let s = seed >>> 0;
+  let s = (seed ^ 0xdeadbeef) >>> 0;
   return () => {
     s = (Math.imul(s ^ (s >>> 16), 0x45d9f3b) ^ ((s ^ (s >>> 16)) >>> 16)) >>> 0;
     return s / 0xffffffff;
   };
 }
 
-function chooseStrokeType(
-  rnd: () => number,
-  hasChinese: boolean,
-  hasCurved: boolean,
-  hasAngular: boolean
-): ConlangStroke['type'] {
-  const r = rnd();
-  if (hasChinese) {
-    const pick = ['line', 'line', 'line', 'curve', 'dot', 'hook_r', 'hook_l'];
-    return pick[Math.floor(r * pick.length)] as ConlangStroke['type'];
-  }
-  if (hasCurved) {
-    const pick = ['curve', 'curve', 'arc', 'sweep', 'loop', 'dot'];
-    return pick[Math.floor(r * pick.length)] as ConlangStroke['type'];
-  }
-  if (hasAngular) {
-    const pick = ['line', 'line', 'arc', 'hook_r', 'hook_l'];
-    return pick[Math.floor(r * pick.length)] as ConlangStroke['type'];
-  }
-  const all: ConlangStroke['type'][] = ['line', 'curve', 'arc', 'dot', 'hook_r', 'hook_l', 'loop', 'sweep'];
-  return all[Math.floor(r * all.length)];
+function v(base: number, range: number, rnd: () => number): number {
+  return Math.round(base + (rnd() * 2 - 1) * range);
 }
 
-function snap(x: number, grid = 5): number {
-  return Math.round(x / grid) * grid;
+// ── Script-family character templates ──────────────────────────────────────
+// Each family has 14 distinct templates (index % 14) so 40 chars stay varied.
+// Templates are fixed-coordinate strokes that look like the script family,
+// with small seeded variation applied to make each unique.
+
+type TStroke = ConlangStroke;
+
+function cjkChar(tpl: number, rnd: () => number): TStroke[] {
+  // Chinese / Japanese / Korean — structured box, balanced strokes
+  const d = () => v(0, 4, rnd); // small positional drift
+  switch (tpl % 14) {
+    case 0: return [ // 三 — three horizontals
+      { type:'line', x1:20+d(), y1:28,    x2:80+d(), y2:28,    weight:'thick'  },
+      { type:'line', x1:15+d(), y1:50,    x2:85+d(), y2:50,    weight:'medium' },
+      { type:'line', x1:20+d(), y1:72,    x2:80+d(), y2:72,    weight:'medium' },
+    ];
+    case 1: return [ // 口 — square box
+      { type:'line', x1:25+d(), y1:22,    x2:75+d(), y2:22,    weight:'medium' },
+      { type:'line', x1:75+d(), y1:22,    x2:75+d(), y2:78,    weight:'medium' },
+      { type:'line', x1:25+d(), y1:78,    x2:75+d(), y2:78,    weight:'medium' },
+      { type:'line', x1:25+d(), y1:22,    x2:25+d(), y2:78,    weight:'medium' },
+    ];
+    case 2: return [ // 十 — cross
+      { type:'line', x1:18+d(), y1:40+d(), x2:82+d(), y2:40+d(), weight:'thick'  },
+      { type:'line', x1:50+d(), y1:18+d(), x2:50+d(), y2:82+d(), weight:'medium' },
+    ];
+    case 3: return [ // 人 — falling pair
+      { type:'line', x1:50+d(), y1:18,    x2:18+d(), y2:78,    weight:'thick'  },
+      { type:'line', x1:50+d(), y1:18,    x2:82+d(), y2:78,    weight:'medium' },
+    ];
+    case 4: return [ // 主 — dot + vertical + two horizontals
+      { type:'dot',  cx:50+d(), cy:20,                           r:4,   weight:'thick'  },
+      { type:'line', x1:50+d(), y1:20,    x2:50+d(), y2:78,    weight:'medium' },
+      { type:'line', x1:22+d(), y1:44,    x2:78+d(), y2:44,    weight:'medium' },
+      { type:'line', x1:18+d(), y1:78,    x2:82+d(), y2:78,    weight:'thick'  },
+    ];
+    case 5: return [ // 子 — hook + top bar
+      { type:'line',   x1:20+d(), y1:28,  x2:80+d(), y2:28,    weight:'thick'  },
+      { type:'hook_r', x1:50+d(), y1:28,  x2:50+d(), y2:78,    weight:'medium' },
+    ];
+    case 6: return [ // 土 — vertical + bar top + bar bottom
+      { type:'line', x1:28+d(), y1:22,    x2:72+d(), y2:22,    weight:'thick'  },
+      { type:'line', x1:50+d(), y1:22,    x2:50+d(), y2:78,    weight:'medium' },
+      { type:'line', x1:18+d(), y1:78,    x2:82+d(), y2:78,    weight:'thick'  },
+    ];
+    case 7: return [ // 月 — arc + inner line
+      { type:'arc',  cx:50+d(), cy:50,   r:28+d(), startAngle:-80, endAngle:80,  weight:'medium' },
+      { type:'line', x1:30+d(), y1:50,   x2:70+d(), y2:50,    weight:'thin'   },
+    ];
+    case 8: return [ // 山 — three verticals
+      { type:'line', x1:20+d(), y1:78,    x2:20+d(), y2:35+d(), weight:'medium' },
+      { type:'line', x1:50+d(), y1:78,    x2:50+d(), y2:18+d(), weight:'thick'  },
+      { type:'line', x1:80+d(), y1:78,    x2:80+d(), y2:35+d(), weight:'medium' },
+      { type:'line', x1:15+d(), y1:78,    x2:85+d(), y2:78,    weight:'medium' },
+    ];
+    case 9: return [ // 工 — I-beam
+      { type:'line', x1:18+d(), y1:25,    x2:82+d(), y2:25,    weight:'thick'  },
+      { type:'line', x1:50+d(), y1:25,    x2:50+d(), y2:75,    weight:'medium' },
+      { type:'line', x1:18+d(), y1:75,    x2:82+d(), y2:75,    weight:'thick'  },
+    ];
+    case 10: return [ // 日 — box with middle bar
+      { type:'line', x1:28+d(), y1:20,    x2:72+d(), y2:20,    weight:'medium' },
+      { type:'line', x1:72+d(), y1:20,    x2:72+d(), y2:80,    weight:'medium' },
+      { type:'line', x1:28+d(), y1:80,    x2:72+d(), y2:80,    weight:'medium' },
+      { type:'line', x1:28+d(), y1:20,    x2:28+d(), y2:80,    weight:'medium' },
+      { type:'line', x1:28+d(), y1:50,    x2:72+d(), y2:50,    weight:'thin'   },
+    ];
+    case 11: return [ // 木 — cross + flanking diagonals
+      { type:'line', x1:18+d(), y1:42+d(), x2:82+d(), y2:42+d(), weight:'thick'  },
+      { type:'line', x1:50+d(), y1:18+d(), x2:50+d(), y2:82+d(), weight:'medium' },
+      { type:'line', x1:50+d(), y1:58+d(), x2:22+d(), y2:80+d(), weight:'thin'   },
+      { type:'line', x1:50+d(), y1:58+d(), x2:78+d(), y2:80+d(), weight:'thin'   },
+    ];
+    case 12: return [ // 女 — sweep + two horizontals
+      { type:'sweep', x1:20+d(), y1:38,   x2:80+d(), y2:62,    cx:50+d(), cy:30+d(), weight:'thick'  },
+      { type:'line',  x1:15+d(), y1:50,   x2:85+d(), y2:50,    weight:'medium' },
+      { type:'line',  x1:22+d(), y1:75,   x2:78+d(), y2:75,    weight:'thin'   },
+    ];
+    default: return [ // 水 — vertical with three diagonal pairs
+      { type:'line', x1:50+d(), y1:18,    x2:50+d(), y2:82,    weight:'thick'  },
+      { type:'line', x1:50+d(), y1:35,    x2:25+d(), y2:55,    weight:'thin'   },
+      { type:'line', x1:50+d(), y1:35,    x2:75+d(), y2:55,    weight:'thin'   },
+      { type:'line', x1:50+d(), y1:55,    x2:18+d(), y2:80,    weight:'thin'   },
+      { type:'line', x1:50+d(), y1:55,    x2:82+d(), y2:80,    weight:'thin'   },
+    ];
+  }
 }
 
-function generateStroke(
-  type: ConlangStroke['type'],
-  rnd: () => number,
-  strokeIdx: number,
-  totalStrokes: number
-): ConlangStroke {
-  // Divide the 100×100 viewBox into horizontal bands per stroke
-  const bandH = 80 / totalStrokes;
-  const bandY = 10 + strokeIdx * bandH;
-  const midY = snap(bandY + bandH / 2);
-  const weight: ConlangStroke['weight'] = strokeIdx === 0 ? 'thick' : (rnd() > 0.6 ? 'thin' : 'medium');
-
-  switch (type) {
-    case 'line': {
-      const horiz = rnd() > 0.35;
-      const x1 = snap(12 + rnd() * 20), x2 = snap(68 + rnd() * 20);
-      const y1 = snap(bandY + rnd() * bandH * 0.4);
-      const y2 = horiz ? y1 : snap(bandY + bandH * 0.6 + rnd() * bandH * 0.4);
-      return { type, x1, y1, x2, y2, weight };
-    }
-    case 'curve': {
-      const x1 = snap(10 + rnd() * 15), y1 = snap(bandY + rnd() * bandH * 0.3);
-      const x2 = snap(70 + rnd() * 20), y2 = snap(bandY + bandH * 0.6 + rnd() * bandH * 0.3);
-      const cx = snap(30 + rnd() * 40), cy = snap(bandY + rnd() * bandH);
-      return { type, x1, y1, x2, y2, cx, cy, weight };
-    }
-    case 'arc': {
-      const cx = snap(30 + rnd() * 40), cy = midY;
-      const r = snap(12 + rnd() * 18, 2);
-      const startAngle = snap(-180 + rnd() * 60, 15);
-      const endAngle = snap(0 + rnd() * 120, 15);
-      return { type, cx, cy, r, startAngle, endAngle, weight };
-    }
-    case 'dot': {
-      const cx = snap(25 + rnd() * 50), cy = midY;
-      const r = 3 + Math.floor(rnd() * 3);
-      return { type, cx, cy, r, weight: 'thick' };
-    }
-    case 'hook_r': {
-      const x1 = snap(15 + rnd() * 15), y1 = snap(bandY + rnd() * bandH * 0.2);
-      const x2 = snap(55 + rnd() * 20), y2 = snap(bandY + bandH * 0.7);
-      return { type, x1, y1, x2, y2, weight };
-    }
-    case 'hook_l': {
-      const x1 = snap(70 + rnd() * 15), y1 = snap(bandY + rnd() * bandH * 0.2);
-      const x2 = snap(20 + rnd() * 20), y2 = snap(bandY + bandH * 0.7);
-      return { type, x1, y1, x2, y2, weight };
-    }
-    case 'loop': {
-      const cx = snap(30 + rnd() * 40), cy = midY;
-      const r = snap(8 + rnd() * 12, 2);
-      return { type, cx, cy, r, weight };
-    }
-    case 'sweep': {
-      const x1 = snap(10 + rnd() * 10), y1 = snap(bandY + rnd() * bandH * 0.3);
-      const x2 = snap(70 + rnd() * 20), y2 = snap(bandY + bandH * 0.7);
-      const cx = snap(20 + rnd() * 30), cy = snap(bandY + bandH * 0.5);
-      return { type, x1, y1, x2, y2, cx, cy, weight };
-    }
-    default:
-      return { type: 'line', x1: 15, y1: midY, x2: 85, y2: midY, weight: 'medium' };
+function indicChar(tpl: number, rnd: () => number): TStroke[] {
+  // Sanskrit / Hindi / Devanagari — TOP BAR is the signature feature
+  const d = () => v(0, 3, rnd);
+  const topBar: TStroke = { type:'line', x1:12+d(), y1:28, x2:88+d(), y2:28, weight:'thick' };
+  switch (tpl % 14) {
+    case 0: return [ topBar, // क — bar + hanging vertical + small arc
+      { type:'line', x1:50+d(), y1:28,    x2:50+d(), y2:78,    weight:'medium' },
+      { type:'arc',  cx:65+d(), cy:52,    r:15,   startAngle:-90, endAngle:90,  weight:'medium' },
+    ];
+    case 1: return [ topBar, // ग — bar + hanging loop left
+      { type:'line', x1:38+d(), y1:28,    x2:38+d(), y2:78,    weight:'medium' },
+      { type:'arc',  cx:55+d(), cy:60,    r:18,   startAngle:-100, endAngle:80, weight:'medium' },
+    ];
+    case 2: return [ topBar, // ट — bar + box below
+      { type:'line', x1:30+d(), y1:28,    x2:30+d(), y2:75,    weight:'medium' },
+      { type:'line', x1:30+d(), y1:75,    x2:70+d(), y2:75,    weight:'medium' },
+      { type:'line', x1:70+d(), y1:28,    x2:70+d(), y2:75,    weight:'medium' },
+    ];
+    case 3: return [ topBar, // ण — bar + hook + dot
+      { type:'hook_r', x1:50+d(), y1:28,  x2:50+d(), y2:75,    weight:'medium' },
+      { type:'dot',   cx:70+d(), cy:55,              r:4,        weight:'thick'  },
+    ];
+    case 4: return [ topBar, // ध — bar + two hanging curves
+      { type:'arc',  cx:38+d(), cy:55,    r:18,   startAngle:-90, endAngle:90,  weight:'medium' },
+      { type:'arc',  cx:65+d(), cy:58,    r:15,   startAngle:-90, endAngle:85,  weight:'medium' },
+    ];
+    case 5: return [ topBar, // फ — bar + loop + vertical
+      { type:'loop', cx:50+d(), cy:58,    r:18,                weight:'medium' },
+      { type:'line', x1:50+d(), y1:28,    x2:50+d(), y2:82,    weight:'thin'   },
+    ];
+    case 6: return [ topBar, // झ — bar + S-curve below
+      { type:'curve', x1:30+d(), y1:28,  x2:70+d(), y2:78,  cx:70+d(), cy:48, weight:'medium' },
+      { type:'dot',   cx:35+d(), cy:60,              r:4,        weight:'thick'  },
+    ];
+    case 7: return [ topBar, // भ — bar + square hook
+      { type:'line', x1:35+d(), y1:28,    x2:35+d(), y2:75,    weight:'medium' },
+      { type:'line', x1:35+d(), y1:75,    x2:65+d(), y2:75,    weight:'medium' },
+      { type:'line', x1:65+d(), y1:55,    x2:65+d(), y2:28,    weight:'thin'   },
+    ];
+    case 8: return [ topBar, // ष — bar + three downward curves
+      { type:'arc',  cx:32+d(), cy:55,    r:14,   startAngle:-90, endAngle:90,  weight:'thin'   },
+      { type:'arc',  cx:50+d(), cy:58,    r:14,   startAngle:-90, endAngle:90,  weight:'medium' },
+      { type:'arc',  cx:68+d(), cy:55,    r:14,   startAngle:-90, endAngle:90,  weight:'thin'   },
+    ];
+    case 9: return [ topBar, // ञ — bar + descending sweep + hook
+      { type:'sweep', x1:25+d(), y1:28,  x2:75+d(), y2:72,  cx:30+d(), cy:55,  weight:'medium' },
+      { type:'hook_l', x1:75+d(), y1:45, x2:55+d(), y2:75,                     weight:'thin'   },
+    ];
+    case 10: return [ topBar, // ह — bar + large open arc + small arc
+      { type:'arc',  cx:50+d(), cy:52,    r:24,   startAngle:-110, endAngle:60,  weight:'medium' },
+      { type:'arc',  cx:62+d(), cy:44,    r:10,   startAngle:-70,  endAngle:100, weight:'thin'   },
+    ];
+    case 11: return [ topBar, // ख — bar + cross below
+      { type:'line', x1:50+d(), y1:28,    x2:50+d(), y2:80,    weight:'medium' },
+      { type:'line', x1:22+d(), y1:54,    x2:78+d(), y2:54,    weight:'thin'   },
+      { type:'dot',  cx:50+d(), cy:80,               r:4,        weight:'thick'  },
+    ];
+    case 12: return [ topBar, // घ — bar + two loops
+      { type:'loop', cx:36+d(), cy:56,    r:16,                weight:'medium' },
+      { type:'loop', cx:64+d(), cy:60,    r:12,                weight:'thin'   },
+    ];
+    default: return [ topBar, // ल — bar + leftward arc with dot
+      { type:'arc',  cx:45+d(), cy:58,    r:22,   startAngle:-90, endAngle:120,  weight:'medium' },
+      { type:'dot',  cx:68+d(), cy:42,               r:4,         weight:'thick'  },
+    ];
   }
+}
+
+function arabicChar(tpl: number, rnd: () => number): TStroke[] {
+  // Arabic / Persian — flowing sweeps + diacritical dots
+  const d = () => v(0, 4, rnd);
+  const dots = (n: number, cx: number, cy: number): TStroke[] => {
+    const result: TStroke[] = [];
+    for (let i = 0; i < n; i++) result.push({ type:'dot', cx: cx + i * 10 + d(), cy: cy + d(), r: 3, weight:'thick' });
+    return result;
+  };
+  switch (tpl % 14) {
+    case 0: return [ // ب style — baseline sweep + 1 dot below
+      { type:'sweep', x1:12+d(), y1:52,  x2:88+d(), y2:52,  cx:50+d(), cy:62,  weight:'thick'  },
+      ...dots(1, 44, 68),
+    ];
+    case 1: return [ // ت style — sweep + 2 dots above
+      { type:'sweep', x1:12+d(), y1:52,  x2:88+d(), y2:52,  cx:50+d(), cy:62,  weight:'thick'  },
+      ...dots(2, 38, 35),
+    ];
+    case 2: return [ // ث style — sweep + 3 dots above
+      { type:'sweep', x1:12+d(), y1:52,  x2:88+d(), y2:52,  cx:50+d(), cy:62,  weight:'thick'  },
+      ...dots(3, 30, 33),
+    ];
+    case 3: return [ // ع style — open loop + tail
+      { type:'arc',   cx:45+d(), cy:48,  r:20, startAngle:-120, endAngle:120,   weight:'thick'  },
+      { type:'sweep', x1:65+d(), y1:55,  x2:88+d(), y2:68,  cx:80+d(), cy:55,  weight:'medium' },
+    ];
+    case 4: return [ // ق style — double-hump + 2 dots
+      { type:'arc',   cx:35+d(), cy:48,  r:16, startAngle:-100, endAngle:90,    weight:'medium' },
+      { type:'arc',   cx:62+d(), cy:48,  r:16, startAngle:-90,  endAngle:100,   weight:'medium' },
+      ...dots(2, 38, 75),
+    ];
+    case 5: return [ // ل style — tall hook + base
+      { type:'sweep', x1:12+d(), y1:75,  x2:70+d(), y2:75,  cx:25+d(), cy:30,  weight:'thick'  },
+      { type:'sweep', x1:70+d(), y1:75,  x2:88+d(), y2:65,  cx:80+d(), cy:70,  weight:'medium' },
+    ];
+    case 6: return [ // م style — circle + tail
+      { type:'loop',  cx:42+d(), cy:55,  r:18,                                  weight:'thick'  },
+      { type:'sweep', x1:60+d(), y1:55,  x2:88+d(), y2:68,  cx:78+d(), cy:52,  weight:'medium' },
+    ];
+    case 7: return [ // ص style — D-shape + tail + dot
+      { type:'arc',   cx:42+d(), cy:52,  r:22, startAngle:-90, endAngle:90,     weight:'thick'  },
+      { type:'line',  x1:42+d(), y1:30,  x2:42+d(), y2:74,                     weight:'medium' },
+      { type:'sweep', x1:64+d(), y1:52,  x2:88+d(), y2:65,  cx:80+d(), cy:52,  weight:'medium' },
+    ];
+    case 8: return [ // غ style — open arc + dot above
+      { type:'arc',   cx:50+d(), cy:55,  r:22, startAngle:-120, endAngle:90,    weight:'thick'  },
+      { type:'sweep', x1:72+d(), y1:55,  x2:88+d(), y2:68,  cx:84+d(), cy:60,  weight:'medium' },
+      ...dots(1, 44, 28),
+    ];
+    case 9: return [ // ز style — diagonal drop + loop
+      { type:'sweep', x1:50+d(), y1:25,  x2:70+d(), y2:65,  cx:68+d(), cy:38,  weight:'thick'  },
+      { type:'arc',   cx:52+d(), cy:65,  r:14, startAngle: 90, endAngle:-90,    weight:'medium' },
+    ];
+    case 10: return [ // ك style — two-level stroke
+      { type:'sweep', x1:12+d(), y1:52,  x2:72+d(), y2:52,  cx:40+d(), cy:62,  weight:'thick'  },
+      { type:'line',  x1:72+d(), y1:38,  x2:72+d(), y2:68,                     weight:'medium' },
+      { type:'line',  x1:55+d(), y1:38,  x2:85+d(), y2:38,                     weight:'thin'   },
+    ];
+    case 11: return [ // ن style — half-circle + dot
+      { type:'arc',   cx:50+d(), cy:58,  r:24, startAngle:-180, endAngle:0,     weight:'thick'  },
+      ...dots(1, 46, 30),
+    ];
+    case 12: return [ // ش style — three-finger sweep + 3 dots
+      { type:'curve', x1:22+d(), y1:55,  x2:78+d(), y2:55,  cx:50+d(), cy:72,  weight:'thick'  },
+      ...dots(3, 30, 33),
+    ];
+    default: return [ // ط style — closed loop with inner dot
+      { type:'loop',  cx:45+d(), cy:52,  r:22,                                  weight:'thick'  },
+      { type:'line',  x1:67+d(), y1:38,  x2:88+d(), y2:38,                     weight:'medium' },
+      { type:'line',  x1:88+d(), y1:38,  x2:88+d(), y2:68,                     weight:'medium' },
+    ];
+  }
+}
+
+function slavicChar(tpl: number, rnd: () => number): TStroke[] {
+  // Russian / Greek — angular letterforms, serif-style
+  const d = () => v(0, 4, rnd);
+  switch (tpl % 14) {
+    case 0: return [ // Г — top bar + left vertical
+      { type:'line', x1:22+d(), y1:22,  x2:78+d(), y2:22,    weight:'thick'  },
+      { type:'line', x1:22+d(), y1:22,  x2:22+d(), y2:78,    weight:'medium' },
+    ];
+    case 1: return [ // Д — arch + two descenders
+      { type:'arc',  cx:50+d(), cy:48,  r:26, startAngle:-180, endAngle:0,     weight:'medium' },
+      { type:'line', x1:24+d(), y1:74,  x2:14+d(), y2:84,                     weight:'thin'   },
+      { type:'line', x1:76+d(), y1:74,  x2:86+d(), y2:84,                     weight:'thin'   },
+      { type:'line', x1:24+d(), y1:74,  x2:76+d(), y2:74,                     weight:'medium' },
+    ];
+    case 2: return [ // Ж — two K shapes mirrored
+      { type:'line', x1:50+d(), y1:20,  x2:50+d(), y2:80,    weight:'thick'  },
+      { type:'line', x1:50+d(), y1:38,  x2:22+d(), y2:20,    weight:'medium' },
+      { type:'line', x1:50+d(), y1:38,  x2:22+d(), y2:80,    weight:'medium' },
+      { type:'line', x1:50+d(), y1:38,  x2:78+d(), y2:20,    weight:'medium' },
+      { type:'line', x1:50+d(), y1:38,  x2:78+d(), y2:80,    weight:'medium' },
+    ];
+    case 3: return [ // Щ — three verticals + bottom bar + hook
+      { type:'line', x1:20+d(), y1:22,  x2:20+d(), y2:75,    weight:'medium' },
+      { type:'line', x1:50+d(), y1:22,  x2:50+d(), y2:75,    weight:'medium' },
+      { type:'line', x1:80+d(), y1:22,  x2:80+d(), y2:75,    weight:'medium' },
+      { type:'line', x1:20+d(), y1:75,  x2:80+d(), y2:75,    weight:'thick'  },
+      { type:'line', x1:80+d(), y1:75,  x2:88+d(), y2:82,    weight:'thin'   },
+    ];
+    case 4: return [ // Ф — vertical + circle
+      { type:'line', x1:50+d(), y1:18,  x2:50+d(), y2:82,    weight:'medium' },
+      { type:'loop', cx:50+d(), cy:50,  r:22,                 weight:'thick'  },
+    ];
+    case 5: return [ // Ц — two verticals + bottom hook
+      { type:'line', x1:28+d(), y1:22,  x2:28+d(), y2:75,    weight:'medium' },
+      { type:'line', x1:72+d(), y1:22,  x2:72+d(), y2:75,    weight:'medium' },
+      { type:'line', x1:28+d(), y1:75,  x2:72+d(), y2:75,    weight:'thick'  },
+      { type:'line', x1:72+d(), y1:75,  x2:82+d(), y2:85,    weight:'thin'   },
+    ];
+    case 6: return [ // Ш — three verticals + base
+      { type:'line', x1:20+d(), y1:22,  x2:20+d(), y2:78,    weight:'medium' },
+      { type:'line', x1:50+d(), y1:22,  x2:50+d(), y2:78,    weight:'medium' },
+      { type:'line', x1:80+d(), y1:22,  x2:80+d(), y2:78,    weight:'medium' },
+      { type:'line', x1:20+d(), y1:78,  x2:80+d(), y2:78,    weight:'thick'  },
+    ];
+    case 7: return [ // Λ — inverted V
+      { type:'line', x1:50+d(), y1:18,  x2:18+d(), y2:80,    weight:'thick'  },
+      { type:'line', x1:50+d(), y1:18,  x2:82+d(), y2:80,    weight:'thick'  },
+    ];
+    case 8: return [ // Σ — angled S
+      { type:'line', x1:72+d(), y1:22,  x2:22+d(), y2:22,    weight:'thick'  },
+      { type:'line', x1:22+d(), y1:22,  x2:60+d(), y2:50,    weight:'medium' },
+      { type:'line', x1:60+d(), y1:50,  x2:22+d(), y2:78,    weight:'medium' },
+      { type:'line', x1:22+d(), y1:78,  x2:72+d(), y2:78,    weight:'thick'  },
+    ];
+    case 9: return [ // Ψ — trident
+      { type:'line', x1:50+d(), y1:20,  x2:50+d(), y2:80,    weight:'thick'  },
+      { type:'arc',  cx:50+d(), cy:44,  r:22, startAngle:-180, endAngle:0,    weight:'medium' },
+      { type:'line', x1:18+d(), y1:44,  x2:18+d(), y2:22,    weight:'thin'   },
+      { type:'line', x1:82+d(), y1:44,  x2:82+d(), y2:22,    weight:'thin'   },
+    ];
+    case 10: return [ // Ю — vertical + circle right
+      { type:'line', x1:22+d(), y1:22,  x2:22+d(), y2:78,    weight:'thick'  },
+      { type:'line', x1:22+d(), y1:50,  x2:40+d(), y2:50,    weight:'thin'   },
+      { type:'arc',  cx:60+d(), cy:50,  r:22, startAngle:-180, endAngle:180,  weight:'medium' },
+    ];
+    case 11: return [ // Й — N + top arc
+      { type:'line', x1:22+d(), y1:22,  x2:22+d(), y2:78,    weight:'medium' },
+      { type:'line', x1:78+d(), y1:22,  x2:78+d(), y2:78,    weight:'medium' },
+      { type:'line', x1:22+d(), y1:22,  x2:78+d(), y2:78,    weight:'medium' },
+      { type:'arc',  cx:50+d(), cy:18,  r:18, startAngle:-150, endAngle:-30,  weight:'thin'   },
+    ];
+    case 12: return [ // Π — pi
+      { type:'line', x1:18+d(), y1:22,  x2:82+d(), y2:22,    weight:'thick'  },
+      { type:'line', x1:28+d(), y1:22,  x2:28+d(), y2:82,    weight:'medium' },
+      { type:'line', x1:72+d(), y1:22,  x2:72+d(), y2:82,    weight:'medium' },
+    ];
+    default: return [ // Ω — omega
+      { type:'arc',  cx:50+d(), cy:46,  r:26, startAngle:-180, endAngle:0,    weight:'thick'  },
+      { type:'line', x1:24+d(), y1:72,  x2:18+d(), y2:82,                     weight:'medium' },
+      { type:'line', x1:76+d(), y1:72,  x2:82+d(), y2:82,                     weight:'medium' },
+      { type:'line', x1:18+d(), y1:82,  x2:40+d(), y2:82,                     weight:'thin'   },
+      { type:'line', x1:60+d(), y1:82,  x2:82+d(), y2:82,                     weight:'thin'   },
+    ];
+  }
+}
+
+function latinChar(tpl: number, rnd: () => number): TStroke[] {
+  // Hawaiian / Swahili / Finnish / Turkish / Latin — simpler alphabetic forms
+  const d = () => v(0, 4, rnd);
+  switch (tpl % 14) {
+    case 0: return [
+      { type:'arc',  cx:50+d(), cy:50,  r:26, startAngle:-90,  endAngle:270,  weight:'medium' },
+    ];
+    case 1: return [
+      { type:'line', x1:25+d(), y1:22,  x2:50+d(), y2:78,    weight:'thick'  },
+      { type:'line', x1:75+d(), y1:22,  x2:50+d(), y2:78,    weight:'thick'  },
+      { type:'line', x1:32+d(), y1:52,  x2:68+d(), y2:52,    weight:'thin'   },
+    ];
+    case 2: return [
+      { type:'arc',  cx:48+d(), cy:44,  r:22, startAngle:-90,  endAngle:200,  weight:'medium' },
+      { type:'line', x1:26+d(), y1:44,  x2:26+d(), y2:80,    weight:'medium' },
+    ];
+    case 3: return [
+      { type:'line', x1:22+d(), y1:22,  x2:22+d(), y2:78,    weight:'thick'  },
+      { type:'arc',  cx:46+d(), cy:40,  r:22, startAngle:-90,  endAngle:90,   weight:'medium' },
+      { type:'arc',  cx:46+d(), cy:64,  r:20, startAngle:-90,  endAngle:90,   weight:'medium' },
+    ];
+    case 4: return [
+      { type:'line', x1:22+d(), y1:22,  x2:22+d(), y2:78,    weight:'medium' },
+      { type:'line', x1:78+d(), y1:22,  x2:78+d(), y2:78,    weight:'medium' },
+      { type:'line', x1:22+d(), y1:50,  x2:78+d(), y2:50,    weight:'thick'  },
+    ];
+    case 5: return [
+      { type:'arc',  cx:52+d(), cy:38,  r:18, startAngle:-90,  endAngle:90,   weight:'medium' },
+      { type:'line', x1:34+d(), y1:38,  x2:34+d(), y2:78,    weight:'thick'  },
+      { type:'line', x1:34+d(), y1:78,  x2:78+d(), y2:78,    weight:'medium' },
+    ];
+    case 6: return [
+      { type:'sweep', x1:20+d(), y1:22, x2:80+d(), y2:22, cx:50+d(), cy:15,  weight:'thick'  },
+      { type:'line',  x1:20+d(), y1:22, x2:50+d(), y2:78,                     weight:'medium' },
+      { type:'line',  x1:80+d(), y1:22, x2:50+d(), y2:78,                     weight:'medium' },
+    ];
+    case 7: return [
+      { type:'line', x1:22+d(), y1:22,  x2:22+d(), y2:78,    weight:'medium' },
+      { type:'line', x1:22+d(), y1:22,  x2:78+d(), y2:48,    weight:'thick'  },
+      { type:'line', x1:22+d(), y1:48,  x2:72+d(), y2:48,    weight:'medium' },
+    ];
+    case 8: return [
+      { type:'line', x1:22+d(), y1:22,  x2:78+d(), y2:78,    weight:'thick'  },
+      { type:'line', x1:78+d(), y1:22,  x2:22+d(), y2:78,    weight:'thick'  },
+    ];
+    case 9: return [
+      { type:'arc',  cx:50+d(), cy:42,  r:20, startAngle:-90,  endAngle:270,  weight:'medium' },
+      { type:'line', x1:50+d(), y1:62,  x2:50+d(), y2:85,    weight:'thick'  },
+    ];
+    case 10: return [
+      { type:'line', x1:22+d(), y1:22,  x2:22+d(), y2:78,    weight:'thick'  },
+      { type:'line', x1:22+d(), y1:22,  x2:78+d(), y2:22,    weight:'medium' },
+      { type:'line', x1:22+d(), y1:50,  x2:65+d(), y2:50,    weight:'medium' },
+    ];
+    case 11: return [
+      { type:'line', x1:22+d(), y1:78,  x2:50+d(), y2:22,    weight:'thick'  },
+      { type:'line', x1:78+d(), y1:78,  x2:50+d(), y2:22,    weight:'thick'  },
+      { type:'line', x1:22+d(), y1:78,  x2:78+d(), y2:78,    weight:'medium' },
+    ];
+    case 12: return [
+      { type:'arc',  cx:52+d(), cy:62,  r:20, startAngle:-90,  endAngle:210,  weight:'medium' },
+      { type:'line', x1:52+d(), y1:22,  x2:52+d(), y2:62,    weight:'thick'  },
+      { type:'line', x1:32+d(), y1:44,  x2:72+d(), y2:44,    weight:'thin'   },
+    ];
+    default: return [
+      { type:'line', x1:22+d(), y1:22,  x2:22+d(), y2:78,    weight:'medium' },
+      { type:'arc',  cx:52+d(), cy:50,  r:28, startAngle:-90,  endAngle:90,   weight:'medium' },
+    ];
+  }
+}
+
+// ── Style family picker ────────────────────────────────────────────────────
+
+type StyleFamily = 'cjk' | 'indic' | 'arabic' | 'slavic' | 'latin' | 'mixed';
+
+function getStyleFamily(inspirations: string[]): StyleFamily {
+  const cjk     = ['Chinese','Mandarin','Cantonese','Japanese','Korean'];
+  const indic   = ['Sanskrit','Hindi','Devanagari'];
+  const arabic  = ['Arabic','Persian','Hebrew'];
+  const slavic  = ['Russian','Greek'];
+
+  const scores: Record<StyleFamily, number> = { cjk:0, indic:0, arabic:0, slavic:0, latin:0, mixed:0 };
+  for (const insp of inspirations) {
+    if (cjk.includes(insp))    scores.cjk++;
+    else if (indic.includes(insp))  scores.indic++;
+    else if (arabic.includes(insp)) scores.arabic++;
+    else if (slavic.includes(insp)) scores.slavic++;
+    else scores.latin++;
+  }
+  const top = (Object.entries(scores) as [StyleFamily, number][]).sort((a,b) => b[1]-a[1])[0];
+  // If multiple families have equal high scores, mix
+  const highest = top[1];
+  const winners = (Object.entries(scores) as [StyleFamily, number][]).filter(([,v]) => v === highest && v > 0);
+  if (winners.length > 1) return 'mixed';
+  return highest > 0 ? top[0] : 'latin';
 }
 
 export function generateSymbolSVG(
   index: number,
   inspirations: string[]
 ): { strokes: ConlangStroke[]; svgPath: string } {
-  const rnd = seededRng(index * 7919 + 31337);
-  const hasChinese = inspirations.some(i => ['Chinese', 'Mandarin', 'Cantonese', 'Japanese', 'Korean'].includes(i));
-  const hasCurved = inspirations.some(i => ['Arabic', 'Persian', 'Sanskrit', 'Hindi'].includes(i));
-  const hasAngular = inspirations.some(i => ['Russian', 'Greek', 'Hebrew', 'Finnish'].includes(i));
+  const rnd = seededRng(index * 6521 + 98317);
+  const family = getStyleFamily(inspirations);
+  const tpl = index % 14;
 
-  const strokeCount = 2 + Math.floor(rnd() * 3);
-  const strokes: ConlangStroke[] = [];
+  let strokes: ConlangStroke[];
 
-  for (let s = 0; s < strokeCount; s++) {
-    const type = chooseStrokeType(rnd, hasChinese, hasCurved, hasAngular);
-    strokes.push(generateStroke(type, rnd, s, strokeCount));
+  if (family === 'cjk') {
+    strokes = cjkChar(tpl, rnd);
+  } else if (family === 'indic') {
+    strokes = indicChar(tpl, rnd);
+  } else if (family === 'arabic') {
+    strokes = arabicChar(tpl, rnd);
+  } else if (family === 'slavic') {
+    strokes = slavicChar(tpl, rnd);
+  } else if (family === 'mixed') {
+    // Alternate between two dominant families for a blended feel
+    const families: ((t: number, r: () => number) => ConlangStroke[])[] = [];
+    if (inspirations.some(i => ['Chinese','Mandarin','Cantonese','Japanese','Korean'].includes(i))) families.push(cjkChar);
+    if (inspirations.some(i => ['Sanskrit','Hindi'].includes(i))) families.push(indicChar);
+    if (inspirations.some(i => ['Arabic','Persian','Hebrew'].includes(i))) families.push(arabicChar);
+    if (inspirations.some(i => ['Russian','Greek'].includes(i))) families.push(slavicChar);
+    if (families.length === 0) families.push(latinChar);
+    strokes = families[index % families.length](tpl, rnd);
+  } else {
+    strokes = latinChar(tpl, rnd);
   }
 
   return { strokes, svgPath: compileSvgPath(strokes) };
