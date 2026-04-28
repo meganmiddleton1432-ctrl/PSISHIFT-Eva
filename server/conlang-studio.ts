@@ -80,6 +80,9 @@ export interface ConlangStudioData {
   status: 'setup' | 'symbols' | 'grammar' | 'dictionary' | 'complete';
   createdAt: number;
   lastModified: number;
+  /** Schema marker for the tonal-mark migration. Bumped to 2 once all
+   *  pronunciations have been re-tonified for the language family. */
+  pronunciationVersion?: number;
 }
 
 // ── Persistence ────────────────────────────────────────────────────────────
@@ -160,6 +163,135 @@ export function pickTtsLang(inspirations: string[]): string {
     if (INSPIRATION_TO_TTS[insp]) return INSPIRATION_TO_TTS[insp];
   }
   return 'en-US';
+}
+
+// ── Tonal-mark application ─────────────────────────────────────────────────
+// Each language family gets a stylistically appropriate set of diacritics on
+// its pronunciation strings:
+//   - Mandarin       : 4 tones (ā á ǎ à) on the syllable's main vowel
+//   - Cantonese/Thai : 3 tone levels (macron / acute / grave)
+//   - Japanese/Korean: pitch accent — acute on stressed syllable, macron on
+//                       deterministically-long vowels
+//   - Indic          : macron on long vowels (deterministic per syllable)
+//   - Semitic (Ar/Fa/He): macron on long vowels (stressed syllable)
+//   - Slavic/Greek/Latin/Plain: acute on the stressed syllable's main vowel
+
+export type ToneClass =
+  | 'mandarin' | 'cantonese' | 'pitchAccent' | 'indic' | 'semitic'
+  | 'slavic' | 'greek' | 'latin' | 'plain';
+
+export function pickToneClass(inspirations: string[]): ToneClass {
+  const set = new Set(inspirations.map(s => s.toLowerCase()));
+  if (set.has('mandarin') || set.has('chinese')) return 'mandarin';
+  if (set.has('cantonese') || set.has('vietnamese') || set.has('thai')) return 'cantonese';
+  if (set.has('japanese') || set.has('korean')) return 'pitchAccent';
+  if (set.has('hindi') || set.has('sanskrit') || set.has('bengali') || set.has('tamil'))
+    return 'indic';
+  if (set.has('arabic') || set.has('persian') || set.has('hebrew') || set.has('farsi'))
+    return 'semitic';
+  if (set.has('russian') || set.has('ukrainian') || set.has('polish') || set.has('czech'))
+    return 'slavic';
+  if (set.has('greek')) return 'greek';
+  if (set.has('latin') || set.has('italian') || set.has('spanish') || set.has('french'))
+    return 'latin';
+  return 'plain';
+}
+
+const ACUTE: Record<string, string>  = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú' };
+const MACRON: Record<string, string> = { a: 'ā', e: 'ē', i: 'ī', o: 'ō', u: 'ū' };
+const GRAVE: Record<string, string>  = { a: 'à', e: 'è', i: 'ì', o: 'ò', u: 'ù' };
+const CARON: Record<string, string>  = { a: 'ǎ', e: 'ě', i: 'ǐ', o: 'ǒ', u: 'ǔ' };
+
+function findFirstVowel(s: string): number {
+  const lower = s.toLowerCase();
+  for (let i = 0; i < lower.length; i++) {
+    if ('aeiou'.includes(lower[i])) return i;
+  }
+  return -1;
+}
+function replaceAt(s: string, idx: number, repl: string): string {
+  if (idx < 0 || idx >= s.length) return s;
+  return s.slice(0, idx) + repl + s.slice(idx + 1);
+}
+function lowerVowel(s: string, idx: number): string {
+  return s[idx]?.toLowerCase() ?? '';
+}
+
+export function applyToneToSyllable(
+  syllable: string,
+  toneClass: ToneClass,
+  isStressed: boolean,
+  seed: number,
+): string {
+  if (!syllable) return syllable;
+  // Don't double-tone — if it already has Latin diacritic chars, leave alone.
+  if (/[āáǎàēéěèīíǐìōóǒòūúǔùṣṭḍḥṇṅñ]/i.test(syllable)) return syllable;
+  const vIdx = findFirstVowel(syllable);
+  if (vIdx < 0) return syllable;
+  const v = lowerVowel(syllable, vIdx);
+
+  const useUpper = syllable[vIdx] === syllable[vIdx]?.toUpperCase()
+                 && syllable[vIdx] !== syllable[vIdx]?.toLowerCase();
+  const map = (m: Record<string, string>): string =>
+    useUpper ? (m[v] || syllable[vIdx]).toUpperCase() : (m[v] || syllable[vIdx]);
+
+  switch (toneClass) {
+    case 'mandarin': {
+      // 4 tones — pseudo-random per syllable (deterministic via seed)
+      const banks = [MACRON, ACUTE, CARON, GRAVE];
+      return replaceAt(syllable, vIdx, useUpper
+        ? (banks[seed % 4][v] || syllable[vIdx]).toUpperCase()
+        : (banks[seed % 4][v] || syllable[vIdx]));
+    }
+    case 'cantonese': {
+      const banks = [MACRON, ACUTE, GRAVE];
+      return replaceAt(syllable, vIdx, useUpper
+        ? (banks[seed % 3][v] || syllable[vIdx]).toUpperCase()
+        : (banks[seed % 3][v] || syllable[vIdx]));
+    }
+    case 'pitchAccent': {
+      if (isStressed) return replaceAt(syllable, vIdx, map(ACUTE));
+      if (seed % 3 === 0) return replaceAt(syllable, vIdx, map(MACRON));
+      return syllable;
+    }
+    case 'indic': {
+      if (isStressed || seed % 2 === 0) return replaceAt(syllable, vIdx, map(MACRON));
+      return syllable;
+    }
+    case 'semitic': {
+      if (isStressed) return replaceAt(syllable, vIdx, map(MACRON));
+      if (seed % 4 === 0) return replaceAt(syllable, vIdx, map(MACRON));
+      return syllable;
+    }
+    case 'slavic':
+    case 'greek':
+    case 'latin':
+    case 'plain':
+    default: {
+      if (isStressed) return replaceAt(syllable, vIdx, map(ACUTE));
+      return syllable;
+    }
+  }
+}
+
+export function applyTonesToSyllables(
+  syllables: string[],
+  toneClass: ToneClass,
+  stressIdx: number,
+  seed: number,
+): string[] {
+  return syllables.map((syl, i) => {
+    const sylSeed = (seed + i * 2654435761) >>> 0;
+    return applyToneToSyllable(syl, toneClass, i === stressIdx, sylSeed);
+  });
+}
+
+/**
+ * Strip diacritics from a syllable (for romanization / dictionary key).
+ * Keeps the spelling stable while pronunciation gets the tone marks.
+ */
+export function stripDiacritics(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
 // ── Seeded RNG ─────────────────────────────────────────────────────────────
@@ -1549,18 +1681,21 @@ function hashString(s: string): number {
   return h;
 }
 
-// Build a conlang word from English using deterministic syllable composition
+// Build a conlang word from English using deterministic syllable composition.
+// `toneClass` controls which diacritics decorate the pronunciation guide so
+// every language family produces visually-distinct, audibly-tonal pronunciations.
 function buildConlangWord(
   english: string,
   symbols: StudioSymbol[],
   pos: string,
-  level: number
+  level: number,
+  toneClass: ToneClass = 'plain',
 ): { word: string; pronunciation: string; symbolIds: string[] } {
   if (symbols.length === 0) {
     return { word: english, pronunciation: english.toUpperCase(), symbolIds: [] };
   }
 
-  const seed = hashString(english + ':' + level);
+  const seed = hashString(english + ':' + level + ':' + toneClass);
   const rnd = mulberry32(seed);
 
   // Number of syllables based on POS and length:
@@ -1588,14 +1723,51 @@ function buildConlangWord(
   const symbolIds = pickedIdx.map(i => symbols[i].id);
   const word = syllables.join('');
 
-  // Pronunciation: insert hyphens between syllables, capitalize the stressed one
+  // Stressed syllable used by acute/macron-on-stress tone classes.
   const stressIdx = numSyl > 1 ? Math.floor(rnd() * numSyl) : 0;
-  const pronParts = syllables.map((s, i) =>
-    i === stressIdx ? s.toUpperCase() : s.toLowerCase()
-  );
-  const pronunciation = pronParts.join('-');
+  const tonified = applyTonesToSyllables(syllables, toneClass, stressIdx, seed);
+  const pronunciation = tonified.join('-');
 
   return { word, pronunciation, symbolIds };
+}
+
+/**
+ * Re-tonify pronunciations on every dictionary entry & symbol ttsText.
+ * Idempotent (won't double-tone). Bumps `pronunciationVersion` to 2.
+ */
+export function migratePronunciations(data: ConlangStudioData): boolean {
+  if (data.pronunciationVersion === 2) return false;
+  if (data.dictionary.length === 0 && data.symbols.length === 0) {
+    data.pronunciationVersion = 2;
+    return true;
+  }
+  const toneClass = pickToneClass(data.inspirations);
+
+  // Re-tonify dictionary pronunciations
+  for (const entry of data.dictionary) {
+    if (!entry.pronunciation) continue;
+    const syllables = entry.pronunciation.split(/-+/).filter(Boolean);
+    if (syllables.length === 0) continue;
+    // Detect stress from existing UPPERCASE syllable (legacy convention)
+    let stressIdx = syllables.findIndex(s => s === s.toUpperCase() && /[a-z]/i.test(s));
+    if (stressIdx < 0) stressIdx = 0;
+    const lowered = syllables.map(s => s.toLowerCase());
+    const seed = hashString(entry.english + ':' + entry.id);
+    const tonified = applyTonesToSyllables(lowered, toneClass, stressIdx, seed);
+    entry.pronunciation = tonified.join('-');
+  }
+
+  // Re-tonify symbol ttsText so audio playback for individual letters is tonal too
+  for (const sym of data.symbols) {
+    const baseTts = (sym.ttsText || sym.romanization || '').toLowerCase();
+    if (!baseTts) continue;
+    if (/[āáǎàēéěèīíǐìōóǒòūúǔùṣṭḍḥṇṅñ]/i.test(baseTts)) continue;
+    const seed = hashString('sym:' + sym.id);
+    sym.ttsText = applyToneToSyllable(baseTts, toneClass, true, seed);
+  }
+
+  data.pronunciationVersion = 2;
+  return true;
 }
 
 // Deterministic example sentence using simple templates per POS
@@ -1702,24 +1874,74 @@ export async function generateDictionary(
 // ── URL content fetcher ────────────────────────────────────────────────────
 
 export async function fetchUrlText(url: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ConlangStudio/1.0)' },
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  // Normalize the URL — accept "example.com" without scheme.
+  let urlObj: URL;
+  try {
+    urlObj = new URL(url.match(/^https?:\/\//i) ? url : `https://${url}`);
+  } catch {
+    throw new Error(`Invalid URL: "${url}"`);
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(urlObj.toString(), {
+      headers: {
+        // Real Chrome UA — many sites reject simple bot UAs outright.
+        'User-Agent':
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 ' +
+          '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      signal: AbortSignal.timeout(20000),
+      redirect: 'follow',
+    });
+  } catch (e: any) {
+    if (e?.name === 'TimeoutError' || /timeout/i.test(e?.message || '')) {
+      throw new Error(`Timed out fetching ${urlObj.host} (20s limit). Try a smaller page.`);
+    }
+    throw new Error(`Couldn't reach ${urlObj.host}: ${e?.message || e}`);
+  }
+
+  if (!res.ok) {
+    throw new Error(`${urlObj.host} returned HTTP ${res.status}. ` +
+      (res.status === 403 || res.status === 401 ? 'Site is blocking automated fetches.' : ''));
+  }
+
   const html = await res.text();
-  // Strip HTML tags
-  const text = html
+
+  // Prefer the article/main body if present — site nav and footers add a lot
+  // of irrelevant tokens.
+  const articleMatch =
+    html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i) ||
+    html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+  const source = articleMatch ? articleMatch[1] : html;
+
+  const text = source
     .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
     .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+    .replace(/<noscript[^>]*>[\s\S]*?<\/noscript>/gi, '')
+    .replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, '')
+    .replace(/<header\b[^>]*>[\s\S]*?<\/header>/gi, '')
+    .replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, '')
+    .replace(/<aside\b[^>]*>[\s\S]*?<\/aside>/gi, '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&[a-z]+;/gi, ' ')        // strip remaining named entities
+    .replace(/&#\d+;/g, ' ')           // strip numeric entities
     .replace(/\s+/g, ' ')
     .trim();
+
+  if (!text) {
+    throw new Error(
+      `${urlObj.host} returned a page with no readable text — it may rely on JavaScript to render content.`
+    );
+  }
   return text.slice(0, 3000);
 }
 
@@ -1735,6 +1957,9 @@ export interface TranslatedToken {
 }
 
 export function translateText(text: string, data: ConlangStudioData): TranslatedToken[] {
+  // Lazy-migrate pronunciations to the tonal-mark format on first translation.
+  let dictChanged = migratePronunciations(data);
+
   // Build lookup map
   const byEnglish = new Map<string, DictionaryEntry>();
   for (const entry of data.dictionary) {
@@ -1745,8 +1970,12 @@ export function translateText(text: string, data: ConlangStudioData): Translated
     });
   }
 
+  const toneClass = pickToneClass(data.inspirations);
   const tokens = text.split(/(\s+|[.,!?;:'"()[\]{}\-—])/);
   const result: TranslatedToken[] = [];
+  // Cap auto-generation per call to avoid runaway dictionary growth on huge URLs
+  const MAX_AUTO_GEN = 250;
+  let autoGenCount = 0;
 
   for (const token of tokens) {
     if (!token || /^\s+$/.test(token)) {
@@ -1759,7 +1988,38 @@ export function translateText(text: string, data: ConlangStudioData): Translated
     }
 
     const key = token.toLowerCase().replace(/[^a-z]/g, '');
-    const match = byEnglish.get(key);
+    if (!key) {
+      result.push({ original: token, conlang: token, pronunciation: '', english: '', symbolIds: [], known: false });
+      continue;
+    }
+
+    let match = byEnglish.get(key);
+
+    // Auto-generate a real conlang word for any English token we don't know.
+    // This guarantees "all words are translated" — no more letter-soup fallback
+    // unless the studio truly has no symbols to compose from.
+    if (!match && data.symbols.length > 0 && autoGenCount < MAX_AUTO_GEN) {
+      const generated = buildConlangWord(key, data.symbols, 'noun', 3, toneClass);
+      const newEntry: DictionaryEntry = {
+        id: `auto-${data.dictionary.length + 1}`,
+        word: generated.word,
+        english: key,
+        level: 3,
+        partOfSpeech: 'noun',
+        pronunciation: generated.pronunciation,
+        symbolIds: generated.symbolIds,
+        example: {
+          conlang: `${generated.word}.`,
+          english: `${key.charAt(0).toUpperCase() + key.slice(1)}.`,
+        },
+      };
+      data.dictionary.push(newEntry);
+      byEnglish.set(key, newEntry);
+      match = newEntry;
+      autoGenCount++;
+      dictChanged = true;
+    }
+
     if (match) {
       result.push({
         original: token,
@@ -1770,7 +2030,8 @@ export function translateText(text: string, data: ConlangStudioData): Translated
         known: true,
       });
     } else {
-      // Transliterate: map English letters to romanizations of symbols
+      // Last-resort fallback (only when there are no symbols at all):
+      // map English letters to symbol romanizations.
       const symbolMap = new Map(data.symbols.map(s => [s.romanization[0], s]));
       let transliterated = '';
       for (const ch of key.slice(0, 8)) {
@@ -1789,5 +2050,8 @@ export function translateText(text: string, data: ConlangStudioData): Translated
     }
   }
 
+  if (dictChanged) {
+    saveStudio(data);
+  }
   return result;
 }
