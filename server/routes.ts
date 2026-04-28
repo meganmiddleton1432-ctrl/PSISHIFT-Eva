@@ -1963,6 +1963,117 @@ export async function registerRoutes(
     catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
+  // ── Conlang Studio ────────────────────────────────────────────────────────
+  {
+    const {
+      loadStudio, saveStudio, resetStudio, pickTtsLang,
+      generateSymbolSVG, generateSymbolSemantics,
+      generateGrammarRules, generateDictionary,
+      fetchUrlText, translateText,
+    } = await import('./conlang-studio');
+
+    app.get('/api/studio/conlang', (_req, res) => {
+      try { res.json(loadStudio()); }
+      catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.post('/api/studio/conlang/setup', (req, res) => {
+      try {
+        const data = loadStudio();
+        const { languageName, languageDescription, inspirations, scriptStyle, wordOrder, toneLanguage } = req.body;
+        data.languageName = languageName ?? data.languageName;
+        data.languageDescription = languageDescription ?? data.languageDescription;
+        data.inspirations = inspirations ?? data.inspirations;
+        data.scriptStyle = scriptStyle ?? data.scriptStyle;
+        data.wordOrder = wordOrder ?? data.wordOrder;
+        data.toneLanguage = toneLanguage ?? data.toneLanguage;
+        data.ttsLang = pickTtsLang(data.inspirations);
+        if (data.status === 'setup') data.status = 'symbols';
+        saveStudio(data);
+        res.json(data);
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.post('/api/studio/conlang/generate-symbols', async (req, res) => {
+      try {
+        const data = loadStudio();
+        const count = Math.min(req.body.count ?? 40, 60);
+        const semantics = await generateSymbolSemantics(data.inspirations, data.scriptStyle, count);
+        data.symbols = semantics.map((sem, i) => {
+          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations);
+          return {
+            id: `sym-${i.toString().padStart(3, '0')}`,
+            romanization: sem.romanization,
+            meaning: sem.meaning,
+            phoneme: sem.phoneme,
+            ttsText: sem.ttsText,
+            category: sem.category,
+            strokes,
+            svgPath,
+          };
+        });
+        data.status = 'grammar';
+        saveStudio(data);
+        res.json(data);
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.post('/api/studio/conlang/generate-grammar', async (req, res) => {
+      try {
+        const data = loadStudio();
+        data.grammar = await generateGrammarRules(
+          data.languageName, data.inspirations, data.wordOrder, data.toneLanguage
+        );
+        data.status = 'dictionary';
+        saveStudio(data);
+        res.json(data);
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.post('/api/studio/conlang/generate-dictionary', async (req, res) => {
+      try {
+        const data = loadStudio();
+        data.dictionary = await generateDictionary(
+          data.languageName, data.inspirations, data.symbols, data.wordOrder
+        );
+        data.status = 'complete';
+        saveStudio(data);
+        res.json(data);
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.post('/api/studio/conlang/translate-text', (req, res) => {
+      try {
+        const data = loadStudio();
+        const tokens = translateText(req.body.text ?? '', data);
+        res.json({ tokens });
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.post('/api/studio/conlang/translate-url', async (req, res) => {
+      try {
+        const data = loadStudio();
+        const text = await fetchUrlText(req.body.url);
+        const tokens = translateText(text, data);
+        res.json({ tokens, sourceText: text });
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.post('/api/studio/conlang/reset', (_req, res) => {
+      try { res.json(resetStudio()); }
+      catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.get('/api/studio/conlang/export', (_req, res) => {
+      try {
+        const data = loadStudio();
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Content-Disposition', `attachment; filename="${data.languageName || 'conlang'}-studio.json"`);
+        res.send(JSON.stringify(data, null, 2));
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+  }
+
   // Load saved state from database on startup
   await initializeState();
   
