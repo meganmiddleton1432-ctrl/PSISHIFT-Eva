@@ -6,7 +6,7 @@
     "Arabic",
     "Persian"
   ],
-  "scriptStyle": "phonemic",
+  "scriptStyle": "logographic",
   "wordOrder": "SVO",
   "toneLanguage": true,
   "phonologyNotes": "",
@@ -14,10 +14,10 @@
   "symbols": [
     {
       "id": "sym-000",
-      "romanization": "arh",
-      "meaning": "earth",
-      "phoneme": "/aʕ/",
-      "ttsText": "ar-h",
+      "romanization": "shu",
+      "meaning": "moon",
+      "phoneme": "/ʃu/",
+      "ttsText": "shoo",
       "category": "nature",
       "strokes": [
         {
@@ -42,10 +42,10 @@
     },
     {
       "id": "sym-001",
-      "romanization": "nri",
-      "meaning": "watch",
-      "phoneme": "/nri/",
-      "ttsText": "nree",
+      "romanization": "mwi",
+      "meaning": "flow",
+      "phoneme": "/mwi/",
+      "ttsText": "mwee",
       "category": "action",
       "strokes": [
         {
@@ -77,10 +77,10 @@
     },
     {
       "id": "sym-002",
-      "romanization": "khri",
-      "meaning": "knowledge",
-      "phoneme": "/χi/",
-      "ttsText": "khree",
+      "romanization": "ghn",
+      "meaning": "sound",
+      "phoneme": "/ʁn/",
+      "ttsText": "ghen",
       "category": "concept",
       "strokes": [
         {
@@ -119,10 +119,10 @@
     },
     {
       "id": "sym-003",
-      "romanization": "shu",
-      "meaning": "courage",
-      "phoneme": "/ʃu/",
-      "ttsText": "shoo",
+      "romanization": "hwa",
+      "meaning": "shame",
+      "phoneme": "/ħwa/",
+      "ttsText": "hwah",
       "category": "emotion",
       "strokes": [
         {
@@ -149,10 +149,10 @@
     },
     {
       "id": "sym-004",
-      "romanization": "saa",
-      "meaning": "few",
-      "phoneme": "/sˤa/",
-      "ttsText": "sah",
+      "romanization": "kfa",
+      "meaning": "last",
+      "phoneme": "/kfa/",
+      "ttsText": "kfah",
       "category": "quantity",
       "strokes": [
         {
@@ -192,10 +192,10 @@
     },
     {
       "id": "sym-005",
-      "romanization": "yaa",
-      "meaning": "still",
-      "phoneme": "/jaː/",
-      "ttsText": "yah",
+      "romanization": "qha",
+      "meaning": "there",
+      "phoneme": "/qa/",
+      "ttsText": "kah",
       "category": "grammar",
       "strokes": [
         {
@@ -223,10 +223,10 @@
     },
     {
       "id": "sym-006",
-      "romanization": "dha",
-      "meaning": "after",
-      "phoneme": "/ðˤa/",
-      "ttsText": "dhah",
+      "romanization": "khri",
+      "meaning": "until",
+      "phoneme": "/χi/",
+      "ttsText": "khree",
       "category": "time",
       "strokes": [
         {
@@ -251,10 +251,10 @@
     },
     {
       "id": "sym-007",
-      "romanization": "ghra",
-      "meaning": "vast",
-      "phoneme": "/ʁa/",
-      "ttsText": "grah",
+      "romanization": "hru",
+      "meaning": "shallow",
+      "phoneme": "/ħu/",
+      "ttsText": "hhoo",
       "category": "space",
       "strokes": [
         {
@@ -289,10 +289,10 @@
     },
     {
       "id": "sym-008",
-      "romanization": "fra",
-      "meaning": "tree",
-      "phoneme": "/fra/",
-      "ttsText": "frah",
+      "romanization": "mra",
+      "meaning": "river",
+      "phoneme": "/mra/",
+      "ttsText": "mrah",
       "category": "nature",
       "strokes": [
         {
@@ -326,10 +326,10 @@
     },
     {
       "id": "sym-009",
-      "romanization": "lhi",
-      "meaning": "flow",
-      "phoneme": "/ɫi/",
-      "ttsText": "lhee",
+      "romanization": "kha",
+      "meaning": "run",
+      "phoneme": "/χa/",
+      "ttsText": "khah",
       "category": "action",
       "strokes": [
         {
@@ -356,10 +356,10 @@
     },
     {
       "id": "sym-010",
-      "romanization": "waa",
-      "meaning": "origin",
-      "phoneme": "/waː/",
-      "ttsText": "wah",
+      "romanization": "ghru",
+      "meaning": "memory",
+      "phoneme": "/ʁu/",
+      "ttsText": "groo",
       "category": "concept",
       "strokes": [
         {
@@ -393,10 +393,10 @@
     },
     {
       "id": "sym-011",
-      "romanization": "khu",
-      "meaning": "envy",
-      "phoneme": "/χu/",
-      "ttsText": "khoo",
+      "romanization": "arh",
+      "meaning": "fear",
+      "phoneme": "/aʕ/",
+      "ttsText": "ar-h",
       "category": "emotion",
       "strokes": [
         {
@@ -420,10 +420,10 @@
     },
     {
       "id": "sym-012",
-      "romanization": "qhi",
-      "meaning": "some",
-      "phoneme": "/qi/",
-      "ttsText": "kee",
+      "romanization": "fri",
+      "meaning": "plenty",
+      "phoneme": "/fri/",
+      "ttsText": "free",
       "category": "quantity",
       "strokes": [
         {
@@ -462,10 +462,10 @@
     },
     {
       "id": "sym-013",
-      "romanization": "yuu",
-      "meaning": "at",
-      "phoneme": "/juː/",
-      "ttsText": "yoo",
+      "romanization": "shmi",
+      "meaning": "or",
+      "phoneme": "/ʃmi/",
+      "ttsText": "shmee",
       "category": "grammar",
       "strokes": [
         {
@@ -496,10 +496,10 @@
     },
     {
       "id": "sym-014",
-      "romanization": "hru",
-      "meaning": "cycle",
-      "phoneme": "/ħu/",
-      "ttsText": "hhoo",
+      "romanization": "nra",
+      "meaning": "day",
+      "phoneme": "/nra/",
+      "ttsText": "nrah",
       "category": "time",
       "strokes": [
         {
@@ -524,10 +524,10 @@
     },
     {
       "id": "sym-015",
-      "romanization": "nra",
-      "meaning": "left",
-      "phoneme": "/nra/",
-      "ttsText": "nrah",
+      "romanization": "tha",
+      "meaning": "right",
+      "phoneme": "/θa/",
+      "ttsText": "thah",
       "category": "space",
       "strokes": [
         {
@@ -559,10 +559,10 @@
     },
     {
       "id": "sym-016",
-      "romanization": "ghru",
-      "meaning": "seed",
-      "phoneme": "/ʁu/",
-      "ttsText": "groo",
+      "romanization": "dha",
+      "meaning": "cloud",
+      "phoneme": "/ðˤa/",
+      "ttsText": "dhah",
       "category": "nature",
       "strokes": [
         {
@@ -601,10 +601,10 @@
     },
     {
       "id": "sym-017",
-      "romanization": "fru",
-      "meaning": "sing",
-      "phoneme": "/fru/",
-      "ttsText": "froo",
+      "romanization": "nwa",
+      "meaning": "release",
+      "phoneme": "/nwa/",
+      "ttsText": "nwah",
       "category": "action",
       "strokes": [
         {
@@ -631,10 +631,10 @@
     },
     {
       "id": "sym-018",
-      "romanization": "hra",
-      "meaning": "meaning",
-      "phoneme": "/ħa/",
-      "ttsText": "hhah",
+      "romanization": "fra",
+      "meaning": "answer",
+      "phoneme": "/fra/",
+      "ttsText": "frah",
       "category": "concept",
       "strokes": [
         {
@@ -674,10 +674,10 @@
     },
     {
       "id": "sym-019",
-      "romanization": "urh",
-      "meaning": "tenderness",
-      "phoneme": "/uʕ/",
-      "ttsText": "ur-h",
+      "romanization": "suu",
+      "meaning": "courage",
+      "phoneme": "/sˤu/",
+      "ttsText": "soo",
       "category": "emotion",
       "strokes": [
         {
@@ -705,10 +705,10 @@
     },
     {
       "id": "sym-020",
-      "romanization": "mri",
-      "meaning": "plenty",
-      "phoneme": "/mri/",
-      "ttsText": "mree",
+      "romanization": "thi",
+      "meaning": "few",
+      "phoneme": "/θi/",
+      "ttsText": "thee",
       "category": "quantity",
       "strokes": [
         {
@@ -733,10 +733,10 @@
     },
     {
       "id": "sym-021",
-      "romanization": "suu",
-      "meaning": "because",
-      "phoneme": "/sˤu/",
-      "ttsText": "soo",
+      "romanization": "khru",
+      "meaning": "if",
+      "phoneme": "/χu/",
+      "ttsText": "khroo",
       "category": "grammar",
       "strokes": [
         {
@@ -771,10 +771,10 @@
     },
     {
       "id": "sym-022",
-      "romanization": "sha",
-      "meaning": "night",
-      "phoneme": "/ʃa/",
-      "ttsText": "shah",
+      "romanization": "rba",
+      "meaning": "dawn",
+      "phoneme": "/rba/",
+      "ttsText": "r-bah",
       "category": "time",
       "strokes": [
         {
@@ -808,10 +808,10 @@
     },
     {
       "id": "sym-023",
-      "romanization": "khru",
-      "meaning": "between",
-      "phoneme": "/χu/",
-      "ttsText": "khroo",
+      "romanization": "sha",
+      "meaning": "left",
+      "phoneme": "/ʃa/",
+      "ttsText": "shah",
       "category": "space",
       "strokes": [
         {
@@ -838,10 +838,10 @@
     },
     {
       "id": "sym-024",
-      "romanization": "wii",
-      "meaning": "wind",
-      "phoneme": "/wiː/",
-      "ttsText": "wee",
+      "romanization": "lha",
+      "meaning": "seed",
+      "phoneme": "/ɫa/",
+      "ttsText": "lhah",
       "category": "nature",
       "strokes": [
         {
@@ -875,10 +875,10 @@
     },
     {
       "id": "sym-025",
-      "romanization": "zhi",
-      "meaning": "climb",
-      "phoneme": "/ʒi/",
-      "ttsText": "zhee",
+      "romanization": "shma",
+      "meaning": "walk",
+      "phoneme": "/ʃma/",
+      "ttsText": "shmah",
       "category": "action",
       "strokes": [
         {
@@ -902,10 +902,10 @@
     },
     {
       "id": "sym-026",
-      "romanization": "rba",
-      "meaning": "beauty",
-      "phoneme": "/rba/",
-      "ttsText": "r-bah",
+      "romanization": "ghri",
+      "meaning": "origin",
+      "phoneme": "/ʁi/",
+      "ttsText": "gree",
       "category": "concept",
       "strokes": [
         {
@@ -944,10 +944,10 @@
     },
     {
       "id": "sym-027",
-      "romanization": "sii",
-      "meaning": "joy",
-      "phoneme": "/sˤi/",
-      "ttsText": "see",
+      "romanization": "nri",
+      "meaning": "serenity",
+      "phoneme": "/nri/",
+      "ttsText": "nree",
       "category": "emotion",
       "strokes": [
         {
@@ -978,10 +978,10 @@
     },
     {
       "id": "sym-028",
-      "romanization": "mra",
-      "meaning": "enough",
-      "phoneme": "/mra/",
-      "ttsText": "mrah",
+      "romanization": "waa",
+      "meaning": "three",
+      "phoneme": "/waː/",
+      "ttsText": "wah",
       "category": "quantity",
       "strokes": [
         {
@@ -1006,10 +1006,10 @@
     },
     {
       "id": "sym-029",
-      "romanization": "qha",
-      "meaning": "on",
-      "phoneme": "/qa/",
-      "ttsText": "kah",
+      "romanization": "hri",
+      "meaning": "but",
+      "phoneme": "/ħi/",
+      "ttsText": "hhee",
       "category": "grammar",
       "strokes": [
         {
@@ -1041,10 +1041,10 @@
     },
     {
       "id": "sym-030",
-      "romanization": "dhi",
-      "meaning": "during",
-      "phoneme": "/ðˤi/",
-      "ttsText": "dhee",
+      "romanization": "hwi",
+      "meaning": "morning",
+      "phoneme": "/ħwi/",
+      "ttsText": "hwee",
       "category": "time",
       "strokes": [
         {
@@ -1083,10 +1083,10 @@
     },
     {
       "id": "sym-031",
-      "romanization": "tha",
-      "meaning": "corner",
-      "phoneme": "/θa/",
-      "ttsText": "thah",
+      "romanization": "zha",
+      "meaning": "below",
+      "phoneme": "/ʒa/",
+      "ttsText": "zhah",
       "category": "space",
       "strokes": [
         {
@@ -1113,10 +1113,10 @@
     },
     {
       "id": "sym-032",
-      "romanization": "hwa",
-      "meaning": "flower",
-      "phoneme": "/ħwa/",
-      "ttsText": "hwah",
+      "romanization": "thu",
+      "meaning": "star",
+      "phoneme": "/θu/",
+      "ttsText": "thoo",
       "category": "nature",
       "strokes": [
         {
@@ -1157,7 +1157,7 @@
     {
       "id": "sym-033",
       "romanization": "shi",
-      "meaning": "speak",
+      "meaning": "sit",
       "phoneme": "/ʃi/",
       "ttsText": "shee",
       "category": "action",
@@ -1187,10 +1187,10 @@
     },
     {
       "id": "sym-034",
-      "romanization": "khra",
-      "meaning": "chaos",
-      "phoneme": "/χa/",
-      "ttsText": "khrah",
+      "romanization": "qho",
+      "meaning": "center",
+      "phoneme": "/qo/",
+      "ttsText": "koh",
       "category": "concept",
       "strokes": [
         {
@@ -1215,10 +1215,10 @@
     },
     {
       "id": "sym-035",
-      "romanization": "qho",
-      "meaning": "warmth",
-      "phoneme": "/qo/",
-      "ttsText": "koh",
+      "romanization": "sii",
+      "meaning": "contentment",
+      "phoneme": "/sˤi/",
+      "ttsText": "see",
       "category": "emotion",
       "strokes": [
         {
@@ -1253,10 +1253,10 @@
     },
     {
       "id": "sym-036",
-      "romanization": "irh",
-      "meaning": "less",
-      "phoneme": "/iʕ/",
-      "ttsText": "ir-h",
+      "romanization": "urh",
+      "meaning": "single",
+      "phoneme": "/uʕ/",
+      "ttsText": "ur-h",
       "category": "quantity",
       "strokes": [
         {
@@ -1290,10 +1290,10 @@
     },
     {
       "id": "sym-037",
-      "romanization": "zha",
-      "meaning": "already",
-      "phoneme": "/ʒa/",
-      "ttsText": "zhah",
+      "romanization": "zhi",
+      "meaning": "and",
+      "phoneme": "/ʒi/",
+      "ttsText": "zhee",
       "category": "grammar",
       "strokes": [
         {
@@ -1320,10 +1320,10 @@
     },
     {
       "id": "sym-038",
-      "romanization": "kha",
-      "meaning": "day",
-      "phoneme": "/χa/",
-      "ttsText": "khah",
+      "romanization": "khi",
+      "meaning": "evening",
+      "phoneme": "/χi/",
+      "ttsText": "khee",
       "category": "time",
       "strokes": [
         {
@@ -1357,10 +1357,10 @@
     },
     {
       "id": "sym-039",
-      "romanization": "hri",
-      "meaning": "shallow",
-      "phoneme": "/ħi/",
-      "ttsText": "hhee",
+      "romanization": "qra",
+      "meaning": "everywhere",
+      "phoneme": "/qra/",
+      "ttsText": "krah",
       "category": "space",
       "strokes": [
         {
@@ -1383,552 +1383,11 @@
       "svgPath": "M 22.0,58.0 A 24,24 0 0 1 70.0,58.0 M 46,33 A 3,3 0 1 1 52,33 A 3,3 0 1 1 46,33 Z"
     }
   ],
-  "grammar": [
-    {
-      "id": "g001",
-      "category": "word-order",
-      "name": "Default word order",
-      "rule": "Sentences follow SVO order: subject, then verb, then object.",
-      "description": "SVO word order is the unmarked default in yoshai. Other orders are reserved for emphasis or poetic effect.",
-      "example": {
-        "conlang": "tu lo kha.",
-        "english": "I see the cat."
-      }
-    },
-    {
-      "id": "g002",
-      "category": "negation",
-      "name": "Postverbal negation particle",
-      "rule": "Negate a verb by appending the particle \"no\" after the verb.",
-      "description": "Negation in yoshai is suffixal in form but written as a free particle. The negator does not inflect.",
-      "example": {
-        "conlang": "tu lo no.",
-        "english": "I do not see."
-      }
-    },
-    {
-      "id": "g003",
-      "category": "tense",
-      "name": "Past tense via prefix \"bha-\"",
-      "rule": "Mark past tense by prefixing the verb with \"bha-\".",
-      "description": "Past tense in yoshai attaches as a verbal prefix. The vowel of the prefix never assimilates.",
-      "example": {
-        "conlang": "tu bha-lo kha.",
-        "english": "I saw the cat."
-      }
-    },
-    {
-      "id": "g004",
-      "category": "tense",
-      "name": "Future tense via suffix \"-ru\"",
-      "rule": "Mark future tense by suffixing the verb with \"-ru\".",
-      "description": "The future suffix is invariant and stress-attracting.",
-      "example": {
-        "conlang": "tu lo-ru kha.",
-        "english": "I will see the cat."
-      }
-    },
-    {
-      "id": "g005",
-      "category": "aspect",
-      "name": "Continuous aspect via reduplication",
-      "rule": "Reduplicate the first syllable of the verb to mark continuous (ongoing) aspect.",
-      "description": "Reduplication is partial: only the onset+vowel of the first syllable copies. Used heavily in narration.",
-      "example": {
-        "conlang": "tu lolo kha.",
-        "english": "I am seeing the cat."
-      }
-    },
-    {
-      "id": "g006",
-      "category": "aspect",
-      "name": "Perfective via \"-ka\" suffix",
-      "rule": "Add \"-ka\" to mark a completed action.",
-      "description": "Perfective aspect emphasises that the action is complete and its effect persists.",
-      "example": {
-        "conlang": "tu lo-ka kha.",
-        "english": "I have seen the cat."
-      }
-    },
-    {
-      "id": "g007",
-      "category": "pronouns",
-      "name": "Pronoun system",
-      "rule": "Pronouns: tu (I), shi (you), ra (he/she/it), tuna (we), shina (you-pl), rana (they). No gender distinction.",
-      "description": "yoshai has a six-pronoun system with no grammatical gender. Plural is formed by suffixing -na.",
-      "example": {
-        "conlang": "tuna lo kha.",
-        "english": "We see the cat."
-      }
-    },
-    {
-      "id": "g008",
-      "category": "pluralization",
-      "name": "Plural via reduplication of final syllable",
-      "rule": "Form plural nouns by repeating the final syllable.",
-      "description": "Plural marking on nouns is morphological and obligatory in counted contexts.",
-      "example": {
-        "conlang": "khakha",
-        "english": "cats"
-      }
-    },
-    {
-      "id": "g009",
-      "category": "questions",
-      "name": "Yes/no questions via final \"ma\"",
-      "rule": "Turn any statement into a yes/no question by appending the particle \"ma\" at the end.",
-      "description": "Question intonation is unnecessary; the particle does the work.",
-      "example": {
-        "conlang": "tu lo kha ma?",
-        "english": "Do I see the cat?"
-      }
-    },
-    {
-      "id": "g010",
-      "category": "questions",
-      "name": "Wh-questions in situ",
-      "rule": "Wh-words (what, where, who) stay in their normal sentence position. Add \"ma\" at end for emphasis.",
-      "description": "Wh-words do not front. They simply replace the constituent being questioned.",
-      "example": {
-        "conlang": "tu lo kana ma?",
-        "english": "I see what?"
-      }
-    },
-    {
-      "id": "g011",
-      "category": "possession",
-      "name": "Possession via \"no\" particle",
-      "rule": "Express possession with \"X no Y\" meaning \"Y of X\" (X possesses Y).",
-      "description": "The possessor precedes the possessed, joined by the genitive particle \"no\".",
-      "example": {
-        "conlang": "tu no kha",
-        "english": "my cat"
-      }
-    },
-    {
-      "id": "g012",
-      "category": "agreement",
-      "name": "No subject-verb agreement",
-      "rule": "Verbs do not agree with their subject in person or number.",
-      "description": "Verbs are uninflected for agreement. Person and number are read off the pronoun or noun.",
-      "example": {
-        "conlang": "tuna lo.",
-        "english": "We see."
-      }
-    },
-    {
-      "id": "g013",
-      "category": "comparison",
-      "name": "Comparative via \"ki\" + adjective",
-      "rule": "Use \"ki ADJ\" before a noun phrase to express \"more ADJ than\".",
-      "description": "Comparison uses a free morpheme; the standard of comparison is introduced by \"kara\" (from).",
-      "example": {
-        "conlang": "tu ki tira shi kara.",
-        "english": "I am bigger than you."
-      }
-    },
-    {
-      "id": "g014",
-      "category": "comparison",
-      "name": "Superlative via \"kima\"",
-      "rule": "Use \"kima ADJ\" to mean \"most ADJ\".",
-      "description": "Superlative is built on the comparative morpheme plus the emphatic \"ma\".",
-      "example": {
-        "conlang": "ra kima tira.",
-        "english": "They are the biggest."
-      }
-    },
-    {
-      "id": "g015",
-      "category": "conditionals",
-      "name": "Conditional via \"ba\" particle",
-      "rule": "Conditional clauses end with \"ba\" before the main clause.",
-      "description": "The \"if\" clause comes first and is closed by \"ba\"; the consequent follows directly.",
-      "example": {
-        "conlang": "shi lo ba, tu lo.",
-        "english": "If you see, I see."
-      }
-    },
-    {
-      "id": "g016",
-      "category": "particles",
-      "name": "Topic marker \"wa\"",
-      "rule": "Mark the topic of a sentence by adding \"wa\" after it.",
-      "description": "Topics are typically fronted. The marker establishes the discourse topic distinct from the grammatical subject.",
-      "example": {
-        "conlang": "kha wa, tu lo.",
-        "english": "As for the cat, I see it."
-      }
-    },
-    {
-      "id": "g017",
-      "category": "evidentiality",
-      "name": "Evidential suffix \"-mi\" for hearsay",
-      "rule": "Suffix \"-mi\" on a verb indicates the speaker did not witness the action directly.",
-      "description": "Evidential marking is optional but socially expected when reporting second-hand information.",
-      "example": {
-        "conlang": "ra lo-mi kha.",
-        "english": "They (allegedly) see the cat."
-      }
-    },
-    {
-      "id": "g018",
-      "category": "evidentiality",
-      "name": "Direct evidence suffix \"-da\"",
-      "rule": "Suffix \"-da\" indicates direct sensory evidence.",
-      "description": "Used to add credibility; common in testimony, scientific report, and oath.",
-      "example": {
-        "conlang": "tu lo-da kha.",
-        "english": "I saw the cat (with my own eyes)."
-      }
-    },
-    {
-      "id": "g019",
-      "category": "case",
-      "name": "Accusative marker \"-n\"",
-      "rule": "Mark direct objects with \"-n\" suffix.",
-      "description": "Case marking is suffixal. Animate and inanimate objects are marked identically.",
-      "example": {
-        "conlang": "tu lo khan.",
-        "english": "I see the cat (object)."
-      }
-    },
-    {
-      "id": "g020",
-      "category": "case",
-      "name": "Dative marker \"-ti\"",
-      "rule": "Mark indirect objects/recipients with \"-ti\".",
-      "description": "The dative marks goals, recipients, and benefactives.",
-      "example": {
-        "conlang": "tu gava khati.",
-        "english": "I give to the cat."
-      }
-    },
-    {
-      "id": "g021",
-      "category": "numbers",
-      "name": "Numerals precede the noun",
-      "rule": "Place number words directly before the noun. No measure word needed.",
-      "description": "Numbers do not require a classifier. The number agrees in form with neither the noun nor the verb.",
-      "example": {
-        "conlang": "sha kha",
-        "english": "three cats"
-      }
-    },
-    {
-      "id": "g022",
-      "category": "particles",
-      "name": "Polite particle \"su\"",
-      "rule": "Append \"su\" at the end of a sentence to mark politeness or deference.",
-      "description": "Politeness is encoded morphologically through a sentence-final particle, not through verb morphology.",
-      "example": {
-        "conlang": "tu lo kha su.",
-        "english": "I see the cat (politely)."
-      }
-    },
-    {
-      "id": "g023",
-      "category": "agreement",
-      "name": "Adjectives invariant",
-      "rule": "Adjectives do not inflect for number, gender, or case.",
-      "description": "Adjectival morphology is null. Adjectives precede the noun they modify.",
-      "example": {
-        "conlang": "tira kha",
-        "english": "big cat"
-      }
-    },
-    {
-      "id": "g024",
-      "category": "tense",
-      "name": "Tone marks aspect",
-      "rule": "High tone on verb root marks completed action; low tone marks habitual.",
-      "description": "In tonal mode, the verb root carries aspectual meaning through pitch contour.",
-      "example": {
-        "conlang": "tu lu lo kha.",
-        "english": "I habitually see the cat."
-      }
-    }
-  ],
+  "grammar": [],
   "dictionary": [],
-  "status": "dictionary",
+  "status": "grammar",
   "createdAt": 1777402266947,
-  "lastModified": 1777411608701,
-  "particles": [
-    {
-      "id": "p001",
-      "symbolId": "sym-038",
-      "romanization": "de",
-      "pronunciation": "duh",
-      "ttsText": "duh",
-      "function": "Possessive / modifier marker",
-      "whenToUse": "Place between two nouns to show possession or modification, like English \"of\" or \"'s\". Reads as \"Y of X\" with X as possessor.",
-      "position": "between-words",
-      "examples": [
-        {
-          "conlang": "tu de kha",
-          "english": "my cat (the cat of me)"
-        },
-        {
-          "conlang": "shi de mira",
-          "english": "your house"
-        }
-      ]
-    },
-    {
-      "id": "p002",
-      "symbolId": "sym-039",
-      "romanization": "le",
-      "pronunciation": "leh",
-      "ttsText": "leh",
-      "function": "Completion / change-of-state marker",
-      "whenToUse": "Add after a verb to mark that the action is completed or that a new state has begun. Like \"already\" or perfect aspect in English.",
-      "position": "verb-suffix",
-      "examples": [
-        {
-          "conlang": "tu lo le kha",
-          "english": "I have seen the cat."
-        },
-        {
-          "conlang": "shi kana le mira",
-          "english": "You have built the house."
-        }
-      ]
-    },
-    {
-      "id": "p003",
-      "symbolId": "sym-021",
-      "romanization": "ma",
-      "pronunciation": "mah",
-      "ttsText": "mah",
-      "function": "Yes/no question particle",
-      "whenToUse": "Add at the end of any statement to turn it into a yes/no question. No intonation change required.",
-      "position": "sentence-final",
-      "examples": [
-        {
-          "conlang": "tu lo kha ma?",
-          "english": "Do I see the cat?"
-        },
-        {
-          "conlang": "shi kana mira ma?",
-          "english": "Are you building the house?"
-        }
-      ]
-    },
-    {
-      "id": "p004",
-      "symbolId": "sym-020",
-      "romanization": "ba",
-      "pronunciation": "bah",
-      "ttsText": "bah",
-      "function": "Suggestion / softening particle",
-      "whenToUse": "Add at the end to soften a request or make a suggestion (\"let's ..., \"why don't we ...\"). Less direct than a command.",
-      "position": "sentence-final",
-      "examples": [
-        {
-          "conlang": "tuna lo kha ba.",
-          "english": "Let's go see the cat."
-        },
-        {
-          "conlang": "shi kana ba.",
-          "english": "Why don't you build it?"
-        }
-      ]
-    },
-    {
-      "id": "p005",
-      "symbolId": "sym-004",
-      "romanization": "ne",
-      "pronunciation": "nay",
-      "ttsText": "nay",
-      "function": "Continuing question / \"and you?\"",
-      "whenToUse": "Append at end to bounce a question back to the listener, or to indicate the speaker is mulling something over.",
-      "position": "sentence-final",
-      "examples": [
-        {
-          "conlang": "tu lo. shi ne?",
-          "english": "I see. And you?"
-        },
-        {
-          "conlang": "kha tira ne?",
-          "english": "The cat is big, right?"
-        }
-      ]
-    },
-    {
-      "id": "p006",
-      "symbolId": "sym-028",
-      "romanization": "a",
-      "pronunciation": "ah",
-      "ttsText": "ah",
-      "function": "Mild exclamation / emphasis",
-      "whenToUse": "Adds warmth or emphasis to a statement, like an exclamation point that softens rather than shouts.",
-      "position": "sentence-final",
-      "examples": [
-        {
-          "conlang": "tira a!",
-          "english": "How big!"
-        },
-        {
-          "conlang": "tu lo kha a!",
-          "english": "Oh, I see the cat!"
-        }
-      ]
-    },
-    {
-      "id": "p007",
-      "symbolId": "sym-011",
-      "romanization": "wa",
-      "pronunciation": "wah",
-      "ttsText": "wah",
-      "function": "Topic marker",
-      "whenToUse": "Place after a noun phrase to mark it as the topic the rest of the sentence comments on. Useful when topic ≠ grammatical subject.",
-      "position": "noun-suffix",
-      "examples": [
-        {
-          "conlang": "kha wa, tu lo ra.",
-          "english": "As for the cat, I see it."
-        },
-        {
-          "conlang": "mira wa, tira.",
-          "english": "As for the house, it is big."
-        }
-      ]
-    },
-    {
-      "id": "p008",
-      "symbolId": "sym-027",
-      "romanization": "mo",
-      "pronunciation": "moh",
-      "ttsText": "moh",
-      "function": "Inclusive \"also / too\"",
-      "whenToUse": "Add after a noun phrase to mean \"also\" or \"too\". Similar to Japanese も or English \"X also\".",
-      "position": "noun-suffix",
-      "examples": [
-        {
-          "conlang": "tu mo lo kha.",
-          "english": "I also see the cat."
-        },
-        {
-          "conlang": "shi mo tira.",
-          "english": "You are big too."
-        }
-      ]
-    },
-    {
-      "id": "p009",
-      "symbolId": "sym-022",
-      "romanization": "no",
-      "pronunciation": "noh",
-      "ttsText": "noh",
-      "function": "Negation particle",
-      "whenToUse": "Place after a verb to negate it. Does not inflect.",
-      "position": "verb-suffix",
-      "examples": [
-        {
-          "conlang": "tu lo no kha.",
-          "english": "I do not see the cat."
-        },
-        {
-          "conlang": "shi kana no.",
-          "english": "You are not building."
-        }
-      ]
-    },
-    {
-      "id": "p010",
-      "symbolId": "sym-035",
-      "romanization": "su",
-      "pronunciation": "soo",
-      "ttsText": "soo",
-      "function": "Polite / deferential marker",
-      "whenToUse": "Append at the end of any sentence to mark politeness, deference, or formal register.",
-      "position": "sentence-final",
-      "examples": [
-        {
-          "conlang": "tu lo kha su.",
-          "english": "I see the cat (politely)."
-        },
-        {
-          "conlang": "gava su.",
-          "english": "Please give (it)."
-        }
-      ]
-    },
-    {
-      "id": "p011",
-      "symbolId": "sym-037",
-      "romanization": "mi",
-      "pronunciation": "mee",
-      "ttsText": "mee",
-      "function": "Hearsay / indirect evidence marker",
-      "whenToUse": "Suffix on a verb to signal that the speaker did not witness the action — they heard it from someone else.",
-      "position": "verb-suffix",
-      "examples": [
-        {
-          "conlang": "ra lo mi kha.",
-          "english": "They (allegedly) see the cat."
-        },
-        {
-          "conlang": "shi kana mi mira.",
-          "english": "You reportedly built the house."
-        }
-      ]
-    },
-    {
-      "id": "p012",
-      "symbolId": "sym-018",
-      "romanization": "da",
-      "pronunciation": "dah",
-      "ttsText": "dah",
-      "function": "Direct evidence marker",
-      "whenToUse": "Suffix on a verb to assert that the speaker witnessed the action with their own senses. Used in oaths and testimony.",
-      "position": "verb-suffix",
-      "examples": [
-        {
-          "conlang": "tu lo da kha.",
-          "english": "I saw the cat (with my own eyes)."
-        },
-        {
-          "conlang": "tu kana da mira.",
-          "english": "I built the house myself."
-        }
-      ]
-    }
-  ],
-  "syntaxGuide": {
-    "wordOrder": "SVO",
-    "title": "SVO word order — Subject + Verb + Object",
-    "pattern": "Subject + Verb + Object",
-    "overview": "Sentences place the subject first, then the verb, then the object. This is the order English uses, and it puts the action right after the actor for quick comprehension.",
-    "rules": [
-      "Default order: Subject + Verb + Object. Other orders are reserved for emphasis or poetry.",
-      "Adjectives precede the nouns they modify (e.g. \"tira kha\" = \"big cat\").",
-      "Numbers also precede the noun, with no measure word required (e.g. \"sha kha\" = \"three cats\").",
-      "Particles (ma, ba, ne, su) attach at the end of the sentence; modifier particles (de, wa, mo) attach to the noun phrase they affect.",
-      "Negation uses the postverbal particle \"no\". Tense uses prefixes (bha-) and suffixes (-ru). Aspect uses verb-suffix particles (-ka, -le).",
-      "Tone on the verb root carries aspectual nuance — high tone marks completed actions, low tone marks habitual ones."
-    ],
-    "examples": [
-      {
-        "conlang": "tu lo kha.",
-        "english": "I see the cat.",
-        "breakdown": "[I] [see] [the cat]"
-      },
-      {
-        "conlang": "shi kana mira.",
-        "english": "You build a house.",
-        "breakdown": "[you] [build] [a house]"
-      },
-      {
-        "conlang": "ra gava pira.",
-        "english": "They give a gift.",
-        "breakdown": "[they] [give] [a gift]"
-      }
-    ],
-    "pitfalls": [
-      "Do not place the verb in the wrong slot. SVO is strict in unmarked sentences — out-of-order constituents read as poetic, archaic, or emphatic.",
-      "Do not insert articles (a, the). Definiteness is implied by context or by the topic marker \"wa\".",
-      "Do not omit the topic marker when the topic differs from the grammatical subject — the listener will assume topic = subject."
-    ]
-  }
+  "lastModified": 1777412028971,
+  "particles": [],
+  "syntaxGuide": null
 }
