@@ -43,22 +43,57 @@ interface ConlangStudioData {
 }
 interface TranslatedToken {
   original: string; conlang: string; pronunciation: string;
-  english: string; known: boolean;
+  english: string; known: boolean; symbolIds?: string[];
 }
 
 // ── Audio ──────────────────────────────────────────────────────────────────
 
+// Convert a "stress-by-uppercase" pronunciation guide like "DRQI-ti'" into something
+// the Web Speech engine actually pronounces instead of spelling out.
+//   - All-uppercase tokens get spelled letter-by-letter by most TTS engines, so we lowercase.
+//   - Hyphens become tiny pauses (period works better than hyphen for that).
+//   - Stray apostrophes / non-letters get stripped.
+function makeSpeakable(text: string): string {
+  if (!text) return "";
+  return text
+    .split(/[-\s]+/)
+    .map(seg => seg.toLowerCase().replace(/[^a-z]/g, ""))
+    .filter(Boolean)
+    .join(". ");                       // small pause between syllables → engine treats each as a word
+}
+
 function speak(text: string, lang = "en-US") {
   if (!window.speechSynthesis || !text.trim()) return;
+  const speakable = makeSpeakable(text);
+  if (!speakable) return;
   window.speechSynthesis.cancel();
-  const utt = new SpeechSynthesisUtterance(text);
+  const utt = new SpeechSynthesisUtterance(speakable);
   utt.lang = lang;
-  utt.rate = 0.75;
+  utt.rate = 0.7;
   utt.pitch = 1.05;
   const voices = window.speechSynthesis.getVoices();
   const match = voices.find(v => v.lang.startsWith(lang.split("-")[0]));
   if (match) utt.voice = match;
   window.speechSynthesis.speak(utt);
+}
+
+// Build a TTS-friendly pronunciation by joining the symbols' ttsText fields
+// (which were specifically designed to sound right in Web Speech), falling
+// back to the legacy `pronunciation` field if symbols aren't loaded.
+function ttsForEntry(
+  pronunciation: string,
+  symbolIds: string[] | undefined,
+  symbolMap: Map<string, { ttsText?: string; romanization: string }>,
+): string {
+  if (symbolIds && symbolIds.length) {
+    const parts = symbolIds
+      .map(id => symbolMap.get(id))
+      .filter(Boolean)
+      .map(s => (s!.ttsText || s!.romanization || "").trim())
+      .filter(Boolean);
+    if (parts.length) return parts.join(" ");
+  }
+  return pronunciation;
 }
 
 // ── Symbol SVG card ────────────────────────────────────────────────────────
@@ -324,10 +359,17 @@ export default function ConlangStudioPage() {
   const setupMut = useMutation({
     mutationFn: (body: Partial<ConlangStudioData>) =>
       apiRequest("POST", "/api/studio/conlang/setup", body).then(r => r.json()),
-    onSuccess: (d: ConlangStudioData) => {
+    onSuccess: (d: ConlangStudioData & { _cleared?: boolean }) => {
       qc.setQueryData(["/api/studio/conlang"], d);
       setTab("characters");
-      toast({ title: `${d.languageName} is set up!`, description: "Now ask Eva to generate your alphabet." });
+      if (d._cleared) {
+        toast({
+          title: "Inspirations changed — regenerating from scratch",
+          description: "Old alphabet, grammar, and dictionary cleared. Click Generate to build new ones in your chosen style.",
+        });
+      } else {
+        toast({ title: `${d.languageName} is set up!`, description: "Now generate your alphabet." });
+      }
     },
     onError: (e: Error) => toast({ title: "Setup failed", description: e.message, variant: "destructive" }),
   });
@@ -671,7 +713,7 @@ export default function ConlangStudioPage() {
                         .filter((s): s is StudioSymbol => !!s);
                       return (
                       <div key={entry.id} className="flex items-start gap-3 p-3 rounded-xl border border-border/40 bg-card/50 hover:border-violet-400/30 transition-all cursor-pointer"
-                        onClick={() => speak(entry.pronunciation, ttsLang)} data-testid={`dict-${entry.id}`}>
+                        onClick={() => speak(ttsForEntry(entry.pronunciation, entry.symbolIds, symbolMap), ttsLang)} data-testid={`dict-${entry.id}`}>
                         <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded mt-0.5 shrink-0 ${LEVEL_COLORS[entry.level] ?? "bg-muted text-muted-foreground"}`}>
                           L{entry.level}
                         </span>
@@ -775,7 +817,7 @@ export default function ConlangStudioPage() {
                       return (
                         <span key={i}
                           className={`inline cursor-pointer rounded px-0.5 transition-all ${tok.known ? "text-violet-400 hover:bg-violet-400/10 underline underline-offset-2 decoration-dotted" : "hover:bg-muted/50"}`}
-                          onClick={() => { speak(tok.pronunciation || tok.conlang, ttsLang); tok.known && setSelToken(tok); }}
+                          onClick={() => { speak(ttsForEntry(tok.pronunciation || tok.conlang, tok.symbolIds, symbolMap), ttsLang); tok.known && setSelToken(tok); }}
                           title={tok.known ? `${tok.original} → ${tok.english}` : undefined}
                           data-testid={`token-${i}`}
                         >
@@ -792,7 +834,7 @@ export default function ConlangStudioPage() {
                           <span className="ml-3 text-muted-foreground text-sm">{selToken.pronunciation}</span>
                         </div>
                         <Button size="icon" variant="ghost" className="h-8 w-8"
-                          onClick={() => speak(selToken.pronunciation, ttsLang)}>
+                          onClick={() => speak(ttsForEntry(selToken.pronunciation, selToken.symbolIds, symbolMap), ttsLang)}>
                           <Volume2 className="h-4 w-4" />
                         </Button>
                       </div>

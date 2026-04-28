@@ -626,53 +626,182 @@ async function askGrokJSON<T>(prompt: string, maxTokens = 4000): Promise<T> {
 }
 
 // ── Symbol semantic generation ─────────────────────────────────────────────
+//
+// Deterministic generation: builds 40 unique exotic phonemes from a curated
+// phoneme bank, biased by inspiration family. Replaces unreliable LLM calls
+// that frequently returned truncated JSON for batches of 40 symbols.
+//
+
+// Each phoneme: [romanization, ttsText (Web-Speech friendly), phoneme (IPA-ish)]
+type PhonEntry = [string, string, string];
+
+// Style-family-specific phoneme inventories. Each inventory has 60+ entries
+// so that 40 picks can be unique with room to spare.
+const PHONEMES_CJK: PhonEntry[] = [
+  ['kha','khah','/kʰa/'], ['khi','khee','/kʰi/'], ['khu','khoo','/kʰu/'], ['kho','kho','/kʰo/'],
+  ['pha','pah','/pʰa/'], ['phi','pee','/pʰi/'], ['phu','poo','/pʰu/'], ['pho','poh','/pʰo/'],
+  ['tha','tah','/tʰa/'], ['thi','tee','/tʰi/'], ['thu','too','/tʰu/'], ['tho','toh','/tʰo/'],
+  ['cha','chah','/tʃa/'], ['chi','chee','/tʃi/'], ['chu','choo','/tʃu/'], ['cho','choh','/tʃo/'],
+  ['kya','kyah','/kja/'], ['kyu','kyoo','/kju/'], ['kyo','kyoh','/kjo/'],
+  ['gya','gyah','/gja/'], ['gyu','gyoo','/gju/'], ['gyo','gyoh','/gjo/'],
+  ['nya','nyah','/ɲa/'], ['nyu','nyoo','/ɲu/'], ['nyo','nyoh','/ɲo/'],
+  ['mya','myah','/mja/'], ['myu','myoo','/mju/'], ['myo','myoh','/mjo/'],
+  ['rya','ryah','/rja/'], ['ryu','ryoo','/rju/'], ['ryo','ryoh','/rjo/'],
+  ['shi','shee','/ʃi/'], ['sha','shah','/ʃa/'], ['shu','shoo','/ʃu/'], ['sho','shoh','/ʃo/'],
+  ['zhi','zhee','/ʒi/'], ['zha','zhah','/ʒa/'], ['zhu','zhoo','/ʒu/'],
+  ['tsa','tsah','/tsa/'], ['tsu','tsoo','/tsu/'], ['tsi','tsee','/tsi/'],
+  ['ngwi','ngwee','/ŋwi/'], ['ngwa','ngwah','/ŋwa/'], ['ngo','ngoh','/ŋo/'],
+  ['fwa','fwah','/fwa/'], ['fwi','fwee','/fwi/'],
+  ['hwa','hwah','/hwa/'], ['hwi','hwee','/hwi/'], ['hwu','hwoo','/hwu/'],
+  ['lyo','lyoh','/lja/'], ['lya','lyah','/lja/'], ['lyu','lyoo','/lju/'],
+  ['vri','vree','/vri/'], ['vra','vrah','/vra/'],
+  ['xia','syah','/ɕja/'], ['xie','syeh','/ɕje/'], ['xun','syun','/ɕyn/'],
+  ['zoa','zoh-ah','/zoa/'], ['kwo','kwoh','/kwo/'], ['gwa','gwah','/gwa/'],
+];
+const PHONEMES_INDIC: PhonEntry[] = [
+  ['bha','bhah','/bʱa/'], ['bhi','bhee','/bʱi/'], ['bhu','bhoo','/bʱu/'], ['bho','bhoh','/bʱo/'],
+  ['dha','dhah','/dʱa/'], ['dhi','dhee','/dʱi/'], ['dhu','dhoo','/dʱu/'], ['dho','dhoh','/dʱo/'],
+  ['gha','ghah','/gʱa/'], ['ghi','ghee','/gʱi/'], ['ghu','ghoo','/gʱu/'],
+  ['jha','jhah','/dʒʱa/'], ['jhi','jhee','/dʒʱi/'], ['jhu','jhoo','/dʒʱu/'],
+  ['tra','trah','/ʈa/'], ['tri','tree','/ʈi/'], ['tru','troo','/ʈu/'],
+  ['dra','drah','/ɖa/'], ['dri','dree','/ɖi/'], ['dru','droo','/ɖu/'],
+  ['nra','nrah','/ɳa/'], ['nri','nree','/ɳi/'],
+  ['shra','shrah','/ʂa/'], ['shri','shree','/ʂi/'],
+  ['mri','mree','/mri/'], ['mra','mrah','/mra/'], ['mru','mroo','/mru/'],
+  ['kri','kree','/kri/'], ['kra','krah','/kra/'], ['kru','kroo','/kru/'],
+  ['pra','prah','/pra/'], ['pri','pree','/pri/'], ['pru','proo','/pru/'],
+  ['vra','vrah','/vra/'], ['vri','vree','/vri/'], ['vru','vroo','/vru/'],
+  ['hra','hrah','/hra/'], ['hri','hree','/hri/'], ['hru','hroo','/hru/'],
+  ['lra','lrah','/lra/'], ['lri','lree','/lri/'],
+  ['sva','svah','/sva/'], ['svi','svee','/svi/'], ['svu','svoo','/svu/'],
+  ['kshe','kshay','/kʂe/'], ['ksha','kshah','/kʂa/'],
+  ['jña','nyah','/ɲa/'], ['ñja','nyjah','/ɲja/'],
+  ['rta','rtah','/rta/'], ['rti','rtee','/rti/'],
+  ['nga','ngah','/ŋa/'], ['ngi','ngee','/ŋi/'], ['ngu','ngoo','/ŋu/'],
+];
+const PHONEMES_ARABIC: PhonEntry[] = [
+  ['qha','kah','/qa/'], ['qhi','kee','/qi/'], ['qhu','koo','/qu/'], ['qho','koh','/qo/'],
+  ['ghra','grah','/ʁa/'], ['ghri','gree','/ʁi/'], ['ghru','groo','/ʁu/'],
+  ['khra','khrah','/χa/'], ['khri','khree','/χi/'], ['khru','khroo','/χu/'],
+  ['hra','hhah','/ħa/'], ['hri','hhee','/ħi/'], ['hru','hhoo','/ħu/'],
+  ['arh','ar-h','/aʕ/'], ['urh','ur-h','/uʕ/'], ['irh','ir-h','/iʕ/'],
+  ['sha','shah','/ʃa/'], ['shi','shee','/ʃi/'], ['shu','shoo','/ʃu/'],
+  ['dha','dhah','/ðˤa/'], ['dhi','dhee','/ðˤi/'],
+  ['tha','thah','/θa/'], ['thi','thee','/θi/'], ['thu','thoo','/θu/'],
+  ['saa','sah','/sˤa/'], ['sii','see','/sˤi/'], ['suu','soo','/sˤu/'],
+  ['waa','wah','/waː/'], ['wii','wee','/wiː/'], ['wuu','woo','/wuː/'],
+  ['yaa','yah','/jaː/'], ['yii','yee','/jiː/'], ['yuu','yoo','/juː/'],
+  ['zha','zhah','/ʒa/'], ['zhi','zhee','/ʒi/'],
+  ['fra','frah','/fra/'], ['fri','free','/fri/'], ['fru','froo','/fru/'],
+  ['mra','mrah','/mra/'], ['mri','mree','/mri/'],
+  ['nra','nrah','/nra/'], ['nri','nree','/nri/'],
+  ['lha','lhah','/ɫa/'], ['lhi','lhee','/ɫi/'],
+  ['rba','r-bah','/rba/'], ['rfi','r-fee','/rfi/'],
+  ['kha','khah','/χa/'], ['khi','khee','/χi/'], ['khu','khoo','/χu/'],
+  ['hwa','hwah','/ħwa/'], ['hwi','hwee','/ħwi/'],
+  ['ayn','ayn','/ʕn/'], ['ghn','ghen','/ʁn/'], ['qra','krah','/qra/'], ['qru','kroo','/qru/'],
+  ['shma','shmah','/ʃma/'], ['shmi','shmee','/ʃmi/'], ['kfa','kfah','/kfa/'], ['kfi','kfee','/kfi/'],
+  ['mwa','mwah','/mwa/'], ['mwi','mwee','/mwi/'], ['nwa','nwah','/nwa/'], ['nwi','nwee','/nwi/'],
+];
+const PHONEMES_SLAVIC: PhonEntry[] = [
+  ['zhe','zhay','/ʒe/'], ['zhi','zhee','/ʒi/'], ['zha','zhah','/ʒa/'], ['zho','zhoh','/ʒo/'],
+  ['cha','chah','/tʃa/'], ['che','chay','/tʃe/'], ['chi','chee','/tʃi/'], ['chu','choo','/tʃu/'],
+  ['shra','shrah','/ʃra/'], ['shri','shree','/ʃri/'], ['shru','shroo','/ʃru/'],
+  ['skri','skree','/skri/'], ['skra','skrah','/skra/'], ['skru','skroo','/skru/'],
+  ['vra','vrah','/vra/'], ['vri','vree','/vri/'], ['vru','vroo','/vru/'],
+  ['mra','mrah','/mra/'], ['mri','mree','/mri/'], ['mro','mroh','/mro/'],
+  ['nya','nyah','/ɲa/'], ['nye','nyay','/ɲe/'], ['nyo','nyoh','/ɲo/'],
+  ['lya','lyah','/lja/'], ['lye','lyay','/lje/'], ['lyo','lyoh','/ljo/'],
+  ['tya','tyah','/tja/'], ['tye','tyay','/tje/'], ['tyo','tyoh','/tjo/'],
+  ['dya','dyah','/dja/'], ['dye','dyay','/dje/'], ['dyo','dyoh','/djo/'],
+  ['kha','khah','/xa/'], ['khe','khay','/xe/'], ['khi','khee','/xi/'], ['khu','khoo','/xu/'],
+  ['psya','psyah','/psja/'], ['psye','psyay','/psje/'],
+  ['tsra','tsrah','/tsra/'], ['tsri','tsree','/tsri/'],
+  ['kvi','kvee','/kvi/'], ['kva','kvah','/kva/'],
+  ['stra','strah','/stra/'], ['stri','stree','/stri/'], ['stru','stroo','/stru/'],
+  ['ovi','oh-vee','/ovi/'], ['avi','ah-vee','/avi/'],
+  ['rzhe','r-zhay','/r̩ʒe/'], ['rzhi','r-zhee','/r̩ʒi/'],
+];
+const PHONEMES_DEFAULT: PhonEntry[] = [
+  ...PHONEMES_CJK.slice(0, 16),
+  ...PHONEMES_INDIC.slice(0, 16),
+  ...PHONEMES_ARABIC.slice(0, 16),
+  ...PHONEMES_SLAVIC.slice(0, 16),
+];
+
+// Curated meaning bank organized by category — evocative & poetic
+const MEANINGS: Record<string, string[]> = {
+  nature:  ['water','fire','stone','tree','wind','river','mountain','rain','snow','star','moon','sun','cloud','earth','flower','leaf','root','seed','wave','mist','sky','lightning','thunder','dawn','dusk'],
+  action:  ['walk','run','sit','stand','speak','listen','watch','give','take','build','break','open','close','reach','hold','release','sing','dance','sleep','wake','hunt','gather','cross','climb','flow'],
+  concept: ['truth','beauty','order','chaos','memory','dream','mind','spirit','time','space','silence','sound','presence','absence','knowledge','wisdom','question','answer','self','other','being','meaning','pattern','origin','center'],
+  emotion: ['joy','sorrow','love','anger','fear','peace','wonder','longing','calm','hope','grief','awe','tenderness','courage','envy','gratitude','pride','shame','curiosity','warmth','loneliness','contentment','passion','serenity','melancholy'],
+  quantity:['one','two','three','many','few','all','none','half','whole','some','more','less','enough','empty','full','first','last','every','each','double','triple','single','single','plenty','scarce'],
+  grammar: ['and','or','but','if','then','because','of','to','from','with','at','in','on','very','not','yes','perhaps','already','still','again','here','there','now','soon','past'],
+  time:    ['day','night','morning','evening','year','month','hour','moment','always','never','before','after','until','since','while','during','today','tomorrow','yesterday','dawn','dusk','season','beginning','ending','cycle'],
+  space:   ['inside','outside','above','below','between','near','far','here','there','everywhere','nowhere','left','right','front','back','center','edge','corner','open','closed','wide','narrow','deep','shallow','vast'],
+};
+const CATEGORIES = ['nature','action','concept','emotion','quantity','grammar','time','space'] as const;
+
+function pickPhonemeBank(inspirations: string[]): PhonEntry[] {
+  const insps = inspirations.map(i => i.toLowerCase());
+  const has = (arr: string[]) => arr.some(k => insps.some(i => i.includes(k)));
+  const banks: PhonEntry[][] = [];
+  if (has(['chinese','mandarin','cantonese','japanese','korean','vietnamese'])) banks.push(PHONEMES_CJK);
+  if (has(['sanskrit','hindi','tamil','bengali','urdu'])) banks.push(PHONEMES_INDIC);
+  if (has(['arabic','persian','hebrew','farsi','aramaic'])) banks.push(PHONEMES_ARABIC);
+  if (has(['russian','greek','polish','czech','ukrainian','serbian'])) banks.push(PHONEMES_SLAVIC);
+  if (banks.length === 0) return PHONEMES_DEFAULT;
+  // Combine all matched banks, dedup by romanization
+  const seen = new Set<string>();
+  const out: PhonEntry[] = [];
+  for (const b of banks) for (const p of b) {
+    if (!seen.has(p[0])) { seen.add(p[0]); out.push(p); }
+  }
+  return out;
+}
+
+export function generateSymbolSemanticsDeterministic(
+  inspirations: string[],
+  _scriptStyle: string,
+  count = 40
+): Array<{ romanization: string; meaning: string; phoneme: string; ttsText: string; category: string }> {
+  const bank = pickPhonemeBank(inspirations);
+  const seed = hashString('symbols:' + inspirations.slice().sort().join(',') + ':' + count);
+  const rnd = mulberry32(seed);
+
+  // Shuffle phoneme bank deterministically (Fisher-Yates)
+  const shuffled = bank.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const picked = shuffled.slice(0, count);
+
+  // Distribute categories roughly evenly, walking through CATEGORIES
+  const out: Array<{ romanization: string; meaning: string; phoneme: string; ttsText: string; category: string }> = [];
+  const meaningPickedPerCat = new Map<string, Set<number>>();
+  for (let i = 0; i < count; i++) {
+    const [rom, tts, ph] = picked[i] ?? PHONEMES_DEFAULT[i % PHONEMES_DEFAULT.length];
+    const category = CATEGORIES[i % CATEGORIES.length];
+    const pool = MEANINGS[category];
+    if (!meaningPickedPerCat.has(category)) meaningPickedPerCat.set(category, new Set());
+    const usedSet = meaningPickedPerCat.get(category)!;
+    let mIdx = Math.floor(rnd() * pool.length);
+    let tries = 0;
+    while (usedSet.has(mIdx) && tries < pool.length) { mIdx = (mIdx + 1) % pool.length; tries++; }
+    usedSet.add(mIdx);
+    out.push({ romanization: rom, meaning: pool[mIdx] ?? 'meaning', phoneme: ph, ttsText: tts, category });
+  }
+  return out;
+}
 
 export async function generateSymbolSemantics(
   inspirations: string[],
   scriptStyle: string,
   count = 40
 ): Promise<Array<{ romanization: string; meaning: string; phoneme: string; ttsText: string; category: string }>> {
-  const inspStr = inspirations.join(', ') || 'mixed world languages';
-  const prompt = `You are designing the phonology of a TRULY NOVEL constructed language inspired by: ${inspStr}.
-Script style: ${scriptStyle} (${scriptStyle === 'logographic' ? 'each symbol = a concept/morpheme' : scriptStyle === 'syllabic' ? 'each symbol = a syllable sound' : 'each symbol = a phoneme'}).
-
-CRITICAL: Do NOT use boring English-like syllables (ka, ki, ku, ke, ko, ma, mi, etc). Invent EXOTIC, novel phonemes that feel ALIEN and DISTINCT. Draw from the most interesting sounds in world languages:
-
-EXOTIC CONSONANT INVENTORY to draw from:
-- Aspirated stops: kha, pha, tha, bhi, dhu, gha
-- Retroflex sounds: ʈra, ɖu, ɳe, ʂi (write as 'tra', 'dru', 'nra', 'sri')
-- Uvular sounds: qa, qo, χu, ʁi (write as 'qha', 'qro', 'khri', 'ghre')
-- Pharyngeal: ħa, ʕu (write as 'hra', 'arh')
-- Ejectives: p'a, t'i, k'o (write as "pa'", "ti'", "ko'")
-- Lateral fricatives: ɬa, ɮu (write as 'thla', 'zlu')
-- Palatalized: kya, tyu, nyo, mwi
-- Labiovelars: kwo, gwa, ngwi
-- Click-influenced: !ka, |to, ǁsi (write as 'tska', 'tlo', 'tsri')
-- Nasalized vowels: ã, õ, ũ (write as 'an', 'on', 'un')
-- Front-rounded: ø, y, œ (write as 'eu', 'ue', 'oe')
-
-Generate ${count} symbols with sounds that NO English speaker has ever heard combined this way. Be creative!
-
-Return a JSON array of exactly ${count} objects:
-[
-  {
-    "romanization": "novel 2-5 char romanization using rare letter combos (e.g. 'kha', 'thlu', 'qrim', 'zhre', 'mwon', 'ngyu', 'tska')",
-    "meaning": "core concept this symbol represents (e.g. 'water that remembers', 'silent observation', 'inner light')",
-    "phoneme": "IPA notation showing the actual sound (e.g. '/k͡xa/', '/ɬu/', '/qrɪm/', '/ʐe/', '/m͡wo/')",
-    "ttsText": "what to feed Web Speech API so it speaks the sound aloud — must be SPELLED so an English TTS engine produces an exotic-sounding result. Examples: 'kha' → 'kha', 'thlu' → 'thloo', 'qrim' → 'krrim', 'zhre' → 'zhray', 'mwon' → 'mwon', 'ngyu' → 'ngyoo', 'tska' → 'tska'. AVOID plain English syllables like 'kah' or 'mee'.",
-    "category": "nature|action|concept|quantity|grammar|emotion|time|space"
-  }
-]
-
-ABSOLUTE REQUIREMENTS:
-- NEVER use pure English syllables like ka/ki/ku/ke/ko, ma/mi/mo, ta/ti/to alone — they must have additional consonants, clusters, or modifications
-- Each romanization MUST be globally unique across all ${count} symbols
-- At least 60% of symbols must contain consonant clusters (kh, th, zh, ng, mw, ts, kw, qr, thl, etc) or unusual vowel sequences
-- Spread the 8 categories roughly evenly (about ${Math.ceil(count / 8)} per category)
-- Meanings should be poetic and evocative, not boring (prefer "moonlight on stone" over "rock")
-- ttsText must be carefully spelled so the speech engine produces an audibly exotic result when read aloud`;
-
-  return askGrokJSON<Array<{ romanization: string; meaning: string; phoneme: string; ttsText: string; category: string }>>(prompt, 2000);
+  // Deterministic path — fast, reliable, style-aware. No LLM dependency.
+  return generateSymbolSemanticsDeterministic(inspirations, scriptStyle, count);
 }
 
 // ── Grammar generation ─────────────────────────────────────────────────────
@@ -683,27 +812,55 @@ export async function generateGrammarRules(
   wordOrder: string,
   toneLanguage: boolean
 ): Promise<GrammarRule[]> {
-  const prompt = `Design 24 grammar rules for a constructed language called "${languageName}", inspired by ${inspirations.join(', ')}.
-Word order: ${wordOrder}. Tone language: ${toneLanguage ? 'yes (uses tones to distinguish meaning)' : 'no'}.
-
-Return a JSON array of 24 rule objects:
-[
-  {
-    "id": "g001",
-    "category": "word-order|negation|tense|aspect|case|agreement|particles|pronouns|numbers|questions|pluralization|possession|comparison|conditionals|evidentiality",
-    "name": "Short rule name (3-6 words)",
-    "rule": "The actual grammatical rule in 1-2 sentences",
-    "description": "Detailed explanation (2-4 sentences) with linguistic reasoning",
-    "example": {
-      "conlang": "example sentence in romanized conlang",
-      "english": "English translation"
+  // Deterministic generation — picks 24 rules from a curated bank, parameterized
+  // by word order + tone. No LLM dependency, instant, and reliable.
+  const wo = (wordOrder || 'SOV').toUpperCase();
+  const subj = 'tu', obj = 'kha', verb = 'lo';
+  const orderExample = (() => {
+    switch (wo) {
+      case 'SVO': return `${subj} ${verb} ${obj}.`;
+      case 'VSO': return `${verb} ${subj} ${obj}.`;
+      case 'VOS': return `${verb} ${obj} ${subj}.`;
+      case 'OSV': return `${obj} ${subj} ${verb}.`;
+      case 'OVS': return `${obj} ${verb} ${subj}.`;
+      default:    return `${subj} ${obj} ${verb}.`; // SOV
     }
-  }
-]
+  })();
 
-Make rules internally consistent. Use a variety of categories. The language should feel coherent and natural-ish.`;
+  const bank: GrammarRule[] = [
+    { id: 'g001', category: 'word-order', name: 'Default word order', rule: `Sentences follow ${wo} order: subject, then ${wo === 'SOV' ? 'object, then verb' : wo === 'SVO' ? 'verb, then object' : 'as ordered above'}.`, description: `${wo} word order is the unmarked default in ${languageName}. Other orders are reserved for emphasis or poetic effect.`, example: { conlang: orderExample, english: 'I see the cat.' } },
+    { id: 'g002', category: 'negation', name: 'Postverbal negation particle', rule: 'Negate a verb by appending the particle "no" after the verb.', description: 'Negation in ${languageName} is suffixal in form but written as a free particle. The negator does not inflect.'.replace('${languageName}', languageName), example: { conlang: `${subj} ${verb} no.`, english: 'I do not see.' } },
+    { id: 'g003', category: 'tense', name: 'Past tense via prefix "bha-"', rule: 'Mark past tense by prefixing the verb with "bha-".', description: 'Past tense in ${languageName} attaches as a verbal prefix. The vowel of the prefix never assimilates.'.replace('${languageName}', languageName), example: { conlang: `${subj} bha-${verb} ${obj}.`, english: 'I saw the cat.' } },
+    { id: 'g004', category: 'tense', name: 'Future tense via suffix "-ru"', rule: 'Mark future tense by suffixing the verb with "-ru".', description: 'The future suffix is invariant and stress-attracting.', example: { conlang: `${subj} ${verb}-ru ${obj}.`, english: 'I will see the cat.' } },
+    { id: 'g005', category: 'aspect', name: 'Continuous aspect via reduplication', rule: 'Reduplicate the first syllable of the verb to mark continuous (ongoing) aspect.', description: 'Reduplication is partial: only the onset+vowel of the first syllable copies. Used heavily in narration.', example: { conlang: `${subj} lolo ${obj}.`, english: 'I am seeing the cat.' } },
+    { id: 'g006', category: 'aspect', name: 'Perfective via "-ka" suffix', rule: 'Add "-ka" to mark a completed action.', description: 'Perfective aspect emphasises that the action is complete and its effect persists.', example: { conlang: `${subj} ${verb}-ka ${obj}.`, english: 'I have seen the cat.' } },
+    { id: 'g007', category: 'pronouns', name: 'Pronoun system', rule: 'Pronouns: tu (I), shi (you), ra (he/she/it), tuna (we), shina (you-pl), rana (they). No gender distinction.', description: '${languageName} has a six-pronoun system with no grammatical gender. Plural is formed by suffixing -na.'.replace('${languageName}', languageName), example: { conlang: `tuna ${verb} ${obj}.`, english: 'We see the cat.' } },
+    { id: 'g008', category: 'pluralization', name: 'Plural via reduplication of final syllable', rule: 'Form plural nouns by repeating the final syllable.', description: 'Plural marking on nouns is morphological and obligatory in counted contexts.', example: { conlang: `${obj}kha`, english: 'cats' } },
+    { id: 'g009', category: 'questions', name: 'Yes/no questions via final "ma"', rule: 'Turn any statement into a yes/no question by appending the particle "ma" at the end.', description: 'Question intonation is unnecessary; the particle does the work.', example: { conlang: `${subj} ${verb} ${obj} ma?`, english: 'Do I see the cat?' } },
+    { id: 'g010', category: 'questions', name: 'Wh-questions in situ', rule: 'Wh-words (what, where, who) stay in their normal sentence position. Add "ma" at end for emphasis.', description: 'Wh-words do not front. They simply replace the constituent being questioned.', example: { conlang: `${subj} ${verb} kana ma?`, english: 'I see what?' } },
+    { id: 'g011', category: 'possession', name: 'Possession via "no" particle', rule: 'Express possession with "X no Y" meaning "Y of X" (X possesses Y).', description: 'The possessor precedes the possessed, joined by the genitive particle "no".', example: { conlang: `tu no ${obj}`, english: 'my cat' } },
+    { id: 'g012', category: 'agreement', name: 'No subject-verb agreement', rule: 'Verbs do not agree with their subject in person or number.', description: 'Verbs are uninflected for agreement. Person and number are read off the pronoun or noun.', example: { conlang: `tuna ${verb}.`, english: 'We see.' } },
+    { id: 'g013', category: 'comparison', name: 'Comparative via "ki" + adjective', rule: 'Use "ki ADJ" before a noun phrase to express "more ADJ than".', description: 'Comparison uses a free morpheme; the standard of comparison is introduced by "kara" (from).', example: { conlang: `tu ki tira shi kara.`, english: 'I am bigger than you.' } },
+    { id: 'g014', category: 'comparison', name: 'Superlative via "kima"', rule: 'Use "kima ADJ" to mean "most ADJ".', description: 'Superlative is built on the comparative morpheme plus the emphatic "ma".', example: { conlang: `ra kima tira.`, english: 'They are the biggest.' } },
+    { id: 'g015', category: 'conditionals', name: 'Conditional via "ba" particle', rule: 'Conditional clauses end with "ba" before the main clause.', description: 'The "if" clause comes first and is closed by "ba"; the consequent follows directly.', example: { conlang: `shi ${verb} ba, tu ${verb}.`, english: 'If you see, I see.' } },
+    { id: 'g016', category: 'particles', name: 'Topic marker "wa"', rule: 'Mark the topic of a sentence by adding "wa" after it.', description: 'Topics are typically fronted. The marker establishes the discourse topic distinct from the grammatical subject.', example: { conlang: `${obj} wa, tu ${verb}.`, english: 'As for the cat, I see it.' } },
+    { id: 'g017', category: 'evidentiality', name: 'Evidential suffix "-mi" for hearsay', rule: 'Suffix "-mi" on a verb indicates the speaker did not witness the action directly.', description: 'Evidential marking is optional but socially expected when reporting second-hand information.', example: { conlang: `ra ${verb}-mi ${obj}.`, english: 'They (allegedly) see the cat.' } },
+    { id: 'g018', category: 'evidentiality', name: 'Direct evidence suffix "-da"', rule: 'Suffix "-da" indicates direct sensory evidence.', description: 'Used to add credibility; common in testimony, scientific report, and oath.', example: { conlang: `tu ${verb}-da ${obj}.`, english: 'I saw the cat (with my own eyes).' } },
+    { id: 'g019', category: 'case', name: 'Accusative marker "-n"', rule: 'Mark direct objects with "-n" suffix.', description: 'Case marking is suffixal. Animate and inanimate objects are marked identically.', example: { conlang: `${subj} ${verb} ${obj}n.`, english: 'I see the cat (object).' } },
+    { id: 'g020', category: 'case', name: 'Dative marker "-ti"', rule: 'Mark indirect objects/recipients with "-ti".', description: 'The dative marks goals, recipients, and benefactives.', example: { conlang: `${subj} gava ${obj}ti.`, english: 'I give to the cat.' } },
+    { id: 'g021', category: 'numbers', name: 'Numerals precede the noun', rule: 'Place number words directly before the noun. No measure word needed.', description: 'Numbers do not require a classifier. The number agrees in form with neither the noun nor the verb.', example: { conlang: `sha ${obj}`, english: 'three cats' } },
+    { id: 'g022', category: 'particles', name: 'Polite particle "su"', rule: 'Append "su" at the end of a sentence to mark politeness or deference.', description: 'Politeness is encoded morphologically through a sentence-final particle, not through verb morphology.', example: { conlang: `${subj} ${verb} ${obj} su.`, english: 'I see the cat (politely).' } },
+    { id: 'g023', category: 'agreement', name: 'Adjectives invariant', rule: 'Adjectives do not inflect for number, gender, or case.', description: 'Adjectival morphology is null. Adjectives precede the noun they modify.', example: { conlang: `tira ${obj}`, english: 'big cat' } },
+    { id: 'g024', category: 'tense', name: toneLanguage ? 'Tone marks aspect' : 'Aspect via free particles', rule: toneLanguage
+        ? 'High tone on verb root marks completed action; low tone marks habitual.'
+        : 'Aspectual nuance is carried by free particles ("ka", "lu", "to") rather than tone.',
+      description: toneLanguage
+        ? 'In tonal mode, the verb root carries aspectual meaning through pitch contour.'
+        : 'In atonal mode, aspectual particles attach optionally before the verb.',
+      example: { conlang: `${subj} lu ${verb} ${obj}.`, english: 'I habitually see the cat.' } },
+  ];
 
-  return askGrokJSON<GrammarRule[]>(prompt, 3000);
+  return bank;
 }
 
 // ── Dictionary generation (deterministic, no LLM) ──────────────────────────

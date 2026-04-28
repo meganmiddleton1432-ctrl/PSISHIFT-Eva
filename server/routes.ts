@@ -1981,16 +1981,36 @@ export async function registerRoutes(
       try {
         const data = loadStudio();
         const { languageName, languageDescription, inspirations, scriptStyle, wordOrder, toneLanguage } = req.body;
+
+        // Detect changes that should invalidate downstream artefacts
+        const newInsps = inspirations ?? data.inspirations;
+        const newScript = scriptStyle ?? data.scriptStyle;
+        const inspChanged =
+          JSON.stringify([...(data.inspirations ?? [])].sort()) !==
+          JSON.stringify([...newInsps].sort());
+        const scriptChanged = newScript !== data.scriptStyle;
+        const shouldClear = (inspChanged || scriptChanged) && data.symbols.length > 0;
+
         data.languageName = languageName ?? data.languageName;
         data.languageDescription = languageDescription ?? data.languageDescription;
-        data.inspirations = inspirations ?? data.inspirations;
-        data.scriptStyle = scriptStyle ?? data.scriptStyle;
+        data.inspirations = newInsps;
+        data.scriptStyle = newScript;
         data.wordOrder = wordOrder ?? data.wordOrder;
         data.toneLanguage = toneLanguage ?? data.toneLanguage;
         data.ttsLang = pickTtsLang(data.inspirations);
-        if (data.status === 'setup') data.status = 'symbols';
+
+        if (shouldClear) {
+          // Inspirations or script style changed — wipe stale generated content
+          // so the user gets fresh, on-style symbols / words next time they generate.
+          data.symbols = [];
+          data.grammar = [];
+          data.dictionary = [];
+          data.status = 'symbols';
+        } else if (data.status === 'setup') {
+          data.status = 'symbols';
+        }
         saveStudio(data);
-        res.json(data);
+        res.json({ ...data, _cleared: shouldClear });
       } catch (e: any) { res.status(500).json({ error: e.message }); }
     });
 
