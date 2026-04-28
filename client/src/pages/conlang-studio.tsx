@@ -176,6 +176,27 @@ function SymbolModal({ symbol, ttsLang, onClose }: { symbol: StudioSymbol; ttsLa
   );
 }
 
+// ── Inline glyph — small clickable SVG used in translation output / popup ──
+
+function InlineGlyph({ symbol, size = 26, onClick, testId }: {
+  symbol: StudioSymbol; size?: number; onClick: () => void; testId?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      className="inline-flex items-center justify-center rounded hover:bg-violet-400/15 transition-colors p-0.5 text-foreground/85 hover:text-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-400/40"
+      data-testid={testId}
+      title={`${symbol.romanization} — ${symbol.meaning.split(",")[0]}`}
+      aria-label={`${symbol.romanization} (${symbol.meaning.split(",")[0]})`}
+    >
+      <svg width={size} height={size} viewBox="0 0 100 100" className="overflow-visible">
+        <path d={symbol.svgPath} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+}
+
 // ── Particle card ──────────────────────────────────────────────────────────
 
 function ParticleCard({
@@ -1027,12 +1048,41 @@ export default function ConlangStudioPage() {
               {tokens.length > 0 ? (
                 <>
                   <p className="text-xs text-muted-foreground mb-3">
-                    Click any word to hear it · <span className="text-violet-400">violet words</span> are in the dictionary
+                    Click any glyph to see its sound and meaning · click a word to hear the whole word
                   </p>
                   <div className="p-4 rounded-2xl bg-card/60 border border-border/40 font-mono text-base leading-loose">
                     {tokens.map((tok, i) => {
                       if (!tok.conlang || /^\s+$/.test(tok.conlang)) return <span key={i}>{tok.original}</span>;
                       if (/^[.,!?;:'"()\[\]{}\-—]$/.test(tok.conlang)) return <span key={i}>{tok.conlang}</span>;
+
+                      const tokSyms = (tok.symbolIds ?? [])
+                        .map(id => symbolMap.get(id))
+                        .filter((s): s is StudioSymbol => !!s);
+
+                      if (tok.known && tokSyms.length > 0) {
+                        return (
+                          <span key={i}
+                            className="inline-flex flex-col items-center align-bottom mx-0.5 my-0.5 cursor-pointer rounded-lg px-1 py-1 hover:bg-violet-400/10 transition-all"
+                            onClick={() => { speak(ttsForEntry(tok.pronunciation || tok.conlang, tok.symbolIds, symbolMap), ttsLang); setSelToken(tok); }}
+                            title={`${tok.original} → ${tok.english}`}
+                            data-testid={`token-${i}`}
+                          >
+                            <span className="flex items-end gap-0.5 leading-none">
+                              {tokSyms.map((s, gi) => (
+                                <InlineGlyph
+                                  key={gi}
+                                  symbol={s}
+                                  size={28}
+                                  onClick={() => setSym(s)}
+                                  testId={`token-glyph-${i}-${gi}`}
+                                />
+                              ))}
+                            </span>
+                            <span className="text-violet-400 text-[11px] underline underline-offset-2 decoration-dotted mt-1">{tok.conlang}</span>
+                          </span>
+                        );
+                      }
+
                       return (
                         <span key={i}
                           className={`inline cursor-pointer rounded px-0.5 transition-all ${tok.known ? "text-violet-400 hover:bg-violet-400/10 underline underline-offset-2 decoration-dotted" : "hover:bg-muted/50"}`}
@@ -1045,22 +1095,44 @@ export default function ConlangStudioPage() {
                       );
                     })}
                   </div>
-                  {selToken && (
-                    <div className="mt-4 p-4 rounded-xl bg-violet-500/10 border border-violet-500/20">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <span className="font-mono font-bold text-violet-400 text-lg">{selToken.conlang}</span>
-                          <span className="ml-3 text-muted-foreground text-sm">{selToken.pronunciation}</span>
+                  {selToken && (() => {
+                    const popupSyms = (selToken.symbolIds ?? [])
+                      .map(id => symbolMap.get(id))
+                      .filter((s): s is StudioSymbol => !!s);
+                    return (
+                      <div className="mt-4 p-4 rounded-xl bg-violet-500/10 border border-violet-500/20" data-testid="token-popup">
+                        {popupSyms.length > 0 && (
+                          <div className="flex items-center flex-wrap gap-1 mb-3 pb-3 border-b border-violet-400/20" data-testid="token-popup-glyphs">
+                            {popupSyms.map((s, gi) => (
+                              <InlineGlyph
+                                key={gi}
+                                symbol={s}
+                                size={48}
+                                onClick={() => setSym(s)}
+                                testId={`popup-glyph-${gi}`}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <span className="font-mono font-bold text-violet-400 text-lg">{selToken.conlang}</span>
+                            <span className="ml-3 text-muted-foreground text-sm">{selToken.pronunciation}</span>
+                          </div>
+                          <Button size="icon" variant="ghost" className="h-8 w-8"
+                            onClick={() => speak(ttsForEntry(selToken.pronunciation, selToken.symbolIds, symbolMap), ttsLang)}
+                            data-testid="button-popup-speak">
+                            <Volume2 className="h-4 w-4" />
+                          </Button>
                         </div>
-                        <Button size="icon" variant="ghost" className="h-8 w-8"
-                          onClick={() => speak(ttsForEntry(selToken.pronunciation, selToken.symbolIds, symbolMap), ttsLang)}>
-                          <Volume2 className="h-4 w-4" />
-                        </Button>
+                        <div className="text-sm mt-1" data-testid="text-popup-english"><span className="text-muted-foreground">English: </span>{selToken.english}</div>
+                        {popupSyms.length > 0 && (
+                          <p className="text-[11px] text-muted-foreground mt-2">Tap any glyph above for its sound and meaning.</p>
+                        )}
+                        <Button size="sm" variant="ghost" className="mt-2 text-xs" onClick={() => setSelToken(null)} data-testid="button-popup-dismiss">Dismiss</Button>
                       </div>
-                      <div className="text-sm mt-1"><span className="text-muted-foreground">English: </span>{selToken.english}</div>
-                      <Button size="sm" variant="ghost" className="mt-2 text-xs" onClick={() => setSelToken(null)}>Dismiss</Button>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </>
               ) : (
                 <div className="flex flex-col items-center justify-center py-20 text-center gap-3 text-muted-foreground">
