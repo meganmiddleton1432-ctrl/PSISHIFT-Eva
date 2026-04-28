@@ -14,1530 +14,1757 @@
   "symbols": [
     {
       "id": "sym-000",
-      "romanization": "ba",
-      "meaning": "water, flow",
-      "phoneme": "/ba/",
-      "ttsText": "bah",
+      "romanization": "khra",
+      "meaning": "echoes of forgotten winds",
+      "phoneme": "/kʰɾa/",
+      "ttsText": "khrah",
       "category": "nature",
       "strokes": [
         {
-          "type": "loop",
-          "cx": 65,
-          "cy": 25,
-          "r": 20,
+          "type": "line",
+          "x1": 19,
+          "y1": 28,
+          "x2": 83,
+          "y2": 28,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 20,
-          "y1": 40,
-          "x2": 85,
-          "y2": 55,
-          "cx": 45,
-          "cy": 40,
+          "type": "line",
+          "x1": 17,
+          "y1": 50,
+          "x2": 81,
+          "y2": 50,
           "weight": "medium"
         },
         {
-          "type": "sweep",
-          "x1": 20,
-          "y1": 70,
-          "x2": 85,
-          "y2": 80,
-          "cx": 30,
-          "cy": 75,
-          "weight": "thin"
+          "type": "line",
+          "x1": 21,
+          "y1": 72,
+          "x2": 81,
+          "y2": 72,
+          "weight": "medium"
         }
       ],
-      "svgPath": "M 65,11 C 85,11 85,39 65,39 C 45,39 45,11 65,11 Z M 20,40 Q 45,40 85,55 M 20,70 Q 52.5,-5 85,80"
+      "svgPath": "M 19,28 L 83,28 M 17,50 L 81,50 M 21,72 L 81,72"
     },
     {
       "id": "sym-001",
-      "romanization": "ta",
-      "meaning": "fire, heat",
-      "phoneme": "/ta/",
-      "ttsText": "tah",
+      "romanization": "phlo",
+      "meaning": "veins of molten earth",
+      "phoneme": "/pʰɬo/",
+      "ttsText": "phlo",
       "category": "nature",
       "strokes": [
         {
-          "type": "sweep",
-          "x1": 10,
-          "y1": 15,
-          "x2": 80,
-          "y2": 30,
-          "cx": 45,
-          "cy": 25,
-          "weight": "thick"
+          "type": "line",
+          "x1": 26,
+          "y1": 22,
+          "x2": 75,
+          "y2": 22,
+          "weight": "medium"
         },
         {
-          "type": "dot",
-          "cx": 40,
-          "cy": 50,
-          "r": 4,
-          "weight": "thick"
+          "type": "line",
+          "x1": 71,
+          "y1": 22,
+          "x2": 76,
+          "y2": 78,
+          "weight": "medium"
         },
         {
-          "type": "loop",
-          "cx": 55,
-          "cy": 75,
-          "r": 10,
+          "type": "line",
+          "x1": 26,
+          "y1": 78,
+          "x2": 77,
+          "y2": 78,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 27,
+          "y1": 22,
+          "x2": 26,
+          "y2": 78,
           "weight": "medium"
         }
       ],
-      "svgPath": "M 10,15 Q 45,-10 80,30 M 36,50 A 4,4 0 1 1 44,50 A 4,4 0 1 1 36,50 Z M 55,68 C 65,68 65,82 55,82 C 45,82 45,68 55,68 Z"
+      "svgPath": "M 26,22 L 75,22 M 71,22 L 76,78 M 26,78 L 77,78 M 27,22 L 26,78"
     },
     {
       "id": "sym-002",
-      "romanization": "kha",
-      "meaning": "earth, soil",
-      "phoneme": "/xa/",
-      "ttsText": "khah",
+      "romanization": "thqi",
+      "meaning": "shadows woven in mist",
+      "phoneme": "/tʰqi/",
+      "ttsText": "thkwee",
       "category": "nature",
       "strokes": [
         {
-          "type": "dot",
-          "cx": 60,
-          "cy": 25,
-          "r": 3,
+          "type": "line",
+          "x1": 15,
+          "y1": 36,
+          "x2": 81,
+          "y2": 38,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 25,
-          "y1": 45,
-          "x2": 85,
-          "y2": 55,
-          "cx": 30,
-          "cy": 50,
-          "weight": "thin"
-        },
-        {
-          "type": "sweep",
-          "x1": 20,
-          "y1": 65,
-          "x2": 85,
-          "y2": 80,
-          "cx": 25,
-          "cy": 75,
+          "type": "line",
+          "x1": 52,
+          "y1": 16,
+          "x2": 49,
+          "y2": 81,
           "weight": "medium"
         }
       ],
-      "svgPath": "M 57,25 A 3,3 0 1 1 63,25 A 3,3 0 1 1 57,25 Z M 25,45 Q 30,50 85,55 M 20,65 Q 52.5,-10 85,80"
+      "svgPath": "M 15,36 L 81,38 M 52,16 L 49,81"
     },
     {
       "id": "sym-003",
-      "romanization": "ra",
-      "meaning": "wind, breath",
-      "phoneme": "/ra/",
-      "ttsText": "rah",
+      "romanization": "bhru",
+      "meaning": "tears of the storm cloud",
+      "phoneme": "/bʱɾu/",
+      "ttsText": "bhrroo",
       "category": "nature",
       "strokes": [
         {
-          "type": "curve",
-          "x1": 10,
-          "y1": 15,
-          "x2": 80,
-          "y2": 30,
-          "cx": 65,
-          "cy": 20,
+          "type": "line",
+          "x1": 46,
+          "y1": 18,
+          "x2": 14,
+          "y2": 78,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 20,
-          "y1": 35,
-          "x2": 90,
-          "y2": 55,
-          "cx": 60,
-          "cy": 50,
-          "weight": "thin"
-        },
-        {
-          "type": "loop",
-          "cx": 40,
-          "cy": 75,
-          "r": 16,
+          "type": "line",
+          "x1": 52,
+          "y1": 18,
+          "x2": 82,
+          "y2": 78,
           "weight": "medium"
         }
       ],
-      "svgPath": "M 10,15 Q 65,20 80,30 M 20,35 Q 60,50 90,55 M 40,63.8 C 56,63.8 56,86.2 40,86.2 C 24,86.2 24,63.8 40,63.8 Z"
+      "svgPath": "M 46,18 L 14,78 M 52,18 L 82,78"
     },
     {
       "id": "sym-004",
-      "romanization": "sha",
-      "meaning": "tree, growth",
-      "phoneme": "/ʃa/",
-      "ttsText": "shah",
+      "romanization": "dhwa",
+      "meaning": "roots grasping void",
+      "phoneme": "/dʱwa/",
+      "ttsText": "dhwah",
       "category": "nature",
       "strokes": [
         {
-          "type": "sweep",
-          "x1": 10,
-          "y1": 15,
-          "x2": 80,
-          "y2": 30,
-          "cx": 40,
-          "cy": 25,
+          "type": "dot",
+          "cx": 53,
+          "cy": 20,
+          "r": 4,
           "weight": "thick"
         },
         {
-          "type": "arc",
-          "cx": 60,
-          "cy": 50,
-          "r": 18,
-          "startAngle": -165,
-          "endAngle": 30,
+          "type": "line",
+          "x1": 50,
+          "y1": 20,
+          "x2": 46,
+          "y2": 78,
           "weight": "medium"
         },
         {
-          "type": "dot",
-          "cx": 75,
-          "cy": 75,
-          "r": 4,
+          "type": "line",
+          "x1": 24,
+          "y1": 44,
+          "x2": 80,
+          "y2": 44,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 18,
+          "y1": 78,
+          "x2": 83,
+          "y2": 78,
           "weight": "thick"
         }
       ],
-      "svgPath": "M 10,15 Q 45,-10 80,30 M 42.6,45.3 A 18,18 0 1 1 75.6,59.0 M 71,75 A 4,4 0 1 1 79,75 A 4,4 0 1 1 71,75 Z"
+      "svgPath": "M 49,20 A 4,4 0 1 1 57,20 A 4,4 0 1 1 49,20 Z M 50,20 L 46,78 M 24,44 L 80,44 M 18,78 L 83,78"
     },
     {
       "id": "sym-005",
-      "romanization": "da",
-      "meaning": "go, travel",
-      "phoneme": "/da/",
-      "ttsText": "dah",
+      "romanization": "ghri",
+      "meaning": "fierce unraveling",
+      "phoneme": "/ɡʱɾi/",
+      "ttsText": "ghree",
       "category": "action",
       "strokes": [
         {
-          "type": "curve",
-          "x1": 20,
-          "y1": 15,
-          "x2": 70,
-          "y2": 25,
-          "cx": 40,
-          "cy": 15,
+          "type": "line",
+          "x1": 24,
+          "y1": 28,
+          "x2": 80,
+          "y2": 28,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 15,
-          "y1": 40,
-          "x2": 80,
-          "y2": 60,
-          "cx": 65,
-          "cy": 45,
+          "type": "hook_r",
+          "x1": 50,
+          "y1": 28,
+          "x2": 53,
+          "y2": 78,
           "weight": "medium"
-        },
-        {
-          "type": "arc",
-          "cx": 45,
-          "cy": 75,
-          "r": 26,
-          "startAngle": -135,
-          "endAngle": 120,
-          "weight": "thin"
         }
       ],
-      "svgPath": "M 20,15 Q 40,15 70,25 M 15,40 Q 65,45 80,60 M 26.6,56.6 A 26,26 0 1 1 32.0,97.5"
+      "svgPath": "M 24,28 L 80,28 M 50,28 Q 50,78 53,78 Q 65,78 65,70"
     },
     {
       "id": "sym-006",
-      "romanization": "za",
-      "meaning": "eat, devour",
-      "phoneme": "/za/",
-      "ttsText": "zah",
+      "romanization": "trha",
+      "meaning": "curling strike of flame",
+      "phoneme": "/ʈʰɾa/",
+      "ttsText": "trhah",
       "category": "action",
       "strokes": [
         {
-          "type": "dot",
-          "cx": 65,
-          "cy": 20,
-          "r": 4,
+          "type": "line",
+          "x1": 29,
+          "y1": 22,
+          "x2": 74,
+          "y2": 22,
           "weight": "thick"
         },
         {
-          "type": "loop",
-          "cx": 35,
-          "cy": 40,
-          "r": 14,
+          "type": "line",
+          "x1": 48,
+          "y1": 22,
+          "x2": 48,
+          "y2": 78,
           "weight": "medium"
         },
         {
-          "type": "sweep",
-          "x1": 15,
-          "y1": 55,
-          "x2": 80,
-          "y2": 65,
-          "cx": 30,
-          "cy": 60,
-          "weight": "medium"
-        },
-        {
-          "type": "sweep",
-          "x1": 10,
-          "y1": 70,
-          "x2": 85,
-          "y2": 85,
-          "cx": 45,
-          "cy": 80,
-          "weight": "thin"
+          "type": "line",
+          "x1": 16,
+          "y1": 78,
+          "x2": 83,
+          "y2": 78,
+          "weight": "thick"
         }
       ],
-      "svgPath": "M 61,20 A 4,4 0 1 1 69,20 A 4,4 0 1 1 61,20 Z M 35,30.200000000000003 C 49,30.200000000000003 49,49.8 35,49.8 C 21,49.8 21,30.200000000000003 35,30.200000000000003 Z M 15,55 Q 47.5,-5 80,65 M 10,70 Q 47.5,-10 85,85"
+      "svgPath": "M 29,22 L 74,22 M 48,22 L 48,78 M 16,78 L 83,78"
     },
     {
       "id": "sym-007",
-      "romanization": "fa",
-      "meaning": "see, perceive",
-      "phoneme": "/fa/",
-      "ttsText": "fah",
+      "romanization": "drue",
+      "meaning": "twisting descent into dark",
+      "phoneme": "/ɖɾɯ/",
+      "ttsText": "droo-ay",
       "category": "action",
       "strokes": [
         {
-          "type": "dot",
-          "cx": 55,
-          "cy": 20,
-          "r": 5,
-          "weight": "thick"
-        },
-        {
           "type": "arc",
-          "cx": 65,
-          "cy": 40,
-          "r": 26,
-          "startAngle": -120,
-          "endAngle": 60,
+          "cx": 50,
+          "cy": 50,
+          "r": 24,
+          "startAngle": -80,
+          "endAngle": 80,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 29,
+          "y1": 50,
+          "x2": 69,
+          "y2": 50,
           "weight": "thin"
-        },
-        {
-          "type": "loop",
-          "cx": 70,
-          "cy": 60,
-          "r": 14,
-          "weight": "medium"
-        },
-        {
-          "type": "curve",
-          "x1": 15,
-          "y1": 75,
-          "x2": 85,
-          "y2": 85,
-          "cx": 30,
-          "cy": 90,
-          "weight": "medium"
         }
       ],
-      "svgPath": "M 50,20 A 5,5 0 1 1 60,20 A 5,5 0 1 1 50,20 Z M 52.0,17.5 A 26,26 0 0 1 78.0,62.5 M 70,50.2 C 84,50.2 84,69.8 70,69.8 C 56,69.8 56,50.2 70,50.2 Z M 15,75 Q 30,90 85,85"
+      "svgPath": "M 54.2,26.4 A 24,24 0 0 1 54.2,73.6 M 29,50 L 69,50"
     },
     {
       "id": "sym-008",
-      "romanization": "qa",
-      "meaning": "speak, voice",
-      "phoneme": "/qa/",
-      "ttsText": "gah",
+      "romanization": "nra",
+      "meaning": "subtle piercing gaze",
+      "phoneme": "/ɳɾa/",
+      "ttsText": "nrah",
       "category": "action",
       "strokes": [
         {
-          "type": "curve",
-          "x1": 15,
-          "y1": 15,
-          "x2": 80,
-          "y2": 25,
-          "cx": 35,
-          "cy": 30,
-          "weight": "thick"
-        },
-        {
-          "type": "sweep",
-          "x1": 20,
-          "y1": 30,
-          "x2": 90,
-          "y2": 45,
-          "cx": 40,
-          "cy": 40,
-          "weight": "thin"
-        },
-        {
-          "type": "loop",
-          "cx": 55,
-          "cy": 60,
-          "r": 14,
+          "type": "line",
+          "x1": 18,
+          "y1": 78,
+          "x2": 23,
+          "y2": 39,
           "weight": "medium"
         },
         {
-          "type": "curve",
-          "x1": 15,
-          "y1": 75,
-          "x2": 75,
-          "y2": 85,
-          "cx": 65,
-          "cy": 70,
-          "weight": "thin"
+          "type": "line",
+          "x1": 51,
+          "y1": 78,
+          "x2": 48,
+          "y2": 16,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 82,
+          "y1": 78,
+          "x2": 80,
+          "y2": 32,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 12,
+          "y1": 78,
+          "x2": 81,
+          "y2": 78,
+          "weight": "medium"
         }
       ],
-      "svgPath": "M 15,15 Q 35,30 80,25 M 20,30 Q 55,-10 90,45 M 55,50.2 C 69,50.2 69,69.8 55,69.8 C 41,69.8 41,50.2 55,50.2 Z M 15,75 Q 65,70 75,85"
+      "svgPath": "M 18,78 L 23,39 M 51,78 L 48,16 M 82,78 L 80,32 M 12,78 L 81,78"
     },
     {
       "id": "sym-009",
-      "romanization": "la",
-      "meaning": "hold, grasp",
-      "phoneme": "/la/",
-      "ttsText": "lah",
+      "romanization": "sriq",
+      "meaning": "whirling dispersal",
+      "phoneme": "/ʂɾiq/",
+      "ttsText": "sreeq",
       "category": "action",
       "strokes": [
         {
-          "type": "dot",
-          "cx": 30,
-          "cy": 20,
-          "r": 5,
+          "type": "line",
+          "x1": 15,
+          "y1": 25,
+          "x2": 78,
+          "y2": 25,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 15,
-          "y1": 30,
+          "type": "line",
+          "x1": 47,
+          "y1": 25,
+          "x2": 47,
+          "y2": 75,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 20,
+          "y1": 75,
           "x2": 85,
-          "y2": 45,
-          "cx": 45,
-          "cy": 40,
-          "weight": "medium"
-        },
-        {
-          "type": "loop",
-          "cx": 60,
-          "cy": 60,
-          "r": 10,
-          "weight": "thin"
-        },
-        {
-          "type": "loop",
-          "cx": 65,
-          "cy": 80,
-          "r": 18,
-          "weight": "medium"
+          "y2": 75,
+          "weight": "thick"
         }
       ],
-      "svgPath": "M 25,20 A 5,5 0 1 1 35,20 A 5,5 0 1 1 25,20 Z M 15,30 Q 45,40 85,45 M 60,53 C 70,53 70,67 60,67 C 50,67 50,53 60,53 Z M 65,67.4 C 83,67.4 83,92.6 65,92.6 C 47,92.6 47,67.4 65,67.4 Z"
+      "svgPath": "M 15,25 L 78,25 M 47,25 L 47,75 M 20,75 L 85,75"
     },
     {
       "id": "sym-010",
-      "romanization": "ma",
-      "meaning": "life, being",
-      "phoneme": "/ma/",
-      "ttsText": "mah",
+      "romanization": "qha",
+      "meaning": "eternal hidden truth",
+      "phoneme": "/qʰa/",
+      "ttsText": "khah",
       "category": "concept",
       "strokes": [
         {
-          "type": "curve",
-          "x1": 20,
-          "y1": 15,
-          "x2": 80,
-          "y2": 25,
-          "cx": 35,
-          "cy": 30,
-          "weight": "thick"
-        },
-        {
-          "type": "dot",
-          "cx": 40,
-          "cy": 40,
-          "r": 5,
-          "weight": "thick"
-        },
-        {
-          "type": "loop",
-          "cx": 30,
-          "cy": 60,
-          "r": 16,
+          "type": "line",
+          "x1": 26,
+          "y1": 20,
+          "x2": 75,
+          "y2": 20,
           "weight": "medium"
         },
         {
-          "type": "sweep",
-          "x1": 10,
-          "y1": 75,
+          "type": "line",
+          "x1": 70,
+          "y1": 20,
           "x2": 75,
-          "y2": 85,
-          "cx": 25,
-          "cy": 80,
+          "y2": 80,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 30,
+          "y1": 80,
+          "x2": 69,
+          "y2": 80,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 30,
+          "y1": 20,
+          "x2": 25,
+          "y2": 80,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 30,
+          "y1": 50,
+          "x2": 69,
+          "y2": 50,
           "weight": "thin"
         }
       ],
-      "svgPath": "M 20,15 Q 35,30 80,25 M 35,40 A 5,5 0 1 1 45,40 A 5,5 0 1 1 35,40 Z M 30,48.8 C 46,48.8 46,71.2 30,71.2 C 14,71.2 14,48.8 30,48.8 Z M 10,75 Q 42.5,-5 75,85"
+      "svgPath": "M 26,20 L 75,20 M 70,20 L 75,80 M 30,80 L 69,80 M 30,20 L 25,80 M 30,50 L 69,50"
     },
     {
       "id": "sym-011",
-      "romanization": "na",
-      "meaning": "death, cease",
-      "phoneme": "/na/",
-      "ttsText": "nah",
+      "romanization": "qro",
+      "meaning": "fractured soul mirror",
+      "phoneme": "/qɾo/",
+      "ttsText": "kroh",
       "category": "concept",
       "strokes": [
         {
-          "type": "curve",
+          "type": "line",
           "x1": 20,
-          "y1": 15,
-          "x2": 75,
-          "y2": 25,
-          "cx": 45,
-          "cy": 20,
+          "y1": 42,
+          "x2": 84,
+          "y2": 39,
           "weight": "thick"
         },
         {
-          "type": "sweep",
-          "x1": 10,
-          "y1": 30,
-          "x2": 80,
-          "y2": 45,
-          "cx": 40,
-          "cy": 40,
+          "type": "line",
+          "x1": 49,
+          "y1": 21,
+          "x2": 47,
+          "y2": 86,
           "weight": "medium"
         },
         {
-          "type": "curve",
-          "x1": 15,
-          "y1": 50,
-          "x2": 90,
-          "y2": 60,
-          "cx": 65,
-          "cy": 50,
+          "type": "line",
+          "x1": 54,
+          "y1": 60,
+          "x2": 23,
+          "y2": 81,
           "weight": "thin"
         },
         {
-          "type": "loop",
-          "cx": 45,
-          "cy": 80,
-          "r": 10,
-          "weight": "medium"
+          "type": "line",
+          "x1": 47,
+          "y1": 55,
+          "x2": 81,
+          "y2": 82,
+          "weight": "thin"
         }
       ],
-      "svgPath": "M 20,15 Q 45,20 75,25 M 10,30 Q 45,-10 80,45 M 15,50 Q 65,50 90,60 M 45,73 C 55,73 55,87 45,87 C 35,87 35,73 45,73 Z"
+      "svgPath": "M 20,42 L 84,39 M 49,21 L 47,86 M 54,60 L 23,81 M 47,55 L 81,82"
     },
     {
       "id": "sym-012",
-      "romanization": "ha",
-      "meaning": "truth, light",
-      "phoneme": "/ha/",
-      "ttsText": "hah",
+      "romanization": "khri",
+      "meaning": "throat of unspoken dreams",
+      "phoneme": "/χɾi/",
+      "ttsText": "khree",
       "category": "concept",
       "strokes": [
         {
-          "type": "arc",
-          "cx": 50,
-          "cy": 20,
-          "r": 18,
-          "startAngle": -165,
-          "endAngle": 15,
+          "type": "sweep",
+          "x1": 22,
+          "y1": 38,
+          "x2": 79,
+          "y2": 62,
+          "cx": 49,
+          "cy": 33,
           "weight": "thick"
         },
         {
-          "type": "dot",
-          "cx": 70,
-          "cy": 40,
-          "r": 4,
-          "weight": "thick"
-        },
-        {
-          "type": "curve",
-          "x1": 20,
+          "type": "line",
+          "x1": 17,
           "y1": 50,
-          "x2": 80,
-          "y2": 65,
-          "cx": 65,
-          "cy": 60,
+          "x2": 89,
+          "y2": 50,
           "weight": "medium"
         },
         {
-          "type": "curve",
-          "x1": 25,
+          "type": "line",
+          "x1": 21,
           "y1": 75,
-          "x2": 80,
-          "y2": 80,
-          "cx": 50,
-          "cy": 80,
-          "weight": "medium"
+          "x2": 78,
+          "y2": 75,
+          "weight": "thin"
         }
       ],
-      "svgPath": "M 32.6,15.3 A 18,18 0 0 1 67.4,24.7 M 66,40 A 4,4 0 1 1 74,40 A 4,4 0 1 1 66,40 Z M 20,50 Q 65,60 80,65 M 25,75 Q 50,80 80,80"
+      "svgPath": "M 22,38 Q 50.5,5 79,62 M 17,50 L 89,50 M 21,75 L 78,75"
     },
     {
       "id": "sym-013",
-      "romanization": "wa",
-      "meaning": "peace, harmony",
-      "phoneme": "/wa/",
-      "ttsText": "wah",
+      "romanization": "ghre",
+      "meaning": "rivers of forgotten memory",
+      "phoneme": "/ʁe/",
+      "ttsText": "ghreh",
       "category": "concept",
       "strokes": [
         {
-          "type": "loop",
-          "cx": 60,
-          "cy": 30,
-          "r": 8,
+          "type": "line",
+          "x1": 50,
+          "y1": 18,
+          "x2": 50,
+          "y2": 82,
           "weight": "thick"
         },
         {
-          "type": "sweep",
-          "x1": 10,
+          "type": "line",
+          "x1": 49,
+          "y1": 35,
+          "x2": 24,
+          "y2": 55,
+          "weight": "thin"
+        },
+        {
+          "type": "line",
+          "x1": 50,
+          "y1": 35,
+          "x2": 77,
+          "y2": 55,
+          "weight": "thin"
+        },
+        {
+          "type": "line",
+          "x1": 47,
           "y1": 55,
-          "x2": 85,
+          "x2": 21,
           "y2": 80,
-          "cx": 30,
-          "cy": 70,
+          "weight": "thin"
+        },
+        {
+          "type": "line",
+          "x1": 54,
+          "y1": 55,
+          "x2": 79,
+          "y2": 80,
           "weight": "thin"
         }
       ],
-      "svgPath": "M 60,24.4 C 68,24.4 68,35.6 60,35.6 C 52,35.6 52,24.4 60,24.4 Z M 10,55 Q 47.5,-15 85,80"
+      "svgPath": "M 50,18 L 50,82 M 49,35 L 24,55 M 50,35 L 77,55 M 47,55 L 21,80 M 54,55 L 79,80"
     },
     {
       "id": "sym-014",
-      "romanization": "ya",
-      "meaning": "power, force",
-      "phoneme": "/ja/",
-      "ttsText": "yah",
+      "romanization": "hra",
+      "meaning": "breath of the abyss",
+      "phoneme": "/ħɾa/",
+      "ttsText": "hrah",
       "category": "concept",
       "strokes": [
         {
-          "type": "dot",
-          "cx": 60,
-          "cy": 30,
-          "r": 5,
+          "type": "line",
+          "x1": 18,
+          "y1": 28,
+          "x2": 81,
+          "y2": 28,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 15,
+          "type": "line",
+          "x1": 13,
           "y1": 50,
           "x2": 85,
-          "y2": 85,
-          "cx": 40,
-          "cy": 70,
-          "weight": "thin"
-        }
-      ],
-      "svgPath": "M 55,30 A 5,5 0 1 1 65,30 A 5,5 0 1 1 55,30 Z M 15,50 Q 40,70 85,85"
-    },
-    {
-      "id": "sym-015",
-      "romanization": "ji",
-      "meaning": "one, single",
-      "phoneme": "/d͡ʒi/",
-      "ttsText": "jee",
-      "category": "quantity",
-      "strokes": [
-        {
-          "type": "curve",
-          "x1": 15,
-          "y1": 10,
-          "x2": 75,
-          "y2": 45,
-          "cx": 40,
-          "cy": 40,
-          "weight": "thick"
+          "y2": 50,
+          "weight": "medium"
         },
         {
-          "type": "arc",
-          "cx": 40,
-          "cy": 70,
-          "r": 16,
-          "startAngle": -180,
-          "endAngle": 105,
+          "type": "line",
+          "x1": 20,
+          "y1": 72,
+          "x2": 83,
+          "y2": 72,
           "weight": "medium"
         }
       ],
-      "svgPath": "M 15,10 Q 40,40 75,45 M 24.0,70.0 A 16,16 0 1 1 35.9,85.5"
+      "svgPath": "M 18,28 L 81,28 M 13,50 L 85,50 M 20,72 L 83,72"
     },
     {
-      "id": "sym-016",
-      "romanization": "bi",
-      "meaning": "two, pair",
-      "phoneme": "/bi/",
-      "ttsText": "bee",
+      "id": "sym-015",
+      "romanization": "pa'",
+      "meaning": "lone spark in infinity",
+      "phoneme": "/pʼa/",
+      "ttsText": "pah",
       "category": "quantity",
       "strokes": [
         {
-          "type": "curve",
-          "x1": 20,
-          "y1": 20,
-          "x2": 75,
-          "y2": 45,
-          "cx": 35,
-          "cy": 25,
-          "weight": "thick"
+          "type": "line",
+          "x1": 25,
+          "y1": 22,
+          "x2": 73,
+          "y2": 22,
+          "weight": "medium"
         },
         {
-          "type": "dot",
-          "cx": 25,
-          "cy": 70,
-          "r": 4,
-          "weight": "thick"
+          "type": "line",
+          "x1": 75,
+          "y1": 22,
+          "x2": 76,
+          "y2": 78,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 23,
+          "y1": 78,
+          "x2": 74,
+          "y2": 78,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 29,
+          "y1": 22,
+          "x2": 28,
+          "y2": 78,
+          "weight": "medium"
         }
       ],
-      "svgPath": "M 20,20 Q 35,25 75,45 M 21,70 A 4,4 0 1 1 29,70 A 4,4 0 1 1 21,70 Z"
+      "svgPath": "M 25,22 L 73,22 M 75,22 L 76,78 M 23,78 L 74,78 M 29,22 L 28,78"
     },
     {
-      "id": "sym-017",
-      "romanization": "ti",
-      "meaning": "three, trio",
-      "phoneme": "/ti/",
+      "id": "sym-016",
+      "romanization": "ti'",
+      "meaning": "dual echoes entwined",
+      "phoneme": "/tʼi/",
       "ttsText": "tee",
       "category": "quantity",
       "strokes": [
         {
-          "type": "curve",
-          "x1": 15,
-          "y1": 20,
-          "x2": 75,
-          "y2": 45,
-          "cx": 35,
-          "cy": 30,
+          "type": "line",
+          "x1": 19,
+          "y1": 42,
+          "x2": 83,
+          "y2": 36,
           "weight": "thick"
         },
         {
-          "type": "dot",
-          "cx": 40,
-          "cy": 70,
-          "r": 4,
-          "weight": "thick"
+          "type": "line",
+          "x1": 51,
+          "y1": 20,
+          "x2": 47,
+          "y2": 85,
+          "weight": "medium"
         }
       ],
-      "svgPath": "M 15,20 Q 35,30 75,45 M 36,70 A 4,4 0 1 1 44,70 A 4,4 0 1 1 36,70 Z"
+      "svgPath": "M 19,42 L 83,36 M 51,20 L 47,85"
+    },
+    {
+      "id": "sym-017",
+      "romanization": "ko'",
+      "meaning": "cluster of hidden stars",
+      "phoneme": "/kʼo/",
+      "ttsText": "koh",
+      "category": "quantity",
+      "strokes": [
+        {
+          "type": "line",
+          "x1": 50,
+          "y1": 18,
+          "x2": 14,
+          "y2": 78,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 48,
+          "y1": 18,
+          "x2": 80,
+          "y2": 78,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 50,18 L 14,78 M 48,18 L 80,78"
     },
     {
       "id": "sym-018",
-      "romanization": "zu",
-      "meaning": "many, crowd",
-      "phoneme": "/zu/",
-      "ttsText": "zoo",
+      "romanization": "thla",
+      "meaning": "boundless multitude flow",
+      "phoneme": "/ɬa/",
+      "ttsText": "thlah",
       "category": "quantity",
       "strokes": [
         {
-          "type": "loop",
-          "cx": 65,
-          "cy": 30,
-          "r": 18,
-          "weight": "thick"
-        },
-        {
-          "type": "loop",
-          "cx": 40,
-          "cy": 70,
-          "r": 18,
-          "weight": "thin"
-        }
-      ],
-      "svgPath": "M 65,17.4 C 83,17.4 83,42.6 65,42.6 C 47,42.6 47,17.4 65,17.4 Z M 40,57.4 C 58,57.4 58,82.6 40,82.6 C 22,82.6 22,57.4 40,57.4 Z"
-    },
-    {
-      "id": "sym-019",
-      "romanization": "shi",
-      "meaning": "few, little",
-      "phoneme": "/ʃi/",
-      "ttsText": "shee",
-      "category": "quantity",
-      "strokes": [
-        {
-          "type": "arc",
-          "cx": 60,
-          "cy": 30,
-          "r": 30,
-          "startAngle": -135,
-          "endAngle": 90,
-          "weight": "thick"
-        },
-        {
           "type": "dot",
-          "cx": 65,
-          "cy": 70,
-          "r": 5,
-          "weight": "thick"
-        }
-      ],
-      "svgPath": "M 38.8,8.8 A 30,30 0 1 1 60.0,60.0 M 60,70 A 5,5 0 1 1 70,70 A 5,5 0 1 1 60,70 Z"
-    },
-    {
-      "id": "sym-020",
-      "romanization": "mi",
-      "meaning": "I, self",
-      "phoneme": "/mi/",
-      "ttsText": "mee",
-      "category": "grammar",
-      "strokes": [
-        {
-          "type": "curve",
-          "x1": 20,
-          "y1": 15,
-          "x2": 90,
-          "y2": 30,
-          "cx": 40,
-          "cy": 15,
-          "weight": "thick"
-        },
-        {
-          "type": "curve",
-          "x1": 20,
-          "y1": 45,
-          "x2": 80,
-          "y2": 55,
-          "cx": 40,
-          "cy": 50,
-          "weight": "medium"
-        },
-        {
-          "type": "sweep",
-          "x1": 15,
-          "y1": 65,
-          "x2": 85,
-          "y2": 80,
-          "cx": 30,
-          "cy": 75,
-          "weight": "thin"
-        }
-      ],
-      "svgPath": "M 20,15 Q 40,15 90,30 M 20,45 Q 40,50 80,55 M 15,65 Q 50,-10 85,80"
-    },
-    {
-      "id": "sym-021",
-      "romanization": "nu",
-      "meaning": "you, other",
-      "phoneme": "/nu/",
-      "ttsText": "noo",
-      "category": "grammar",
-      "strokes": [
-        {
-          "type": "arc",
-          "cx": 65,
-          "cy": 25,
-          "r": 18,
-          "startAngle": -135,
-          "endAngle": 0,
-          "weight": "thick"
-        },
-        {
-          "type": "arc",
-          "cx": 30,
-          "cy": 50,
-          "r": 28,
-          "startAngle": -165,
-          "endAngle": 105,
-          "weight": "medium"
-        },
-        {
-          "type": "curve",
-          "x1": 15,
-          "y1": 65,
-          "x2": 85,
-          "y2": 85,
-          "cx": 55,
-          "cy": 75,
-          "weight": "thin"
-        }
-      ],
-      "svgPath": "M 52.3,12.3 A 18,18 0 0 1 83.0,25.0 M 3.0,42.8 A 28,28 0 1 1 22.8,77.0 M 15,65 Q 55,75 85,85"
-    },
-    {
-      "id": "sym-022",
-      "romanization": "lu",
-      "meaning": "we, group",
-      "phoneme": "/lu/",
-      "ttsText": "loo",
-      "category": "grammar",
-      "strokes": [
-        {
-          "type": "dot",
-          "cx": 55,
-          "cy": 25,
-          "r": 5,
-          "weight": "thick"
-        },
-        {
-          "type": "arc",
-          "cx": 45,
-          "cy": 50,
-          "r": 26,
-          "startAngle": -150,
-          "endAngle": 45,
-          "weight": "medium"
-        },
-        {
-          "type": "arc",
-          "cx": 35,
-          "cy": 75,
-          "r": 26,
-          "startAngle": -180,
-          "endAngle": 90,
-          "weight": "medium"
-        }
-      ],
-      "svgPath": "M 50,25 A 5,5 0 1 1 60,25 A 5,5 0 1 1 50,25 Z M 22.5,37.0 A 26,26 0 1 1 63.4,68.4 M 9.0,75.0 A 26,26 0 1 1 35.0,101.0"
-    },
-    {
-      "id": "sym-023",
-      "romanization": "hi",
-      "meaning": "this, near",
-      "phoneme": "/hi/",
-      "ttsText": "hee",
-      "category": "grammar",
-      "strokes": [
-        {
-          "type": "arc",
-          "cx": 30,
-          "cy": 25,
-          "r": 16,
-          "startAngle": -165,
-          "endAngle": 15,
-          "weight": "thick"
-        },
-        {
-          "type": "dot",
-          "cx": 35,
-          "cy": 50,
+          "cx": 48,
+          "cy": 20,
           "r": 4,
           "weight": "thick"
         },
         {
-          "type": "dot",
-          "cx": 40,
-          "cy": 75,
-          "r": 3,
+          "type": "line",
+          "x1": 53,
+          "y1": 20,
+          "x2": 48,
+          "y2": 78,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 22,
+          "y1": 44,
+          "x2": 78,
+          "y2": 44,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 22,
+          "y1": 78,
+          "x2": 80,
+          "y2": 78,
           "weight": "thick"
         }
       ],
-      "svgPath": "M 14.5,20.9 A 16,16 0 0 1 45.5,29.1 M 31,50 A 4,4 0 1 1 39,50 A 4,4 0 1 1 31,50 Z M 37,75 A 3,3 0 1 1 43,75 A 3,3 0 1 1 37,75 Z"
+      "svgPath": "M 44,20 A 4,4 0 1 1 52,20 A 4,4 0 1 1 44,20 Z M 53,20 L 48,78 M 22,44 L 78,44 M 22,78 L 80,78"
     },
     {
-      "id": "sym-024",
-      "romanization": "tu",
-      "meaning": "that, far",
-      "phoneme": "/tu/",
-      "ttsText": "too",
+      "id": "sym-019",
+      "romanization": "zlu",
+      "meaning": "scattered fragments unite",
+      "phoneme": "/ɮu/",
+      "ttsText": "zloo",
+      "category": "quantity",
+      "strokes": [
+        {
+          "type": "line",
+          "x1": 17,
+          "y1": 28,
+          "x2": 77,
+          "y2": 28,
+          "weight": "thick"
+        },
+        {
+          "type": "hook_r",
+          "x1": 47,
+          "y1": 28,
+          "x2": 48,
+          "y2": 78,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 17,28 L 77,28 M 47,28 Q 47,78 48,78 Q 60,78 60,70"
+    },
+    {
+      "id": "sym-020",
+      "romanization": "thlu",
+      "meaning": "link of shadowed fates",
+      "phoneme": "/tʰɬu/",
+      "ttsText": "thloo",
+      "category": "grammar",
+      "strokes": [
+        {
+          "type": "line",
+          "x1": 26,
+          "y1": 22,
+          "x2": 71,
+          "y2": 22,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 51,
+          "y1": 22,
+          "x2": 47,
+          "y2": 78,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 17,
+          "y1": 78,
+          "x2": 81,
+          "y2": 78,
+          "weight": "thick"
+        }
+      ],
+      "svgPath": "M 26,22 L 71,22 M 51,22 L 47,78 M 17,78 L 81,78"
+    },
+    {
+      "id": "sym-021",
+      "romanization": "kya",
+      "meaning": "veil of what might unfold",
+      "phoneme": "/cʲa/",
+      "ttsText": "kyah",
       "category": "grammar",
       "strokes": [
         {
           "type": "arc",
-          "cx": 30,
-          "cy": 25,
-          "r": 16,
-          "startAngle": -180,
-          "endAngle": 90,
-          "weight": "thick"
-        },
-        {
-          "type": "arc",
-          "cx": 30,
+          "cx": 50,
           "cy": 50,
-          "r": 28,
-          "startAngle": -120,
-          "endAngle": 15,
-          "weight": "thin"
+          "r": 27,
+          "startAngle": -80,
+          "endAngle": 80,
+          "weight": "medium"
         },
         {
-          "type": "curve",
-          "x1": 15,
-          "y1": 65,
-          "x2": 80,
-          "y2": 85,
-          "cx": 30,
-          "cy": 90,
+          "type": "line",
+          "x1": 31,
+          "y1": 50,
+          "x2": 67,
+          "y2": 50,
           "weight": "thin"
         }
       ],
-      "svgPath": "M 14.0,25.0 A 16,16 0 1 1 30.0,41.0 M 16.0,25.8 A 28,28 0 0 1 57.0,57.2 M 15,65 Q 30,90 80,85"
+      "svgPath": "M 54.7,23.4 A 27,27 0 0 1 54.7,76.6 M 31,50 L 67,50"
+    },
+    {
+      "id": "sym-022",
+      "romanization": "tyu",
+      "meaning": "pause between breaths",
+      "phoneme": "/tʲu/",
+      "ttsText": "tyoo",
+      "category": "grammar",
+      "strokes": [
+        {
+          "type": "line",
+          "x1": 18,
+          "y1": 78,
+          "x2": 17,
+          "y2": 35,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 54,
+          "y1": 78,
+          "x2": 51,
+          "y2": 20,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 77,
+          "y1": 78,
+          "x2": 76,
+          "y2": 37,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 14,
+          "y1": 78,
+          "x2": 86,
+          "y2": 78,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 18,78 L 17,35 M 54,78 L 51,20 M 77,78 L 76,37 M 14,78 L 86,78"
+    },
+    {
+      "id": "sym-023",
+      "romanization": "nyo",
+      "meaning": "essence of belonging",
+      "phoneme": "/ɲo/",
+      "ttsText": "nyoh",
+      "category": "grammar",
+      "strokes": [
+        {
+          "type": "line",
+          "x1": 15,
+          "y1": 25,
+          "x2": 78,
+          "y2": 25,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 48,
+          "y1": 25,
+          "x2": 52,
+          "y2": 75,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 15,
+          "y1": 75,
+          "x2": 81,
+          "y2": 75,
+          "weight": "thick"
+        }
+      ],
+      "svgPath": "M 15,25 L 78,25 M 48,25 L 52,75 M 15,75 L 81,75"
+    },
+    {
+      "id": "sym-024",
+      "romanization": "mwi",
+      "meaning": "from depths emerging",
+      "phoneme": "/mʷi/",
+      "ttsText": "mwee",
+      "category": "grammar",
+      "strokes": [
+        {
+          "type": "line",
+          "x1": 31,
+          "y1": 20,
+          "x2": 71,
+          "y2": 20,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 75,
+          "y1": 20,
+          "x2": 74,
+          "y2": 80,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 26,
+          "y1": 80,
+          "x2": 74,
+          "y2": 80,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 25,
+          "y1": 20,
+          "x2": 27,
+          "y2": 80,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 30,
+          "y1": 50,
+          "x2": 69,
+          "y2": 50,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 31,20 L 71,20 M 75,20 L 74,80 M 26,80 L 74,80 M 25,20 L 27,80 M 30,50 L 69,50"
     },
     {
       "id": "sym-025",
-      "romanization": "zhi",
-      "meaning": "joy, happy",
-      "phoneme": "/ʒi/",
-      "ttsText": "zhee",
+      "romanization": "kwo",
+      "meaning": "shiver of distant longing",
+      "phoneme": "/kʷo/",
+      "ttsText": "kwoh",
       "category": "emotion",
       "strokes": [
         {
-          "type": "curve",
+          "type": "line",
           "x1": 15,
-          "y1": 15,
-          "x2": 80,
-          "y2": 25,
-          "cx": 30,
-          "cy": 15,
+          "y1": 39,
+          "x2": 82,
+          "y2": 44,
           "weight": "thick"
         },
         {
-          "type": "loop",
-          "cx": 45,
-          "cy": 50,
-          "r": 16,
+          "type": "line",
+          "x1": 48,
+          "y1": 20,
+          "x2": 52,
+          "y2": 79,
           "weight": "medium"
         },
         {
-          "type": "curve",
-          "x1": 20,
-          "y1": 65,
-          "x2": 70,
-          "y2": 85,
-          "cx": 45,
-          "cy": 65,
+          "type": "line",
+          "x1": 49,
+          "y1": 57,
+          "x2": 25,
+          "y2": 80,
+          "weight": "thin"
+        },
+        {
+          "type": "line",
+          "x1": 47,
+          "y1": 58,
+          "x2": 75,
+          "y2": 77,
           "weight": "thin"
         }
       ],
-      "svgPath": "M 15,15 Q 30,15 80,25 M 45,38.8 C 61,38.8 61,61.2 45,61.2 C 29,61.2 29,38.8 45,38.8 Z M 20,65 Q 45,65 70,85"
+      "svgPath": "M 15,39 L 82,44 M 48,20 L 52,79 M 49,57 L 25,80 M 47,58 L 75,77"
     },
     {
       "id": "sym-026",
-      "romanization": "cha",
-      "meaning": "anger, rage",
-      "phoneme": "/t͡ʃa/",
-      "ttsText": "chah",
+      "romanization": "gwa",
+      "meaning": "fury cloaked in silence",
+      "phoneme": "/ɡʷa/",
+      "ttsText": "gwah",
       "category": "emotion",
       "strokes": [
         {
-          "type": "arc",
-          "cx": 70,
-          "cy": 25,
-          "r": 28,
-          "startAngle": -165,
-          "endAngle": 105,
+          "type": "sweep",
+          "x1": 22,
+          "y1": 38,
+          "x2": 82,
+          "y2": 62,
+          "cx": 51,
+          "cy": 28,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 20,
-          "y1": 35,
-          "x2": 80,
-          "y2": 55,
-          "cx": 60,
-          "cy": 40,
+          "type": "line",
+          "x1": 19,
+          "y1": 50,
+          "x2": 83,
+          "y2": 50,
           "weight": "medium"
         },
         {
-          "type": "loop",
-          "cx": 35,
-          "cy": 75,
-          "r": 14,
-          "weight": "medium"
+          "type": "line",
+          "x1": 22,
+          "y1": 75,
+          "x2": 80,
+          "y2": 75,
+          "weight": "thin"
         }
       ],
-      "svgPath": "M 43.0,17.8 A 28,28 0 1 1 62.8,52.0 M 20,35 Q 60,40 80,55 M 35,65.2 C 49,65.2 49,84.8 35,84.8 C 21,84.8 21,65.2 35,65.2 Z"
+      "svgPath": "M 22,38 Q 52,10 82,62 M 19,50 L 83,50 M 22,75 L 80,75"
     },
     {
       "id": "sym-027",
-      "romanization": "ghu",
-      "meaning": "love, desire",
-      "phoneme": "/ɣu/",
-      "ttsText": "ghoo",
+      "romanization": "ngwi",
+      "meaning": "gentle ache of loss",
+      "phoneme": "/ŋʷi/",
+      "ttsText": "ngwee",
       "category": "emotion",
       "strokes": [
         {
-          "type": "curve",
-          "x1": 20,
-          "y1": 15,
-          "x2": 85,
-          "y2": 30,
-          "cx": 40,
-          "cy": 10,
+          "type": "line",
+          "x1": 52,
+          "y1": 18,
+          "x2": 54,
+          "y2": 82,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 20,
-          "y1": 40,
-          "x2": 85,
-          "y2": 60,
-          "cx": 65,
-          "cy": 35,
+          "type": "line",
+          "x1": 46,
+          "y1": 35,
+          "x2": 27,
+          "y2": 55,
           "weight": "thin"
         },
         {
-          "type": "loop",
-          "cx": 45,
-          "cy": 75,
-          "r": 14,
-          "weight": "medium"
+          "type": "line",
+          "x1": 50,
+          "y1": 35,
+          "x2": 74,
+          "y2": 55,
+          "weight": "thin"
+        },
+        {
+          "type": "line",
+          "x1": 52,
+          "y1": 55,
+          "x2": 20,
+          "y2": 80,
+          "weight": "thin"
+        },
+        {
+          "type": "line",
+          "x1": 49,
+          "y1": 55,
+          "x2": 80,
+          "y2": 80,
+          "weight": "thin"
         }
       ],
-      "svgPath": "M 20,15 Q 40,10 85,30 M 20,40 Q 65,35 85,60 M 45,65.2 C 59,65.2 59,84.8 45,84.8 C 31,84.8 31,65.2 45,65.2 Z"
+      "svgPath": "M 52,18 L 54,82 M 46,35 L 27,55 M 50,35 L 74,55 M 52,55 L 20,80 M 49,55 L 80,80"
     },
     {
       "id": "sym-028",
-      "romanization": "dhu",
-      "meaning": "fear, dread",
-      "phoneme": "/ðu/",
-      "ttsText": "thoo",
+      "romanization": "tska",
+      "meaning": "burst of wild ecstasy",
+      "phoneme": "/ǃka/",
+      "ttsText": "tska",
       "category": "emotion",
       "strokes": [
         {
-          "type": "curve",
+          "type": "line",
           "x1": 20,
-          "y1": 10,
-          "x2": 85,
-          "y2": 25,
-          "cx": 45,
-          "cy": 25,
+          "y1": 28,
+          "x2": 79,
+          "y2": 28,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 25,
-          "y1": 35,
-          "x2": 70,
-          "y2": 45,
-          "cx": 35,
-          "cy": 30,
+          "type": "line",
+          "x1": 14,
+          "y1": 50,
+          "x2": 86,
+          "y2": 50,
           "weight": "medium"
         },
         {
-          "type": "sweep",
-          "x1": 10,
-          "y1": 55,
-          "x2": 80,
-          "y2": 65,
-          "cx": 45,
-          "cy": 60,
+          "type": "line",
+          "x1": 23,
+          "y1": 72,
+          "x2": 77,
+          "y2": 72,
           "weight": "medium"
-        },
-        {
-          "type": "curve",
-          "x1": 20,
-          "y1": 75,
-          "x2": 90,
-          "y2": 85,
-          "cx": 65,
-          "cy": 80,
-          "weight": "thin"
         }
       ],
-      "svgPath": "M 20,10 Q 45,25 85,25 M 25,35 Q 35,30 70,45 M 10,55 Q 45,-5 80,65 M 20,75 Q 65,80 90,85"
+      "svgPath": "M 20,28 L 79,28 M 14,50 L 86,50 M 23,72 L 77,72"
     },
     {
       "id": "sym-029",
-      "romanization": "bha",
-      "meaning": "sad, sorrow",
-      "phoneme": "/bʱa/",
-      "ttsText": "bhah",
+      "romanization": "tlo",
+      "meaning": "resigned whisper of sorrow",
+      "phoneme": "/|o/",
+      "ttsText": "tloh",
       "category": "emotion",
       "strokes": [
         {
-          "type": "sweep",
-          "x1": 20,
-          "y1": 10,
-          "x2": 75,
-          "y2": 25,
-          "cx": 40,
-          "cy": 20,
-          "weight": "thick"
+          "type": "line",
+          "x1": 23,
+          "y1": 22,
+          "x2": 73,
+          "y2": 22,
+          "weight": "medium"
         },
         {
-          "type": "curve",
-          "x1": 15,
-          "y1": 35,
-          "x2": 85,
-          "y2": 45,
-          "cx": 35,
-          "cy": 40,
-          "weight": "thin"
+          "type": "line",
+          "x1": 77,
+          "y1": 22,
+          "x2": 71,
+          "y2": 78,
+          "weight": "medium"
         },
         {
-          "type": "curve",
-          "x1": 10,
-          "y1": 55,
-          "x2": 85,
-          "y2": 65,
-          "cx": 60,
-          "cy": 55,
-          "weight": "thin"
+          "type": "line",
+          "x1": 22,
+          "y1": 78,
+          "x2": 74,
+          "y2": 78,
+          "weight": "medium"
         },
         {
-          "type": "loop",
-          "cx": 30,
-          "cy": 80,
-          "r": 14,
-          "weight": "thin"
+          "type": "line",
+          "x1": 23,
+          "y1": 22,
+          "x2": 21,
+          "y2": 78,
+          "weight": "medium"
         }
       ],
-      "svgPath": "M 20,10 Q 47.5,-10 75,25 M 15,35 Q 35,40 85,45 M 10,55 Q 60,55 85,65 M 30,70.2 C 44,70.2 44,89.8 30,89.8 C 16,89.8 16,70.2 30,70.2 Z"
+      "svgPath": "M 23,22 L 73,22 M 77,22 L 71,78 M 22,78 L 74,78 M 23,22 L 21,78"
     },
     {
       "id": "sym-030",
-      "romanization": "ni",
-      "meaning": "now, present",
-      "phoneme": "/ni/",
-      "ttsText": "nee",
+      "romanization": "tsri",
+      "meaning": "fleeting glimpse of dawn",
+      "phoneme": "/ǁɾi/",
+      "ttsText": "tsree",
       "category": "time",
       "strokes": [
         {
-          "type": "curve",
-          "x1": 10,
-          "y1": 15,
-          "x2": 85,
-          "y2": 25,
-          "cx": 45,
-          "cy": 20,
+          "type": "line",
+          "x1": 19,
+          "y1": 43,
+          "x2": 80,
+          "y2": 36,
           "weight": "thick"
         },
         {
-          "type": "loop",
-          "cx": 55,
-          "cy": 40,
-          "r": 12,
-          "weight": "thin"
-        },
-        {
-          "type": "arc",
-          "cx": 60,
-          "cy": 60,
-          "r": 18,
-          "startAngle": -180,
-          "endAngle": 120,
+          "type": "line",
+          "x1": 50,
+          "y1": 20,
+          "x2": 47,
+          "y2": 84,
           "weight": "medium"
-        },
-        {
-          "type": "arc",
-          "cx": 55,
-          "cy": 80,
-          "r": 20,
-          "startAngle": -165,
-          "endAngle": 75,
-          "weight": "thin"
         }
       ],
-      "svgPath": "M 10,15 Q 45,20 85,25 M 55,31.6 C 67,31.6 67,48.4 55,48.4 C 43,48.4 43,31.6 55,31.6 Z M 42.0,60.0 A 18,18 0 1 1 51.0,75.6 M 35.7,74.8 A 20,20 0 1 1 60.2,99.3"
+      "svgPath": "M 19,43 L 80,36 M 50,20 L 47,84"
     },
     {
       "id": "sym-031",
-      "romanization": "su",
-      "meaning": "past, before",
-      "phoneme": "/su/",
-      "ttsText": "soo",
+      "romanization": "khan",
+      "meaning": "lingering haze of yesterday",
+      "phoneme": "/kʰã/",
+      "ttsText": "khan",
       "category": "time",
       "strokes": [
         {
-          "type": "curve",
-          "x1": 10,
-          "y1": 15,
-          "x2": 80,
-          "y2": 25,
-          "cx": 55,
-          "cy": 10,
+          "type": "line",
+          "x1": 46,
+          "y1": 18,
+          "x2": 16,
+          "y2": 78,
           "weight": "thick"
         },
         {
-          "type": "loop",
-          "cx": 30,
-          "cy": 40,
-          "r": 16,
+          "type": "line",
+          "x1": 52,
+          "y1": 18,
+          "x2": 85,
+          "y2": 78,
           "weight": "medium"
-        },
-        {
-          "type": "loop",
-          "cx": 60,
-          "cy": 60,
-          "r": 10,
-          "weight": "medium"
-        },
-        {
-          "type": "arc",
-          "cx": 50,
-          "cy": 80,
-          "r": 12,
-          "startAngle": -120,
-          "endAngle": 120,
-          "weight": "thin"
         }
       ],
-      "svgPath": "M 10,15 Q 55,10 80,25 M 30,28.8 C 46,28.8 46,51.2 30,51.2 C 14,51.2 14,28.8 30,28.8 Z M 60,53 C 70,53 70,67 60,67 C 50,67 50,53 60,53 Z M 44.0,69.6 A 12,12 0 1 1 44.0,90.4"
+      "svgPath": "M 46,18 L 16,78 M 52,18 L 85,78"
     },
     {
       "id": "sym-032",
-      "romanization": "rha",
-      "meaning": "future, after",
-      "phoneme": "/ʁa/",
-      "ttsText": "rhah",
+      "romanization": "phoe",
+      "meaning": "unfolding petals of now",
+      "phoneme": "/pʰœ/",
+      "ttsText": "foy",
       "category": "time",
       "strokes": [
         {
-          "type": "curve",
-          "x1": 20,
-          "y1": 15,
-          "x2": 90,
-          "y2": 25,
-          "cx": 60,
-          "cy": 15,
+          "type": "dot",
+          "cx": 52,
+          "cy": 20,
+          "r": 4,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 15,
-          "y1": 35,
-          "x2": 85,
-          "y2": 40,
-          "cx": 35,
-          "cy": 50,
-          "weight": "thin"
-        },
-        {
-          "type": "arc",
-          "cx": 40,
-          "cy": 60,
-          "r": 28,
-          "startAngle": -135,
-          "endAngle": 60,
+          "type": "line",
+          "x1": 51,
+          "y1": 20,
+          "x2": 46,
+          "y2": 78,
           "weight": "medium"
         },
         {
-          "type": "arc",
-          "cx": 45,
-          "cy": 80,
-          "r": 22,
-          "startAngle": -120,
-          "endAngle": 120,
+          "type": "line",
+          "x1": 26,
+          "y1": 44,
+          "x2": 74,
+          "y2": 44,
           "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 14,
+          "y1": 78,
+          "x2": 84,
+          "y2": 78,
+          "weight": "thick"
         }
       ],
-      "svgPath": "M 20,15 Q 60,15 90,25 M 15,35 Q 35,50 85,40 M 20.2,40.2 A 28,28 0 1 1 54.0,84.2 M 34.0,60.9 A 22,22 0 1 1 34.0,99.1"
+      "svgPath": "M 48,20 A 4,4 0 1 1 56,20 A 4,4 0 1 1 48,20 Z M 51,20 L 46,78 M 26,44 L 74,44 M 14,78 L 84,78"
     },
     {
       "id": "sym-033",
-      "romanization": "khi",
-      "meaning": "day, light-time",
-      "phoneme": "/xi/",
-      "ttsText": "khee",
+      "romanization": "thue",
+      "meaning": "tides pulling toward tomorrow",
+      "phoneme": "/tʰy/",
+      "ttsText": "thoo-ay",
       "category": "time",
       "strokes": [
         {
-          "type": "curve",
+          "type": "line",
           "x1": 20,
-          "y1": 15,
-          "x2": 80,
-          "y2": 45,
-          "cx": 40,
-          "cy": 20,
+          "y1": 28,
+          "x2": 83,
+          "y2": 28,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 10,
-          "y1": 50,
-          "x2": 85,
-          "y2": 80,
-          "cx": 35,
-          "cy": 60,
+          "type": "hook_r",
+          "x1": 54,
+          "y1": 28,
+          "x2": 52,
+          "y2": 78,
           "weight": "medium"
         }
       ],
-      "svgPath": "M 20,15 Q 40,20 80,45 M 10,50 Q 35,60 85,80"
+      "svgPath": "M 20,28 L 83,28 M 54,28 Q 54,78 52,78 Q 64,78 64,70"
     },
     {
       "id": "sym-034",
-      "romanization": "yu",
-      "meaning": "night, dark",
-      "phoneme": "/ju/",
-      "ttsText": "yoo",
+      "romanization": "bhyu",
+      "meaning": "cycles of eternal return",
+      "phoneme": "/bʱju/",
+      "ttsText": "bhyoo",
       "category": "time",
       "strokes": [
         {
-          "type": "sweep",
-          "x1": 10,
-          "y1": 15,
-          "x2": 75,
-          "y2": 25,
-          "cx": 45,
-          "cy": 20,
+          "type": "line",
+          "x1": 27,
+          "y1": 22,
+          "x2": 73,
+          "y2": 22,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 20,
-          "y1": 35,
+          "type": "line",
+          "x1": 51,
+          "y1": 22,
+          "x2": 48,
+          "y2": 78,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 19,
+          "y1": 78,
           "x2": 85,
-          "y2": 45,
-          "cx": 35,
-          "cy": 35,
-          "weight": "medium"
-        },
-        {
-          "type": "arc",
-          "cx": 45,
-          "cy": 60,
-          "r": 18,
-          "startAngle": -135,
-          "endAngle": 60,
-          "weight": "medium"
-        },
-        {
-          "type": "dot",
-          "cx": 50,
-          "cy": 80,
-          "r": 3,
+          "y2": 78,
           "weight": "thick"
         }
       ],
-      "svgPath": "M 10,15 Q 42.5,-5 75,25 M 20,35 Q 35,35 85,45 M 32.3,47.3 A 18,18 0 1 1 54.0,75.6 M 47,80 A 3,3 0 1 1 53,80 A 3,3 0 1 1 47,80 Z"
+      "svgPath": "M 27,22 L 73,22 M 51,22 L 48,78 M 19,78 L 85,78"
     },
     {
       "id": "sym-035",
-      "romanization": "tha",
-      "meaning": "up, high",
-      "phoneme": "/θa/",
-      "ttsText": "thah",
+      "romanization": "dhro",
+      "meaning": "corridors of endless expanse",
+      "phoneme": "/dʱɾo/",
+      "ttsText": "dhroh",
       "category": "space",
       "strokes": [
         {
-          "type": "sweep",
-          "x1": 10,
-          "y1": 10,
-          "x2": 75,
-          "y2": 25,
-          "cx": 30,
-          "cy": 20,
-          "weight": "thick"
-        },
-        {
-          "type": "curve",
-          "x1": 10,
-          "y1": 35,
-          "x2": 85,
-          "y2": 45,
-          "cx": 35,
-          "cy": 45,
+          "type": "arc",
+          "cx": 52,
+          "cy": 50,
+          "r": 31,
+          "startAngle": -80,
+          "endAngle": 80,
           "weight": "medium"
         },
         {
-          "type": "loop",
-          "cx": 35,
-          "cy": 60,
-          "r": 10,
-          "weight": "medium"
-        },
-        {
-          "type": "curve",
-          "x1": 15,
-          "y1": 75,
-          "x2": 85,
-          "y2": 90,
-          "cx": 30,
-          "cy": 90,
-          "weight": "medium"
+          "type": "line",
+          "x1": 33,
+          "y1": 50,
+          "x2": 73,
+          "y2": 50,
+          "weight": "thin"
         }
       ],
-      "svgPath": "M 10,10 Q 42.5,-10 75,25 M 10,35 Q 35,45 85,45 M 35,53 C 45,53 45,67 35,67 C 25,67 25,53 35,53 Z M 15,75 Q 30,90 85,90"
+      "svgPath": "M 57.4,19.5 A 31,31 0 0 1 57.4,80.5 M 33,50 L 73,50"
     },
     {
       "id": "sym-036",
-      "romanization": "qi",
-      "meaning": "down, low",
-      "phoneme": "/qi/",
-      "ttsText": "ghee",
+      "romanization": "ghwa",
+      "meaning": "cradle of cosmic void",
+      "phoneme": "/ɡʱʷa/",
+      "ttsText": "ghwah",
       "category": "space",
       "strokes": [
         {
-          "type": "loop",
-          "cx": 45,
-          "cy": 30,
-          "r": 16,
+          "type": "line",
+          "x1": 23,
+          "y1": 78,
+          "x2": 20,
+          "y2": 36,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 49,
+          "y1": 78,
+          "x2": 52,
+          "y2": 18,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 20,
-          "y1": 60,
-          "x2": 70,
-          "y2": 75,
-          "cx": 50,
-          "cy": 60,
+          "type": "line",
+          "x1": 81,
+          "y1": 78,
+          "x2": 80,
+          "y2": 38,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 13,
+          "y1": 78,
+          "x2": 83,
+          "y2": 78,
           "weight": "medium"
         }
       ],
-      "svgPath": "M 45,18.8 C 61,18.8 61,41.2 45,41.2 C 29,41.2 29,18.8 45,18.8 Z M 20,60 Q 50,60 70,75"
+      "svgPath": "M 23,78 L 20,36 M 49,78 L 52,18 M 81,78 L 80,38 M 13,78 L 83,78"
     },
     {
       "id": "sym-037",
-      "romanization": "fu",
-      "meaning": "in, inside",
-      "phoneme": "/fu/",
-      "ttsText": "foo",
+      "romanization": "trlu",
+      "meaning": "pathways through starlit chasms",
+      "phoneme": "/ʈɾɬu/",
+      "ttsText": "trloo",
       "category": "space",
       "strokes": [
         {
-          "type": "sweep",
-          "x1": 10,
-          "y1": 10,
-          "x2": 80,
-          "y2": 40,
-          "cx": 30,
-          "cy": 30,
+          "type": "line",
+          "x1": 19,
+          "y1": 25,
+          "x2": 83,
+          "y2": 25,
           "weight": "thick"
         },
         {
-          "type": "loop",
-          "cx": 40,
-          "cy": 70,
-          "r": 12,
-          "weight": "thin"
+          "type": "line",
+          "x1": 47,
+          "y1": 25,
+          "x2": 48,
+          "y2": 75,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 17,
+          "y1": 75,
+          "x2": 85,
+          "y2": 75,
+          "weight": "thick"
         }
       ],
-      "svgPath": "M 10,10 Q 45,-20 80,40 M 40,61.6 C 52,61.6 52,78.4 40,78.4 C 28,78.4 28,61.6 40,61.6 Z"
+      "svgPath": "M 19,25 L 83,25 M 47,25 L 48,75 M 17,75 L 85,75"
     },
     {
       "id": "sym-038",
-      "romanization": "si",
-      "meaning": "out, outside",
-      "phoneme": "/si/",
-      "ttsText": "see",
+      "romanization": "drqi",
+      "meaning": "nexus of colliding realms",
+      "phoneme": "/ɖɾqi/",
+      "ttsText": "drkwee",
       "category": "space",
       "strokes": [
         {
-          "type": "curve",
-          "x1": 15,
+          "type": "line",
+          "x1": 28,
           "y1": 20,
-          "x2": 80,
-          "y2": 35,
-          "cx": 60,
-          "cy": 45,
-          "weight": "thick"
+          "x2": 72,
+          "y2": 20,
+          "weight": "medium"
         },
         {
-          "type": "arc",
-          "cx": 55,
-          "cy": 70,
-          "r": 26,
-          "startAngle": -135,
-          "endAngle": 75,
+          "type": "line",
+          "x1": 69,
+          "y1": 20,
+          "x2": 73,
+          "y2": 80,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 26,
+          "y1": 80,
+          "x2": 74,
+          "y2": 80,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 28,
+          "y1": 20,
+          "x2": 32,
+          "y2": 80,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 32,
+          "y1": 50,
+          "x2": 69,
+          "y2": 50,
           "weight": "thin"
         }
       ],
-      "svgPath": "M 15,20 Q 60,45 80,35 M 36.6,51.6 A 26,26 0 1 1 61.7,95.1"
+      "svgPath": "M 28,20 L 72,20 M 69,20 L 73,80 M 26,80 L 74,80 M 28,20 L 32,80 M 32,50 L 69,50"
     },
     {
       "id": "sym-039",
-      "romanization": "mra",
-      "meaning": "far, distant",
-      "phoneme": "/mɾa/",
-      "ttsText": "mrah",
+      "romanization": "nrha",
+      "meaning": "horizon swallowing light",
+      "phoneme": "/ɳɾʰa/",
+      "ttsText": "nrah",
       "category": "space",
       "strokes": [
         {
-          "type": "sweep",
-          "x1": 15,
-          "y1": 10,
-          "x2": 80,
-          "y2": 40,
-          "cx": 20,
-          "cy": 30,
+          "type": "line",
+          "x1": 14,
+          "y1": 45,
+          "x2": 85,
+          "y2": 44,
           "weight": "thick"
         },
         {
-          "type": "curve",
-          "x1": 20,
-          "y1": 50,
-          "x2": 85,
-          "y2": 75,
-          "cx": 35,
-          "cy": 55,
+          "type": "line",
+          "x1": 54,
+          "y1": 19,
+          "x2": 47,
+          "y2": 85,
           "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 54,
+          "y1": 55,
+          "x2": 25,
+          "y2": 77,
+          "weight": "thin"
+        },
+        {
+          "type": "line",
+          "x1": 47,
+          "y1": 55,
+          "x2": 80,
+          "y2": 77,
+          "weight": "thin"
         }
       ],
-      "svgPath": "M 15,10 Q 47.5,-20 80,40 M 20,50 Q 35,55 85,75"
+      "svgPath": "M 14,45 L 85,44 M 54,19 L 47,85 M 54,55 L 25,77 M 47,55 L 80,77"
     }
   ],
-  "grammar": [],
+  "grammar": [
+    {
+      "id": "g001",
+      "category": "word-order",
+      "name": "Basic SVO order",
+      "rule": "Main clauses follow subject-verb-object word order.",
+      "description": "Yoshai, like Mandarin Chinese, uses rigid SVO structure for clarity in analytic syntax without case markings. This order mirrors the head-initial nature inspired by Chinese, aiding parsing in a tonal language where morpheme boundaries are clear. Japanese influence appears in topic prominence but adapted to SVO.",
+      "example": {
+        "conlang": "ngo4 sik1 fan6.",
+        "english": "I eat rice."
+      }
+    },
+    {
+      "id": "g002",
+      "category": "word-order",
+      "name": "Prenominal adjectives",
+      "rule": "Adjectives precede the nouns they modify.",
+      "description": "Adjectives are stative verbs placed before nouns, similar to Chinese, eliminating need for copulas in attributive use. This head-initial order keeps modifiers tight to heads, enhancing cohesion. Japanese adjectival verbs also precede but are adapted here to pure prenominal position.",
+      "example": {
+        "conlang": "daai6 uk1kek4",
+        "english": "big house"
+      }
+    },
+    {
+      "id": "g003",
+      "category": "word-order",
+      "name": "Adverbs precede verbs",
+      "rule": "Adverbs of manner, time, and degree immediately precede the main verb.",
+      "description": "This placement, drawn from Chinese adverbial positioning, allows scope over verbs without inflection. It ensures temporal sequence aligns with linear order, preventing ambiguity in tonal contours. Japanese adverb-verb order is retained but shifted to SVO context.",
+      "example": {
+        "conlang": "ngo4 hou2 sik1 fan6.",
+        "english": "I eat rice well."
+      }
+    },
+    {
+      "id": "g004",
+      "category": "negation",
+      "name": "Preverbal negation particle",
+      "rule": "Negate action verbs with m4 immediately before the verb.",
+      "description": "Like Chinese bù, m4 is invariant and preverbal for simple negation, fitting analytic morphology. Tones distinguish it from positive forms, avoiding homophone confusion. Japanese negative forms are agglutinative, but Yoshai simplifies to particles.",
+      "example": {
+        "conlang": "ngo4 m4 sik1 fan6.",
+        "english": "I do not eat rice."
+      }
+    },
+    {
+      "id": "g005",
+      "category": "negation",
+      "name": "Negative existence mou5",
+      "rule": "Use mou5 for 'not exist/have' instead of m4.",
+      "description": "Mirroring Chinese méi(yǒu), mou5 handles existential negation distinctly, preserving lexical tone contrasts. This avoids overgeneralizing m4, common in isolating languages. Japanese nai adapts indirectly via particles.",
+      "example": {
+        "conlang": "ngo4 mou5 uk1kek4.",
+        "english": "I do not have a house."
+      }
+    },
+    {
+      "id": "g006",
+      "category": "tense",
+      "name": "Future marker wui5",
+      "rule": "Mark future intent with wui5 before the verb.",
+      "description": "Chinese huì inspires this preverbal future particle, indicating volition or prediction without tense inflection. In tonal systems, its distinct tone prevents blending with modals. Japanese future via context, enhanced here explicitly.",
+      "example": {
+        "conlang": "ngo4 wui5 heoi3 uk1kek4.",
+        "english": "I will go home."
+      }
+    },
+    {
+      "id": "g007",
+      "category": "tense",
+      "name": "Contextual past reliance",
+      "rule": "Past reference relies on aspect markers and context, no dedicated tense particle.",
+      "description": "Like Chinese, Yoshai is tenseless, using aspect for past interpretation, reducing redundancy. This analytic trait leverages discourse for time, with tones aiding prosodic cues. Japanese past -ta adapted to particles.",
+      "example": {
+        "conlang": "ngo4 sik1 zo2 fan6.",
+        "english": "I ate rice."
+      }
+    },
+    {
+      "id": "g008",
+      "category": "aspect",
+      "name": "Progressive gan2 prefix",
+      "rule": "Indicate ongoing action with gan2 before the verb.",
+      "description": "Borrowed from Chinese zài, gan2 marks imperfective aspect preverbally for current relevance. Tonal distinction clarifies from completives, vital in isolating syntax. Japanese -te iru simplified to particle.",
+      "example": {
+        "conlang": "ngo4 gan2 sik1 fan6.",
+        "english": "I am eating rice."
+      }
+    },
+    {
+      "id": "g009",
+      "category": "aspect",
+      "name": "Perfective zo2 suffix",
+      "rule": "Mark completed action with zo2 after the verb.",
+      "description": "Chinese le/guo influences this postverbal perfective, bounding events for past focus. Placement after V allows adverb-verb order intact. Japanese perfective via auxiliaries, streamlined here.",
+      "example": {
+        "conlang": "ngo4 tai2 zo2 gau1.",
+        "english": "I saw the dog."
+      }
+    },
+    {
+      "id": "g010",
+      "category": "case",
+      "name": "Instrumental geoi3 particle",
+      "rule": "Mark instruments with geoi3 after the noun phrase.",
+      "description": "Postnominal particles like Japanese de provide case roles without inflection, Chinese-inspired serial verbs avoided for clarity. Position after NP fits SVO flow. Tones distinguish from other particles.",
+      "example": {
+        "conlang": "ngo4 dou1 geoi3 sik1 fan6.",
+        "english": "I eat rice with a knife."
+      }
+    },
+    {
+      "id": "g011",
+      "category": "case",
+      "name": "Locative zoi6 particle",
+      "rule": "Indicate location with zoi6 after the locative noun.",
+      "description": "Similar to Chinese zài but postposed like Japanese ni/de hybrids, specifying static/dynamic sites. Analytic case via particles suits no-inflection design. Enhances predicate locatives naturally.",
+      "example": {
+        "conlang": "ngo4 zoi6 uk1kek4 sik1 fan6.",
+        "english": "I eat rice in the house."
+      }
+    },
+    {
+      "id": "g012",
+      "category": "agreement",
+      "name": "No verb agreement",
+      "rule": "Verbs show no inflection for subject person, number, or gender.",
+      "description": "Purely analytic like Chinese and isolating Japanese adjectives, agreement omitted for simplicity. Pro-drop possible via context, tones aiding reference. Reduces morphological load in tonal system.",
+      "example": {
+        "conlang": "ngo4/tai1 sik1 fan6.",
+        "english": "I/he eats rice."
+      }
+    },
+    {
+      "id": "g013",
+      "category": "particles",
+      "name": "Topic marker aa3",
+      "rule": "Mark topics with aa3 before the phrase.",
+      "description": "Heavy Japanese topic wa influence with Chinese ba, aa3 frames discourse, allowing flexible comment order in SVO. Tones signal particle status clearly. Promotes theme-rheme structure.",
+      "example": {
+        "conlang": "uk1kek4 aa3 ngo4 zoi6 sik1 fan6.",
+        "english": "The house, I eat rice in it."
+      }
+    },
+    {
+      "id": "g014",
+      "category": "particles",
+      "name": "Question particle me1",
+      "rule": "Form yes/no questions by adding me1 at sentence end.",
+      "description": "Chinese ma particle adapted, final position rises intonation in tonal language. Maintains SVO intact, unlike Japanese ka. Simple for oral fluency.",
+      "example": {
+        "conlang": "nei3 heoi3 me1?",
+        "english": "Are you going?"
+      }
+    },
+    {
+      "id": "g015",
+      "category": "particles",
+      "name": "Hearsay evidential laa1",
+      "rule": "Add laa1 sentence-finally for reported information.",
+      "description": "Evidentiality via particles, inspired by Tibetan/Chinese ba, marks non-direct knowledge. Japanese mitai na softened to particle. Tones distinguish evidential nuance.",
+      "example": {
+        "conlang": "ta1 heoi3 zo2 laa1.",
+        "english": "He went (it's said)."
+      }
+    },
+    {
+      "id": "g016",
+      "category": "pronouns",
+      "name": "Gender-neutral ta1",
+      "rule": "Use ta1 for third-person singular he/she/it.",
+      "description": "Chinese tā simplicity adopted, no gender inflection like Japanese kare/kanojo optional. Analytic pronouns reduce paradigm, context disambiguates via tones/prosody.",
+      "example": {
+        "conlang": "ta1 tai2 syu1.",
+        "english": "He/she reads a book."
+      }
+    },
+    {
+      "id": "g017",
+      "category": "pronouns",
+      "name": "Pro-drop subjects",
+      "rule": "Subjects pronouns omit when contextually recoverable.",
+      "description": "Topic-prominent structure from Japanese/Chinese allows pro-drop, easing SVO flow. Tonal context and aspect particles recover reference. Common in oral registers.",
+      "example": {
+        "conlang": "sik1 zo2 fan6.",
+        "english": "I ate rice. (context: speaker)"
+      }
+    },
+    {
+      "id": "g018",
+      "category": "numbers",
+      "name": "Numeral-classifier order",
+      "rule": "Numbers followed by classifiers precede nouns.",
+      "description": "Chinese measure word system strictly enforced, Japanese counters paralleled. Ensures quantifier scope, tones differentiate numerals/classifiers.",
+      "example": {
+        "conlang": "jat1 go3 gau1",
+        "english": "one CL dog"
+      }
+    },
+    {
+      "id": "g019",
+      "category": "numbers",
+      "name": "Classifier selection",
+      "rule": "Choose classifiers by semantic class: go3 for animates, ben3 for books.",
+      "description": "Rich classifier inventory from both inspirations categorizes nouns, aiding cognition. Obligatory with numbers, like Chinese, optional alone. Tonal variety prevents merger.",
+      "example": {
+        "conlang": "ji6 ben3 syu1",
+        "english": "two CL books"
+      }
+    },
+    {
+      "id": "g020",
+      "category": "questions",
+      "name": "Wh-words in situ",
+      "rule": "Interrogative words remain in argument position.",
+      "description": "Chinese-style in-situ wh, unlike English movement, fits analytic SVO. Japanese similar, with me1 for confirmation. Tones highlight question focus.",
+      "example": {
+        "conlang": "nei3 tai2 mat1 me1?",
+        "english": "What are you looking at?"
+      }
+    },
+    {
+      "id": "g021",
+      "category": "questions",
+      "name": "Alternative questions ze2",
+      "rule": "Mark alternatives with ze2 between options, end with me1.",
+      "description": "Extends particle system for disjunction, Chinese háishì influenced. Maintains intonation rise via me1 tone. Japanese ka-ka adapted linearly.",
+      "example": {
+        "conlang": "sik1 fan6 ze2 yam2 shui3 me1?",
+        "english": "Eat rice or drink water?"
+      }
+    },
+    {
+      "id": "g022",
+      "category": "pluralization",
+      "name": "Animate plural men2",
+      "rule": "Pluralize animates with men2 after noun/pronoun; inanimates contextual.",
+      "description": "Chinese rén/men for humans extended, Japanese -tachi simplified. Distinguishes mass/count via classifiers. Tones mark plural distinctly.",
+      "example": {
+        "conlang": "ngo4men2 heoi3",
+        "english": "We go"
+      }
+    },
+    {
+      "id": "g023",
+      "category": "possession",
+      "name": "Possessive dik1 linker",
+      "rule": "Link possessor and possessed with dik1.",
+      "description": "Ubiquitous Chinese de particle for possession/attribution, Japanese no equivalent. Multifunctional, tones clarify relations in chains.",
+      "example": {
+        "conlang": "ngo4 dik1 uk1kek4 daai6.",
+        "english": "My house is big."
+      }
+    },
+    {
+      "id": "g024",
+      "category": "comparison",
+      "name": "Bi2 comparative construction",
+      "rule": "Form comparatives as A geng3 Adj bi2 B.",
+      "description": "Chinese bǐ structure with geng intensifier for gradation. Postposed standard fits SVO, Japanese yori preposed adapted. Scalable with adverbs.",
+      "example": {
+        "conlang": "ngo4 dik1 uk1kek4 geng3 daai6 bi2 nei3 dik1.",
+        "english": "My house is bigger than yours."
+      }
+    }
+  ],
   "dictionary": [],
-  "status": "grammar",
+  "status": "dictionary",
   "createdAt": 1777402266947,
-  "lastModified": 1777403084446
+  "lastModified": 1777403404468
 }
