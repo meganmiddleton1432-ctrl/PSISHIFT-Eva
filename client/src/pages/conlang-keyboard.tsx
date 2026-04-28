@@ -9,6 +9,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Send, Delete, ArrowLeft, Volume2 } from "lucide-react";
+import { speak } from "@/lib/conlang-tts";
 
 // ── Types matching server/conlang-studio.ts ────────────────────────────────
 
@@ -78,17 +79,6 @@ function GlyphSvg({ symbol, size = 28 }: { symbol: StudioSymbol; size?: number }
       />
     </svg>
   );
-}
-
-function speak(text: string, lang: string) {
-  if (typeof window === "undefined" || !window.speechSynthesis) return;
-  try {
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang || "en-US";
-    u.rate = 0.95;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
-  } catch {}
 }
 
 // ── Levenshtein for autocorrect ────────────────────────────────────────────

@@ -16,7 +16,7 @@
       "romanization": "zho",
       "meaning": "thunder",
       "phoneme": "/ʒo/",
-      "ttsText": "zhoh",
+      "ttsText": "zhóh",
       "category": "nature",
       "strokes": [
         {
@@ -51,7 +51,7 @@
       "romanization": "qhu",
       "meaning": "gather",
       "phoneme": "/qu/",
-      "ttsText": "koo",
+      "ttsText": "kóo",
       "category": "action",
       "strokes": [
         {
@@ -78,7 +78,7 @@
       "romanization": "urh",
       "meaning": "chaos",
       "phoneme": "/uʕ/",
-      "ttsText": "ur-h",
+      "ttsText": "úr-h",
       "category": "concept",
       "strokes": [
         {
@@ -106,7 +106,7 @@
       "romanization": "vra",
       "meaning": "grief",
       "phoneme": "/vra/",
-      "ttsText": "vrah",
+      "ttsText": "vráh",
       "category": "emotion",
       "strokes": [
         {
@@ -141,7 +141,7 @@
       "romanization": "zhe",
       "meaning": "last",
       "phoneme": "/ʒe/",
-      "ttsText": "zhay",
+      "ttsText": "zháy",
       "category": "quantity",
       "strokes": [
         {
@@ -168,7 +168,7 @@
       "romanization": "bhu",
       "meaning": "because",
       "phoneme": "/bʱu/",
-      "ttsText": "bhoo",
+      "ttsText": "bhóo",
       "category": "grammar",
       "strokes": [
         {
@@ -204,7 +204,7 @@
       "romanization": "ghi",
       "meaning": "moment",
       "phoneme": "/gʱi/",
-      "ttsText": "ghee",
+      "ttsText": "ghée",
       "category": "time",
       "strokes": [
         {
@@ -232,7 +232,7 @@
       "romanization": "chu",
       "meaning": "vast",
       "phoneme": "/tʃu/",
-      "ttsText": "choo",
+      "ttsText": "chóo",
       "category": "space",
       "strokes": [
         {
@@ -276,7 +276,7 @@
       "romanization": "hra",
       "meaning": "sky",
       "phoneme": "/ħa/",
-      "ttsText": "hhah",
+      "ttsText": "hháh",
       "category": "nature",
       "strokes": [
         {
@@ -306,7 +306,7 @@
       "romanization": "kho",
       "meaning": "listen",
       "phoneme": "/kʰo/",
-      "ttsText": "kho",
+      "ttsText": "khó",
       "category": "action",
       "strokes": [
         {
@@ -337,7 +337,7 @@
       "romanization": "thi",
       "meaning": "silence",
       "phoneme": "/tʰi/",
-      "ttsText": "tee",
+      "ttsText": "tée",
       "category": "concept",
       "strokes": [
         {
@@ -380,7 +380,7 @@
       "romanization": "cha",
       "meaning": "sorrow",
       "phoneme": "/tʃa/",
-      "ttsText": "chah",
+      "ttsText": "cháh",
       "category": "emotion",
       "strokes": [
         {
@@ -408,7 +408,7 @@
       "romanization": "shri",
       "meaning": "more",
       "phoneme": "/ʃri/",
-      "ttsText": "shree",
+      "ttsText": "shrée",
       "category": "quantity",
       "strokes": [
         {
@@ -428,7 +428,7 @@
       "romanization": "tho",
       "meaning": "still",
       "phoneme": "/tʰo/",
-      "ttsText": "toh",
+      "ttsText": "tóh",
       "category": "grammar",
       "strokes": [
         {
@@ -463,7 +463,7 @@
       "romanization": "zhi",
       "meaning": "never",
       "phoneme": "/ʒi/",
-      "ttsText": "zhee",
+      "ttsText": "zhée",
       "category": "time",
       "strokes": [
         {
@@ -491,7 +491,7 @@
       "romanization": "khri",
       "meaning": "far",
       "phoneme": "/χi/",
-      "ttsText": "khree",
+      "ttsText": "khrée",
       "category": "space",
       "strokes": [
         {
@@ -528,7 +528,7 @@
       "romanization": "pha",
       "meaning": "dawn",
       "phoneme": "/pʰa/",
-      "ttsText": "pah",
+      "ttsText": "páh",
       "category": "nature",
       "strokes": [
         {
@@ -563,7 +563,7 @@
       "romanization": "shru",
       "meaning": "hunt",
       "phoneme": "/ʃru/",
-      "ttsText": "shroo",
+      "ttsText": "shróo",
       "category": "action",
       "strokes": [
         {
@@ -599,7 +599,7 @@
       "romanization": "dhu",
       "meaning": "center",
       "phoneme": "/dʱu/",
-      "ttsText": "dhoo",
+      "ttsText": "dhóo",
       "category": "concept",
       "strokes": [
         {
@@ -648,7 +648,7 @@
       "romanization": "jhi",
       "meaning": "anger",
       "phoneme": "/dʒʱi/",
-      "ttsText": "jhee",
+      "ttsText": "jhée",
       "category": "emotion",
       "strokes": [
         {
@@ -683,7 +683,7 @@
       "romanization": "skra",
       "meaning": "each",
       "phoneme": "/skra/",
-      "ttsText": "skrah",
+      "ttsText": "skráh",
       "category": "quantity",
       "strokes": [
         {
@@ -710,7 +710,7 @@
       "romanization": "chi",
       "meaning": "at",
       "phoneme": "/tʃi/",
-      "ttsText": "chee",
+      "ttsText": "chée",
       "category": "grammar",
       "strokes": [
         {
@@ -738,7 +738,7 @@
       "romanization": "hru",
       "meaning": "month",
       "phoneme": "/ħu/",
-      "ttsText": "hhoo",
+      "ttsText": "hhóo",
       "category": "time",
       "strokes": [
         {
@@ -773,7 +773,7 @@
       "romanization": "phi",
       "meaning": "front",
       "phoneme": "/pʰi/",
-      "ttsText": "pee",
+      "ttsText": "pée",
       "category": "space",
       "strokes": [
         {
@@ -800,7 +800,7 @@
       "romanization": "tri",
       "meaning": "rain",
       "phoneme": "/ʈi/",
-      "ttsText": "tree",
+      "ttsText": "trée",
       "category": "nature",
       "strokes": [
         {
@@ -836,7 +836,7 @@
       "romanization": "phu",
       "meaning": "sing",
       "phoneme": "/pʰu/",
-      "ttsText": "poo",
+      "ttsText": "póo",
       "category": "action",
       "strokes": [
         {
@@ -864,7 +864,7 @@
       "romanization": "dhi",
       "meaning": "sound",
       "phoneme": "/dʱi/",
-      "ttsText": "dhee",
+      "ttsText": "dhée",
       "category": "concept",
       "strokes": [
         {
@@ -908,7 +908,7 @@
       "romanization": "qho",
       "meaning": "gratitude",
       "phoneme": "/qo/",
-      "ttsText": "koh",
+      "ttsText": "kóh",
       "category": "emotion",
       "strokes": [
         {
@@ -938,7 +938,7 @@
       "romanization": "ghri",
       "meaning": "double",
       "phoneme": "/ʁi/",
-      "ttsText": "gree",
+      "ttsText": "grée",
       "category": "quantity",
       "strokes": [
         {
@@ -969,7 +969,7 @@
       "romanization": "skru",
       "meaning": "if",
       "phoneme": "/skru/",
-      "ttsText": "skroo",
+      "ttsText": "skróo",
       "category": "grammar",
       "strokes": [
         {
@@ -1012,7 +1012,7 @@
       "romanization": "cho",
       "meaning": "evening",
       "phoneme": "/tʃo/",
-      "ttsText": "choh",
+      "ttsText": "chóh",
       "category": "time",
       "strokes": [
         {
@@ -1040,7 +1040,7 @@
       "romanization": "ghra",
       "meaning": "outside",
       "phoneme": "/ʁa/",
-      "ttsText": "grah",
+      "ttsText": "gráh",
       "category": "space",
       "strokes": [
         {
@@ -1060,7 +1060,7 @@
       "romanization": "bhi",
       "meaning": "dusk",
       "phoneme": "/bʱi/",
-      "ttsText": "bhee",
+      "ttsText": "bhée",
       "category": "nature",
       "strokes": [
         {
@@ -1095,7 +1095,7 @@
       "romanization": "gha",
       "meaning": "climb",
       "phoneme": "/gʱa/",
-      "ttsText": "ghah",
+      "ttsText": "gháh",
       "category": "action",
       "strokes": [
         {
@@ -1123,7 +1123,7 @@
       "romanization": "che",
       "meaning": "space",
       "phoneme": "/tʃe/",
-      "ttsText": "chay",
+      "ttsText": "cháy",
       "category": "concept",
       "strokes": [
         {
@@ -1160,7 +1160,7 @@
       "romanization": "hri",
       "meaning": "awe",
       "phoneme": "/ħi/",
-      "ttsText": "hhee",
+      "ttsText": "hhée",
       "category": "emotion",
       "strokes": [
         {
@@ -1195,7 +1195,7 @@
       "romanization": "kha",
       "meaning": "two",
       "phoneme": "/kʰa/",
-      "ttsText": "khah",
+      "ttsText": "kháh",
       "category": "quantity",
       "strokes": [
         {
@@ -1231,7 +1231,7 @@
       "romanization": "jhu",
       "meaning": "in",
       "phoneme": "/dʒʱu/",
-      "ttsText": "jhoo",
+      "ttsText": "jhóo",
       "category": "grammar",
       "strokes": [
         {
@@ -1280,7 +1280,7 @@
       "romanization": "chu",
       "meaning": "always",
       "phoneme": "/tʃu/",
-      "ttsText": "choo",
+      "ttsText": "chóo",
       "category": "time",
       "strokes": [
         {
@@ -1315,7 +1315,7 @@
       "romanization": "dha",
       "meaning": "between",
       "phoneme": "/dʱa/",
-      "ttsText": "dhah",
+      "ttsText": "dháh",
       "category": "space",
       "strokes": [
         {
@@ -1339,10 +1339,4000 @@
     }
   ],
   "grammar": [],
-  "dictionary": [],
+  "dictionary": [
+    {
+      "id": "auto-1",
+      "word": "jhu",
+      "english": "the",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jhú",
+      "symbolIds": [
+        "sym-037"
+      ],
+      "example": {
+        "conlang": "jhu.",
+        "english": "The."
+      }
+    },
+    {
+      "id": "auto-2",
+      "word": "phahraqhu",
+      "english": "quantum",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phá-hra-qhu",
+      "symbolIds": [
+        "sym-016",
+        "sym-008",
+        "sym-001"
+      ],
+      "example": {
+        "conlang": "phahraqhu.",
+        "english": "Quantum."
+      }
+    },
+    {
+      "id": "auto-3",
+      "word": "khachi",
+      "english": "cat",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khá-chi",
+      "symbolIds": [
+        "sym-036",
+        "sym-021"
+      ],
+      "example": {
+        "conlang": "khachi.",
+        "english": "Cat."
+      }
+    },
+    {
+      "id": "auto-4",
+      "word": "skrukho",
+      "english": "sees",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "skrú-kho",
+      "symbolIds": [
+        "sym-029",
+        "sym-009"
+      ],
+      "example": {
+        "conlang": "skrukho.",
+        "english": "Sees."
+      }
+    },
+    {
+      "id": "auto-5",
+      "word": "chudhi",
+      "english": "river",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chú-dhi",
+      "symbolIds": [
+        "sym-038",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "chudhi.",
+        "english": "River."
+      }
+    },
+    {
+      "id": "auto-6",
+      "word": "khoqho",
+      "english": "from",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "kho-qhó",
+      "symbolIds": [
+        "sym-009",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "khoqho.",
+        "english": "From."
+      }
+    },
+    {
+      "id": "auto-7",
+      "word": "hratho",
+      "english": "wikipedia",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrá-tho",
+      "symbolIds": [
+        "sym-008",
+        "sym-013"
+      ],
+      "example": {
+        "conlang": "hratho.",
+        "english": "Wikipedia."
+      }
+    },
+    {
+      "id": "auto-8",
+      "word": "kho",
+      "english": "free",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khó",
+      "symbolIds": [
+        "sym-009"
+      ],
+      "example": {
+        "conlang": "kho.",
+        "english": "Free."
+      }
+    },
+    {
+      "id": "auto-9",
+      "word": "hraqho",
+      "english": "encyclopedia",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hra-qhó",
+      "symbolIds": [
+        "sym-008",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "hraqho.",
+        "english": "Encyclopedia."
+      }
+    },
+    {
+      "id": "auto-10",
+      "word": "ghichupha",
+      "english": "description",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghi-chu-phá",
+      "symbolIds": [
+        "sym-006",
+        "sym-038",
+        "sym-016"
+      ],
+      "example": {
+        "conlang": "ghichupha.",
+        "english": "Description."
+      }
+    },
+    {
+      "id": "auto-11",
+      "word": "chebhu",
+      "english": "of",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "che-bhú",
+      "symbolIds": [
+        "sym-034",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "chebhu.",
+        "english": "Of."
+      }
+    },
+    {
+      "id": "auto-12",
+      "word": "khaghiphi",
+      "english": "physical",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "kha-ghi-phí",
+      "symbolIds": [
+        "sym-036",
+        "sym-006",
+        "sym-023"
+      ],
+      "example": {
+        "conlang": "khaghiphi.",
+        "english": "Physical."
+      }
+    },
+    {
+      "id": "auto-13",
+      "word": "thikha",
+      "english": "properties",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "thí-kha",
+      "symbolIds": [
+        "sym-010",
+        "sym-036"
+      ],
+      "example": {
+        "conlang": "thikha.",
+        "english": "Properties."
+      }
+    },
+    {
+      "id": "auto-14",
+      "word": "bhishru",
+      "english": "at",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "bhí-shru",
+      "symbolIds": [
+        "sym-032",
+        "sym-017"
+      ],
+      "example": {
+        "conlang": "bhishru.",
+        "english": "At."
+      }
+    },
+    {
+      "id": "auto-15",
+      "word": "shridhi",
+      "english": "atomic",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "shrí-dhi",
+      "symbolIds": [
+        "sym-012",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "shridhi.",
+        "english": "Atomic."
+      }
+    },
+    {
+      "id": "auto-16",
+      "word": "chashri",
+      "english": "and",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "cha-shrí",
+      "symbolIds": [
+        "sym-011",
+        "sym-012"
+      ],
+      "example": {
+        "conlang": "chashri.",
+        "english": "And."
+      }
+    },
+    {
+      "id": "auto-17",
+      "word": "thidhi",
+      "english": "subatomic",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "thí-dhi",
+      "symbolIds": [
+        "sym-010",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "thidhi.",
+        "english": "Subatomic."
+      }
+    },
+    {
+      "id": "auto-18",
+      "word": "zhophuchu",
+      "english": "scale",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zho-phu-chú",
+      "symbolIds": [
+        "sym-000",
+        "sym-025",
+        "sym-007"
+      ],
+      "example": {
+        "conlang": "zhophuchu.",
+        "english": "Scale."
+      }
+    },
+    {
+      "id": "auto-19",
+      "word": "bhuskrache",
+      "english": "systems",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "bhu-skrá-che",
+      "symbolIds": [
+        "sym-005",
+        "sym-020",
+        "sym-034"
+      ],
+      "example": {
+        "conlang": "bhuskrache.",
+        "english": "Systems."
+      }
+    },
+    {
+      "id": "auto-20",
+      "word": "phabhi",
+      "english": "redirects",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "pha-bhí",
+      "symbolIds": [
+        "sym-016",
+        "sym-032"
+      ],
+      "example": {
+        "conlang": "phabhi.",
+        "english": "Redirects."
+      }
+    },
+    {
+      "id": "auto-21",
+      "word": "zhizhe",
+      "english": "here",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhi-zhé",
+      "symbolIds": [
+        "sym-014",
+        "sym-004"
+      ],
+      "example": {
+        "conlang": "zhizhe.",
+        "english": "Here."
+      }
+    },
+    {
+      "id": "auto-22",
+      "word": "shri",
+      "english": "for",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "shrí",
+      "symbolIds": [
+        "sym-012"
+      ],
+      "example": {
+        "conlang": "shri.",
+        "english": "For."
+      }
+    },
+    {
+      "id": "auto-23",
+      "word": "dhakhri",
+      "english": "company",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhá-khri",
+      "symbolIds": [
+        "sym-039",
+        "sym-015"
+      ],
+      "example": {
+        "conlang": "dhakhri.",
+        "english": "Company."
+      }
+    },
+    {
+      "id": "auto-24",
+      "word": "qhuqho",
+      "english": "see",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qhú-qho",
+      "symbolIds": [
+        "sym-001",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "qhuqho.",
+        "english": "See."
+      }
+    },
+    {
+      "id": "auto-25",
+      "word": "hra",
+      "english": "a",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrá",
+      "symbolIds": [
+        "sym-008"
+      ],
+      "example": {
+        "conlang": "hra.",
+        "english": "A."
+      }
+    },
+    {
+      "id": "auto-26",
+      "word": "hra",
+      "english": "more",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrá",
+      "symbolIds": [
+        "sym-008"
+      ],
+      "example": {
+        "conlang": "hra.",
+        "english": "More."
+      }
+    },
+    {
+      "id": "auto-27",
+      "word": "chajhi",
+      "english": "accessible",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chá-jhi",
+      "symbolIds": [
+        "sym-011",
+        "sym-019"
+      ],
+      "example": {
+        "conlang": "chajhi.",
+        "english": "Accessible."
+      }
+    },
+    {
+      "id": "auto-28",
+      "word": "chu",
+      "english": "less",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chú",
+      "symbolIds": [
+        "sym-038"
+      ],
+      "example": {
+        "conlang": "chu.",
+        "english": "Less."
+      }
+    },
+    {
+      "id": "auto-29",
+      "word": "chikhri",
+      "english": "technical",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chi-khrí",
+      "symbolIds": [
+        "sym-021",
+        "sym-015"
+      ],
+      "example": {
+        "conlang": "chikhri.",
+        "english": "Technical."
+      }
+    },
+    {
+      "id": "auto-30",
+      "word": "thophichu",
+      "english": "introduction",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "tho-phí-chu",
+      "symbolIds": [
+        "sym-013",
+        "sym-023",
+        "sym-038"
+      ],
+      "example": {
+        "conlang": "thophichu.",
+        "english": "Introduction."
+      }
+    },
+    {
+      "id": "auto-31",
+      "word": "chi",
+      "english": "to",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chí",
+      "symbolIds": [
+        "sym-021"
+      ],
+      "example": {
+        "conlang": "chi.",
+        "english": "To."
+      }
+    },
+    {
+      "id": "auto-32",
+      "word": "shri",
+      "english": "this",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "shrí",
+      "symbolIds": [
+        "sym-012"
+      ],
+      "example": {
+        "conlang": "shri.",
+        "english": "This."
+      }
+    },
+    {
+      "id": "auto-33",
+      "word": "zheurh",
+      "english": "topic",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhé-urh",
+      "symbolIds": [
+        "sym-004",
+        "sym-002"
+      ],
+      "example": {
+        "conlang": "zheurh.",
+        "english": "Topic."
+      }
+    },
+    {
+      "id": "auto-34",
+      "word": "hridhi",
+      "english": "mechanics",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrí-dhi",
+      "symbolIds": [
+        "sym-035",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "hridhi.",
+        "english": "Mechanics."
+      }
+    },
+    {
+      "id": "auto-35",
+      "word": "chu",
+      "english": "wave",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chú",
+      "symbolIds": [
+        "sym-038"
+      ],
+      "example": {
+        "conlang": "chu.",
+        "english": "Wave."
+      }
+    },
+    {
+      "id": "auto-36",
+      "word": "chujhi",
+      "english": "functions",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chú-jhi",
+      "symbolIds": [
+        "sym-038",
+        "sym-019"
+      ],
+      "example": {
+        "conlang": "chujhi.",
+        "english": "Functions."
+      }
+    },
+    {
+      "id": "auto-37",
+      "word": "hruche",
+      "english": "electron",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hru-ché",
+      "symbolIds": [
+        "sym-022",
+        "sym-034"
+      ],
+      "example": {
+        "conlang": "hruche.",
+        "english": "Electron."
+      }
+    },
+    {
+      "id": "auto-38",
+      "word": "bhi",
+      "english": "in",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "bhí",
+      "symbolIds": [
+        "sym-032"
+      ],
+      "example": {
+        "conlang": "bhi.",
+        "english": "In."
+      }
+    },
+    {
+      "id": "auto-39",
+      "word": "thidhu",
+      "english": "hydrogen",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "thí-dhu",
+      "symbolIds": [
+        "sym-010",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "thidhu.",
+        "english": "Hydrogen."
+      }
+    },
+    {
+      "id": "auto-40",
+      "word": "skru",
+      "english": "atom",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "skrú",
+      "symbolIds": [
+        "sym-029"
+      ],
+      "example": {
+        "conlang": "skru.",
+        "english": "Atom."
+      }
+    },
+    {
+      "id": "auto-41",
+      "word": "hratri",
+      "english": "different",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hra-trí",
+      "symbolIds": [
+        "sym-008",
+        "sym-024"
+      ],
+      "example": {
+        "conlang": "hratri.",
+        "english": "Different."
+      }
+    },
+    {
+      "id": "auto-42",
+      "word": "ghradha",
+      "english": "energy",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghrá-dha",
+      "symbolIds": [
+        "sym-031",
+        "sym-039"
+      ],
+      "example": {
+        "conlang": "ghradha.",
+        "english": "Energy."
+      }
+    },
+    {
+      "id": "auto-43",
+      "word": "zhoghrikhri",
+      "english": "levels",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zho-ghri-khrí",
+      "symbolIds": [
+        "sym-000",
+        "sym-028",
+        "sym-015"
+      ],
+      "example": {
+        "conlang": "zhoghrikhri.",
+        "english": "Levels."
+      }
+    },
+    {
+      "id": "auto-44",
+      "word": "zhihruphu",
+      "english": "cannot",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhí-hru-phu",
+      "symbolIds": [
+        "sym-014",
+        "sym-022",
+        "sym-025"
+      ],
+      "example": {
+        "conlang": "zhihruphu.",
+        "english": "Cannot."
+      }
+    },
+    {
+      "id": "auto-45",
+      "word": "chudha",
+      "english": "predict",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chú-dha",
+      "symbolIds": [
+        "sym-038",
+        "sym-039"
+      ],
+      "example": {
+        "conlang": "chudha.",
+        "english": "Predict."
+      }
+    },
+    {
+      "id": "auto-46",
+      "word": "dhuvra",
+      "english": "exact",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhú-vra",
+      "symbolIds": [
+        "sym-018",
+        "sym-003"
+      ],
+      "example": {
+        "conlang": "dhuvra.",
+        "english": "Exact."
+      }
+    },
+    {
+      "id": "auto-47",
+      "word": "triskrache",
+      "english": "location",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "tri-skrá-che",
+      "symbolIds": [
+        "sym-024",
+        "sym-020",
+        "sym-034"
+      ],
+      "example": {
+        "conlang": "triskrache.",
+        "english": "Location."
+      }
+    },
+    {
+      "id": "auto-48",
+      "word": "chajhukho",
+      "english": "particle",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chá-jhu-kho",
+      "symbolIds": [
+        "sym-011",
+        "sym-037",
+        "sym-009"
+      ],
+      "example": {
+        "conlang": "chajhukho.",
+        "english": "Particle."
+      }
+    },
+    {
+      "id": "auto-49",
+      "word": "khriskruhra",
+      "english": "space",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khri-skrú-hra",
+      "symbolIds": [
+        "sym-015",
+        "sym-029",
+        "sym-008"
+      ],
+      "example": {
+        "conlang": "khriskruhra.",
+        "english": "Space."
+      }
+    },
+    {
+      "id": "auto-50",
+      "word": "qhujhi",
+      "english": "only",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qhú-jhi",
+      "symbolIds": [
+        "sym-001",
+        "sym-019"
+      ],
+      "example": {
+        "conlang": "qhujhi.",
+        "english": "Only."
+      }
+    },
+    {
+      "id": "auto-51",
+      "word": "chudhu",
+      "english": "probability",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chú-dhu",
+      "symbolIds": [
+        "sym-007",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "chudhu.",
+        "english": "Probability."
+      }
+    },
+    {
+      "id": "auto-52",
+      "word": "phuhriqho",
+      "english": "finding",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phu-hrí-qho",
+      "symbolIds": [
+        "sym-025",
+        "sym-035",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "phuhriqho.",
+        "english": "Finding."
+      }
+    },
+    {
+      "id": "auto-53",
+      "word": "skruthi",
+      "english": "it",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "skru-thí",
+      "symbolIds": [
+        "sym-029",
+        "sym-010"
+      ],
+      "example": {
+        "conlang": "skruthi.",
+        "english": "It."
+      }
+    },
+    {
+      "id": "auto-54",
+      "word": "thiqho",
+      "english": "locations",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "thí-qho",
+      "symbolIds": [
+        "sym-010",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "thiqho.",
+        "english": "Locations."
+      }
+    },
+    {
+      "id": "auto-55",
+      "word": "thochuqhu",
+      "english": "brighter",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "tho-chú-qhu",
+      "symbolIds": [
+        "sym-013",
+        "sym-038",
+        "sym-001"
+      ],
+      "example": {
+        "conlang": "thochuqhu.",
+        "english": "Brighter."
+      }
+    },
+    {
+      "id": "auto-56",
+      "word": "phidhidhu",
+      "english": "areas",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phi-dhí-dhu",
+      "symbolIds": [
+        "sym-023",
+        "sym-026",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "phidhidhu.",
+        "english": "Areas."
+      }
+    },
+    {
+      "id": "auto-57",
+      "word": "chourh",
+      "english": "represent",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chó-urh",
+      "symbolIds": [
+        "sym-030",
+        "sym-002"
+      ],
+      "example": {
+        "conlang": "chourh.",
+        "english": "Represent."
+      }
+    },
+    {
+      "id": "auto-58",
+      "word": "dhuchu",
+      "english": "higher",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhu-chú",
+      "symbolIds": [
+        "sym-018",
+        "sym-038"
+      ],
+      "example": {
+        "conlang": "dhuchu.",
+        "english": "Higher."
+      }
+    },
+    {
+      "id": "auto-59",
+      "word": "ghrikho",
+      "english": "part",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghri-khó",
+      "symbolIds": [
+        "sym-028",
+        "sym-009"
+      ],
+      "example": {
+        "conlang": "ghrikho.",
+        "english": "Part."
+      }
+    },
+    {
+      "id": "auto-60",
+      "word": "dhujhu",
+      "english": "series",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhu-jhú",
+      "symbolIds": [
+        "sym-018",
+        "sym-037"
+      ],
+      "example": {
+        "conlang": "dhujhu.",
+        "english": "Series."
+      }
+    },
+    {
+      "id": "auto-61",
+      "word": "urhqhu",
+      "english": "articles",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "urh-qhú",
+      "symbolIds": [
+        "sym-002",
+        "sym-001"
+      ],
+      "example": {
+        "conlang": "urhqhu.",
+        "english": "Articles."
+      }
+    },
+    {
+      "id": "auto-62",
+      "word": "skrubhuqho",
+      "english": "about",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "skru-bhú-qho",
+      "symbolIds": [
+        "sym-029",
+        "sym-005",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "skrubhuqho.",
+        "english": "About."
+      }
+    },
+    {
+      "id": "auto-63",
+      "word": "qhu",
+      "english": "i",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qhú",
+      "symbolIds": [
+        "sym-001"
+      ],
+      "example": {
+        "conlang": "qhu.",
+        "english": "I."
+      }
+    },
+    {
+      "id": "auto-64",
+      "word": "chekha",
+      "english": "xf",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ché-kha",
+      "symbolIds": [
+        "sym-034",
+        "sym-036"
+      ],
+      "example": {
+        "conlang": "chekha.",
+        "english": "Xf."
+      }
+    },
+    {
+      "id": "auto-65",
+      "word": "jhudhu",
+      "english": "d",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jhú-dhu",
+      "symbolIds": [
+        "sym-037",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "jhudhu.",
+        "english": "D."
+      }
+    },
+    {
+      "id": "auto-66",
+      "word": "phahri",
+      "english": "t",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phá-hri",
+      "symbolIds": [
+        "sym-016",
+        "sym-035"
+      ],
+      "example": {
+        "conlang": "phahri.",
+        "english": "T."
+      }
+    },
+    {
+      "id": "auto-67",
+      "word": "hra",
+      "english": "xa",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrá",
+      "symbolIds": [
+        "sym-008"
+      ],
+      "example": {
+        "conlang": "hra.",
+        "english": "Xa."
+      }
+    },
+    {
+      "id": "auto-68",
+      "word": "chudha",
+      "english": "xe",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chú-dha",
+      "symbolIds": [
+        "sym-007",
+        "sym-039"
+      ],
+      "example": {
+        "conlang": "chudha.",
+        "english": "Xe."
+      }
+    },
+    {
+      "id": "auto-69",
+      "word": "zhi",
+      "english": "h",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhí",
+      "symbolIds": [
+        "sym-014"
+      ],
+      "example": {
+        "conlang": "zhi.",
+        "english": "H."
+      }
+    },
+    {
+      "id": "auto-70",
+      "word": "jhichu",
+      "english": "displaystyle",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jhí-chu",
+      "symbolIds": [
+        "sym-019",
+        "sym-007"
+      ],
+      "example": {
+        "conlang": "jhichu.",
+        "english": "Displaystyle."
+      }
+    },
+    {
+      "id": "auto-71",
+      "word": "khaghra",
+      "english": "ihbar",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khá-ghra",
+      "symbolIds": [
+        "sym-036",
+        "sym-031"
+      ],
+      "example": {
+        "conlang": "khaghra.",
+        "english": "Ihbar."
+      }
+    },
+    {
+      "id": "auto-72",
+      "word": "cho",
+      "english": "frac",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chó",
+      "symbolIds": [
+        "sym-030"
+      ],
+      "example": {
+        "conlang": "cho.",
+        "english": "Frac."
+      }
+    },
+    {
+      "id": "auto-73",
+      "word": "hrizho",
+      "english": "dt",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hri-zhó",
+      "symbolIds": [
+        "sym-035",
+        "sym-000"
+      ],
+      "example": {
+        "conlang": "hrizho.",
+        "english": "Dt."
+      }
+    },
+    {
+      "id": "auto-74",
+      "word": "khri",
+      "english": "psi",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khrí",
+      "symbolIds": [
+        "sym-015"
+      ],
+      "example": {
+        "conlang": "khri.",
+        "english": "Psi."
+      }
+    },
+    {
+      "id": "auto-75",
+      "word": "khriche",
+      "english": "rangle",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khri-ché",
+      "symbolIds": [
+        "sym-015",
+        "sym-034"
+      ],
+      "example": {
+        "conlang": "khriche.",
+        "english": "Rangle."
+      }
+    },
+    {
+      "id": "auto-76",
+      "word": "shru",
+      "english": "hat",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "shrú",
+      "symbolIds": [
+        "sym-017"
+      ],
+      "example": {
+        "conlang": "shru.",
+        "english": "Hat."
+      }
+    },
+    {
+      "id": "auto-77",
+      "word": "urhshribhu",
+      "english": "schrdinger",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "úrh-shri-bhu",
+      "symbolIds": [
+        "sym-002",
+        "sym-012",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "urhshribhu.",
+        "english": "Schrdinger."
+      }
+    },
+    {
+      "id": "auto-78",
+      "word": "phuskru",
+      "english": "equation",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phu-skrú",
+      "symbolIds": [
+        "sym-025",
+        "sym-029"
+      ],
+      "example": {
+        "conlang": "phuskru.",
+        "english": "Equation."
+      }
+    },
+    {
+      "id": "auto-79",
+      "word": "qhushru",
+      "english": "glossary",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qhú-shru",
+      "symbolIds": [
+        "sym-001",
+        "sym-017"
+      ],
+      "example": {
+        "conlang": "qhushru.",
+        "english": "Glossary."
+      }
+    },
+    {
+      "id": "auto-80",
+      "word": "zhokhridhu",
+      "english": "history",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhó-khri-dhu",
+      "symbolIds": [
+        "sym-000",
+        "sym-015",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "zhokhridhu.",
+        "english": "History."
+      }
+    },
+    {
+      "id": "auto-81",
+      "word": "phighrighi",
+      "english": "background",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phi-ghrí-ghi",
+      "symbolIds": [
+        "sym-023",
+        "sym-028",
+        "sym-006"
+      ],
+      "example": {
+        "conlang": "phighrighi.",
+        "english": "Background."
+      }
+    },
+    {
+      "id": "auto-82",
+      "word": "bhiphi",
+      "english": "classical",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "bhí-phi",
+      "symbolIds": [
+        "sym-032",
+        "sym-023"
+      ],
+      "example": {
+        "conlang": "bhiphi.",
+        "english": "Classical."
+      }
+    },
+    {
+      "id": "auto-83",
+      "word": "thocha",
+      "english": "old",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "tho-chá",
+      "symbolIds": [
+        "sym-013",
+        "sym-011"
+      ],
+      "example": {
+        "conlang": "thocha.",
+        "english": "Old."
+      }
+    },
+    {
+      "id": "auto-84",
+      "word": "phijhi",
+      "english": "theory",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phi-jhí",
+      "symbolIds": [
+        "sym-023",
+        "sym-019"
+      ],
+      "example": {
+        "conlang": "phijhi.",
+        "english": "Theory."
+      }
+    },
+    {
+      "id": "auto-85",
+      "word": "phihri",
+      "english": "interference",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phí-hri",
+      "symbolIds": [
+        "sym-023",
+        "sym-035"
+      ],
+      "example": {
+        "conlang": "phihri.",
+        "english": "Interference."
+      }
+    },
+    {
+      "id": "auto-86",
+      "word": "zhichabhu",
+      "english": "fundamentals",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhi-cha-bhú",
+      "symbolIds": [
+        "sym-014",
+        "sym-011",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "zhichabhu.",
+        "english": "Fundamentals."
+      }
+    },
+    {
+      "id": "auto-87",
+      "word": "vrabhi",
+      "english": "braket",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "vrá-bhi",
+      "symbolIds": [
+        "sym-003",
+        "sym-032"
+      ],
+      "example": {
+        "conlang": "vrabhi.",
+        "english": "Braket."
+      }
+    },
+    {
+      "id": "auto-88",
+      "word": "thodha",
+      "english": "notation",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "thó-dha",
+      "symbolIds": [
+        "sym-013",
+        "sym-039"
+      ],
+      "example": {
+        "conlang": "thodha.",
+        "english": "Notation."
+      }
+    },
+    {
+      "id": "auto-89",
+      "word": "zhijhijhi",
+      "english": "complementarity",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhi-jhi-jhí",
+      "symbolIds": [
+        "sym-014",
+        "sym-019",
+        "sym-019"
+      ],
+      "example": {
+        "conlang": "zhijhijhi.",
+        "english": "Complementarity."
+      }
+    },
+    {
+      "id": "auto-90",
+      "word": "khrighaphi",
+      "english": "entanglement",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khri-ghá-phi",
+      "symbolIds": [
+        "sym-015",
+        "sym-033",
+        "sym-023"
+      ],
+      "example": {
+        "conlang": "khrighaphi.",
+        "english": "Entanglement."
+      }
+    },
+    {
+      "id": "auto-91",
+      "word": "dhaskru",
+      "english": "level",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dha-skrú",
+      "symbolIds": [
+        "sym-039",
+        "sym-029"
+      ],
+      "example": {
+        "conlang": "dhaskru.",
+        "english": "Level."
+      }
+    },
+    {
+      "id": "auto-92",
+      "word": "chutri",
+      "english": "hamiltonian",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chú-tri",
+      "symbolIds": [
+        "sym-038",
+        "sym-024"
+      ],
+      "example": {
+        "conlang": "chutri.",
+        "english": "Hamiltonian."
+      }
+    },
+    {
+      "id": "auto-93",
+      "word": "phuqho",
+      "english": "measurement",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phú-qho",
+      "symbolIds": [
+        "sym-025",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "phuqho.",
+        "english": "Measurement."
+      }
+    },
+    {
+      "id": "auto-94",
+      "word": "dhakhothi",
+      "english": "nonlocality",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhá-kho-thi",
+      "symbolIds": [
+        "sym-039",
+        "sym-009",
+        "sym-010"
+      ],
+      "example": {
+        "conlang": "dhakhothi.",
+        "english": "Nonlocality."
+      }
+    },
+    {
+      "id": "auto-95",
+      "word": "chukho",
+      "english": "number",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chú-kho",
+      "symbolIds": [
+        "sym-007",
+        "sym-009"
+      ],
+      "example": {
+        "conlang": "chukho.",
+        "english": "Number."
+      }
+    },
+    {
+      "id": "auto-96",
+      "word": "jhithi",
+      "english": "state",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jhí-thi",
+      "symbolIds": [
+        "sym-019",
+        "sym-010"
+      ],
+      "example": {
+        "conlang": "jhithi.",
+        "english": "State."
+      }
+    },
+    {
+      "id": "auto-97",
+      "word": "chuurhphu",
+      "english": "superposition",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chu-urh-phú",
+      "symbolIds": [
+        "sym-038",
+        "sym-002",
+        "sym-025"
+      ],
+      "example": {
+        "conlang": "chuurhphu.",
+        "english": "Superposition."
+      }
+    },
+    {
+      "id": "auto-98",
+      "word": "shrithi",
+      "english": "symmetry",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "shri-thí",
+      "symbolIds": [
+        "sym-012",
+        "sym-010"
+      ],
+      "example": {
+        "conlang": "shrithi.",
+        "english": "Symmetry."
+      }
+    },
+    {
+      "id": "auto-99",
+      "word": "ghashri",
+      "english": "tunnelling",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghá-shri",
+      "symbolIds": [
+        "sym-033",
+        "sym-012"
+      ],
+      "example": {
+        "conlang": "ghashri.",
+        "english": "Tunnelling."
+      }
+    },
+    {
+      "id": "auto-100",
+      "word": "dhazhopha",
+      "english": "uncertainty",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dha-zhó-pha",
+      "symbolIds": [
+        "sym-039",
+        "sym-000",
+        "sym-016"
+      ],
+      "example": {
+        "conlang": "dhazhopha.",
+        "english": "Uncertainty."
+      }
+    },
+    {
+      "id": "auto-101",
+      "word": "chadhi",
+      "english": "function",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "cha-dhí",
+      "symbolIds": [
+        "sym-011",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "chadhi.",
+        "english": "Function."
+      }
+    },
+    {
+      "id": "auto-102",
+      "word": "urhdhi",
+      "english": "collapse",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "úrh-dhi",
+      "symbolIds": [
+        "sym-002",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "urhdhi.",
+        "english": "Collapse."
+      }
+    },
+    {
+      "id": "auto-103",
+      "word": "vrabhu",
+      "english": "experiments",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "vra-bhú",
+      "symbolIds": [
+        "sym-003",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "vrabhu.",
+        "english": "Experiments."
+      }
+    },
+    {
+      "id": "auto-104",
+      "word": "ghadhu",
+      "english": "bell",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "gha-dhú",
+      "symbolIds": [
+        "sym-033",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "ghadhu.",
+        "english": "Bell."
+      }
+    },
+    {
+      "id": "auto-105",
+      "word": "ghra",
+      "english": "s",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghrá",
+      "symbolIds": [
+        "sym-031"
+      ],
+      "example": {
+        "conlang": "ghra.",
+        "english": "S."
+      }
+    },
+    {
+      "id": "auto-106",
+      "word": "dhahru",
+      "english": "inequality",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhá-hru",
+      "symbolIds": [
+        "sym-039",
+        "sym-022"
+      ],
+      "example": {
+        "conlang": "dhahru.",
+        "english": "Inequality."
+      }
+    },
+    {
+      "id": "auto-107",
+      "word": "qhoqho",
+      "english": "davisson",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qho-qhó",
+      "symbolIds": [
+        "sym-027",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "qhoqho.",
+        "english": "Davisson."
+      }
+    },
+    {
+      "id": "auto-108",
+      "word": "phaqhucho",
+      "english": "germer",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phá-qhu-cho",
+      "symbolIds": [
+        "sym-016",
+        "sym-001",
+        "sym-030"
+      ],
+      "example": {
+        "conlang": "phaqhucho.",
+        "english": "Germer."
+      }
+    },
+    {
+      "id": "auto-109",
+      "word": "ghrachakho",
+      "english": "double",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghra-chá-kho",
+      "symbolIds": [
+        "sym-031",
+        "sym-011",
+        "sym-009"
+      ],
+      "example": {
+        "conlang": "ghrachakho.",
+        "english": "Double."
+      }
+    },
+    {
+      "id": "auto-110",
+      "word": "tricho",
+      "english": "slit",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "trí-cho",
+      "symbolIds": [
+        "sym-024",
+        "sym-030"
+      ],
+      "example": {
+        "conlang": "tricho.",
+        "english": "Slit."
+      }
+    },
+    {
+      "id": "auto-111",
+      "word": "jhishri",
+      "english": "elitzur",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jhi-shrí",
+      "symbolIds": [
+        "sym-019",
+        "sym-012"
+      ],
+      "example": {
+        "conlang": "jhishri.",
+        "english": "Elitzur."
+      }
+    },
+    {
+      "id": "auto-112",
+      "word": "chagha",
+      "english": "vaidman",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "cha-ghá",
+      "symbolIds": [
+        "sym-011",
+        "sym-033"
+      ],
+      "example": {
+        "conlang": "chagha.",
+        "english": "Vaidman."
+      }
+    },
+    {
+      "id": "auto-113",
+      "word": "skrabhu",
+      "english": "franck",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "skrá-bhu",
+      "symbolIds": [
+        "sym-020",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "skrabhu.",
+        "english": "Franck."
+      }
+    },
+    {
+      "id": "auto-114",
+      "word": "hrapha",
+      "english": "hertz",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrá-pha",
+      "symbolIds": [
+        "sym-008",
+        "sym-016"
+      ],
+      "example": {
+        "conlang": "hrapha.",
+        "english": "Hertz."
+      }
+    },
+    {
+      "id": "auto-115",
+      "word": "zhothi",
+      "english": "mach",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zho-thí",
+      "symbolIds": [
+        "sym-000",
+        "sym-010"
+      ],
+      "example": {
+        "conlang": "zhothi.",
+        "english": "Mach."
+      }
+    },
+    {
+      "id": "auto-116",
+      "word": "shrucha",
+      "english": "zehnder",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "shru-chá",
+      "symbolIds": [
+        "sym-017",
+        "sym-011"
+      ],
+      "example": {
+        "conlang": "shrucha.",
+        "english": "Zehnder."
+      }
+    },
+    {
+      "id": "auto-117",
+      "word": "ghibhu",
+      "english": "delayed",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghi-bhú",
+      "symbolIds": [
+        "sym-006",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "ghibhu.",
+        "english": "Delayed."
+      }
+    },
+    {
+      "id": "auto-118",
+      "word": "phavra",
+      "english": "choice",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "pha-vrá",
+      "symbolIds": [
+        "sym-016",
+        "sym-003"
+      ],
+      "example": {
+        "conlang": "phavra.",
+        "english": "Choice."
+      }
+    },
+    {
+      "id": "auto-119",
+      "word": "thikho",
+      "english": "eraser",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "thí-kho",
+      "symbolIds": [
+        "sym-010",
+        "sym-009"
+      ],
+      "example": {
+        "conlang": "thikho.",
+        "english": "Eraser."
+      }
+    },
+    {
+      "id": "auto-120",
+      "word": "vraurh",
+      "english": "stern",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "vra-úrh",
+      "symbolIds": [
+        "sym-003",
+        "sym-002"
+      ],
+      "example": {
+        "conlang": "vraurh.",
+        "english": "Stern."
+      }
+    },
+    {
+      "id": "auto-121",
+      "word": "qhujhu",
+      "english": "gerlach",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qhú-jhu",
+      "symbolIds": [
+        "sym-001",
+        "sym-037"
+      ],
+      "example": {
+        "conlang": "qhujhu.",
+        "english": "Gerlach."
+      }
+    },
+    {
+      "id": "auto-122",
+      "word": "jhihru",
+      "english": "rutherford",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jhí-hru",
+      "symbolIds": [
+        "sym-019",
+        "sym-022"
+      ],
+      "example": {
+        "conlang": "jhihru.",
+        "english": "Rutherford."
+      }
+    },
+    {
+      "id": "auto-123",
+      "word": "chezhe",
+      "english": "formulations",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "che-zhé",
+      "symbolIds": [
+        "sym-034",
+        "sym-004"
+      ],
+      "example": {
+        "conlang": "chezhe.",
+        "english": "Formulations."
+      }
+    },
+    {
+      "id": "auto-124",
+      "word": "shruthocho",
+      "english": "overview",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "shru-thó-cho",
+      "symbolIds": [
+        "sym-017",
+        "sym-013",
+        "sym-030"
+      ],
+      "example": {
+        "conlang": "shruthocho.",
+        "english": "Overview."
+      }
+    },
+    {
+      "id": "auto-125",
+      "word": "chushrudhi",
+      "english": "heisenberg",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chu-shru-dhí",
+      "symbolIds": [
+        "sym-007",
+        "sym-017",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "chushrudhi.",
+        "english": "Heisenberg."
+      }
+    },
+    {
+      "id": "auto-126",
+      "word": "chuchuskra",
+      "english": "interaction",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chú-chu-skra",
+      "symbolIds": [
+        "sym-038",
+        "sym-007",
+        "sym-020"
+      ],
+      "example": {
+        "conlang": "chuchuskra.",
+        "english": "Interaction."
+      }
+    },
+    {
+      "id": "auto-127",
+      "word": "thicho",
+      "english": "matrix",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "thi-chó",
+      "symbolIds": [
+        "sym-010",
+        "sym-030"
+      ],
+      "example": {
+        "conlang": "thicho.",
+        "english": "Matrix."
+      }
+    },
+    {
+      "id": "auto-128",
+      "word": "zhihrukha",
+      "english": "phase",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhi-hrú-kha",
+      "symbolIds": [
+        "sym-014",
+        "sym-022",
+        "sym-036"
+      ],
+      "example": {
+        "conlang": "zhihrukha.",
+        "english": "Phase."
+      }
+    },
+    {
+      "id": "auto-129",
+      "word": "phi",
+      "english": "sum",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phí",
+      "symbolIds": [
+        "sym-023"
+      ],
+      "example": {
+        "conlang": "phi.",
+        "english": "Sum."
+      }
+    },
+    {
+      "id": "auto-130",
+      "word": "phu",
+      "english": "over",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phú",
+      "symbolIds": [
+        "sym-025"
+      ],
+      "example": {
+        "conlang": "phu.",
+        "english": "Over."
+      }
+    },
+    {
+      "id": "auto-131",
+      "word": "ghraghashru",
+      "english": "histories",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghra-gha-shrú",
+      "symbolIds": [
+        "sym-031",
+        "sym-033",
+        "sym-017"
+      ],
+      "example": {
+        "conlang": "ghraghashru.",
+        "english": "Histories."
+      }
+    },
+    {
+      "id": "auto-132",
+      "word": "chugha",
+      "english": "path",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chú-gha",
+      "symbolIds": [
+        "sym-007",
+        "sym-033"
+      ],
+      "example": {
+        "conlang": "chugha.",
+        "english": "Path."
+      }
+    },
+    {
+      "id": "auto-133",
+      "word": "hrihrapha",
+      "english": "integral",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrí-hra-pha",
+      "symbolIds": [
+        "sym-035",
+        "sym-008",
+        "sym-016"
+      ],
+      "example": {
+        "conlang": "hrihrapha.",
+        "english": "Integral."
+      }
+    },
+    {
+      "id": "auto-134",
+      "word": "bhuchodhi",
+      "english": "equations",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "bhú-cho-dhi",
+      "symbolIds": [
+        "sym-005",
+        "sym-030",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "bhuchodhi.",
+        "english": "Equations."
+      }
+    },
+    {
+      "id": "auto-135",
+      "word": "ghrikhotho",
+      "english": "dirac",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghri-kho-thó",
+      "symbolIds": [
+        "sym-028",
+        "sym-009",
+        "sym-013"
+      ],
+      "example": {
+        "conlang": "ghrikhotho.",
+        "english": "Dirac."
+      }
+    },
+    {
+      "id": "auto-136",
+      "word": "chachavra",
+      "english": "kleingordon",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "cha-chá-vra",
+      "symbolIds": [
+        "sym-011",
+        "sym-011",
+        "sym-003"
+      ],
+      "example": {
+        "conlang": "chachavra.",
+        "english": "Kleingordon."
+      }
+    },
+    {
+      "id": "auto-137",
+      "word": "vraskra",
+      "english": "pauli",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "vrá-skra",
+      "symbolIds": [
+        "sym-003",
+        "sym-020"
+      ],
+      "example": {
+        "conlang": "vraskra.",
+        "english": "Pauli."
+      }
+    },
+    {
+      "id": "auto-138",
+      "word": "shricha",
+      "english": "rydberg",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "shri-chá",
+      "symbolIds": [
+        "sym-012",
+        "sym-011"
+      ],
+      "example": {
+        "conlang": "shricha.",
+        "english": "Rydberg."
+      }
+    },
+    {
+      "id": "auto-139",
+      "word": "zhezhe",
+      "english": "interpretations",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhe-zhé",
+      "symbolIds": [
+        "sym-004",
+        "sym-004"
+      ],
+      "example": {
+        "conlang": "zhezhe.",
+        "english": "Interpretations."
+      }
+    },
+    {
+      "id": "auto-140",
+      "word": "chedha",
+      "english": "bayesian",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ché-dha",
+      "symbolIds": [
+        "sym-034",
+        "sym-039"
+      ],
+      "example": {
+        "conlang": "chedha.",
+        "english": "Bayesian."
+      }
+    },
+    {
+      "id": "auto-141",
+      "word": "zhokhrijhu",
+      "english": "consciousness",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zho-khrí-jhu",
+      "symbolIds": [
+        "sym-000",
+        "sym-015",
+        "sym-037"
+      ],
+      "example": {
+        "conlang": "zhokhrijhu.",
+        "english": "Consciousness."
+      }
+    },
+    {
+      "id": "auto-142",
+      "word": "dhudha",
+      "english": "causes",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhú-dha",
+      "symbolIds": [
+        "sym-018",
+        "sym-039"
+      ],
+      "example": {
+        "conlang": "dhudha.",
+        "english": "Causes."
+      }
+    },
+    {
+      "id": "auto-143",
+      "word": "qhushrithi",
+      "english": "consistent",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qhu-shri-thí",
+      "symbolIds": [
+        "sym-001",
+        "sym-012",
+        "sym-010"
+      ],
+      "example": {
+        "conlang": "qhushrithi.",
+        "english": "Consistent."
+      }
+    },
+    {
+      "id": "auto-144",
+      "word": "chechucho",
+      "english": "copenhagen",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "che-chú-cho",
+      "symbolIds": [
+        "sym-034",
+        "sym-007",
+        "sym-030"
+      ],
+      "example": {
+        "conlang": "chechucho.",
+        "english": "Copenhagen."
+      }
+    },
+    {
+      "id": "auto-145",
+      "word": "hruchi",
+      "english": "de",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrú-chi",
+      "symbolIds": [
+        "sym-022",
+        "sym-021"
+      ],
+      "example": {
+        "conlang": "hruchi.",
+        "english": "De."
+      }
+    },
+    {
+      "id": "auto-146",
+      "word": "ghachudhi",
+      "english": "brogliebohm",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "gha-chú-dhi",
+      "symbolIds": [
+        "sym-033",
+        "sym-038",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "ghachudhi.",
+        "english": "Brogliebohm."
+      }
+    },
+    {
+      "id": "auto-147",
+      "word": "shrughiurh",
+      "english": "ensemble",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "shru-ghi-úrh",
+      "symbolIds": [
+        "sym-017",
+        "sym-006",
+        "sym-002"
+      ],
+      "example": {
+        "conlang": "shrughiurh.",
+        "english": "Ensemble."
+      }
+    },
+    {
+      "id": "auto-148",
+      "word": "khrichikhri",
+      "english": "hidden",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khri-chí-khri",
+      "symbolIds": [
+        "sym-015",
+        "sym-021",
+        "sym-015"
+      ],
+      "example": {
+        "conlang": "khrichikhri.",
+        "english": "Hidden."
+      }
+    },
+    {
+      "id": "auto-149",
+      "word": "ghaphu",
+      "english": "variable",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghá-phu",
+      "symbolIds": [
+        "sym-033",
+        "sym-025"
+      ],
+      "example": {
+        "conlang": "ghaphu.",
+        "english": "Variable."
+      }
+    },
+    {
+      "id": "auto-150",
+      "word": "cheurh",
+      "english": "many",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "che-úrh",
+      "symbolIds": [
+        "sym-034",
+        "sym-002"
+      ],
+      "example": {
+        "conlang": "cheurh.",
+        "english": "Many."
+      }
+    },
+    {
+      "id": "auto-151",
+      "word": "bhithi",
+      "english": "worlds",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "bhí-thi",
+      "symbolIds": [
+        "sym-032",
+        "sym-010"
+      ],
+      "example": {
+        "conlang": "bhithi.",
+        "english": "Worlds."
+      }
+    },
+    {
+      "id": "auto-152",
+      "word": "zhiphu",
+      "english": "objective",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhi-phú",
+      "symbolIds": [
+        "sym-014",
+        "sym-025"
+      ],
+      "example": {
+        "conlang": "zhiphu.",
+        "english": "Objective."
+      }
+    },
+    {
+      "id": "auto-153",
+      "word": "hrakhakho",
+      "english": "logic",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrá-kha-kho",
+      "symbolIds": [
+        "sym-008",
+        "sym-036",
+        "sym-009"
+      ],
+      "example": {
+        "conlang": "hrakhakho.",
+        "english": "Logic."
+      }
+    },
+    {
+      "id": "auto-154",
+      "word": "dhithoshri",
+      "english": "superdeterminism",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhi-thó-shri",
+      "symbolIds": [
+        "sym-026",
+        "sym-013",
+        "sym-012"
+      ],
+      "example": {
+        "conlang": "dhithoshri.",
+        "english": "Superdeterminism."
+      }
+    },
+    {
+      "id": "auto-155",
+      "word": "chijhidhu",
+      "english": "relational",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chí-jhi-dhu",
+      "symbolIds": [
+        "sym-021",
+        "sym-019",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "chijhidhu.",
+        "english": "Relational."
+      }
+    },
+    {
+      "id": "auto-156",
+      "word": "chichukho",
+      "english": "transactional",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chí-chu-kho",
+      "symbolIds": [
+        "sym-021",
+        "sym-038",
+        "sym-009"
+      ],
+      "example": {
+        "conlang": "chichukho.",
+        "english": "Transactional."
+      }
+    },
+    {
+      "id": "auto-157",
+      "word": "zhejhughra",
+      "english": "advanced",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhé-jhu-ghra",
+      "symbolIds": [
+        "sym-004",
+        "sym-037",
+        "sym-031"
+      ],
+      "example": {
+        "conlang": "zhejhughra.",
+        "english": "Advanced."
+      }
+    },
+    {
+      "id": "auto-158",
+      "word": "chishrukha",
+      "english": "topics",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chi-shru-khá",
+      "symbolIds": [
+        "sym-021",
+        "sym-017",
+        "sym-036"
+      ],
+      "example": {
+        "conlang": "chishrukha.",
+        "english": "Topics."
+      }
+    },
+    {
+      "id": "auto-159",
+      "word": "phuchacho",
+      "english": "relativistic",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phu-chá-cho",
+      "symbolIds": [
+        "sym-025",
+        "sym-011",
+        "sym-030"
+      ],
+      "example": {
+        "conlang": "phuchacho.",
+        "english": "Relativistic."
+      }
+    },
+    {
+      "id": "auto-160",
+      "word": "jhidhi",
+      "english": "field",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jhí-dhi",
+      "symbolIds": [
+        "sym-019",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "jhidhi.",
+        "english": "Field."
+      }
+    },
+    {
+      "id": "auto-161",
+      "word": "urhche",
+      "english": "information",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "urh-ché",
+      "symbolIds": [
+        "sym-002",
+        "sym-034"
+      ],
+      "example": {
+        "conlang": "urhche.",
+        "english": "Information."
+      }
+    },
+    {
+      "id": "auto-162",
+      "word": "hruskrazhe",
+      "english": "science",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrú-skra-zhe",
+      "symbolIds": [
+        "sym-022",
+        "sym-020",
+        "sym-004"
+      ],
+      "example": {
+        "conlang": "hruskrazhe.",
+        "english": "Science."
+      }
+    },
+    {
+      "id": "auto-163",
+      "word": "qhuurh",
+      "english": "computing",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qhú-urh",
+      "symbolIds": [
+        "sym-001",
+        "sym-002"
+      ],
+      "example": {
+        "conlang": "qhuurh.",
+        "english": "Computing."
+      }
+    },
+    {
+      "id": "auto-164",
+      "word": "qhoskra",
+      "english": "chaos",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qho-skrá",
+      "symbolIds": [
+        "sym-027",
+        "sym-020"
+      ],
+      "example": {
+        "conlang": "qhoskra.",
+        "english": "Chaos."
+      }
+    },
+    {
+      "id": "auto-165",
+      "word": "ghraghribhu",
+      "english": "decoherence",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghra-ghrí-bhu",
+      "symbolIds": [
+        "sym-031",
+        "sym-028",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "ghraghribhu.",
+        "english": "Decoherence."
+      }
+    },
+    {
+      "id": "auto-166",
+      "word": "urhshri",
+      "english": "epr",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "urh-shrí",
+      "symbolIds": [
+        "sym-002",
+        "sym-012"
+      ],
+      "example": {
+        "conlang": "urhshri.",
+        "english": "Epr."
+      }
+    },
+    {
+      "id": "auto-167",
+      "word": "chuzhe",
+      "english": "paradox",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chu-zhé",
+      "symbolIds": [
+        "sym-007",
+        "sym-004"
+      ],
+      "example": {
+        "conlang": "chuzhe.",
+        "english": "Paradox."
+      }
+    },
+    {
+      "id": "auto-168",
+      "word": "ghijhi",
+      "english": "density",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghi-jhí",
+      "symbolIds": [
+        "sym-006",
+        "sym-019"
+      ],
+      "example": {
+        "conlang": "ghijhi.",
+        "english": "Density."
+      }
+    },
+    {
+      "id": "auto-169",
+      "word": "zhozhehra",
+      "english": "scattering",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhó-zhe-hra",
+      "symbolIds": [
+        "sym-000",
+        "sym-004",
+        "sym-008"
+      ],
+      "example": {
+        "conlang": "zhozhehra.",
+        "english": "Scattering."
+      }
+    },
+    {
+      "id": "auto-170",
+      "word": "thichihru",
+      "english": "statistical",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "thí-chi-hru",
+      "symbolIds": [
+        "sym-010",
+        "sym-021",
+        "sym-022"
+      ],
+      "example": {
+        "conlang": "thichihru.",
+        "english": "Statistical."
+      }
+    },
+    {
+      "id": "auto-171",
+      "word": "zhodhu",
+      "english": "machine",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhó-dhu",
+      "symbolIds": [
+        "sym-000",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "zhodhu.",
+        "english": "Machine."
+      }
+    },
+    {
+      "id": "auto-172",
+      "word": "dhuzhe",
+      "english": "learning",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhu-zhé",
+      "symbolIds": [
+        "sym-018",
+        "sym-004"
+      ],
+      "example": {
+        "conlang": "dhuzhe.",
+        "english": "Learning."
+      }
+    },
+    {
+      "id": "auto-173",
+      "word": "khoghi",
+      "english": "v",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khó-ghi",
+      "symbolIds": [
+        "sym-009",
+        "sym-006"
+      ],
+      "example": {
+        "conlang": "khoghi.",
+        "english": "V."
+      }
+    },
+    {
+      "id": "auto-174",
+      "word": "chahru",
+      "english": "e",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chá-hru",
+      "symbolIds": [
+        "sym-011",
+        "sym-022"
+      ],
+      "example": {
+        "conlang": "chahru.",
+        "english": "E."
+      }
+    },
+    {
+      "id": "auto-175",
+      "word": "qhoghi",
+      "english": "is",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qhó-ghi",
+      "symbolIds": [
+        "sym-027",
+        "sym-006"
+      ],
+      "example": {
+        "conlang": "qhoghi.",
+        "english": "Is."
+      }
+    },
+    {
+      "id": "auto-176",
+      "word": "dhibhu",
+      "english": "fundamental",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhi-bhú",
+      "symbolIds": [
+        "sym-026",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "dhibhu.",
+        "english": "Fundamental."
+      }
+    },
+    {
+      "id": "auto-177",
+      "word": "dhi",
+      "english": "that",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhí",
+      "symbolIds": [
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "dhi.",
+        "english": "That."
+      }
+    },
+    {
+      "id": "auto-178",
+      "word": "thiphi",
+      "english": "describes",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "thi-phí",
+      "symbolIds": [
+        "sym-010",
+        "sym-023"
+      ],
+      "example": {
+        "conlang": "thiphi.",
+        "english": "Describes."
+      }
+    },
+    {
+      "id": "auto-179",
+      "word": "phitrishru",
+      "english": "behavior",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phí-tri-shru",
+      "symbolIds": [
+        "sym-023",
+        "sym-024",
+        "sym-017"
+      ],
+      "example": {
+        "conlang": "phitrishru.",
+        "english": "Behavior."
+      }
+    },
+    {
+      "id": "auto-180",
+      "word": "skraghra",
+      "english": "matter",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "skrá-ghra",
+      "symbolIds": [
+        "sym-020",
+        "sym-031"
+      ],
+      "example": {
+        "conlang": "skraghra.",
+        "english": "Matter."
+      }
+    },
+    {
+      "id": "auto-181",
+      "word": "khatri",
+      "english": "light",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "kha-trí",
+      "symbolIds": [
+        "sym-036",
+        "sym-024"
+      ],
+      "example": {
+        "conlang": "khatri.",
+        "english": "Light."
+      }
+    },
+    {
+      "id": "auto-182",
+      "word": "chugha",
+      "english": "its",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chú-gha",
+      "symbolIds": [
+        "sym-038",
+        "sym-033"
+      ],
+      "example": {
+        "conlang": "chugha.",
+        "english": "Its."
+      }
+    },
+    {
+      "id": "auto-183",
+      "word": "chatho",
+      "english": "unusual",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "cha-thó",
+      "symbolIds": [
+        "sym-011",
+        "sym-013"
+      ],
+      "example": {
+        "conlang": "chatho.",
+        "english": "Unusual."
+      }
+    },
+    {
+      "id": "auto-184",
+      "word": "zhotri",
+      "english": "characteristics",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zho-trí",
+      "symbolIds": [
+        "sym-000",
+        "sym-024"
+      ],
+      "example": {
+        "conlang": "zhotri.",
+        "english": "Characteristics."
+      }
+    },
+    {
+      "id": "auto-185",
+      "word": "phacha",
+      "english": "typically",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "pha-chá",
+      "symbolIds": [
+        "sym-016",
+        "sym-011"
+      ],
+      "example": {
+        "conlang": "phacha.",
+        "english": "Typically."
+      }
+    },
+    {
+      "id": "auto-186",
+      "word": "trikhahru",
+      "english": "occur",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "tri-kha-hrú",
+      "symbolIds": [
+        "sym-024",
+        "sym-036",
+        "sym-022"
+      ],
+      "example": {
+        "conlang": "trikhahru.",
+        "english": "Occur."
+      }
+    },
+    {
+      "id": "auto-187",
+      "word": "hradhi",
+      "english": "below",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrá-dhi",
+      "symbolIds": [
+        "sym-008",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "hradhi.",
+        "english": "Below."
+      }
+    },
+    {
+      "id": "auto-188",
+      "word": "thiskrudhi",
+      "english": "atoms",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "thi-skru-dhí",
+      "symbolIds": [
+        "sym-010",
+        "sym-029",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "thiskrudhi.",
+        "english": "Atoms."
+      }
+    },
+    {
+      "id": "auto-189",
+      "word": "khrikha",
+      "english": "foundation",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khri-khá",
+      "symbolIds": [
+        "sym-015",
+        "sym-036"
+      ],
+      "example": {
+        "conlang": "khrikha.",
+        "english": "Foundation."
+      }
+    },
+    {
+      "id": "auto-190",
+      "word": "vradhu",
+      "english": "all",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "vra-dhú",
+      "symbolIds": [
+        "sym-003",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "vradhu.",
+        "english": "All."
+      }
+    },
+    {
+      "id": "auto-191",
+      "word": "urhshrizho",
+      "english": "physics",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "urh-shrí-zho",
+      "symbolIds": [
+        "sym-002",
+        "sym-012",
+        "sym-000"
+      ],
+      "example": {
+        "conlang": "urhshrizho.",
+        "english": "Physics."
+      }
+    },
+    {
+      "id": "auto-192",
+      "word": "thijhi",
+      "english": "which",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "thí-jhi",
+      "symbolIds": [
+        "sym-010",
+        "sym-019"
+      ],
+      "example": {
+        "conlang": "thijhi.",
+        "english": "Which."
+      }
+    },
+    {
+      "id": "auto-193",
+      "word": "ghridhu",
+      "english": "includes",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghri-dhú",
+      "symbolIds": [
+        "sym-028",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "ghridhu.",
+        "english": "Includes."
+      }
+    },
+    {
+      "id": "auto-194",
+      "word": "khrihruhra",
+      "english": "chemistry",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khri-hrú-hra",
+      "symbolIds": [
+        "sym-015",
+        "sym-022",
+        "sym-008"
+      ],
+      "example": {
+        "conlang": "khrihruhra.",
+        "english": "Chemistry."
+      }
+    },
+    {
+      "id": "auto-195",
+      "word": "chodhuskra",
+      "english": "biology",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "cho-dhú-skra",
+      "symbolIds": [
+        "sym-030",
+        "sym-018",
+        "sym-020"
+      ],
+      "example": {
+        "conlang": "chodhuskra.",
+        "english": "Biology."
+      }
+    },
+    {
+      "id": "auto-196",
+      "word": "chedhiqhu",
+      "english": "technology",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ché-dhi-qhu",
+      "symbolIds": [
+        "sym-034",
+        "sym-026",
+        "sym-001"
+      ],
+      "example": {
+        "conlang": "chedhiqhu.",
+        "english": "Technology."
+      }
+    },
+    {
+      "id": "auto-197",
+      "word": "ghragha",
+      "english": "can",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghra-ghá",
+      "symbolIds": [
+        "sym-031",
+        "sym-033"
+      ],
+      "example": {
+        "conlang": "ghragha.",
+        "english": "Can."
+      }
+    },
+    {
+      "id": "auto-198",
+      "word": "chojhi",
+      "english": "describe",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chó-jhi",
+      "symbolIds": [
+        "sym-030",
+        "sym-019"
+      ],
+      "example": {
+        "conlang": "chojhi.",
+        "english": "Describe."
+      }
+    },
+    {
+      "id": "auto-199",
+      "word": "dhaphadhi",
+      "english": "aspects",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dha-phá-dhi",
+      "symbolIds": [
+        "sym-039",
+        "sym-016",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "dhaphadhi.",
+        "english": "Aspects."
+      }
+    },
+    {
+      "id": "auto-200",
+      "word": "dhitrihra",
+      "english": "nature",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhí-tri-hra",
+      "symbolIds": [
+        "sym-026",
+        "sym-024",
+        "sym-008"
+      ],
+      "example": {
+        "conlang": "dhitrihra.",
+        "english": "Nature."
+      }
+    },
+    {
+      "id": "auto-201",
+      "word": "zhothi",
+      "english": "an",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zho-thí",
+      "symbolIds": [
+        "sym-000",
+        "sym-010"
+      ],
+      "example": {
+        "conlang": "zhothi.",
+        "english": "An."
+      }
+    },
+    {
+      "id": "auto-202",
+      "word": "ghizhoskra",
+      "english": "ordinary",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghi-zho-skrá",
+      "symbolIds": [
+        "sym-006",
+        "sym-000",
+        "sym-020"
+      ],
+      "example": {
+        "conlang": "ghizhoskra.",
+        "english": "Ordinary."
+      }
+    },
+    {
+      "id": "auto-203",
+      "word": "bhudhi",
+      "english": "macroscopic",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "bhu-dhí",
+      "symbolIds": [
+        "sym-005",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "bhudhi.",
+        "english": "Macroscopic."
+      }
+    },
+    {
+      "id": "auto-204",
+      "word": "ghizhi",
+      "english": "optical",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghí-zhi",
+      "symbolIds": [
+        "sym-006",
+        "sym-014"
+      ],
+      "example": {
+        "conlang": "ghizhi.",
+        "english": "Optical."
+      }
+    },
+    {
+      "id": "auto-205",
+      "word": "phajhiurh",
+      "english": "microscopic",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phá-jhi-urh",
+      "symbolIds": [
+        "sym-016",
+        "sym-019",
+        "sym-002"
+      ],
+      "example": {
+        "conlang": "phajhiurh.",
+        "english": "Microscopic."
+      }
+    },
+    {
+      "id": "auto-206",
+      "word": "zheqhu",
+      "english": "however",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhé-qhu",
+      "symbolIds": [
+        "sym-004",
+        "sym-001"
+      ],
+      "example": {
+        "conlang": "zheqhu.",
+        "english": "However."
+      }
+    },
+    {
+      "id": "auto-207",
+      "word": "hrighagha",
+      "english": "insufficient",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hri-ghá-gha",
+      "symbolIds": [
+        "sym-035",
+        "sym-033",
+        "sym-033"
+      ],
+      "example": {
+        "conlang": "hrighagha.",
+        "english": "Insufficient."
+      }
+    },
+    {
+      "id": "auto-208",
+      "word": "chichuphu",
+      "english": "describing",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chi-chu-phú",
+      "symbolIds": [
+        "sym-021",
+        "sym-038",
+        "sym-025"
+      ],
+      "example": {
+        "conlang": "chichuphu.",
+        "english": "Describing."
+      }
+    },
+    {
+      "id": "auto-209",
+      "word": "vrashri",
+      "english": "them",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "vrá-shri",
+      "symbolIds": [
+        "sym-003",
+        "sym-012"
+      ],
+      "example": {
+        "conlang": "vrashri.",
+        "english": "Them."
+      }
+    },
+    {
+      "id": "auto-210",
+      "word": "vravra",
+      "english": "very",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "vra-vrá",
+      "symbolIds": [
+        "sym-003",
+        "sym-003"
+      ],
+      "example": {
+        "conlang": "vravra.",
+        "english": "Very."
+      }
+    },
+    {
+      "id": "auto-211",
+      "word": "jhuzho",
+      "english": "small",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jhu-zhó",
+      "symbolIds": [
+        "sym-037",
+        "sym-000"
+      ],
+      "example": {
+        "conlang": "jhuzho.",
+        "english": "Small."
+      }
+    },
+    {
+      "id": "auto-212",
+      "word": "urhzhi",
+      "english": "submicroscopic",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "úrh-zhi",
+      "symbolIds": [
+        "sym-002",
+        "sym-014"
+      ],
+      "example": {
+        "conlang": "urhzhi.",
+        "english": "Submicroscopic."
+      }
+    },
+    {
+      "id": "auto-213",
+      "word": "qhuqhu",
+      "english": "scales",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qhu-qhú",
+      "symbolIds": [
+        "sym-001",
+        "sym-001"
+      ],
+      "example": {
+        "conlang": "qhuqhu.",
+        "english": "Scales."
+      }
+    },
+    {
+      "id": "auto-214",
+      "word": "hru",
+      "english": "be",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrú",
+      "symbolIds": [
+        "sym-022"
+      ],
+      "example": {
+        "conlang": "hru.",
+        "english": "Be."
+      }
+    },
+    {
+      "id": "auto-215",
+      "word": "jhughri",
+      "english": "derived",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jhú-ghri",
+      "symbolIds": [
+        "sym-037",
+        "sym-028"
+      ],
+      "example": {
+        "conlang": "jhughri.",
+        "english": "Derived."
+      }
+    },
+    {
+      "id": "auto-216",
+      "word": "ghrihra",
+      "english": "as",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghrí-hra",
+      "symbolIds": [
+        "sym-028",
+        "sym-008"
+      ],
+      "example": {
+        "conlang": "ghrihra.",
+        "english": "As."
+      }
+    },
+    {
+      "id": "auto-217",
+      "word": "bhuchubhu",
+      "english": "approximation",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "bhu-chu-bhú",
+      "symbolIds": [
+        "sym-005",
+        "sym-038",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "bhuchubhu.",
+        "english": "Approximation."
+      }
+    },
+    {
+      "id": "auto-218",
+      "word": "thibhu",
+      "english": "valid",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "thi-bhú",
+      "symbolIds": [
+        "sym-010",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "thibhu.",
+        "english": "Valid."
+      }
+    },
+    {
+      "id": "auto-219",
+      "word": "dhidha",
+      "english": "have",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhí-dha",
+      "symbolIds": [
+        "sym-026",
+        "sym-039"
+      ],
+      "example": {
+        "conlang": "dhidha.",
+        "english": "Have."
+      }
+    },
+    {
+      "id": "auto-220",
+      "word": "khaghra",
+      "english": "bound",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "kha-ghrá",
+      "symbolIds": [
+        "sym-036",
+        "sym-031"
+      ],
+      "example": {
+        "conlang": "khaghra.",
+        "english": "Bound."
+      }
+    },
+    {
+      "id": "auto-221",
+      "word": "zhishri",
+      "english": "states",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhí-shri",
+      "symbolIds": [
+        "sym-014",
+        "sym-012"
+      ],
+      "example": {
+        "conlang": "zhishri.",
+        "english": "States."
+      }
+    },
+    {
+      "id": "auto-222",
+      "word": "tri",
+      "english": "are",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "trí",
+      "symbolIds": [
+        "sym-024"
+      ],
+      "example": {
+        "conlang": "tri.",
+        "english": "Are."
+      }
+    },
+    {
+      "id": "auto-223",
+      "word": "zhophichu",
+      "english": "quantized",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zho-phi-chú",
+      "symbolIds": [
+        "sym-000",
+        "sym-023",
+        "sym-007"
+      ],
+      "example": {
+        "conlang": "zhophichu.",
+        "english": "Quantized."
+      }
+    },
+    {
+      "id": "auto-224",
+      "word": "jhidhicha",
+      "english": "discrete",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jhi-dhi-chá",
+      "symbolIds": [
+        "sym-019",
+        "sym-026",
+        "sym-011"
+      ],
+      "example": {
+        "conlang": "jhidhicha.",
+        "english": "Discrete."
+      }
+    },
+    {
+      "id": "auto-225",
+      "word": "ghavraskra",
+      "english": "values",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "gha-vrá-skra",
+      "symbolIds": [
+        "sym-033",
+        "sym-003",
+        "sym-020"
+      ],
+      "example": {
+        "conlang": "ghavraskra.",
+        "english": "Values."
+      }
+    },
+    {
+      "id": "auto-226",
+      "word": "urhzhodhu",
+      "english": "momentum",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "úrh-zho-dhu",
+      "symbolIds": [
+        "sym-002",
+        "sym-000",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "urhzhodhu.",
+        "english": "Momentum."
+      }
+    },
+    {
+      "id": "auto-227",
+      "word": "chobhu",
+      "english": "angular",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chó-bhu",
+      "symbolIds": [
+        "sym-030",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "chobhu.",
+        "english": "Angular."
+      }
+    },
+    {
+      "id": "auto-228",
+      "word": "ghazho",
+      "english": "other",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghá-zho",
+      "symbolIds": [
+        "sym-033",
+        "sym-000"
+      ],
+      "example": {
+        "conlang": "ghazho.",
+        "english": "Other."
+      }
+    },
+    {
+      "id": "auto-229",
+      "word": "ghahru",
+      "english": "quantities",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "gha-hrú",
+      "symbolIds": [
+        "sym-033",
+        "sym-022"
+      ],
+      "example": {
+        "conlang": "ghahru.",
+        "english": "Quantities."
+      }
+    },
+    {
+      "id": "auto-230",
+      "word": "chuhraskra",
+      "english": "contrast",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chu-hrá-skra",
+      "symbolIds": [
+        "sym-007",
+        "sym-008",
+        "sym-020"
+      ],
+      "example": {
+        "conlang": "chuhraskra.",
+        "english": "Contrast."
+      }
+    },
+    {
+      "id": "auto-231",
+      "word": "ghrichi",
+      "english": "where",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ghri-chí",
+      "symbolIds": [
+        "sym-028",
+        "sym-021"
+      ],
+      "example": {
+        "conlang": "ghrichi.",
+        "english": "Where."
+      }
+    },
+    {
+      "id": "auto-232",
+      "word": "chihra",
+      "english": "these",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chi-hrá",
+      "symbolIds": [
+        "sym-021",
+        "sym-008"
+      ],
+      "example": {
+        "conlang": "chihra.",
+        "english": "These."
+      }
+    },
+    {
+      "id": "auto-233",
+      "word": "khoshruchu",
+      "english": "measured",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khó-shru-chu",
+      "symbolIds": [
+        "sym-009",
+        "sym-017",
+        "sym-007"
+      ],
+      "example": {
+        "conlang": "khoshruchu.",
+        "english": "Measured."
+      }
+    },
+    {
+      "id": "auto-234",
+      "word": "hrahrijhu",
+      "english": "continuously",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrá-hri-jhu",
+      "symbolIds": [
+        "sym-008",
+        "sym-035",
+        "sym-037"
+      ],
+      "example": {
+        "conlang": "hrahrijhu.",
+        "english": "Continuously."
+      }
+    },
+    {
+      "id": "auto-235",
+      "word": "qhozho",
+      "english": "measurements",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qhó-zho",
+      "symbolIds": [
+        "sym-027",
+        "sym-000"
+      ],
+      "example": {
+        "conlang": "qhozho.",
+        "english": "Measurements."
+      }
+    },
+    {
+      "id": "auto-236",
+      "word": "phavra",
+      "english": "show",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phá-vra",
+      "symbolIds": [
+        "sym-016",
+        "sym-003"
+      ],
+      "example": {
+        "conlang": "phavra.",
+        "english": "Show."
+      }
+    },
+    {
+      "id": "auto-237",
+      "word": "chephi",
+      "english": "both",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ché-phi",
+      "symbolIds": [
+        "sym-034",
+        "sym-023"
+      ],
+      "example": {
+        "conlang": "chephi.",
+        "english": "Both."
+      }
+    },
+    {
+      "id": "auto-238",
+      "word": "khahrichu",
+      "english": "particles",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "kha-hri-chú",
+      "symbolIds": [
+        "sym-036",
+        "sym-035",
+        "sym-038"
+      ],
+      "example": {
+        "conlang": "khahrichu.",
+        "english": "Particles."
+      }
+    },
+    {
+      "id": "auto-239",
+      "word": "shrudhi",
+      "english": "waves",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "shru-dhí",
+      "symbolIds": [
+        "sym-017",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "shrudhi.",
+        "english": "Waves."
+      }
+    },
+    {
+      "id": "auto-240",
+      "word": "dhathiskru",
+      "english": "waveparticle",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dha-thí-skru",
+      "symbolIds": [
+        "sym-039",
+        "sym-010",
+        "sym-029"
+      ],
+      "example": {
+        "conlang": "dhathiskru.",
+        "english": "Waveparticle."
+      }
+    },
+    {
+      "id": "auto-241",
+      "word": "hriurh",
+      "english": "duality",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrí-urh",
+      "symbolIds": [
+        "sym-035",
+        "sym-002"
+      ],
+      "example": {
+        "conlang": "hriurh.",
+        "english": "Duality."
+      }
+    },
+    {
+      "id": "auto-242",
+      "word": "qhochu",
+      "english": "there",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qhó-chu",
+      "symbolIds": [
+        "sym-027",
+        "sym-007"
+      ],
+      "example": {
+        "conlang": "qhochu.",
+        "english": "There."
+      }
+    },
+    {
+      "id": "auto-243",
+      "word": "bhicho",
+      "english": "limi",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "bhi-chó",
+      "symbolIds": [
+        "sym-032",
+        "sym-030"
+      ],
+      "example": {
+        "conlang": "bhicho.",
+        "english": "Limi."
+      }
+    },
+    {
+      "id": "auto-244",
+      "word": "thoshru",
+      "english": "hello",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "tho-shrú",
+      "symbolIds": [
+        "sym-013",
+        "sym-017"
+      ],
+      "example": {
+        "conlang": "thoshru.",
+        "english": "Hello."
+      }
+    },
+    {
+      "id": "auto-245",
+      "word": "hruqhourh",
+      "english": "world",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hrú-qho-urh",
+      "symbolIds": [
+        "sym-022",
+        "sym-027",
+        "sym-002"
+      ],
+      "example": {
+        "conlang": "hruqhourh.",
+        "english": "World."
+      }
+    },
+    {
+      "id": "auto-246",
+      "word": "thi",
+      "english": "test",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "thí",
+      "symbolIds": [
+        "sym-010"
+      ],
+      "example": {
+        "conlang": "thi.",
+        "english": "Test."
+      }
+    }
+  ],
   "status": "grammar",
   "createdAt": 1777402266947,
-  "lastModified": 1777419287012,
+  "lastModified": 1777419543487,
   "particles": [],
-  "syntaxGuide": null
+  "syntaxGuide": null,
+  "pronunciationVersion": 2
 }

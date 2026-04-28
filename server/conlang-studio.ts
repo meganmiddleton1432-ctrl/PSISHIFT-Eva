@@ -2000,8 +2000,11 @@ export function translateText(text: string, data: ConlangStudioData): Translated
     // unless the studio truly has no symbols to compose from.
     if (!match && data.symbols.length > 0 && autoGenCount < MAX_AUTO_GEN) {
       const generated = buildConlangWord(key, data.symbols, 'noun', 3, toneClass);
+      // Stable, collision-free ID: deterministic from the English source word
+      // (so re-translating the same text never creates duplicates) plus a
+      // length suffix to handle the rare case of a hash collision.
       const newEntry: DictionaryEntry = {
-        id: `auto-${data.dictionary.length + 1}`,
+        id: `auto-${key}-${data.dictionary.length + 1}`,
         word: generated.word,
         english: key,
         level: 3,

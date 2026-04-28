@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { apiRequest } from "@/lib/queryClient";
+import { speak } from "@/lib/conlang-tts";
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft, Volume2, Loader2, Download, RotateCcw, Globe,
@@ -60,35 +61,8 @@ interface TranslatedToken {
 }
 
 // ── Audio ──────────────────────────────────────────────────────────────────
-
-// Convert a "stress-by-uppercase" pronunciation guide like "DRQI-ti'" into something
-// the Web Speech engine actually pronounces instead of spelling out.
-//   - All-uppercase tokens get spelled letter-by-letter by most TTS engines, so we lowercase.
-//   - Hyphens become tiny pauses (period works better than hyphen for that).
-//   - Stray apostrophes / non-letters get stripped.
-function makeSpeakable(text: string): string {
-  if (!text) return "";
-  return text
-    .split(/[-\s]+/)
-    .map(seg => seg.toLowerCase().replace(/[^a-z]/g, ""))
-    .filter(Boolean)
-    .join(". ");                       // small pause between syllables → engine treats each as a word
-}
-
-function speak(text: string, lang = "en-US") {
-  if (!window.speechSynthesis || !text.trim()) return;
-  const speakable = makeSpeakable(text);
-  if (!speakable) return;
-  window.speechSynthesis.cancel();
-  const utt = new SpeechSynthesisUtterance(speakable);
-  utt.lang = lang;
-  utt.rate = 0.7;
-  utt.pitch = 1.05;
-  const voices = window.speechSynthesis.getVoices();
-  const match = voices.find(v => v.lang.startsWith(lang.split("-")[0]));
-  if (match) utt.voice = match;
-  window.speechSynthesis.speak(utt);
-}
+// Centralized in client/src/lib/conlang-tts.ts so studio + keyboard share
+// the same loud, tonal-aware speech behavior.
 
 // Build a TTS-friendly pronunciation by joining the symbols' ttsText fields
 // (which were specifically designed to sound right in Web Speech), falling
@@ -597,14 +571,24 @@ export default function ConlangStudioPage() {
   const urlMut = useMutation({
     mutationFn: (url: string) =>
       apiRequest("POST", "/api/studio/conlang/translate-url", { url }).then(r => r.json()),
-    onSuccess: (d: { tokens: TranslatedToken[] }) => { setTokens(d.tokens); setSelToken(null); },
+    onSuccess: (d: { tokens: TranslatedToken[] }) => {
+      setTokens(d.tokens);
+      setSelToken(null);
+      // The backend may have auto-generated new dictionary entries — refresh
+      // the studio so they show up in the Dictionary tab.
+      qc.invalidateQueries({ queryKey: ["/api/studio/conlang"] });
+    },
     onError: (e: Error) => toast({ title: "URL fetch failed", description: e.message, variant: "destructive" }),
   });
 
   const textMut = useMutation({
     mutationFn: (text: string) =>
       apiRequest("POST", "/api/studio/conlang/translate-text", { text }).then(r => r.json()),
-    onSuccess: (d: { tokens: TranslatedToken[] }) => { setTokens(d.tokens); setSelToken(null); },
+    onSuccess: (d: { tokens: TranslatedToken[] }) => {
+      setTokens(d.tokens);
+      setSelToken(null);
+      qc.invalidateQueries({ queryKey: ["/api/studio/conlang"] });
+    },
     onError: (e: Error) => toast({ title: "Translation failed", description: e.message, variant: "destructive" }),
   });
 
