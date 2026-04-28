@@ -268,7 +268,7 @@ function getStudioClient(): OpenAI {
 async function askGrokJSON<T>(prompt: string, maxTokens = 4000): Promise<T> {
   const client = getStudioClient();
   const response = await client.chat.completions.create({
-    model: 'grok-3-fast',
+    model: 'grok-4-1-fast',
     messages: [
       {
         role: 'system',

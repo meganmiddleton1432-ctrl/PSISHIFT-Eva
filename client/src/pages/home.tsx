@@ -2488,6 +2488,7 @@ export default function Home() {
                 <Link href="/turing-test" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-turing-test"><FlaskConical className="h-4 w-4 text-muted-foreground" />Turing Test</Link>
                 <Link href="/autonomy" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-autonomy"><Cpu className="h-4 w-4 text-muted-foreground" />Autonomy</Link>
                 <Link href="/conlang" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-conlang"><Languages className="h-4 w-4 text-violet-400/80" />Eva's Language</Link>
+                <Link href="/conlang-studio" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-conlang-studio"><Sparkles className="h-4 w-4 text-violet-500" />Conlang Studio</Link>
                 <Link href="/si-test" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-si-test"><Sparkles className="h-4 w-4 text-muted-foreground" />SI Test</Link>
                 <div className="border-t border-border my-1" />
                 <a href="/papers/PSISHIFT-Framework-Paper.pdf" download className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-download-framework"><FileText className="h-4 w-4 text-muted-foreground" />Framework Paper</a>
