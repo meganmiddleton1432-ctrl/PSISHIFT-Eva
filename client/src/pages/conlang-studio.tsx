@@ -185,7 +185,7 @@ function InlineGlyph({ symbol, size = 26, onClick, testId }: {
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onClick(); }}
-      className="inline-flex items-center justify-center rounded hover:bg-violet-400/15 transition-colors p-0.5 text-foreground/85 hover:text-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-400/40"
+      className="inline-flex items-center justify-center rounded hover:bg-violet-400/15 transition-colors p-0.5 text-foreground hover:text-violet-600 dark:hover:text-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-400/40"
       data-testid={testId}
       title={`${symbol.romanization} — ${symbol.meaning.split(",")[0]}`}
       aria-label={`${symbol.romanization} (${symbol.meaning.split(",")[0]})`}
@@ -1053,18 +1053,28 @@ export default function ConlangStudioPage() {
                   <div className="p-4 rounded-2xl bg-card/60 border border-border/40 font-mono text-base leading-loose">
                     {tokens.map((tok, i) => {
                       if (!tok.conlang || /^\s+$/.test(tok.conlang)) return <span key={i}>{tok.original}</span>;
-                      if (/^[.,!?;:'"()\[\]{}\-—]$/.test(tok.conlang)) return <span key={i}>{tok.conlang}</span>;
+                      // Treat any token made entirely of punctuation/symbol characters as punctuation,
+                      // including multi-char ones like "...", "?!", "—".
+                      if (/^[\p{P}\p{S}]+$/u.test(tok.conlang)) return <span key={i}>{tok.conlang}</span>;
 
                       const tokSyms = (tok.symbolIds ?? [])
                         .map(id => symbolMap.get(id))
                         .filter((s): s is StudioSymbol => !!s);
 
                       if (tok.known && tokSyms.length > 0) {
+                        const openWordPopup = () => {
+                          speak(ttsForEntry(tok.pronunciation || tok.conlang, tok.symbolIds, symbolMap), ttsLang);
+                          setSelToken(tok);
+                        };
                         return (
                           <span key={i}
-                            className="inline-flex flex-col items-center align-bottom mx-0.5 my-0.5 cursor-pointer rounded-lg px-1 py-1 hover:bg-violet-400/10 transition-all"
-                            onClick={() => { speak(ttsForEntry(tok.pronunciation || tok.conlang, tok.symbolIds, symbolMap), ttsLang); setSelToken(tok); }}
+                            role="button"
+                            tabIndex={0}
+                            className="inline-flex flex-col items-center align-bottom mx-0.5 my-0.5 cursor-pointer rounded-lg px-1 py-1 hover:bg-violet-400/10 focus:outline-none focus:ring-2 focus:ring-violet-400/40 transition-all"
+                            onClick={openWordPopup}
+                            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openWordPopup(); } }}
                             title={`${tok.original} → ${tok.english}`}
+                            aria-label={`${tok.conlang}, English: ${tok.english}`}
                             data-testid={`token-${i}`}
                           >
                             <span className="flex items-end gap-0.5 leading-none">
