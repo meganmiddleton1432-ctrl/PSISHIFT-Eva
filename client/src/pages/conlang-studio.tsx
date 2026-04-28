@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -117,7 +117,10 @@ function SymbolCard({ symbol, ttsLang, onClick }: {
         </button>
       </div>
       <div className="text-center">
-        <div className="text-[11px] font-mono font-semibold text-foreground">{symbol.romanization}</div>
+        <div className="text-[11px] font-mono font-semibold text-foreground" data-testid={`symbol-rom-${symbol.id}`}>{symbol.romanization}</div>
+        {symbol.ttsText && symbol.ttsText !== symbol.romanization && (
+          <div className="text-[10px] font-mono text-violet-500 dark:text-violet-300 leading-tight" data-testid={`symbol-tone-${symbol.id}`}>{symbol.ttsText}</div>
+        )}
         <div className="text-[9px] text-muted-foreground max-w-[68px] truncate">{symbol.meaning.split(",")[0]}</div>
       </div>
     </div>
@@ -135,13 +138,18 @@ function SymbolModal({ symbol, ttsLang, onClose }: { symbol: StudioSymbol; ttsLa
             <path d={symbol.svgPath} stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <div className="flex-1 min-w-0 space-y-1">
-            <div className="text-2xl font-mono font-bold">{symbol.romanization}</div>
+            <div className="text-2xl font-mono font-bold" data-testid="modal-rom">{symbol.romanization}</div>
+            {symbol.ttsText && symbol.ttsText !== symbol.romanization && (
+              <div className="text-xl font-mono font-semibold text-violet-500 dark:text-violet-300" data-testid="modal-tone">
+                {symbol.ttsText}
+              </div>
+            )}
             <div className="text-sm text-muted-foreground">{symbol.phoneme}</div>
             <div className="text-sm">{symbol.meaning}</div>
             <Badge variant="secondary" className="text-[10px]">{symbol.category}</Badge>
           </div>
         </div>
-        <Button className="w-full mt-4 gap-2" variant="outline" onClick={() => speak(symbol.ttsText, ttsLang, 0.65 as any)}>
+        <Button className="w-full mt-4 gap-2" variant="outline" onClick={() => speak(symbol.ttsText, ttsLang, 0.65 as any)} data-testid="modal-speak">
           <Volume2 className="h-4 w-4" /> Pronounce: "{symbol.ttsText}"
         </Button>
         <Button className="w-full mt-2" variant="ghost" size="sm" onClick={onClose}>Close</Button>
@@ -485,10 +493,11 @@ const LEVEL_COLORS: Record<number, string> = {
 
 // ── Main page ──────────────────────────────────────────────────────────────
 
-type Tab = "setup" | "characters" | "grammar" | "particles" | "dictionary" | "translator";
+type Tab = "setup" | "alphabet" | "characters" | "grammar" | "particles" | "dictionary" | "translator";
 
 const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
   { id: "setup",      icon: Settings2,  label: "Setup"      },
+  { id: "alphabet",   icon: Languages,  label: "Alphabet"   },
   { id: "characters", icon: Sparkles,   label: "Characters" },
   { id: "grammar",    icon: ListOrdered,label: "Grammar"    },
   { id: "particles",  icon: Atom,       label: "Particles"  },
@@ -510,6 +519,23 @@ export default function ConlangStudioPage() {
   const [textInput, setTextInput]     = useState("");
   const [tokens, setTokens]           = useState<TranslatedToken[]>([]);
   const [selToken, setSelToken]       = useState<TranslatedToken | null>(null);
+  const [playingAll, setPlayingAll]   = useState(false);
+  const playTimerRef                  = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Stop alphabet playback when user navigates away or unmounts
+  useEffect(() => {
+    return () => {
+      if (playTimerRef.current) clearTimeout(playTimerRef.current);
+      try { window.speechSynthesis?.cancel(); } catch {}
+    };
+  }, []);
+  useEffect(() => {
+    if (tab !== "alphabet" && playingAll) {
+      if (playTimerRef.current) clearTimeout(playTimerRef.current);
+      try { window.speechSynthesis?.cancel(); } catch {}
+      setPlayingAll(false);
+    }
+  }, [tab, playingAll]);
 
   const { data, isLoading, isError } = useQuery<ConlangStudioData>({
     queryKey: ["/api/studio/conlang"],
@@ -727,6 +753,120 @@ export default function ConlangStudioPage() {
         {/* SETUP */}
         <div className={`absolute inset-0 overflow-y-auto ${tab === "setup" ? "" : "hidden"}`} data-testid="panel-setup">
           <SetupPanel data={studio} onSave={body => setupMut.mutate(body)} saving={setupMut.isPending} />
+        </div>
+
+        {/* ALPHABET — clean focused alphabet view (every glyph in order with tonal pronunciation + audio) */}
+        <div className={`absolute inset-0 flex flex-col ${tab === "alphabet" ? "" : "hidden"}`} data-testid="panel-alphabet">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0">
+            <div>
+              <h2 className="font-semibold text-sm">
+                Alphabet of {studio.languageName || "your language"}
+                {(studio.symbols?.length ?? 0) > 0 && <span className="text-muted-foreground"> · {studio.symbols.length} letters</span>}
+              </h2>
+              <p className="text-xs text-muted-foreground">Tap any letter to hear how it sounds. Tonal marks show how to pronounce it.</p>
+            </div>
+            {(studio.symbols?.length ?? 0) > 0 && (
+              <Button
+                size="sm"
+                variant={playingAll ? "secondary" : "outline"}
+                onClick={() => {
+                  // Toggle: stop if already playing
+                  if (playingAll) {
+                    if (playTimerRef.current) clearTimeout(playTimerRef.current);
+                    try { window.speechSynthesis?.cancel(); } catch {}
+                    setPlayingAll(false);
+                    return;
+                  }
+                  const syms = studio.symbols ?? [];
+                  let i = 0;
+                  setPlayingAll(true);
+                  const playNext = () => {
+                    if (i >= syms.length) {
+                      setPlayingAll(false);
+                      playTimerRef.current = null;
+                      return;
+                    }
+                    speak(syms[i].ttsText, ttsLang, 0.7 as any);
+                    i++;
+                    playTimerRef.current = setTimeout(playNext, 800);
+                  };
+                  playNext();
+                }}
+                data-testid="button-play-alphabet"
+                className="gap-2"
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+                {playingAll ? "Stop" : "Play whole alphabet"}
+              </Button>
+            )}
+          </div>
+          <ScrollArea className="flex-1">
+            <div className="p-4">
+              {(studio.symbols?.length ?? 0) > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                  {(studio.symbols ?? []).map((sym, idx) => (
+                    <div
+                      key={sym.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => { setSym(sym); speak(sym.ttsText, ttsLang, 0.7 as any); }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSym(sym); speak(sym.ttsText, ttsLang, 0.7 as any);
+                        }
+                      }}
+                      className="group flex items-center gap-3 p-3 rounded-xl border border-border/50 bg-card/60 hover:border-violet-400/60 hover:bg-violet-500/5 focus:outline-none focus:ring-2 focus:ring-violet-400/40 transition-all text-left cursor-pointer"
+                      aria-label={`Letter ${idx + 1}: ${sym.romanization}, pronounced ${sym.ttsText}, meaning ${sym.meaning.split(",")[0]}`}
+                      data-testid={`alphabet-card-${sym.id}`}
+                    >
+                      <div className="relative shrink-0">
+                        <svg width={64} height={64} viewBox="0 0 100 100" className="rounded-lg bg-background/60 border border-border/30">
+                          <path d={sym.svgPath} stroke="currentColor" strokeWidth="2.4" fill={sym.strokes?.some(s => s.type === "dot" || s.type === "loop") ? "currentColor" : "none"} strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                        <span className="absolute -top-1 -left-1 w-5 h-5 rounded-full bg-violet-500 text-white text-[10px] font-bold flex items-center justify-center shadow">
+                          {idx + 1}
+                        </span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-lg font-mono font-bold" data-testid={`alphabet-rom-${sym.id}`}>{sym.romanization}</span>
+                          {sym.ttsText && sym.ttsText !== sym.romanization && (
+                            <span className="text-base font-mono font-semibold text-violet-500 dark:text-violet-300" data-testid={`alphabet-tone-${sym.id}`}>
+                              {sym.ttsText}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground font-mono">{sym.phoneme}</div>
+                        <div className="text-xs text-foreground/80 truncate mt-0.5">{sym.meaning.split(",")[0]}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); speak(sym.ttsText, ttsLang, 0.7 as any); }}
+                        className="shrink-0 w-9 h-9 rounded-full bg-violet-500/10 text-violet-500 dark:text-violet-300 flex items-center justify-center border border-violet-400/30 group-hover:bg-violet-500 group-hover:text-white transition-all"
+                        data-testid={`alphabet-speak-${sym.id}`}
+                        aria-label={`Hear ${sym.ttsText}`}
+                        title={`Hear: ${sym.ttsText}`}
+                      >
+                        <Volume2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
+                  <Languages className="h-10 w-10 text-violet-400/30" />
+                  <p className="text-muted-foreground text-sm">
+                    No alphabet generated yet.<br />
+                    Go to <span className="font-semibold text-foreground">Characters</span> and click "Generate alphabet" first.
+                  </p>
+                  <Button onClick={() => setTab("characters")} variant="outline" size="sm" data-testid="button-go-characters">
+                    Go to Characters
+                  </Button>
+                </div>
+              )}
+            </div>
+          </ScrollArea>
         </div>
 
         {/* CHARACTERS */}
