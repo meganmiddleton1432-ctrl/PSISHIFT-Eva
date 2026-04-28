@@ -333,74 +333,120 @@ function indicChar(tpl: number, rnd: () => number): TStroke[] {
 }
 
 function arabicChar(tpl: number, rnd: () => number): TStroke[] {
-  // Arabic / Persian — flowing sweeps + diacritical dots
-  const d = () => v(0, 4, rnd);
-  const dots = (n: number, cx: number, cy: number): TStroke[] => {
+  // Arabic / Persian — flowing baseline + loops + diacritical dots.
+  // NOTE: 'sweep' renders as Q midX,(y1 - bulge) — `cy` is the BULGE magnitude
+  // (positive = curve bulges UP from y1), NOT an absolute control-point Y.
+  // So Arabic strokes use small bulges for the gentle baseline and rely on
+  // dots above/below + loops for the recognizable script feel.
+  const d = () => v(0, 3, rnd);
+  const dotRow = (n: number, cx: number, cy: number, gap = 9): TStroke[] => {
     const result: TStroke[] = [];
-    for (let i = 0; i < n; i++) result.push({ type:'dot', cx: cx + i * 10 + d(), cy: cy + d(), r: 3, weight:'thick' });
+    for (let i = 0; i < n; i++) result.push({ type:'dot', cx: cx + i * gap + d(), cy: cy + d(), r: 2.6, weight:'thick' });
     return result;
   };
-  switch (tpl % 14) {
-    case 0: return [ // ب style — baseline sweep + 1 dot below
-      { type:'sweep', x1:12+d(), y1:52,  x2:88+d(), y2:52,  cx:50+d(), cy:62,  weight:'thick'  },
-      ...dots(1, 44, 68),
+  const dotTriangle = (cx: number, cy: number): TStroke[] => [
+    { type:'dot', cx: cx - 5 + d(), cy: cy + 4 + d(), r: 2.4, weight:'thick' },
+    { type:'dot', cx: cx + 5 + d(), cy: cy + 4 + d(), r: 2.4, weight:'thick' },
+    { type:'dot', cx: cx     + d(), cy: cy - 3 + d(), r: 2.4, weight:'thick' },
+  ];
+  // Persian additions (پ چ ژ گ) — three dots arranged like a small ∴
+  const baseline = (): TStroke => ({
+    type:'sweep', x1:14+d(), y1:58, x2:86+d(), y2:58, cx:50+d(), cy:6, weight:'thick',
+  });
+  const flatBase = (x1=14, x2=86): TStroke => ({
+    type:'line', x1: x1+d(), y1:58, x2: x2+d(), y2:58, weight:'thick',
+  });
+  switch (tpl % 18) {
+    case 0: return [ // ب style — baseline + 1 dot below
+      baseline(),
+      ...dotRow(1, 48, 72),
     ];
-    case 1: return [ // ت style — sweep + 2 dots above
-      { type:'sweep', x1:12+d(), y1:52,  x2:88+d(), y2:52,  cx:50+d(), cy:62,  weight:'thick'  },
-      ...dots(2, 38, 35),
+    case 1: return [ // ت style — baseline + 2 dots above
+      baseline(),
+      ...dotRow(2, 40, 38),
     ];
-    case 2: return [ // ث style — sweep + 3 dots above
-      { type:'sweep', x1:12+d(), y1:52,  x2:88+d(), y2:52,  cx:50+d(), cy:62,  weight:'thick'  },
-      ...dots(3, 30, 33),
+    case 2: return [ // ث style — baseline + 3 dots above (∴)
+      baseline(),
+      ...dotTriangle(48, 36),
     ];
-    case 3: return [ // ع style — open loop + tail
-      { type:'arc',   cx:45+d(), cy:48,  r:20, startAngle:-120, endAngle:120,   weight:'thick'  },
-      { type:'sweep', x1:65+d(), y1:55,  x2:88+d(), y2:68,  cx:80+d(), cy:55,  weight:'medium' },
+    case 3: return [ // پ Persian — baseline + 3 dots BELOW (∴)
+      baseline(),
+      ...dotTriangle(48, 78),
     ];
-    case 4: return [ // ق style — double-hump + 2 dots
-      { type:'arc',   cx:35+d(), cy:48,  r:16, startAngle:-100, endAngle:90,    weight:'medium' },
-      { type:'arc',   cx:62+d(), cy:48,  r:16, startAngle:-90,  endAngle:100,   weight:'medium' },
-      ...dots(2, 38, 75),
+    case 4: return [ // ج / ح / خ family — descender bowl below baseline
+      flatBase(20, 60),
+      { type:'arc', cx:42+d(), cy:65, r:18, startAngle:0, endAngle:180, weight:'thick' },
+      { type:'line', x1:24+d(), y1:65, x2:24+d(), y2:48, weight:'medium' },
     ];
-    case 5: return [ // ل style — tall hook + base
-      { type:'sweep', x1:12+d(), y1:75,  x2:70+d(), y2:75,  cx:25+d(), cy:30,  weight:'thick'  },
-      { type:'sweep', x1:70+d(), y1:75,  x2:88+d(), y2:65,  cx:80+d(), cy:70,  weight:'medium' },
+    case 5: return [ // خ — descender bowl + dot above
+      flatBase(20, 60),
+      { type:'arc', cx:42+d(), cy:65, r:18, startAngle:0, endAngle:180, weight:'thick' },
+      ...dotRow(1, 40, 30),
     ];
-    case 6: return [ // م style — circle + tail
-      { type:'loop',  cx:42+d(), cy:55,  r:18,                                  weight:'thick'  },
-      { type:'sweep', x1:60+d(), y1:55,  x2:88+d(), y2:68,  cx:78+d(), cy:52,  weight:'medium' },
+    case 6: return [ // ج — descender bowl + dot inside (below baseline)
+      flatBase(20, 60),
+      { type:'arc', cx:42+d(), cy:65, r:18, startAngle:0, endAngle:180, weight:'thick' },
+      ...dotRow(1, 40, 78),
     ];
-    case 7: return [ // ص style — D-shape + tail + dot
-      { type:'arc',   cx:42+d(), cy:52,  r:22, startAngle:-90, endAngle:90,     weight:'thick'  },
-      { type:'line',  x1:42+d(), y1:30,  x2:42+d(), y2:74,                     weight:'medium' },
-      { type:'sweep', x1:64+d(), y1:52,  x2:88+d(), y2:65,  cx:80+d(), cy:52,  weight:'medium' },
+    case 7: return [ // د / ذ — short hook descender, no baseline join
+      { type:'curve', x1:30+d(), y1:42, x2:62+d(), y2:64, cx:62+d(), cy:42, weight:'thick' },
+      ...dotRow(1, 44, 30),  // ذ variant with dot above
     ];
-    case 8: return [ // غ style — open arc + dot above
-      { type:'arc',   cx:50+d(), cy:55,  r:22, startAngle:-120, endAngle:90,    weight:'thick'  },
-      { type:'sweep', x1:72+d(), y1:55,  x2:88+d(), y2:68,  cx:84+d(), cy:60,  weight:'medium' },
-      ...dots(1, 44, 28),
+    case 8: return [ // ر / ز — diagonal descender swooping below baseline
+      { type:'curve', x1:38+d(), y1:42, x2:74+d(), y2:78, cx:74+d(), cy:50, weight:'thick' },
+      ...dotRow(1, 56, 30),  // ز with dot above
     ];
-    case 9: return [ // ز style — diagonal drop + loop
-      { type:'sweep', x1:50+d(), y1:25,  x2:70+d(), y2:65,  cx:68+d(), cy:38,  weight:'thick'  },
-      { type:'arc',   cx:52+d(), cy:65,  r:14, startAngle: 90, endAngle:-90,    weight:'medium' },
+    case 9: return [ // س — three-tooth comb on baseline (sin)
+      flatBase(14, 86),
+      { type:'arc', cx:28+d(), cy:54, r:6, startAngle:180, endAngle:360, weight:'medium' },
+      { type:'arc', cx:42+d(), cy:54, r:6, startAngle:180, endAngle:360, weight:'medium' },
+      { type:'arc', cx:56+d(), cy:54, r:6, startAngle:180, endAngle:360, weight:'medium' },
+      { type:'curve', x1:62+d(), y1:58, x2:86+d(), y2:74, cx:84+d(), cy:58, weight:'thick' },
     ];
-    case 10: return [ // ك style — two-level stroke
-      { type:'sweep', x1:12+d(), y1:52,  x2:72+d(), y2:52,  cx:40+d(), cy:62,  weight:'thick'  },
-      { type:'line',  x1:72+d(), y1:38,  x2:72+d(), y2:68,                     weight:'medium' },
-      { type:'line',  x1:55+d(), y1:38,  x2:85+d(), y2:38,                     weight:'thin'   },
+    case 10: return [ // ش — three-tooth + 3 dots above
+      flatBase(14, 86),
+      { type:'arc', cx:28+d(), cy:54, r:6, startAngle:180, endAngle:360, weight:'medium' },
+      { type:'arc', cx:42+d(), cy:54, r:6, startAngle:180, endAngle:360, weight:'medium' },
+      { type:'arc', cx:56+d(), cy:54, r:6, startAngle:180, endAngle:360, weight:'medium' },
+      { type:'curve', x1:62+d(), y1:58, x2:86+d(), y2:74, cx:84+d(), cy:58, weight:'thick' },
+      ...dotTriangle(40, 30),
     ];
-    case 11: return [ // ن style — half-circle + dot
-      { type:'arc',   cx:50+d(), cy:58,  r:24, startAngle:-180, endAngle:0,     weight:'thick'  },
-      ...dots(1, 46, 30),
+    case 11: return [ // ص / ض — closed bowl on baseline + tail
+      flatBase(14, 38),
+      { type:'loop', cx:54+d(), cy:54, r:14, weight:'thick' },
+      { type:'curve', x1:68+d(), y1:54, x2:90+d(), y2:74, cx:88+d(), cy:54, weight:'medium' },
     ];
-    case 12: return [ // ش style — three-finger sweep + 3 dots
-      { type:'curve', x1:22+d(), y1:55,  x2:78+d(), y2:55,  cx:50+d(), cy:72,  weight:'thick'  },
-      ...dots(3, 30, 33),
+    case 12: return [ // ع / غ — open eye loop with tail descender
+      { type:'arc', cx:42+d(), cy:50, r:14, startAngle:-150, endAngle:90, weight:'thick' },
+      { type:'curve', x1:42+d(), y1:64, x2:74+d(), y2:80, cx:70+d(), cy:60, weight:'thick' },
+      ...dotRow(1, 38, 28),  // غ variant
     ];
-    default: return [ // ط style — closed loop with inner dot
-      { type:'loop',  cx:45+d(), cy:52,  r:22,                                  weight:'thick'  },
-      { type:'line',  x1:67+d(), y1:38,  x2:88+d(), y2:38,                     weight:'medium' },
-      { type:'line',  x1:88+d(), y1:38,  x2:88+d(), y2:68,                     weight:'medium' },
+    case 13: return [ // ف / ق — small loop above baseline + tail
+      flatBase(14, 86),
+      { type:'loop', cx:36+d(), cy:46, r:8, weight:'thick' },
+      ...dotRow(2, 30, 30),
+    ];
+    case 14: return [ // ك / گ — angular kaf with hamza-like mark
+      { type:'line', x1:18+d(), y1:30, x2:64+d(), y2:30, weight:'thick' },
+      { type:'line', x1:64+d(), y1:30, x2:18+d(), y2:60, weight:'thick' },
+      { type:'line', x1:18+d(), y1:60, x2:80+d(), y2:60, weight:'thick' },
+      { type:'line', x1:38+d(), y1:36, x2:54+d(), y2:50, weight:'thin' },  // inner mark
+    ];
+    case 15: return [ // ل / لا — tall hook descender
+      { type:'line', x1:30+d(), y1:18, x2:30+d(), y2:60, weight:'thick' },
+      { type:'arc', cx:46+d(), cy:60, r:16, startAngle:90, endAngle:270, weight:'thick' },
+    ];
+    case 16: return [ // م — circle on the line + tail
+      { type:'loop', cx:36+d(), cy:54, r:12, weight:'thick' },
+      { type:'curve', x1:48+d(), y1:54, x2:84+d(), y2:78, cx:70+d(), cy:60, weight:'medium' },
+    ];
+    case 17: return [ // ن style — half-bowl + dot above (or چ Persian three dots)
+      { type:'arc', cx:50+d(), cy:54, r:22, startAngle:0, endAngle:180, weight:'thick' },
+      ...dotTriangle(48, 26),
+    ];
+    default: return [ // ه / و — closed almond loop with internal twist
+      { type:'loop', cx:50+d(), cy:54, r:18, weight:'thick' },
+      { type:'curve', x1:42+d(), y1:54, x2:58+d(), y2:54, cx:50+d(), cy:14, weight:'medium' },
     ];
   }
 }
@@ -594,7 +640,9 @@ export function generateSymbolSVG(
 ): { strokes: ConlangStroke[]; svgPath: string } {
   const rnd = seededRng(index * 6521 + 98317);
   const family = getStyleFamily(inspirations);
-  const tpl = index % 14;
+  // Each family does its own `% N` internally; pass the raw index so
+  // every template gets exercised (e.g. arabicChar has 18 templates).
+  const tpl = index;
 
   let strokes: ConlangStroke[];
 
