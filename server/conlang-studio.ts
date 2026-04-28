@@ -821,15 +821,157 @@ function getStyleFamily(inspirations: string[]): StyleFamily {
   return highest > 0 ? top[0] : 'latin';
 }
 
+// ── Per-language style differentiation ─────────────────────────────────────
+// Two languages within the same family (e.g. Chinese vs Japanese, both CJK)
+// previously produced identical-looking glyphs. These helpers inject a
+// deterministic per-inspiration "fingerprint" so different language picks
+// rotate through different templates AND get a distinct visual treatment
+// (slant, scale, weight bias) — without leaving their family.
+
+type StyleHint = {
+  weightBias: 'thin' | 'medium' | 'thick';  // pushes 'medium' strokes toward this weight
+  slantDeg: number;                          // horizontal shear in degrees (-12..+12)
+  widen: number;                             // x-scale around center (0.85..1.15)
+  tall: number;                              // y-scale around center (0.85..1.15)
+};
+
+// Hand-tuned hints for canonical single-language picks so each one feels right.
+// (e.g. Japanese reads thinner + slightly slanted, evoking kana airiness;
+//  Korean reads heavier + more rectilinear, evoking hangul block weight;
+//  Hebrew reads heavy + compressed and upright, evoking square-block letters.)
+const CANONICAL_HINTS: Record<string, StyleHint> = {
+  'chinese':   { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00 },
+  'mandarin':  { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00 },
+  'cantonese': { weightBias: 'medium', slantDeg:  0,    widen: 1.05, tall: 0.98 },
+  'japanese':  { weightBias: 'thin',   slantDeg:  4.5,  widen: 0.94, tall: 1.06 },
+  'korean':    { weightBias: 'thick',  slantDeg:  0,    widen: 1.08, tall: 0.94 },
+  'sanskrit':  { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00 },
+  'hindi':     { weightBias: 'medium', slantDeg:  2,    widen: 1.04, tall: 0.98 },
+  'devanagari':{ weightBias: 'thick',  slantDeg:  0,    widen: 1.00, tall: 1.02 },
+  'arabic':    { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00 },
+  'persian':   { weightBias: 'thin',   slantDeg: -5,    widen: 1.10, tall: 0.92 },
+  'hebrew':    { weightBias: 'thick',  slantDeg:  0,    widen: 0.92, tall: 0.96 },
+  'russian':   { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00 },
+  'greek':     { weightBias: 'thin',   slantDeg:  0,    widen: 0.96, tall: 1.04 },
+  'latin':     { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00 },
+  'hawaiian':  { weightBias: 'thin',   slantDeg:  0,    widen: 1.06, tall: 1.00 },
+  'swahili':   { weightBias: 'medium', slantDeg:  3,    widen: 1.00, tall: 1.00 },
+  'finnish':   { weightBias: 'thin',   slantDeg:  0,    widen: 0.98, tall: 1.04 },
+  'turkish':   { weightBias: 'medium', slantDeg: -2,    widen: 1.02, tall: 0.98 },
+};
+
+function getStyleHint(family: StyleFamily, inspirations: string[]): StyleHint {
+  // Single-inspiration: use canonical hint if we have one
+  if (inspirations.length === 1) {
+    const key = inspirations[0].toLowerCase();
+    if (CANONICAL_HINTS[key]) return CANONICAL_HINTS[key];
+  }
+  // Multi-inspiration (or unknown single): blend canonical hints when possible,
+  // fall back to deterministic hash so every distinct inspiration set gets a
+  // distinct fingerprint.
+  const known = inspirations.map(i => CANONICAL_HINTS[i.toLowerCase()]).filter(Boolean) as StyleHint[];
+  if (known.length >= 2) {
+    // Average numeric dimensions; majority-vote the weight bias.
+    const slantDeg = known.reduce((s, h) => s + h.slantDeg, 0) / known.length;
+    const widen    = known.reduce((s, h) => s + h.widen,    0) / known.length;
+    const tall     = known.reduce((s, h) => s + h.tall,     0) / known.length;
+    const counts: Record<string, number> = { thin: 0, medium: 0, thick: 0 };
+    for (const h of known) counts[h.weightBias]++;
+    const weightBias = (Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0]) as 'thin' | 'medium' | 'thick';
+    return { weightBias, slantDeg, widen, tall };
+  }
+  // Fully unknown: deterministic hash so each unique combo still differs.
+  const seed = hashString('hint:' + family + ':' + inspirations.slice().sort().join('|').toLowerCase());
+  const rng = seededRng(seed);
+  const weights: ('thin' | 'medium' | 'thick')[] = ['thin', 'medium', 'thick'];
+  return {
+    weightBias: weights[Math.floor(rng() * 3)],
+    slantDeg: (rng() - 0.5) * 16,
+    widen: 0.9 + rng() * 0.2,
+    tall: 0.9 + rng() * 0.2,
+  };
+}
+
+// Per-inspiration template-index offset so that, even within the same family,
+// two different language picks select a different subset of templates from the
+// family pool (e.g. Japanese-only starts at template 7 while Chinese-only
+// starts at template 0, so the same `index` produces visually distinct glyphs).
+// hashString already returns an unsigned 32-bit int, so no Math.abs is needed.
+function inspirationOffset(family: StyleFamily, inspirations: string[]): number {
+  if (inspirations.length === 0) return 0;
+  const key = family + '::' + inspirations.slice().sort().join('|').toLowerCase();
+  return hashString(key);
+}
+
+// Apply a StyleHint as a deterministic post-process over the strokes:
+//   • shear x by (50 - y) * tan(slant) so the glyph tilts as a whole
+//   • scale around the (50, 50) center by `widen` (x) and `tall` (y)
+//   • for primitives whose footprint depends on a radius (arc, loop, dot), also
+//     scale `r` by the average of widen/tall so the shape resizes consistently
+//     with surrounding lines
+//   • for 'sweep', the bulge magnitude (`cy`) is scaled by `tall` so curvature
+//     stays proportional to the now-stretched vertical extent
+//   • promote 'medium' strokes to the hint's preferred weight (leave explicit
+//     'thin'/'thick' weights from the templates alone — they encode intent)
+// IMPORTANT: for 'sweep', `cx`/`cy` are NOT absolute coordinates — `cy` is a
+// bulge magnitude in the +Y direction, so we explicitly scale instead of
+// translating it through the shear.
+function applyStyleHint(strokes: ConlangStroke[], hint: StyleHint): ConlangStroke[] {
+  const shear = Math.tan((hint.slantDeg * Math.PI) / 180);
+  const radiusScale = (hint.widen + hint.tall) / 2;
+  const tx = (x?: number, y?: number) => {
+    if (x === undefined || y === undefined) return { x, y };
+    const yCentered = y - 50;
+    const xCentered = x - 50;
+    const xSheared  = xCentered + (-yCentered) * shear;
+    return { x: 50 + xSheared * hint.widen, y: 50 + yCentered * hint.tall };
+  };
+
+  return strokes.map((s) => {
+    const a = tx(s.x1, s.y1);
+    const b = tx(s.x2, s.y2);
+    const out: ConlangStroke = { ...s };
+    if (a.x !== undefined) out.x1 = a.x;
+    if (a.y !== undefined) out.y1 = a.y;
+    if (b.x !== undefined) out.x2 = b.x;
+    if (b.y !== undefined) out.y2 = b.y;
+
+    if (s.type === 'curve') {
+      const c1 = tx(s.cx, s.cy);
+      if (c1.x !== undefined) out.cx = c1.x;
+      if (c1.y !== undefined) out.cy = c1.y;
+      const c2 = tx(s.cx2, s.cy2);
+      if (c2.x !== undefined) out.cx2 = c2.x;
+      if (c2.y !== undefined) out.cy2 = c2.y;
+    } else if (s.type === 'dot' || s.type === 'loop' || s.type === 'arc') {
+      const c = tx(s.cx, s.cy);
+      if (c.x !== undefined) out.cx = c.x;
+      if (c.y !== undefined) out.cy = c.y;
+      if (s.r !== undefined) out.r = s.r * radiusScale;
+    } else if (s.type === 'sweep') {
+      // cx is unused by compileSvgPath for sweep; cy is bulge magnitude (+Y),
+      // so scale it by `tall` to keep curvature proportional to the new height.
+      if (s.cy !== undefined) out.cy = s.cy * hint.tall;
+    }
+
+    if (s.weight === 'medium') out.weight = hint.weightBias;
+    return out;
+  });
+}
+
 export function generateSymbolSVG(
   index: number,
   inspirations: string[]
 ): { strokes: ConlangStroke[]; svgPath: string } {
-  const rnd = seededRng(index * 6521 + 98317);
   const family = getStyleFamily(inspirations);
-  // Each family does its own `% N` internally; pass the raw index so
-  // every template gets exercised (e.g. arabicChar has 18 templates).
-  const tpl = index;
+  const offset = inspirationOffset(family, inspirations);
+  const hint   = getStyleHint(family, inspirations);
+
+  // Mix the offset into both the template index AND the rng seed so picking a
+  // different language combo deterministically rotates template selection
+  // (different templates) AND varies stroke jitter (different micro-detail).
+  const tpl = index + offset;
+  const rnd = seededRng(index * 6521 + 98317 + offset);
 
   let strokes: ConlangStroke[];
 
@@ -854,6 +996,7 @@ export function generateSymbolSVG(
     strokes = latinChar(tpl, rnd);
   }
 
+  strokes = applyStyleHint(strokes, hint);
   return { strokes, svgPath: compileSvgPath(strokes) };
 }
 
