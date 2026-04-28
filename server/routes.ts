@@ -1968,7 +1968,7 @@ export async function registerRoutes(
     const {
       loadStudio, saveStudio, resetStudio, pickTtsLang,
       generateSymbolSVG, generateSymbolSemantics,
-      generateGrammarRules, generateDictionary,
+      generateGrammarRules, generateParticles, generateSyntaxGuide, generateDictionary,
       fetchUrlText, translateText,
     } = await import('./conlang-studio');
 
@@ -2004,6 +2004,8 @@ export async function registerRoutes(
           // so the user gets fresh, on-style symbols / words next time they generate.
           data.symbols = [];
           data.grammar = [];
+          data.particles = [];
+          data.syntaxGuide = null;
           data.dictionary = [];
           data.status = 'symbols';
         } else if (data.status === 'setup') {
@@ -2044,6 +2046,10 @@ export async function registerRoutes(
         data.grammar = await generateGrammarRules(
           data.languageName, data.inspirations, data.wordOrder, data.toneLanguage
         );
+        // Particles + syntax guide are generated alongside grammar so the user
+        // gets a complete grammatical system in a single click.
+        data.particles = generateParticles(data.symbols, data.wordOrder, data.inspirations);
+        data.syntaxGuide = generateSyntaxGuide(data.wordOrder, data.toneLanguage);
         data.status = 'dictionary';
         saveStudio(data);
         res.json(data);

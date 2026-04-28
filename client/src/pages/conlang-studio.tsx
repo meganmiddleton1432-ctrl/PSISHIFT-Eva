@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft, Volume2, Loader2, Download, RotateCcw, Globe,
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
-  Zap,
+  Zap, Atom, AlertTriangle, ChevronDown, ChevronUp,
 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -34,11 +34,24 @@ interface GrammarRule {
   id: string; category: string; name: string; rule: string;
   description: string; example: { conlang: string; english: string };
 }
+interface Particle {
+  id: string; symbolId: string; romanization: string; pronunciation: string;
+  ttsText: string; function: string; whenToUse: string;
+  position: 'sentence-final' | 'sentence-initial' | 'noun-suffix' | 'verb-suffix' | 'between-words';
+  examples: { conlang: string; english: string }[];
+}
+interface SyntaxGuide {
+  wordOrder: string; title: string; pattern: string; overview: string;
+  rules: string[];
+  examples: { conlang: string; english: string; breakdown: string }[];
+  pitfalls: string[];
+}
 interface ConlangStudioData {
   id: string; languageName: string; languageDescription: string;
   inspirations: string[]; scriptStyle: string; wordOrder: string;
   toneLanguage: boolean; ttsLang: string;
   symbols: StudioSymbol[]; grammar: GrammarRule[]; dictionary: DictionaryEntry[];
+  particles?: Particle[]; syntaxGuide?: SyntaxGuide | null;
   status: string;
 }
 interface TranslatedToken {
@@ -160,6 +173,156 @@ function SymbolModal({ symbol, ttsLang, onClose }: { symbol: StudioSymbol; ttsLa
         <Button className="w-full mt-2" variant="ghost" size="sm" onClick={onClose}>Close</Button>
       </div>
     </div>
+  );
+}
+
+// ── Particle card ──────────────────────────────────────────────────────────
+
+function ParticleCard({
+  particle, symbolMap, ttsLang,
+}: {
+  particle: Particle;
+  symbolMap: Map<string, StudioSymbol>;
+  ttsLang: string;
+}) {
+  const sym = symbolMap.get(particle.symbolId);
+  const positionLabel: Record<Particle["position"], string> = {
+    "sentence-final": "End of sentence",
+    "sentence-initial": "Start of sentence",
+    "noun-suffix": "After a noun",
+    "verb-suffix": "After a verb",
+    "between-words": "Between two words",
+  };
+  return (
+    <Card className="border-border/50" data-testid={`particle-${particle.id}`}>
+      <CardContent className="p-4 space-y-3">
+        <div className="flex items-start gap-3">
+          {sym && (
+            <button
+              onClick={() => speak(sym.ttsText || particle.ttsText, ttsLang)}
+              className="shrink-0 rounded-lg border border-border/40 bg-background/60 p-1 hover:border-violet-400/60 transition-colors"
+              data-testid={`particle-glyph-${particle.id}`}
+              aria-label="Hear character"
+            >
+              <svg width={56} height={56} viewBox="0 0 100 100">
+                <path d={sym.svgPath} stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-baseline gap-2 flex-wrap">
+              <span className="text-xl font-mono font-bold text-violet-400" data-testid={`particle-rom-${particle.id}`}>{particle.romanization}</span>
+              <span className="text-xs text-muted-foreground">/{particle.pronunciation}/</span>
+              <button
+                onClick={() => speak(particle.ttsText, ttsLang)}
+                className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] border border-border hover:border-violet-400/60"
+                data-testid={`particle-speak-${particle.id}`}
+              >
+                <Volume2 className="h-3 w-3" /> Hear
+              </button>
+            </div>
+            <div className="mt-1 text-sm font-medium">{particle.function}</div>
+            <Badge variant="outline" className="mt-1 text-[10px]">{positionLabel[particle.position]}</Badge>
+          </div>
+        </div>
+        <div className="rounded-lg bg-muted/30 px-3 py-2 border border-border/30">
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground/70 mb-1">When to use</div>
+          <p className="text-xs leading-relaxed">{particle.whenToUse}</p>
+        </div>
+        <div className="space-y-1.5">
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground/70">Examples</div>
+          {particle.examples.map((ex, i) => (
+            <div key={i}
+              className="rounded-md bg-violet-500/5 px-3 py-1.5 border border-violet-400/20 cursor-pointer hover:bg-violet-500/10"
+              onClick={() => speak(ex.conlang, ttsLang)}
+              data-testid={`particle-example-${particle.id}-${i}`}>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-mono text-violet-300">{ex.conlang}</span>
+                <Volume2 className="h-3 w-3 text-muted-foreground/40" />
+              </div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">{ex.english}</div>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ── Syntax guide card ──────────────────────────────────────────────────────
+
+function SyntaxGuideCard({
+  guide, ttsLang, open, onToggle,
+}: {
+  guide: SyntaxGuide;
+  ttsLang: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <Card className="border-violet-400/30 bg-violet-500/5" data-testid="syntax-guide">
+      <CardHeader className="pb-2 pt-3 px-4 cursor-pointer" onClick={onToggle}>
+        <div className="flex items-center gap-2">
+          <ListOrdered className="h-4 w-4 text-violet-400 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <CardTitle className="text-sm">{guide.title}</CardTitle>
+            <p className="text-xs text-muted-foreground mt-0.5">How to put a sentence together</p>
+          </div>
+          {open ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+        </div>
+      </CardHeader>
+      {open && (
+        <CardContent className="px-4 pb-4 pt-1 space-y-3">
+          <div className="rounded-lg bg-background/60 px-3 py-2 border border-border/30">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground/70">Pattern</div>
+            <div className="text-base font-mono font-semibold text-violet-300 mt-0.5" data-testid="syntax-pattern">{guide.pattern}</div>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">{guide.overview}</p>
+          <div className="space-y-1.5">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground/70">Rules</div>
+            <ul className="space-y-1.5">
+              {guide.rules.map((r, i) => (
+                <li key={i} className="text-xs leading-relaxed pl-4 relative" data-testid={`syntax-rule-${i}`}>
+                  <span className="absolute left-0 top-1 h-1.5 w-1.5 rounded-full bg-violet-400/60" />
+                  {r}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="space-y-1.5">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground/70">Worked examples</div>
+            {guide.examples.map((ex, i) => (
+              <div key={i}
+                className="rounded-md bg-background/60 px-3 py-2 border border-border/30 cursor-pointer hover:border-violet-400/40"
+                onClick={() => speak(ex.conlang, ttsLang)}
+                data-testid={`syntax-example-${i}`}>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-mono text-violet-300">{ex.conlang}</span>
+                  <Volume2 className="h-3 w-3 text-muted-foreground/40" />
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">{ex.english}</div>
+                <div className="text-[10px] text-muted-foreground/70 font-mono mt-0.5">{ex.breakdown}</div>
+              </div>
+            ))}
+          </div>
+          {guide.pitfalls.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] uppercase tracking-wider text-muted-foreground/70 flex items-center gap-1.5">
+                <AlertTriangle className="h-3 w-3 text-amber-400" /> Common pitfalls
+              </div>
+              <ul className="space-y-1">
+                {guide.pitfalls.map((p, i) => (
+                  <li key={i} className="text-xs leading-relaxed pl-4 relative text-muted-foreground" data-testid={`syntax-pitfall-${i}`}>
+                    <span className="absolute left-0 top-1 h-1.5 w-1.5 rounded-full bg-amber-400/60" />
+                    {p}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </CardContent>
+      )}
+    </Card>
   );
 }
 
@@ -326,12 +489,13 @@ const LEVEL_COLORS: Record<number, string> = {
 
 // ── Main page ──────────────────────────────────────────────────────────────
 
-type Tab = "setup" | "characters" | "grammar" | "dictionary" | "translator";
+type Tab = "setup" | "characters" | "grammar" | "particles" | "dictionary" | "translator";
 
 const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
   { id: "setup",      icon: Settings2,  label: "Setup"      },
   { id: "characters", icon: Sparkles,   label: "Characters" },
   { id: "grammar",    icon: ListOrdered,label: "Grammar"    },
+  { id: "particles",  icon: Atom,       label: "Particles"  },
   { id: "dictionary", icon: BookOpen,   label: "Dictionary" },
   { id: "translator", icon: Globe,      label: "Translator" },
 ];
@@ -345,6 +509,7 @@ export default function ConlangStudioPage() {
   const [dictSearch, setDictSearch]   = useState("");
   const [dictLevel, setDictLevel]     = useState<number | "all">("all");
   const [grammarCat, setGrammarCat]   = useState("all");
+  const [syntaxOpen, setSyntaxOpen]   = useState(true);
   const [urlInput, setUrlInput]       = useState("");
   const [textInput, setTextInput]     = useState("");
   const [tokens, setTokens]           = useState<TranslatedToken[]>([]);
@@ -389,7 +554,10 @@ export default function ConlangStudioPage() {
       apiRequest("POST", "/api/studio/conlang/generate-grammar", {}).then(r => r.json()),
     onSuccess: (d: ConlangStudioData) => {
       qc.setQueryData(["/api/studio/conlang"], d);
-      toast({ title: `${d.grammar.length} grammar rules created!` });
+      toast({
+        title: `${d.grammar.length} grammar rules · ${d.particles?.length ?? 0} particles · syntax guide`,
+        description: "Visit Particles and the syntax card on Grammar to learn how to use them.",
+      });
     },
     onError: (e: Error) => toast({ title: "Grammar generation failed", description: e.message, variant: "destructive" }),
   });
@@ -634,6 +802,14 @@ export default function ConlangStudioPage() {
           )}
           <ScrollArea className="flex-1">
             <div className="p-4 space-y-3">
+              {studio.syntaxGuide && (
+                <SyntaxGuideCard
+                  guide={studio.syntaxGuide}
+                  ttsLang={ttsLang}
+                  open={syntaxOpen}
+                  onToggle={() => setSyntaxOpen(o => !o)}
+                />
+              )}
               {filteredGrammar.length > 0 ? filteredGrammar.map(rule => (
                 <Card key={rule.id} className="border-border/50" data-testid={`grammar-${rule.id}`}>
                   <CardHeader className="pb-2 pt-3 px-4">
@@ -655,13 +831,56 @@ export default function ConlangStudioPage() {
                     </div>
                   </CardContent>
                 </Card>
-              )) : (
+              )) : !studio.syntaxGuide && (
                 <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
                   <ListOrdered className="h-10 w-10 text-violet-400/30" />
-                  <p className="text-muted-foreground text-sm">Eva will create a complete grammar system.</p>
+                  <p className="text-muted-foreground text-sm">A complete grammar system will be created.</p>
                   <Button onClick={() => grammarMut.mutate()} disabled={grammarMut.isPending} className="gap-2 mt-2">
                     {grammarMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
                     Generate grammar
+                  </Button>
+                </div>
+              )}
+            </div>
+          </ScrollArea>
+        </div>
+
+        {/* PARTICLES */}
+        <div className={`absolute inset-0 flex flex-col ${tab === "particles" ? "" : "hidden"}`} data-testid="panel-particles">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0">
+            <div>
+              <h2 className="font-semibold text-sm">
+                {(studio.particles?.length ?? 0) > 0 ? `${studio.particles!.length} particles` : "No particles yet"}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Sentence-level grammar markers — like Chinese 的, 了, 吗.
+              </p>
+            </div>
+            <Button size="sm" onClick={() => grammarMut.mutate()} disabled={grammarMut.isPending} className="gap-2" data-testid="button-regenerate-particles">
+              {grammarMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              {(studio.particles?.length ?? 0) > 0 ? "Regenerate" : "Generate"}
+            </Button>
+          </div>
+          <ScrollArea className="flex-1">
+            <div className="p-4 space-y-3">
+              {(studio.particles?.length ?? 0) > 0 ? (
+                studio.particles!.map(p => (
+                  <ParticleCard
+                    key={p.id}
+                    particle={p}
+                    symbolMap={symbolMap}
+                    ttsLang={ttsLang}
+                  />
+                ))
+              ) : (
+                <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
+                  <Atom className="h-10 w-10 text-violet-400/30" />
+                  <p className="text-muted-foreground text-sm max-w-xs">
+                    Particles are short grammar words like English "of", "not", or Chinese 吗. Generate the grammar system to also create particles.
+                  </p>
+                  <Button onClick={() => grammarMut.mutate()} disabled={grammarMut.isPending || (studio.symbols?.length ?? 0) === 0} className="gap-2 mt-2">
+                    {grammarMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
+                    Generate
                   </Button>
                 </div>
               )}

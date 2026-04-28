@@ -40,6 +40,28 @@ export interface GrammarRule {
   example: { conlang: string; english: string };
 }
 
+export interface Particle {
+  id: string;
+  symbolId: string;          // ref to StudioSymbol.id (used to render glyph)
+  romanization: string;
+  pronunciation: string;     // human-readable pronunciation guide
+  ttsText: string;           // engine-friendly spelling for Web Speech
+  function: string;          // e.g. "possessive marker", "sentence-final question"
+  whenToUse: string;         // 1-2 sentence usage guidance
+  position: 'sentence-final' | 'sentence-initial' | 'noun-suffix' | 'verb-suffix' | 'between-words';
+  examples: { conlang: string; english: string }[];
+}
+
+export interface SyntaxGuide {
+  wordOrder: string;
+  title: string;
+  pattern: string;           // e.g. "Subject + Object + Verb"
+  overview: string;          // 2-3 sentence overview
+  rules: string[];           // 4-6 bullet rules
+  examples: { conlang: string; english: string; breakdown: string }[];
+  pitfalls: string[];        // 2-3 common mistakes
+}
+
 export interface ConlangStudioData {
   id: string;
   languageName: string;
@@ -52,6 +74,8 @@ export interface ConlangStudioData {
   ttsLang: string;          // BCP-47 for TTS voice
   symbols: StudioSymbol[];
   grammar: GrammarRule[];
+  particles: Particle[];
+  syntaxGuide: SyntaxGuide | null;
   dictionary: DictionaryEntry[];
   status: 'setup' | 'symbols' | 'grammar' | 'dictionary' | 'complete';
   createdAt: number;
@@ -73,6 +97,8 @@ function defaultStudio(): ConlangStudioData {
     ttsLang: 'en-US',
     symbols: [],
     grammar: [],
+    particles: [],
+    syntaxGuide: null,
     dictionary: [],
     status: 'setup',
     createdAt: Date.now(),
@@ -861,6 +887,265 @@ export async function generateGrammarRules(
   ];
 
   return bank;
+}
+
+// ── Particles generation (deterministic, no LLM) ───────────────────────────
+//
+// 12 particles modeled on Chinese-style sentence-level / grammar particles.
+// Each particle takes one symbol from the user's alphabet (deterministically
+// chosen) so that the glyph can be rendered in the UI alongside the romanization,
+// pronunciation, audio (`ttsText`), function, when-to-use, and worked examples.
+
+interface ParticleTemplate {
+  romanization: string;
+  pronunciation: string;
+  ttsText: string;
+  function: string;
+  whenToUse: string;
+  position: Particle['position'];
+  examples: { conlang: string; english: string }[];
+}
+
+function buildParticleTemplates(wordOrder: string): ParticleTemplate[] {
+  const wo = (wordOrder || 'SOV').toUpperCase();
+  // Subject-Verb-Object building blocks for examples
+  const SVO = (s: string, v: string, o: string) => {
+    switch (wo) {
+      case 'SVO': return `${s} ${v} ${o}`;
+      case 'VSO': return `${v} ${s} ${o}`;
+      case 'VOS': return `${v} ${o} ${s}`;
+      case 'OSV': return `${o} ${s} ${v}`;
+      case 'OVS': return `${o} ${v} ${s}`;
+      default:    return `${s} ${o} ${v}`;
+    }
+  };
+  return [
+    {
+      romanization: 'de', pronunciation: 'duh', ttsText: 'duh',
+      function: 'Possessive / modifier marker',
+      whenToUse: 'Place between two nouns to show possession or modification, like English "of" or "\'s". Reads as "Y of X" with X as possessor.',
+      position: 'between-words',
+      examples: [
+        { conlang: 'tu de kha', english: 'my cat (the cat of me)' },
+        { conlang: 'shi de mira', english: 'your house' },
+      ],
+    },
+    {
+      romanization: 'le', pronunciation: 'leh', ttsText: 'leh',
+      function: 'Completion / change-of-state marker',
+      whenToUse: 'Add after a verb to mark that the action is completed or that a new state has begun. Like "already" or perfect aspect in English.',
+      position: 'verb-suffix',
+      examples: [
+        { conlang: `${SVO('tu', 'lo le', 'kha')}`, english: 'I have seen the cat.' },
+        { conlang: `${SVO('shi', 'kana le', 'mira')}`, english: 'You have built the house.' },
+      ],
+    },
+    {
+      romanization: 'ma', pronunciation: 'mah', ttsText: 'mah',
+      function: 'Yes/no question particle',
+      whenToUse: 'Add at the end of any statement to turn it into a yes/no question. No intonation change required.',
+      position: 'sentence-final',
+      examples: [
+        { conlang: `${SVO('tu', 'lo', 'kha')} ma?`, english: 'Do I see the cat?' },
+        { conlang: `${SVO('shi', 'kana', 'mira')} ma?`, english: 'Are you building the house?' },
+      ],
+    },
+    {
+      romanization: 'ba', pronunciation: 'bah', ttsText: 'bah',
+      function: 'Suggestion / softening particle',
+      whenToUse: 'Add at the end to soften a request or make a suggestion ("let\'s ..., "why don\'t we ..."). Less direct than a command.',
+      position: 'sentence-final',
+      examples: [
+        { conlang: `${SVO('tuna', 'lo', 'kha')} ba.`, english: "Let's go see the cat." },
+        { conlang: `shi kana ba.`, english: 'Why don\'t you build it?' },
+      ],
+    },
+    {
+      romanization: 'ne', pronunciation: 'nay', ttsText: 'nay',
+      function: 'Continuing question / "and you?"',
+      whenToUse: 'Append at end to bounce a question back to the listener, or to indicate the speaker is mulling something over.',
+      position: 'sentence-final',
+      examples: [
+        { conlang: 'tu lo. shi ne?', english: 'I see. And you?' },
+        { conlang: 'kha tira ne?', english: 'The cat is big, right?' },
+      ],
+    },
+    {
+      romanization: 'a', pronunciation: 'ah', ttsText: 'ah',
+      function: 'Mild exclamation / emphasis',
+      whenToUse: 'Adds warmth or emphasis to a statement, like an exclamation point that softens rather than shouts.',
+      position: 'sentence-final',
+      examples: [
+        { conlang: 'tira a!', english: 'How big!' },
+        { conlang: `${SVO('tu', 'lo', 'kha')} a!`, english: 'Oh, I see the cat!' },
+      ],
+    },
+    {
+      romanization: 'wa', pronunciation: 'wah', ttsText: 'wah',
+      function: 'Topic marker',
+      whenToUse: 'Place after a noun phrase to mark it as the topic the rest of the sentence comments on. Useful when topic ≠ grammatical subject.',
+      position: 'noun-suffix',
+      examples: [
+        { conlang: `kha wa, ${SVO('tu', 'lo', 'ra')}.`, english: 'As for the cat, I see it.' },
+        { conlang: 'mira wa, tira.', english: 'As for the house, it is big.' },
+      ],
+    },
+    {
+      romanization: 'mo', pronunciation: 'moh', ttsText: 'moh',
+      function: 'Inclusive "also / too"',
+      whenToUse: 'Add after a noun phrase to mean "also" or "too". Similar to Japanese も or English "X also".',
+      position: 'noun-suffix',
+      examples: [
+        { conlang: `tu mo ${SVO('', 'lo', 'kha').split(' ').filter(Boolean).join(' ')}.`, english: 'I also see the cat.' },
+        { conlang: 'shi mo tira.', english: 'You are big too.' },
+      ],
+    },
+    {
+      romanization: 'no', pronunciation: 'noh', ttsText: 'noh',
+      function: 'Negation particle',
+      whenToUse: 'Place after a verb to negate it. Does not inflect.',
+      position: 'verb-suffix',
+      examples: [
+        { conlang: `${SVO('tu', 'lo no', 'kha')}.`, english: 'I do not see the cat.' },
+        { conlang: `shi kana no.`, english: 'You are not building.' },
+      ],
+    },
+    {
+      romanization: 'su', pronunciation: 'soo', ttsText: 'soo',
+      function: 'Polite / deferential marker',
+      whenToUse: 'Append at the end of any sentence to mark politeness, deference, or formal register.',
+      position: 'sentence-final',
+      examples: [
+        { conlang: `${SVO('tu', 'lo', 'kha')} su.`, english: 'I see the cat (politely).' },
+        { conlang: 'gava su.', english: 'Please give (it).' },
+      ],
+    },
+    {
+      romanization: 'mi', pronunciation: 'mee', ttsText: 'mee',
+      function: 'Hearsay / indirect evidence marker',
+      whenToUse: 'Suffix on a verb to signal that the speaker did not witness the action — they heard it from someone else.',
+      position: 'verb-suffix',
+      examples: [
+        { conlang: `${SVO('ra', 'lo mi', 'kha')}.`, english: 'They (allegedly) see the cat.' },
+        { conlang: `${SVO('shi', 'kana mi', 'mira')}.`, english: 'You reportedly built the house.' },
+      ],
+    },
+    {
+      romanization: 'da', pronunciation: 'dah', ttsText: 'dah',
+      function: 'Direct evidence marker',
+      whenToUse: 'Suffix on a verb to assert that the speaker witnessed the action with their own senses. Used in oaths and testimony.',
+      position: 'verb-suffix',
+      examples: [
+        { conlang: `${SVO('tu', 'lo da', 'kha')}.`, english: 'I saw the cat (with my own eyes).' },
+        { conlang: `${SVO('tu', 'kana da', 'mira')}.`, english: 'I built the house myself.' },
+      ],
+    },
+  ];
+}
+
+export function generateParticles(
+  symbols: StudioSymbol[],
+  wordOrder: string,
+  inspirations: string[]
+): Particle[] {
+  if (!symbols || symbols.length === 0) return [];
+
+  const tpls = buildParticleTemplates(wordOrder);
+  // Deterministically assign each particle a symbol from the alphabet so its
+  // glyph can be displayed. Pick by hashing the particle romanization with the
+  // inspiration set so re-generation gives stable, but style-aware mappings.
+  const insKey = inspirations.slice().sort().join(',');
+  const used = new Set<string>();
+  const out: Particle[] = [];
+  for (let i = 0; i < tpls.length; i++) {
+    const t = tpls[i];
+    const seed = hashString(`particle:${t.romanization}:${insKey}`);
+    let idx = seed % symbols.length;
+    let tries = 0;
+    while (used.has(symbols[idx].id) && tries < symbols.length) {
+      idx = (idx + 1) % symbols.length;
+      tries++;
+    }
+    used.add(symbols[idx].id);
+    out.push({
+      id: `p${String(i + 1).padStart(3, '0')}`,
+      symbolId: symbols[idx].id,
+      romanization: t.romanization,
+      pronunciation: t.pronunciation,
+      ttsText: t.ttsText,
+      function: t.function,
+      whenToUse: t.whenToUse,
+      position: t.position,
+      examples: t.examples,
+    });
+  }
+  return out;
+}
+
+// ── Syntax guide generation (deterministic, no LLM) ────────────────────────
+
+export function generateSyntaxGuide(wordOrder: string, toneLanguage: boolean): SyntaxGuide {
+  const wo = (wordOrder || 'SOV').toUpperCase();
+  const labels: Record<string, string> = {
+    SOV: 'Subject + Object + Verb',
+    SVO: 'Subject + Verb + Object',
+    VSO: 'Verb + Subject + Object',
+    VOS: 'Verb + Object + Subject',
+    OSV: 'Object + Subject + Verb',
+    OVS: 'Object + Verb + Subject',
+  };
+  const arrange = (s: string, v: string, o: string) => {
+    switch (wo) {
+      case 'SVO': return `${s} ${v} ${o}`;
+      case 'VSO': return `${v} ${s} ${o}`;
+      case 'VOS': return `${v} ${o} ${s}`;
+      case 'OSV': return `${o} ${s} ${v}`;
+      case 'OVS': return `${o} ${v} ${s}`;
+      default:    return `${s} ${o} ${v}`;
+    }
+  };
+
+  const overviews: Record<string, string> = {
+    SOV: 'Sentences place the subject first, the object second, and the verb at the very end. This is the most common word order in human languages and creates a build-up effect — listeners hear who and what before they learn what happened.',
+    SVO: 'Sentences place the subject first, then the verb, then the object. This is the order English uses, and it puts the action right after the actor for quick comprehension.',
+    VSO: 'Sentences begin with the verb, then state the subject, then the object. This makes the action the most prominent element of the sentence.',
+    VOS: 'Sentences begin with the verb, then the object, with the subject coming last. The action and what it acts on are tightly bound at the front.',
+    OSV: 'Sentences place the object first, then the subject, then the verb. Topic-prominent feel — the thing being acted upon is foregrounded.',
+    OVS: 'Sentences place the object first, then the verb, then the subject. Useful for emphasis and dramatic narration.',
+  };
+
+  const examples = [
+    { s: 'tu', v: 'lo', o: 'kha', sEng: 'I', vEng: 'see', oEng: 'the cat' },
+    { s: 'shi', v: 'kana', o: 'mira', sEng: 'you', vEng: 'build', oEng: 'a house' },
+    { s: 'ra', v: 'gava', o: 'pira', sEng: 'they', vEng: 'give', oEng: 'a gift' },
+  ].map(({ s, v, o, sEng, vEng, oEng }) => ({
+    conlang: arrange(s, v, o) + '.',
+    english: `${sEng[0].toUpperCase()}${sEng.slice(1)} ${vEng} ${oEng}.`,
+    breakdown: arrange(`[${sEng}]`, `[${vEng}]`, `[${oEng}]`),
+  }));
+
+  return {
+    wordOrder: wo,
+    title: `${wo} word order — ${labels[wo] ?? labels.SOV}`,
+    pattern: labels[wo] ?? labels.SOV,
+    overview: overviews[wo] ?? overviews.SOV,
+    rules: [
+      `Default order: ${labels[wo] ?? labels.SOV}. Other orders are reserved for emphasis or poetry.`,
+      'Adjectives precede the nouns they modify (e.g. "tira kha" = "big cat").',
+      'Numbers also precede the noun, with no measure word required (e.g. "sha kha" = "three cats").',
+      'Particles (ma, ba, ne, su) attach at the end of the sentence; modifier particles (de, wa, mo) attach to the noun phrase they affect.',
+      'Negation uses the postverbal particle "no". Tense uses prefixes (bha-) and suffixes (-ru). Aspect uses verb-suffix particles (-ka, -le).',
+      toneLanguage
+        ? 'Tone on the verb root carries aspectual nuance — high tone marks completed actions, low tone marks habitual ones.'
+        : 'There is no tone — aspect is signaled exclusively through free particles and verb morphology.',
+    ],
+    examples,
+    pitfalls: [
+      `Do not place the verb in the wrong slot. ${wo} is strict in unmarked sentences — out-of-order constituents read as poetic, archaic, or emphatic.`,
+      'Do not insert articles (a, the). Definiteness is implied by context or by the topic marker "wa".',
+      'Do not omit the topic marker when the topic differs from the grammatical subject — the listener will assume topic = subject.',
+    ],
+  };
 }
 
 // ── Dictionary generation (deterministic, no LLM) ──────────────────────────
