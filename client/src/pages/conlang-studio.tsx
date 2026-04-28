@@ -185,6 +185,7 @@ function InlineGlyph({ symbol, size = 26, onClick, testId }: {
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onClick(); }}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }}
       className="inline-flex items-center justify-center rounded hover:bg-violet-400/15 transition-colors p-0.5 text-foreground hover:text-violet-600 dark:hover:text-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-400/40"
       data-testid={testId}
       title={`${symbol.romanization} — ${symbol.meaning.split(",")[0]}`}
