@@ -1088,24 +1088,20 @@ export default function ConlangStudioPage() {
                           L{entry.level}
                         </span>
                         <div className="flex-1 min-w-0">
+                          {glyphs.length > 0 && (
+                            <div className="flex items-end gap-0.5 flex-wrap mb-1 leading-none" data-testid={`glyphs-${entry.id}`}>
+                              {glyphs.map((sym, i) => (
+                                <InlineGlyph
+                                  key={`${entry.id}-g${i}`}
+                                  symbol={sym}
+                                  size={28}
+                                  onClick={() => setSym(sym)}
+                                  testId={`glyph-${entry.id}-${i}`}
+                                />
+                              ))}
+                            </div>
+                          )}
                           <div className="flex items-center gap-2 flex-wrap">
-                            {glyphs.length > 0 && (
-                              <div className="flex items-center gap-0.5 shrink-0" data-testid={`glyphs-${entry.id}`}>
-                                {glyphs.map((sym, i) => (
-                                  <button
-                                    key={`${entry.id}-g${i}`}
-                                    onClick={(e) => { e.stopPropagation(); speak(sym.ttsText || sym.name, ttsLang); setSym(sym); }}
-                                    title={`${sym.name} — click to hear & inspect`}
-                                    className="rounded-md bg-background/60 border border-border/40 hover:border-violet-400/50 hover:bg-violet-400/5 transition-all p-0.5"
-                                    data-testid={`glyph-${entry.id}-${i}`}
-                                  >
-                                    <svg width={26} height={26} viewBox="0 0 100 100" className="text-violet-300">
-                                      <path d={sym.svgPath} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                                    </svg>
-                                  </button>
-                                ))}
-                              </div>
-                            )}
                             <span className="font-mono font-semibold text-sm text-violet-400">{entry.word}</span>
                             <span className="text-[10px] text-muted-foreground">{entry.pronunciation}</span>
                             <span className="text-[10px] text-muted-foreground/50">{entry.partOfSpeech}</span>
