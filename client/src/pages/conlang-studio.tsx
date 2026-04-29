@@ -13,9 +13,18 @@ import {
   ArrowLeft, Volume2, Loader2, Download, RotateCcw, Globe,
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
   Zap, Atom, AlertTriangle, ChevronDown, ChevronUp, Keyboard, Mic,
-  MessageCircle, Hash, Play, Square,
+  MessageCircle, Hash, Play, Square, FileDown,
 } from "lucide-react";
 import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
+import {
+  downloadAlphabetPdf,
+  downloadGrammarPdf,
+  downloadParticlesPdf,
+  downloadDictionaryPdf,
+  downloadFunctionWordsPdf,
+  downloadPhrasesPdf,
+  downloadFullReferencePdf,
+} from "@/lib/conlang-pdf";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -1029,11 +1038,28 @@ export default function ConlangStudioPage() {
                 <Mic className="h-3.5 w-3.5" /> Voice chat
               </Button>
             </Link>
-            <a href="/api/studio/conlang/export" download>
-              <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" data-testid="button-export">
-                <Download className="h-3.5 w-3.5" /> Export
-              </Button>
-            </a>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 text-xs"
+              data-testid="button-export-pdf"
+              onClick={() => {
+                downloadFullReferencePdf(
+                  studio as any,
+                  CONVERSATIONAL_PHRASE_CATEGORIES,
+                  (en) => {
+                    const toks = translatePhraseClient(en, studio.dictionary ?? []);
+                    return {
+                      conlang: toks.map(t => t.conlang).join(""),
+                      pronunciation: toks.filter(t => t.isWord && t.known).map(t => t.pronunciation).filter(Boolean).join(" "),
+                      symbolIds: toks.filter(t => t.isWord && t.known).flatMap(t => t.symbolIds),
+                    };
+                  },
+                ).catch(err => toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" }));
+              }}
+            >
+              <FileDown className="h-3.5 w-3.5" /> Download PDF
+            </Button>
             <Button size="sm" variant="ghost" className="h-8 text-xs text-muted-foreground gap-1.5"
               onClick={() => resetMut.mutate()} data-testid="button-reset">
               <RotateCcw className="h-3.5 w-3.5" /> Reset
@@ -1101,38 +1127,52 @@ export default function ConlangStudioPage() {
               <p className="text-xs text-muted-foreground">Tap any letter to hear how it sounds. Tonal marks show how to pronounce it.</p>
             </div>
             {(studio.symbols?.length ?? 0) > 0 && (
-              <Button
-                size="sm"
-                variant={playingAll ? "secondary" : "outline"}
-                onClick={() => {
-                  // Toggle: stop if already playing
-                  if (playingAll) {
-                    if (playTimerRef.current) clearTimeout(playTimerRef.current);
-                    try { window.speechSynthesis?.cancel(); } catch {}
-                    setPlayingAll(false);
-                    return;
-                  }
-                  const syms = studio.symbols ?? [];
-                  let i = 0;
-                  setPlayingAll(true);
-                  const playNext = () => {
-                    if (i >= syms.length) {
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-2"
+                  data-testid="button-pdf-alphabet"
+                  onClick={() => downloadAlphabetPdf(studio as any).catch(err =>
+                    toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" })
+                  )}
+                >
+                  <FileDown className="h-3.5 w-3.5" />
+                  PDF
+                </Button>
+                <Button
+                  size="sm"
+                  variant={playingAll ? "secondary" : "outline"}
+                  onClick={() => {
+                    // Toggle: stop if already playing
+                    if (playingAll) {
+                      if (playTimerRef.current) clearTimeout(playTimerRef.current);
+                      try { window.speechSynthesis?.cancel(); } catch {}
                       setPlayingAll(false);
-                      playTimerRef.current = null;
                       return;
                     }
-                    speak(syms[i].ttsText, ttsLang, 0.7 as any);
-                    i++;
-                    playTimerRef.current = setTimeout(playNext, 800);
-                  };
-                  playNext();
-                }}
-                data-testid="button-play-alphabet"
-                className="gap-2"
-              >
-                <Volume2 className="h-3.5 w-3.5" />
-                {playingAll ? "Stop" : "Play whole alphabet"}
-              </Button>
+                    const syms = studio.symbols ?? [];
+                    let i = 0;
+                    setPlayingAll(true);
+                    const playNext = () => {
+                      if (i >= syms.length) {
+                        setPlayingAll(false);
+                        playTimerRef.current = null;
+                        return;
+                      }
+                      speak(syms[i].ttsText, ttsLang, 0.7 as any);
+                      i++;
+                      playTimerRef.current = setTimeout(playNext, 800);
+                    };
+                    playNext();
+                  }}
+                  data-testid="button-play-alphabet"
+                  className="gap-2"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  {playingAll ? "Stop" : "Play whole alphabet"}
+                </Button>
+              </div>
             )}
           </div>
           <ScrollArea className="flex-1">
@@ -1213,10 +1253,26 @@ export default function ConlangStudioPage() {
               </h2>
               <p className="text-xs text-muted-foreground">Click any character to hear it · hover for audio button</p>
             </div>
-            <Button size="sm" onClick={() => symbolsMut.mutate()} disabled={symbolsMut.isPending} className="gap-2" data-testid="button-generate-symbols">
-              {symbolsMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-              {(studio.symbols?.length ?? 0) > 0 ? "Regenerate" : "Generate alphabet"}
-            </Button>
+            <div className="flex items-center gap-2">
+              {(studio.symbols?.length ?? 0) > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-2"
+                  data-testid="button-pdf-characters"
+                  onClick={() => downloadAlphabetPdf(studio as any).catch(err =>
+                    toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" })
+                  )}
+                >
+                  <FileDown className="h-3.5 w-3.5" />
+                  PDF
+                </Button>
+              )}
+              <Button size="sm" onClick={() => symbolsMut.mutate()} disabled={symbolsMut.isPending} className="gap-2" data-testid="button-generate-symbols">
+                {symbolsMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                {(studio.symbols?.length ?? 0) > 0 ? "Regenerate" : "Generate alphabet"}
+              </Button>
+            </div>
           </div>
           <ScrollArea className="flex-1">
             <div className="p-4">
@@ -1269,10 +1325,26 @@ export default function ConlangStudioPage() {
                 {studio.toneLanguage ? " · Tonal" : " · Non-tonal"}
               </p>
             </div>
-            <Button size="sm" onClick={() => grammarMut.mutate()} disabled={grammarMut.isPending} className="gap-2" data-testid="button-generate-grammar">
-              {grammarMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-              {(studio.grammar?.length ?? 0) > 0 ? "Regenerate" : "Generate grammar"}
-            </Button>
+            <div className="flex items-center gap-2">
+              {(studio.grammar?.length ?? 0) > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-2"
+                  data-testid="button-pdf-grammar"
+                  onClick={() => downloadGrammarPdf(studio as any).catch(err =>
+                    toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" })
+                  )}
+                >
+                  <FileDown className="h-3.5 w-3.5" />
+                  PDF
+                </Button>
+              )}
+              <Button size="sm" onClick={() => grammarMut.mutate()} disabled={grammarMut.isPending} className="gap-2" data-testid="button-generate-grammar">
+                {grammarMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                {(studio.grammar?.length ?? 0) > 0 ? "Regenerate" : "Generate grammar"}
+              </Button>
+            </div>
           </div>
           {(studio.grammar?.length ?? 0) > 0 && (
             <div className="px-4 py-2 border-b border-border/30 flex gap-2 overflow-x-auto shrink-0">
@@ -1351,10 +1423,26 @@ export default function ConlangStudioPage() {
                 Sentence-level grammar markers — like Chinese 的, 了, 吗.
               </p>
             </div>
-            <Button size="sm" onClick={() => grammarMut.mutate()} disabled={grammarMut.isPending} className="gap-2" data-testid="button-regenerate-particles">
-              {grammarMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-              {(studio.particles?.length ?? 0) > 0 ? "Regenerate" : "Generate"}
-            </Button>
+            <div className="flex items-center gap-2">
+              {(studio.particles?.length ?? 0) > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-2"
+                  data-testid="button-pdf-particles"
+                  onClick={() => downloadParticlesPdf(studio as any).catch(err =>
+                    toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" })
+                  )}
+                >
+                  <FileDown className="h-3.5 w-3.5" />
+                  PDF
+                </Button>
+              )}
+              <Button size="sm" onClick={() => grammarMut.mutate()} disabled={grammarMut.isPending} className="gap-2" data-testid="button-regenerate-particles">
+                {grammarMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                {(studio.particles?.length ?? 0) > 0 ? "Regenerate" : "Generate"}
+              </Button>
+            </div>
           </div>
           <ScrollArea className="flex-1">
             <div className="p-4 space-y-3">
@@ -1391,12 +1479,28 @@ export default function ConlangStudioPage() {
             <h2 className="font-semibold text-sm">
               {(studio.dictionary?.length ?? 0) > 0 ? `${studio.dictionary.length.toLocaleString()} words` : "No dictionary yet"}
             </h2>
-            <Button size="sm" onClick={() => dictMut.mutate()}
-              disabled={dictMut.isPending || (studio.symbols?.length ?? 0) === 0}
-              className="gap-2" data-testid="button-generate-dictionary">
-              {dictMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-              {(studio.dictionary?.length ?? 0) > 0 ? "Regenerate" : "Generate dictionary"}
-            </Button>
+            <div className="flex items-center gap-2">
+              {(studio.dictionary?.length ?? 0) > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-2"
+                  data-testid="button-pdf-dictionary"
+                  onClick={() => downloadDictionaryPdf(studio as any).catch(err =>
+                    toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" })
+                  )}
+                >
+                  <FileDown className="h-3.5 w-3.5" />
+                  PDF
+                </Button>
+              )}
+              <Button size="sm" onClick={() => dictMut.mutate()}
+                disabled={dictMut.isPending || (studio.symbols?.length ?? 0) === 0}
+                className="gap-2" data-testid="button-generate-dictionary">
+                {dictMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                {(studio.dictionary?.length ?? 0) > 0 ? "Regenerate" : "Generate dictionary"}
+              </Button>
+            </div>
           </div>
           {(studio.dictionary?.length ?? 0) > 0 && (
             <div className="px-4 py-2 border-b border-border/30 flex flex-wrap gap-2 shrink-0 items-center">
