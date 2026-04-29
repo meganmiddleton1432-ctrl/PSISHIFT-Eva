@@ -127,77 +127,79 @@ function arcPath(cx: number, cy: number, r: number, startDeg: number, endDeg: nu
 // Compile a single ornament mark centered at (cx, cy) with footprint ~r.
 // Returns an SVG path data fragment (caller stitches them together).
 //
-// IMPORTANT: every ornament here is rendered as an OPEN PATH (no `Z` /
-// no closed loops). The Glyph component renders all symbol paths with
-// `fill="none" stroke="currentColor" strokeWidth=4`, which means any
-// closed shape smaller than ~4 viewBox units fills itself in visually
-// (the two stroked sides overlap into a solid black blob). That is
-// exactly the "big dots" the user complained about. By emitting open
-// strokes — short ticks, opens curves, +, x, ‵ — we get crisp glyph
-// ornaments at the same stroke weight as the rest of the script and
-// nothing ever blobs, regardless of how small `r` is.
+// Every ornament here renders as a CLEARLY LINEAR pen flick — a slash, a
+// cross, a chevron, a bar — never a tight curve, arc, or short stub. The
+// glyph layer strokes paths at width 1.6-3 with rounded caps, which means
+// any short curve (< ~6 viewBox units) collapses visually into a fat
+// round blob, and any open arc reads as a hollow ring. Earlier the marks
+// used Q curves and A arcs (teardrop, crescent, ring, swirl) and looked
+// like big hollow round dots stuck onto the symbols. Now every mark is
+// straight line segments at length ~6-8 units so the strokes read as
+// flicks of a pen at every render size. Mark identity is preserved
+// through orientation/composition (single slash vs cross vs chevron vs
+// bar) so different scripts still look distinct.
 function compileMark(cx: number, cy: number, r: number, shape: MarkShape): string {
   const f = (n: number) => n.toFixed(2);
-  // Most ornaments live in a ~2.0 viewBox-unit half-extent. Keep the
-  // arms small enough that even at strokeWidth=4 the mark reads as a
-  // flick of the pen, never as a filled disc.
-  const a = Math.max(1.6, Math.min(r * 0.9, 2.4));
+  // Make marks long enough that even at strokeWidth=3 the line is clearly
+  // longer than it is wide. Old code clamped at 2.4 which produced ~5-unit
+  // strokes — too short to read as a line. Now we floor at 2.8.
+  const a = Math.max(2.8, Math.min(r * 1.3, 3.6));
   switch (shape) {
     case 'diamond': {
-      // Small open ◇ drawn as 3 connected segments (4th side left open).
-      return `M ${f(cx)},${f(cy - a)} L ${f(cx + a)},${f(cy)} L ${f(cx)},${f(cy + a)} L ${f(cx - a)},${f(cy)}`;
+      // Open ◇ as 4 connected line segments. With longer arms the open
+      // diamond reads as an angular ornament, not a blob.
+      return `M ${f(cx)},${f(cy - a)} L ${f(cx + a)},${f(cy)} L ${f(cx)},${f(cy + a)} L ${f(cx - a)},${f(cy)} L ${f(cx)},${f(cy - a)}`;
     }
     case 'teardrop': {
-      // CJK 點 / dian: a single brush-dian comma stroke (open Q curve).
-      return `M ${f(cx - a * 0.6)},${f(cy - a * 0.6)} Q ${f(cx + a)},${f(cy - a * 0.2)} ${f(cx + a * 0.6)},${f(cy + a)}`;
+      // Was a tight Q curve that blobbed. Render as a forward slash —
+      // same diacritic role (CJK 點 / brush-dian) but unmistakably linear.
+      return `M ${f(cx - a * 0.7)},${f(cy + a * 0.7)} L ${f(cx + a * 0.7)},${f(cy - a * 0.7)}`;
     }
     case 'tick': {
-      // Kana-style comma — a short angled flick.
-      return `M ${f(cx - a * 0.4)},${f(cy - a)} L ${f(cx + a)},${f(cy + a * 0.4)}`;
+      // Kana-comma flick — a longer angled slash.
+      return `M ${f(cx - a * 0.6)},${f(cy - a)} L ${f(cx + a)},${f(cy + a * 0.6)}`;
     }
     case 'crescent': {
-      // Indic/Arabic vowel mark — small open upward arc.
-      return `M ${f(cx - a)},${f(cy)} A ${f(a)},${f(a)} 0 0 1 ${f(cx + a)},${f(cy)}`;
+      // Was a small arc that read as a ring. Render as a shallow ∨ —
+      // two segments meeting at the middle, mimicking a vowel-mark cup.
+      return `M ${f(cx - a)},${f(cy - a * 0.5)} L ${f(cx)},${f(cy + a * 0.5)} L ${f(cx + a)},${f(cy - a * 0.5)}`;
     }
     case 'star4': {
-      // 4-pointed sparkle — two crossed lines (✦ skeleton, not filled).
-      const o = a * 1.1;
+      // 4-pointed sparkle — two crossed lines (✦ skeleton).
+      const o = a * 1.15;
       return `M ${f(cx)},${f(cy - o)} L ${f(cx)},${f(cy + o)} M ${f(cx - o)},${f(cy)} L ${f(cx + o)},${f(cy)}`;
     }
     case 'bar': {
-      // Devanagari matra — short horizontal flick.
-      const w = a * 1.4;
+      // Devanagari matra — horizontal stroke, longer than it is thick.
+      const w = a * 1.6;
       return `M ${f(cx - w)},${f(cy)} L ${f(cx + w)},${f(cy)}`;
     }
     case 'ring': {
-      // Hawaiian/Latin/Cyrillic dieresis — drawn as a 270° open arc so
-      // the path is OPEN (won't fill in even if r is very small).
-      const ro = a * 1.05;
-      const x1 = cx + ro * Math.cos(Math.PI * 0.25);
-      const y1 = cy + ro * Math.sin(Math.PI * 0.25);
-      const x2 = cx + ro * Math.cos(Math.PI * 1.75);
-      const y2 = cy + ro * Math.sin(Math.PI * 1.75);
-      return `M ${f(x1)},${f(y1)} A ${f(ro)},${f(ro)} 0 1 0 ${f(x2)},${f(y2)}`;
+      // WAS the worst offender — a 270° arc that read as a hollow circle.
+      // Replace with an × (two crossed slashes), which is clearly NOT
+      // a ring while still functioning as an above/below diacritic.
+      const o = a * 0.9;
+      return `M ${f(cx - o)},${f(cy - o)} L ${f(cx + o)},${f(cy + o)} M ${f(cx - o)},${f(cy + o)} L ${f(cx + o)},${f(cy - o)}`;
     }
     case 'wedge': {
-      // Hebrew-square accent — small open ∧ chevron.
-      return `M ${f(cx - a)},${f(cy + a * 0.6)} L ${f(cx)},${f(cy - a)} L ${f(cx + a)},${f(cy + a * 0.6)}`;
+      // Hebrew-square accent — open ∧ chevron.
+      return `M ${f(cx - a)},${f(cy + a * 0.7)} L ${f(cx)},${f(cy - a)} L ${f(cx + a)},${f(cy + a * 0.7)}`;
     }
     case 'cross': {
-      // Cartouche dotting — tiny + made of two crossed lines (open).
+      // Cartouche dotting — clear + made of two crossed lines.
       return `M ${f(cx - a)},${f(cy)} L ${f(cx + a)},${f(cy)} M ${f(cx)},${f(cy - a)} L ${f(cx)},${f(cy + a)}`;
     }
     case 'swirl': {
-      // Persian flourish — half-spiral curl drawn as a single open arc.
-      return `M ${f(cx + a)},${f(cy)} A ${f(a)},${f(a)} 0 0 1 ${f(cx - a * 0.4)},${f(cy + a * 0.6)}`;
+      // Was a half-spiral arc curl that read as a partial ring. Render
+      // as a small Z (three line segments) — still flowy/decorative but
+      // built from straight strokes.
+      return `M ${f(cx - a)},${f(cy - a * 0.6)} L ${f(cx + a)},${f(cy - a * 0.6)} L ${f(cx - a)},${f(cy + a * 0.6)} L ${f(cx + a)},${f(cy + a * 0.6)}`;
     }
     case 'dot':
     default: {
-      // Legacy fallback. The OLD behaviour was a small filled circle,
-      // which became a solid black blob at strokeWidth=4. Render as a
-      // tiny ‵ tick (single open diagonal flick) instead so it still
-      // reads as a punctuation/diacritic mark but cannot fill in.
-      return `M ${f(cx - a * 0.6)},${f(cy + a * 0.6)} L ${f(cx + a * 0.6)},${f(cy - a * 0.6)}`;
+      // Legacy fallback. Render as a single diagonal flick — same role
+      // as a punctuation/diacritic mark, immune to blobbing.
+      return `M ${f(cx - a * 0.7)},${f(cy + a * 0.7)} L ${f(cx + a * 0.7)},${f(cy - a * 0.7)}`;
     }
   }
 }
