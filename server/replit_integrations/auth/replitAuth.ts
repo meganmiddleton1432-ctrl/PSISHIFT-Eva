@@ -22,6 +22,14 @@ export function getSession() {
     ttl: sessionTtl,
     tableName: "sessions",
   });
+  // Both the Replit dev workspace (picard.replit.dev iframe) and the
+  // production deployment (.replit.app) are served over HTTPS. The login
+  // page is sometimes loaded inside a cross-origin iframe (the workspace
+  // preview), where modern browsers will drop a cookie that doesn't have
+  // `SameSite=None; Secure`. Setting both unconditionally keeps the
+  // session cookie working in the workspace iframe AND on the public
+  // deployment, while `trust proxy = 1` (set in setupAuth) lets express
+  // see the proxy's HTTPS so `secure: true` doesn't reject the cookie.
   return session({
     secret: process.env.SESSION_SECRET || "eva-quantum-session-secret",
     store: sessionStore,
@@ -29,7 +37,8 @@ export function getSession() {
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: true,
+      sameSite: "none",
       maxAge: sessionTtl,
     },
   });
