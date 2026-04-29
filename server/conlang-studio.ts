@@ -1024,26 +1024,425 @@ function latinChar(tpl: number, rnd: () => number): TStroke[] {
   }
 }
 
+// ── Additional script families ─────────────────────────────────────────────
+// These give visually-distinct glyphs to inspirations that previously all
+// fell into 'latin' and looked like the same Roman alphabet. Each generator
+// shares the TStroke/v() helpers and produces strokes that read as belonging
+// to a specific cultural script tradition.
+
+// runicChar — Norse / Anglo-Saxon / Germanic runes: pure angular strokes
+// (vertical staves with diagonal branches), no curves. Inspired by ᚠᚢᚦᚨᚱᚲ.
+function runicChar(tpl: number, rnd: () => number): TStroke[] {
+  const d = () => v(0, 2, rnd);
+  const stave = (x: number, w: 'thin'|'medium'|'thick' = 'thick'): TStroke =>
+    ({ type:'line', x1: x+d(), y1: 18, x2: x+d(), y2: 82, weight: w });
+  switch (tpl % 16) {
+    case 0: return [ // ᛁ — single stave
+      stave(50),
+    ];
+    case 1: return [ // ᚠ — fehu (two upward branches off a stave)
+      stave(34),
+      { type:'line', x1: 34+d(), y1: 28, x2: 70+d(), y2: 18, weight:'thick' },
+      { type:'line', x1: 34+d(), y1: 48, x2: 66+d(), y2: 38, weight:'thick' },
+    ];
+    case 2: return [ // ᚢ — uruz (slanted top)
+      stave(30),
+      { type:'line', x1: 30+d(), y1: 18, x2: 70+d(), y2: 26, weight:'thick' },
+      { type:'line', x1: 70+d(), y1: 26, x2: 70+d(), y2: 82, weight:'thick' },
+    ];
+    case 3: return [ // ᚦ — thurisaz (triangle on a stave)
+      stave(28),
+      { type:'line', x1: 28+d(), y1: 36, x2: 70+d(), y2: 50, weight:'thick' },
+      { type:'line', x1: 28+d(), y1: 64, x2: 70+d(), y2: 50, weight:'thick' },
+    ];
+    case 4: return [ // ᚨ — ansuz (two downward branches)
+      stave(34),
+      { type:'line', x1: 34+d(), y1: 28, x2: 70+d(), y2: 36, weight:'thick' },
+      { type:'line', x1: 34+d(), y1: 36, x2: 66+d(), y2: 50, weight:'thick' },
+    ];
+    case 5: return [ // ᚱ — raidho (R-rune)
+      stave(30),
+      { type:'line', x1: 30+d(), y1: 18, x2: 68+d(), y2: 32, weight:'thick' },
+      { type:'line', x1: 68+d(), y1: 32, x2: 30+d(), y2: 50, weight:'thick' },
+      { type:'line', x1: 30+d(), y1: 50, x2: 70+d(), y2: 82, weight:'thick' },
+    ];
+    case 6: return [ // ᚲ — kenaz (sideways V)
+      { type:'line', x1: 30+d(), y1: 18, x2: 70+d(), y2: 50, weight:'thick' },
+      { type:'line', x1: 70+d(), y1: 50, x2: 30+d(), y2: 82, weight:'thick' },
+    ];
+    case 7: return [ // ᚷ — gebo (X)
+      { type:'line', x1: 22+d(), y1: 18, x2: 78+d(), y2: 82, weight:'thick' },
+      { type:'line', x1: 78+d(), y1: 18, x2: 22+d(), y2: 82, weight:'thick' },
+    ];
+    case 8: return [ // ᛟ — othala (diamond on legs)
+      { type:'line', x1: 50+d(), y1: 18, x2: 26+d(), y2: 44, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 18, x2: 74+d(), y2: 44, weight:'thick' },
+      { type:'line', x1: 26+d(), y1: 44, x2: 50+d(), y2: 60, weight:'thick' },
+      { type:'line', x1: 74+d(), y1: 44, x2: 50+d(), y2: 60, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 60, x2: 22+d(), y2: 84, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 60, x2: 78+d(), y2: 84, weight:'thick' },
+    ];
+    case 9: return [ // ᛏ — tiwaz (arrow up)
+      stave(50),
+      { type:'line', x1: 50+d(), y1: 18, x2: 32+d(), y2: 32, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 18, x2: 68+d(), y2: 32, weight:'thick' },
+    ];
+    case 10: return [ // ᛒ — berkanan (B-rune, two triangles)
+      stave(28),
+      { type:'line', x1: 28+d(), y1: 18, x2: 70+d(), y2: 36, weight:'thick' },
+      { type:'line', x1: 28+d(), y1: 50, x2: 70+d(), y2: 36, weight:'thick' },
+      { type:'line', x1: 28+d(), y1: 50, x2: 70+d(), y2: 68, weight:'thick' },
+      { type:'line', x1: 28+d(), y1: 82, x2: 70+d(), y2: 68, weight:'thick' },
+    ];
+    case 11: return [ // ᛇ — eihwaz (zigzag stave)
+      { type:'line', x1: 30+d(), y1: 18, x2: 50+d(), y2: 18, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 18, x2: 50+d(), y2: 82, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 82, x2: 70+d(), y2: 82, weight:'thick' },
+    ];
+    case 12: return [ // ᛗ — mannaz (M)
+      stave(26), stave(74),
+      { type:'line', x1: 26+d(), y1: 18, x2: 74+d(), y2: 50, weight:'thick' },
+      { type:'line', x1: 74+d(), y1: 18, x2: 26+d(), y2: 50, weight:'thick' },
+    ];
+    case 13: return [ // ᛚ — laguz (L-rune)
+      stave(34),
+      { type:'line', x1: 34+d(), y1: 18, x2: 66+d(), y2: 32, weight:'thick' },
+    ];
+    case 14: return [ // ᛜ — ingwaz (diamond)
+      { type:'line', x1: 50+d(), y1: 22, x2: 26+d(), y2: 50, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 22, x2: 74+d(), y2: 50, weight:'thick' },
+      { type:'line', x1: 26+d(), y1: 50, x2: 50+d(), y2: 78, weight:'thick' },
+      { type:'line', x1: 74+d(), y1: 50, x2: 50+d(), y2: 78, weight:'thick' },
+    ];
+    default: return [ // ᚺ — hagalaz (two staves with crossbar)
+      stave(30), stave(70),
+      { type:'line', x1: 30+d(), y1: 38, x2: 70+d(), y2: 62, weight:'thick' },
+    ];
+  }
+}
+
+// celticChar — Welsh / Irish / Cornish / Breton: ogham-style notches on a
+// long center spine, plus knot-style loops. Inspired by the ogham alphabet
+// (ᚁᚂᚃᚄᚅ) and Celtic interlace.
+function celticChar(tpl: number, rnd: () => number): TStroke[] {
+  const d = () => v(0, 2, rnd);
+  const spine = (): TStroke =>
+    ({ type:'line', x1: 50+d(), y1: 14, x2: 50+d(), y2: 86, weight:'thick' });
+  const notchLeft = (y: number, len = 22): TStroke =>
+    ({ type:'line', x1: 50+d(), y1: y, x2: 50-len+d(), y2: y, weight:'medium' });
+  const notchRight = (y: number, len = 22): TStroke =>
+    ({ type:'line', x1: 50+d(), y1: y, x2: 50+len+d(), y2: y, weight:'medium' });
+  const slash = (y: number): TStroke[] => [
+    { type:'line', x1: 50-22+d(), y1: y-10, x2: 50+22+d(), y2: y+10, weight:'medium' },
+  ];
+  switch (tpl % 14) {
+    case 0: return [ // beith ᚁ — one notch right
+      spine(), notchRight(50),
+    ];
+    case 1: return [ // luis ᚂ — two notches right
+      spine(), notchRight(40), notchRight(60),
+    ];
+    case 2: return [ // fearn ᚃ — three notches right
+      spine(), notchRight(34), notchRight(50), notchRight(66),
+    ];
+    case 3: return [ // sail ᚄ — four notches right
+      spine(), notchRight(30), notchRight(44), notchRight(58), notchRight(72),
+    ];
+    case 4: return [ // huath — one notch left
+      spine(), notchLeft(50),
+    ];
+    case 5: return [ // duir — two notches left
+      spine(), notchLeft(40), notchLeft(60),
+    ];
+    case 6: return [ // tinne — three notches left
+      spine(), notchLeft(34), notchLeft(50), notchLeft(66),
+    ];
+    case 7: return [ // muin — one slash through spine
+      spine(), ...slash(50),
+    ];
+    case 8: return [ // gort — two slashes
+      spine(), ...slash(38), ...slash(62),
+    ];
+    case 9: return [ // ngétal — three slashes
+      spine(), ...slash(32), ...slash(50), ...slash(68),
+    ];
+    case 10: return [ // celtic knot loop (top)
+      spine(),
+      { type:'arc', cx: 50+d(), cy: 30, r: 16, startAngle: 0, endAngle: 360, weight:'medium' },
+      notchRight(70),
+    ];
+    case 11: return [ // celtic knot loop (mid)
+      spine(),
+      { type:'arc', cx: 50+d(), cy: 50, r: 18, startAngle: 0, endAngle: 360, weight:'medium' },
+    ];
+    case 12: return [ // double spine (Welsh ll/dd)
+      { type:'line', x1: 38+d(), y1: 14, x2: 38+d(), y2: 86, weight:'thick' },
+      { type:'line', x1: 62+d(), y1: 14, x2: 62+d(), y2: 86, weight:'thick' },
+      { type:'line', x1: 38+d(), y1: 50, x2: 62+d(), y2: 50, weight:'thin' },
+    ];
+    default: return [ // notch on both sides at center
+      spine(), notchLeft(50), notchRight(50),
+    ];
+  }
+}
+
+// polynesianChar — Hawaiian / Maori / Samoan / Tongan: tapa-cloth motifs
+// built from triangles, dots and short bars rather than letterforms. Reads
+// as a woven/etched mark, not an alphabet glyph.
+function polynesianChar(tpl: number, rnd: () => number): TStroke[] {
+  const d = () => v(0, 2, rnd);
+  const tri = (cx: number, cy: number, r: number, up = true): TStroke[] => up ? [
+    { type:'line', x1: cx-r+d(), y1: cy+r, x2: cx+r+d(), y2: cy+r, weight:'medium' },
+    { type:'line', x1: cx-r+d(), y1: cy+r, x2: cx+d(),   y2: cy-r, weight:'medium' },
+    { type:'line', x1: cx+r+d(), y1: cy+r, x2: cx+d(),   y2: cy-r, weight:'medium' },
+  ] : [
+    { type:'line', x1: cx-r+d(), y1: cy-r, x2: cx+r+d(), y2: cy-r, weight:'medium' },
+    { type:'line', x1: cx-r+d(), y1: cy-r, x2: cx+d(),   y2: cy+r, weight:'medium' },
+    { type:'line', x1: cx+r+d(), y1: cy-r, x2: cx+d(),   y2: cy+r, weight:'medium' },
+  ];
+  const dot = (cx: number, cy: number, r = 3): TStroke =>
+    ({ type:'dot', cx: cx+d(), cy: cy+d(), r, weight:'thick' });
+  const bar = (x1: number, x2: number, y: number): TStroke =>
+    ({ type:'line', x1: x1+d(), y1: y, x2: x2+d(), y2: y, weight:'thick' });
+  switch (tpl % 14) {
+    case 0: return [ // single dot
+      dot(50, 50, 6),
+    ];
+    case 1: return [ // row of three dots
+      dot(28, 50, 4), dot(50, 50, 4), dot(72, 50, 4),
+    ];
+    case 2: return [ // triangle
+      ...tri(50, 50, 22),
+    ];
+    case 3: return [ // inverted triangle
+      ...tri(50, 50, 22, false),
+    ];
+    case 4: return [ // diamond from two triangles (tapa motif)
+      ...tri(50, 38, 18, true),
+      ...tri(50, 62, 18, false),
+    ];
+    case 5: return [ // three stacked bars (tapa border)
+      bar(20, 80, 30), bar(20, 80, 50), bar(20, 80, 70),
+    ];
+    case 6: return [ // dots at corners of a square (4-dot)
+      dot(28, 28, 4), dot(72, 28, 4), dot(28, 72, 4), dot(72, 72, 4),
+    ];
+    case 7: return [ // chevron (V)
+      { type:'line', x1: 22+d(), y1: 30, x2: 50+d(), y2: 70, weight:'thick' },
+      { type:'line', x1: 78+d(), y1: 30, x2: 50+d(), y2: 70, weight:'thick' },
+    ];
+    case 8: return [ // double chevron (mountain)
+      { type:'line', x1: 22+d(), y1: 40, x2: 50+d(), y2: 22, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 22, x2: 78+d(), y2: 40, weight:'thick' },
+      { type:'line', x1: 22+d(), y1: 70, x2: 50+d(), y2: 52, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 52, x2: 78+d(), y2: 70, weight:'thick' },
+    ];
+    case 9: return [ // sun / koru (circle + dot)
+      { type:'arc', cx: 50+d(), cy: 50, r: 24, startAngle: 0, endAngle: 360, weight:'medium' },
+      dot(50, 50, 5),
+    ];
+    case 10: return [ // koru spiral (Maori) — single inward curve
+      { type:'curve', x1: 22+d(), y1: 78, x2: 70+d(), y2: 50, cx: 22+d(), cy: 22, weight:'thick' },
+      dot(60, 50, 4),
+    ];
+    case 11: return [ // triangle row (tapa)
+      ...tri(28, 50, 12), ...tri(50, 50, 12), ...tri(72, 50, 12),
+    ];
+    case 12: return [ // crossed bars (woven)
+      bar(20, 80, 38), bar(20, 80, 62),
+      { type:'line', x1: 50+d(), y1: 22, x2: 50+d(), y2: 78, weight:'thick' },
+    ];
+    default: return [ // dot in triangle (sacred)
+      ...tri(50, 50, 22),
+      dot(50, 56, 4),
+    ];
+  }
+}
+
+// africanChar — Swahili / Zulu / Yoruba / Akan: adinkra-inspired bold
+// concentric arcs and geometric fills. Reads as cloth/wood-stamped marks.
+function africanChar(tpl: number, rnd: () => number): TStroke[] {
+  const d = () => v(0, 2, rnd);
+  const ring = (r: number, w: 'thin'|'medium'|'thick' = 'thick'): TStroke =>
+    ({ type:'arc', cx: 50+d(), cy: 50, r, startAngle: 0, endAngle: 360, weight: w });
+  const dot = (cx: number, cy: number, r = 3.5): TStroke =>
+    ({ type:'dot', cx: cx+d(), cy: cy+d(), r, weight:'thick' });
+  switch (tpl % 14) {
+    case 0: return [ // gye nyame — concentric circles
+      ring(28, 'thick'), ring(18, 'medium'), ring(8, 'thick'),
+    ];
+    case 1: return [ // sankofa — circle with arrow
+      ring(24),
+      { type:'line', x1: 50+d(), y1: 22, x2: 60+d(), y2: 14, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 22, x2: 60+d(), y2: 30, weight:'thick' },
+    ];
+    case 2: return [ // dwennimmen — two interlocked horns
+      { type:'arc', cx: 36+d(), cy: 50, r: 18, startAngle: -90, endAngle: 270, weight:'thick' },
+      { type:'arc', cx: 64+d(), cy: 50, r: 18, startAngle: -90, endAngle: 270, weight:'thick' },
+    ];
+    case 3: return [ // adinkrahene — three concentric rings (chief of all)
+      ring(30, 'thick'), ring(20, 'thick'), ring(10, 'thick'),
+    ];
+    case 4: return [ // four-corner dots + center (compass)
+      dot(28, 28, 5), dot(72, 28, 5), dot(28, 72, 5), dot(72, 72, 5),
+      dot(50, 50, 6),
+    ];
+    case 5: return [ // bold X
+      { type:'line', x1: 22+d(), y1: 22, x2: 78+d(), y2: 78, weight:'thick' },
+      { type:'line', x1: 78+d(), y1: 22, x2: 22+d(), y2: 78, weight:'thick' },
+      ring(30, 'medium'),
+    ];
+    case 6: return [ // crescent (Islamic Swahili coast)
+      { type:'arc', cx: 50+d(), cy: 50, r: 28, startAngle: 30, endAngle: 330, weight:'thick' },
+    ];
+    case 7: return [ // dual half-moons (yin-style)
+      { type:'arc', cx: 50+d(), cy: 50, r: 26, startAngle: -90, endAngle: 90,  weight:'thick' },
+      { type:'arc', cx: 50+d(), cy: 50, r: 26, startAngle: 90,  endAngle: 270, weight:'medium' },
+    ];
+    case 8: return [ // bold half + dot (eye)
+      { type:'arc', cx: 50+d(), cy: 50, r: 28, startAngle: 0, endAngle: 180, weight:'thick' },
+      dot(50, 50, 8),
+    ];
+    case 9: return [ // bow-tie (eban)
+      { type:'line', x1: 22+d(), y1: 28, x2: 78+d(), y2: 72, weight:'thick' },
+      { type:'line', x1: 78+d(), y1: 28, x2: 22+d(), y2: 72, weight:'thick' },
+      { type:'line', x1: 22+d(), y1: 28, x2: 22+d(), y2: 72, weight:'thick' },
+      { type:'line', x1: 78+d(), y1: 28, x2: 78+d(), y2: 72, weight:'thick' },
+    ];
+    case 10: return [ // square + inscribed circle (epa)
+      { type:'line', x1: 22+d(), y1: 22, x2: 78+d(), y2: 22, weight:'thick' },
+      { type:'line', x1: 78+d(), y1: 22, x2: 78+d(), y2: 78, weight:'thick' },
+      { type:'line', x1: 78+d(), y1: 78, x2: 22+d(), y2: 78, weight:'thick' },
+      { type:'line', x1: 22+d(), y1: 78, x2: 22+d(), y2: 22, weight:'thick' },
+      ring(20, 'medium'),
+    ];
+    case 11: return [ // 3-pointed star (asaase ye duru — earth)
+      ring(28),
+      dot(50, 22, 5), dot(28, 64, 5), dot(72, 64, 5),
+    ];
+    case 12: return [ // half-circle on bar (calabash)
+      { type:'line', x1: 18+d(), y1: 60, x2: 82+d(), y2: 60, weight:'thick' },
+      { type:'arc', cx: 50+d(), cy: 60, r: 24, startAngle: 180, endAngle: 360, weight:'thick' },
+    ];
+    default: return [ // ring + center cross (asase)
+      ring(26),
+      { type:'line', x1: 24+d(), y1: 50, x2: 76+d(), y2: 50, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 24, x2: 50+d(), y2: 76, weight:'thick' },
+    ];
+  }
+}
+
+// seasiaChar — Thai / Lao / Burmese / Khmer: rounded loop-and-tail glyphs
+// with circular heads. Inspired by Thai/Lao script's distinctive rolled-up
+// loop start (ก ข ค) — reads as flowing curves, never angular.
+function seasiaChar(tpl: number, rnd: () => number): TStroke[] {
+  const d = () => v(0, 2, rnd);
+  const loop = (cx: number, cy: number, r = 8): TStroke =>
+    ({ type:'arc', cx: cx+d(), cy: cy+d(), r, startAngle: 0, endAngle: 360, weight:'medium' });
+  switch (tpl % 14) {
+    case 0: return [ // ก — loop on the left, tail rises right
+      loop(28, 70, 10),
+      { type:'curve', x1: 36+d(), y1: 70, x2: 76+d(), y2: 24, cx: 76+d(), cy: 70, weight:'thick' },
+    ];
+    case 1: return [ // ข — double loop
+      loop(28, 70, 10), loop(50, 70, 10),
+      { type:'curve', x1: 58+d(), y1: 70, x2: 78+d(), y2: 30, cx: 78+d(), cy: 70, weight:'thick' },
+    ];
+    case 2: return [ // ค — left loop with curl on top
+      loop(30, 70, 10),
+      { type:'curve', x1: 38+d(), y1: 70, x2: 78+d(), y2: 70, cx: 58+d(), cy: 18, weight:'thick' },
+    ];
+    case 3: return [ // ง — sharp upward hook
+      loop(70, 30, 10),
+      { type:'curve', x1: 70+d(), y1: 38, x2: 22+d(), y2: 78, cx: 22+d(), cy: 38, weight:'thick' },
+    ];
+    case 4: return [ // จ — closed loop tilted
+      { type:'arc', cx: 50+d(), cy: 50, r: 24, startAngle: 30, endAngle: 360, weight:'thick' },
+      { type:'curve', x1: 70+d(), y1: 30, x2: 84+d(), y2: 18, cx: 80+d(), cy: 26, weight:'thick' },
+    ];
+    case 5: return [ // ด — loop + descending tail
+      loop(35, 35, 10),
+      { type:'curve', x1: 43+d(), y1: 35, x2: 78+d(), y2: 80, cx: 78+d(), cy: 35, weight:'thick' },
+    ];
+    case 6: return [ // ส — large open loop
+      { type:'arc', cx: 50+d(), cy: 50, r: 28, startAngle: -45, endAngle: 270, weight:'thick' },
+      loop(72, 28, 8),
+    ];
+    case 7: return [ // ห — figure-8
+      loop(50, 32, 12), loop(50, 68, 12),
+    ];
+    case 8: return [ // ม — double hump
+      { type:'arc', cx: 35+d(), cy: 60, r: 16, startAngle: 180, endAngle: 360, weight:'thick' },
+      { type:'arc', cx: 65+d(), cy: 60, r: 16, startAngle: 180, endAngle: 360, weight:'thick' },
+      loop(20, 60, 8),
+    ];
+    case 9: return [ // น — wave with end loop
+      { type:'curve', x1: 22+d(), y1: 60, x2: 78+d(), y2: 60, cx: 50+d(), cy: 20, weight:'thick' },
+      loop(22, 60, 8), loop(78, 60, 8),
+    ];
+    case 10: return [ // tonal mark above + base loop
+      loop(50, 70, 14),
+      { type:'curve', x1: 30+d(), y1: 24, x2: 70+d(), y2: 24, cx: 50+d(), cy: 14, weight:'medium' },
+    ];
+    case 11: return [ // ผ — three loops on a baseline
+      { type:'line', x1: 18+d(), y1: 78, x2: 82+d(), y2: 78, weight:'thin' },
+      loop(28, 70, 8), loop(50, 70, 8), loop(72, 70, 8),
+    ];
+    case 12: return [ // ภ — vertical with two stacked loops
+      { type:'line', x1: 50+d(), y1: 18, x2: 50+d(), y2: 82, weight:'thick' },
+      loop(40, 38, 8), loop(60, 62, 8),
+    ];
+    default: return [ // pure loop (Lao ໂ-style)
+      { type:'arc', cx: 50+d(), cy: 50, r: 22, startAngle: 0, endAngle: 360, weight:'thick' },
+      loop(50, 22, 6),
+    ];
+  }
+}
+
 // ── Style family picker ────────────────────────────────────────────────────
 
-type StyleFamily = 'cjk' | 'indic' | 'arabic' | 'slavic' | 'latin' | 'mixed';
+type StyleFamily =
+  | 'cjk' | 'indic' | 'arabic' | 'slavic' | 'latin' | 'mixed'
+  | 'runic' | 'celtic' | 'polynesian' | 'african' | 'seasia';
 
 function getStyleFamily(inspirations: string[]): StyleFamily {
-  const cjk     = ['Chinese','Mandarin','Cantonese','Japanese','Korean'];
-  const indic   = ['Sanskrit','Hindi','Devanagari'];
-  const arabic  = ['Arabic','Persian','Hebrew'];
-  const slavic  = ['Russian','Greek'];
+  // Each list captures the inspirations whose visual script tradition
+  // shares a generator. Order matters only for readability — classification
+  // is by membership, and ties between families fall through to 'mixed'.
+  const cjk        = ['chinese','mandarin','cantonese','japanese','korean'];
+  const indic      = ['sanskrit','hindi','devanagari','tamil','bengali','urdu','punjabi',
+                      'telugu','malayalam','marathi','sinhala','nepali','gujarati'];
+  const arabic     = ['arabic','persian','hebrew','aramaic','farsi','pashto','kurdish',
+                      'amharic','akkadian','phoenician','coptic'];
+  const slavic     = ['russian','greek','polish','czech','ukrainian','serbian','bulgarian',
+                      'macedonian','belarusian','slovak','slovenian','croatian'];
+  const runic      = ['old norse','norse','old english','anglo-saxon','german','dutch',
+                      'icelandic','swedish','norwegian','danish','frisian','gothic'];
+  const celtic     = ['welsh','irish','gaelic','scottish','cornish','breton','manx','ogham'];
+  const polynesian = ['hawaiian','maori','samoan','tongan','tahitian','fijian','marshallese',
+                      'rapanui','niuean','tongareva'];
+  const african    = ['swahili','zulu','yoruba','xhosa','igbo','hausa','akan','wolof',
+                      'amharic','somali','tigrinya','shona','kikuyu','sotho','tswana'];
+  const seasia     = ['thai','lao','burmese','khmer','vietnamese','tibetan','mongolian'];
 
-  const scores: Record<StyleFamily, number> = { cjk:0, indic:0, arabic:0, slavic:0, latin:0, mixed:0 };
-  for (const insp of inspirations) {
-    if (cjk.includes(insp))    scores.cjk++;
-    else if (indic.includes(insp))  scores.indic++;
-    else if (arabic.includes(insp)) scores.arabic++;
-    else if (slavic.includes(insp)) scores.slavic++;
-    else scores.latin++;
+  const scores: Record<StyleFamily, number> = {
+    cjk:0, indic:0, arabic:0, slavic:0, latin:0, mixed:0,
+    runic:0, celtic:0, polynesian:0, african:0, seasia:0,
+  };
+  for (const raw of inspirations) {
+    const insp = raw.toLowerCase();
+    if (cjk.includes(insp))             scores.cjk++;
+    else if (seasia.includes(insp))     scores.seasia++;
+    else if (indic.includes(insp))      scores.indic++;
+    else if (arabic.includes(insp))     scores.arabic++;
+    else if (slavic.includes(insp))     scores.slavic++;
+    else if (runic.includes(insp))      scores.runic++;
+    else if (celtic.includes(insp))     scores.celtic++;
+    else if (polynesian.includes(insp)) scores.polynesian++;
+    else if (african.includes(insp))    scores.african++;
+    else                                scores.latin++;
   }
   const top = (Object.entries(scores) as [StyleFamily, number][]).sort((a,b) => b[1]-a[1])[0];
-  // If multiple families have equal high scores, mix
   const highest = top[1];
   const winners = (Object.entries(scores) as [StyleFamily, number][]).filter(([,v]) => v === highest && v > 0);
   if (winners.length > 1) return 'mixed';
@@ -1264,13 +1663,38 @@ export function generateSymbolSVG(
     strokes = arabicChar(tpl, rnd);
   } else if (family === 'slavic') {
     strokes = slavicChar(tpl, rnd);
+  } else if (family === 'runic') {
+    strokes = runicChar(tpl, rnd);
+  } else if (family === 'celtic') {
+    strokes = celticChar(tpl, rnd);
+  } else if (family === 'polynesian') {
+    strokes = polynesianChar(tpl, rnd);
+  } else if (family === 'african') {
+    strokes = africanChar(tpl, rnd);
+  } else if (family === 'seasia') {
+    strokes = seasiaChar(tpl, rnd);
   } else if (family === 'mixed') {
-    // Alternate between two dominant families for a blended feel
+    // Alternate between every matched generator so a blend like
+    // "Welsh + Hawaiian" or "Russian + Greek + Latin" actually shows
+    // glyphs from BOTH traditions rather than collapsing to one.
     const families: ((t: number, r: () => number) => ConlangStroke[])[] = [];
-    if (inspirations.some(i => ['Chinese','Mandarin','Cantonese','Japanese','Korean'].includes(i))) families.push(cjkChar);
-    if (inspirations.some(i => ['Sanskrit','Hindi'].includes(i))) families.push(indicChar);
-    if (inspirations.some(i => ['Arabic','Persian','Hebrew'].includes(i))) families.push(arabicChar);
-    if (inspirations.some(i => ['Russian','Greek'].includes(i))) families.push(slavicChar);
+    const insp = inspirations.map(i => i.toLowerCase());
+    const any = (arr: string[]) => arr.some(k => insp.includes(k));
+    if (any(['chinese','mandarin','cantonese','japanese','korean'])) families.push(cjkChar);
+    if (any(['thai','lao','burmese','khmer','vietnamese','tibetan','mongolian'])) families.push(seasiaChar);
+    if (any(['sanskrit','hindi','devanagari','tamil','bengali','urdu','punjabi',
+             'telugu','malayalam','marathi','sinhala','nepali','gujarati'])) families.push(indicChar);
+    if (any(['arabic','persian','hebrew','aramaic','farsi','pashto','kurdish',
+             'amharic','akkadian','phoenician','coptic'])) families.push(arabicChar);
+    if (any(['russian','greek','polish','czech','ukrainian','serbian','bulgarian',
+             'macedonian','belarusian','slovak','slovenian','croatian'])) families.push(slavicChar);
+    if (any(['old norse','norse','old english','anglo-saxon','german','dutch',
+             'icelandic','swedish','norwegian','danish','frisian','gothic'])) families.push(runicChar);
+    if (any(['welsh','irish','gaelic','scottish','cornish','breton','manx','ogham'])) families.push(celticChar);
+    if (any(['hawaiian','maori','samoan','tongan','tahitian','fijian','marshallese',
+             'rapanui','niuean','tongareva'])) families.push(polynesianChar);
+    if (any(['swahili','zulu','yoruba','xhosa','igbo','hausa','akan','wolof',
+             'somali','tigrinya','shona','kikuyu','sotho','tswana'])) families.push(africanChar);
     if (families.length === 0) families.push(latinChar);
     strokes = families[index % families.length](tpl, rnd);
   } else {
