@@ -93,8 +93,12 @@ export interface ConlangStudioData {
 }
 
 /** Bump this when `enrichSymbolStrokes` changes in a way that should
- *  force every existing symbol to re-enrich on next load. */
-const GLYPH_COMPLEXITY_VERSION = 4;
+ *  force every existing symbol to re-enrich on next load.
+ *  v5: every existing glyph gets `composeForStyle` layered on top so that
+ *  the stored alphabet visually expresses its chosen script style
+ *  (shirorekha bar for abugida, oval cartouche for hieroglyphic, vertical
+ *  stave + branches for runic, block frame for featural, etc.). */
+const GLYPH_COMPLEXITY_VERSION = 5;
 
 // ── Persistence ────────────────────────────────────────────────────────────
 
@@ -637,14 +641,28 @@ function enrichSymbolStrokes(
 // `glyphComplexityVersion` so subsequent loads skip this work.
 function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
   if (!data.symbols || data.symbols.length === 0) return data;
-  if ((data.glyphComplexityVersion ?? 0) >= GLYPH_COMPLEXITY_VERSION) return data;
+  const fromVersion = data.glyphComplexityVersion ?? 0;
+  if (fromVersion >= GLYPH_COMPLEXITY_VERSION) return data;
 
   const family = getStyleFamily(data.inspirations || []);
   const hint   = getStyleHint(family, data.inspirations || []);
-  const newSymbols = data.symbols.map((sym) => {
+  const scriptStyle = data.scriptStyle || 'logographic';
+  const inspirations = data.inspirations || [];
+  const newSymbols = data.symbols.map((sym, idx) => {
     if (!sym.strokes || sym.strokes.length === 0) return sym;
-    const enriched = enrichSymbolStrokes(sym.strokes, family, hint, sym.id);
-    return { ...sym, strokes: enriched, svgPath: compileSvgPath(enriched) };
+    let next = sym.strokes;
+    // v0→4: per-family decorative stroke pass (only if not already there).
+    if (fromVersion < 4) {
+      next = enrichSymbolStrokes(next, family, hint, sym.id);
+    }
+    // v4→5: layer the script-style frame so the stored alphabet matches
+    // the chosen script style. Deterministic per-symbol rng so the
+    // diacritic / branch / accent variants stay stable across reloads.
+    if (fromVersion < 5) {
+      const symRng = seededRng(idx * 6521 + 98317 + (sym.id.length * 131));
+      next = composeForStyle(next, scriptStyle, symRng, family, inspirations);
+    }
+    return { ...sym, strokes: next, svgPath: compileSvgPath(next) };
   });
   const migrated: ConlangStudioData = {
     ...data,
@@ -652,7 +670,7 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
     glyphComplexityVersion: GLYPH_COMPLEXITY_VERSION,
   };
   try { saveStudio(migrated); } catch { /* best-effort; non-fatal */ }
-  console.log(`[ConlangStudio] Enriched ${newSymbols.length} glyphs to v${GLYPH_COMPLEXITY_VERSION} (family=${family})`);
+  console.log(`[ConlangStudio] Enriched ${newSymbols.length} glyphs ${fromVersion}→v${GLYPH_COMPLEXITY_VERSION} (family=${family}, style=${scriptStyle})`);
   return migrated;
 }
 
@@ -2237,7 +2255,228 @@ export function generateSymbolSVG(
 
   strokes = applyStyleHint(strokes, hint);
   strokes = applyScriptComplexity(strokes, scriptStyle);
+  // Final pass: layer on the script-style "frame" — the structural element
+  // that visually defines the chosen writing-system class (top connecting
+  // bar for abugida, dots for abjad, block-square for featural, oval
+  // cartouche for hieroglyphic, vertical stave for runic, baseline for
+  // cursive, etc.). This is where the chosen script style stops being a
+  // template-selection knob and becomes a visible compositional layer
+  // that pairs every glyph with its style identity.
+  strokes = composeForStyle(strokes, scriptStyle, rnd, family, inspirations);
   return { strokes, svgPath: compileSvgPath(strokes) };
+}
+
+// ── Script-style structural composition ────────────────────────────────────
+//
+// Each writing-system CLASS has a defining structural element layered on
+// TOP of the body strokes. Where applyScriptComplexity TRIMS the body to
+// indicate density, composeForStyle ADDS the style's signature frame so
+// the glyph visually reads as belonging to that script class — e.g.:
+//
+//   abugida      → top "shirorekha" connecting bar + vowel diacritic
+//   abjad        → 1-3 i'jam consonant-distinguishing dots
+//   featural     → square block frame (Hangul-style jamo cluster)
+//   pictographic → silhouette frame (oval/block/wedge — picked by inspiration)
+//   runic        → vertical stave + 2-3 angular branches
+//   cursive      → connecting baseline that extends past the body
+//   hieroglyphic → oval cartouche + interior accent star
+//   syllabic     → Cherokee-style under-bar
+//   alphabetic   → Latin baseline tick
+//   logographic  → no frame (the body IS the meaning)
+//
+// The composition is INSPIRATION-AWARE: e.g. pictographic+Cuneiform
+// renders a wedge cluster instead of a frame; pictographic+Egyptian uses
+// an oval cartouche. This is what makes the language×style combination
+// system actually combinatorial rather than two independent knobs.
+function composeForStyle(
+  strokes: ConlangStroke[],
+  scriptStyle: string,
+  rnd: () => number,
+  family: StyleFamily,
+  inspirations: string[],
+): ConlangStroke[] {
+  const insp = inspirations.map(i => i.toLowerCase());
+  const has = (k: string) => insp.includes(k);
+  const hasAny = (keys: string[]) => keys.some(k => insp.includes(k));
+
+  switch (scriptStyle) {
+    case 'abugida': {
+      // Devanagari/Brahmic: top horizontal "shirorekha" connecting bar
+      // (suppressed for South-Indian Brahmic like Tamil/Telugu/Kannada
+      // which historically don't have it) + a stacked vowel diacritic.
+      const hasShirorekha = !hasAny(['tamil','telugu','malayalam','kannada','sinhala']);
+      const out: ConlangStroke[] = [];
+      if (hasShirorekha) {
+        out.push({ type: 'line', x1: 8, y1: 8, x2: 92, y2: 8, weight: 'thick' });
+      }
+      out.push(...strokes);
+      // Vowel diacritic position deterministically rotates through 4 slots
+      // (above / below / right / left — matching real Brahmic matras).
+      const variant = Math.floor(rnd() * 4);
+      const vowel: ConlangStroke =
+        variant === 0 ? { type: 'mark', shape: 'tick',     cx: 50, cy: hasShirorekha ? 4 : 6, r: 2 } :
+        variant === 1 ? { type: 'mark', shape: 'crescent', cx: 50, cy: 96, r: 3 } :
+        variant === 2 ? { type: 'mark', shape: 'bar',      cx: 96, cy: 50, r: 3 } :
+                        { type: 'mark', shape: 'crescent', cx: 4,  cy: 50, r: 3 };
+      out.push(vowel);
+      return out;
+    }
+    case 'abjad': {
+      // Arabic/Hebrew: 1-3 small i'jam dots above OR below the consonant
+      // body to disambiguate it. Persian/Arabic family slightly biased
+      // above; Hebrew/Aramaic biased below (nikud-style).
+      const aboveBias = hasAny(['hebrew','aramaic','syriac','phoenician']) ? 0.35 : 0.7;
+      const above = rnd() < aboveBias;
+      const y = above ? 6 : 96;
+      const dotCount = 1 + Math.floor(rnd() * 3); // 1, 2, or 3
+      const xs = dotCount === 1 ? [50] : dotCount === 2 ? [38, 62] : [32, 50, 68];
+      const dots: ConlangStroke[] = xs.map(x => ({
+        type: 'mark', shape: 'diamond', cx: x, cy: y, r: 2,
+      }));
+      // Optional shadda-style wedge (gemination) — uncommon ornament.
+      const shadda: ConlangStroke[] = rnd() < 0.3
+        ? [{ type: 'mark', shape: 'wedge', cx: 50, cy: above ? 14 : 88, r: 2 }]
+        : [];
+      return [...strokes, ...dots, ...shadda];
+    }
+    case 'featural': {
+      // Hangul-style block: square frame around the body composed of 4
+      // straight lines (we have no rect primitive) + an internal divider
+      // that mimics Hangul's jamo separator.
+      const frame: ConlangStroke[] = [
+        { type: 'line', x1: 8,  y1: 8,  x2: 92, y2: 8,  weight: 'medium' },
+        { type: 'line', x1: 92, y1: 8,  x2: 92, y2: 92, weight: 'medium' },
+        { type: 'line', x1: 92, y1: 92, x2: 8,  y2: 92, weight: 'medium' },
+        { type: 'line', x1: 8,  y1: 92, x2: 8,  y2: 8,  weight: 'medium' },
+      ];
+      const divider: ConlangStroke = rnd() < 0.5
+        ? { type: 'line', x1: 8,  y1: 50, x2: 92, y2: 50, weight: 'thin' }
+        : { type: 'line', x1: 50, y1: 8,  x2: 50, y2: 92, weight: 'thin' };
+      return [...frame, divider, ...strokes];
+    }
+    case 'pictographic': {
+      // Picture-glyph silhouette frame. Shape is INSPIRATION-AWARE so
+      // pictographic+Cuneiform looks like a wedge cluster, while
+      // pictographic+Egyptian uses an oval cartouche, etc.
+      const isCuneiform = hasAny(['cuneiform','sumerian','akkadian']);
+      const isEgyptian  = hasAny(['egyptian hieroglyphs','coptic']);
+      const isMayan     = has('mayan');
+      const isOlmecLike = isMayan || hasAny(['linear b','phoenician']);
+
+      if (isCuneiform) {
+        // Wedge cluster (no frame): 3 large open chevron marks arranged
+        // like a real cuneiform glyph cluster.
+        return [
+          ...strokes,
+          { type: 'mark', shape: 'wedge', cx: 24, cy: 24, r: 6 },
+          { type: 'mark', shape: 'wedge', cx: 76, cy: 24, r: 6 },
+          { type: 'mark', shape: 'wedge', cx: 50, cy: 76, r: 6 },
+        ];
+      }
+      if (isEgyptian) {
+        // Oval cartouche (two arcs joined by short caps).
+        return [
+          ...strokes,
+          { type: 'arc',  cx: 50, cy: 50, r: 46, startAngle: -90, endAngle: 90,  weight: 'thick' },
+          { type: 'arc',  cx: 50, cy: 50, r: 46, startAngle: 90,  endAngle: 270, weight: 'thick' },
+          { type: 'line', x1: 4,  y1: 50, x2: 8,  y2: 50, weight: 'thick' },
+          { type: 'line', x1: 92, y1: 50, x2: 96, y2: 50, weight: 'thick' },
+        ];
+      }
+      if (isOlmecLike) {
+        // Mayan/Olmec rounded-square block (4 sides + 4 corner arcs).
+        return [
+          ...strokes,
+          { type: 'line', x1: 14, y1: 6,  x2: 86, y2: 6,  weight: 'thick' },
+          { type: 'line', x1: 14, y1: 94, x2: 86, y2: 94, weight: 'thick' },
+          { type: 'line', x1: 6,  y1: 14, x2: 6,  y2: 86, weight: 'thick' },
+          { type: 'line', x1: 94, y1: 14, x2: 94, y2: 86, weight: 'thick' },
+          { type: 'arc',  cx: 14, cy: 14, r: 8, startAngle: 180, endAngle: 270, weight: 'thick' },
+          { type: 'arc',  cx: 86, cy: 14, r: 8, startAngle: 270, endAngle: 360, weight: 'thick' },
+          { type: 'arc',  cx: 86, cy: 86, r: 8, startAngle: 0,   endAngle: 90,  weight: 'thick' },
+          { type: 'arc',  cx: 14, cy: 86, r: 8, startAngle: 90,  endAngle: 180, weight: 'thick' },
+        ];
+      }
+      // Default pictographic: simple rounded rectangle silhouette.
+      return [
+        ...strokes,
+        { type: 'line', x1: 12, y1: 6,  x2: 88, y2: 6,  weight: 'thick' },
+        { type: 'line', x1: 12, y1: 94, x2: 88, y2: 94, weight: 'thick' },
+        { type: 'line', x1: 6,  y1: 12, x2: 6,  y2: 88, weight: 'thick' },
+        { type: 'line', x1: 94, y1: 12, x2: 94, y2: 88, weight: 'thick' },
+      ];
+    }
+    case 'runic': {
+      // Vertical stave (the central trunk of every Futhark / Younger
+      // Futhark / Anglo-Saxon rune) plus 2-3 angular branches at varying
+      // heights. Branches alternate sides for visual balance.
+      const branchCount = 2 + Math.floor(rnd() * 2); // 2 or 3
+      const out: ConlangStroke[] = [
+        { type: 'line', x1: 50, y1: 6, x2: 50, y2: 94, weight: 'thick' },
+      ];
+      for (let i = 0; i < branchCount; i++) {
+        const y0 = 22 + (i * 50) / Math.max(1, branchCount - 1);
+        const goRight = (i % 2 === 0);
+        const dx = 28 + Math.floor(rnd() * 8);
+        const dy = -6 + Math.floor(rnd() * 12);
+        out.push({
+          type: 'line',
+          x1: 50, y1: y0,
+          x2: goRight ? 50 + dx : 50 - dx,
+          y2: y0 + dy,
+          weight: 'medium',
+        });
+      }
+      return [...out, ...strokes];
+    }
+    case 'cursive': {
+      // Connecting baseline kashida that extends past the body on both
+      // sides, plus a small entry hook on the left and exit hook on the
+      // right — the visual signature of a connected cursive script.
+      return [
+        { type: 'line', x1: 0, y1: 78, x2: 100, y2: 78, weight: 'medium' },
+        { type: 'curve', x1: 0,  y1: 78, x2: 18,  y2: 60, cx: 6,  cy: 68, weight: 'thin' },
+        ...strokes,
+        { type: 'curve', x1: 82, y1: 60, x2: 100, y2: 78, cx: 94, cy: 68, weight: 'thin' },
+      ];
+    }
+    case 'hieroglyphic': {
+      // Egyptian-style oval cartouche + interior accent. Always frames the
+      // body (unlike pictographic which sometimes uses no frame).
+      const accentShape: 'star4' | 'cross' | 'tick' =
+        rnd() < 0.34 ? 'star4' : (rnd() < 0.5 ? 'cross' : 'tick');
+      return [
+        { type: 'arc',  cx: 50, cy: 50, r: 44, startAngle: -90, endAngle: 90,  weight: 'thick' },
+        { type: 'arc',  cx: 50, cy: 50, r: 44, startAngle: 90,  endAngle: 270, weight: 'thick' },
+        { type: 'line', x1: 4,  y1: 50, x2: 6,  y2: 50, weight: 'thick' },
+        { type: 'line', x1: 94, y1: 50, x2: 96, y2: 50, weight: 'thick' },
+        ...strokes,
+        { type: 'mark', shape: accentShape, cx: 50, cy: 14, r: 3 },
+      ];
+    }
+    case 'syllabic': {
+      // Cherokee/Vai/Cree under-bar, sometimes with a top diacritic.
+      const out: ConlangStroke[] = [
+        ...strokes,
+        { type: 'line', x1: 18, y1: 92, x2: 82, y2: 92, weight: 'medium' },
+      ];
+      if (rnd() < 0.5) {
+        out.push({ type: 'mark', shape: 'tick', cx: 50, cy: 6, r: 2 });
+      }
+      return out;
+    }
+    case 'alphabetic': {
+      // Single phoneme: just a baseline tick to ground the glyph.
+      return [
+        ...strokes,
+        { type: 'line', x1: 24, y1: 94, x2: 76, y2: 94, weight: 'medium' },
+      ];
+    }
+    case 'logographic':
+    default:
+      // The body IS the meaning. No structural frame.
+      return strokes;
+  }
 }
 
 // Trim per-glyph stroke count according to the script style. Logographic

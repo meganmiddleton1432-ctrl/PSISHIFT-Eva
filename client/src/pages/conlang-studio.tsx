@@ -512,6 +512,70 @@ const INSPIRATIONS = [
   // Caucasus / early Slavic
   "Armenian","Georgian","Glagolitic",
 ];
+// Native-script preview for every inspiration. Shown under the chip name so
+// the user can SEE what they're picking — especially useful for non-Latin
+// scripts where the language name alone gives no visual hint.
+// Some entries (Mayan, Tangut, Mende, Adlam, Nüshu, etc.) live in Unicode
+// blocks that not every device has fonts for; in those cases the codepoints
+// still show as boxed glyphs which is itself a visual marker.
+const INSPIRATION_SAMPLES: Record<string, string> = {
+  // East Asian
+  "Chinese":"你好世界", "Mandarin":"你好世界", "Cantonese":"你好世界",
+  "Japanese":"こんにちは", "Korean":"안녕하세요", "Vietnamese":"Xin chào",
+  "Thai":"สวัสดี", "Lao":"ສະບາຍດີ", "Burmese":"မင်္ဂလာပါ",
+  "Khmer":"សួស្តី", "Tibetan":"བཀྲ་ཤིས", "Mongolian":"ᠰᠠᠶᠢᠨ ᠪᠠᠶᠢᠨᠠ",
+  // South Asian
+  "Sanskrit":"नमस्ते", "Hindi":"नमस्ते", "Tamil":"வணக்கம்",
+  "Bengali":"নমস্কার", "Urdu":"السلام علیکم", "Punjabi":"ਸਤ ਸ੍ਰੀ",
+  "Telugu":"నమస్తే", "Malayalam":"നമസ്കാരം", "Marathi":"नमस्कार",
+  "Sinhala":"ආයුබෝවන්", "Nepali":"नमस्ते", "Gujarati":"નમસ્તે",
+  // Middle Eastern
+  "Arabic":"مرحبا", "Persian":"سلام", "Hebrew":"שלום",
+  "Aramaic":"ܫܠܡܐ", "Pashto":"سلام", "Kurdish":"سڵاو",
+  "Akkadian":"𒀀𒈾", "Phoenician":"𐤔𐤋𐤌",
+  // Slavic / Cyrillic / Greek
+  "Russian":"Привет", "Ukrainian":"Привіт", "Polish":"Cześć",
+  "Czech":"Ahoj", "Serbian":"Здраво", "Bulgarian":"Здравей",
+  "Macedonian":"Здраво", "Croatian":"Bok", "Slovenian":"Živjo",
+  "Slovak":"Ahoj", "Greek":"Γειά σου",
+  // Romance / Latin / Celtic / Germanic
+  "Latin":"Salve", "Italian":"Ciao", "Spanish":"Hola",
+  "French":"Bonjour", "Portuguese":"Olá", "Romanian":"Salut", "Catalan":"Hola",
+  "German":"Hallo", "Dutch":"Hallo", "Norwegian":"Hei",
+  "Swedish":"Hej", "Danish":"Hej", "Icelandic":"Halló",
+  "Welsh":"Helo", "Irish":"Dia duit", "Scottish Gaelic":"Halò",
+  // Other European
+  "Finnish":"Hei", "Estonian":"Tere", "Hungarian":"Szia",
+  "Turkish":"Merhaba", "Basque":"Kaixo", "Albanian":"Përshëndetje",
+  // African
+  "Swahili":"Jambo", "Zulu":"Sawubona", "Xhosa":"Molo",
+  "Yoruba":"Bawo", "Amharic":"ሰላም", "Somali":"Salaam",
+  "Hausa":"Sannu", "Igbo":"Ndewo", "Wolof":"Salaam",
+  // Pacific / Oceanic
+  "Hawaiian":"Aloha", "Maori":"Kia ora", "Samoan":"Talofa",
+  "Tongan":"Mālō", "Fijian":"Bula", "Tahitian":"Ia ora na", "Chamorro":"Hafa adai",
+  // Native American
+  "Navajo":"Yáʼátʼééh", "Quechua":"Allianchu", "Nahuatl":"Niltze",
+  "Cherokee":"ᎣᏏᏲ", "Inuktitut":"ᐊᐃ", "Guarani":"Mba'éichapa",
+  // Constructed / historic
+  "Esperanto":"Saluton", "Old Norse":"ᚺᛖᛁᛚᛟ", "Old English":"Wes hāl",
+  "Sumerian":"𒀀𒈾", "Coptic":"ⲛⲟⲩϥⲣⲓ", "Etruscan":"𐌀𐌍",
+  // ── Non-Latin scripts ──
+  "Kannada":"ನಮಸ್ಕಾರ", "Odia":"ନମସ୍କାର", "Assamese":"নমস্কাৰ",
+  "Brahmi":"𑀦𑀫𑀲𑁆𑀢𑁂", "Kharosthi":"𐨣𐨨𐨯𐨿𐨟𐨅",
+  "Sindhi":"السلام", "Uyghur":"سالام", "Yiddish":"שלום־עליכם",
+  "Syriac":"ܫܠܡܐ", "Ge'ez":"ሰላም",
+  "N'Ko":"ߒߞߏ", "Adlam":"𞤅𞤢𞤤𞤢𞤥", "Tifinagh":"ⵜⴰⵎⴰⵣⵉⵖⵜ",
+  "Vai":"ꕉꕞꕮ", "Bamum":"ꚳꚩꚳ", "Mende":"𞠁𞠂𞠃",
+  "Nüshu":"𛅰𛅱𛅲", "Tangut":"𗀁𗀂𗀃", "Manchu":"ᠮᠠᠨᠵᡠ",
+  "Yi":"ꆈꌠꒉꏡ",
+  "Mayan":"𝋠 𝋡 𝋢", "Egyptian Hieroglyphs":"𓂀 𓏏 𓊪",
+  "Cuneiform":"𒀀 𒈾 𒅴", "Linear B":"𐀀 𐀁 𐀂",
+  "Javanese":"ꦗꦮ", "Balinese":"ᬅᬓ᭄ᬱᬭ", "Baybayin":"ᜊᜌ᜔ᜊᜌᜒᜈ᜔",
+  "Cree":"ᓀᐦᐃᔭᐍᐏᐣ",
+  "Armenian":"Բարև", "Georgian":"გამარჯობა", "Glagolitic":"ⰗⰂⰀⰎⰀ",
+};
+
 const WORD_ORDERS = ["SOV","SVO","VSO","VOS","OVS","OSV"];
 const SCRIPT_STYLES = [
   { val: "logographic",  label: "Logographic",  sub: "Symbol = concept (like Chinese)" },
@@ -572,21 +636,37 @@ function SetupPanel({
         <label className="text-sm font-semibold">Language inspirations <span className="text-muted-foreground font-normal">(pick at least one)</span></label>
         <p className="text-xs text-muted-foreground">Eva blends these into something entirely original.</p>
         <div className="flex flex-wrap gap-2">
-          {INSPIRATIONS.map(i => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => toggle(i)}
-              className={`px-3 py-1.5 rounded-full text-sm border transition-all ${
-                inspirations.includes(i)
-                  ? "bg-violet-500 text-white border-violet-500"
-                  : "border-border text-muted-foreground hover:border-violet-400/50 hover:text-foreground"
-              }`}
-              data-testid={`btn-insp-${i}`}
-            >
-              {i}
-            </button>
-          ))}
+          {INSPIRATIONS.map(i => {
+            const sample = INSPIRATION_SAMPLES[i];
+            const isPicked = inspirations.includes(i);
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => toggle(i)}
+                className={`px-3 py-1.5 rounded-2xl border transition-all flex flex-col items-center leading-tight ${
+                  isPicked
+                    ? "bg-violet-500 text-white border-violet-500"
+                    : "border-border text-muted-foreground hover:border-violet-400/50 hover:text-foreground"
+                }`}
+                data-testid={`btn-insp-${i}`}
+                title={sample ? `${i} — ${sample}` : i}
+              >
+                <span className="text-sm">{i}</span>
+                {sample && (
+                  <span
+                    className={`text-[11px] mt-0.5 font-serif tracking-wide ${
+                      isPicked ? "text-white/80" : "text-muted-foreground/70"
+                    }`}
+                    data-testid={`text-insp-sample-${i}`}
+                    aria-label={`${i} script sample`}
+                  >
+                    {sample}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
