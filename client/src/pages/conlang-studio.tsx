@@ -242,6 +242,10 @@ const SYNTAX_OPEN_STORAGE_KEY = "conlang-syntax-open";
 // on first render, write on every change, mirror cross-tab via storage events.
 const GRAMMAR_CAT_STORAGE_KEY = "conlang-grammar-cat";
 const DICT_LEVEL_STORAGE_KEY  = "conlang-dict-level";
+// Persistent active-tab selection so returning visitors land back on the tab
+// they were last using (Dictionary, Grammar, Translator, …) instead of always
+// being bounced to "setup". Validated against the `Tab` union below before use.
+const TAB_STORAGE_KEY = "conlang-active-tab";
 
 function readPersistedBool(key: string, fallback: boolean): boolean {
   if (typeof window === "undefined") return fallback;
@@ -968,6 +972,22 @@ const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
   { id: "translator",     icon: Globe,        label: "Translator"     },
 ];
 
+// Set of all valid Tab values, derived from TABS so this stays in sync if a
+// new tab is added/removed. Used to gate persisted/cross-tab values before
+// they land in React state — anything unrecognised falls back to "setup".
+const TAB_IDS: ReadonlySet<Tab> = new Set(TABS.map(t => t.id));
+function isTab(value: unknown): value is Tab {
+  return typeof value === "string" && TAB_IDS.has(value as Tab);
+}
+function readPersistedTab(key: string, fallback: Tab): Tab {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (isTab(raw)) return raw;
+  } catch {}
+  return fallback;
+}
+
 // Categories shown in the "Function Words" tab — small closed-class words
 // that glue sentences together, plus adverbs and other modifier classes.
 const FUNCTION_WORD_GROUPS: { pos: string; label: string; sub: string }[] = [
@@ -987,7 +1007,7 @@ export default function ConlangStudioPage() {
   const { toast } = useToast();
   const qc = useQueryClient();
 
-  const [tab, setTab]                 = useState<Tab>("setup");
+  const [tab, setTab]                 = useState<Tab>(() => readPersistedTab(TAB_STORAGE_KEY, "setup"));
   const tabBarRef                     = useRef<HTMLDivElement | null>(null);
   const tabRefs                       = useRef<Record<string, HTMLButtonElement | null>>({});
   const [selectedSymbol, setSym]      = useState<StudioSymbol | null>(null);
@@ -1115,6 +1135,30 @@ export default function ConlangStudioPage() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
+  // Persist the active studio tab so reloads land back on Dictionary, Grammar,
+  // Translator, etc. instead of always snapping to "setup". Same shape as the
+  // SYNTAX_OPEN_STORAGE_KEY effect: write on every change, mirror cross-tab
+  // updates via the `storage` event, and tolerate localStorage being
+  // unavailable (private mode) so the studio still works.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TAB_STORAGE_KEY, tab);
+    } catch {}
+  }, [tab]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea && e.storageArea !== window.localStorage) return;
+      if (e.key !== TAB_STORAGE_KEY) return;
+      if (isTab(e.newValue)) {
+        const next = e.newValue;
+        setTab((prev) => (prev === next ? prev : next));
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   const playTimerRef                  = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Stop alphabet playback when user navigates away or unmounts
