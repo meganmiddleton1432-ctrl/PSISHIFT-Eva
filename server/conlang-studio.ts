@@ -1705,28 +1705,62 @@ function indicChar(tpl: number, rnd: () => number): TStroke[] {
 }
 
 function arabicChar(tpl: number, rnd: () => number): TStroke[] {
-  // Arabic / Persian — flowing baseline + loops + diacritical dots.
-  // NOTE: 'sweep' renders as Q midX,(y1 - bulge) — `cy` is the BULGE magnitude
-  // (positive = curve bulges UP from y1), NOT an absolute control-point Y.
-  // So Arabic strokes use small bulges for the gentle baseline and rely on
-  // dots above/below + loops for the recognizable script feel.
+  // Arabic / Persian — flowing Naskh-style baseline + loops + i'jam dots.
+  //
+  // Visual goals (matching real Arabic mashq / Naskh practice sheets):
+  //  - Baseline is a gentle, almost-straight cubic curve with a small
+  //    upward swell in the middle and a soft "kashida" tail dipping
+  //    down-and-right at the exit so glyphs read as wanting to connect.
+  //  - Dots (i'jam) are SMALL and TIGHTLY clustered (real i'jam dots
+  //    are barely the width of the pen nib, sitting close above the
+  //    body of the letter). Old code had r=2.6 with gap=9 which made
+  //    the dots blob and float far from the body.
+  //  - Letters like kaf / lam / mim use SMOOTH curved transitions
+  //    instead of right-angle corners so the script doesn't look
+  //    like a Latin alphabet pretending to be Arabic.
   const d = () => v(0, 3, rnd);
-  const dotRow = (n: number, cx: number, cy: number, gap = 9): TStroke[] => {
+  // Tight i'jam dot row — smaller radius, closer spacing, matches Naskh.
+  const dotRow = (n: number, cx: number, cy: number, gap = 6): TStroke[] => {
     const result: TStroke[] = [];
-    for (let i = 0; i < n; i++) result.push({ type:'dot', cx: cx + i * gap + d(), cy: cy + d(), r: 2.6, weight:'thick' });
+    // Center the cluster above/below the centroid of the body.
+    const startX = cx - ((n - 1) * gap) / 2;
+    for (let i = 0; i < n; i++) result.push({ type:'dot', cx: startX + i * gap + d(), cy: cy + d(), r: 1.9, weight:'thick' });
     return result;
   };
+  // i'jam triangle — tighter than before so it reads as ∴ not ∵ scattered.
   const dotTriangle = (cx: number, cy: number): TStroke[] => [
-    { type:'dot', cx: cx - 5 + d(), cy: cy + 4 + d(), r: 2.4, weight:'thick' },
-    { type:'dot', cx: cx + 5 + d(), cy: cy + 4 + d(), r: 2.4, weight:'thick' },
-    { type:'dot', cx: cx     + d(), cy: cy - 3 + d(), r: 2.4, weight:'thick' },
+    { type:'dot', cx: cx - 3.5 + d(), cy: cy + 2.5 + d(), r: 1.8, weight:'thick' },
+    { type:'dot', cx: cx + 3.5 + d(), cy: cy + 2.5 + d(), r: 1.8, weight:'thick' },
+    { type:'dot', cx: cx       + d(), cy: cy - 2.5 + d(), r: 1.8, weight:'thick' },
   ];
-  // Persian additions (پ چ ژ گ) — three dots arranged like a small ∴
+  // Flowing baseline: cubic curve with a gentle dip and a kashida-style
+  // tail-down at the right exit. The two control points create a soft S
+  // (entry hook up, exit hook down-right) which is what gives Arabic its
+  // unmistakable rhythm even at single-glyph scale.
   const baseline = (): TStroke => ({
-    type:'sweep', x1:14+d(), y1:58, x2:86+d(), y2:58, cx:50+d(), cy:6, weight:'thick',
+    type:'curve', weight:'thick',
+    x1: 12 + d(), y1: 58,
+    x2: 88 + d(), y2: 64,           // exit dips ~6px (kashida tail)
+    cx: 30 + d(), cy: 54,           // first control: slight upward swell entering
+    cx2: 70 + d(), cy2: 60,         // second control: gentle return toward baseline before tail
   });
+  // Flat baseline used by toothed letters — ends in a soft kashida hook.
   const flatBase = (x1=14, x2=86): TStroke => ({
-    type:'line', x1: x1+d(), y1:58, x2: x2+d(), y2:58, weight:'thick',
+    type:'curve', weight:'thick',
+    x1: x1 + d(), y1: 58,
+    x2: x2 + d(), y2: 60,
+    cx: x1 + (x2 - x1) * 0.35 + d(), cy: 57,
+    cx2: x1 + (x2 - x1) * 0.75 + d(), cy2: 59,
+  });
+  // Optional kashida tail — a smooth right-side flourish that drops below
+  // the baseline. Adds the "this letter wants to connect to the next one"
+  // feel that makes Arabic mashq look continuous rather than blocky.
+  const kashidaTail = (x = 86, y = 60): TStroke => ({
+    type:'curve', weight:'medium',
+    x1: x + d(), y1: y,
+    x2: x + 8 + d(), y2: y + 16,
+    cx: x + 4, cy: y + 4,
+    cx2: x + 8, cy2: y + 12,
   });
   switch (tpl % 19) {
     case 0: return [ // ب style — baseline + 1 dot below
@@ -1798,11 +1832,13 @@ function arabicChar(tpl: number, rnd: () => number): TStroke[] {
       { type:'loop', cx:36+d(), cy:46, r:8, weight:'thick' },
       ...dotRow(2, 30, 30),
     ];
-    case 14: return [ // ك / گ — angular kaf with hamza-like mark
-      { type:'line', x1:18+d(), y1:30, x2:64+d(), y2:30, weight:'thick' },
-      { type:'line', x1:64+d(), y1:30, x2:18+d(), y2:60, weight:'thick' },
-      { type:'line', x1:18+d(), y1:60, x2:80+d(), y2:60, weight:'thick' },
-      { type:'line', x1:38+d(), y1:36, x2:54+d(), y2:50, weight:'thin' },  // inner mark
+    case 14: return [ // ك / گ — flowing kaf: tall stroke that curves into the baseline
+      // Tall vertical that bows gently leftward (like a real kaf arm).
+      { type:'curve', x1:62+d(), y1:18, x2:18+d(), y2:60, cx:60+d(), cy:38, cx2:30+d(), cy2:60, weight:'thick' },
+      // Continuous baseline rolling out from the foot of the arm with a kashida exit.
+      { type:'curve', x1:18+d(), y1:60, x2:84+d(), y2:62, cx:40+d(), cy:58, cx2:74+d(), cy2:60, weight:'thick' },
+      // Inner hamza-style mark (the small ء sitting in the cup of the kaf).
+      { type:'curve', x1:38+d(), y1:38, x2:50+d(), y2:46, cx:46+d(), cy:36, cx2:50+d(), cy2:42, weight:'thin' },
     ];
     case 15: return [ // ل / لا — tall hook descender
       { type:'line', x1:30+d(), y1:18, x2:30+d(), y2:60, weight:'thick' },
@@ -3023,12 +3059,23 @@ function composeForStyle(
       // Connecting baseline kashida that extends past the body on both
       // sides, plus a small entry hook on the left and exit hook on the
       // right — the visual signature of a connected cursive script.
-      return [
-        { type: 'line', x1: 0, y1: 78, x2: 100, y2: 78, weight: 'medium' },
-        { type: 'curve', x1: 0,  y1: 78, x2: 18,  y2: 60, cx: 6,  cy: 68, weight: 'thin' },
-        ...strokes,
-        { type: 'curve', x1: 82, y1: 60, x2: 100, y2: 78, cx: 94, cy: 68, weight: 'thin' },
-      ];
+      //
+      // For Arabic-family inspirations the baseline becomes a gentle
+      // cubic curve (mashq style) instead of a flat line so the eye
+      // reads a continuous calligraphic ribbon rather than a ruled line.
+      const isArabic = family === 'arabic';
+      const baseLine: ConlangStroke = isArabic
+        ? { type: 'curve',
+            x1: 0,  y1: 78, x2: 100, y2: 80,
+            cx: 28, cy: 76, cx2: 72, cy2: 78, weight: 'thick' }
+        : { type: 'line', x1: 0, y1: 78, x2: 100, y2: 78, weight: 'medium' };
+      const entryHook: ConlangStroke = { type: 'curve', x1: 0,  y1: 78, x2: 18,  y2: 62, cx: 6,  cy: 70, weight: 'thin' };
+      // Exit kashida — for Arabic, dip down-right past the cell edge so
+      // the glyph visually wants to connect to the next one.
+      const exitHook: ConlangStroke = isArabic
+        ? { type: 'curve', x1: 82, y1: 64, x2: 100, y2: 86, cx: 92, cy: 72, cx2: 98, cy2: 80, weight: 'medium' }
+        : { type: 'curve', x1: 82, y1: 60, x2: 100, y2: 78, cx: 94, cy: 68, weight: 'thin' };
+      return [baseLine, entryHook, ...strokes, exitHook];
     }
     case 'hieroglyphic': {
       // Egyptian-style oval cartouche + interior accent. Always frames the

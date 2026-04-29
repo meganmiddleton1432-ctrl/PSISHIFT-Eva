@@ -20,13 +20,14 @@ import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
 import { speak as speakConlang } from "@/lib/conlang-tts";
 import { apiRequest } from "@/lib/queryClient";
 import { StoriesPanel, PoemsPanel } from "@/components/conlang-content-panels";
+import { FlashcardsPanel } from "@/components/conlang-flashcards";
 
 type ToolKind =
   | "calligraphy" | "brush" | "marker" | "pencil" | "eraser"
   // East-Asian calligraphy brushes
   | "sumi" | "kaisho" | "gyosho" | "sosho"
   | "reisho" | "tensho" | "maobi";
-type Mode = "write" | "chat" | "alphabet" | "handwriting" | "dictionary" | "phrases" | "stories" | "poems" | "particles" | "quiz";
+type Mode = "write" | "chat" | "alphabet" | "handwriting" | "dictionary" | "phrases" | "stories" | "poems" | "particles" | "quiz" | "flashcards";
 
 // ── conlang studio data shapes (mirror of the studio types) ──────────────
 interface StudioSymbol {
@@ -788,6 +789,7 @@ export default function NotebookPage() {
       {mode === "poems"       && <PoemsPanel       studio={studio} loading={studioLoading} />}
       {mode === "particles"   && <ParticlesPanel   studio={studio} loading={studioLoading} />}
       {mode === "quiz"        && <QuizPanel        studio={studio} loading={studioLoading} />}
+      {mode === "flashcards"  && <FlashcardsPanel  studio={studio} loading={studioLoading} speak={speakConlang} />}
     </div>
   );
 }
@@ -804,6 +806,7 @@ const MODES: { id: Mode; label: string; icon: typeof Pen }[] = [
   { id: "poems",       label: "Poems",       icon: Quote },
   { id: "particles",   label: "Particles",   icon: Sparkles },
   { id: "quiz",        label: "Quiz",        icon: Brain },
+  { id: "flashcards",  label: "Flashcards",  icon: Sparkles },
 ];
 
 // ── Chat panel (Eva chat experience embedded in the notebook) ─────────────
