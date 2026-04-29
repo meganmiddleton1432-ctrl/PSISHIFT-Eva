@@ -1699,9 +1699,664 @@
       "svgPath": "M 23.77,26.12 C 39.78,25.15 60.37,24.91 78.66,26.06 M 74.70,26.24 C 76.02,44.15 76.02,59.95 74.60,78.82 M 23.42,77.90 C 39.74,78.32 56.61,78.55 75.27,77.64 M 22.79,26.23 C 23.10,44.29 25.77,62.68 25.38,78.84"
     }
   ],
-  "grammar": [],
-  "particles": [],
-  "syntaxGuide": null,
+  "grammar": [
+    {
+      "id": "g001",
+      "category": "word-order",
+      "name": "Default word order",
+      "rule": "Sentences follow SVO order: subject, then verb, then object.",
+      "description": "SVO word order is the unmarked default in Aksha. Other orders are reserved for emphasis or poetic effect.",
+      "example": {
+        "conlang": "tu lo kha.",
+        "english": "I see the cat."
+      }
+    },
+    {
+      "id": "g002",
+      "category": "negation",
+      "name": "Postverbal negation particle",
+      "rule": "Negate a verb by appending the particle \"no\" after the verb.",
+      "description": "Negation in Aksha is suffixal in form but written as a free particle. The negator does not inflect.",
+      "example": {
+        "conlang": "tu lo no.",
+        "english": "I do not see."
+      }
+    },
+    {
+      "id": "g003",
+      "category": "tense",
+      "name": "Past tense via prefix \"bha-\"",
+      "rule": "Mark past tense by prefixing the verb with \"bha-\".",
+      "description": "Past tense in Aksha attaches as a verbal prefix. The vowel of the prefix never assimilates.",
+      "example": {
+        "conlang": "tu bha-lo kha.",
+        "english": "I saw the cat."
+      }
+    },
+    {
+      "id": "g004",
+      "category": "tense",
+      "name": "Future tense via suffix \"-ru\"",
+      "rule": "Mark future tense by suffixing the verb with \"-ru\".",
+      "description": "The future suffix is invariant and stress-attracting.",
+      "example": {
+        "conlang": "tu lo-ru kha.",
+        "english": "I will see the cat."
+      }
+    },
+    {
+      "id": "g005",
+      "category": "aspect",
+      "name": "Continuous aspect via reduplication",
+      "rule": "Reduplicate the first syllable of the verb to mark continuous (ongoing) aspect.",
+      "description": "Reduplication is partial: only the onset+vowel of the first syllable copies. Used heavily in narration.",
+      "example": {
+        "conlang": "tu lolo kha.",
+        "english": "I am seeing the cat."
+      }
+    },
+    {
+      "id": "g006",
+      "category": "aspect",
+      "name": "Perfective via \"-ka\" suffix",
+      "rule": "Add \"-ka\" to mark a completed action.",
+      "description": "Perfective aspect emphasises that the action is complete and its effect persists.",
+      "example": {
+        "conlang": "tu lo-ka kha.",
+        "english": "I have seen the cat."
+      }
+    },
+    {
+      "id": "g007",
+      "category": "pronouns",
+      "name": "Pronoun system",
+      "rule": "Pronouns: tu (I), shi (you), ra (he/she/it), tuna (we), shina (you-pl), rana (they). No gender distinction.",
+      "description": "Aksha has a six-pronoun system with no grammatical gender. Plural is formed by suffixing -na.",
+      "example": {
+        "conlang": "tuna lo kha.",
+        "english": "We see the cat."
+      }
+    },
+    {
+      "id": "g008",
+      "category": "pluralization",
+      "name": "Plural via reduplication of final syllable",
+      "rule": "Form plural nouns by repeating the final syllable.",
+      "description": "Plural marking on nouns is morphological and obligatory in counted contexts.",
+      "example": {
+        "conlang": "khakha",
+        "english": "cats"
+      }
+    },
+    {
+      "id": "g009",
+      "category": "questions",
+      "name": "Yes/no questions via final \"ma\"",
+      "rule": "Turn any statement into a yes/no question by appending the particle \"ma\" at the end.",
+      "description": "Question intonation is unnecessary; the particle does the work.",
+      "example": {
+        "conlang": "tu lo kha ma?",
+        "english": "Do I see the cat?"
+      }
+    },
+    {
+      "id": "g010",
+      "category": "questions",
+      "name": "Wh-questions in situ",
+      "rule": "Wh-words (what, where, who) stay in their normal sentence position. Add \"ma\" at end for emphasis.",
+      "description": "Wh-words do not front. They simply replace the constituent being questioned.",
+      "example": {
+        "conlang": "tu lo kana ma?",
+        "english": "I see what?"
+      }
+    },
+    {
+      "id": "g011",
+      "category": "possession",
+      "name": "Possession via \"no\" particle",
+      "rule": "Express possession with \"X no Y\" meaning \"Y of X\" (X possesses Y).",
+      "description": "The possessor precedes the possessed, joined by the genitive particle \"no\".",
+      "example": {
+        "conlang": "tu no kha",
+        "english": "my cat"
+      }
+    },
+    {
+      "id": "g012",
+      "category": "agreement",
+      "name": "No subject-verb agreement",
+      "rule": "Verbs do not agree with their subject in person or number.",
+      "description": "Verbs are uninflected for agreement. Person and number are read off the pronoun or noun.",
+      "example": {
+        "conlang": "tuna lo.",
+        "english": "We see."
+      }
+    },
+    {
+      "id": "g013",
+      "category": "comparison",
+      "name": "Comparative via \"ki\" + adjective",
+      "rule": "Use \"ki ADJ\" before a noun phrase to express \"more ADJ than\".",
+      "description": "Comparison uses a free morpheme; the standard of comparison is introduced by \"kara\" (from).",
+      "example": {
+        "conlang": "tu ki tira shi kara.",
+        "english": "I am bigger than you."
+      }
+    },
+    {
+      "id": "g014",
+      "category": "comparison",
+      "name": "Superlative via \"kima\"",
+      "rule": "Use \"kima ADJ\" to mean \"most ADJ\".",
+      "description": "Superlative is built on the comparative morpheme plus the emphatic \"ma\".",
+      "example": {
+        "conlang": "ra kima tira.",
+        "english": "They are the biggest."
+      }
+    },
+    {
+      "id": "g015",
+      "category": "conditionals",
+      "name": "Conditional via \"ba\" particle",
+      "rule": "Conditional clauses end with \"ba\" before the main clause.",
+      "description": "The \"if\" clause comes first and is closed by \"ba\"; the consequent follows directly.",
+      "example": {
+        "conlang": "shi lo ba, tu lo.",
+        "english": "If you see, I see."
+      }
+    },
+    {
+      "id": "g016",
+      "category": "particles",
+      "name": "Topic marker \"wa\"",
+      "rule": "Mark the topic of a sentence by adding \"wa\" after it.",
+      "description": "Topics are typically fronted. The marker establishes the discourse topic distinct from the grammatical subject.",
+      "example": {
+        "conlang": "kha wa, tu lo.",
+        "english": "As for the cat, I see it."
+      }
+    },
+    {
+      "id": "g017",
+      "category": "evidentiality",
+      "name": "Evidential suffix \"-mi\" for hearsay",
+      "rule": "Suffix \"-mi\" on a verb indicates the speaker did not witness the action directly.",
+      "description": "Evidential marking is optional but socially expected when reporting second-hand information.",
+      "example": {
+        "conlang": "ra lo-mi kha.",
+        "english": "They (allegedly) see the cat."
+      }
+    },
+    {
+      "id": "g018",
+      "category": "evidentiality",
+      "name": "Direct evidence suffix \"-da\"",
+      "rule": "Suffix \"-da\" indicates direct sensory evidence.",
+      "description": "Used to add credibility; common in testimony, scientific report, and oath.",
+      "example": {
+        "conlang": "tu lo-da kha.",
+        "english": "I saw the cat (with my own eyes)."
+      }
+    },
+    {
+      "id": "g019",
+      "category": "case",
+      "name": "Accusative marker \"-n\"",
+      "rule": "Mark direct objects with \"-n\" suffix.",
+      "description": "Case marking is suffixal. Animate and inanimate objects are marked identically.",
+      "example": {
+        "conlang": "tu lo khan.",
+        "english": "I see the cat (object)."
+      }
+    },
+    {
+      "id": "g020",
+      "category": "case",
+      "name": "Dative marker \"-ti\"",
+      "rule": "Mark indirect objects/recipients with \"-ti\".",
+      "description": "The dative marks goals, recipients, and benefactives.",
+      "example": {
+        "conlang": "tu gava khati.",
+        "english": "I give to the cat."
+      }
+    },
+    {
+      "id": "g021",
+      "category": "numbers",
+      "name": "Numerals precede the noun",
+      "rule": "Place number words directly before the noun. No measure word needed.",
+      "description": "Numbers do not require a classifier. The number agrees in form with neither the noun nor the verb.",
+      "example": {
+        "conlang": "sha kha",
+        "english": "three cats"
+      }
+    },
+    {
+      "id": "g022",
+      "category": "particles",
+      "name": "Polite particle \"su\"",
+      "rule": "Append \"su\" at the end of a sentence to mark politeness or deference.",
+      "description": "Politeness is encoded morphologically through a sentence-final particle, not through verb morphology.",
+      "example": {
+        "conlang": "tu lo kha su.",
+        "english": "I see the cat (politely)."
+      }
+    },
+    {
+      "id": "g023",
+      "category": "agreement",
+      "name": "Adjectives invariant",
+      "rule": "Adjectives do not inflect for number, gender, or case.",
+      "description": "Adjectival morphology is null. Adjectives precede the noun they modify.",
+      "example": {
+        "conlang": "tira kha",
+        "english": "big cat"
+      }
+    },
+    {
+      "id": "g024",
+      "category": "tense",
+      "name": "Aspect via free particles",
+      "rule": "Aspectual nuance is carried by free particles (\"ka\", \"lu\", \"to\") rather than tone.",
+      "description": "In atonal mode, aspectual particles attach optionally before the verb.",
+      "example": {
+        "conlang": "tu lu lo kha.",
+        "english": "I habitually see the cat."
+      }
+    },
+    {
+      "id": "g025",
+      "category": "article",
+      "name": "Indefinite article \"ka\" before nouns",
+      "rule": "Use the indefinite article \"ka\" before a singular noun to mark \"a/an\" — an unspecified, first-mention referent.",
+      "description": "Indefiniteness in Aksha is marked overtly. \"ka\" is invariant, never inflects, and always immediately precedes the noun (or its preceding adjective). Drop it for mass nouns and bare plurals when the meaning is generic.",
+      "example": {
+        "conlang": "tu lo ka kha.",
+        "english": "I see a cat."
+      }
+    },
+    {
+      "id": "g026",
+      "category": "article",
+      "name": "Definite article \"la\" before nouns",
+      "rule": "Use the definite article \"la\" before a noun to mark \"the\" — a known, previously-mentioned, or contextually unique referent.",
+      "description": "\"la\" sits in the same slot as \"ka\" and is mutually exclusive with it. Both fall away in vocative address (calling someone) and in proverbs.",
+      "example": {
+        "conlang": "tu lo la kha.",
+        "english": "I see the cat."
+      }
+    },
+    {
+      "id": "g027",
+      "category": "article",
+      "name": "Demonstrative articles \"to / na\"",
+      "rule": "Use \"to\" for proximal \"this\" and \"na\" for distal \"that\" before a noun. They replace (do not stack with) \"ka\"/\"la\".",
+      "description": "Demonstratives are pure determiners — they do not also serve as standalone pronouns. To say \"this one\", use the demonstrative + a generic placeholder noun (\"ra\"-thing).",
+      "example": {
+        "conlang": "tu lo to kha.",
+        "english": "I see this cat."
+      }
+    },
+    {
+      "id": "g028",
+      "category": "adverbs",
+      "name": "Adverb formation via \"-li\" suffix",
+      "rule": "Form an adverb from any adjective by suffixing \"-li\" (e.g. \"tira\" big → \"tirali\" greatly).",
+      "description": "Adverb derivation in Aksha is fully productive: ANY adjective can become an adverb. The suffix is invariant and stress-neutral. Inherent adverbs (here, now, often) take no suffix.",
+      "example": {
+        "conlang": "tu lo-ru tirali.",
+        "english": "I will see greatly / very much."
+      }
+    },
+    {
+      "id": "g029",
+      "category": "adverbs",
+      "name": "Adverb placement: immediately after the verb",
+      "rule": "Manner adverbs follow the verb directly. Time and place adverbs front the clause; frequency adverbs sit between subject and verb.",
+      "description": "Adverb position carries scope. Sentence-initial = sets the scene; pre-verbal = quantifies the action; post-verbal = describes the manner.",
+      "example": {
+        "conlang": "bito, tu mira lo kila kha.",
+        "english": "Today, I always see the cat quickly."
+      }
+    },
+    {
+      "id": "g030",
+      "category": "tense",
+      "name": "Present perfect via prefix \"gha-\"",
+      "rule": "Mark the present perfect (\"have done\") by prefixing the verb with \"gha-\".",
+      "description": "The present perfect connects a past event to the present moment. Compatible with the perfective suffix \"-ka\" for emphasis on completion.",
+      "example": {
+        "conlang": "tu gha-lo kha.",
+        "english": "I have seen the cat."
+      }
+    },
+    {
+      "id": "g031",
+      "category": "tense",
+      "name": "Pluperfect via \"bha-…-ka\"",
+      "rule": "Combine the past prefix \"bha-\" with the perfective suffix \"-ka\" to mark the pluperfect (\"had done\").",
+      "description": "The pluperfect places one past event before another. The two morphemes wrap the verb root and never invert.",
+      "example": {
+        "conlang": "tu bha-lo-ka kha.",
+        "english": "I had seen the cat."
+      }
+    },
+    {
+      "id": "g032",
+      "category": "tense",
+      "name": "Future perfect via \"-ru-ka\"",
+      "rule": "Combine the future suffix \"-ru\" with the perfective suffix \"-ka\" (in that order) to mark the future perfect (\"will have done\").",
+      "description": "Future perfect projects a completed event into a future reference time. Order is strict: tense suffix first, aspect suffix second.",
+      "example": {
+        "conlang": "tu lo-ru-ka kha.",
+        "english": "I will have seen the cat."
+      }
+    },
+    {
+      "id": "g033",
+      "category": "tense",
+      "name": "Past progressive via \"bha-\" + reduplication",
+      "rule": "Combine the past prefix \"bha-\" with first-syllable reduplication to mark the past progressive (\"was doing\").",
+      "description": "Reduplication carries continuous aspect; the prefix anchors it in the past. Stacking is the only way to express ongoing past action.",
+      "example": {
+        "conlang": "tu bha-lolo kha.",
+        "english": "I was seeing the cat."
+      }
+    },
+    {
+      "id": "g034",
+      "category": "tense",
+      "name": "Habitual past via free particle \"lu\" + \"bha-\"",
+      "rule": "Place the habitual particle \"lu\" before a past-tense verb to mark the habitual past (\"used to do\").",
+      "description": "Habitual aspect in the past is two morphemes deep: \"lu\" carries the habituality, \"bha-\" anchors the time. Without \"bha-\", \"lu\" reads as present habitual.",
+      "example": {
+        "conlang": "tu lu bha-lo kha.",
+        "english": "I used to see the cat."
+      }
+    }
+  ],
+  "particles": [
+    {
+      "id": "p001",
+      "symbolId": "sym-019",
+      "romanization": "de",
+      "pronunciation": "duh",
+      "ttsText": "duh",
+      "function": "Possessive / modifier marker",
+      "whenToUse": "Place between two nouns to show possession or modification, like English \"of\" or \"'s\". Reads as \"Y of X\" with X as possessor.",
+      "position": "between-words",
+      "examples": [
+        {
+          "conlang": "tu de kha",
+          "english": "my cat (the cat of me)"
+        },
+        {
+          "conlang": "shi de mira",
+          "english": "your house"
+        }
+      ]
+    },
+    {
+      "id": "p002",
+      "symbolId": "sym-003",
+      "romanization": "le",
+      "pronunciation": "leh",
+      "ttsText": "leh",
+      "function": "Completion / change-of-state marker",
+      "whenToUse": "Add after a verb to mark that the action is completed or that a new state has begun. Like \"already\" or perfect aspect in English.",
+      "position": "verb-suffix",
+      "examples": [
+        {
+          "conlang": "tu lo le kha",
+          "english": "I have seen the cat."
+        },
+        {
+          "conlang": "shi kana le mira",
+          "english": "You have built the house."
+        }
+      ]
+    },
+    {
+      "id": "p003",
+      "symbolId": "sym-034",
+      "romanization": "ma",
+      "pronunciation": "mah",
+      "ttsText": "mah",
+      "function": "Yes/no question particle",
+      "whenToUse": "Add at the end of any statement to turn it into a yes/no question. No intonation change required.",
+      "position": "sentence-final",
+      "examples": [
+        {
+          "conlang": "tu lo kha ma?",
+          "english": "Do I see the cat?"
+        },
+        {
+          "conlang": "shi kana mira ma?",
+          "english": "Are you building the house?"
+        }
+      ]
+    },
+    {
+      "id": "p004",
+      "symbolId": "sym-013",
+      "romanization": "ba",
+      "pronunciation": "bah",
+      "ttsText": "bah",
+      "function": "Suggestion / softening particle",
+      "whenToUse": "Add at the end to soften a request or make a suggestion (\"let's ..., \"why don't we ...\"). Less direct than a command.",
+      "position": "sentence-final",
+      "examples": [
+        {
+          "conlang": "tuna lo kha ba.",
+          "english": "Let's go see the cat."
+        },
+        {
+          "conlang": "shi kana ba.",
+          "english": "Why don't you build it?"
+        }
+      ]
+    },
+    {
+      "id": "p005",
+      "symbolId": "sym-005",
+      "romanization": "ne",
+      "pronunciation": "nay",
+      "ttsText": "nay",
+      "function": "Continuing question / \"and you?\"",
+      "whenToUse": "Append at end to bounce a question back to the listener, or to indicate the speaker is mulling something over.",
+      "position": "sentence-final",
+      "examples": [
+        {
+          "conlang": "tu lo. shi ne?",
+          "english": "I see. And you?"
+        },
+        {
+          "conlang": "kha tira ne?",
+          "english": "The cat is big, right?"
+        }
+      ]
+    },
+    {
+      "id": "p006",
+      "symbolId": "sym-014",
+      "romanization": "a",
+      "pronunciation": "ah",
+      "ttsText": "ah",
+      "function": "Mild exclamation / emphasis",
+      "whenToUse": "Adds warmth or emphasis to a statement, like an exclamation point that softens rather than shouts.",
+      "position": "sentence-final",
+      "examples": [
+        {
+          "conlang": "tira a!",
+          "english": "How big!"
+        },
+        {
+          "conlang": "tu lo kha a!",
+          "english": "Oh, I see the cat!"
+        }
+      ]
+    },
+    {
+      "id": "p007",
+      "symbolId": "sym-004",
+      "romanization": "wa",
+      "pronunciation": "wah",
+      "ttsText": "wah",
+      "function": "Topic marker",
+      "whenToUse": "Place after a noun phrase to mark it as the topic the rest of the sentence comments on. Useful when topic ≠ grammatical subject.",
+      "position": "noun-suffix",
+      "examples": [
+        {
+          "conlang": "kha wa, tu lo ra.",
+          "english": "As for the cat, I see it."
+        },
+        {
+          "conlang": "mira wa, tira.",
+          "english": "As for the house, it is big."
+        }
+      ]
+    },
+    {
+      "id": "p008",
+      "symbolId": "sym-028",
+      "romanization": "mo",
+      "pronunciation": "moh",
+      "ttsText": "moh",
+      "function": "Inclusive \"also / too\"",
+      "whenToUse": "Add after a noun phrase to mean \"also\" or \"too\". Similar to Japanese も or English \"X also\".",
+      "position": "noun-suffix",
+      "examples": [
+        {
+          "conlang": "tu mo lo kha.",
+          "english": "I also see the cat."
+        },
+        {
+          "conlang": "shi mo tira.",
+          "english": "You are big too."
+        }
+      ]
+    },
+    {
+      "id": "p009",
+      "symbolId": "sym-011",
+      "romanization": "no",
+      "pronunciation": "noh",
+      "ttsText": "noh",
+      "function": "Negation particle",
+      "whenToUse": "Place after a verb to negate it. Does not inflect.",
+      "position": "verb-suffix",
+      "examples": [
+        {
+          "conlang": "tu lo no kha.",
+          "english": "I do not see the cat."
+        },
+        {
+          "conlang": "shi kana no.",
+          "english": "You are not building."
+        }
+      ]
+    },
+    {
+      "id": "p010",
+      "symbolId": "sym-006",
+      "romanization": "su",
+      "pronunciation": "soo",
+      "ttsText": "soo",
+      "function": "Polite / deferential marker",
+      "whenToUse": "Append at the end of any sentence to mark politeness, deference, or formal register.",
+      "position": "sentence-final",
+      "examples": [
+        {
+          "conlang": "tu lo kha su.",
+          "english": "I see the cat (politely)."
+        },
+        {
+          "conlang": "gava su.",
+          "english": "Please give (it)."
+        }
+      ]
+    },
+    {
+      "id": "p011",
+      "symbolId": "sym-026",
+      "romanization": "mi",
+      "pronunciation": "mee",
+      "ttsText": "mee",
+      "function": "Hearsay / indirect evidence marker",
+      "whenToUse": "Suffix on a verb to signal that the speaker did not witness the action — they heard it from someone else.",
+      "position": "verb-suffix",
+      "examples": [
+        {
+          "conlang": "ra lo mi kha.",
+          "english": "They (allegedly) see the cat."
+        },
+        {
+          "conlang": "shi kana mi mira.",
+          "english": "You reportedly built the house."
+        }
+      ]
+    },
+    {
+      "id": "p012",
+      "symbolId": "sym-023",
+      "romanization": "da",
+      "pronunciation": "dah",
+      "ttsText": "dah",
+      "function": "Direct evidence marker",
+      "whenToUse": "Suffix on a verb to assert that the speaker witnessed the action with their own senses. Used in oaths and testimony.",
+      "position": "verb-suffix",
+      "examples": [
+        {
+          "conlang": "tu lo da kha.",
+          "english": "I saw the cat (with my own eyes)."
+        },
+        {
+          "conlang": "tu kana da mira.",
+          "english": "I built the house myself."
+        }
+      ]
+    }
+  ],
+  "syntaxGuide": {
+    "wordOrder": "SVO",
+    "title": "SVO word order — Subject + Verb + Object",
+    "pattern": "Subject + Verb + Object",
+    "overview": "Sentences place the subject first, then the verb, then the object. This is the order English uses, and it puts the action right after the actor for quick comprehension.",
+    "rules": [
+      "Default order: Subject + Verb + Object. Other orders are reserved for emphasis or poetry.",
+      "Adjectives precede the nouns they modify (e.g. \"tira kha\" = \"big cat\").",
+      "Numbers also precede the noun, with no measure word required (e.g. \"sha kha\" = \"three cats\").",
+      "Particles (ma, ba, ne, su) attach at the end of the sentence; modifier particles (de, wa, mo) attach to the noun phrase they affect.",
+      "Articles precede nouns: \"ka\" (a/an, indefinite), \"la\" (the, definite), \"to\" (this, proximal), \"na\" (that, distal). Mass nouns and bare generic plurals can drop the article.",
+      "Tense morphology stacks predictably: prefix \"bha-\" (past), \"gha-\" (present perfect); suffix \"-ru\" (future); combine to form pluperfect (\"bha-…-ka\") and future perfect (\"-ru-ka\"). Aspect rides on top via reduplication (continuous) or \"-ka\" (perfective).",
+      "Adverbs derive from adjectives by suffixing \"-li\". Manner adverbs follow the verb; frequency adverbs sit between subject and verb; time/place adverbs front the clause.",
+      "There is no tone — aspect is signaled exclusively through free particles and verb morphology."
+    ],
+    "examples": [
+      {
+        "conlang": "tu lo kha.",
+        "english": "I see the cat.",
+        "breakdown": "[I] [see] [the cat]"
+      },
+      {
+        "conlang": "shi kana mira.",
+        "english": "You build a house.",
+        "breakdown": "[you] [build] [a house]"
+      },
+      {
+        "conlang": "ra gava pira.",
+        "english": "They give a gift.",
+        "breakdown": "[they] [give] [a gift]"
+      }
+    ],
+    "pitfalls": [
+      "Do not place the verb in the wrong slot. SVO is strict in unmarked sentences — out-of-order constituents read as poetic, archaic, or emphatic.",
+      "Do not stack articles. \"ka la kha\" is ungrammatical — pick exactly one of {ka, la, to, na} per noun phrase.",
+      "Do not invert tense morpheme order. Past prefix → root → aspect suffix → future suffix; the \"bha-…-ka\" wrap and the \"-ru-ka\" sequence are fixed.",
+      "Do not stick \"-li\" on inherent adverbs (here, now, often). The suffix only derives adverbs from adjectives.",
+      "Do not omit the topic marker when the topic differs from the grammatical subject — the listener will assume topic = subject."
+    ]
+  },
   "dictionary": [
     {
       "id": "w10001",
@@ -428570,9 +429225,9 @@
       ]
     }
   ],
-  "status": "complete",
+  "status": "dictionary",
   "createdAt": 1777445418138,
-  "lastModified": 1777471276417,
+  "lastModified": 1777475257216,
   "glyphComplexityVersion": 5,
   "pronunciationVersion": 2,
   "handwrittenPathsVersion": 1

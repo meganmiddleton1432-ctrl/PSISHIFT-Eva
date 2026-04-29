@@ -469,12 +469,16 @@ function ParticleCard({
 // ── Syntax guide card ──────────────────────────────────────────────────────
 
 function SyntaxGuideCard({
-  guide, ttsLang, open, onToggle,
+  guide, ttsLang, open, onToggle, symbolMap, wordLookup, onGlyphClick, viewMode,
 }: {
   guide: SyntaxGuide;
   ttsLang: string;
   open: boolean;
   onToggle: () => void;
+  symbolMap: Map<string, StudioSymbol>;
+  wordLookup: Map<string, ConlangWordEntry>;
+  onGlyphClick: (s: StudioSymbol) => void;
+  viewMode: ViewMode;
 }) {
   return (
     <Card className="border-violet-400/30 bg-violet-500/5" data-testid="syntax-guide">
@@ -513,11 +517,20 @@ function SyntaxGuideCard({
                 className="rounded-md bg-background/60 px-3 py-2 border border-border/30 cursor-pointer hover:border-violet-400/40"
                 onClick={() => speak(ex.conlang, ttsLang)}
                 data-testid={`syntax-example-${i}`}>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-mono text-violet-300">{ex.conlang}</span>
-                  <Volume2 className="h-3 w-3 text-muted-foreground/40" />
+                <div className="flex items-start justify-between gap-2">
+                  <ConlangSentence
+                    conlang={ex.conlang}
+                    lookup={wordLookup}
+                    symbolMap={symbolMap}
+                    ttsLang={ttsLang}
+                    onGlyphClick={onGlyphClick}
+                    testId={`syntax-example-sentence-${i}`}
+                    glyphSize={20}
+                    viewMode={viewMode}
+                  />
+                  <Volume2 className="h-3 w-3 text-muted-foreground/40 mt-1 shrink-0" />
                 </div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">{ex.english}</div>
+                <div className="text-[11px] text-muted-foreground mt-1">{ex.english}</div>
                 <div className="text-[10px] text-muted-foreground/70 font-mono mt-0.5">{ex.breakdown}</div>
               </div>
             ))}
@@ -1514,6 +1527,10 @@ export default function ConlangStudioPage() {
                   ttsLang={ttsLang}
                   open={syntaxOpen}
                   onToggle={() => setSyntaxOpen(o => !o)}
+                  symbolMap={symbolMap}
+                  wordLookup={wordLookup}
+                  onGlyphClick={(s) => setSym(s)}
+                  viewMode={viewMode}
                 />
               )}
               {filteredGrammar.length > 0 ? filteredGrammar.map(rule => (
