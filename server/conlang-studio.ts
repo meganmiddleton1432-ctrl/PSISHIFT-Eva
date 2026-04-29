@@ -88,8 +88,12 @@ export interface ConlangStudioData {
   status: 'setup' | 'symbols' | 'grammar' | 'dictionary' | 'complete';
   createdAt: number;
   lastModified: number;
-  /** Schema marker for the tonal-mark migration. Bumped to 2 once all
-   *  pronunciations have been re-tonified for the language family. */
+  /** Schema marker for the tonal-mark migration. Bumped each time the tone
+   *  application logic changes in a way that should retroactively re-tonify
+   *  every stored pronunciation. v3: pickToneClass and pickTtsLang now honour
+   *  the explicit `toneLanguage` toggle, so every existing studio that had
+   *  the toggle on (with non-tonal inspirations) needs its pronunciations
+   *  re-generated as a real tonal system. */
   pronunciationVersion?: number;
   /** Schema marker for the per-family glyph enrichment pass. Bumped to 2
    *  once every stored symbol has had family-appropriate decorative
@@ -203,7 +207,7 @@ function migrateInjectFunctionWords(data: ConlangStudioData): ConlangStudioData 
   // Index existing entries by (english + pos) so we never overwrite or duplicate.
   const seen = new Set<string>();
   for (const e of data.dictionary) seen.add(`${e.english.toLowerCase()}::${e.partOfSpeech}`);
-  const toneClass = pickToneClass(data.inspirations);
+  const toneClass = pickToneClass(data.inspirations, data.toneLanguage);
   const additions: DictionaryEntry[] = [];
   // Per-level counters for stable IDs that don't collide with the existing
   // generator's "w<level><idNum>" scheme.
@@ -900,23 +904,62 @@ const SCRIPT_STYLE_DEFAULT_TTS: Record<string, string> = {
  *   3. Otherwise fall back to the first inspiration that maps to anything.
  *   4. Otherwise en-US.
  */
-export function pickTtsLang(inspirations: string[], scriptStyle: string = ''): string {
+// BCP-47 voices that can natively speak contrastive pitch tones from Latin
+// pinyin / diacritic pronunciations. Browser zh-CN voices (and Cantonese
+// zh-TW / zh-HK) read tone-marked pinyin reasonably well; Korean / Japanese
+// pitch-accent voices do not. Kept narrow on purpose so we always pick a
+// voice that ACTUALLY pronounces the marks.
+const TONAL_VOICE_BY_INSPIRATION: Record<string, string> = {
+  'Cantonese': 'zh-TW',
+  'Vietnamese': 'zh-CN', // no widely-installed vi-VN voice; Mandarin is the closest tonal fallback
+  'Thai':       'zh-CN', // same reason; better than a flat en-US
+};
+
+export function pickTtsLang(
+  inspirations: string[],
+  scriptStyle: string = '',
+  toneLanguage?: boolean,
+): string {
   const families = SCRIPT_STYLE_TO_FAMILIES[scriptStyle] ?? [];
+  let chosen: string | null = null;
 
   if (families.length > 0) {
     for (const insp of inspirations) {
       const lang = INSPIRATION_TO_TTS[insp];
       if (!lang) continue;
       const fam = TTS_LANG_TO_FAMILY[lang];
-      if (fam && families.includes(fam)) return lang;
+      if (fam && families.includes(fam)) { chosen = lang; break; }
     }
-    if (SCRIPT_STYLE_DEFAULT_TTS[scriptStyle]) return SCRIPT_STYLE_DEFAULT_TTS[scriptStyle];
+    if (!chosen && SCRIPT_STYLE_DEFAULT_TTS[scriptStyle]) {
+      chosen = SCRIPT_STYLE_DEFAULT_TTS[scriptStyle];
+    }
   }
 
-  for (const insp of inspirations) {
-    if (INSPIRATION_TO_TTS[insp]) return INSPIRATION_TO_TTS[insp];
+  if (!chosen) {
+    for (const insp of inspirations) {
+      if (INSPIRATION_TO_TTS[insp]) { chosen = INSPIRATION_TO_TTS[insp]; break; }
+    }
   }
-  return 'en-US';
+
+  if (!chosen) chosen = 'en-US';
+
+  // When the user marked the language as tonal, route audio through a
+  // tone-capable voice so the diacritic tone marks (ā á ǎ à) actually get
+  // pronounced as pitch contours instead of being letter-spelled. zh-CN
+  // is the canonical fallback because Mandarin voices read pinyin-with-
+  // tone-marks gracefully on every major browser.
+  if (toneLanguage === true) {
+    // Already a tonal voice? Keep it.
+    if (chosen === 'zh-CN' || chosen === 'zh-TW') return chosen;
+    // Prefer a tonal voice from the user's own inspirations first.
+    for (const insp of inspirations) {
+      const v = TONAL_VOICE_BY_INSPIRATION[insp];
+      if (v) return v;
+    }
+    return 'zh-CN';
+  }
+
+  return chosen;
 }
 
 // ── Eva-as-language-architect ──────────────────────────────────────────────
@@ -1285,7 +1328,7 @@ export function applyParticleOverridesToSyntaxGuide(
 function migrateTtsLangToMatchScript(data: ConlangStudioData): ConlangStudioData {
   if (data.ttsLangPinned === true) return data;
   try {
-    const desired = pickTtsLang(data.inspirations || [], data.scriptStyle || '');
+    const desired = pickTtsLang(data.inspirations || [], data.scriptStyle || '', data.toneLanguage);
     if (desired === data.ttsLang) return data;
     const migrated: ConlangStudioData = { ...data, ttsLang: desired };
     saveStudio(migrated);
@@ -1310,21 +1353,37 @@ export type ToneClass =
   | 'mandarin' | 'cantonese' | 'pitchAccent' | 'indic' | 'semitic'
   | 'slavic' | 'greek' | 'latin' | 'plain';
 
-export function pickToneClass(inspirations: string[]): ToneClass {
+// Tone classes that produce contrastive pitch contours — i.e. the language
+// is genuinely "tonal" in the linguistic sense (pitch carries meaning).
+const TONAL_CLASSES = new Set<ToneClass>(['mandarin', 'cantonese', 'pitchAccent']);
+
+export function pickToneClass(
+  inspirations: string[],
+  toneLanguage?: boolean,
+): ToneClass {
   const set = new Set(inspirations.map(s => s.toLowerCase()));
-  if (set.has('mandarin') || set.has('chinese')) return 'mandarin';
-  if (set.has('cantonese') || set.has('vietnamese') || set.has('thai')) return 'cantonese';
-  if (set.has('japanese') || set.has('korean')) return 'pitchAccent';
-  if (set.has('hindi') || set.has('sanskrit') || set.has('bengali') || set.has('tamil'))
-    return 'indic';
-  if (set.has('arabic') || set.has('persian') || set.has('hebrew') || set.has('farsi'))
-    return 'semitic';
-  if (set.has('russian') || set.has('ukrainian') || set.has('polish') || set.has('czech'))
-    return 'slavic';
-  if (set.has('greek')) return 'greek';
-  if (set.has('latin') || set.has('italian') || set.has('spanish') || set.has('french'))
-    return 'latin';
-  return 'plain';
+  let cls: ToneClass = 'plain';
+  if (set.has('mandarin') || set.has('chinese')) cls = 'mandarin';
+  else if (set.has('cantonese') || set.has('vietnamese') || set.has('thai')) cls = 'cantonese';
+  else if (set.has('japanese') || set.has('korean')) cls = 'pitchAccent';
+  else if (set.has('hindi') || set.has('sanskrit') || set.has('bengali') || set.has('tamil'))
+    cls = 'indic';
+  else if (set.has('arabic') || set.has('persian') || set.has('hebrew') || set.has('farsi'))
+    cls = 'semitic';
+  else if (set.has('russian') || set.has('ukrainian') || set.has('polish') || set.has('czech'))
+    cls = 'slavic';
+  else if (set.has('greek')) cls = 'greek';
+  else if (set.has('latin') || set.has('italian') || set.has('spanish') || set.has('french'))
+    cls = 'latin';
+
+  // Honour the explicit user toggle. The "Tonal language" switch in Setup is
+  // the canonical source of truth — when the user says yes, we MUST produce
+  // a real tonal system (4-tone Mandarin-style by default) regardless of
+  // which inspirations they picked. When they say no, strip any tonal class
+  // back to a flat 'plain' system.
+  if (toneLanguage === true && !TONAL_CLASSES.has(cls)) return 'mandarin';
+  if (toneLanguage === false && TONAL_CLASSES.has(cls)) return 'plain';
+  return cls;
 }
 
 const ACUTE: Record<string, string>  = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú' };
@@ -3918,15 +3977,20 @@ function buildConlangWord(
  * Re-tonify pronunciations on every dictionary entry & symbol ttsText.
  * Idempotent (won't double-tone). Bumps `pronunciationVersion` to 2.
  */
+const PRONUNCIATION_VERSION = 3;
+
 export function migratePronunciations(data: ConlangStudioData): boolean {
-  if (data.pronunciationVersion === 2) return false;
+  if ((data.pronunciationVersion ?? 0) >= PRONUNCIATION_VERSION) return false;
   if (data.dictionary.length === 0 && data.symbols.length === 0) {
-    data.pronunciationVersion = 2;
+    data.pronunciationVersion = PRONUNCIATION_VERSION;
     return true;
   }
-  const toneClass = pickToneClass(data.inspirations);
+  const toneClass = pickToneClass(data.inspirations, data.toneLanguage);
 
-  // Re-tonify dictionary pronunciations
+  // Re-tonify dictionary pronunciations. STRIP any existing tone diacritics
+  // first so a v2→v3 upgrade (where the tone class might change because the
+  // toneLanguage flag is now honoured) actually re-tones the syllables
+  // instead of being skipped by the "already has diacritics" guard.
   for (const entry of data.dictionary) {
     if (!entry.pronunciation) continue;
     const syllables = entry.pronunciation.split(/-+/).filter(Boolean);
@@ -3934,22 +3998,21 @@ export function migratePronunciations(data: ConlangStudioData): boolean {
     // Detect stress from existing UPPERCASE syllable (legacy convention)
     let stressIdx = syllables.findIndex(s => s === s.toUpperCase() && /[a-z]/i.test(s));
     if (stressIdx < 0) stressIdx = 0;
-    const lowered = syllables.map(s => s.toLowerCase());
+    const lowered = syllables.map(s => stripDiacritics(s.toLowerCase()));
     const seed = hashString(entry.english + ':' + entry.id);
     const tonified = applyTonesToSyllables(lowered, toneClass, stressIdx, seed);
     entry.pronunciation = tonified.join('-');
   }
 
-  // Re-tonify symbol ttsText so audio playback for individual letters is tonal too
+  // Re-tonify symbol ttsText so audio playback for individual letters is tonal too.
   for (const sym of data.symbols) {
-    const baseTts = (sym.ttsText || sym.romanization || '').toLowerCase();
+    const baseTts = stripDiacritics((sym.ttsText || sym.romanization || '').toLowerCase());
     if (!baseTts) continue;
-    if (/[āáǎàēéěèīíǐìōóǒòūúǔùṣṭḍḥṇṅñ]/i.test(baseTts)) continue;
     const seed = hashString('sym:' + sym.id);
     sym.ttsText = applyToneToSyllable(baseTts, toneClass, true, seed);
   }
 
-  data.pronunciationVersion = 2;
+  data.pronunciationVersion = PRONUNCIATION_VERSION;
   return true;
 }
 
@@ -4043,12 +4106,14 @@ export const MASSIVE_DICT_CAP = 20000;
 
 export async function generateDictionary(
   _languageName: string,
-  _inspirations: string[],
+  inspirations: string[],
   symbols: StudioSymbol[],
-  _wordOrder: string
+  _wordOrder: string,
+  toneLanguage?: boolean,
 ): Promise<DictionaryEntry[]> {
   const wordlist: HskWord[] = getHskWordlist();
   const out: DictionaryEntry[] = [];
+  const toneClass = pickToneClass(inspirations, toneLanguage);
 
   // Per-level counters for stable IDs
   const levelCounters: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
@@ -4062,7 +4127,7 @@ export async function generateDictionary(
       if (l6Kept >= MASSIVE_DICT_CAP) { l6Dropped++; continue; }
       l6Kept++;
     }
-    const built = buildConlangWord(hsk.en, symbols, hsk.pos, hsk.level);
+    const built = buildConlangWord(hsk.en, symbols, hsk.pos, hsk.level, toneClass);
 
     levelCounters[hsk.level] = (levelCounters[hsk.level] ?? 0) + 1;
     const idNum = String(levelCounters[hsk.level]).padStart(4, '0');
@@ -4191,7 +4256,7 @@ export function translateText(text: string, data: ConlangStudioData): Translated
     });
   }
 
-  const toneClass = pickToneClass(data.inspirations);
+  const toneClass = pickToneClass(data.inspirations, data.toneLanguage);
   const tokens = text.split(/(\s+|[.,!?;:'"()[\]{}\-—])/);
   const result: TranslatedToken[] = [];
   // Cap auto-generation per call. Sized for full webpage translation while

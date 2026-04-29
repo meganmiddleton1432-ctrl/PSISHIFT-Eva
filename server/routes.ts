@@ -2027,6 +2027,7 @@ export async function registerRoutes(
           JSON.stringify([...(data.inspirations ?? [])].sort()) !==
           JSON.stringify([...newInsps].sort());
         const scriptChanged = newScript !== data.scriptStyle;
+        const toneChanged = newTone !== data.toneLanguage;
         const shouldClear = (inspChanged || scriptChanged) && data.symbols.length > 0;
 
         data.languageName = languageName ?? data.languageName;
@@ -2035,6 +2036,12 @@ export async function registerRoutes(
         data.scriptStyle = newScript;
         data.wordOrder = newOrder;
         data.toneLanguage = newTone;
+        // When the tonal toggle flips, force the pronunciation migration to
+        // re-run on next load so existing dictionary words and symbol ttsText
+        // get re-tonified under the new tone class. Without this the user
+        // would see stale (flat or wrong-class) pronunciations stuck on every
+        // existing word until they regenerated the dictionary by hand.
+        if (toneChanged) data.pronunciationVersion = 0;
         // If Eva picked a TTS voice that's a real BCP-47 tag, honour it
         // AND pin it so the family-based migration on next load doesn't
         // silently overwrite Eva's choice. Otherwise fall back to the
@@ -2044,7 +2051,7 @@ export async function registerRoutes(
           data.ttsLang = newTts;
           data.ttsLangPinned = true;
         } else if (scriptChanged || inspChanged || !data.ttsLangPinned) {
-          data.ttsLang = pickTtsLang(data.inspirations, data.scriptStyle);
+          data.ttsLang = pickTtsLang(data.inspirations, data.scriptStyle, data.toneLanguage);
           data.ttsLangPinned = false;
         }
         // Persist Eva-authored phonology / script name when she provided them.
@@ -2131,7 +2138,7 @@ export async function registerRoutes(
       try {
         const data = loadStudio();
         data.dictionary = await generateDictionary(
-          data.languageName, data.inspirations, data.symbols, data.wordOrder
+          data.languageName, data.inspirations, data.symbols, data.wordOrder, data.toneLanguage
         );
         data.status = 'complete';
         saveStudio(data);
@@ -2318,7 +2325,7 @@ export async function registerRoutes(
           generateSyntaxGuide(order, tone),
           particleOverrides,
         );
-        const fullDictionary = await generateDictionary(name, insps, symbols as any, order);
+        const fullDictionary = await generateDictionary(name, insps, symbols as any, order, tone);
         // The full studio dictionary is ~20k entries / ~5 MB JSON, which
         // overflows the 5–10 MB localStorage quota the browser gives us.
         // Glyph users only need enough vocabulary for chat — trim to the
@@ -2328,7 +2335,7 @@ export async function registerRoutes(
         const dictionary = fullDictionary.length > GLYPH_DICT_CAP
           ? fullDictionary.slice(0, GLYPH_DICT_CAP)
           : fullDictionary;
-        const ttsLang = pickTtsLang(insps, script);
+        const ttsLang = pickTtsLang(insps, script, tone);
 
         const now = Date.now();
         const studio: ConlangStudioDataT = {
