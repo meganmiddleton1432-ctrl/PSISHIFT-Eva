@@ -778,6 +778,7 @@ const SCRIPT_STYLE_TO_FAMILIES: Record<string, string[]> = {
   abjad:        ['arabic', 'hebrew'],
   cursive:      ['arabic'],            // cursive joining = Arabic-style flow
   abugida:      ['devanagari'],
+  devanagari:   ['devanagari'],        // dedicated Hindi/Sanskrit/Marathi/Nepali
   syllabic:     ['syllabic'],
   pictographic: ['logographic'],
   hieroglyphic: ['logographic'],
@@ -794,6 +795,7 @@ const SCRIPT_STYLE_DEFAULT_TTS: Record<string, string> = {
   abjad:        'ar-SA',
   cursive:      'ar-SA',
   abugida:      'hi-IN',
+  devanagari:   'hi-IN',
   syllabic:     'ja-JP',
   pictographic: 'zh-CN',
   hieroglyphic: 'zh-CN',
@@ -2294,6 +2296,7 @@ export function generateSymbolSVG(
   const styleSalt = scriptStyle === 'syllabic'     ? 12491
                   : scriptStyle === 'alphabetic'   ? 27361
                   : scriptStyle === 'abugida'      ? 41213
+                  : scriptStyle === 'devanagari'   ? 33863
                   : scriptStyle === 'abjad'        ? 53947
                   : scriptStyle === 'featural'     ? 67421
                   : scriptStyle === 'pictographic' ? 71993
@@ -2425,6 +2428,46 @@ function composeForStyle(
         variant === 2 ? { type: 'mark', shape: 'bar',      cx: 96, cy: 50, r: 3 } :
                         { type: 'mark', shape: 'crescent', cx: 4,  cy: 50, r: 3 };
       out.push(vowel);
+      return out;
+    }
+    case 'devanagari': {
+      // Specifically Hindi/Sanskrit/Marathi/Nepali Devanagari. Distinct
+      // from generic 'abugida' by:
+      //  - a BOLD shirorekha (head-line) that runs the full width and
+      //    extends past the cell so a row of glyphs visually links into
+      //    one continuous horizontal stripe (the defining Devanagari look),
+      //  - one of four canonical matra (vowel-sign) positions that mirror
+      //    real signs (ि े ो ा), built from real curves/lines instead of
+      //    abstract diacritic marks,
+      //  - an occasional bottom mark (anusvara/nukta) for dense Indic feel.
+      const out: ConlangStroke[] = [];
+      // 1. Bold shirorekha — full-width, runs edge-to-edge.
+      out.push({ type: 'line', x1: 0, y1: 10, x2: 100, y2: 10, weight: 'thick' });
+      // Body strokes pushed below the headline so they descend FROM it,
+      // matching how real Devanagari letters hang off the bar.
+      out.push(...strokes);
+      // 2. Canonical matra — rotates through four real Devanagari positions.
+      const matra = Math.floor(rnd() * 4);
+      if (matra === 0) {
+        // ि — pre-base curl on the left, hooking up over the headline.
+        out.push({ type: 'curve', x1: 8,  y1: 78, x2: 8,  y2: 10, cx: -2, cy: 44, weight: 'medium' });
+        out.push({ type: 'line',  x1: 8,  y1: 6,  x2: 14, y2: 6,                  weight: 'medium' });
+      } else if (matra === 1) {
+        // े — short vertical above the shirorekha.
+        out.push({ type: 'line',  x1: 50, y1: 0,  x2: 50, y2: 8,  weight: 'medium' });
+      } else if (matra === 2) {
+        // ो — top-right hook + post-base vertical.
+        out.push({ type: 'line',  x1: 92, y1: 12, x2: 92, y2: 78, weight: 'medium' });
+        out.push({ type: 'curve', x1: 86, y1: 4,  x2: 96, y2: 4,  cx: 91, cy: -1, weight: 'medium' });
+      } else {
+        // ा — plain post-base vertical on the right.
+        out.push({ type: 'line',  x1: 92, y1: 12, x2: 92, y2: 82, weight: 'medium' });
+      }
+      // 3. Optional bottom dot — anusvara/nukta texture (~30%).
+      if (rnd() < 0.3) {
+        const cx = 30 + Math.floor(rnd() * 40);
+        out.push({ type: 'mark', shape: 'dot', cx, cy: 96, r: 1.6 });
+      }
       return out;
     }
     case 'abjad': {
@@ -2605,6 +2648,7 @@ function applyScriptComplexity(strokes: ConlangStroke[], scriptStyle: string): C
     case 'featural':     return strokes;
     // Syllable / cluster scripts: dense but trimmed.
     case 'abugida':      keepFraction = 0.80; minKeep = 2; break;
+    case 'devanagari':   keepFraction = 0.85; minKeep = 2; break;
     case 'syllabic':     keepFraction = 0.60; minKeep = 2; break;
     case 'cursive':      keepFraction = 0.75; minKeep = 2; break;
     // Phoneme scripts: terser still.
