@@ -1765,20 +1765,25 @@ export default function ConlangStudioPage() {
                           )}
                           <div className="text-sm mt-0.5">{entry.english}</div>
                           {entry.example?.conlang && (
-                            <div className="text-xs text-muted-foreground mt-0.5">
-                              {/* Examples are still plain romanized text today
-                                  (glyphs in dictionary examples land in a
-                                  follow-up). When the user is in "glyphs only"
-                                  mode we drop the conlang half so the layout
-                                  stays consistent with their preference and
-                                  show just the English gloss. */}
-                              {viewMode !== "glyphs" && (
-                                <>
-                                  <span className="font-mono text-violet-400/70">{entry.example.conlang}</span>
-                                  {" · "}
-                                </>
-                              )}
-                              <span className="italic">{entry.example.english}</span>
+                            <div
+                              className="text-xs text-muted-foreground mt-1 cursor-pointer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                speakConlangSentence(entry.example!.conlang, wordLookup, symbolMap, ttsLang);
+                              }}
+                              data-testid={`dict-example-${entry.id}`}
+                            >
+                              <ConlangSentence
+                                conlang={entry.example.conlang}
+                                lookup={wordLookup}
+                                symbolMap={symbolMap}
+                                ttsLang={ttsLang}
+                                onGlyphClick={setSym}
+                                testId={`dict-example-sentence-${entry.id}`}
+                                glyphSize={18}
+                                viewMode={viewMode}
+                              />
+                              <div className="italic mt-0.5">{entry.example.english}</div>
                             </div>
                           )}
                         </div>
