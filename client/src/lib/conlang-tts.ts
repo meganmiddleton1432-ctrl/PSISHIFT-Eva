@@ -9,6 +9,15 @@
 //   - NATURAL: per-language rate tuning; pick the best installed voice for
 //              the requested BCP-47 language; wait for voiceschanged before
 //              the very first call.
+//   - SCRIPT-NATIVE: for natural-mode sentence/translation playback in
+//              non-Latin script languages (Arabic, Russian, Greek, Hebrew,
+//              Hindi, Japanese), transliterate the Latin romanization into
+//              the native script first, so the native voice reads the text
+//              as flowing connected speech (Arabic letters joining
+//              naturally, Russian syllables linking, etc.) — instead of
+//              spelling each Latin character or falling back to English.
+
+import { transliterateForLang, hasNativeScriptForLang } from "./script-transliterate";
 
 let voicesCache: SpeechSynthesisVoice[] = [];
 
@@ -82,7 +91,8 @@ const NON_LATIN_SCRIPT_BASES = new Set([
   "ar", "fa", "ur", "he", "yi",          // Arabic / Hebrew script
   "zh", "ja", "ko",                       // CJK
   "hi", "bn", "ta", "te", "kn", "ml",     // Indic
-  "mr", "gu", "pa", "or", "si",           // more Indic
+  "mr", "gu", "pa", "or", "si", "ne",     // more Indic (incl. Nepali)
+  "sa",                                   // Sanskrit
   "th", "lo", "my", "km",                 // SE Asian
   "el", "ka", "hy", "am", "ti",           // Greek / Caucasian / Ethiopic
   "ru", "uk", "bg", "sr", "mk", "be",     // Cyrillic
@@ -91,18 +101,30 @@ const NON_LATIN_SCRIPT_BASES = new Set([
 const LATIN_TEXT_RE = /^[\p{Script=Latin}\p{M}\s.,!?;:'"()\-—]*$/u;
 
 /**
- * Decide which BCP-47 lang to actually feed the speech engine for natural
- * sentence playback. If the user's chosen TTS lang is a non-Latin-script
- * language but the text we're about to speak is pure Latin romanization,
- * we fall back to en-US so the engine reads the text instead of spelling
- * each Latin character. The per-language rate/pitch tuning still applies
- * via the original lang for prosody.
+ * For natural-mode sentence playback, decide what to actually feed the
+ * speech engine. Returns `{ text, lang }`:
+ *   - For Latin-script target languages: passthrough (Latin text, original lang).
+ *   - For non-Latin-script target languages WITH a transliterator (Arabic,
+ *     Hebrew, Cyrillic, Greek, Devanagari, Hiragana, Chinese passthrough):
+ *     transliterate the Latin romanization into the native script and keep
+ *     the original lang. The native voice then reads the text the way
+ *     speakers of that language naturally do (Arabic letters joining,
+ *     Russian syllables flowing, etc.).
+ *   - For non-Latin-script languages WITHOUT a transliterator (Korean,
+ *     Thai, …): fall back to en-US so the engine reads the words instead
+ *     of spelling each Latin character.
  */
-function resolveNaturalLang(text: string, lang: string): string {
+function resolveNaturalSpeech(text: string, lang: string): { text: string; lang: string } {
   const base = lang.toLowerCase().split("-")[0];
-  if (!NON_LATIN_SCRIPT_BASES.has(base)) return lang;
-  if (LATIN_TEXT_RE.test(text)) return "en-US";
-  return lang;
+  if (!NON_LATIN_SCRIPT_BASES.has(base)) return { text, lang };
+  if (!LATIN_TEXT_RE.test(text)) return { text, lang };
+  // Try native-script transliteration first.
+  if (hasNativeScriptForLang(lang)) {
+    const trans = transliterateForLang(text, lang);
+    if (trans && trans.trim()) return { text: trans, lang };
+  }
+  // No transliterator — fall back to English voice so we don't letter-spell.
+  return { text, lang: "en-US" };
 }
 
 // Per-language rate tuning so syllable-by-syllable speech sounds natural.
@@ -157,15 +179,19 @@ export function speak(text: string, lang = "en-US", opts: SpeakOptions = {}) {
   if (typeof window === "undefined" || !window.speechSynthesis) return;
   if (!text || !text.trim()) return;
   const mode = opts.mode ?? "spell";
-  const speakable = mode === "natural" ? makeSpeakableNatural(text) : makeSpeakable(text);
-  if (!speakable) return;
-  // For natural sentence playback of Latin romanization, route non-Latin-script
-  // languages through a Latin-friendly voice so the engine doesn't spell out
-  // characters one-by-one.
-  const voiceLang = mode === "natural" ? resolveNaturalLang(speakable, lang) : lang;
+  const initialSpeakable = mode === "natural" ? makeSpeakableNatural(text) : makeSpeakable(text);
+  if (!initialSpeakable) return;
+
+  // For NATURAL mode in non-Latin-script languages, prefer transliteration
+  // into the native script so the native voice can read the text fluently
+  // (Arabic letters joining, Cyrillic syllables flowing, etc.). Falls back
+  // to en-US only when no transliterator is available for that language.
+  const { text: finalText, lang: voiceLang } = mode === "natural"
+    ? resolveNaturalSpeech(initialSpeakable, lang)
+    : { text: initialSpeakable, lang };
 
   window.speechSynthesis.cancel();
-  const utt = new SpeechSynthesisUtterance(speakable);
+  const utt = new SpeechSynthesisUtterance(finalText);
   utt.lang = voiceLang;
   utt.rate = RATE_BY_LANG[lang] ?? 0.9;
   utt.pitch = PITCH_BY_LANG[lang] ?? 1.0;
@@ -226,26 +252,28 @@ export function speakSequence(
   // engine handles sentence prosody itself (no per-word comma pauses, no
   // syllable-by-syllable spelling). Sentence-final punctuation is preserved
   // from each token so the engine still pauses naturally between sentences.
+  // For non-Latin-script languages we ALSO transliterate the Latin
+  // romanization into the native script so the native voice can read the
+  // text fluently (Arabic letters joining, Cyrillic flowing, etc.).
   // In SPELL mode (default), keep the original per-item queueing for things
   // like alphabet drills where every glyph needs its own beat.
-  const cleanItems = mode === "natural"
-    ? (() => {
-        const joined = items
-          .map(s => s.trim())
-          .filter(Boolean)
-          .join(" ");
-        const speakable = makeSpeakableNatural(joined);
-        return speakable ? [{ raw: joined, speakable }] : [];
-      })()
-    : items
-        .map(s => ({ raw: s, speakable: makeSpeakable(s) }))
-        .filter(x => x.speakable.length > 0);
-
-  // For natural mode with romanized text routed through a non-Latin script
-  // language voice, fall back to en-US so the engine speaks instead of spells.
-  const voiceLang = mode === "natural" && cleanItems.length > 0
-    ? resolveNaturalLang(cleanItems[0].speakable, lang)
-    : lang;
+  let voiceLang = lang;
+  let cleanItems: { raw: string; speakable: string }[];
+  if (mode === "natural") {
+    const joined = items.map(s => s.trim()).filter(Boolean).join(" ");
+    const naturalText = makeSpeakableNatural(joined);
+    if (naturalText) {
+      const resolved = resolveNaturalSpeech(naturalText, lang);
+      voiceLang = resolved.lang;
+      cleanItems = [{ raw: joined, speakable: resolved.text }];
+    } else {
+      cleanItems = [];
+    }
+  } else {
+    cleanItems = items
+      .map(s => ({ raw: s, speakable: makeSpeakable(s) }))
+      .filter(x => x.speakable.length > 0);
+  }
   const voice = pickVoice(voiceLang);
   const rate = RATE_BY_LANG[lang] ?? 0.9;
   const pitch = PITCH_BY_LANG[lang] ?? 1.0;
