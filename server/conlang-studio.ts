@@ -3,6 +3,7 @@ import path from 'path';
 import OpenAI from 'openai';
 import { compileSvgPath, type ConlangStroke } from './conlang-engine';
 import { getHskWordlist, type HskWord } from './hsk-wordlist';
+import { getLangBank } from './conlang-phonemes-by-language';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const STUDIO_FILE = path.join(DATA_DIR, 'conlang-studio.json');
@@ -1452,22 +1453,97 @@ const CATEGORIES = ['nature','action','concept','emotion','quantity','grammar','
 function pickPhonemeBank(inspirations: string[]): PhonEntry[] {
   const insps = inspirations.map(i => i.toLowerCase());
   const has = (arr: string[]) => arr.some(k => insps.some(i => i.includes(k)));
-  const banks: PhonEntry[][] = [];
-  if (has(['chinese','mandarin','cantonese','japanese','korean','vietnamese',
-           'thai','lao','burmese','khmer','tibetan','mongolian'])) banks.push(PHONEMES_CJK);
-  if (has(['sanskrit','hindi','tamil','bengali','urdu','punjabi','telugu',
-           'malayalam','marathi','sinhala','nepali','gujarati'])) banks.push(PHONEMES_INDIC);
-  if (has(['arabic','persian','hebrew','farsi','aramaic','pashto','kurdish',
-           'amharic','akkadian','phoenician','coptic'])) banks.push(PHONEMES_ARABIC);
-  if (has(['russian','greek','polish','czech','ukrainian','serbian','bulgarian',
-           'macedonian','belarusian','slovak','slovenian','croatian'])) banks.push(PHONEMES_SLAVIC);
-  if (banks.length === 0) return PHONEMES_DEFAULT;
-  // Combine all matched banks, dedup by romanization
-  const seen = new Set<string>();
-  const out: PhonEntry[] = [];
-  for (const b of banks) for (const p of b) {
-    if (!seen.has(p[0])) { seen.add(p[0]); out.push(p); }
+
+  // ── Step 1: collect per-language banks for each picked inspiration that
+  //   has one. These encode each language's distinctive sound (Japanese CV
+  //   only, Hawaiian 13-phoneme inventory, Russian palatalization, etc.) so
+  //   single-language picks actually feel like that language and multi-picks
+  //   blend recognizable flavors instead of collapsing to a generic family soup.
+  // Track which inspirations were satisfied by a per-language bank so we
+  // only fall back to a family bank for inspirations that have no specific
+  // bank of their own (otherwise picking e.g. Lao would still drag in the
+  // entire generic CJK family pool and dilute its Lao flavor).
+  const langBanks: PhonEntry[][] = [];
+  const inspWithoutLangBank: string[] = [];
+  for (const insp of inspirations) {
+    const bank = getLangBank(insp);
+    if (bank && bank.length > 0) {
+      langBanks.push(bank);
+    } else {
+      inspWithoutLangBank.push(insp.toLowerCase());
+    }
   }
+
+  // ── Step 2: only collect family-level banks for inspirations that did
+  //   NOT find a specific per-language bank. This way picking Lao yields
+  //   Lao+self-composed phonemes, while picking Burmese (no per-lang bank)
+  //   still gets the full CJK family pool as the generic fallback.
+  const familyBanks: PhonEntry[][] = [];
+  const hasUnspec = (arr: string[]) =>
+    arr.some(k => inspWithoutLangBank.some(i => i.includes(k)));
+  if (hasUnspec(['chinese','mandarin','cantonese','japanese','korean','vietnamese',
+                 'thai','lao','burmese','khmer','tibetan','mongolian'])) familyBanks.push(PHONEMES_CJK);
+  if (hasUnspec(['sanskrit','hindi','tamil','bengali','urdu','punjabi','telugu',
+                 'malayalam','marathi','sinhala','nepali','gujarati'])) familyBanks.push(PHONEMES_INDIC);
+  if (hasUnspec(['arabic','persian','hebrew','farsi','aramaic','pashto','kurdish',
+                 'amharic','akkadian','phoenician','coptic'])) familyBanks.push(PHONEMES_ARABIC);
+  if (hasUnspec(['russian','greek','polish','czech','ukrainian','serbian','bulgarian',
+                 'macedonian','belarusian','slovak','slovenian','croatian'])) familyBanks.push(PHONEMES_SLAVIC);
+  // `has` is still used elsewhere — silence the unused-variable warning.
+  void has;
+
+  // ── Step 3: build the final inventory. Per-language banks come first
+  //   (interleaved so every picked language gets representation in the
+  //   first batch of symbols), then family banks fill out the long tail.
+  // Dedupe by (romanization|tts|ipa) so two languages can share a spelling
+  // when their pronunciation differs — keeps blend fairness intact.
+  const seen = new Set<string>();
+  const key = (p: PhonEntry) => `${p[0]}|${p[1]}|${p[2]}`;
+  const out: PhonEntry[] = [];
+
+  if (langBanks.length > 0) {
+    const maxLen = Math.max(...langBanks.map(b => b.length));
+    for (let i = 0; i < maxLen; i++) {
+      for (const bank of langBanks) {
+        if (i < bank.length) {
+          const p = bank[i];
+          const k = key(p);
+          if (!seen.has(k)) { seen.add(k); out.push(p); }
+        }
+      }
+    }
+  }
+  for (const b of familyBanks) for (const p of b) {
+    const k = key(p);
+    if (!seen.has(k)) { seen.add(k); out.push(p); }
+  }
+
+  // ── Step 4: if we matched per-language banks but the inventory is still
+  //   short of the typical 40-symbol target (e.g. Hawaiian has only 13
+  //   phonemes, Welsh ~25), pad with 2-syllable compounds composed FROM
+  //   THE MATCHED LANGUAGE BANKS THEMSELVES. This keeps the flavor
+  //   consistent — Hawaiian gets "kahe", "monu", "lipo" instead of leaking
+  //   generic CJK defaults like "qha" or "ghra" into a Polynesian conlang.
+  const TARGET = 80; // symbol count is usually 40, leave headroom for shuffles
+  if (langBanks.length > 0 && out.length < TARGET) {
+    const flat = langBanks.flat();
+    let i = 0;
+    const maxIter = Math.max(flat.length * flat.length, 200);
+    while (out.length < TARGET && i < maxIter) {
+      const a = flat[i % flat.length];
+      const b = flat[(i * 7 + 3) % flat.length];
+      const rom = a[0] + b[0];
+      const tts = `${a[1]}-${b[1]}`;
+      // Crude IPA concat: strip the trailing/leading slash on join.
+      const ipa = a[2].replace(/\/$/, '') + b[2].replace(/^\//, '');
+      const composed: PhonEntry = [rom, tts, ipa];
+      const k = key(composed);
+      if (!seen.has(k)) { seen.add(k); out.push(composed); }
+      i++;
+    }
+  }
+
+  if (out.length === 0) return PHONEMES_DEFAULT;
   return out;
 }
 
