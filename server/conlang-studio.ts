@@ -119,12 +119,74 @@ export function loadStudio(): ConlangStudioData {
       // up the new look without forcing a manual regeneration. Only does
       // anything when an old `dot` stroke is found; subsequent saves
       // persist the converted strokes so this becomes a no-op.
-      return migrateLegacyDots(data);
+      const ornamented = migrateLegacyDots(data);
+      // Inject articles + auxiliaries into existing dictionaries that pre-date
+      // the article/tense expansion. Idempotent: skips entries that already
+      // exist for the same (english, partOfSpeech) pair.
+      return migrateInjectFunctionWords(ornamented);
     }
   } catch (e: any) {
     console.error('[ConlangStudio] Load failed:', e.message);
   }
   return defaultStudio();
+}
+
+// One-time migration: add the new function words (articles, auxiliaries) to
+// existing dictionaries so users see articles/tense helpers without needing
+// to regenerate. Words are appended at level 1 with stable IDs derived from
+// the english source, so re-running this is a no-op.
+const NEW_FUNCTION_WORDS: Array<{ en: string; pos: string }> = [
+  { en: 'a',     pos: 'article' },
+  { en: 'an',    pos: 'article' },
+  { en: 'the',   pos: 'article' },
+  { en: 'this',  pos: 'article' },
+  { en: 'that',  pos: 'article' },
+  { en: 'these', pos: 'article' },
+  { en: 'those', pos: 'article' },
+  { en: 'will',   pos: 'auxiliary' },
+  { en: 'would',  pos: 'auxiliary' },
+  { en: 'can',    pos: 'auxiliary' },
+  { en: 'could',  pos: 'auxiliary' },
+  { en: 'may',    pos: 'auxiliary' },
+  { en: 'might',  pos: 'auxiliary' },
+  { en: 'must',   pos: 'auxiliary' },
+  { en: 'should', pos: 'auxiliary' },
+  { en: 'did',    pos: 'auxiliary' },
+];
+
+function migrateInjectFunctionWords(data: ConlangStudioData): ConlangStudioData {
+  if (!data.dictionary || data.dictionary.length === 0) return data;
+  if (!data.symbols || data.symbols.length === 0) return data;
+  // Index existing entries by (english + pos) so we never overwrite or duplicate.
+  const seen = new Set<string>();
+  for (const e of data.dictionary) seen.add(`${e.english.toLowerCase()}::${e.partOfSpeech}`);
+  const toneClass = pickToneClass(data.inspirations);
+  const additions: DictionaryEntry[] = [];
+  // Per-level counters for stable IDs that don't collide with the existing
+  // generator's "w<level><idNum>" scheme.
+  let counter = 0;
+  for (const fw of NEW_FUNCTION_WORDS) {
+    if (seen.has(`${fw.en}::${fw.pos}`)) continue;
+    const built = buildConlangWord(fw.en, data.symbols, fw.pos, 1, toneClass);
+    const exampleRnd = mulberry32(hashString(fw.en + ':ex:fw'));
+    const example = buildExample(built.word, fw.en, fw.pos, data.symbols, exampleRnd);
+    counter++;
+    additions.push({
+      id: `wfw${String(counter).padStart(4, '0')}`,
+      word: built.word,
+      english: fw.en,
+      level: 1,
+      partOfSpeech: fw.pos,
+      pronunciation: built.pronunciation,
+      symbolIds: built.symbolIds,
+      example,
+    });
+  }
+  if (additions.length === 0) return data;
+  const migrated: ConlangStudioData = { ...data, dictionary: [...data.dictionary, ...additions] };
+  try { saveStudio(migrated); } catch { /* best-effort; non-fatal */ }
+  console.log(`[ConlangStudio] Injected ${additions.length} new function-word entries (articles/auxiliaries)`);
+  return migrated;
 }
 
 // Convert any legacy `dot` strokes on stored symbols into the per-language
@@ -1473,6 +1535,52 @@ export async function generateGrammarRules(
         ? 'In tonal mode, the verb root carries aspectual meaning through pitch contour.'
         : 'In atonal mode, aspectual particles attach optionally before the verb.',
       example: { conlang: `${subj} lu ${verb} ${obj}.`, english: 'I habitually see the cat.' } },
+
+    // ── Articles ────────────────────────────────────────────────────────────
+    { id: 'g025', category: 'article', name: 'Indefinite article "ka" before nouns',
+      rule: 'Use the indefinite article "ka" before a singular noun to mark "a/an" — an unspecified, first-mention referent.',
+      description: `Indefiniteness in ${languageName} is marked overtly. "ka" is invariant, never inflects, and always immediately precedes the noun (or its preceding adjective). Drop it for mass nouns and bare plurals when the meaning is generic.`,
+      example: { conlang: `${subj} ${verb} ka ${obj}.`, english: 'I see a cat.' } },
+    { id: 'g026', category: 'article', name: 'Definite article "la" before nouns',
+      rule: 'Use the definite article "la" before a noun to mark "the" — a known, previously-mentioned, or contextually unique referent.',
+      description: `"la" sits in the same slot as "ka" and is mutually exclusive with it. Both fall away in vocative address (calling someone) and in proverbs.`,
+      example: { conlang: `${subj} ${verb} la ${obj}.`, english: 'I see the cat.' } },
+    { id: 'g027', category: 'article', name: 'Demonstrative articles "to / na"',
+      rule: 'Use "to" for proximal "this" and "na" for distal "that" before a noun. They replace (do not stack with) "ka"/"la".',
+      description: 'Demonstratives are pure determiners — they do not also serve as standalone pronouns. To say "this one", use the demonstrative + a generic placeholder noun ("ra"-thing).',
+      example: { conlang: `tu ${verb} to ${obj}.`, english: 'I see this cat.' } },
+
+    // ── Adverbs ─────────────────────────────────────────────────────────────
+    { id: 'g028', category: 'adverbs', name: 'Adverb formation via "-li" suffix',
+      rule: 'Form an adverb from any adjective by suffixing "-li" (e.g. "tira" big → "tirali" greatly).',
+      description: `Adverb derivation in ${languageName} is fully productive: ANY adjective can become an adverb. The suffix is invariant and stress-neutral. Inherent adverbs (here, now, often) take no suffix.`,
+      example: { conlang: `${subj} ${verb}-ru tirali.`, english: 'I will see greatly / very much.' } },
+    { id: 'g029', category: 'adverbs', name: 'Adverb placement: immediately after the verb',
+      rule: 'Manner adverbs follow the verb directly. Time and place adverbs front the clause; frequency adverbs sit between subject and verb.',
+      description: 'Adverb position carries scope. Sentence-initial = sets the scene; pre-verbal = quantifies the action; post-verbal = describes the manner.',
+      example: { conlang: `bito, ${subj} mira ${verb} kila ${obj}.`, english: 'Today, I always see the cat quickly.' } },
+
+    // ── Extended tenses ─────────────────────────────────────────────────────
+    { id: 'g030', category: 'tense', name: 'Present perfect via prefix "gha-"',
+      rule: 'Mark the present perfect ("have done") by prefixing the verb with "gha-".',
+      description: 'The present perfect connects a past event to the present moment. Compatible with the perfective suffix "-ka" for emphasis on completion.',
+      example: { conlang: `${subj} gha-${verb} ${obj}.`, english: 'I have seen the cat.' } },
+    { id: 'g031', category: 'tense', name: 'Pluperfect via "bha-…-ka"',
+      rule: 'Combine the past prefix "bha-" with the perfective suffix "-ka" to mark the pluperfect ("had done").',
+      description: 'The pluperfect places one past event before another. The two morphemes wrap the verb root and never invert.',
+      example: { conlang: `${subj} bha-${verb}-ka ${obj}.`, english: 'I had seen the cat.' } },
+    { id: 'g032', category: 'tense', name: 'Future perfect via "-ru-ka"',
+      rule: 'Combine the future suffix "-ru" with the perfective suffix "-ka" (in that order) to mark the future perfect ("will have done").',
+      description: 'Future perfect projects a completed event into a future reference time. Order is strict: tense suffix first, aspect suffix second.',
+      example: { conlang: `${subj} ${verb}-ru-ka ${obj}.`, english: 'I will have seen the cat.' } },
+    { id: 'g033', category: 'tense', name: 'Past progressive via "bha-" + reduplication',
+      rule: 'Combine the past prefix "bha-" with first-syllable reduplication to mark the past progressive ("was doing").',
+      description: 'Reduplication carries continuous aspect; the prefix anchors it in the past. Stacking is the only way to express ongoing past action.',
+      example: { conlang: `${subj} bha-lolo ${obj}.`, english: 'I was seeing the cat.' } },
+    { id: 'g034', category: 'tense', name: 'Habitual past via free particle "lu" + "bha-"',
+      rule: 'Place the habitual particle "lu" before a past-tense verb to mark the habitual past ("used to do").',
+      description: 'Habitual aspect in the past is two morphemes deep: "lu" carries the habituality, "bha-" anchors the time. Without "bha-", "lu" reads as present habitual.',
+      example: { conlang: `${subj} lu bha-${verb} ${obj}.`, english: 'I used to see the cat.' } },
   ];
 
   return bank;
@@ -1723,7 +1831,9 @@ export function generateSyntaxGuide(wordOrder: string, toneLanguage: boolean): S
       'Adjectives precede the nouns they modify (e.g. "tira kha" = "big cat").',
       'Numbers also precede the noun, with no measure word required (e.g. "sha kha" = "three cats").',
       'Particles (ma, ba, ne, su) attach at the end of the sentence; modifier particles (de, wa, mo) attach to the noun phrase they affect.',
-      'Negation uses the postverbal particle "no". Tense uses prefixes (bha-) and suffixes (-ru). Aspect uses verb-suffix particles (-ka, -le).',
+      'Articles precede nouns: "ka" (a/an, indefinite), "la" (the, definite), "to" (this, proximal), "na" (that, distal). Mass nouns and bare generic plurals can drop the article.',
+      'Tense morphology stacks predictably: prefix "bha-" (past), "gha-" (present perfect); suffix "-ru" (future); combine to form pluperfect ("bha-…-ka") and future perfect ("-ru-ka"). Aspect rides on top via reduplication (continuous) or "-ka" (perfective).',
+      'Adverbs derive from adjectives by suffixing "-li". Manner adverbs follow the verb; frequency adverbs sit between subject and verb; time/place adverbs front the clause.',
       toneLanguage
         ? 'Tone on the verb root carries aspectual nuance — high tone marks completed actions, low tone marks habitual ones.'
         : 'There is no tone — aspect is signaled exclusively through free particles and verb morphology.',
@@ -1731,7 +1841,9 @@ export function generateSyntaxGuide(wordOrder: string, toneLanguage: boolean): S
     examples,
     pitfalls: [
       `Do not place the verb in the wrong slot. ${wo} is strict in unmarked sentences — out-of-order constituents read as poetic, archaic, or emphatic.`,
-      'Do not insert articles (a, the). Definiteness is implied by context or by the topic marker "wa".',
+      'Do not stack articles. "ka la kha" is ungrammatical — pick exactly one of {ka, la, to, na} per noun phrase.',
+      'Do not invert tense morpheme order. Past prefix → root → aspect suffix → future suffix; the "bha-…-ka" wrap and the "-ru-ka" sequence are fixed.',
+      'Do not stick "-li" on inherent adverbs (here, now, often). The suffix only derives adverbs from adjectives.',
       'Do not omit the topic marker when the topic differs from the grammatical subject — the listener will assume topic = subject.',
     ],
   };
@@ -1782,7 +1894,7 @@ function buildConlangWord(
   //   common content words → 2 syllables
   //   complex/advanced words → 2-3 syllables
   let numSyl: number;
-  if (pos === 'pronoun' || pos === 'preposition' || pos === 'conjunction' || pos === 'particle' || pos === 'number') {
+  if (pos === 'pronoun' || pos === 'preposition' || pos === 'conjunction' || pos === 'particle' || pos === 'number' || pos === 'article' || pos === 'auxiliary') {
     numSyl = 1 + (rnd() < 0.3 ? 1 : 0);
   } else if (english.length <= 4) {
     numSyl = 1 + Math.floor(rnd() * 2); // 1-2
@@ -1905,6 +2017,18 @@ function buildExample(
       return {
         conlang: `${r1} ${word} ${r2}.`,
         english: `One ${english} of water.`,
+      };
+    case 'article':
+      return {
+        conlang: `${word} ${r1}.`,
+        english: english === 'a' || english === 'an'
+          ? `${english.charAt(0).toUpperCase() + english.slice(1)} thing.`
+          : `${english.charAt(0).toUpperCase() + english.slice(1)} thing.`,
+      };
+    case 'auxiliary':
+      return {
+        conlang: `${r1} ${word} ${r2}.`,
+        english: `I ${english} go.`,
       };
     default: // noun
       return {

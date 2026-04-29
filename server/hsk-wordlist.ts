@@ -3,16 +3,19 @@
 // Compact format: "word" or "word:pos"  (default pos = noun)
 // pos codes:  n=noun(default) v=verb a=adjective av=adverb pn=pronoun
 //             pp=preposition cj=conjunction pt=particle nu=number ij=interjection mw=measure
+//             ar=article  aux=auxiliary verb (tense/modal helpers)
 
 export type Pos =
   | 'noun' | 'verb' | 'adjective' | 'adverb' | 'pronoun'
-  | 'preposition' | 'conjunction' | 'particle' | 'number' | 'interjection' | 'measure';
+  | 'preposition' | 'conjunction' | 'particle' | 'number' | 'interjection' | 'measure'
+  | 'article' | 'auxiliary';
 
 export interface HskWord { en: string; pos: Pos; level: 1|2|3|4|5|6; }
 
 const POS_MAP: Record<string, Pos> = {
   n: 'noun', v: 'verb', a: 'adjective', av: 'adverb', pn: 'pronoun',
   pp: 'preposition', cj: 'conjunction', pt: 'particle', nu: 'number', ij: 'interjection', mw: 'measure',
+  ar: 'article', aux: 'auxiliary',
 };
 
 function expand(raw: string, level: 1|2|3|4|5|6): HskWord[] {
@@ -42,6 +45,8 @@ yes:av|no:av|now:av|here:av|there:av|today:av|tomorrow:av|yesterday:av|always:av
 hello:ij|goodbye:ij|thanks:ij|sorry:ij|please:ij|wow:ij|oh:ij
 in:pp|on:pp|at:pp|to:pp|from:pp|with:pp|of:pp|for:pp|by:pp
 and:cj|or:cj|but:cj|if:cj|because:cj|so:cj
+a:ar|an:ar|the:ar|some:ar|any:ar|this:ar|that:ar|these:ar|those:ar
+will:aux|would:aux|shall:aux|should:aux|can:aux|could:aux|may:aux|might:aux|must:aux|do:aux|did:aux|done:aux|been:aux|having:aux|going:aux
 morning|evening|noon|hour|minute|year|month|week|time|place|city|country|name|word|love|life|world|man|woman|people|name
 `;
 
