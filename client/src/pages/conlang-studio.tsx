@@ -1594,16 +1594,32 @@ export default function ConlangStudioPage() {
 
         {/* FUNCTION WORDS — articles, prepositions, conjunctions, pronouns, auxiliaries, numbers */}
         <div className={`absolute inset-0 flex flex-col ${tab === "function-words" ? "" : "hidden"}`} data-testid="panel-function-words">
-          <div className="px-4 py-3 border-b border-border/40 shrink-0">
-            <h2 className="font-semibold text-sm flex items-center gap-2">
-              <Hash className="h-4 w-4 text-violet-400" />
-              Function words in {studio.languageName || "your conlang"}
-            </h2>
-            <p className="text-[11px] text-muted-foreground mt-1">
-              The closed-class words that glue everything together — articles,
-              prepositions, conjunctions, pronouns, modal helpers, and numbers.
-              These come from your dictionary; tap any entry to hear it spoken.
-            </p>
+          <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-border/40 shrink-0">
+            <div className="flex-1 min-w-0">
+              <h2 className="font-semibold text-sm flex items-center gap-2">
+                <Hash className="h-4 w-4 text-violet-400" />
+                Function words in {studio.languageName || "your conlang"}
+              </h2>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                The closed-class words that glue everything together — articles,
+                prepositions, conjunctions, pronouns, modal helpers, and numbers.
+                These come from your dictionary; tap any entry to hear it spoken.
+              </p>
+            </div>
+            {(studio.dictionary?.length ?? 0) > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-2 shrink-0"
+                data-testid="button-pdf-function-words"
+                onClick={() => downloadFunctionWordsPdf(studio as any).catch(err =>
+                  toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" })
+                )}
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                PDF
+              </Button>
+            )}
           </div>
           <ScrollArea className="flex-1">
             <div className="p-4 space-y-6">
@@ -1702,15 +1718,40 @@ export default function ConlangStudioPage() {
 
         {/* PHRASES — curated conversational sentences (everyday + niche) */}
         <div className={`absolute inset-0 flex flex-col ${tab === "phrases" ? "" : "hidden"}`} data-testid="panel-phrases">
-          <div className="px-4 py-3 border-b border-border/40 shrink-0">
-            <h2 className="font-semibold text-sm flex items-center gap-2">
-              <MessageCircle className="h-4 w-4 text-violet-400" />
-              Conversational phrases in {studio.languageName || "your conlang"}
-            </h2>
-            <p className="text-[11px] text-muted-foreground mt-1">
-              Everyday lines plus niche ones, translated using your saved
-              dictionary. Click a phrase to hear it spoken.
-            </p>
+          <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-border/40 shrink-0">
+            <div className="flex-1 min-w-0">
+              <h2 className="font-semibold text-sm flex items-center gap-2">
+                <MessageCircle className="h-4 w-4 text-violet-400" />
+                Conversational phrases in {studio.languageName || "your conlang"}
+              </h2>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Everyday lines plus niche ones, translated using your saved
+                dictionary. Click a phrase to hear it spoken.
+              </p>
+            </div>
+            {(studio.dictionary?.length ?? 0) > 0 && (studio.symbols?.length ?? 0) > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-2 shrink-0"
+                data-testid="button-pdf-phrases"
+                onClick={() => downloadPhrasesPdf(
+                  studio as any,
+                  CONVERSATIONAL_PHRASE_CATEGORIES,
+                  (en) => {
+                    const toks = translatePhraseClient(en, studio.dictionary ?? []);
+                    return {
+                      conlang: toks.map(t => t.conlang).join(""),
+                      pronunciation: toks.filter(t => t.isWord && t.known).map(t => t.pronunciation).filter(Boolean).join(" "),
+                      symbolIds: toks.filter(t => t.isWord && t.known).flatMap(t => t.symbolIds),
+                    };
+                  },
+                ).catch(err => toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" }))}
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                PDF
+              </Button>
+            )}
           </div>
           <ScrollArea className="flex-1">
             <div className="p-4 space-y-6">

@@ -1,4 +1,4 @@
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 
 // ── Types (kept loose so this lib doesn't depend on the page module) ─────
 
