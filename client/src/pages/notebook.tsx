@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
@@ -12,14 +12,20 @@ import {
   Pen, Eraser, Brush, Highlighter, Pencil, Undo2, Redo2, FileText,
   Hand, PenTool, BookOpen, MessageCircle, Sparkles, Type, Brain,
   Volume2, Search, Check, X as XIcon, RefreshCcw, Languages,
+  Feather, Wind, Edit3, Edit2, Droplet, Send,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import jsPDF from "jspdf";
 import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
 import { speak as speakConlang } from "@/lib/conlang-tts";
+import { apiRequest } from "@/lib/queryClient";
 
-type ToolKind = "calligraphy" | "brush" | "marker" | "pencil" | "eraser";
-type Mode = "write" | "alphabet" | "dictionary" | "phrases" | "particles" | "quiz";
+type ToolKind =
+  | "calligraphy" | "brush" | "marker" | "pencil" | "eraser"
+  // East-Asian calligraphy brushes
+  | "sumi" | "kaisho" | "gyosho" | "sosho"
+  | "reisho" | "tensho" | "maobi";
+type Mode = "write" | "chat" | "alphabet" | "dictionary" | "phrases" | "particles" | "quiz";
 
 // ── conlang studio data shapes (mirror of the studio types) ──────────────
 interface StudioSymbol {
@@ -107,16 +113,15 @@ function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke) {
     ctx.fillStyle = s.color;
   }
 
-  if (s.tool === "calligraphy") {
-    // Broad-nib calligraphy: draw a series of oriented quads between
-    // consecutive points. The nib has a fixed orientation (≈ 35°) and a
-    // width that scales with pressure. Movement parallel to the nib gives
-    // a thin stroke; movement perpendicular gives a thick stroke. This is
-    // what produces the classic broad/thin contrast of a chisel-tip pen.
-    const nibAngle = (-35 * Math.PI) / 180;
+  // Broad-nib chisel rendering — used by `calligraphy` (≈ -35° nib) and
+  // by `reisho` (clerical script, ≈ 0° horizontal nib, slightly wider).
+  if (s.tool === "calligraphy" || s.tool === "reisho") {
+    const angleDeg = s.tool === "reisho" ? 0 : -35;
+    const widthMul = s.tool === "reisho" ? 1.25 : 1.0;
+    const nibAngle = (angleDeg * Math.PI) / 180;
     const cos = Math.cos(nibAngle);
     const sin = Math.sin(nibAngle);
-    const baseHalf = s.size / 2;
+    const baseHalf = (s.size * widthMul) / 2;
 
     for (let i = 1; i < s.points.length; i++) {
       const a = s.points[i - 1];
@@ -160,33 +165,92 @@ function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke) {
     return;
   }
 
-  // brush, pencil, eraser — variable-width round strokes built from many
-  // small segments so pressure modulates width along the stroke.
+  // Round-brush family — variable-width strokes built from many small
+  // segments so pressure modulates width along the stroke. The Asian
+  // calligraphy brushes (sumi/kaisho/gyosho/sosho/tensho/maobi) are
+  // variations on this same pipeline with different pressure curves and
+  // optional features (taper to point, uniform width, split tip).
   const pts = s.points;
-  const pressureRange = s.tool === "pencil" ? 0.4 : 1.0;
-  const pressureBase  = s.tool === "pencil" ? 0.6 : 0.25;
-  const widthMul      = s.tool === "pencil" ? 0.7 : 1.0;
+  type BrushParams = {
+    pressureBase: number; pressureRange: number; widthMul: number;
+    taper: number;        // 0 = no taper, >0 length (in points) to fade ends to a point
+    uniform: boolean;     // ignore pressure entirely (tensho seal-script)
+    split: boolean;       // double-track ink at high pressure (Chinese maobi)
+    minWidth: number;
+  };
+  const params: BrushParams = (() => {
+    switch (s.tool) {
+      case "pencil": return { pressureBase: 0.6,  pressureRange: 0.4, widthMul: 0.7, taper: 0,  uniform: false, split: false, minWidth: 0.5 };
+      case "brush":  return { pressureBase: 0.25, pressureRange: 1.0, widthMul: 1.0, taper: 0,  uniform: false, split: false, minWidth: 0.5 };
+      case "eraser": return { pressureBase: 0.25, pressureRange: 1.0, widthMul: 1.0, taper: 0,  uniform: false, split: false, minWidth: 0.5 };
+      // Sumi-e: very wide pressure dynamics, no taper — wet ink wash.
+      case "sumi":   return { pressureBase: 0.10, pressureRange: 1.7, widthMul: 1.45, taper: 0,  uniform: false, split: false, minWidth: 0.5 };
+      // Kaisho 楷書: regular script, controlled, mild taper at start/end.
+      case "kaisho": return { pressureBase: 0.30, pressureRange: 1.2, widthMul: 1.10, taper: 4,  uniform: false, split: false, minWidth: 0.5 };
+      // Gyosho 行書: semi-cursive, longer taper, more pressure swing.
+      case "gyosho": return { pressureBase: 0.22, pressureRange: 1.4, widthMul: 1.20, taper: 7,  uniform: false, split: false, minWidth: 0.4 };
+      // Sosho 草書: cursive grass script, very thin tails, long taper.
+      case "sosho":  return { pressureBase: 0.05, pressureRange: 2.0, widthMul: 1.50, taper: 12, uniform: false, split: false, minWidth: 0.3 };
+      // Tensho 篆書: seal script, uniform thickness, rounded.
+      case "tensho": return { pressureBase: 1.00, pressureRange: 0.0, widthMul: 1.00, taper: 0,  uniform: true,  split: false, minWidth: 1.0 };
+      // Maobi 毛笔: Chinese brush with split-hair tip at high pressure.
+      case "maobi":  return { pressureBase: 0.20, pressureRange: 1.3, widthMul: 1.30, taper: 5,  uniform: false, split: true,  minWidth: 0.5 };
+      default:       return { pressureBase: 0.25, pressureRange: 1.0, widthMul: 1.0, taper: 0,  uniform: false, split: false, minWidth: 0.5 };
+    }
+  })();
 
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1];
     const b = pts[i];
-    const pAvg = Math.max(0.1, (a.p + b.p) / 2);
-    const w = Math.max(0.5, s.size * widthMul * (pressureBase + pressureRange * pAvg));
-    ctx.lineWidth = w;
-    ctx.beginPath();
-    if (i >= 2) {
-      const prev = pts[i - 2];
-      const mid1x = (prev.x + a.x) / 2;
-      const mid1y = (prev.y + a.y) / 2;
-      const mid2x = (a.x + b.x) / 2;
-      const mid2y = (a.y + b.y) / 2;
-      ctx.moveTo(mid1x, mid1y);
-      ctx.quadraticCurveTo(a.x, a.y, mid2x, mid2y);
-    } else {
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
+    const pAvg = params.uniform ? 1 : Math.max(0.1, (a.p + b.p) / 2);
+    let widthMod = params.pressureBase + params.pressureRange * pAvg;
+    // Smooth taper toward stroke endpoints — distance is in segments, not
+    // pixels, so very fast and very slow strokes both taper the same way.
+    if (params.taper > 0 && pts.length > 2) {
+      const distFromStart = i;
+      const distFromEnd = pts.length - 1 - i;
+      const dist = Math.min(distFromStart, distFromEnd);
+      const taperFrac = Math.min(1, dist / params.taper);
+      widthMod *= 0.18 + 0.82 * taperFrac;
     }
-    ctx.stroke();
+    const w = Math.max(params.minWidth, s.size * params.widthMul * widthMod);
+    ctx.lineWidth = w;
+
+    const drawSeg = (offX: number, offY: number) => {
+      ctx.beginPath();
+      if (i >= 2) {
+        const prev = pts[i - 2];
+        const mid1x = (prev.x + a.x) / 2 + offX;
+        const mid1y = (prev.y + a.y) / 2 + offY;
+        const mid2x = (a.x + b.x) / 2 + offX;
+        const mid2y = (a.y + b.y) / 2 + offY;
+        ctx.moveTo(mid1x, mid1y);
+        ctx.quadraticCurveTo(a.x + offX, a.y + offY, mid2x, mid2y);
+      } else {
+        ctx.moveTo(a.x + offX, a.y + offY);
+        ctx.lineTo(b.x + offX, b.y + offY);
+      }
+      ctx.stroke();
+    };
+
+    drawSeg(0, 0);
+
+    // Maobi split-tip — when pressure is high the brush hairs separate
+    // and lay down two narrower parallel tracks alongside the main one.
+    if (params.split && pAvg > 0.45) {
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len; // unit normal
+      const offset = w * 0.35;
+      const splitW = w * 0.35;
+      const prevAlpha = ctx.globalAlpha;
+      ctx.globalAlpha = prevAlpha * 0.55;
+      ctx.lineWidth = splitW;
+      drawSeg(nx * offset, ny * offset);
+      drawSeg(-nx * offset, -ny * offset);
+      ctx.globalAlpha = prevAlpha;
+      ctx.lineWidth = w;
+    }
   }
 
   ctx.restore();
@@ -214,12 +278,22 @@ function drawAll(ctx: CanvasRenderingContext2D, page: Page, w: number, h: number
 }
 
 // ── tool palette ──────────────────────────────────────────────────────────
-const TOOLS: { id: ToolKind; label: string; icon: typeof Pen; defaultSize: number; defaultOpacity: number }[] = [
-  { id: "calligraphy", label: "Calligraphy", icon: PenTool,     defaultSize: 14, defaultOpacity: 1.0 },
-  { id: "brush",       label: "Brush",       icon: Brush,       defaultSize: 6,  defaultOpacity: 1.0 },
-  { id: "pencil",      label: "Pencil",      icon: Pencil,      defaultSize: 3,  defaultOpacity: 0.85 },
-  { id: "marker",      label: "Highlighter", icon: Highlighter, defaultSize: 10, defaultOpacity: 0.35 },
-  { id: "eraser",      label: "Eraser",      icon: Eraser,      defaultSize: 24, defaultOpacity: 1.0 },
+const TOOLS: { id: ToolKind; label: string; icon: typeof Pen; defaultSize: number; defaultOpacity: number; maxSize?: number; group?: string }[] = [
+  { id: "calligraphy", label: "Calligraphy", icon: PenTool,     defaultSize: 14, defaultOpacity: 1.0, group: "Western" },
+  { id: "brush",       label: "Brush",       icon: Brush,       defaultSize: 6,  defaultOpacity: 1.0, group: "Western" },
+  { id: "pencil",      label: "Pencil",      icon: Pencil,      defaultSize: 3,  defaultOpacity: 0.85, group: "Western" },
+  { id: "marker",      label: "Highlighter", icon: Highlighter, defaultSize: 10, defaultOpacity: 0.35, group: "Western", maxSize: 28 },
+
+  // ── Asian calligraphy brushes (East-Asian fude / maobi family) ──
+  { id: "sumi",   label: "Sumi-e",  icon: Droplet, defaultSize: 18, defaultOpacity: 0.95, group: "Asian", maxSize: 60 },
+  { id: "kaisho", label: "Kaisho",  icon: Edit3,   defaultSize: 12, defaultOpacity: 1.0,  group: "Asian", maxSize: 48 },
+  { id: "gyosho", label: "Gyosho",  icon: Edit2,   defaultSize: 12, defaultOpacity: 0.95, group: "Asian", maxSize: 48 },
+  { id: "sosho",  label: "Sosho",   icon: Wind,    defaultSize: 14, defaultOpacity: 0.95, group: "Asian", maxSize: 56 },
+  { id: "reisho", label: "Reisho",  icon: Pen,     defaultSize: 14, defaultOpacity: 1.0,  group: "Asian", maxSize: 48 },
+  { id: "tensho", label: "Tensho",  icon: Feather, defaultSize: 8,  defaultOpacity: 1.0,  group: "Asian", maxSize: 36 },
+  { id: "maobi",  label: "Maobi",   icon: Brush,   defaultSize: 16, defaultOpacity: 0.95, group: "Asian", maxSize: 56 },
+
+  { id: "eraser",      label: "Eraser",      icon: Eraser,      defaultSize: 24, defaultOpacity: 1.0, group: "Western", maxSize: 60 },
 ];
 
 const SWATCHES = [
@@ -580,7 +654,7 @@ export default function NotebookPage() {
         {/* Size */}
         <div className="flex items-center gap-2 min-w-[140px]" data-testid="control-size">
           <ToolIcon className="h-3.5 w-3.5 text-muted-foreground" />
-          <Slider value={[size]} min={1} max={tool === "marker" ? 28 : tool === "eraser" ? 60 : 30}
+          <Slider value={[size]} min={1} max={(TOOLS.find(t => t.id === tool)?.maxSize) ?? 30}
             step={1} onValueChange={v => setSize(v[0])} className="w-24" />
           <span className="text-[10px] font-mono text-muted-foreground w-6 text-right">{size}</span>
         </div>
@@ -704,6 +778,7 @@ export default function NotebookPage() {
       )}
 
       {/* Conlang study panels */}
+      {mode === "chat"       && <ChatPanel />}
       {mode === "alphabet"   && <AlphabetPanel   studio={studio} loading={studioLoading} />}
       {mode === "dictionary" && <DictionaryPanel studio={studio} loading={studioLoading} />}
       {mode === "phrases"    && <PhrasesPanel    studio={studio} loading={studioLoading} />}
@@ -716,12 +791,181 @@ export default function NotebookPage() {
 // ── Mode tab definitions ──────────────────────────────────────────────────
 const MODES: { id: Mode; label: string; icon: typeof Pen }[] = [
   { id: "write",      label: "Write",      icon: PenTool },
+  { id: "chat",       label: "Chat",       icon: MessageCircle },
   { id: "alphabet",   label: "Alphabet",   icon: Type },
   { id: "dictionary", label: "Dictionary", icon: BookOpen },
   { id: "phrases",    label: "Phrases",    icon: MessageCircle },
   { id: "particles",  label: "Particles",  icon: Sparkles },
   { id: "quiz",       label: "Quiz",       icon: Brain },
 ];
+
+// ── Chat panel (Eva chat experience embedded in the notebook) ─────────────
+type ChatMsg = { id: string; role: "user" | "assistant"; content: string; timestamp: number };
+
+function ChatPanel() {
+  const { toast } = useToast();
+  const [messages, setMessages] = useState<ChatMsg[]>([]);
+  const [input, setInput] = useState("");
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  // Restore prior session messages once on mount so the chat tab feels
+  // continuous with the main app's chat (same /api/chat session id).
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("eva-notebook-chat-v1");
+      if (raw) {
+        const parsed = JSON.parse(raw) as ChatMsg[];
+        if (Array.isArray(parsed)) setMessages(parsed.slice(-200));
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem("eva-notebook-chat-v1", JSON.stringify(messages.slice(-200))); }
+    catch { /* ignore quota errors */ }
+  }, [messages]);
+
+  // Auto-scroll to the bottom whenever messages change.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages]);
+
+  const chatMutation = useMutation({
+    mutationFn: async (text: string) => {
+      const res = await apiRequest("POST", "/api/chat", {
+        message: text,
+        history: messages.slice(-10).map(m => ({ role: m.role, content: m.content })),
+      });
+      // Real /api/chat shape (see ChatResponseWithMemory in shared/schema.ts):
+      //   { message: { id, role, content, timestamp, ... }, state, historyPoint, memoryStats }
+      // We tolerate string-shaped fallbacks just in case.
+      return (await res.json()) as {
+        message?: { id?: string; role?: "user" | "assistant"; content?: string; timestamp?: number } | string;
+        response?: string;
+        reply?: string;
+      };
+    },
+    onSuccess: (data) => {
+      let content = "";
+      let assistantId = `a-${Date.now()}`;
+      if (data && typeof data.message === "object" && data.message !== null) {
+        content = data.message.content ?? "";
+        if (data.message.id) assistantId = data.message.id;
+      } else if (data && typeof data.message === "string") {
+        content = data.message;
+      } else if (data && typeof data.response === "string") {
+        content = data.response;
+      } else if (data && typeof data.reply === "string") {
+        content = data.reply;
+      }
+      if (!content) content = "(no reply)";
+      setMessages(prev => [
+        ...prev,
+        { id: assistantId, role: "assistant", content, timestamp: Date.now() },
+      ]);
+    },
+    onError: (err: Error) => {
+      toast({
+        title: "Chat failed",
+        description: err.message || "Could not reach Eva.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  function send() {
+    const text = input.trim();
+    if (!text || chatMutation.isPending) return;
+    setMessages(prev => [
+      ...prev,
+      { id: `u-${Date.now()}`, role: "user", content: text, timestamp: Date.now() },
+    ]);
+    setInput("");
+    chatMutation.mutate(text);
+  }
+
+  function clearChat() {
+    setMessages([]);
+    try { localStorage.removeItem("eva-notebook-chat-v1"); } catch { /* ignore */ }
+  }
+
+  return (
+    <div className="flex-1 flex flex-col min-h-0" data-testid="panel-chat">
+      <div className="flex items-center justify-between px-4 py-2 border-b">
+        <div className="text-sm font-medium">Chat with Eva</div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={clearChat}
+          disabled={messages.length === 0}
+          data-testid="button-chat-clear"
+        >
+          <Trash2 className="h-3.5 w-3.5 mr-1" /> Clear
+        </Button>
+      </div>
+
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3" data-testid="list-chat-messages">
+        {messages.length === 0 && (
+          <div className="text-center text-sm text-muted-foreground py-12" data-testid="text-chat-empty">
+            Start a conversation with Eva. Your messages stay in this notebook.
+          </div>
+        )}
+        {messages.map(m => (
+          <div
+            key={m.id}
+            className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
+            data-testid={`message-${m.role}-${m.id}`}
+          >
+            <div
+              className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words ${
+                m.role === "user"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-foreground"
+              }`}
+            >
+              {m.content}
+            </div>
+          </div>
+        ))}
+        {chatMutation.isPending && (
+          <div className="flex justify-start" data-testid="status-chat-pending">
+            <div className="bg-muted text-muted-foreground rounded-2xl px-3 py-2 text-sm">
+              Eva is thinking…
+            </div>
+          </div>
+        )}
+      </div>
+
+      <form
+        onSubmit={(e) => { e.preventDefault(); send(); }}
+        className="flex items-end gap-2 px-4 py-3 border-t"
+      >
+        <textarea
+          value={input}
+          onChange={e => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              send();
+            }
+          }}
+          rows={2}
+          placeholder="Message Eva…  (Enter to send, Shift+Enter for newline)"
+          className="flex-1 resize-none rounded-md border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring min-h-[44px] max-h-[120px]"
+          data-testid="input-chat"
+        />
+        <Button
+          type="submit"
+          disabled={!input.trim() || chatMutation.isPending}
+          data-testid="button-chat-send"
+        >
+          <Send className="h-4 w-4 mr-1" /> Send
+        </Button>
+      </form>
+    </div>
+  );
+}
 
 // ── Shared empty state ────────────────────────────────────────────────────
 function EmptyConlangState({ message, what }: { message: string; what: string }) {
