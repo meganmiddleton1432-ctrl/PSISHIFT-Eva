@@ -520,6 +520,14 @@ export default function ConlangStudioPage() {
   const [tokens, setTokens]           = useState<TranslatedToken[]>([]);
   const [selToken, setSelToken]       = useState<TranslatedToken | null>(null);
   const [playingAll, setPlayingAll]   = useState(false);
+  const [translatorView, setTranslatorView] = useState<"both" | "roman" | "glyphs">(() => {
+    if (typeof window === "undefined") return "both";
+    const saved = window.localStorage.getItem("conlang-translator-view");
+    return saved === "roman" || saved === "glyphs" || saved === "both" ? saved : "both";
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("conlang-translator-view", translatorView); } catch {}
+  }, [translatorView]);
   const playTimerRef                  = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Stop alphabet playback when user navigates away or unmounts
@@ -1173,8 +1181,36 @@ export default function ConlangStudioPage() {
             <div className="p-4">
               {tokens.length > 0 ? (
                 <>
+                  <div className="flex items-center gap-2 mb-3 flex-wrap" data-testid="translator-view-toggle">
+                    <span className="text-xs text-muted-foreground">View:</span>
+                    <div className="inline-flex rounded-lg border border-border/60 bg-card/60 p-0.5" role="radiogroup" aria-label="Translation view mode">
+                      {([
+                        { id: "both",   label: "Glyphs + Roman" },
+                        { id: "roman",  label: "Roman only"     },
+                        { id: "glyphs", label: "Glyphs only"    },
+                      ] as const).map(opt => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={translatorView === opt.id}
+                          onClick={() => setTranslatorView(opt.id)}
+                          className={`px-2.5 py-1 text-[11px] rounded-md transition-colors ${
+                            translatorView === opt.id
+                              ? "bg-violet-500/20 text-violet-300"
+                              : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                          }`}
+                          data-testid={`button-view-${opt.id}`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <p className="text-xs text-muted-foreground mb-3">
-                    Click any glyph to see its sound and meaning · click a word to hear the whole word
+                    {translatorView === "roman"
+                      ? "Click any word to hear it · open a word to see its glyphs and details"
+                      : "Click any glyph to see its sound and meaning · click a word to hear the whole word"}
                   </p>
                   <div className="p-4 rounded-2xl bg-card/60 border border-border/40 font-mono text-base leading-loose">
                     {tokens.map((tok, i) => {
@@ -1192,6 +1228,8 @@ export default function ConlangStudioPage() {
                           speak(ttsForEntry(tok.pronunciation || tok.conlang, tok.symbolIds, symbolMap), ttsLang);
                           setSelToken(tok);
                         };
+                        const showGlyphs = translatorView !== "roman";
+                        const showRoman  = translatorView !== "glyphs";
                         return (
                           <span key={i}
                             role="button"
@@ -1203,18 +1241,22 @@ export default function ConlangStudioPage() {
                             aria-label={`${tok.conlang}, English: ${tok.english}`}
                             data-testid={`token-${i}`}
                           >
-                            <span className="flex items-end gap-0.5 leading-none">
-                              {tokSyms.map((s, gi) => (
-                                <InlineGlyph
-                                  key={gi}
-                                  symbol={s}
-                                  size={28}
-                                  onClick={() => setSym(s)}
-                                  testId={`token-glyph-${i}-${gi}`}
-                                />
-                              ))}
-                            </span>
-                            <span className="text-violet-400 text-[11px] underline underline-offset-2 decoration-dotted mt-1">{tok.conlang}</span>
+                            {showGlyphs && (
+                              <span className="flex items-end gap-0.5 leading-none">
+                                {tokSyms.map((s, gi) => (
+                                  <InlineGlyph
+                                    key={gi}
+                                    symbol={s}
+                                    size={28}
+                                    onClick={() => setSym(s)}
+                                    testId={`token-glyph-${i}-${gi}`}
+                                  />
+                                ))}
+                              </span>
+                            )}
+                            {showRoman && (
+                              <span className={`text-violet-400 text-[11px] underline underline-offset-2 decoration-dotted ${showGlyphs ? "mt-1" : ""}`}>{tok.conlang}</span>
+                            )}
                           </span>
                         );
                       }
