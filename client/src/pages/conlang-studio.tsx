@@ -232,6 +232,22 @@ function isViewMode(v: unknown): v is ViewMode {
 const VIEW_MODE_STORAGE_KEY = "conlang-view-mode";
 const LEGACY_VIEW_MODE_STORAGE_KEY = "conlang-translator-view";
 
+// Persistent expand/collapse state for major studio panels. Each key follows
+// the same pattern as VIEW_MODE_STORAGE_KEY: read once on first render, write
+// on every change, and mirror cross-tab updates via the `storage` event so
+// returning visitors find the studio in the layout they left it in.
+const SYNTAX_OPEN_STORAGE_KEY = "conlang-syntax-open";
+
+function readPersistedBool(key: string, fallback: boolean): boolean {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === "true") return true;
+    if (raw === "false") return false;
+  } catch {}
+  return fallback;
+}
+
 function ViewModeToggle({
   value, onChange, idPrefix = "view", className = "",
 }: {
@@ -948,7 +964,7 @@ export default function ConlangStudioPage() {
   const [dictSearch, setDictSearch]   = useState("");
   const [dictLevel, setDictLevel]     = useState<number | "all">("all");
   const [grammarCat, setGrammarCat]   = useState("all");
-  const [syntaxOpen, setSyntaxOpen]   = useState(true);
+  const [syntaxOpen, setSyntaxOpen]   = useState<boolean>(() => readPersistedBool(SYNTAX_OPEN_STORAGE_KEY, true));
   const [urlInput, setUrlInput]       = useState("");
   const [textInput, setTextInput]     = useState("");
   const [tokens, setTokens]           = useState<TranslatedToken[]>([]);
@@ -989,6 +1005,29 @@ export default function ConlangStudioPage() {
       if (e.key !== VIEW_MODE_STORAGE_KEY && e.key !== LEGACY_VIEW_MODE_STORAGE_KEY) return;
       if (isViewMode(e.newValue)) {
         setViewMode((prev) => (prev === e.newValue ? prev : (e.newValue as ViewMode)));
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // Persist the syntax-guide expand/collapse preference and mirror changes
+  // across other open Studio tabs, mirroring the VIEW_MODE_STORAGE_KEY
+  // pattern above. Wrapped in try/catch so private-mode browsers (where
+  // localStorage throws) still get a fully working studio.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SYNTAX_OPEN_STORAGE_KEY, syntaxOpen ? "true" : "false");
+    } catch {}
+  }, [syntaxOpen]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea && e.storageArea !== window.localStorage) return;
+      if (e.key !== SYNTAX_OPEN_STORAGE_KEY) return;
+      if (e.newValue === "true" || e.newValue === "false") {
+        const next = e.newValue === "true";
+        setSyntaxOpen((prev) => (prev === next ? prev : next));
       }
     };
     window.addEventListener("storage", onStorage);
