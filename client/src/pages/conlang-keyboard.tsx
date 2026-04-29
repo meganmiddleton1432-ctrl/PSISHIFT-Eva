@@ -108,8 +108,15 @@ function lev(a: string, b: string): number {
 // ── Main page ──────────────────────────────────────────────────────────────
 
 export default function ConlangKeyboard() {
+  // Always refetch when the user lands on this page or refocuses the tab so
+  // the keyboard reflects the latest alphabet, dictionary, language name and
+  // inspirations from the studio (regenerated symbols, changed inspirations,
+  // new dictionary words, etc. should all show up immediately).
   const { data, isLoading, isError } = useQuery<ConlangStudioData>({
     queryKey: ["/api/studio/conlang"],
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
 
   const [tokens, setTokens] = useState<InputToken[]>([]);
@@ -364,9 +371,9 @@ export default function ConlangKeyboard() {
   const partialDisplay = partialSyms.length > 0 ? partialSyms : null;
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="h-screen bg-background flex flex-col overflow-hidden">
       {/* Header */}
-      <header className="border-b border-border/60 px-4 py-3 flex items-center justify-between">
+      <header className="border-b border-border/60 px-4 py-3 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
           <Link href="/conlang-studio">
             <Button variant="ghost" size="sm" data-testid="link-back-studio">
@@ -385,8 +392,8 @@ export default function ConlangKeyboard() {
         </div>
       </header>
 
-      {/* Chat history */}
-      <ScrollArea ref={scrollRef} className="flex-1 px-4 py-4">
+      {/* Chat history — flex-1 + min-h-0 so it shrinks when composer grows but never gets covered. */}
+      <ScrollArea ref={scrollRef} className="flex-1 min-h-0 px-4 py-4">
         <div className="max-w-3xl mx-auto flex flex-col gap-3">
           {messages.length === 0 && (
             <div className="text-center text-muted-foreground text-sm py-12" data-testid="text-empty-chat">
@@ -405,8 +412,10 @@ export default function ConlangKeyboard() {
         </div>
       </ScrollArea>
 
-      {/* Composer area: input preview + suggestions + keyboard */}
-      <div className="border-t border-border/60 bg-card/40 backdrop-blur-sm">
+      {/* Composer area: input preview + suggestions + keyboard.
+          shrink-0 so it never compresses, but its grids scroll internally
+          (see the Letters tab below) so the chat above stays visible. */}
+      <div className="border-t border-border/60 bg-card/40 backdrop-blur-sm shrink-0">
         <div className="max-w-3xl mx-auto p-3 flex flex-col gap-2">
           {/* Input preview */}
           <Card className="bg-background/60">
@@ -525,6 +534,9 @@ export default function ConlangKeyboard() {
             </div>
 
             <TabsContent value="letters" className="mt-0">
+              {/* Bounded scrollable area so the keyboard never covers the chat,
+                  even when the saved alphabet has many symbols. */}
+              <ScrollArea className="h-[200px] pr-2">
               <div className="grid grid-cols-8 sm:grid-cols-10 md:grid-cols-12 gap-1.5" data-testid="grid-letters">
                 {symbols.map((s) => (
                   <button
@@ -542,6 +554,7 @@ export default function ConlangKeyboard() {
                   </button>
                 ))}
               </div>
+              </ScrollArea>
             </TabsContent>
 
             <TabsContent value="words" className="mt-0">
