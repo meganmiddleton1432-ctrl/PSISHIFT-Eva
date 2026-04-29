@@ -2022,7 +2022,7 @@ export async function registerRoutes(
         const count = Math.min(req.body.count ?? 40, 60);
         const semantics = await generateSymbolSemantics(data.inspirations, data.scriptStyle, count);
         data.symbols = semantics.map((sem, i) => {
-          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations);
+          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations, data.scriptStyle);
           return {
             id: `sym-${i.toString().padStart(3, '0')}`,
             romanization: sem.romanization,

@@ -1234,17 +1234,24 @@ function applyStyleHint(strokes: ConlangStroke[], hint: StyleHint): ConlangStrok
 
 export function generateSymbolSVG(
   index: number,
-  inspirations: string[]
+  inspirations: string[],
+  scriptStyle: string = 'logographic'
 ): { strokes: ConlangStroke[]; svgPath: string } {
   const family = getStyleFamily(inspirations);
   const offset = inspirationOffset(family, inspirations);
   const hint   = getStyleHint(family, inspirations);
 
-  // Mix the offset into both the template index AND the rng seed so picking a
-  // different language combo deterministically rotates template selection
-  // (different templates) AND varies stroke jitter (different micro-detail).
-  const tpl = index + offset;
-  const rnd = seededRng(index * 6521 + 98317 + offset);
+  // Mix the offset AND the script style into both the template index AND the
+  // rng seed so that:
+  //   - picking a different language combo deterministically rotates template
+  //     selection AND varies stroke jitter, and
+  //   - changing the script style (logographic / syllabic / alphabetic) gives
+  //     fully different glyphs, not just truncated versions of the same glyph.
+  const styleSalt = scriptStyle === 'syllabic'   ? 12491
+                  : scriptStyle === 'alphabetic' ? 27361
+                  : 0; // logographic
+  const tpl = index + offset + styleSalt;
+  const rnd = seededRng(index * 6521 + 98317 + offset + styleSalt);
 
   let strokes: ConlangStroke[];
 
@@ -1270,7 +1277,30 @@ export function generateSymbolSVG(
   }
 
   strokes = applyStyleHint(strokes, hint);
+  strokes = applyScriptComplexity(strokes, scriptStyle);
   return { strokes, svgPath: compileSvgPath(strokes) };
+}
+
+// Trim per-glyph stroke count according to the script style. Logographic
+// glyphs carry concept-level meaning and stay full. Syllabic glyphs encode a
+// single syllable and carry roughly 60% of the strokes. Alphabetic glyphs
+// encode a single phoneme and carry only ~35% — the simplest of the three.
+// We always keep at least one structural stroke so a symbol never collapses
+// to nothing. Strokes are kept from the start (which is where each char
+// generator places its primary structural strokes); ornaments at the end are
+// the first to be dropped.
+function applyScriptComplexity(strokes: ConlangStroke[], scriptStyle: string): ConlangStroke[] {
+  if (!strokes || strokes.length === 0) return strokes;
+  let keepFraction: number;
+  let minKeep: number;
+  switch (scriptStyle) {
+    case 'syllabic':   keepFraction = 0.60; minKeep = 2; break;
+    case 'alphabetic': keepFraction = 0.35; minKeep = 1; break;
+    case 'logographic':
+    default:           return strokes;
+  }
+  const keep = Math.max(minKeep, Math.min(strokes.length, Math.ceil(strokes.length * keepFraction)));
+  return strokes.slice(0, keep);
 }
 
 // ── Grok client for structured generation ──────────────────────────────────
@@ -1423,10 +1453,14 @@ function pickPhonemeBank(inspirations: string[]): PhonEntry[] {
   const insps = inspirations.map(i => i.toLowerCase());
   const has = (arr: string[]) => arr.some(k => insps.some(i => i.includes(k)));
   const banks: PhonEntry[][] = [];
-  if (has(['chinese','mandarin','cantonese','japanese','korean','vietnamese'])) banks.push(PHONEMES_CJK);
-  if (has(['sanskrit','hindi','tamil','bengali','urdu'])) banks.push(PHONEMES_INDIC);
-  if (has(['arabic','persian','hebrew','farsi','aramaic'])) banks.push(PHONEMES_ARABIC);
-  if (has(['russian','greek','polish','czech','ukrainian','serbian'])) banks.push(PHONEMES_SLAVIC);
+  if (has(['chinese','mandarin','cantonese','japanese','korean','vietnamese',
+           'thai','lao','burmese','khmer','tibetan','mongolian'])) banks.push(PHONEMES_CJK);
+  if (has(['sanskrit','hindi','tamil','bengali','urdu','punjabi','telugu',
+           'malayalam','marathi','sinhala','nepali','gujarati'])) banks.push(PHONEMES_INDIC);
+  if (has(['arabic','persian','hebrew','farsi','aramaic','pashto','kurdish',
+           'amharic','akkadian','phoenician','coptic'])) banks.push(PHONEMES_ARABIC);
+  if (has(['russian','greek','polish','czech','ukrainian','serbian','bulgarian',
+           'macedonian','belarusian','slovak','slovenian','croatian'])) banks.push(PHONEMES_SLAVIC);
   if (banks.length === 0) return PHONEMES_DEFAULT;
   // Combine all matched banks, dedup by romanization
   const seen = new Set<string>();

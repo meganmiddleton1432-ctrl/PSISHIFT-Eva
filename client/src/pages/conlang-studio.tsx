@@ -13,7 +13,7 @@ import {
   ArrowLeft, Volume2, Loader2, Download, RotateCcw, Globe,
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
   Zap, Atom, AlertTriangle, ChevronDown, ChevronUp, Keyboard, Mic,
-  MessageCircle,
+  MessageCircle, Hash,
 } from "lucide-react";
 import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
 
@@ -335,9 +335,32 @@ function SyntaxGuideCard({
 // ── Inspirations & options ─────────────────────────────────────────────────
 
 const INSPIRATIONS = [
-  "Chinese","Japanese","Korean","Sanskrit","Hindi",
-  "Russian","Arabic","Persian","Greek","Latin",
-  "Hawaiian","Swahili","Finnish","Turkish","Hebrew",
+  // East Asian
+  "Chinese","Mandarin","Cantonese","Japanese","Korean","Vietnamese",
+  "Thai","Lao","Burmese","Khmer","Tibetan","Mongolian",
+  // South Asian
+  "Sanskrit","Hindi","Tamil","Bengali","Urdu","Punjabi",
+  "Telugu","Malayalam","Marathi","Sinhala","Nepali","Gujarati",
+  // Middle Eastern
+  "Arabic","Persian","Hebrew","Aramaic","Pashto","Kurdish",
+  "Akkadian","Phoenician",
+  // Slavic / Cyrillic / Greek
+  "Russian","Ukrainian","Polish","Czech","Serbian","Bulgarian",
+  "Macedonian","Croatian","Slovenian","Slovak","Greek",
+  // Romance / Latin / Celtic / Germanic
+  "Latin","Italian","Spanish","French","Portuguese","Romanian","Catalan",
+  "German","Dutch","Norwegian","Swedish","Danish","Icelandic",
+  "Welsh","Irish","Scottish Gaelic",
+  // Other European
+  "Finnish","Estonian","Hungarian","Turkish","Basque","Albanian",
+  // African
+  "Swahili","Zulu","Xhosa","Yoruba","Amharic","Somali","Hausa","Igbo","Wolof",
+  // Pacific / Oceanic
+  "Hawaiian","Maori","Samoan","Tongan","Fijian","Tahitian","Chamorro",
+  // Native American
+  "Navajo","Quechua","Nahuatl","Cherokee","Inuktitut","Guarani",
+  // Constructed / historic
+  "Esperanto","Old Norse","Old English","Sumerian","Coptic","Etruscan",
 ];
 const WORD_ORDERS = ["SOV","SVO","VSO","VOS","OVS","OSV"];
 const SCRIPT_STYLES = [
@@ -495,17 +518,29 @@ const LEVEL_COLORS: Record<number, string> = {
 
 // ── Main page ──────────────────────────────────────────────────────────────
 
-type Tab = "setup" | "alphabet" | "characters" | "grammar" | "particles" | "dictionary" | "phrases" | "translator";
+type Tab = "setup" | "alphabet" | "characters" | "grammar" | "particles" | "dictionary" | "function-words" | "phrases" | "translator";
 
 const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
-  { id: "setup",      icon: Settings2,  label: "Setup"      },
-  { id: "alphabet",   icon: Languages,  label: "Alphabet"   },
-  { id: "characters", icon: Sparkles,   label: "Characters" },
-  { id: "grammar",    icon: ListOrdered,label: "Grammar"    },
-  { id: "particles",  icon: Atom,       label: "Particles"  },
-  { id: "dictionary", icon: BookOpen,   label: "Dictionary" },
-  { id: "phrases",    icon: MessageCircle, label: "Phrases" },
-  { id: "translator", icon: Globe,      label: "Translator" },
+  { id: "setup",          icon: Settings2,    label: "Setup"          },
+  { id: "alphabet",       icon: Languages,    label: "Alphabet"       },
+  { id: "characters",     icon: Sparkles,     label: "Characters"     },
+  { id: "grammar",        icon: ListOrdered,  label: "Grammar"        },
+  { id: "particles",      icon: Atom,         label: "Particles"      },
+  { id: "dictionary",     icon: BookOpen,     label: "Dictionary"     },
+  { id: "function-words", icon: Hash,         label: "Function Words" },
+  { id: "phrases",        icon: MessageCircle,label: "Phrases"        },
+  { id: "translator",     icon: Globe,        label: "Translator"     },
+];
+
+// Categories shown in the "Function Words" tab — small closed-class words
+// that glue sentences together (NOT 'particle', which has its own tab).
+const FUNCTION_WORD_GROUPS: { pos: string; label: string; sub: string }[] = [
+  { pos: "article",     label: "Articles",      sub: "a / the / this / that" },
+  { pos: "preposition", label: "Prepositions",  sub: "in / on / under / with" },
+  { pos: "conjunction", label: "Conjunctions",  sub: "and / but / or / because" },
+  { pos: "pronoun",     label: "Pronouns",      sub: "I / you / we / they" },
+  { pos: "auxiliary",   label: "Auxiliaries",   sub: "will / can / must / should" },
+  { pos: "number",      label: "Numbers",       sub: "one / two / three / many" },
 ];
 
 export default function ConlangStudioPage() {
@@ -1153,6 +1188,114 @@ export default function ConlangStudioPage() {
                 </div>
               ) : (
                 <p className="text-center text-muted-foreground py-10">No results for "{dictSearch}"</p>
+              )}
+            </div>
+          </ScrollArea>
+        </div>
+
+        {/* FUNCTION WORDS — articles, prepositions, conjunctions, pronouns, auxiliaries, numbers */}
+        <div className={`absolute inset-0 flex flex-col ${tab === "function-words" ? "" : "hidden"}`} data-testid="panel-function-words">
+          <div className="px-4 py-3 border-b border-border/40 shrink-0">
+            <h2 className="font-semibold text-sm flex items-center gap-2">
+              <Hash className="h-4 w-4 text-violet-400" />
+              Function words in {studio.languageName || "your conlang"}
+            </h2>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              The closed-class words that glue everything together — articles,
+              prepositions, conjunctions, pronouns, modal helpers, and numbers.
+              These come from your dictionary; tap any entry to hear it spoken.
+            </p>
+          </div>
+          <ScrollArea className="flex-1">
+            <div className="p-4 space-y-6">
+              {(studio.dictionary?.length ?? 0) === 0 ? (
+                <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
+                  <Hash className="h-10 w-10 text-violet-400/30" />
+                  <p className="text-muted-foreground text-sm max-w-xs">
+                    Generate the dictionary first — function words live there
+                    and will appear here grouped by their part of speech.
+                  </p>
+                  <Button
+                    onClick={() => dictMut.mutate()}
+                    disabled={dictMut.isPending || (studio.symbols?.length ?? 0) === 0}
+                    className="gap-2 mt-2"
+                    data-testid="button-generate-dictionary-fw"
+                  >
+                    {dictMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
+                    Generate dictionary
+                  </Button>
+                </div>
+              ) : (
+                FUNCTION_WORD_GROUPS.map(group => {
+                  const entries = (studio.dictionary ?? [])
+                    .filter(e => e.partOfSpeech === group.pos)
+                    .sort((a, b) => a.english.localeCompare(b.english));
+                  return (
+                    <section key={group.pos} data-testid={`fw-section-${group.pos}`}>
+                      <div className="flex items-baseline justify-between mb-2 border-b border-border/30 pb-1">
+                        <h3 className="text-sm font-semibold text-violet-300">
+                          {group.label}
+                          <span className="text-[10px] font-normal text-muted-foreground/70 ml-2">{group.sub}</span>
+                        </h3>
+                        <span className="text-[10px] text-muted-foreground/60 font-mono" data-testid={`fw-count-${group.pos}`}>
+                          {entries.length}
+                        </span>
+                      </div>
+                      {entries.length === 0 ? (
+                        <p className="text-xs text-muted-foreground/60 italic py-2">
+                          No {group.label.toLowerCase()} yet — regenerate the dictionary to add them.
+                        </p>
+                      ) : (
+                        <div className="grid sm:grid-cols-2 gap-2">
+                          {entries.map(entry => {
+                            const glyphs = (entry.symbolIds ?? [])
+                              .map(id => symbolMap.get(id))
+                              .filter((s): s is StudioSymbol => !!s);
+                            return (
+                              <div
+                                key={entry.id}
+                                className="flex items-start gap-2 p-2.5 rounded-lg border border-border/40 bg-card/50 hover:border-violet-400/30 transition-all cursor-pointer"
+                                onClick={() => speak(ttsForEntry(entry.pronunciation, entry.symbolIds, symbolMap), ttsLang)}
+                                data-testid={`fw-${entry.id}`}
+                              >
+                                <div className="flex-1 min-w-0">
+                                  {glyphs.length > 0 && (
+                                    <div className="flex items-end gap-0.5 flex-wrap mb-1 leading-none">
+                                      {glyphs.map((sym, i) => (
+                                        <InlineGlyph
+                                          key={`${entry.id}-fwg${i}`}
+                                          symbol={sym}
+                                          size={22}
+                                          onClick={() => setSym(sym)}
+                                          testId={`fw-glyph-${entry.id}-${i}`}
+                                        />
+                                      ))}
+                                    </div>
+                                  )}
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="font-mono font-semibold text-sm text-violet-400" data-testid={`fw-word-${entry.id}`}>
+                                      {entry.word}
+                                    </span>
+                                    <span className="text-[10px] text-muted-foreground">{entry.pronunciation}</span>
+                                  </div>
+                                  <div className="text-sm mt-0.5" data-testid={`fw-english-${entry.id}`}>{entry.english}</div>
+                                  {entry.example?.conlang && (
+                                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                                      <span className="font-mono text-violet-400/70">{entry.example.conlang}</span>
+                                      {" · "}
+                                      <span className="italic">{entry.example.english}</span>
+                                    </div>
+                                  )}
+                                </div>
+                                <Volume2 className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0 mt-1" />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  );
+                })
               )}
             </div>
           </ScrollArea>

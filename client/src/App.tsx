@@ -289,6 +289,13 @@ function CreditDisplay() {
 
   if (!user) return null;
   if (location === "/") return null;
+  // Hide on pages whose own header sits in the top-right and would be
+  // covered by the floating credit/avatar/logout pill.
+  if (
+    location === "/conlang-keyboard" ||
+    location === "/conlang-voice" ||
+    location === "/conlang-studio"
+  ) return null;
 
   return (
     <div className="fixed top-3 right-3 z-50 flex items-center gap-2" data-testid="credit-display">
