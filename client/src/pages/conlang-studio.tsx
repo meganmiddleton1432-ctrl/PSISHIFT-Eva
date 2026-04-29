@@ -2050,7 +2050,11 @@ export default function ConlangStudioPage() {
                       ? "Click any word to hear it · open a word to see its glyphs and details"
                       : "Click any glyph to see its sound and meaning · click a word to hear the whole word · the source word in your language appears below each glyph group"}
                   </p>
-                  <div className="p-4 rounded-2xl bg-card/60 border border-border/40 font-mono text-base leading-loose">
+                  <div className={`p-4 rounded-2xl bg-card/60 border border-border/40 font-mono text-base ${
+                    viewMode === "roman" ? "leading-normal"
+                    : viewMode === "glyphs" ? "leading-none"
+                    : "leading-loose"
+                  }`}>
                     {tokens.map((tok, i) => {
                       if (!tok.conlang || /^\s+$/.test(tok.conlang)) return <span key={i}>{tok.original}</span>;
                       // Treat any token made entirely of punctuation/symbol characters as punctuation,
@@ -2077,7 +2081,11 @@ export default function ConlangStudioPage() {
                           <span key={i}
                             role="button"
                             tabIndex={0}
-                            className="inline-flex flex-col items-center align-bottom mx-0.5 my-0.5 cursor-pointer rounded-lg px-1 py-1 hover:bg-violet-400/10 focus:outline-none focus:ring-2 focus:ring-violet-400/40 transition-all"
+                            className={`inline-flex flex-col items-center align-bottom cursor-pointer rounded-lg hover:bg-violet-400/10 focus:outline-none focus:ring-2 focus:ring-violet-400/40 transition-all ${
+                              viewMode === "roman" ? "mx-0.5 my-0 px-1 py-0"
+                              : viewMode === "glyphs" ? "mx-0.5 my-0 px-1 py-0"
+                              : "mx-0.5 my-0.5 px-1 py-1"
+                            }`}
                             onClick={openWordPopup}
                             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openWordPopup(); } }}
                             title={`${tok.original} → ${tok.english}`}
