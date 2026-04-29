@@ -109,7 +109,15 @@ function getLocalIdentity(): { userId: string; displayName: string } {
       : `u-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     localStorage.setItem("conlangUserId", userId);
   }
-  const displayName = localStorage.getItem("conlangDisplayName") || "";
+  // Auto-fill a friendly default name on first visit so the Join button is
+  // never silently disabled for "no name set". The user can rename anytime
+  // in the identity card; we only seed when there is no saved value at all.
+  let displayName = localStorage.getItem("conlangDisplayName") || "";
+  if (!displayName.trim()) {
+    const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+    displayName = `Guest-${suffix}`;
+    localStorage.setItem("conlangDisplayName", displayName);
+  }
   return { userId, displayName };
 }
 
@@ -636,7 +644,7 @@ function Lobby() {
               />
               <Button
                 onClick={() => createMut.mutate(roomName.trim() || `${myLanguage} chat`)}
-                disabled={createMut.isPending || symbolCount === 0 || !displayName.trim()}
+                disabled={createMut.isPending || symbolCount === 0}
                 data-testid="button-create-room"
               >
                 {createMut.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Plus className="h-4 w-4 mr-1" />}
@@ -717,7 +725,7 @@ function Lobby() {
                         <Button
                           size="sm"
                           onClick={() => joinRoomAndGo(r.id)}
-                          disabled={symbolCount === 0 || !displayName.trim()}
+                          disabled={symbolCount === 0}
                           data-testid={`button-join-${r.id}`}
                         >
                           Join
@@ -794,7 +802,7 @@ function Lobby() {
                                 size="sm"
                                 className="flex-1"
                                 onClick={() => joinRoomAndGo(topRoom.id)}
-                                disabled={symbolCount === 0 || !displayName.trim()}
+                                disabled={symbolCount === 0}
                                 data-testid={`button-join-lang-${lang.key}`}
                               >
                                 Join room
