@@ -103,3 +103,99 @@ export function speak(text: string, lang = "en-US") {
   if (v) utt.voice = v;
   window.speechSynthesis.speak(utt);
 }
+
+/**
+ * Speak a sequence of words/syllables back-to-back with natural pacing —
+ * perfect for "play whole translation" buttons. Each item is queued onto
+ * the Web Speech engine in order so the engine handles smooth concatenation
+ * (no JS-side timer drift), with tiny silent utterances inserted between
+ * items to give the listener a clear word boundary without sounding choppy.
+ *
+ * Returns a `cancel()` and a `done` promise so the caller can show a Stop
+ * button while playing and switch icons back when finished.
+ */
+export interface SpeakSequenceHandle {
+  cancel: () => void;
+  done: Promise<void>;
+}
+
+export function speakSequence(
+  items: string[],
+  lang = "en-US",
+  opts: { wordPauseMs?: number; sentencePauseMs?: number } = {},
+): SpeakSequenceHandle {
+  const wordPauseMs = opts.wordPauseMs ?? 90;
+  const sentencePauseMs = opts.sentencePauseMs ?? 320;
+
+  if (typeof window === "undefined" || !window.speechSynthesis) {
+    return { cancel: () => {}, done: Promise.resolve() };
+  }
+
+  const synth = window.speechSynthesis;
+  synth.cancel();
+
+  const voice = pickVoice(lang);
+  const rate = RATE_BY_LANG[lang] ?? 0.9;
+  const pitch = PITCH_BY_LANG[lang] ?? 1.0;
+
+  let cancelled = false;
+  let resolveDone: () => void = () => {};
+  const done = new Promise<void>(r => { resolveDone = r; });
+
+  const utterances: SpeechSynthesisUtterance[] = [];
+  const cleanItems = items
+    .map(s => ({ raw: s, speakable: makeSpeakable(s) }))
+    .filter(x => x.speakable.length > 0);
+
+  if (cleanItems.length === 0) {
+    resolveDone();
+    return { cancel: () => {}, done };
+  }
+
+  for (let i = 0; i < cleanItems.length; i++) {
+    const { raw, speakable } = cleanItems[i];
+    const utt = new SpeechSynthesisUtterance(speakable);
+    utt.lang = lang;
+    utt.rate = rate;
+    utt.pitch = pitch;
+    utt.volume = 1.0;
+    if (voice) utt.voice = voice;
+
+    if (i === cleanItems.length - 1) {
+      utt.onend = () => { if (!cancelled) resolveDone(); };
+      utt.onerror = () => { if (!cancelled) resolveDone(); };
+    } else {
+      // Insert a slightly longer pause after sentence-final punctuation in the
+      // original token, otherwise just a small word boundary.
+      const isSentenceEnd = /[.!?]$/.test(raw.trim());
+      const pauseMs = isSentenceEnd ? sentencePauseMs : wordPauseMs;
+      // Web Speech doesn't support pauses directly, so we approximate using a
+      // short silent utterance — a single space spoken at zero volume — which
+      // the engine inserts between real items without breaking the queue.
+      utt.onerror = () => { if (!cancelled) synth.cancel(); };
+      utterances.push(utt);
+      // Pause utterance: empty string is rejected by some engines, so we use
+      // a comma which is universally treated as a brief breath.
+      const pause = new SpeechSynthesisUtterance(",");
+      pause.lang = lang;
+      pause.rate = Math.max(0.5, rate - 0.2);
+      pause.pitch = pitch;
+      pause.volume = 0.001;
+      // Adjust pause duration by tweaking rate — slower rate = longer comma.
+      // (Web Speech has no real pause API; this is the standard workaround.)
+      if (pauseMs >= sentencePauseMs) pause.rate = Math.max(0.4, rate - 0.4);
+      utterances.push(pause);
+      continue;
+    }
+    utterances.push(utt);
+  }
+
+  for (const u of utterances) synth.speak(u);
+
+  const cancel = () => {
+    cancelled = true;
+    synth.cancel();
+    resolveDone();
+  };
+  return { cancel, done };
+}

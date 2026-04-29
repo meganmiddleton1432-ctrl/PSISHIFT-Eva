@@ -2210,8 +2210,9 @@ export function translateText(text: string, data: ConlangStudioData): Translated
   const toneClass = pickToneClass(data.inspirations);
   const tokens = text.split(/(\s+|[.,!?;:'"()[\]{}\-—])/);
   const result: TranslatedToken[] = [];
-  // Cap auto-generation per call to avoid runaway dictionary growth on huge URLs
-  const MAX_AUTO_GEN = 250;
+  // Cap auto-generation per call. Sized for full webpage translation while
+  // still preventing pathological runaway growth on multi-megabyte HTML dumps.
+  const MAX_AUTO_GEN = 5000;
   let autoGenCount = 0;
 
   for (const token of tokens) {

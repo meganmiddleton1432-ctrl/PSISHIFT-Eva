@@ -7,13 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { apiRequest } from "@/lib/queryClient";
-import { speak } from "@/lib/conlang-tts";
+import { speak, speakSequence, type SpeakSequenceHandle } from "@/lib/conlang-tts";
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft, Volume2, Loader2, Download, RotateCcw, Globe,
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
   Zap, Atom, AlertTriangle, ChevronDown, ChevronUp, Keyboard, Mic,
-  MessageCircle, Hash,
+  MessageCircle, Hash, Play, Square,
 } from "lucide-react";
 import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
 
@@ -558,6 +558,8 @@ export default function ConlangStudioPage() {
   const [tokens, setTokens]           = useState<TranslatedToken[]>([]);
   const [selToken, setSelToken]       = useState<TranslatedToken | null>(null);
   const [playingAll, setPlayingAll]   = useState(false);
+  const [playingTrans, setPlayingTrans] = useState(false);
+  const playTransRef                  = useRef<SpeakSequenceHandle | null>(null);
   const [translatorView, setTranslatorView] = useState<"both" | "roman" | "glyphs">(() => {
     if (typeof window === "undefined") return "both";
     const saved = window.localStorage.getItem("conlang-translator-view");
@@ -572,9 +574,17 @@ export default function ConlangStudioPage() {
   useEffect(() => {
     return () => {
       if (playTimerRef.current) clearTimeout(playTimerRef.current);
+      playTransRef.current?.cancel();
       try { window.speechSynthesis?.cancel(); } catch {}
     };
   }, []);
+  // Also stop the translator playback whenever the user switches tabs.
+  useEffect(() => {
+    if (tab !== "translator" && playingTrans) {
+      playTransRef.current?.cancel();
+      setPlayingTrans(false);
+    }
+  }, [tab, playingTrans]);
   useEffect(() => {
     if (tab !== "alphabet" && playingAll) {
       if (playTimerRef.current) clearTimeout(playTimerRef.current);
@@ -644,6 +654,9 @@ export default function ConlangStudioPage() {
     mutationFn: (url: string) =>
       apiRequest("POST", "/api/studio/conlang/translate-url", { url }).then(r => r.json()),
     onSuccess: (d: { tokens: TranslatedToken[] }) => {
+      // Stop any in-progress playback so we never narrate stale tokens.
+      playTransRef.current?.cancel();
+      setPlayingTrans(false);
       setTokens(d.tokens);
       setSelToken(null);
       // The backend may have auto-generated new dictionary entries — refresh
@@ -657,6 +670,8 @@ export default function ConlangStudioPage() {
     mutationFn: (text: string) =>
       apiRequest("POST", "/api/studio/conlang/translate-text", { text }).then(r => r.json()),
     onSuccess: (d: { tokens: TranslatedToken[] }) => {
+      playTransRef.current?.cancel();
+      setPlayingTrans(false);
       setTokens(d.tokens);
       setSelToken(null);
       qc.invalidateQueries({ queryKey: ["/api/studio/conlang"] });
@@ -1344,6 +1359,21 @@ export default function ConlangStudioPage() {
         <div className={`absolute inset-0 flex flex-col ${tab === "translator" ? "" : "hidden"}`} data-testid="panel-translator">
           <div className="px-4 py-3 border-b border-border/40 space-y-2 shrink-0">
             <h2 className="font-semibold text-sm">Translate into {studio.languageName || "your conlang"}</h2>
+            {(studio.symbols?.length ?? 0) === 0 ? (
+              <div className="rounded-xl border border-amber-400/40 bg-amber-500/5 p-3 text-xs space-y-2" data-testid="translator-needs-symbols">
+                <p className="text-amber-300 font-medium">Generate the alphabet first</p>
+                <p className="text-muted-foreground">The translator needs your script's glyphs before it can render any words. Head to the Setup tab and finish the language wizard.</p>
+              </div>
+            ) : (studio.dictionary?.length ?? 0) === 0 && (
+              <div className="rounded-xl border border-violet-400/40 bg-violet-500/5 p-3 text-xs space-y-2" data-testid="translator-needs-dict">
+                <p className="text-violet-300 font-medium">Generate the dictionary for best results</p>
+                <p className="text-muted-foreground">You can still translate now — unknown words will be coined on the fly — but a full dictionary gives every word a proper, consistent translation.</p>
+                <Button size="sm" onClick={() => dictMut.mutate()} disabled={dictMut.isPending} className="gap-1.5 mt-1" data-testid="button-translator-gen-dict">
+                  {dictMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BookOpen className="h-3.5 w-3.5" />}
+                  Generate dictionary
+                </Button>
+              </div>
+            )}
             <div className="flex gap-2">
               <Input value={urlInput} onChange={e => setUrlInput(e.target.value)}
                 placeholder="Paste a URL to translate its content…"
@@ -1396,6 +1426,42 @@ export default function ConlangStudioPage() {
                         </button>
                       ))}
                     </div>
+                    <Button
+                      size="sm"
+                      variant={playingTrans ? "secondary" : "default"}
+                      className="ml-auto gap-1.5"
+                      data-testid="button-play-translation"
+                      onClick={() => {
+                        if (playingTrans) {
+                          playTransRef.current?.cancel();
+                          setPlayingTrans(false);
+                          return;
+                        }
+                        // Build a clean stream of speakable items, preferring
+                        // tone-marked pronunciations and falling back to the
+                        // romanization. Skip pure punctuation/whitespace.
+                        const items = tokens
+                          .filter(tok => tok.conlang && !/^\s+$/.test(tok.conlang)
+                            && !/^[\p{P}\p{S}]+$/u.test(tok.conlang))
+                          .map(tok => ttsForEntry(
+                            tok.pronunciation || tok.conlang,
+                            tok.symbolIds,
+                            symbolMap,
+                          ));
+                        if (items.length === 0) return;
+                        setPlayingTrans(true);
+                        const handle = speakSequence(items, ttsLang);
+                        playTransRef.current = handle;
+                        handle.done.then(() => {
+                          setPlayingTrans(false);
+                          if (playTransRef.current === handle) playTransRef.current = null;
+                        });
+                      }}
+                    >
+                      {playingTrans
+                        ? <><Square className="h-3.5 w-3.5" /> Stop</>
+                        : <><Play className="h-3.5 w-3.5" /> Play translation</>}
+                    </Button>
                   </div>
                   <p className="text-xs text-muted-foreground mb-3">
                     {translatorView === "roman"
