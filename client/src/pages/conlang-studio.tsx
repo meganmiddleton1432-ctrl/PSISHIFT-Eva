@@ -182,14 +182,137 @@ function InlineGlyph({ symbol, size = 26, onClick, testId }: {
   );
 }
 
+// ── Conlang word lookup + inline sentence renderer ─────────────────────────
+//
+// Grammar/particle examples are stored as plain conlang romanization strings
+// (e.g. "tu mira ne."), not as token arrays with per-word symbolIds. To show
+// glyphs above each word we build a romanization → symbolIds lookup from the
+// dictionary + particle list, then tokenize the example and render glyphs
+// where we have a match. Words without a mapping degrade to romanized text.
+
+interface ConlangWordEntry {
+  symbolIds: string[];
+  pronunciation: string;
+  label: string;
+}
+
+function buildConlangWordLookup(
+  dictionary: DictionaryEntry[] | undefined,
+  particles: Particle[] | undefined,
+): Map<string, ConlangWordEntry> {
+  const m = new Map<string, ConlangWordEntry>();
+  // Particles first so their function label wins for ambiguous tokens like
+  // "no" (negation particle) where a dictionary entry might shadow it.
+  for (const p of particles ?? []) {
+    if (!p.romanization) continue;
+    m.set(p.romanization.toLowerCase(), {
+      symbolIds: p.symbolId ? [p.symbolId] : [],
+      pronunciation: p.pronunciation,
+      label: p.function,
+    });
+  }
+  for (const e of dictionary ?? []) {
+    if (!e.word) continue;
+    const k = e.word.toLowerCase();
+    if (!m.has(k)) {
+      m.set(k, {
+        symbolIds: e.symbolIds || [],
+        pronunciation: e.pronunciation,
+        label: e.english,
+      });
+    }
+  }
+  return m;
+}
+
+function ConlangSentence({
+  conlang, lookup, symbolMap, ttsLang, onGlyphClick, testId, glyphSize = 22,
+}: {
+  conlang: string;
+  lookup: Map<string, ConlangWordEntry>;
+  symbolMap: Map<string, StudioSymbol>;
+  ttsLang: string;
+  onGlyphClick: (s: StudioSymbol) => void;
+  testId: string;
+  glyphSize?: number;
+}) {
+  const parts = conlang.split(/(\s+|[.,!?;:"()[\]{}\-—])/).filter(Boolean);
+  return (
+    <div className="flex flex-wrap items-end gap-x-1.5 gap-y-1.5" data-testid={testId}>
+      {parts.map((tok, i) => {
+        if (/^\s+$/.test(tok)) return <span key={i} className="w-0.5" />;
+        if (/^[.,!?;:"()[\]{}\-—]$/.test(tok)) {
+          return (
+            <span key={i} className="text-sm font-mono text-violet-300/80 self-end pb-0.5">
+              {tok}
+            </span>
+          );
+        }
+        const norm = tok.toLowerCase();
+        const found = lookup.get(norm);
+        const syms = (found?.symbolIds ?? [])
+          .map(id => symbolMap.get(id))
+          .filter((s): s is StudioSymbol => !!s);
+        if (syms.length === 0) {
+          return (
+            <span
+              key={i}
+              className="text-sm font-mono text-violet-300/90 self-end pb-0.5"
+              data-testid={`${testId}-word-${i}`}
+            >
+              {tok}
+            </span>
+          );
+        }
+        const ttsText = found
+          ? ttsForEntry(found.pronunciation, found.symbolIds, symbolMap)
+          : tok;
+        return (
+          <span
+            key={i}
+            role="button"
+            tabIndex={0}
+            className="inline-flex flex-col items-center align-bottom cursor-pointer rounded px-0.5 hover:bg-violet-400/10 focus:outline-none focus:ring-2 focus:ring-violet-400/40"
+            onClick={(e) => { e.stopPropagation(); speak(ttsText, ttsLang); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                e.stopPropagation();
+                speak(ttsText, ttsLang);
+              }
+            }}
+            title={found?.label ? `${tok} — ${found.label}` : tok}
+            data-testid={`${testId}-word-${i}`}
+          >
+            <span className="flex items-end gap-0.5 leading-none mb-0.5 text-foreground">
+              {syms.map((s, gi) => (
+                <InlineGlyph
+                  key={gi}
+                  symbol={s}
+                  size={glyphSize}
+                  onClick={() => onGlyphClick(s)}
+                  testId={`${testId}-glyph-${i}-${gi}`}
+                />
+              ))}
+            </span>
+            <span className="text-xs font-mono text-violet-300/90">{tok}</span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 // ── Particle card ──────────────────────────────────────────────────────────
 
 function ParticleCard({
-  particle, symbolMap, ttsLang,
+  particle, symbolMap, ttsLang, wordLookup, onGlyphClick,
 }: {
   particle: Particle;
   symbolMap: Map<string, StudioSymbol>;
   ttsLang: string;
+  wordLookup: Map<string, ConlangWordEntry>;
+  onGlyphClick: (s: StudioSymbol) => void;
 }) {
   const sym = symbolMap.get(particle.symbolId);
   const positionLabel: Record<Particle["position"], string> = {
@@ -239,14 +362,22 @@ function ParticleCard({
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground/70">Examples</div>
           {particle.examples.map((ex, i) => (
             <div key={i}
-              className="rounded-md bg-violet-500/5 px-3 py-1.5 border border-violet-400/20 cursor-pointer hover:bg-violet-500/10"
+              className="rounded-md bg-violet-500/5 px-3 py-2 border border-violet-400/20 cursor-pointer hover:bg-violet-500/10"
               onClick={() => speak(ex.conlang, ttsLang)}
               data-testid={`particle-example-${particle.id}-${i}`}>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-mono text-violet-300">{ex.conlang}</span>
-                <Volume2 className="h-3 w-3 text-muted-foreground/40" />
+              <div className="flex items-start justify-between gap-2">
+                <ConlangSentence
+                  conlang={ex.conlang}
+                  lookup={wordLookup}
+                  symbolMap={symbolMap}
+                  ttsLang={ttsLang}
+                  onGlyphClick={onGlyphClick}
+                  testId={`particle-example-sentence-${particle.id}-${i}`}
+                  glyphSize={20}
+                />
+                <Volume2 className="h-3 w-3 text-muted-foreground/40 mt-1 shrink-0" />
               </div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">{ex.english}</div>
+              <div className="text-[11px] text-muted-foreground mt-1">{ex.english}</div>
             </div>
           ))}
         </div>
@@ -754,6 +885,11 @@ export default function ConlangStudioPage() {
     (studio.symbols ?? []).map(s => [s.id, s])
   );
 
+  // Romanization → symbolIds lookup so plain conlang sentence strings (used
+  // by grammar rules and particle examples) can be tokenized and rendered
+  // with glyphs above each known word.
+  const wordLookup = buildConlangWordLookup(studio.dictionary, studio.particles);
+
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
@@ -1066,12 +1202,21 @@ export default function ConlangStudioPage() {
                     <p className="text-sm font-medium">{rule.rule}</p>
                     <p className="text-xs text-muted-foreground">{rule.description}</p>
                     <div className="rounded-lg bg-muted/40 px-3 py-2 border border-border/30 cursor-pointer hover:bg-muted/60"
-                      onClick={() => speak(rule.example.conlang, ttsLang)}>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-mono text-violet-400">{rule.example.conlang}</span>
-                        <Volume2 className="h-3 w-3 text-muted-foreground/40" />
+                      onClick={() => speak(rule.example.conlang, ttsLang)}
+                      data-testid={`grammar-example-${rule.id}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <ConlangSentence
+                          conlang={rule.example.conlang}
+                          lookup={wordLookup}
+                          symbolMap={symbolMap}
+                          ttsLang={ttsLang}
+                          onGlyphClick={(s) => setSym(s)}
+                          testId={`grammar-example-sentence-${rule.id}`}
+                          glyphSize={22}
+                        />
+                        <Volume2 className="h-3 w-3 text-muted-foreground/40 mt-1 shrink-0" />
                       </div>
-                      <div className="text-xs text-muted-foreground mt-0.5">{rule.example.english}</div>
+                      <div className="text-xs text-muted-foreground mt-1">{rule.example.english}</div>
                     </div>
                   </CardContent>
                 </Card>
@@ -1114,6 +1259,8 @@ export default function ConlangStudioPage() {
                     particle={p}
                     symbolMap={symbolMap}
                     ttsLang={ttsLang}
+                    wordLookup={wordLookup}
+                    onGlyphClick={(s) => setSym(s)}
                   />
                 ))
               ) : (
