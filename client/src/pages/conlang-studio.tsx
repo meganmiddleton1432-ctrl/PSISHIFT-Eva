@@ -13,9 +13,10 @@ import {
   ArrowLeft, Volume2, Loader2, Download, RotateCcw, Globe,
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
   Zap, Atom, AlertTriangle, ChevronDown, ChevronUp, Keyboard, Mic,
-  MessageCircle, Hash, Play, Square, FileDown,
+  MessageCircle, Hash, Play, Square, FileDown, Library, Quote,
 } from "lucide-react";
 import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
+import { StoriesPanel, PoemsPanel } from "@/components/conlang-content-panels";
 import {
   downloadAlphabetPdf,
   downloadGrammarPdf,
@@ -905,7 +906,7 @@ const LEVEL_COLORS: Record<number, string> = {
 
 // ── Main page ──────────────────────────────────────────────────────────────
 
-type Tab = "setup" | "alphabet" | "characters" | "grammar" | "particles" | "dictionary" | "function-words" | "phrases" | "translator";
+type Tab = "setup" | "alphabet" | "characters" | "grammar" | "particles" | "dictionary" | "function-words" | "phrases" | "stories" | "poems" | "translator";
 
 const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
   { id: "setup",          icon: Settings2,    label: "Setup"          },
@@ -916,6 +917,8 @@ const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
   { id: "dictionary",     icon: BookOpen,     label: "Dictionary"     },
   { id: "function-words", icon: Hash,         label: "Function Words" },
   { id: "phrases",        icon: MessageCircle,label: "Phrases"        },
+  { id: "stories",        icon: Library,      label: "Stories"        },
+  { id: "poems",          icon: Quote,        label: "Poems"          },
   { id: "translator",     icon: Globe,        label: "Translator"     },
 ];
 
@@ -1999,6 +2002,16 @@ export default function ConlangStudioPage() {
               )}
             </div>
           </ScrollArea>
+        </div>
+
+        {/* STORIES */}
+        <div className={`absolute inset-0 flex flex-col ${tab === "stories" ? "" : "hidden"}`} data-testid="panel-stories">
+          <StoriesPanel studio={studio as any} loading={false} />
+        </div>
+
+        {/* POEMS */}
+        <div className={`absolute inset-0 flex flex-col ${tab === "poems" ? "" : "hidden"}`} data-testid="panel-poems">
+          <PoemsPanel studio={studio as any} loading={false} />
         </div>
 
         {/* TRANSLATOR */}
