@@ -990,6 +990,29 @@ export default function ConlangStudioPage() {
     },
   });
 
+  // ── Pre-bucket function-words by part-of-speech.
+  //
+  // MUST be declared BEFORE the isLoading/isError early returns below —
+  // otherwise the hook count differs between the loading render (where the
+  // early return fires before this `useMemo`) and the loaded render (where
+  // it runs), which trips React's "Rendered more hooks than during the
+  // previous render" runtime error. Guarded against `data` being undefined.
+  const functionWordsByPos = useMemo(() => {
+    const wanted = new Set(FUNCTION_WORD_GROUPS.map(g => g.pos));
+    const map = new Map<string, NonNullable<ConlangStudioData["dictionary"]>>();
+    const dict = data?.dictionary ?? [];
+    for (const e of dict) {
+      if (!wanted.has(e.partOfSpeech)) continue;
+      const arr = map.get(e.partOfSpeech) ?? [];
+      arr.push(e);
+      map.set(e.partOfSpeech, arr);
+    }
+    for (const arr of map.values()) {
+      arr.sort((a, b) => a.english.localeCompare(b.english));
+    }
+    return map;
+  }, [data?.dictionary]);
+
   // ── Loading / error states ────────────────────────────────────────────────
 
   if (isLoading) {
@@ -1041,24 +1064,8 @@ export default function ConlangStudioPage() {
   // with glyphs above each known word.
   const wordLookup = buildConlangWordLookup(studio.dictionary, studio.particles);
 
-  // Pre-bucket dictionary entries by part-of-speech for the Function Words tab.
-  // With 88k+ entries (including ~3.9k adverbs from WordNet), filtering and
-  // sorting per-group on every render would be a noticeable perf hit; this
-  // memo keeps it O(n) once per dictionary mutation.
-  const functionWordsByPos = useMemo(() => {
-    const wanted = new Set(FUNCTION_WORD_GROUPS.map(g => g.pos));
-    const map = new Map<string, typeof studio.dictionary>();
-    for (const e of (studio.dictionary ?? [])) {
-      if (!wanted.has(e.partOfSpeech)) continue;
-      const arr = map.get(e.partOfSpeech) ?? [];
-      arr.push(e);
-      map.set(e.partOfSpeech, arr);
-    }
-    for (const arr of map.values()) {
-      arr.sort((a, b) => a.english.localeCompare(b.english));
-    }
-    return map;
-  }, [studio.dictionary]);
+  // (functionWordsByPos memo lives above the loading/error early returns
+  // so React's hook count stays stable across renders.)
 
   // ── Render ────────────────────────────────────────────────────────────────
 

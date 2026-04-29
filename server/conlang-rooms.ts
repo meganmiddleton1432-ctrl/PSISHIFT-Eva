@@ -102,9 +102,50 @@ function loadRooms(): RoomsFile {
   }
 }
 
+// Atomic write: serialize to a temp file, then rename onto the real path so
+// that a concurrent reader either sees the old complete file or the new
+// complete file — never a half-written one. Combined with the in-process
+// mutex below this prevents JSON corruption when two posts race.
 function saveRooms(d: RoomsFile) {
   ensureDirs();
-  fs.writeFileSync(ROOMS_FILE, JSON.stringify(d, null, 2), 'utf-8');
+  const json = JSON.stringify(d, null, 2);
+  const tmp = `${ROOMS_FILE}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
+  fs.writeFileSync(tmp, json, 'utf-8');
+  fs.renameSync(tmp, ROOMS_FILE);
+}
+
+// Single in-process mutex (Promise chain) that serializes every read-modify-
+// write transaction on the rooms file. All public mutators below funnel
+// through `withRoomsLock` so concurrent createRoom/joinRoom/postMessage calls
+// can't lose updates to last-writer-wins.
+let roomsLock: Promise<unknown> = Promise.resolve();
+function withRoomsLock<T>(fn: () => T): Promise<T> {
+  const next = roomsLock.then(() => fn());
+  // Swallow rejection on the chain so one failure doesn't poison subsequent
+  // callers, but still surface it to the original caller.
+  roomsLock = next.catch(() => undefined);
+  return next;
+}
+
+// Sweep snapshot files that no live room references. Cheap to run after any
+// mutation that may have evicted members or rooms (joinRoom replaces a
+// member's snapshot, createRoom may evict the oldest room). O(rooms × members
+// + snapshot_files), bounded by MAX_ROOMS so this stays tiny in practice.
+function gcOrphanedSnapshots(d: RoomsFile) {
+  try {
+    if (!fs.existsSync(SNAPSHOTS_DIR)) return;
+    const referenced = new Set<string>();
+    for (const r of Object.values(d.rooms)) {
+      for (const m of r.members) referenced.add(m.snapshotId);
+    }
+    for (const f of fs.readdirSync(SNAPSHOTS_DIR)) {
+      if (!f.endsWith('.json')) continue;
+      const id = f.slice(0, -5);
+      if (!referenced.has(id)) {
+        try { fs.unlinkSync(path.join(SNAPSHOTS_DIR, f)); } catch { /* best effort */ }
+      }
+    }
+  } catch { /* best effort */ }
 }
 
 function snapshotPath(id: string): string {
@@ -190,76 +231,84 @@ export function listRooms(): Array<{
   return out;
 }
 
-export function createRoom(name: string): Room {
-  ensureDirs();
-  const d = loadRooms();
-  // GC oldest if at cap
-  const ids = Object.keys(d.rooms);
-  if (ids.length >= MAX_ROOMS) {
-    const sorted = Object.values(d.rooms).sort((a, b) => a.createdAt - b.createdAt);
-    const victim = sorted[0];
-    if (victim) {
-      for (const m of victim.members) deleteSnapshotFile(m.snapshotId);
-      delete d.rooms[victim.id];
+export function createRoom(name: string): Promise<Room> {
+  return withRoomsLock(() => {
+    ensureDirs();
+    const d = loadRooms();
+    let didEvict = false;
+    const ids = Object.keys(d.rooms);
+    if (ids.length >= MAX_ROOMS) {
+      const sorted = Object.values(d.rooms).sort((a, b) => a.createdAt - b.createdAt);
+      const victim = sorted[0];
+      if (victim) {
+        for (const m of victim.members) deleteSnapshotFile(m.snapshotId);
+        delete d.rooms[victim.id];
+        didEvict = true;
+      }
     }
-  }
-  const id = crypto.randomBytes(6).toString('hex');
-  const trimmed = String(name || '').trim().slice(0, 80) || 'Untitled room';
-  const room: Room = { id, name: trimmed, createdAt: Date.now(), members: [], messages: [] };
-  d.rooms[id] = room;
-  saveRooms(d);
-  return room;
+    const id = crypto.randomBytes(6).toString('hex');
+    const trimmed = String(name || '').trim().slice(0, 80) || 'Untitled room';
+    const room: Room = { id, name: trimmed, createdAt: Date.now(), members: [], messages: [] };
+    d.rooms[id] = room;
+    saveRooms(d);
+    if (didEvict) gcOrphanedSnapshots(d);
+    return room;
+  });
 }
 
 export function joinRoom(
   roomId: string, userId: string, displayName: string, snap: ConlangSnapshot
-): { ok: true; room: Room } | { ok: false; reason: string } {
-  const d = loadRooms();
-  const room = d.rooms[roomId];
-  if (!room) return { ok: false, reason: 'room not found' };
-  const cleanName = String(displayName || '').trim().slice(0, 40) || 'Anonymous';
-  const member: RoomMember = {
-    userId, displayName: cleanName, snapshotId: snap.id, joinedAt: Date.now(),
-  };
-  const idx = room.members.findIndex(m => m.userId === userId);
-  if (idx >= 0) {
-    // Rejoin / refresh: drop the old snapshot file so disk doesn't grow forever.
-    deleteSnapshotFile(room.members[idx].snapshotId);
-    room.members[idx] = member;
-  } else {
-    room.members.push(member);
-  }
-  saveRooms(d);
-  return { ok: true, room };
+): Promise<{ ok: true; room: Room } | { ok: false; reason: string }> {
+  return withRoomsLock(() => {
+    const d = loadRooms();
+    const room = d.rooms[roomId];
+    if (!room) return { ok: false as const, reason: 'room not found' };
+    const cleanName = String(displayName || '').trim().slice(0, 40) || 'Anonymous';
+    const member: RoomMember = {
+      userId, displayName: cleanName, snapshotId: snap.id, joinedAt: Date.now(),
+    };
+    const idx = room.members.findIndex(m => m.userId === userId);
+    if (idx >= 0) {
+      // Rejoin / refresh: drop the old snapshot file so disk doesn't grow forever.
+      deleteSnapshotFile(room.members[idx].snapshotId);
+      room.members[idx] = member;
+    } else {
+      room.members.push(member);
+    }
+    saveRooms(d);
+    return { ok: true as const, room };
+  });
 }
 
 export function postMessage(
   roomId: string, userId: string, conlangText: string, englishGloss: string, tokens: MsgToken[]
-): { ok: true; message: RoomMessage } | { ok: false; reason: string } {
-  const d = loadRooms();
-  const room = d.rooms[roomId];
-  if (!room) return { ok: false, reason: 'room not found' };
-  if (!room.members.find(m => m.userId === userId)) {
-    return { ok: false, reason: 'not a member of this room' };
-  }
-  const cleanTokens: MsgToken[] = Array.isArray(tokens) ? tokens.slice(0, MAX_TOKENS).filter(isValidToken) : [];
-  const msg: RoomMessage = {
-    id: crypto.randomBytes(6).toString('hex'),
-    senderId: userId,
-    conlangText: String(conlangText || '').slice(0, MAX_TEXT),
-    englishGloss: String(englishGloss || '').slice(0, MAX_TEXT),
-    tokens: cleanTokens,
-    sentAt: Date.now(),
-  };
-  if (!msg.conlangText.trim() && cleanTokens.length === 0) {
-    return { ok: false, reason: 'empty message' };
-  }
-  room.messages.push(msg);
-  if (room.messages.length > MAX_MESSAGES_PER_ROOM) {
-    room.messages = room.messages.slice(-MAX_MESSAGES_PER_ROOM);
-  }
-  saveRooms(d);
-  return { ok: true, message: msg };
+): Promise<{ ok: true; message: RoomMessage } | { ok: false; reason: string }> {
+  return withRoomsLock(() => {
+    const d = loadRooms();
+    const room = d.rooms[roomId];
+    if (!room) return { ok: false as const, reason: 'room not found' };
+    if (!room.members.find(m => m.userId === userId)) {
+      return { ok: false as const, reason: 'not a member of this room' };
+    }
+    const cleanTokens: MsgToken[] = Array.isArray(tokens) ? tokens.slice(0, MAX_TOKENS).filter(isValidToken) : [];
+    const msg: RoomMessage = {
+      id: crypto.randomBytes(6).toString('hex'),
+      senderId: userId,
+      conlangText: String(conlangText || '').slice(0, MAX_TEXT),
+      englishGloss: String(englishGloss || '').slice(0, MAX_TEXT),
+      tokens: cleanTokens,
+      sentAt: Date.now(),
+    };
+    if (!msg.conlangText.trim() && cleanTokens.length === 0) {
+      return { ok: false as const, reason: 'empty message' };
+    }
+    room.messages.push(msg);
+    if (room.messages.length > MAX_MESSAGES_PER_ROOM) {
+      room.messages = room.messages.slice(-MAX_MESSAGES_PER_ROOM);
+    }
+    saveRooms(d);
+    return { ok: true as const, message: msg };
+  });
 }
 
 function isValidToken(t: any): t is MsgToken {

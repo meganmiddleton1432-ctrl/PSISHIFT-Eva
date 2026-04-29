@@ -2148,6 +2148,91 @@ export async function registerRoutes(
         res.send(JSON.stringify(data, null, 2));
       } catch (e: any) { res.status(500).json({ error: e.message }); }
     });
+
+    // ── Multi-user conlang chat rooms ────────────────────────────────────
+    // Two (or more) people can chat using their OWN constructed languages.
+    // Each member's full studio is snapshotted into the room when they join,
+    // and every message embeds the glyphs (svgPath + romanization) it was
+    // composed from — so a recipient can see and inspect the sender's
+    // writing even if they have a totally different conlang of their own.
+    const rooms = await import('./conlang-rooms');
+
+    app.get('/api/conlang-rooms', (_req, res) => {
+      try { res.json({ rooms: rooms.listRooms() }); }
+      catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.post('/api/conlang-rooms', async (req, res) => {
+      try {
+        const room = await rooms.createRoom(String(req.body?.name || ''));
+        res.json(room);
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.get('/api/conlang-rooms/:id', (req, res) => {
+      try {
+        const view = rooms.viewRoom(req.params.id);
+        if (!view) return res.status(404).json({ error: 'room not found' });
+        res.json(view);
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.post('/api/conlang-rooms/:id/join', async (req, res) => {
+      try {
+        const { userId, displayName } = req.body || {};
+        if (!userId || typeof userId !== 'string') {
+          return res.status(400).json({ error: 'userId required' });
+        }
+        // Snapshot the caller's CURRENT studio. If they haven't built a
+        // language yet the snapshot is mostly empty — the lobby UI nudges
+        // them to the studio first, but we don't hard-block here.
+        const studio = loadStudio();
+        if (!studio.symbols || studio.symbols.length === 0) {
+          return res.status(400).json({
+            error: 'You need to build at least one symbol in the conlang studio before joining a chat.',
+          });
+        }
+        const snap = rooms.snapshotStudioFor(studio);
+        const result = await rooms.joinRoom(req.params.id, userId, String(displayName || ''), snap);
+        if (!result.ok) return res.status(404).json({ error: result.reason });
+        res.json({ ok: true, snapshotId: snap.id, room: rooms.viewRoom(req.params.id) });
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.post('/api/conlang-rooms/:id/messages', async (req, res) => {
+      try {
+        const { userId, conlangText, englishGloss, tokens } = req.body || {};
+        if (!userId || typeof userId !== 'string') {
+          return res.status(400).json({ error: 'userId required' });
+        }
+        const result = await rooms.postMessage(
+          req.params.id, userId,
+          String(conlangText || ''), String(englishGloss || ''),
+          Array.isArray(tokens) ? tokens : []
+        );
+        if (!result.ok) return res.status(400).json({ error: result.reason });
+        res.json(result.message);
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.get('/api/conlang-snapshots/:id', (req, res) => {
+      try {
+        const preview = rooms.getSnapshotPreview(req.params.id);
+        if (!preview) return res.status(404).json({ error: 'snapshot not found' });
+        res.json(preview);
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    app.get('/api/conlang-snapshots/:id/dictionary', (req, res) => {
+      try {
+        const offset = parseInt(String(req.query.offset || '0'), 10) || 0;
+        const limit  = parseInt(String(req.query.limit  || '200'), 10) || 200;
+        const search = req.query.search ? String(req.query.search) : undefined;
+        const page = rooms.getSnapshotDictionary(req.params.id, offset, limit, search);
+        if (!page) return res.status(404).json({ error: 'snapshot not found' });
+        res.json(page);
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
   }
 
   // Load saved state from database on startup

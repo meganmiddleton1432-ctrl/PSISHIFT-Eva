@@ -2489,6 +2489,7 @@ export default function Home() {
                 <Link href="/autonomy" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-autonomy"><Cpu className="h-4 w-4 text-muted-foreground" />Autonomy</Link>
                 <Link href="/conlang" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-conlang"><Languages className="h-4 w-4 text-violet-400/80" />Eva's Language</Link>
                 <Link href="/conlang-studio" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-conlang-studio"><Sparkles className="h-4 w-4 text-violet-500" />Conlang Studio</Link>
+                <Link href="/conlang-rooms" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-conlang-rooms"><Languages className="h-4 w-4 text-violet-400" />Conlang Chat Rooms</Link>
                 <Link href="/notebook" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-notebook"><FileText className="h-4 w-4 text-amber-400/80" />Notebook</Link>
                 <Link href="/si-test" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-si-test"><Sparkles className="h-4 w-4 text-muted-foreground" />SI Test</Link>
                 <div className="border-t border-border my-1" />

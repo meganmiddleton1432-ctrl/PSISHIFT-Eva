@@ -1,0 +1,279 @@
+{
+  "rooms": {
+    "63b753ac85c4": {
+      "id": "63b753ac85c4",
+      "name": "Test Room",
+      "createdAt": 1777472413793,
+      "members": [
+        {
+          "userId": "u-test-1",
+          "displayName": "Alice",
+          "snapshotId": "3514801cfdbcec2c",
+          "joinedAt": 1777472414241
+        }
+      ],
+      "messages": [
+        {
+          "id": "5b136035ff10",
+          "senderId": "u-test-1",
+          "conlangText": "hello",
+          "englishGloss": "hi",
+          "tokens": [
+            {
+              "kind": "symbol",
+              "romanization": "h",
+              "meaning": "hello",
+              "svgPath": "M10 10 L 90 90"
+            }
+          ],
+          "sentAt": 1777472597508
+        }
+      ]
+    },
+    "1963410cb678": {
+      "id": "1963410cb678",
+      "name": "stress-room-10",
+      "createdAt": 1777472847618,
+      "members": [],
+      "messages": []
+    },
+    "d4a36bb4e4f4": {
+      "id": "d4a36bb4e4f4",
+      "name": "stress-room-9",
+      "createdAt": 1777472847624,
+      "members": [],
+      "messages": []
+    },
+    "c7614e0f297e": {
+      "id": "c7614e0f297e",
+      "name": "stress-room-8",
+      "createdAt": 1777472847626,
+      "members": [],
+      "messages": []
+    },
+    "d83b2c8a14ca": {
+      "id": "d83b2c8a14ca",
+      "name": "stress-room-7",
+      "createdAt": 1777472847647,
+      "members": [],
+      "messages": []
+    },
+    "10c4e7da134e": {
+      "id": "10c4e7da134e",
+      "name": "stress-room-6",
+      "createdAt": 1777472847664,
+      "members": [],
+      "messages": []
+    },
+    "0ac5093ef145": {
+      "id": "0ac5093ef145",
+      "name": "stress-room-5",
+      "createdAt": 1777472847682,
+      "members": [],
+      "messages": []
+    },
+    "1aedcf8decc4": {
+      "id": "1aedcf8decc4",
+      "name": "stress-room-4",
+      "createdAt": 1777472847696,
+      "members": [],
+      "messages": []
+    },
+    "958583e58b1b": {
+      "id": "958583e58b1b",
+      "name": "stress-room-3",
+      "createdAt": 1777472847715,
+      "members": [],
+      "messages": []
+    },
+    "45a3859dd589": {
+      "id": "45a3859dd589",
+      "name": "stress-room-2",
+      "createdAt": 1777472847730,
+      "members": [],
+      "messages": []
+    },
+    "1f898f0b9122": {
+      "id": "1f898f0b9122",
+      "name": "stress-room-1",
+      "createdAt": 1777472847745,
+      "members": [],
+      "messages": []
+    },
+    "9e3c5fb88d17": {
+      "id": "9e3c5fb88d17",
+      "name": "concurrent-test",
+      "createdAt": 1777472848128,
+      "members": [
+        {
+          "userId": "u-stress",
+          "displayName": "Stress",
+          "snapshotId": "ca6aad347daee819",
+          "joinedAt": 1777472848424
+        }
+      ],
+      "messages": [
+        {
+          "id": "9792bde78665",
+          "senderId": "u-stress",
+          "conlangText": "msg-20",
+          "englishGloss": "english-20",
+          "tokens": [],
+          "sentAt": 1777472848606
+        },
+        {
+          "id": "590fbb9abf7e",
+          "senderId": "u-stress",
+          "conlangText": "msg-19",
+          "englishGloss": "english-19",
+          "tokens": [],
+          "sentAt": 1777472848609
+        },
+        {
+          "id": "d55f9b62e847",
+          "senderId": "u-stress",
+          "conlangText": "msg-18",
+          "englishGloss": "english-18",
+          "tokens": [],
+          "sentAt": 1777472848619
+        },
+        {
+          "id": "39bed8d03e97",
+          "senderId": "u-stress",
+          "conlangText": "msg-17",
+          "englishGloss": "english-17",
+          "tokens": [],
+          "sentAt": 1777472848641
+        },
+        {
+          "id": "29701c2e173d",
+          "senderId": "u-stress",
+          "conlangText": "msg-16",
+          "englishGloss": "english-16",
+          "tokens": [],
+          "sentAt": 1777472848658
+        },
+        {
+          "id": "601a2d864d08",
+          "senderId": "u-stress",
+          "conlangText": "msg-15",
+          "englishGloss": "english-15",
+          "tokens": [],
+          "sentAt": 1777472848674
+        },
+        {
+          "id": "0fcd49c19c82",
+          "senderId": "u-stress",
+          "conlangText": "msg-14",
+          "englishGloss": "english-14",
+          "tokens": [],
+          "sentAt": 1777472848688
+        },
+        {
+          "id": "eb92a815a08c",
+          "senderId": "u-stress",
+          "conlangText": "msg-13",
+          "englishGloss": "english-13",
+          "tokens": [],
+          "sentAt": 1777472848708
+        },
+        {
+          "id": "44d466d0c976",
+          "senderId": "u-stress",
+          "conlangText": "msg-12",
+          "englishGloss": "english-12",
+          "tokens": [],
+          "sentAt": 1777472848721
+        },
+        {
+          "id": "67cafab5d880",
+          "senderId": "u-stress",
+          "conlangText": "msg-11",
+          "englishGloss": "english-11",
+          "tokens": [],
+          "sentAt": 1777472848729
+        },
+        {
+          "id": "3e0b9e2e2e9d",
+          "senderId": "u-stress",
+          "conlangText": "msg-10",
+          "englishGloss": "english-10",
+          "tokens": [],
+          "sentAt": 1777472848752
+        },
+        {
+          "id": "e5c444696925",
+          "senderId": "u-stress",
+          "conlangText": "msg-9",
+          "englishGloss": "english-9",
+          "tokens": [],
+          "sentAt": 1777472848767
+        },
+        {
+          "id": "125cca3b0e98",
+          "senderId": "u-stress",
+          "conlangText": "msg-8",
+          "englishGloss": "english-8",
+          "tokens": [],
+          "sentAt": 1777472848782
+        },
+        {
+          "id": "378d0ceae7ba",
+          "senderId": "u-stress",
+          "conlangText": "msg-7",
+          "englishGloss": "english-7",
+          "tokens": [],
+          "sentAt": 1777472848797
+        },
+        {
+          "id": "f660d304457e",
+          "senderId": "u-stress",
+          "conlangText": "msg-6",
+          "englishGloss": "english-6",
+          "tokens": [],
+          "sentAt": 1777472848823
+        },
+        {
+          "id": "c5838d71ed7e",
+          "senderId": "u-stress",
+          "conlangText": "msg-5",
+          "englishGloss": "english-5",
+          "tokens": [],
+          "sentAt": 1777472848834
+        },
+        {
+          "id": "a973162885fb",
+          "senderId": "u-stress",
+          "conlangText": "msg-4",
+          "englishGloss": "english-4",
+          "tokens": [],
+          "sentAt": 1777472848853
+        },
+        {
+          "id": "dc99eb55263b",
+          "senderId": "u-stress",
+          "conlangText": "msg-3",
+          "englishGloss": "english-3",
+          "tokens": [],
+          "sentAt": 1777472848865
+        },
+        {
+          "id": "154329a64da5",
+          "senderId": "u-stress",
+          "conlangText": "msg-2",
+          "englishGloss": "english-2",
+          "tokens": [],
+          "sentAt": 1777472848877
+        },
+        {
+          "id": "333cc07a24bf",
+          "senderId": "u-stress",
+          "conlangText": "msg-1",
+          "englishGloss": "english-1",
+          "tokens": [],
+          "sentAt": 1777472848885
+        }
+      ]
+    }
+  }
+}

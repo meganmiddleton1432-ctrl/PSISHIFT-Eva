@@ -28,6 +28,7 @@ import ConlangPage from "@/pages/conlang";
 import ConlangStudio from "@/pages/conlang-studio";
 import ConlangKeyboard from "@/pages/conlang-keyboard";
 import ConlangVoice from "@/pages/conlang-voice";
+import ConlangRooms from "@/pages/conlang-rooms";
 import Notebook from "@/pages/notebook";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
@@ -56,6 +57,8 @@ function Router() {
       <Route path="/conlang-studio" component={ConlangStudio} />
       <Route path="/conlang-keyboard" component={ConlangKeyboard} />
       <Route path="/conlang-voice" component={ConlangVoice} />
+      <Route path="/conlang-rooms" component={ConlangRooms} />
+      <Route path="/conlang-rooms/:roomId" component={ConlangRooms} />
       <Route path="/notebook" component={Notebook} />
       <Route component={NotFound} />
     </Switch>
