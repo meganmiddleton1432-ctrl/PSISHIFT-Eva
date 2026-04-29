@@ -46,6 +46,65 @@ export function makeSpeakable(text: string): string {
     .join(". "); // small pause between syllables → engine treats each as a word
 }
 
+/**
+ * Natural-speech variant of makeSpeakable. Used for sentence/translation
+ * playback (translator panel, full-poem/full-story buttons) where we want the
+ * engine to read the text as flowing speech instead of spelling out every
+ * syllable.
+ *
+ *   - Hyphens between syllables are DROPPED so "as-sa-laam" becomes one word
+ *     "assalaam" the engine pronounces as a unit.
+ *   - Whitespace is PRESERVED so word boundaries stay intact.
+ *   - Sentence-ending punctuation (.!?,;:) is preserved so prosody works.
+ *   - Other punctuation is stripped to avoid confusing the engine.
+ *   - Lowercase, but Unicode diacritics are kept (tones, length marks, etc.).
+ */
+export function makeSpeakableNatural(text: string): string {
+  if (!text) return "";
+  return text
+    .toLowerCase()
+    // Hyphens are syllable separators in our pronunciations; drop them so the
+    // engine reads the syllables as a single connected word, not letter-by-letter.
+    .replace(/-/g, "")
+    // Keep letters, combining marks (diacritics), whitespace, and a tiny set of
+    // punctuation that genuinely affects prosody.
+    .replace(/[^\p{L}\p{M}\s.,!?;:]/gu, "")
+    // Collapse runs of whitespace into a single space.
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// BCP-47 base languages whose installed voices typically expect their NATIVE
+// script (Arabic, Han, Devanagari, etc.) and will fall back to letter-spelling
+// when fed Latin romanization. For natural sentence playback of romanized
+// conlang text we route these through a Latin-friendly voice instead.
+const NON_LATIN_SCRIPT_BASES = new Set([
+  "ar", "fa", "ur", "he", "yi",          // Arabic / Hebrew script
+  "zh", "ja", "ko",                       // CJK
+  "hi", "bn", "ta", "te", "kn", "ml",     // Indic
+  "mr", "gu", "pa", "or", "si",           // more Indic
+  "th", "lo", "my", "km",                 // SE Asian
+  "el", "ka", "hy", "am", "ti",           // Greek / Caucasian / Ethiopic
+  "ru", "uk", "bg", "sr", "mk", "be",     // Cyrillic
+]);
+
+const LATIN_TEXT_RE = /^[\p{Script=Latin}\p{M}\s.,!?;:'"()\-—]*$/u;
+
+/**
+ * Decide which BCP-47 lang to actually feed the speech engine for natural
+ * sentence playback. If the user's chosen TTS lang is a non-Latin-script
+ * language but the text we're about to speak is pure Latin romanization,
+ * we fall back to en-US so the engine reads the text instead of spelling
+ * each Latin character. The per-language rate/pitch tuning still applies
+ * via the original lang for prosody.
+ */
+function resolveNaturalLang(text: string, lang: string): string {
+  const base = lang.toLowerCase().split("-")[0];
+  if (!NON_LATIN_SCRIPT_BASES.has(base)) return lang;
+  if (LATIN_TEXT_RE.test(text)) return "en-US";
+  return lang;
+}
+
 // Per-language rate tuning so syllable-by-syllable speech sounds natural.
 // Slower for Mandarin/Cantonese/Japanese/Arabic etc. — they need time for tones.
 const RATE_BY_LANG: Record<string, number> = {
@@ -87,19 +146,31 @@ export function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
   return v;
 }
 
-export function speak(text: string, lang = "en-US") {
+export interface SpeakOptions {
+  /** "spell" (default) reads syllable-by-syllable — ideal for alphabet cards.
+   *  "natural" reads the text as flowing speech — ideal for sentences /
+   *  whole translations / poems / stories. */
+  mode?: "spell" | "natural";
+}
+
+export function speak(text: string, lang = "en-US", opts: SpeakOptions = {}) {
   if (typeof window === "undefined" || !window.speechSynthesis) return;
   if (!text || !text.trim()) return;
-  const speakable = makeSpeakable(text);
+  const mode = opts.mode ?? "spell";
+  const speakable = mode === "natural" ? makeSpeakableNatural(text) : makeSpeakable(text);
   if (!speakable) return;
+  // For natural sentence playback of Latin romanization, route non-Latin-script
+  // languages through a Latin-friendly voice so the engine doesn't spell out
+  // characters one-by-one.
+  const voiceLang = mode === "natural" ? resolveNaturalLang(speakable, lang) : lang;
 
   window.speechSynthesis.cancel();
   const utt = new SpeechSynthesisUtterance(speakable);
-  utt.lang = lang;
+  utt.lang = voiceLang;
   utt.rate = RATE_BY_LANG[lang] ?? 0.9;
   utt.pitch = PITCH_BY_LANG[lang] ?? 1.0;
   utt.volume = 1.0; // loud and clear
-  const v = pickVoice(lang);
+  const v = pickVoice(voiceLang);
   if (v) utt.voice = v;
   window.speechSynthesis.speak(utt);
 }
@@ -122,10 +193,21 @@ export interface SpeakSequenceHandle {
 export function speakSequence(
   items: string[],
   lang = "en-US",
-  opts: { wordPauseMs?: number; sentencePauseMs?: number } = {},
+  opts: {
+    /** Pause between non-sentence-final tokens. Used in SPELL mode only. */
+    wordPauseMs?: number;
+    /** Pause after tokens that end with `.!?`. Used in SPELL mode only. */
+    sentencePauseMs?: number;
+    /** "spell" (default) queues one utterance per item with manual pauses
+     *  — best for alphabet drills. "natural" collapses every item into a
+     *  single flowing utterance (the engine picks its own prosody) and
+     *  ignores the pause options. */
+    mode?: "spell" | "natural";
+  } = {},
 ): SpeakSequenceHandle {
   const wordPauseMs = opts.wordPauseMs ?? 90;
   const sentencePauseMs = opts.sentencePauseMs ?? 320;
+  const mode = opts.mode ?? "spell";
 
   if (typeof window === "undefined" || !window.speechSynthesis) {
     return { cancel: () => {}, done: Promise.resolve() };
@@ -134,18 +216,39 @@ export function speakSequence(
   const synth = window.speechSynthesis;
   synth.cancel();
 
-  const voice = pickVoice(lang);
-  const rate = RATE_BY_LANG[lang] ?? 0.9;
-  const pitch = PITCH_BY_LANG[lang] ?? 1.0;
-
   let cancelled = false;
   let resolveDone: () => void = () => {};
   const done = new Promise<void>(r => { resolveDone = r; });
 
   const utterances: SpeechSynthesisUtterance[] = [];
-  const cleanItems = items
-    .map(s => ({ raw: s, speakable: makeSpeakable(s) }))
-    .filter(x => x.speakable.length > 0);
+
+  // In NATURAL mode, glue every item into a single flowing utterance so the
+  // engine handles sentence prosody itself (no per-word comma pauses, no
+  // syllable-by-syllable spelling). Sentence-final punctuation is preserved
+  // from each token so the engine still pauses naturally between sentences.
+  // In SPELL mode (default), keep the original per-item queueing for things
+  // like alphabet drills where every glyph needs its own beat.
+  const cleanItems = mode === "natural"
+    ? (() => {
+        const joined = items
+          .map(s => s.trim())
+          .filter(Boolean)
+          .join(" ");
+        const speakable = makeSpeakableNatural(joined);
+        return speakable ? [{ raw: joined, speakable }] : [];
+      })()
+    : items
+        .map(s => ({ raw: s, speakable: makeSpeakable(s) }))
+        .filter(x => x.speakable.length > 0);
+
+  // For natural mode with romanized text routed through a non-Latin script
+  // language voice, fall back to en-US so the engine speaks instead of spells.
+  const voiceLang = mode === "natural" && cleanItems.length > 0
+    ? resolveNaturalLang(cleanItems[0].speakable, lang)
+    : lang;
+  const voice = pickVoice(voiceLang);
+  const rate = RATE_BY_LANG[lang] ?? 0.9;
+  const pitch = PITCH_BY_LANG[lang] ?? 1.0;
 
   if (cleanItems.length === 0) {
     resolveDone();
@@ -155,7 +258,7 @@ export function speakSequence(
   for (let i = 0; i < cleanItems.length; i++) {
     const { raw, speakable } = cleanItems[i];
     const utt = new SpeechSynthesisUtterance(speakable);
-    utt.lang = lang;
+    utt.lang = voiceLang;
     utt.rate = rate;
     utt.pitch = pitch;
     utt.volume = 1.0;

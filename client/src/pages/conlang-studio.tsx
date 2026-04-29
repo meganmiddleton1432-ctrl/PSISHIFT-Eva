@@ -1875,7 +1875,11 @@ export default function ConlangStudioPage() {
                           ));
                         if (items.length === 0) return;
                         setPlayingTrans(true);
-                        const handle = speakSequence(items, ttsLang);
+                        // Natural mode: glue tokens into one flowing utterance
+                        // and (for non-Latin-script langs like ar-SA) route
+                        // Latin romanization through an English voice so the
+                        // engine reads the words instead of spelling letters.
+                        const handle = speakSequence(items, ttsLang, { mode: "natural" });
                         playTransRef.current = handle;
                         handle.done.then(() => {
                           setPlayingTrans(false);

@@ -1657,7 +1657,14 @@ function PlayFullButton({ tokens, ttsLang, label, idSuffix }: {
     }
     if (items.length === 0) return;
     setPlaying(true);
-    const handle = speakSequence(items, ttsLang, { wordPauseMs: 90, sentencePauseMs: 360 });
+    // Natural mode reads the whole piece as flowing speech (no syllable
+    // spelling, no per-word pauses) and routes non-Latin-script languages
+    // through an English voice so romanized text actually gets pronounced.
+    const handle = speakSequence(items, ttsLang, {
+      wordPauseMs: 90,
+      sentencePauseMs: 360,
+      mode: "natural",
+    });
     handleRef.current = handle;
     handle.done.finally(() => {
       // Only flip state if this run is still the active one.
@@ -1777,8 +1784,8 @@ function PoemsPanel({ studio, loading }: { studio?: ConlangStudioData; loading: 
     <ScrollArea className="flex-1">
       <div className="p-4 max-w-4xl mx-auto space-y-4">
         <div>
-          <h2 className="font-semibold text-base">Cynical horror poems in {lang}</h2>
-          <p className="text-xs text-muted-foreground">Cosmic dread, body horror, domestic uncanny — for adults. Tap a poem to translate it; tap any word to hear it spoken.</p>
+          <h2 className="font-semibold text-base">Poems in {lang}</h2>
+          <p className="text-xs text-muted-foreground">Cosmic dread, body horror, domestic uncanny, urban folklore, ironic vignettes, and reverent poems about god — for adults. Tap a poem to translate it; tap any word to hear it spoken.</p>
         </div>
         {error && <div className="text-xs text-rose-400">{error}</div>}
         {SHORT_POEM_CATEGORIES.map(cat => (
