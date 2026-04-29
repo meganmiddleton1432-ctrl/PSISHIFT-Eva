@@ -193,6 +193,62 @@ function InlineGlyph({ symbol, size = 26, onClick, testId }: {
   );
 }
 
+// ── View mode (shared across translator / grammar / particles / dictionary) ─
+
+type ViewMode = "both" | "roman" | "glyphs";
+
+function isViewMode(v: unknown): v is ViewMode {
+  return v === "both" || v === "roman" || v === "glyphs";
+}
+
+const VIEW_MODE_STORAGE_KEY = "conlang-view-mode";
+const LEGACY_VIEW_MODE_STORAGE_KEY = "conlang-translator-view";
+
+function ViewModeToggle({
+  value, onChange, idPrefix = "view", className = "",
+}: {
+  value: ViewMode;
+  onChange: (v: ViewMode) => void;
+  idPrefix?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`flex items-center gap-2 flex-wrap ${className}`}
+      data-testid={`${idPrefix}-toggle`}
+    >
+      <span className="text-xs text-muted-foreground">View:</span>
+      <div
+        className="inline-flex rounded-lg border border-border/60 bg-card/60 p-0.5"
+        role="radiogroup"
+        aria-label="Glyph and romanization view mode"
+      >
+        {([
+          { id: "both",   label: "Glyphs + Roman" },
+          { id: "roman",  label: "Roman only"     },
+          { id: "glyphs", label: "Glyphs only"    },
+        ] as const).map(opt => (
+          <button
+            key={opt.id}
+            type="button"
+            role="radio"
+            aria-checked={value === opt.id}
+            onClick={() => onChange(opt.id)}
+            className={`px-2.5 py-1 text-[11px] rounded-md transition-colors ${
+              value === opt.id
+                ? "bg-violet-500/20 text-violet-300"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+            }`}
+            data-testid={`${idPrefix}-${opt.id}`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ── Conlang word lookup + inline sentence renderer ─────────────────────────
 //
 // Grammar/particle examples are stored as plain conlang romanization strings
@@ -238,6 +294,7 @@ function buildConlangWordLookup(
 
 function ConlangSentence({
   conlang, lookup, symbolMap, ttsLang, onGlyphClick, testId, glyphSize = 22,
+  viewMode = "both",
 }: {
   conlang: string;
   lookup: Map<string, ConlangWordEntry>;
@@ -246,8 +303,11 @@ function ConlangSentence({
   onGlyphClick: (s: StudioSymbol) => void;
   testId: string;
   glyphSize?: number;
+  viewMode?: ViewMode;
 }) {
   const parts = conlang.split(/(\s+|[.,!?;:"()[\]{}\-—])/).filter(Boolean);
+  const showGlyphs = viewMode !== "roman";
+  const showRoman  = viewMode !== "glyphs";
   return (
     <div className="flex flex-wrap items-end gap-x-1.5 gap-y-1.5" data-testid={testId}>
       {parts.map((tok, i) => {
@@ -265,6 +325,9 @@ function ConlangSentence({
           .map(id => symbolMap.get(id))
           .filter((s): s is StudioSymbol => !!s);
         if (syms.length === 0) {
+          // Fallback: no glyphs available for this word, so always show the
+          // romanization (even in "glyphs only" mode) — otherwise the sentence
+          // would have invisible holes and become unreadable.
           return (
             <span
               key={i}
@@ -295,18 +358,22 @@ function ConlangSentence({
             title={found?.label ? `${tok} — ${found.label}` : tok}
             data-testid={`${testId}-word-${i}`}
           >
-            <span className="flex items-end gap-0.5 leading-none mb-0.5 text-foreground">
-              {syms.map((s, gi) => (
-                <InlineGlyph
-                  key={gi}
-                  symbol={s}
-                  size={glyphSize}
-                  onClick={() => onGlyphClick(s)}
-                  testId={`${testId}-glyph-${i}-${gi}`}
-                />
-              ))}
-            </span>
-            <span className="text-xs font-mono text-violet-300/90">{tok}</span>
+            {showGlyphs && (
+              <span className={`flex items-end gap-0.5 leading-none text-foreground ${showRoman ? "mb-0.5" : ""}`}>
+                {syms.map((s, gi) => (
+                  <InlineGlyph
+                    key={gi}
+                    symbol={s}
+                    size={glyphSize}
+                    onClick={() => onGlyphClick(s)}
+                    testId={`${testId}-glyph-${i}-${gi}`}
+                  />
+                ))}
+              </span>
+            )}
+            {showRoman && (
+              <span className="text-xs font-mono text-violet-300/90">{tok}</span>
+            )}
           </span>
         );
       })}
@@ -317,13 +384,14 @@ function ConlangSentence({
 // ── Particle card ──────────────────────────────────────────────────────────
 
 function ParticleCard({
-  particle, symbolMap, ttsLang, wordLookup, onGlyphClick,
+  particle, symbolMap, ttsLang, wordLookup, onGlyphClick, viewMode,
 }: {
   particle: Particle;
   symbolMap: Map<string, StudioSymbol>;
   ttsLang: string;
   wordLookup: Map<string, ConlangWordEntry>;
   onGlyphClick: (s: StudioSymbol) => void;
+  viewMode: ViewMode;
 }) {
   const sym = symbolMap.get(particle.symbolId);
   const positionLabel: Record<Particle["position"], string> = {
@@ -385,6 +453,7 @@ function ParticleCard({
                   onGlyphClick={onGlyphClick}
                   testId={`particle-example-sentence-${particle.id}-${i}`}
                   glyphSize={20}
+                  viewMode={viewMode}
                 />
                 <Volume2 className="h-3 w-3 text-muted-foreground/40 mt-1 shrink-0" />
               </div>
@@ -844,14 +913,28 @@ export default function ConlangStudioPage() {
   const [playingAll, setPlayingAll]   = useState(false);
   const [playingTrans, setPlayingTrans] = useState(false);
   const playTransRef                  = useRef<SpeakSequenceHandle | null>(null);
-  const [translatorView, setTranslatorView] = useState<"both" | "roman" | "glyphs">(() => {
+  // One global preference shared by Translator, Grammar, Particles and
+  // Dictionary tabs. Reads from the new key first; falls back to the legacy
+  // translator-only key so users who already picked a preference don't lose
+  // it when this gets generalized.
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
     if (typeof window === "undefined") return "both";
-    const saved = window.localStorage.getItem("conlang-translator-view");
-    return saved === "roman" || saved === "glyphs" || saved === "both" ? saved : "both";
+    try {
+      const saved = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+      if (isViewMode(saved)) return saved;
+      const legacy = window.localStorage.getItem(LEGACY_VIEW_MODE_STORAGE_KEY);
+      if (isViewMode(legacy)) return legacy;
+    } catch {}
+    return "both";
   });
   useEffect(() => {
-    try { window.localStorage.setItem("conlang-translator-view", translatorView); } catch {}
-  }, [translatorView]);
+    try {
+      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
+      // Keep the legacy key in sync so older code paths reading it stay
+      // consistent until they're fully migrated.
+      window.localStorage.setItem(LEGACY_VIEW_MODE_STORAGE_KEY, viewMode);
+    } catch {}
+  }, [viewMode]);
   const playTimerRef                  = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Stop alphabet playback when user navigates away or unmounts
@@ -1377,7 +1460,7 @@ export default function ConlangStudioPage() {
 
         {/* GRAMMAR */}
         <div className={`absolute inset-0 flex flex-col ${tab === "grammar" ? "" : "hidden"}`} data-testid="panel-grammar">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0 gap-3 flex-wrap">
             <div>
               <h2 className="font-semibold text-sm">
                 {(studio.grammar?.length ?? 0) > 0 ? `${studio.grammar.length} grammar rules` : "No grammar yet"}
@@ -1387,20 +1470,23 @@ export default function ConlangStudioPage() {
                 {studio.toneLanguage ? " · Tonal" : " · Non-tonal"}
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3 flex-wrap ml-auto">
               {(studio.grammar?.length ?? 0) > 0 && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-2"
-                  data-testid="button-pdf-grammar"
-                  onClick={() => downloadGrammarPdf(studio as any).catch(err =>
-                    toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" })
-                  )}
-                >
-                  <FileDown className="h-3.5 w-3.5" />
-                  PDF
-                </Button>
+                <>
+                  <ViewModeToggle value={viewMode} onChange={setViewMode} idPrefix="grammar-view" />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-2"
+                    data-testid="button-pdf-grammar"
+                    onClick={() => downloadGrammarPdf(studio as any).catch(err =>
+                      toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" })
+                    )}
+                  >
+                    <FileDown className="h-3.5 w-3.5" />
+                    PDF
+                  </Button>
+                </>
               )}
               <Button size="sm" onClick={() => grammarMut.mutate()} disabled={grammarMut.isPending} className="gap-2" data-testid="button-generate-grammar">
                 {grammarMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
@@ -1453,6 +1539,7 @@ export default function ConlangStudioPage() {
                           onGlyphClick={(s) => setSym(s)}
                           testId={`grammar-example-sentence-${rule.id}`}
                           glyphSize={22}
+                          viewMode={viewMode}
                         />
                         <Volume2 className="h-3 w-3 text-muted-foreground/40 mt-1 shrink-0" />
                       </div>
@@ -1476,7 +1563,7 @@ export default function ConlangStudioPage() {
 
         {/* PARTICLES */}
         <div className={`absolute inset-0 flex flex-col ${tab === "particles" ? "" : "hidden"}`} data-testid="panel-particles">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0 gap-3 flex-wrap">
             <div>
               <h2 className="font-semibold text-sm">
                 {(studio.particles?.length ?? 0) > 0 ? `${studio.particles!.length} particles` : "No particles yet"}
@@ -1485,20 +1572,23 @@ export default function ConlangStudioPage() {
                 Sentence-level grammar markers — like Chinese 的, 了, 吗.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3 flex-wrap ml-auto">
               {(studio.particles?.length ?? 0) > 0 && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-2"
-                  data-testid="button-pdf-particles"
-                  onClick={() => downloadParticlesPdf(studio as any).catch(err =>
-                    toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" })
-                  )}
-                >
-                  <FileDown className="h-3.5 w-3.5" />
-                  PDF
-                </Button>
+                <>
+                  <ViewModeToggle value={viewMode} onChange={setViewMode} idPrefix="particles-view" />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-2"
+                    data-testid="button-pdf-particles"
+                    onClick={() => downloadParticlesPdf(studio as any).catch(err =>
+                      toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" })
+                    )}
+                  >
+                    <FileDown className="h-3.5 w-3.5" />
+                    PDF
+                  </Button>
+                </>
               )}
               <Button size="sm" onClick={() => grammarMut.mutate()} disabled={grammarMut.isPending} className="gap-2" data-testid="button-regenerate-particles">
                 {grammarMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
@@ -1517,6 +1607,7 @@ export default function ConlangStudioPage() {
                     ttsLang={ttsLang}
                     wordLookup={wordLookup}
                     onGlyphClick={(s) => setSym(s)}
+                    viewMode={viewMode}
                   />
                 ))
               ) : (
@@ -1537,24 +1628,27 @@ export default function ConlangStudioPage() {
 
         {/* DICTIONARY */}
         <div className={`absolute inset-0 flex flex-col ${tab === "dictionary" ? "" : "hidden"}`} data-testid="panel-dictionary">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0 gap-3 flex-wrap">
             <h2 className="font-semibold text-sm">
               {(studio.dictionary?.length ?? 0) > 0 ? `${studio.dictionary.length.toLocaleString()} words` : "No dictionary yet"}
             </h2>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3 flex-wrap ml-auto">
               {(studio.dictionary?.length ?? 0) > 0 && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-2"
-                  data-testid="button-pdf-dictionary"
-                  onClick={() => downloadDictionaryPdf(studio as any).catch(err =>
-                    toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" })
-                  )}
-                >
-                  <FileDown className="h-3.5 w-3.5" />
-                  PDF
-                </Button>
+                <>
+                  <ViewModeToggle value={viewMode} onChange={setViewMode} idPrefix="dictionary-view" />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-2"
+                    data-testid="button-pdf-dictionary"
+                    onClick={() => downloadDictionaryPdf(studio as any).catch(err =>
+                      toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" })
+                    )}
+                  >
+                    <FileDown className="h-3.5 w-3.5" />
+                    PDF
+                  </Button>
+                </>
               )}
               <Button size="sm" onClick={() => dictMut.mutate()}
                 disabled={dictMut.isPending || (studio.symbols?.length ?? 0) === 0}
@@ -1593,6 +1687,11 @@ export default function ConlangStudioPage() {
                       const glyphs = (entry.symbolIds ?? [])
                         .map(id => symbolMap.get(id))
                         .filter((s): s is StudioSymbol => !!s);
+                      // Honor the global view-mode preference, but if a word
+                      // has no glyphs we always have to show the romanization
+                      // — otherwise the entry would have no readable form.
+                      const showGlyphs = viewMode !== "roman" && glyphs.length > 0;
+                      const showRoman  = viewMode !== "glyphs" || glyphs.length === 0;
                       return (
                       <div key={entry.id} className="flex items-start gap-3 p-3 rounded-xl border border-border/40 bg-card/50 hover:border-violet-400/30 transition-all cursor-pointer"
                         onClick={() => speak(ttsForEntry(entry.pronunciation, entry.symbolIds, symbolMap), ttsLang)} data-testid={`dict-${entry.id}`}>
@@ -1600,7 +1699,7 @@ export default function ConlangStudioPage() {
                           L{entry.level}
                         </span>
                         <div className="flex-1 min-w-0">
-                          {glyphs.length > 0 && (
+                          {showGlyphs && (
                             <div className="flex items-end gap-0.5 flex-wrap mb-1 leading-none" data-testid={`glyphs-${entry.id}`}>
                               {glyphs.map((sym, i) => (
                                 <InlineGlyph
@@ -1613,16 +1712,28 @@ export default function ConlangStudioPage() {
                               ))}
                             </div>
                           )}
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono font-semibold text-sm text-violet-400">{entry.word}</span>
-                            <span className="text-[10px] text-muted-foreground">{entry.pronunciation}</span>
-                            <span className="text-[10px] text-muted-foreground/50">{entry.partOfSpeech}</span>
-                          </div>
+                          {showRoman && (
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono font-semibold text-sm text-violet-400">{entry.word}</span>
+                              <span className="text-[10px] text-muted-foreground">{entry.pronunciation}</span>
+                              <span className="text-[10px] text-muted-foreground/50">{entry.partOfSpeech}</span>
+                            </div>
+                          )}
                           <div className="text-sm mt-0.5">{entry.english}</div>
                           {entry.example?.conlang && (
                             <div className="text-xs text-muted-foreground mt-0.5">
-                              <span className="font-mono text-violet-400/70">{entry.example.conlang}</span>
-                              {" · "}
+                              {/* Examples are still plain romanized text today
+                                  (glyphs in dictionary examples land in a
+                                  follow-up). When the user is in "glyphs only"
+                                  mode we drop the conlang half so the layout
+                                  stays consistent with their preference and
+                                  show just the English gloss. */}
+                              {viewMode !== "glyphs" && (
+                                <>
+                                  <span className="font-mono text-violet-400/70">{entry.example.conlang}</span>
+                                  {" · "}
+                                </>
+                              )}
                               <span className="italic">{entry.example.english}</span>
                             </div>
                           )}
@@ -1887,31 +1998,12 @@ export default function ConlangStudioPage() {
             <div className="p-4">
               {tokens.length > 0 ? (
                 <>
-                  <div className="flex items-center gap-2 mb-3 flex-wrap" data-testid="translator-view-toggle">
-                    <span className="text-xs text-muted-foreground">View:</span>
-                    <div className="inline-flex rounded-lg border border-border/60 bg-card/60 p-0.5" role="radiogroup" aria-label="Translation view mode">
-                      {([
-                        { id: "both",   label: "Glyphs + Roman" },
-                        { id: "roman",  label: "Roman only"     },
-                        { id: "glyphs", label: "Glyphs only"    },
-                      ] as const).map(opt => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={translatorView === opt.id}
-                          onClick={() => setTranslatorView(opt.id)}
-                          className={`px-2.5 py-1 text-[11px] rounded-md transition-colors ${
-                            translatorView === opt.id
-                              ? "bg-violet-500/20 text-violet-300"
-                              : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                          }`}
-                          data-testid={`button-view-${opt.id}`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
+                  <div className="flex items-center gap-2 mb-3 flex-wrap">
+                    <ViewModeToggle
+                      value={viewMode}
+                      onChange={setViewMode}
+                      idPrefix="translator-view"
+                    />
                     <Button
                       size="sm"
                       variant={playingTrans ? "secondary" : "default"}
@@ -1954,7 +2046,7 @@ export default function ConlangStudioPage() {
                     </Button>
                   </div>
                   <p className="text-xs text-muted-foreground mb-3">
-                    {translatorView === "roman"
+                    {viewMode === "roman"
                       ? "Click any word to hear it · open a word to see its glyphs and details"
                       : "Click any glyph to see its sound and meaning · click a word to hear the whole word · the source word in your language appears below each glyph group"}
                   </p>
@@ -1979,8 +2071,8 @@ export default function ConlangStudioPage() {
                           speak(ttsForEntry(tok.pronunciation || tok.conlang, tok.symbolIds, symbolMap), ttsLang);
                           setSelToken(tok);
                         };
-                        const showGlyphs = translatorView !== "roman";
-                        const showRoman  = translatorView !== "glyphs";
+                        const showGlyphs = viewMode !== "roman";
+                        const showRoman  = viewMode !== "glyphs";
                         return (
                           <span key={i}
                             role="button"
