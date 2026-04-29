@@ -1320,6 +1320,40 @@ export default function ConlangStudioPage() {
     return map;
   }, [data?.dictionary]);
 
+  // Auto-correct the persisted Grammar category chip when the freshly-loaded
+  // grammar no longer contains the saved category (e.g. after a regeneration
+  // or language reset). Without this the chip row would show no active chip
+  // and the rule list would silently appear empty until the user clicked
+  // "All". We only reset when grammar actually has rules to compare against,
+  // so users whose category is just briefly absent (empty grammar before
+  // generation) don't lose their preference. Setting state here triggers
+  // the existing persistence effect, which re-saves "all" to localStorage.
+  // Must live before the loading/error early returns so the hook count stays
+  // stable across renders.
+  useEffect(() => {
+    if (!data) return;
+    if (grammarCat === "all") return;
+    const grammar = data.grammar ?? [];
+    if (grammar.length === 0) return;
+    if (!grammar.some(r => r.category === grammarCat)) {
+      setGrammarCat("all");
+    }
+  }, [data, grammarCat]);
+
+  // Same auto-correction for the Dictionary level chip: if the saved level
+  // has no matching entries in the current dictionary, snap back to "all".
+  // Skipped while the dictionary is empty so we don't clobber the saved
+  // preference before the user has generated entries.
+  useEffect(() => {
+    if (!data) return;
+    if (dictLevel === "all") return;
+    const dict = data.dictionary ?? [];
+    if (dict.length === 0) return;
+    if (!dict.some(e => e.level === dictLevel)) {
+      setDictLevel("all");
+    }
+  }, [data, dictLevel]);
+
   // ── Loading / error states ────────────────────────────────────────────────
 
   if (isLoading) {
