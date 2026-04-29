@@ -5,11 +5,11 @@
   "inspirations": [
     "Urdu"
   ],
-  "scriptStyle": "cursive",
+  "scriptStyle": "abjad",
   "wordOrder": "SOV",
   "toneLanguage": false,
-  "phonologyNotes": "Velvety with retroflex consonants, breathy aspirates, and elongated vowels that dance in a rhythmic sway, mimicking the subcontinent's melodic cadence.",
-  "ttsLang": "hi-IN",
+  "phonologyNotes": "Velvety nasals, retroflex consonants, and aspirated plosives blend with smooth vowels in a stress-timed rhythm, creating a melodic, flowing cadence without tones.",
+  "ttsLang": "ur-PK",
   "symbols": [],
   "grammar": [],
   "particles": [],
@@ -17,10 +17,10 @@
   "dictionary": [],
   "status": "symbols",
   "createdAt": 1777445418138,
-  "lastModified": 1777481830500,
+  "lastModified": 1777482066527,
   "glyphComplexityVersion": 5,
   "pronunciationVersion": 2,
   "handwrittenPathsVersion": 1,
   "ttsLangPinned": true,
-  "scriptName": "Nashq Aksha"
+  "scriptName": "Aksha Nasta'liq"
 }
