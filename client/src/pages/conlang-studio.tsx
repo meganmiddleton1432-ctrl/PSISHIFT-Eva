@@ -494,12 +494,36 @@ const INSPIRATIONS = [
   "Navajo","Quechua","Nahuatl","Cherokee","Inuktitut","Guarani",
   // Constructed / historic
   "Esperanto","Old Norse","Old English","Sumerian","Coptic","Etruscan",
+  // ── Non-Latin scripts (no Roman letters in their writing systems) ──
+  // Brahmic / Indic
+  "Kannada","Odia","Assamese","Brahmi","Kharosthi",
+  // Arabic-script & Semitic
+  "Sindhi","Uyghur","Yiddish","Syriac","Ge'ez",
+  // West African scripts
+  "N'Ko","Adlam","Tifinagh","Vai","Bamum","Mende",
+  // Sinitic / East Asian rare
+  "Nüshu","Tangut","Manchu","Yi",
+  // Ancient logographic
+  "Mayan","Egyptian Hieroglyphs","Cuneiform","Linear B",
+  // Insular SE Asian
+  "Javanese","Balinese","Baybayin",
+  // Indigenous syllabaries
+  "Cree",
+  // Caucasus / early Slavic
+  "Armenian","Georgian","Glagolitic",
 ];
 const WORD_ORDERS = ["SOV","SVO","VSO","VOS","OVS","OSV"];
 const SCRIPT_STYLES = [
-  { val: "logographic", label: "Logographic", sub: "Symbol = concept (like Chinese)" },
-  { val: "syllabic",    label: "Syllabic",    sub: "Symbol = syllable (like Japanese kana)" },
-  { val: "alphabetic",  label: "Alphabetic",  sub: "Symbol = phoneme (like Latin alphabet)" },
+  { val: "logographic",  label: "Logographic",  sub: "Symbol = concept (like Chinese)" },
+  { val: "syllabic",     label: "Syllabic",     sub: "Symbol = syllable (like Japanese kana)" },
+  { val: "alphabetic",   label: "Alphabetic",   sub: "Symbol = phoneme (like Latin alphabet)" },
+  { val: "abugida",      label: "Abugida",      sub: "Consonant + vowel diacritic (like Devanagari)" },
+  { val: "abjad",        label: "Abjad",        sub: "Consonant-only (like Arabic / Hebrew)" },
+  { val: "featural",     label: "Featural",     sub: "Strokes encode sound features (like Hangul)" },
+  { val: "pictographic", label: "Pictographic", sub: "Picture = word (like early hieroglyphs)" },
+  { val: "runic",        label: "Runic",        sub: "Carved angular shapes (like Futhark)" },
+  { val: "cursive",      label: "Cursive",      sub: "Connected flowing strokes" },
+  { val: "hieroglyphic", label: "Hieroglyphic", sub: "Ornate compound glyphs (like Egyptian)" },
 ];
 
 // ── Setup panel ────────────────────────────────────────────────────────────

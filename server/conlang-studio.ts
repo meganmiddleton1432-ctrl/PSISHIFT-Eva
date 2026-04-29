@@ -68,7 +68,7 @@ export interface ConlangStudioData {
   languageName: string;
   languageDescription: string;
   inspirations: string[];
-  scriptStyle: 'logographic' | 'syllabic' | 'alphabetic';
+  scriptStyle: string;
   wordOrder: string;
   toneLanguage: boolean;
   phonologyNotes: string;
@@ -1875,21 +1875,28 @@ function getStyleFamily(inspirations: string[]): StyleFamily {
   // Each list captures the inspirations whose visual script tradition
   // shares a generator. Order matters only for readability — classification
   // is by membership, and ties between families fall through to 'mixed'.
-  const cjk        = ['chinese','mandarin','cantonese','japanese','korean'];
+  const cjk        = ['chinese','mandarin','cantonese','japanese','korean',
+                      'nüshu','nushu','tangut','manchu','yi',
+                      'mayan','egyptian hieroglyphs','cuneiform','linear b','sumerian'];
   const indic      = ['sanskrit','hindi','devanagari','tamil','bengali','urdu','punjabi',
-                      'telugu','malayalam','marathi','sinhala','nepali','gujarati'];
+                      'telugu','malayalam','marathi','sinhala','nepali','gujarati',
+                      'kannada','odia','assamese','brahmi','kharosthi'];
   const arabic     = ['arabic','persian','hebrew','aramaic','farsi','pashto','kurdish',
-                      'amharic','akkadian','phoenician','coptic'];
+                      'amharic','akkadian','phoenician','coptic',
+                      'sindhi','uyghur','yiddish','syriac',"n'ko",'adlam'];
   const slavic     = ['russian','greek','polish','czech','ukrainian','serbian','bulgarian',
-                      'macedonian','belarusian','slovak','slovenian','croatian'];
+                      'macedonian','belarusian','slovak','slovenian','croatian',
+                      'armenian','georgian','glagolitic'];
   const runic      = ['old norse','norse','old english','anglo-saxon','german','dutch',
                       'icelandic','swedish','norwegian','danish','frisian','gothic'];
   const celtic     = ['welsh','irish','gaelic','scottish','cornish','breton','manx','ogham'];
   const polynesian = ['hawaiian','maori','samoan','tongan','tahitian','fijian','marshallese',
-                      'rapanui','niuean','tongareva'];
+                      'rapanui','niuean','tongareva','cree'];
   const african    = ['swahili','zulu','yoruba','xhosa','igbo','hausa','akan','wolof',
-                      'amharic','somali','tigrinya','shona','kikuyu','sotho','tswana'];
-  const seasia     = ['thai','lao','burmese','khmer','vietnamese','tibetan','mongolian'];
+                      'amharic','somali','tigrinya','shona','kikuyu','sotho','tswana',
+                      "ge'ez",'geez','tifinagh','vai','bamum','mende'];
+  const seasia     = ['thai','lao','burmese','khmer','vietnamese','tibetan','mongolian',
+                      'javanese','balinese','baybayin'];
 
   const scores: Record<StyleFamily, number> = {
     cjk:0, indic:0, arabic:0, slavic:0, latin:0, mixed:0,
@@ -1967,6 +1974,50 @@ const CANONICAL_HINTS: Record<string, StyleHint> = {
   'swahili':   { weightBias: 'medium', slantDeg:  3,    widen: 1.00, tall: 1.00, markShape: 'cross',    markScale: 0.85 },
   'finnish':   { weightBias: 'thin',   slantDeg:  0,    widen: 0.98, tall: 1.04, markShape: 'star4',    markScale: 0.85 },
   'turkish':   { weightBias: 'medium', slantDeg: -2,    widen: 1.02, tall: 0.98, markShape: 'crescent', markScale: 0.90 },
+  // ── New non-Latin scripts: each gets its own visual fingerprint so two
+  //    Brahmic picks (e.g. Kannada vs Odia) or two Arabic-script picks
+  //    (Sindhi vs Uyghur) don't render identically.
+  // Brahmic / Indic-extended
+  'kannada':           { weightBias: 'medium', slantDeg:  0,    widen: 1.06, tall: 0.96, markShape: 'swirl',    markScale: 1.00 },
+  'odia':              { weightBias: 'thick',  slantDeg:  0,    widen: 1.10, tall: 0.92, markShape: 'ring',     markScale: 1.00 },
+  'assamese':          { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.04, markShape: 'crescent', markScale: 0.95 },
+  'brahmi':            { weightBias: 'thick',  slantDeg:  0,    widen: 0.96, tall: 1.06, markShape: 'bar',      markScale: 1.00 },
+  'kharosthi':         { weightBias: 'medium', slantDeg: -3,    widen: 1.04, tall: 0.96, markShape: 'tick',     markScale: 0.95 },
+  // Arabic-script & Semitic
+  'sindhi':            { weightBias: 'thin',   slantDeg: -4,    widen: 1.08, tall: 0.94, markShape: 'diamond',  markScale: 0.85 },
+  'uyghur':            { weightBias: 'medium', slantDeg: -3,    widen: 1.06, tall: 0.96, markShape: 'teardrop', markScale: 0.95 },
+  'yiddish':           { weightBias: 'thick',  slantDeg:  0,    widen: 0.94, tall: 0.98, markShape: 'wedge',    markScale: 0.90 },
+  'syriac':            { weightBias: 'medium', slantDeg: -2,    widen: 1.02, tall: 1.00, markShape: 'tick',     markScale: 0.90 },
+  "ge'ez":             { weightBias: 'thick',  slantDeg:  0,    widen: 1.00, tall: 1.04, markShape: 'cross',    markScale: 0.90 },
+  'geez':              { weightBias: 'thick',  slantDeg:  0,    widen: 1.00, tall: 1.04, markShape: 'cross',    markScale: 0.90 },
+  // West African scripts
+  "n'ko":              { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.02, markShape: 'crescent', markScale: 0.95 },
+  'adlam':             { weightBias: 'thin',   slantDeg:  0,    widen: 1.04, tall: 1.00, markShape: 'swirl',    markScale: 0.95 },
+  'tifinagh':          { weightBias: 'medium', slantDeg:  0,    widen: 1.02, tall: 1.02, markShape: 'star4',    markScale: 1.00 },
+  'vai':               { weightBias: 'medium', slantDeg:  0,    widen: 1.04, tall: 1.00, markShape: 'ring',     markScale: 0.95 },
+  'bamum':             { weightBias: 'thick',  slantDeg:  0,    widen: 1.04, tall: 1.00, markShape: 'wedge',    markScale: 0.95 },
+  'mende':             { weightBias: 'medium', slantDeg: -2,    widen: 1.00, tall: 1.02, markShape: 'tick',     markScale: 0.90 },
+  // Sinitic / East Asian rare
+  'nüshu':             { weightBias: 'thin',   slantDeg:  6,    widen: 0.92, tall: 1.08, markShape: 'tick',     markScale: 0.80 },
+  'nushu':             { weightBias: 'thin',   slantDeg:  6,    widen: 0.92, tall: 1.08, markShape: 'tick',     markScale: 0.80 },
+  'tangut':            { weightBias: 'thick',  slantDeg:  0,    widen: 1.00, tall: 1.00, markShape: 'bar',      markScale: 1.00 },
+  'manchu':            { weightBias: 'medium', slantDeg:  0,    widen: 0.92, tall: 1.10, markShape: 'teardrop', markScale: 0.95 },
+  'yi':                { weightBias: 'medium', slantDeg:  0,    widen: 1.04, tall: 1.00, markShape: 'diamond',  markScale: 0.95 },
+  // Ancient logographic
+  'mayan':                { weightBias: 'thick',  slantDeg: 0,  widen: 1.06, tall: 0.98, markShape: 'wedge',    markScale: 1.05 },
+  'egyptian hieroglyphs': { weightBias: 'medium', slantDeg: 0,  widen: 1.04, tall: 1.00, markShape: 'star4',    markScale: 1.00 },
+  'cuneiform':            { weightBias: 'thick',  slantDeg: 0,  widen: 1.00, tall: 1.00, markShape: 'wedge',    markScale: 1.10 },
+  'linear b':             { weightBias: 'medium', slantDeg: 0,  widen: 1.02, tall: 1.00, markShape: 'cross',    markScale: 0.95 },
+  // Insular SE Asian
+  'javanese':          { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.02, markShape: 'swirl',    markScale: 1.00 },
+  'balinese':          { weightBias: 'thin',   slantDeg:  2,    widen: 1.04, tall: 1.00, markShape: 'crescent', markScale: 0.95 },
+  'baybayin':          { weightBias: 'medium', slantDeg:  0,    widen: 1.02, tall: 1.02, markShape: 'tick',     markScale: 0.95 },
+  // Indigenous syllabaries
+  'cree':              { weightBias: 'thick',  slantDeg:  0,    widen: 1.00, tall: 1.00, markShape: 'cross',    markScale: 1.00 },
+  // Caucasus / early Slavic
+  'armenian':          { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00, markShape: 'ring',     markScale: 0.95 },
+  'georgian':          { weightBias: 'thin',   slantDeg:  0,    widen: 1.00, tall: 1.04, markShape: 'swirl',    markScale: 0.95 },
+  'glagolitic':        { weightBias: 'thick',  slantDeg:  0,    widen: 0.96, tall: 1.04, markShape: 'cross',    markScale: 1.00 },
 };
 
 const ALL_MARK_SHAPES: MarkShape[] = [
@@ -2113,8 +2164,18 @@ export function generateSymbolSVG(
   //     selection AND varies stroke jitter, and
   //   - changing the script style (logographic / syllabic / alphabetic) gives
   //     fully different glyphs, not just truncated versions of the same glyph.
-  const styleSalt = scriptStyle === 'syllabic'   ? 12491
-                  : scriptStyle === 'alphabetic' ? 27361
+  // Each script style maps to a unique salt so changing the style
+  // deterministically rotates template selection AND varies stroke jitter,
+  // giving fully different glyphs (not truncated versions of the same one).
+  const styleSalt = scriptStyle === 'syllabic'     ? 12491
+                  : scriptStyle === 'alphabetic'   ? 27361
+                  : scriptStyle === 'abugida'      ? 41213
+                  : scriptStyle === 'abjad'        ? 53947
+                  : scriptStyle === 'featural'     ? 67421
+                  : scriptStyle === 'pictographic' ? 71993
+                  : scriptStyle === 'runic'        ? 88817
+                  : scriptStyle === 'cursive'      ? 91291
+                  : scriptStyle === 'hieroglyphic' ? 97127
                   : 0; // logographic
   const tpl = index + offset + styleSalt;
   const rnd = seededRng(index * 6521 + 98317 + offset + styleSalt);
@@ -2146,21 +2207,28 @@ export function generateSymbolSVG(
     const families: ((t: number, r: () => number) => ConlangStroke[])[] = [];
     const insp = inspirations.map(i => i.toLowerCase());
     const any = (arr: string[]) => arr.some(k => insp.includes(k));
-    if (any(['chinese','mandarin','cantonese','japanese','korean'])) families.push(cjkChar);
-    if (any(['thai','lao','burmese','khmer','vietnamese','tibetan','mongolian'])) families.push(seasiaChar);
+    if (any(['chinese','mandarin','cantonese','japanese','korean',
+             'nüshu','nushu','tangut','manchu','yi',
+             'mayan','egyptian hieroglyphs','cuneiform','linear b','sumerian'])) families.push(cjkChar);
+    if (any(['thai','lao','burmese','khmer','vietnamese','tibetan','mongolian',
+             'javanese','balinese','baybayin'])) families.push(seasiaChar);
     if (any(['sanskrit','hindi','devanagari','tamil','bengali','urdu','punjabi',
-             'telugu','malayalam','marathi','sinhala','nepali','gujarati'])) families.push(indicChar);
+             'telugu','malayalam','marathi','sinhala','nepali','gujarati',
+             'kannada','odia','assamese','brahmi','kharosthi'])) families.push(indicChar);
     if (any(['arabic','persian','hebrew','aramaic','farsi','pashto','kurdish',
-             'amharic','akkadian','phoenician','coptic'])) families.push(arabicChar);
+             'amharic','akkadian','phoenician','coptic',
+             'sindhi','uyghur','yiddish','syriac',"n'ko",'adlam'])) families.push(arabicChar);
     if (any(['russian','greek','polish','czech','ukrainian','serbian','bulgarian',
-             'macedonian','belarusian','slovak','slovenian','croatian'])) families.push(slavicChar);
+             'macedonian','belarusian','slovak','slovenian','croatian',
+             'armenian','georgian','glagolitic'])) families.push(slavicChar);
     if (any(['old norse','norse','old english','anglo-saxon','german','dutch',
              'icelandic','swedish','norwegian','danish','frisian','gothic'])) families.push(runicChar);
     if (any(['welsh','irish','gaelic','scottish','cornish','breton','manx','ogham'])) families.push(celticChar);
     if (any(['hawaiian','maori','samoan','tongan','tahitian','fijian','marshallese',
-             'rapanui','niuean','tongareva'])) families.push(polynesianChar);
+             'rapanui','niuean','tongareva','cree'])) families.push(polynesianChar);
     if (any(['swahili','zulu','yoruba','xhosa','igbo','hausa','akan','wolof',
-             'somali','tigrinya','shona','kikuyu','sotho','tswana'])) families.push(africanChar);
+             'somali','tigrinya','shona','kikuyu','sotho','tswana',
+             "ge'ez",'geez','tifinagh','vai','bamum','mende'])) families.push(africanChar);
     if (families.length === 0) families.push(latinChar);
     strokes = families[index % families.length](tpl, rnd);
   } else {
@@ -2185,10 +2253,20 @@ function applyScriptComplexity(strokes: ConlangStroke[], scriptStyle: string): C
   let keepFraction: number;
   let minKeep: number;
   switch (scriptStyle) {
-    case 'syllabic':   keepFraction = 0.60; minKeep = 2; break;
-    case 'alphabetic': keepFraction = 0.35; minKeep = 1; break;
+    // Concept-per-symbol scripts keep every stroke (most complex).
     case 'logographic':
-    default:           return strokes;
+    case 'pictographic':
+    case 'hieroglyphic':
+    case 'featural':     return strokes;
+    // Syllable / cluster scripts: dense but trimmed.
+    case 'abugida':      keepFraction = 0.80; minKeep = 2; break;
+    case 'syllabic':     keepFraction = 0.60; minKeep = 2; break;
+    case 'cursive':      keepFraction = 0.75; minKeep = 2; break;
+    // Phoneme scripts: terser still.
+    case 'abjad':        keepFraction = 0.50; minKeep = 1; break;
+    case 'runic':        keepFraction = 0.70; minKeep = 2; break;
+    case 'alphabetic':   keepFraction = 0.35; minKeep = 1; break;
+    default:             return strokes;
   }
   const keep = Math.max(minKeep, Math.min(strokes.length, Math.ceil(strokes.length * keepFraction)));
   return strokes.slice(0, keep);
@@ -2369,16 +2447,33 @@ function pickPhonemeBank(inspirations: string[]): PhonEntry[] {
   //   Lao+self-composed phonemes, while picking Burmese (no per-lang bank)
   //   still gets the full CJK family pool as the generic fallback.
   const familyBanks: PhonEntry[][] = [];
+  // Exact-match check — guards against substring leaks like 'yi' matching
+  // 'yiddish'. Every entry in the lists below is a fully-qualified inspiration
+  // key as it appears (lowercased) in the user's selection.
   const hasUnspec = (arr: string[]) =>
-    arr.some(k => inspWithoutLangBank.some(i => i.includes(k)));
+    arr.some(k => inspWithoutLangBank.includes(k));
   if (hasUnspec(['chinese','mandarin','cantonese','japanese','korean','vietnamese',
-                 'thai','lao','burmese','khmer','tibetan','mongolian'])) familyBanks.push(PHONEMES_CJK);
+                 'thai','lao','burmese','khmer','tibetan','mongolian',
+                 'nüshu','nushu','tangut','manchu','yi',
+                 'mayan','egyptian hieroglyphs','cuneiform','linear b','sumerian',
+                 'javanese','balinese','baybayin'])) familyBanks.push(PHONEMES_CJK);
   if (hasUnspec(['sanskrit','hindi','tamil','bengali','urdu','punjabi','telugu',
-                 'malayalam','marathi','sinhala','nepali','gujarati'])) familyBanks.push(PHONEMES_INDIC);
+                 'malayalam','marathi','sinhala','nepali','gujarati',
+                 'kannada','odia','assamese','brahmi','kharosthi'])) familyBanks.push(PHONEMES_INDIC);
+  // Note on the African/Semitic split: ge'ez, tifinagh, vai, bamum and mende
+  // classify into the AFRICAN visual family (round-bodied, geometric glyphs)
+  // but their phoneme inventory is closest to the SEMITIC bank — Ge'ez is
+  // literally Semitic, and the West African scripts share many emphatic and
+  // pharyngeal consonants with it. Routing them to PHONEMES_ARABIC here is
+  // intentional and gives them an authentic phonological feel without
+  // requiring a separate (and currently absent) PHONEMES_AFRICAN bank.
   if (hasUnspec(['arabic','persian','hebrew','farsi','aramaic','pashto','kurdish',
-                 'amharic','akkadian','phoenician','coptic'])) familyBanks.push(PHONEMES_ARABIC);
+                 'amharic','akkadian','phoenician','coptic',
+                 'sindhi','uyghur','yiddish','syriac',"n'ko",'adlam',
+                 "ge'ez",'geez','tifinagh','vai','bamum','mende'])) familyBanks.push(PHONEMES_ARABIC);
   if (hasUnspec(['russian','greek','polish','czech','ukrainian','serbian','bulgarian',
-                 'macedonian','belarusian','slovak','slovenian','croatian'])) familyBanks.push(PHONEMES_SLAVIC);
+                 'macedonian','belarusian','slovak','slovenian','croatian',
+                 'armenian','georgian','glagolitic'])) familyBanks.push(PHONEMES_SLAVIC);
   // `has` is still used elsewhere — silence the unused-variable warning.
   void has;
 
