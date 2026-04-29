@@ -71,7 +71,32 @@ interface RoomView {
 
 interface RoomListEntry {
   id: string; name: string; createdAt: number; memberCount: number;
-  messageCount: number; lastActivityAt: number; languageNames: string[];
+  messageCount: number; lastActivityAt: number;
+  languages: Array<{
+    snapshotId: string;
+    languageName: string;
+    displayName: string;
+    scriptName?: string;
+    ttsLang: string;
+  }>;
+}
+
+interface LanguageDirectoryEntry {
+  key: string;
+  snapshotId: string;
+  languageName: string;
+  displayName: string;
+  scriptName?: string;
+  scriptStyle?: string;
+  wordOrder?: string;
+  toneLanguage?: boolean;
+  inspirations: string[];
+  ttsLang: string;
+  symbolCount: number;
+  wordCount: number;
+  grammarCount: number;
+  rooms: Array<{ id: string; name: string; messageCount: number; lastActivityAt: number }>;
+  lastActivityAt: number;
 }
 
 // ── Local identity ────────────────────────────────────────────────────────
@@ -137,7 +162,7 @@ function MessageBubble({
   message: RoomMessage;
   sender: RoomMember | undefined;
   mine: boolean;
-  onInspectLanguage: (m: RoomMember) => void;
+  onInspectLanguage: (t: InspectTarget) => void;
 }) {
   const langLabel = sender?.languageName ?? "Unknown language";
   const speakable = useMemo(() => message.englishGloss?.trim() || message.conlangText?.trim() || "", [message]);
@@ -155,7 +180,12 @@ function MessageBubble({
           </span>
           <button
             type="button"
-            onClick={() => sender && onInspectLanguage(sender)}
+            onClick={() => sender && onInspectLanguage({
+              snapshotId: sender.snapshotId,
+              languageName: sender.languageName,
+              byline: `${sender.displayName}'s constructed language`,
+              scriptName: sender.scriptName,
+            })}
             disabled={!sender}
             className="inline-flex items-center gap-1 rounded-full border border-violet-400/50 bg-violet-400/10 px-2 py-0.5 text-violet-700 dark:text-violet-300 hover-elevate active-elevate-2 disabled:opacity-50"
             title="Click to view this language's vocab, grammar, and syntax"
@@ -232,33 +262,42 @@ function MessageBubble({
 }
 
 // ── Side sheet that shows another user's full language ────────────────────
+// Decoupled from RoomMember so the lobby's Languages tab can open it for
+// any snapshot, not just for a sender in the current room.
+
+interface InspectTarget {
+  snapshotId: string;
+  languageName: string;
+  byline?: string;       // e.g. "Alex's constructed language"
+  scriptName?: string;
+}
 
 function LanguageInspector({
-  member, open, onClose,
-}: { member: RoomMember | null; open: boolean; onClose: () => void }) {
+  target, open, onClose,
+}: { target: InspectTarget | null; open: boolean; onClose: () => void }) {
   // Lazy-load preview only when the sheet is open AND we have a snapshotId.
   const { data, isLoading } = useQuery<any>({
-    queryKey: ["/api/conlang-snapshots", member?.snapshotId],
-    enabled: !!(open && member?.snapshotId),
+    queryKey: ["/api/conlang-snapshots", target?.snapshotId],
+    enabled: !!(open && target?.snapshotId),
     staleTime: 30_000,
   });
   const [search, setSearch] = useState("");
   const [dictPage, setDictPage] = useState<{ entries: any[]; total: number } | null>(null);
   const [dictLoading, setDictLoading] = useState(false);
 
-  // Reset search when member changes
+  // Reset search when target changes
   useEffect(() => {
     setSearch("");
     setDictPage(null);
-  }, [member?.snapshotId]);
+  }, [target?.snapshotId]);
 
   // Lazy-fetch dictionary page when search changes (debounced)
   useEffect(() => {
-    if (!open || !member?.snapshotId) return;
+    if (!open || !target?.snapshotId) return;
     const t = setTimeout(async () => {
       setDictLoading(true);
       try {
-        const url = `/api/conlang-snapshots/${member.snapshotId}/dictionary?limit=200${
+        const url = `/api/conlang-snapshots/${target.snapshotId}/dictionary?limit=200${
           search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ""
         }`;
         const r = await fetch(url);
@@ -268,18 +307,18 @@ function LanguageInspector({
       }
     }, 250);
     return () => clearTimeout(t);
-  }, [search, open, member?.snapshotId]);
+  }, [search, open, target?.snapshotId]);
 
   return (
     <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent side="right" className="w-full sm:max-w-xl overflow-y-auto">
         <SheetHeader>
           <SheetTitle data-testid="text-inspector-title">
-            {member?.languageName ?? "Language"}
+            {target?.languageName ?? "Language"}
           </SheetTitle>
           <SheetDescription>
-            {member?.displayName ? `${member.displayName}'s constructed language` : ""}
-            {member?.scriptName ? ` — script: ${member.scriptName}` : ""}
+            {target?.byline ?? ""}
+            {target?.scriptName ? ` — script: ${target.scriptName}` : ""}
           </SheetDescription>
         </SheetHeader>
 
@@ -371,8 +410,14 @@ function LanguageInspector({
               )}
               {(data.grammar || []).map((g: any) => (
                 <Card key={g.id} className="p-3" data-testid={`inspect-grammar-${g.id}`}>
-                  <div className="text-sm font-medium">{g.title}</div>
-                  <div className="text-xs text-muted-foreground mt-0.5">{g.description}</div>
+                  {/* The studio's grammar schema is { name, rule, description },
+                      not { title }. Rule text is the most informative line so
+                      it goes first; description provides flavor. */}
+                  <div className="text-sm font-medium">{g.name || g.title || "Rule"}</div>
+                  {g.rule && <div className="text-xs mt-1">{g.rule}</div>}
+                  {g.description && (
+                    <div className="text-xs text-muted-foreground mt-1">{g.description}</div>
+                  )}
                   {g.example && (
                     <div className="text-xs mt-2 px-2 py-1 rounded bg-background/40 border border-border/40">
                       <span className="font-medium">{g.example.conlang}</span> — {g.example.english}
@@ -440,6 +485,7 @@ function Lobby() {
   const [roomName, setRoomName] = useState("");
   const [displayName, setDisplayNameState] = useState(identity.displayName);
   const [personalStudio, setPersonalStudio] = useState<ConlangStudioData | null>(getPersonalStudio());
+  const [inspecting, setInspecting] = useState<InspectTarget | null>(null);
 
   // Glyph users land here without a PSISHIFT account, so we run with NO
   // global-studio dependency when a personal conlang exists in localStorage.
@@ -452,6 +498,12 @@ function Lobby() {
 
   const { data, isLoading } = useQuery<{ rooms: RoomListEntry[] }>({
     queryKey: ["/api/conlang-rooms"],
+    refetchInterval: 5000,
+  });
+  // Cross-room directory: every conlang anybody has brought to chat,
+  // deduped per (creator × language) so each language is one card.
+  const { data: langDir, isLoading: langLoading } = useQuery<{ languages: LanguageDirectoryEntry[] }>({
+    queryKey: ["/api/conlang-languages"],
     refetchInterval: 5000,
   });
 
@@ -563,72 +615,207 @@ function Lobby() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Start a new room</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col sm:flex-row gap-2">
-            <Input
-              value={roomName}
-              onChange={(e) => setRoomName(e.target.value)}
-              placeholder="Room name (e.g. 'Whisperwrite Practice')"
-              maxLength={80}
-              data-testid="input-room-name"
-            />
-            <Button
-              onClick={() => createMut.mutate(roomName.trim() || "Untitled room")}
-              disabled={createMut.isPending || symbolCount === 0 || !displayName.trim()}
-              data-testid="button-create-room"
-            >
-              {createMut.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Plus className="h-4 w-4 mr-1" />}
-              Create & join
-            </Button>
-          </CardContent>
-        </Card>
-
+        {/* Create-room card — surfaced above the tabs because the user
+            asked for a clear "make my own room with my conlang" path.
+            The label spells out which conlang the room will use, so it's
+            obvious that the room is keyed to *your* language. */}
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
-              <Users className="h-4 w-4" /> Open rooms
+              <Plus className="h-4 w-4" /> Start a new room with your language
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <div className="py-6 flex justify-center"><Loader2 className="h-4 w-4 animate-spin" /></div>
-            ) : !data?.rooms?.length ? (
-              <div className="text-sm text-muted-foreground italic" data-testid="text-no-rooms">
-                No rooms yet. Create one above and share the URL with a friend.
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {data.rooms.map((r) => (
-                  <div
-                    key={r.id}
-                    className="flex items-center justify-between gap-3 px-3 py-2 rounded border border-border/60 hover-elevate"
-                    data-testid={`room-row-${r.id}`}
-                  >
-                    <div className="flex flex-col min-w-0">
-                      <div className="font-medium truncate">{r.name}</div>
-                      <div className="text-xs text-muted-foreground truncate">
-                        {r.memberCount} member{r.memberCount === 1 ? "" : "s"}
-                        {r.languageNames.length > 0 && <> · speaking {r.languageNames.join(", ")}</>}
-                        {r.messageCount > 0 && <> · {r.messageCount} messages</>}
-                      </div>
-                    </div>
-                    <Button
-                      size="sm"
-                      onClick={() => joinRoomAndGo(r.id)}
-                      disabled={symbolCount === 0 || !displayName.trim()}
-                      data-testid={`button-join-${r.id}`}
-                    >
-                      Join
-                    </Button>
-                  </div>
-                ))}
-              </div>
+          <CardContent className="space-y-2">
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Input
+                value={roomName}
+                onChange={(e) => setRoomName(e.target.value)}
+                placeholder={`Room name (e.g. '${myLanguage} chat')`}
+                maxLength={80}
+                data-testid="input-room-name"
+              />
+              <Button
+                onClick={() => createMut.mutate(roomName.trim() || `${myLanguage} chat`)}
+                disabled={createMut.isPending || symbolCount === 0 || !displayName.trim()}
+                data-testid="button-create-room"
+              >
+                {createMut.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Plus className="h-4 w-4 mr-1" />}
+                Create & join
+              </Button>
+            </div>
+            {symbolCount > 0 && (
+              <p className="text-xs text-muted-foreground" data-testid="text-create-hint">
+                Your room will speak <span className="font-medium text-foreground">{myLanguage}</span>
+                {" "}({symbolCount} symbols, {wordCount} words). Friends who join can bring their own conlang
+                and you'll see each other's glyphs in real time.
+              </p>
             )}
           </CardContent>
         </Card>
+
+        {/* Browse tab: rooms vs. languages. The user asked for both views —
+            "make available rooms based on created user conlang" maps to the
+            Languages tab, where each card lets you inspect the full
+            alphabet/dictionary/grammar/syntax and jump into a room using it. */}
+        <Tabs defaultValue="rooms">
+          <TabsList className="grid grid-cols-2 w-full">
+            <TabsTrigger value="rooms" data-testid="tab-browse-rooms">
+              <Users className="h-4 w-4 mr-1" /> Rooms ({data?.rooms?.length ?? 0})
+            </TabsTrigger>
+            <TabsTrigger value="languages" data-testid="tab-browse-languages">
+              <Languages className="h-4 w-4 mr-1" /> Languages ({langDir?.languages?.length ?? 0})
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="rooms" className="mt-3">
+            <Card>
+              <CardContent className="p-3">
+                {isLoading ? (
+                  <div className="py-6 flex justify-center"><Loader2 className="h-4 w-4 animate-spin" /></div>
+                ) : !data?.rooms?.length ? (
+                  <div className="text-sm text-muted-foreground italic" data-testid="text-no-rooms">
+                    No rooms yet. Create one above and share the URL with a friend.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {data.rooms.map((r) => (
+                      <div
+                        key={r.id}
+                        className="flex items-center justify-between gap-3 px-3 py-2 rounded border border-border/60 hover-elevate"
+                        data-testid={`room-row-${r.id}`}
+                      >
+                        <div className="flex flex-col min-w-0 flex-1">
+                          <div className="font-medium truncate">{r.name}</div>
+                          <div className="text-xs text-muted-foreground truncate">
+                            {r.memberCount} member{r.memberCount === 1 ? "" : "s"}
+                            {r.messageCount > 0 && <> · {r.messageCount} messages</>}
+                          </div>
+                          {r.languages.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 mt-1.5" data-testid={`room-langs-${r.id}`}>
+                              {r.languages.map((lang) => (
+                                <button
+                                  key={lang.snapshotId}
+                                  type="button"
+                                  onClick={() => setInspecting({
+                                    snapshotId: lang.snapshotId,
+                                    languageName: lang.languageName,
+                                    byline: `${lang.displayName}'s constructed language`,
+                                    scriptName: lang.scriptName,
+                                  })}
+                                  className="inline-flex items-center gap-1 rounded-full border border-violet-400/50 bg-violet-400/10 px-2 py-0.5 text-[11px] text-violet-700 dark:text-violet-300 hover-elevate active-elevate-2"
+                                  title={`Inspect ${lang.languageName} (alphabet, dictionary, grammar, syntax)`}
+                                  data-testid={`button-room-lang-${r.id}-${lang.snapshotId}`}
+                                >
+                                  <Languages className="h-3 w-3" />
+                                  <span className="font-medium">{lang.languageName}</span>
+                                  <BookOpen className="h-3 w-3 opacity-60" />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => joinRoomAndGo(r.id)}
+                          disabled={symbolCount === 0 || !displayName.trim()}
+                          data-testid={`button-join-${r.id}`}
+                        >
+                          Join
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="languages" className="mt-3">
+            <Card>
+              <CardContent className="p-3">
+                {langLoading ? (
+                  <div className="py-6 flex justify-center"><Loader2 className="h-4 w-4 animate-spin" /></div>
+                ) : !langDir?.languages?.length ? (
+                  <div className="text-sm text-muted-foreground italic" data-testid="text-no-languages">
+                    No conlangs in chat yet. The first time someone joins a room, their language shows up here.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {langDir.languages.map((lang) => {
+                      const topRoom = lang.rooms[0];
+                      return (
+                        <Card
+                          key={lang.key}
+                          className="p-3 flex flex-col gap-2 hover-elevate"
+                          data-testid={`lang-card-${lang.key}`}
+                        >
+                          <div className="flex items-start gap-2">
+                            <Languages className="h-4 w-4 text-violet-500 mt-0.5 shrink-0" />
+                            <div className="min-w-0 flex-1">
+                              <div className="font-medium truncate" data-testid={`lang-name-${lang.key}`}>
+                                {lang.languageName}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground truncate">
+                                by {lang.displayName}
+                                {lang.scriptStyle && <> · {lang.scriptStyle}</>}
+                                {lang.wordOrder && <> · {lang.wordOrder}</>}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {lang.symbolCount} symbols · {lang.wordCount} words · {lang.grammarCount} rules
+                          </div>
+                          {lang.inspirations.length > 0 && (
+                            <div className="text-[11px] text-muted-foreground italic truncate">
+                              inspired by {lang.inspirations.slice(0, 4).join(", ")}
+                            </div>
+                          )}
+                          <div className="text-[11px] text-muted-foreground">
+                            in {lang.rooms.length} room{lang.rooms.length === 1 ? "" : "s"}
+                            {topRoom && <>: <span className="font-medium text-foreground">{topRoom.name}</span></>}
+                          </div>
+                          <div className="flex gap-1 mt-1">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1"
+                              onClick={() => setInspecting({
+                                snapshotId: lang.snapshotId,
+                                languageName: lang.languageName,
+                                byline: `${lang.displayName}'s constructed language`,
+                                scriptName: lang.scriptName,
+                              })}
+                              data-testid={`button-inspect-lang-${lang.key}`}
+                            >
+                              <BookOpen className="h-3 w-3 mr-1" /> Inspect
+                            </Button>
+                            {topRoom && (
+                              <Button
+                                size="sm"
+                                className="flex-1"
+                                onClick={() => joinRoomAndGo(topRoom.id)}
+                                disabled={symbolCount === 0 || !displayName.trim()}
+                                data-testid={`button-join-lang-${lang.key}`}
+                              >
+                                Join room
+                              </Button>
+                            )}
+                          </div>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+
+        <LanguageInspector
+          target={inspecting}
+          open={!!inspecting}
+          onClose={() => setInspecting(null)}
+        />
 
         <p className="text-xs text-muted-foreground text-center">
           Tip: open this same URL in another browser (or share with a friend) to chat across two different conlangs.
@@ -659,7 +846,7 @@ function Room({ roomId }: { roomId: string }) {
   const [partialSyms, setPartialSyms] = useState<StudioSymbol[]>([]);
   const [keyboardTab, setKeyboardTab] = useState<"letters" | "words">("letters");
   const [wordSearch, setWordSearch] = useState("");
-  const [inspectingMember, setInspectingMember] = useState<RoomMember | null>(null);
+  const [inspecting, setInspecting] = useState<InspectTarget | null>(null);
 
   const { data: room, isLoading, error } = useQuery<RoomView>({
     queryKey: ["/api/conlang-rooms", roomId],
@@ -873,13 +1060,19 @@ function Room({ roomId }: { roomId: string }) {
             <button
               key={m.userId}
               type="button"
-              onClick={() => setInspectingMember(m)}
+              onClick={() => setInspecting({
+                snapshotId: m.snapshotId,
+                languageName: m.languageName,
+                byline: `${m.displayName}'s constructed language`,
+                scriptName: m.scriptName,
+              })}
               className="text-xs px-2 py-1 rounded-full border border-border/60 hover-elevate inline-flex items-center gap-1"
-              title={`View ${m.displayName}'s ${m.languageName}`}
+              title={`View ${m.displayName}'s ${m.languageName} — alphabet, dictionary, grammar, syntax`}
               data-testid={`button-member-${m.userId}`}
             >
               <Languages className="h-3 w-3" />
               <span className="truncate max-w-[8rem]">{m.displayName}</span>
+              <BookOpen className="h-3 w-3 opacity-60" />
             </button>
           ))}
         </div>
@@ -906,7 +1099,7 @@ function Room({ roomId }: { roomId: string }) {
                 message={msg}
                 sender={sender}
                 mine={msg.senderId === identity.userId}
-                onInspectLanguage={(m) => setInspectingMember(m)}
+                onInspectLanguage={(t) => setInspecting(t)}
               />
             );
           })}
@@ -1024,9 +1217,9 @@ function Room({ roomId }: { roomId: string }) {
       </div>
 
       <LanguageInspector
-        member={inspectingMember}
-        open={!!inspectingMember}
-        onClose={() => setInspectingMember(null)}
+        target={inspecting}
+        open={!!inspecting}
+        onClose={() => setInspecting(null)}
       />
     </div>
   );

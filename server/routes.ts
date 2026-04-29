@@ -2183,6 +2183,15 @@ export async function registerRoutes(
       catch (e: any) { res.status(500).json({ error: e.message }); }
     });
 
+    // Cross-room directory of every conlang in use, deduped by
+    // (userId × languageName). Lets the lobby show a "Languages" tab so
+    // visitors can browse the conlangs people have built and jump straight
+    // into a room that's already speaking it.
+    app.get('/api/conlang-languages', (_req, res) => {
+      try { res.json({ languages: rooms.listLanguages() }); }
+      catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
     app.post('/api/conlang-rooms', async (req, res) => {
       try {
         const room = await rooms.createRoom(String(req.body?.name || ''));

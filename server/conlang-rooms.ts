@@ -209,14 +209,31 @@ export function getSnapshot(id: string): ConlangSnapshot | null {
 export function listRooms(): Array<{
   id: string; name: string; createdAt: number;
   memberCount: number; messageCount: number; lastActivityAt: number;
-  languageNames: string[];
+  // languages[] carries enough per-language meta for the lobby to render
+  // a clickable badge that opens the language inspector without a second
+  // round-trip to /viewRoom. snapshotId is the per-member frozen copy
+  // that /api/conlang-snapshots/:id can already serve.
+  languages: Array<{
+    snapshotId: string;
+    languageName: string;
+    displayName: string;
+    scriptName?: string;
+    ttsLang: string;
+  }>;
 }> {
   const d = loadRooms();
   const out = Object.values(d.rooms).map(r => {
-    const langs: string[] = [];
+    const languages: Array<{ snapshotId: string; languageName: string; displayName: string; scriptName?: string; ttsLang: string }> = [];
     for (const m of r.members) {
       const s = readSnapshotFile(m.snapshotId);
-      if (s?.languageName) langs.push(s.languageName);
+      if (!s) continue;
+      languages.push({
+        snapshotId: m.snapshotId,
+        languageName: s.languageName || 'Unknown',
+        displayName: m.displayName,
+        scriptName: s.scriptName,
+        ttsLang: s.ttsLang || 'en-US',
+      });
     }
     const lastMsg = r.messages.length ? r.messages[r.messages.length - 1].sentAt : r.createdAt;
     return {
@@ -224,11 +241,107 @@ export function listRooms(): Array<{
       memberCount: r.members.length,
       messageCount: r.messages.length,
       lastActivityAt: lastMsg,
-      languageNames: langs,
+      languages,
     };
   });
   out.sort((a, b) => b.lastActivityAt - a.lastActivityAt);
   return out;
+}
+
+/** Cross-room directory of every conlang that has been brought into chat.
+ *
+ *  Each `joinRoom` call writes a fresh snapshot file (so a user editing
+ *  their studio mid-session doesn't retroactively rewrite messages they
+ *  already sent), which means the same person+language can show up under
+ *  several snapshotIds across rooms. We deduplicate by `userId +
+ *  languageName` so the lobby's "Languages" tab shows ONE card per
+ *  creator's language, not one per room they joined.
+ *
+ *  The snapshotId returned is the most recent one, so opening the
+ *  language inspector pulls up the latest version of that conlang.
+ */
+export function listLanguages(): Array<{
+  key: string;            // dedupe key: `${userId}::${languageNameLower}`
+  snapshotId: string;     // most recent snapshot for this creator+language
+  languageName: string;
+  displayName: string;
+  scriptName?: string;
+  scriptStyle?: string;
+  wordOrder?: string;
+  toneLanguage?: boolean;
+  inspirations: string[];
+  ttsLang: string;
+  symbolCount: number;
+  wordCount: number;
+  grammarCount: number;
+  rooms: Array<{ id: string; name: string; messageCount: number; lastActivityAt: number }>;
+  lastActivityAt: number; // for sorting
+}> {
+  const d = loadRooms();
+  const byKey = new Map<string, ReturnType<typeof listLanguages>[number] & { _capturedAt: number }>();
+  for (const room of Object.values(d.rooms)) {
+    const lastMsg = room.messages.length ? room.messages[room.messages.length - 1].sentAt : room.createdAt;
+    for (const m of room.members) {
+      const s = readSnapshotFile(m.snapshotId);
+      if (!s) continue;
+      const langName = s.languageName || 'Unknown';
+      // Hash the dedup key so the public /api/conlang-languages endpoint
+      // doesn't surface raw browser-local userIds (which would let scrapers
+      // build a cross-room user-tracking graph from one HTTP call). The
+      // hash is deterministic so dedup still works, but it's one-way so
+      // the key is just an opaque React key from the client's perspective.
+      const key = crypto.createHash('sha256')
+        .update(`${m.userId}::${langName.toLowerCase()}`)
+        .digest('hex')
+        .slice(0, 16);
+      const roomEntry = { id: room.id, name: room.name, messageCount: room.messages.length, lastActivityAt: lastMsg };
+      const existing = byKey.get(key);
+      if (existing) {
+        existing.rooms.push(roomEntry);
+        if (lastMsg > existing.lastActivityAt) existing.lastActivityAt = lastMsg;
+        // Keep the most recent snapshot so an Inspect click opens the
+        // latest version of this user's language, not a stale one.
+        if (s.capturedAt > existing._capturedAt) {
+          existing._capturedAt = s.capturedAt;
+          existing.snapshotId = m.snapshotId;
+          existing.scriptName = s.scriptName;
+          existing.scriptStyle = s.scriptStyle;
+          existing.wordOrder = s.wordOrder;
+          existing.toneLanguage = !!s.toneLanguage;
+          existing.inspirations = s.inspirations || [];
+          existing.ttsLang = s.ttsLang || 'en-US';
+          existing.symbolCount = s.symbols?.length || 0;
+          existing.wordCount = s.dictionary?.length || 0;
+          existing.grammarCount = s.grammar?.length || 0;
+          existing.displayName = m.displayName;
+        }
+      } else {
+        byKey.set(key, {
+          key,
+          snapshotId: m.snapshotId,
+          languageName: langName,
+          displayName: m.displayName,
+          scriptName: s.scriptName,
+          scriptStyle: s.scriptStyle,
+          wordOrder: s.wordOrder,
+          toneLanguage: !!s.toneLanguage,
+          inspirations: s.inspirations || [],
+          ttsLang: s.ttsLang || 'en-US',
+          symbolCount: s.symbols?.length || 0,
+          wordCount: s.dictionary?.length || 0,
+          grammarCount: s.grammar?.length || 0,
+          rooms: [roomEntry],
+          lastActivityAt: lastMsg,
+          _capturedAt: s.capturedAt,
+        });
+      }
+    }
+  }
+  // Sort each language's rooms by recency too so "Join" picks the active one.
+  for (const v of byKey.values()) v.rooms.sort((a, b) => b.lastActivityAt - a.lastActivityAt);
+  const list = Array.from(byKey.values()).sort((a, b) => b.lastActivityAt - a.lastActivityAt);
+  // Strip private helper field before returning.
+  return list.map(({ _capturedAt, ...rest }) => rest);
 }
 
 export function createRoom(name: string): Promise<Room> {
