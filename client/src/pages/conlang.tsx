@@ -36,7 +36,7 @@ function SymbolSVG({ symbol, size = 80 }: { symbol: ConlangSymbol; size?: number
     >
       {hasSplits ? (
         symbol.strokes.map((stroke, i) => {
-          const isFilled = stroke.type === "dot" || stroke.type === "loop";
+          const isFilled = stroke.type === "dot" || stroke.type === "loop" || stroke.type === "mark";
           const w = stroke.weight === "thin" ? "0.9" : stroke.weight === "thick" ? "2.8" : "1.6";
           return (
             <path
@@ -56,7 +56,7 @@ function SymbolSVG({ symbol, size = 80 }: { symbol: ConlangSymbol; size?: number
           d={symbol.svgPath}
           stroke="currentColor"
           strokeWidth="1.6"
-          fill="none"
+          fill={symbol.strokes?.some(s => s.type === "dot" || s.type === "loop" || s.type === "mark") ? "currentColor" : "none"}
           strokeLinecap="round"
           strokeLinejoin="round"
         />

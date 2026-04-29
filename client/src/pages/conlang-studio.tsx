@@ -102,11 +102,11 @@ function SymbolCard({ symbol, ttsLang, onClick }: {
         <svg width={68} height={68} viewBox="0 0 100 100" className="rounded-lg bg-background/60">
           {aligned
             ? symbol.strokes.map((st, i) => {
-                const filled = st.type === "dot" || st.type === "loop";
+                const filled = st.type === "dot" || st.type === "loop" || st.type === "mark";
                 const w = st.weight === "thin" ? "0.9" : st.weight === "thick" ? "2.8" : "1.6";
                 return <path key={i} d={segments[i]} stroke="currentColor" strokeWidth={w} fill={filled ? "currentColor" : "none"} strokeLinecap="round" strokeLinejoin="round" />;
               })
-            : <path d={symbol.svgPath} stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            : <path d={symbol.svgPath} stroke="currentColor" strokeWidth="1.6" fill={symbol.strokes?.some(s => s.type === "dot" || s.type === "loop" || s.type === "mark") ? "currentColor" : "none"} strokeLinecap="round" strokeLinejoin="round" />
           }
         </svg>
         <button
@@ -137,7 +137,7 @@ function SymbolModal({ symbol, ttsLang, onClose }: { symbol: StudioSymbol; ttsLa
       <div className="bg-card border border-border rounded-2xl p-6 max-w-xs w-full shadow-2xl" onClick={e => e.stopPropagation()} data-testid="symbol-modal">
         <div className="flex gap-4 items-start">
           <svg width={100} height={100} viewBox="0 0 100 100" className="rounded-xl border border-border/40 bg-background/60 shrink-0">
-            <path d={symbol.svgPath} stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path d={symbol.svgPath} stroke="currentColor" strokeWidth="1.8" fill={symbol.strokes?.some(s => s.type === "dot" || s.type === "loop" || s.type === "mark") ? "currentColor" : "none"} strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <div className="flex-1 min-w-0 space-y-1">
             <div className="text-2xl font-mono font-bold" data-testid="modal-rom">{symbol.romanization}</div>
@@ -176,7 +176,7 @@ function InlineGlyph({ symbol, size = 26, onClick, testId }: {
       aria-label={`${symbol.romanization} (${symbol.meaning.split(",")[0]})`}
     >
       <svg width={size} height={size} viewBox="0 0 100 100" className="overflow-visible">
-        <path d={symbol.svgPath} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={symbol.svgPath} stroke="currentColor" strokeWidth="3" fill={symbol.strokes?.some(s => s.type === "dot" || s.type === "loop" || s.type === "mark") ? "currentColor" : "none"} strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </button>
   );
@@ -211,7 +211,7 @@ function ParticleCard({
               aria-label="Hear character"
             >
               <svg width={56} height={56} viewBox="0 0 100 100">
-                <path d={sym.svgPath} stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                <path d={sym.svgPath} stroke="currentColor" strokeWidth="2" fill={sym.strokes?.some(s => s.type === "dot" || s.type === "loop" || s.type === "mark") ? "currentColor" : "none"} strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>
           )}
@@ -838,7 +838,7 @@ export default function ConlangStudioPage() {
                     >
                       <div className="relative shrink-0">
                         <svg width={64} height={64} viewBox="0 0 100 100" className="rounded-lg bg-background/60 border border-border/30">
-                          <path d={sym.svgPath} stroke="currentColor" strokeWidth="2.4" fill={sym.strokes?.some(s => s.type === "dot" || s.type === "loop") ? "currentColor" : "none"} strokeLinecap="round" strokeLinejoin="round" />
+                          <path d={sym.svgPath} stroke="currentColor" strokeWidth="2.4" fill={sym.strokes?.some(s => s.type === "dot" || s.type === "loop" || s.type === "mark") ? "currentColor" : "none"} strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                         <span className="absolute -top-1 -left-1 w-5 h-5 rounded-full bg-violet-500 text-white text-[10px] font-bold flex items-center justify-center shadow">
                           {idx + 1}

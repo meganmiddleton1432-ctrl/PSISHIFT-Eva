@@ -67,13 +67,14 @@ interface ChatMessage {
 // ── Glyph rendering helpers ────────────────────────────────────────────────
 
 function GlyphSvg({ symbol, size = 28 }: { symbol: StudioSymbol; size?: number }) {
+  const filled = (symbol as any).strokes?.some((s: any) => s.type === "dot" || s.type === "loop" || s.type === "mark");
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" className="overflow-visible">
       <path
         d={symbol.svgPath}
         stroke="currentColor"
         strokeWidth="3"
-        fill="none"
+        fill={filled ? "currentColor" : "none"}
         strokeLinecap="round"
         strokeLinejoin="round"
       />

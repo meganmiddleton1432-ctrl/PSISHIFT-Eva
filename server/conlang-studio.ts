@@ -113,12 +113,46 @@ export function loadStudio(): ConlangStudioData {
   try {
     if (fs.existsSync(STUDIO_FILE)) {
       const raw = fs.readFileSync(STUDIO_FILE, 'utf-8');
-      return JSON.parse(raw) as ConlangStudioData;
+      const data = JSON.parse(raw) as ConlangStudioData;
+      // One-time, cheap migration: convert legacy "big black dot" strokes
+      // into the language's signature ornament so existing alphabets pick
+      // up the new look without forcing a manual regeneration. Only does
+      // anything when an old `dot` stroke is found; subsequent saves
+      // persist the converted strokes so this becomes a no-op.
+      return migrateLegacyDots(data);
     }
   } catch (e: any) {
     console.error('[ConlangStudio] Load failed:', e.message);
   }
   return defaultStudio();
+}
+
+// Convert any legacy `dot` strokes on stored symbols into the per-language
+// `mark` ornament + recompile that symbol's svgPath. Geometric transforms
+// (slant/scale/weight) were already baked in when the symbol was generated,
+// so we DO NOT re-apply applyStyleHint here — only the dot→mark swap.
+function migrateLegacyDots(data: ConlangStudioData): ConlangStudioData {
+  if (!data.symbols || data.symbols.length === 0) return data;
+  const hint = getStyleHint(getStyleFamily(data.inspirations || []), data.inspirations || []);
+  let touched = false;
+  const newSymbols = data.symbols.map((sym) => {
+    if (!sym.strokes || !sym.strokes.some((s) => s.type === 'dot')) return sym;
+    const safeMarkScale = Number.isFinite(hint.markScale) ? hint.markScale : 0.9;
+    const migratedStrokes: ConlangStroke[] = sym.strokes.map((s) => {
+      if (s.type !== 'dot') return s;
+      const safeR = Number.isFinite(s.r) ? (s.r as number) : 2.4;
+      const baseR = safeR * 0.75 * safeMarkScale;
+      const r = Math.max(1.4, Math.min(baseR, 3.4));
+      return { ...s, type: 'mark' as const, shape: hint.markShape, r };
+    });
+    touched = true;
+    return { ...sym, strokes: migratedStrokes, svgPath: compileSvgPath(migratedStrokes) };
+  });
+  if (!touched) return data;
+  const migrated: ConlangStudioData = { ...data, symbols: newSymbols };
+  // Persist so we don't keep paying the migration cost on every load.
+  try { saveStudio(migrated); } catch { /* best-effort; non-fatal */ }
+  return migrated;
 }
 
 export function saveStudio(data: ConlangStudioData): void {
@@ -960,37 +994,57 @@ function getStyleFamily(inspirations: string[]): StyleFamily {
 // rotate through different templates AND get a distinct visual treatment
 // (slant, scale, weight bias) — without leaving their family.
 
+type MarkShape =
+  | 'diamond' | 'teardrop' | 'tick' | 'crescent' | 'star4'
+  | 'bar' | 'ring' | 'wedge' | 'cross' | 'swirl' | 'dot';
+
 type StyleHint = {
   weightBias: 'thin' | 'medium' | 'thick';  // pushes 'medium' strokes toward this weight
   slantDeg: number;                          // horizontal shear in degrees (-12..+12)
   widen: number;                             // x-scale around center (0.85..1.15)
   tall: number;                              // y-scale around center (0.85..1.15)
+  markShape: MarkShape;                      // ornament glyph used in place of plain dots
+  markScale: number;                         // size multiplier for ornament marks (0.6..1.2)
 };
 
 // Hand-tuned hints for canonical single-language picks so each one feels right.
-// (e.g. Japanese reads thinner + slightly slanted, evoking kana airiness;
-//  Korean reads heavier + more rectilinear, evoking hangul block weight;
-//  Hebrew reads heavy + compressed and upright, evoking square-block letters.)
+// Each language gets its OWN ornament shape so variations look completely
+// different even within the same script family. Examples:
+//   chinese  → teardrop (brush dian)
+//   japanese → tick     (kana-style comma)
+//   korean   → bar      (rectilinear hangul)
+//   arabic   → diamond  (Arabic i'jam)
+//   persian  → swirl    (Persian flourish)
+//   hebrew   → wedge    (square-block accent)
+//   russian  → ring     (open circle)
+//   greek    → star4    (sparkle)
+//   latin    → ring     (subtle outline)
+//   hindi    → crescent
 const CANONICAL_HINTS: Record<string, StyleHint> = {
-  'chinese':   { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00 },
-  'mandarin':  { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00 },
-  'cantonese': { weightBias: 'medium', slantDeg:  0,    widen: 1.05, tall: 0.98 },
-  'japanese':  { weightBias: 'thin',   slantDeg:  4.5,  widen: 0.94, tall: 1.06 },
-  'korean':    { weightBias: 'thick',  slantDeg:  0,    widen: 1.08, tall: 0.94 },
-  'sanskrit':  { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00 },
-  'hindi':     { weightBias: 'medium', slantDeg:  2,    widen: 1.04, tall: 0.98 },
-  'devanagari':{ weightBias: 'thick',  slantDeg:  0,    widen: 1.00, tall: 1.02 },
-  'arabic':    { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00 },
-  'persian':   { weightBias: 'thin',   slantDeg: -5,    widen: 1.10, tall: 0.92 },
-  'hebrew':    { weightBias: 'thick',  slantDeg:  0,    widen: 0.92, tall: 0.96 },
-  'russian':   { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00 },
-  'greek':     { weightBias: 'thin',   slantDeg:  0,    widen: 0.96, tall: 1.04 },
-  'latin':     { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00 },
-  'hawaiian':  { weightBias: 'thin',   slantDeg:  0,    widen: 1.06, tall: 1.00 },
-  'swahili':   { weightBias: 'medium', slantDeg:  3,    widen: 1.00, tall: 1.00 },
-  'finnish':   { weightBias: 'thin',   slantDeg:  0,    widen: 0.98, tall: 1.04 },
-  'turkish':   { weightBias: 'medium', slantDeg: -2,    widen: 1.02, tall: 0.98 },
+  'chinese':   { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00, markShape: 'teardrop', markScale: 1.05 },
+  'mandarin':  { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00, markShape: 'teardrop', markScale: 1.05 },
+  'cantonese': { weightBias: 'medium', slantDeg:  0,    widen: 1.05, tall: 0.98, markShape: 'wedge',    markScale: 0.95 },
+  'japanese':  { weightBias: 'thin',   slantDeg:  4.5,  widen: 0.94, tall: 1.06, markShape: 'tick',     markScale: 0.85 },
+  'korean':    { weightBias: 'thick',  slantDeg:  0,    widen: 1.08, tall: 0.94, markShape: 'bar',      markScale: 0.95 },
+  'sanskrit':  { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00, markShape: 'bar',      markScale: 0.90 },
+  'hindi':     { weightBias: 'medium', slantDeg:  2,    widen: 1.04, tall: 0.98, markShape: 'crescent', markScale: 0.95 },
+  'devanagari':{ weightBias: 'thick',  slantDeg:  0,    widen: 1.00, tall: 1.02, markShape: 'crescent', markScale: 0.90 },
+  'arabic':    { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00, markShape: 'diamond',  markScale: 0.85 },
+  'persian':   { weightBias: 'thin',   slantDeg: -5,    widen: 1.10, tall: 0.92, markShape: 'swirl',    markScale: 0.95 },
+  'hebrew':    { weightBias: 'thick',  slantDeg:  0,    widen: 0.92, tall: 0.96, markShape: 'wedge',    markScale: 0.90 },
+  'russian':   { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00, markShape: 'ring',     markScale: 0.95 },
+  'greek':     { weightBias: 'thin',   slantDeg:  0,    widen: 0.96, tall: 1.04, markShape: 'star4',    markScale: 0.90 },
+  'latin':     { weightBias: 'medium', slantDeg:  0,    widen: 1.00, tall: 1.00, markShape: 'ring',     markScale: 0.85 },
+  'hawaiian':  { weightBias: 'thin',   slantDeg:  0,    widen: 1.06, tall: 1.00, markShape: 'cross',    markScale: 0.90 },
+  'swahili':   { weightBias: 'medium', slantDeg:  3,    widen: 1.00, tall: 1.00, markShape: 'cross',    markScale: 0.85 },
+  'finnish':   { weightBias: 'thin',   slantDeg:  0,    widen: 0.98, tall: 1.04, markShape: 'star4',    markScale: 0.85 },
+  'turkish':   { weightBias: 'medium', slantDeg: -2,    widen: 1.02, tall: 0.98, markShape: 'crescent', markScale: 0.90 },
 };
+
+const ALL_MARK_SHAPES: MarkShape[] = [
+  'diamond', 'teardrop', 'tick', 'crescent', 'star4',
+  'bar', 'ring', 'wedge', 'cross', 'swirl',
+];
 
 function getStyleHint(family: StyleFamily, inspirations: string[]): StyleHint {
   // Single-inspiration: use canonical hint if we have one
@@ -1003,24 +1057,33 @@ function getStyleHint(family: StyleFamily, inspirations: string[]): StyleHint {
   // distinct fingerprint.
   const known = inspirations.map(i => CANONICAL_HINTS[i.toLowerCase()]).filter(Boolean) as StyleHint[];
   if (known.length >= 2) {
-    // Average numeric dimensions; majority-vote the weight bias.
+    // Average numeric dimensions; majority-vote the weight bias and the mark shape.
     const slantDeg = known.reduce((s, h) => s + h.slantDeg, 0) / known.length;
     const widen    = known.reduce((s, h) => s + h.widen,    0) / known.length;
     const tall     = known.reduce((s, h) => s + h.tall,     0) / known.length;
+    const markScale = known.reduce((s, h) => s + h.markScale, 0) / known.length;
     const counts: Record<string, number> = { thin: 0, medium: 0, thick: 0 };
     for (const h of known) counts[h.weightBias]++;
     const weightBias = (Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0]) as 'thin' | 'medium' | 'thick';
-    return { weightBias, slantDeg, widen, tall };
+    // Majority-vote the mark shape; ties broken deterministically by the inspiration set hash.
+    const shapeCounts = new Map<MarkShape, number>();
+    for (const h of known) shapeCounts.set(h.markShape, (shapeCounts.get(h.markShape) || 0) + 1);
+    const sortedShapes = [...shapeCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const markShape = sortedShapes[0][0];
+    return { weightBias, slantDeg, widen, tall, markShape, markScale };
   }
   // Fully unknown: deterministic hash so each unique combo still differs.
   const seed = hashString('hint:' + family + ':' + inspirations.slice().sort().join('|').toLowerCase());
   const rng = seededRng(seed);
   const weights: ('thin' | 'medium' | 'thick')[] = ['thin', 'medium', 'thick'];
+  const allShapes: MarkShape[] = ['diamond', 'teardrop', 'tick', 'crescent', 'star4', 'bar', 'ring', 'wedge', 'cross', 'swirl'];
   return {
     weightBias: weights[Math.floor(rng() * 3)],
     slantDeg: (rng() - 0.5) * 16,
     widen: 0.9 + rng() * 0.2,
     tall: 0.9 + rng() * 0.2,
+    markShape: allShapes[Math.floor(rng() * allShapes.length)],
+    markScale: 0.85 + rng() * 0.3, // 0.85..1.15
   };
 }
 
@@ -1075,7 +1138,7 @@ function applyStyleHint(strokes: ConlangStroke[], hint: StyleHint): ConlangStrok
       const c2 = tx(s.cx2, s.cy2);
       if (c2.x !== undefined) out.cx2 = c2.x;
       if (c2.y !== undefined) out.cy2 = c2.y;
-    } else if (s.type === 'dot' || s.type === 'loop' || s.type === 'arc') {
+    } else if (s.type === 'dot' || s.type === 'loop' || s.type === 'arc' || s.type === 'mark') {
       const c = tx(s.cx, s.cy);
       if (c.x !== undefined) out.cx = c.x;
       if (c.y !== undefined) out.cy = c.y;
@@ -1087,6 +1150,22 @@ function applyStyleHint(strokes: ConlangStroke[], hint: StyleHint): ConlangStrok
     }
 
     if (s.weight === 'medium') out.weight = hint.weightBias;
+
+    // ── Replace ALL legacy "dot" blobs with the language's signature
+    //    ornament. This is what makes Chinese vs Japanese vs Korean
+    //    (etc.) actually look distinct, and removes the heavy black dots
+    //    the user complained about.
+    if (out.type === 'dot') {
+      out.type = 'mark';
+      out.shape = hint.markShape;
+      // Marks are smaller and crisper than the old blobs; rescale.
+      const safeMarkScale = Number.isFinite(hint.markScale) ? hint.markScale : 0.9;
+      const safeR = Number.isFinite(out.r) ? (out.r as number) : 2.4;
+      const baseR = safeR * 0.75 * safeMarkScale;
+      out.r = Math.max(1.4, Math.min(baseR, 3.4));
+    } else if (out.type === 'mark' && !out.shape) {
+      out.shape = hint.markShape;
+    }
     return out;
   });
 }
