@@ -144,7 +144,12 @@ export function loadStudio(): ConlangStudioData {
       // Inject articles + auxiliaries into existing dictionaries that pre-date
       // the article/tense expansion. Idempotent: skips entries that already
       // exist for the same (english, partOfSpeech) pair.
-      return migrateInjectFunctionWords(enriched);
+      const withWords = migrateInjectFunctionWords(enriched);
+      // Re-derive ttsLang from current (inspirations, scriptStyle) so the
+      // chosen voice always matches the conlang's chosen writing system.
+      // This brings older saved studios in line with the script-style
+      // matching logic without forcing the user to re-open Setup.
+      return migrateTtsLangToMatchScript(withWords);
     }
   } catch (e: any) {
     console.error('[ConlangStudio] Load failed:', e.message);
@@ -739,11 +744,112 @@ const INSPIRATION_TO_TTS: Record<string, string> = {
   'Turkish': 'tr-TR',
 };
 
-export function pickTtsLang(inspirations: string[]): string {
+// Each TTS BCP-47 lang belongs to a writing-system family. We use this to
+// match a conlang's chosen `scriptStyle` against the available voices so the
+// SCRIPT the user hears (after Latin→native transliteration) actually
+// matches the script style they picked when designing their language.
+const TTS_LANG_TO_FAMILY: Record<string, string> = {
+  // Arabic-script abjad (cursive, RTL, letters join)
+  'ar-SA': 'arabic', 'fa-IR': 'arabic', 'ur-PK': 'arabic',
+  // Hebrew abjad
+  'he-IL': 'hebrew',
+  // Devanagari abugida (consonant + vowel diacritic)
+  'hi-IN': 'devanagari', 'sa-IN': 'devanagari',
+  // Syllabic (Hiragana / Katakana)
+  'ja-JP': 'syllabic',
+  // Logographic / pictographic / hieroglyphic — Hanzi
+  'zh-CN': 'logographic', 'zh-TW': 'logographic',
+  // Featural — Hangul
+  'ko-KR': 'featural',
+  // Cyrillic alphabetic
+  'ru-RU': 'cyrillic', 'uk-UA': 'cyrillic', 'sr-RS': 'cyrillic',
+  'bg-BG': 'cyrillic', 'mk-MK': 'cyrillic', 'be-BY': 'cyrillic',
+  // Greek alphabetic
+  'el-GR': 'greek',
+  // Latin-script alphabetic
+  'en-US': 'latin', 'it-IT': 'latin', 'es-ES': 'latin', 'fr-FR': 'latin',
+  'de-DE': 'latin', 'sw-KE': 'latin', 'fi-FI': 'latin', 'tr-TR': 'latin',
+};
+
+// Conlang script style → which TTS-voice families belong to that script.
+// "abjad" wants Arabic/Hebrew flavour; "syllabic" wants kana; etc.
+// "alphabetic" is broad — any of Cyrillic / Greek / Latin works.
+const SCRIPT_STYLE_TO_FAMILIES: Record<string, string[]> = {
+  abjad:        ['arabic', 'hebrew'],
+  cursive:      ['arabic'],            // cursive joining = Arabic-style flow
+  abugida:      ['devanagari'],
+  syllabic:     ['syllabic'],
+  pictographic: ['logographic'],
+  hieroglyphic: ['logographic'],
+  logographic:  ['logographic'],
+  featural:     ['featural'],
+  alphabetic:   ['cyrillic', 'greek', 'latin'],
+  runic:        ['latin'],             // no Norse runes voice; Latin-ish fallback
+};
+
+// When inspirations don't include a same-family language, fall back to a
+// canonical voice for that script style so the audio still sounds like the
+// chosen writing system.
+const SCRIPT_STYLE_DEFAULT_TTS: Record<string, string> = {
+  abjad:        'ar-SA',
+  cursive:      'ar-SA',
+  abugida:      'hi-IN',
+  syllabic:     'ja-JP',
+  pictographic: 'zh-CN',
+  hieroglyphic: 'zh-CN',
+  logographic:  'zh-CN',
+  featural:     'ko-KR',
+  alphabetic:   'en-US',
+  runic:        'en-US',
+};
+
+/**
+ * Pick the TTS voice that best matches the conlang.
+ *
+ * Priority:
+ *   1. If the conlang's `scriptStyle` is set and one of the user's
+ *      inspirations resolves to a voice IN THE SAME script family, use that
+ *      inspiration's voice — perfect match (e.g. abjad + Arabic → ar-SA,
+ *      alphabetic + Russian → ru-RU).
+ *   2. Otherwise honour the script style with its canonical default voice
+ *      (abjad → ar-SA, abugida → hi-IN, syllabic → ja-JP, logographic
+ *      / pictographic / hieroglyphic → zh-CN, featural → ko-KR), so the
+ *      script style ALWAYS wins over a contradictory inspiration.
+ *   3. Otherwise fall back to the first inspiration that maps to anything.
+ *   4. Otherwise en-US.
+ */
+export function pickTtsLang(inspirations: string[], scriptStyle: string = ''): string {
+  const families = SCRIPT_STYLE_TO_FAMILIES[scriptStyle] ?? [];
+
+  if (families.length > 0) {
+    for (const insp of inspirations) {
+      const lang = INSPIRATION_TO_TTS[insp];
+      if (!lang) continue;
+      const fam = TTS_LANG_TO_FAMILY[lang];
+      if (fam && families.includes(fam)) return lang;
+    }
+    if (SCRIPT_STYLE_DEFAULT_TTS[scriptStyle]) return SCRIPT_STYLE_DEFAULT_TTS[scriptStyle];
+  }
+
   for (const insp of inspirations) {
     if (INSPIRATION_TO_TTS[insp]) return INSPIRATION_TO_TTS[insp];
   }
   return 'en-US';
+}
+
+// Re-derive ttsLang on load so the chosen voice always matches the conlang's
+// chosen scriptStyle. Idempotent — only writes back when the value actually
+// changes, so it adds no overhead in steady state.
+function migrateTtsLangToMatchScript(data: ConlangStudioData): ConlangStudioData {
+  try {
+    const desired = pickTtsLang(data.inspirations || [], data.scriptStyle || '');
+    if (desired === data.ttsLang) return data;
+    const migrated: ConlangStudioData = { ...data, ttsLang: desired };
+    saveStudio(migrated);
+    return migrated;
+  } catch {
+    return data;
+  }
 }
 
 // ── Tonal-mark application ─────────────────────────────────────────────────

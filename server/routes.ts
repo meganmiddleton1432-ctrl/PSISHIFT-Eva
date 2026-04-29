@@ -1997,7 +1997,7 @@ export async function registerRoutes(
         data.scriptStyle = newScript;
         data.wordOrder = wordOrder ?? data.wordOrder;
         data.toneLanguage = toneLanguage ?? data.toneLanguage;
-        data.ttsLang = pickTtsLang(data.inspirations);
+        data.ttsLang = pickTtsLang(data.inspirations, data.scriptStyle);
 
         if (shouldClear) {
           // Inspirations or script style changed — wipe stale generated content
