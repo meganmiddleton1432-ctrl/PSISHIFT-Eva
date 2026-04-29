@@ -1971,6 +1971,7 @@ export async function registerRoutes(
       generateGrammarRules, generateParticles, generateSyntaxGuide, generateDictionary,
       fetchUrlText, translateText, evaDesignLanguage,
     } = await import('./conlang-studio');
+    type ConlangStudioDataT = import('./conlang-studio').ConlangStudioData;
 
     app.get('/api/studio/conlang', (_req, res) => {
       try { res.json(loadStudio()); }
@@ -2179,23 +2180,148 @@ export async function registerRoutes(
 
     app.post('/api/conlang-rooms/:id/join', async (req, res) => {
       try {
-        const { userId, displayName } = req.body || {};
+        const { userId, displayName, personalStudio } = req.body || {};
         if (!userId || typeof userId !== 'string') {
           return res.status(400).json({ error: 'userId required' });
         }
-        // Snapshot the caller's CURRENT studio. If they haven't built a
-        // language yet the snapshot is mostly empty — the lobby UI nudges
-        // them to the studio first, but we don't hard-block here.
-        const studio = loadStudio();
-        if (!studio.symbols || studio.symbols.length === 0) {
+        // Defensive caps on Glyph's user-supplied snapshot. The Glyph
+        // sister-app is unauthenticated, so a hostile client could push an
+        // oversized or malformed payload to bloat snapshot files on disk.
+        // Reject anything wildly larger than what our own generator emits
+        // (~400 KB, ~30 symbols, ~1500 dictionary entries).
+        const PERSONAL_STUDIO_MAX_SYMBOLS = 200;
+        const PERSONAL_STUDIO_MAX_DICT = 5000;
+        const PERSONAL_STUDIO_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
+        if (personalStudio && typeof personalStudio === 'object') {
+          const ps: any = personalStudio;
+          const symCount = Array.isArray(ps.symbols) ? ps.symbols.length : 0;
+          const dictCount = Array.isArray(ps.dictionary) ? ps.dictionary.length : 0;
+          if (symCount > PERSONAL_STUDIO_MAX_SYMBOLS || dictCount > PERSONAL_STUDIO_MAX_DICT) {
+            return res.status(413).json({ error: 'personalStudio exceeds size caps (symbols/dictionary).' });
+          }
+          let approxBytes = 0;
+          try { approxBytes = JSON.stringify(personalStudio).length; } catch { approxBytes = PERSONAL_STUDIO_MAX_BYTES + 1; }
+          if (approxBytes > PERSONAL_STUDIO_MAX_BYTES) {
+            return res.status(413).json({ error: 'personalStudio payload too large (max 2 MB).' });
+          }
+        }
+        // Two ways to bring a conlang into the chat:
+        //   1. The Glyph sister-app sends its own per-user `personalStudio`
+        //      blob (built in the visitor's browser, not on the server).
+        //   2. The legacy /conlang-rooms flow falls back to the global
+        //      single-user PSISHIFT studio file.
+        // We accept either so both surfaces work side by side. The room
+        // never sees the live studio; only the frozen snapshot.
+        let studio = (personalStudio && typeof personalStudio === 'object')
+          ? (personalStudio as ConlangStudioDataT)
+          : loadStudio();
+        if (!studio || !studio.symbols || studio.symbols.length === 0) {
           return res.status(400).json({
-            error: 'You need to build at least one symbol in the conlang studio before joining a chat.',
+            error: 'You need to build at least one symbol before joining a chat. Open Glyph and create or import a language.',
           });
         }
         const snap = rooms.snapshotStudioFor(studio);
         const result = await rooms.joinRoom(req.params.id, userId, String(displayName || ''), snap);
         if (!result.ok) return res.status(404).json({ error: result.reason });
         res.json({ ok: true, snapshotId: snap.id, room: rooms.viewRoom(req.params.id) });
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    // ── Glyph: per-user conlang generation ────────────────────────────────
+    // The Glyph chat surface is unauthenticated, so each visitor gets their
+    // OWN conlang stored in their browser (not the global studio file).
+    // This route runs the same generators the studio uses, but DOES NOT
+    // save anywhere — it just returns the data so the client can persist
+    // it in localStorage and ship it as `personalStudio` when joining a
+    // room. Inspirations, name, script style, word order, tone are all
+    // optional; sensible defaults fill the gaps.
+    app.post('/api/glyph/generate', async (req, res) => {
+      try {
+        const {
+          languageName,
+          inspirations,
+          scriptStyle,
+          wordOrder,
+          toneLanguage,
+          symbolCount,
+        } = req.body || {};
+
+        const insps: string[] = Array.isArray(inspirations) && inspirations.length > 0
+          ? inspirations.slice(0, 6).map(String)
+          : ['poetic', 'minimal'];
+        const script = (typeof scriptStyle === 'string' && scriptStyle.trim()) || 'alphabetic';
+        const order = (typeof wordOrder === 'string' && wordOrder.trim()) || 'SVO';
+        const tone = !!toneLanguage;
+        const name = String(languageName || '').trim().slice(0, 40) || `Lang-${Math.random().toString(36).slice(2, 6)}`;
+        const count = Math.max(20, Math.min(Number(symbolCount) || 30, 40));
+
+        const semantics = await generateSymbolSemantics(insps, script, count);
+        const symbols = semantics.map((sem, i) => {
+          const { strokes, svgPath } = generateSymbolSVG(i, insps, script);
+          return {
+            id: `sym-${i.toString().padStart(3, '0')}`,
+            romanization: sem.romanization,
+            meaning: sem.meaning,
+            phoneme: sem.phoneme,
+            ttsText: sem.ttsText,
+            category: sem.category,
+            strokes,
+            svgPath,
+          };
+        });
+        const grammar = await generateGrammarRules(name, insps, order, tone);
+        const particles = generateParticles(symbols as any, order, insps);
+        const syntaxGuide = generateSyntaxGuide(order, tone);
+        const fullDictionary = await generateDictionary(name, insps, symbols as any, order);
+        // The full studio dictionary is ~20k entries / ~5 MB JSON, which
+        // overflows the 5–10 MB localStorage quota the browser gives us.
+        // Glyph users only need enough vocabulary for chat — trim to the
+        // first ~1500 entries (curated L1-L5 stays in full, drop the bulk
+        // WordNet L6 tail). Keeps the saved payload under ~400 KB.
+        const GLYPH_DICT_CAP = 1500;
+        const dictionary = fullDictionary.length > GLYPH_DICT_CAP
+          ? fullDictionary.slice(0, GLYPH_DICT_CAP)
+          : fullDictionary;
+        const ttsLang = pickTtsLang(insps, script);
+
+        const now = Date.now();
+        const studio: ConlangStudioDataT = {
+          id: `glyph-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+          languageName: name,
+          languageDescription: '',
+          inspirations: insps,
+          scriptStyle: script,
+          wordOrder: order,
+          toneLanguage: tone,
+          ttsLang,
+          ttsLangPinned: false,
+          phonologyNotes: '',
+          symbols: symbols as any,
+          grammar,
+          particles,
+          syntaxGuide,
+          dictionary,
+          status: 'complete',
+          createdAt: now,
+          lastModified: now,
+        };
+        res.json(studio);
+      } catch (e: any) {
+        console.error('[Glyph] generate failed:', e);
+        res.status(500).json({ error: e.message });
+      }
+    });
+
+    // Lightweight one-shot importer: returns the global PSISHIFT studio so
+    // a Glyph visitor who already built one over there can pull it in
+    // wholesale instead of generating from scratch.
+    app.get('/api/glyph/import-studio', (_req, res) => {
+      try {
+        const studio = loadStudio();
+        if (!studio || !studio.symbols || studio.symbols.length === 0) {
+          return res.status(404).json({ error: 'No studio language available to import.' });
+        }
+        res.json(studio);
       } catch (e: any) { res.status(500).json({ error: e.message }); }
     });
 

@@ -29,6 +29,7 @@ import ConlangStudio from "@/pages/conlang-studio";
 import ConlangKeyboard from "@/pages/conlang-keyboard";
 import ConlangVoice from "@/pages/conlang-voice";
 import ConlangRooms from "@/pages/conlang-rooms";
+import Glyph from "@/pages/glyph";
 import Notebook from "@/pages/notebook";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
@@ -57,9 +58,34 @@ function Router() {
       <Route path="/conlang-studio" component={ConlangStudio} />
       <Route path="/conlang-keyboard" component={ConlangKeyboard} />
       <Route path="/conlang-voice" component={ConlangVoice} />
+      <Route path="/notebook" component={Notebook} />
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
+// Public routes for the Glyph sister-app — chat in your own conlang, no
+// PSISHIFT account required. These render OUTSIDE the auth gate so anyone
+// with a link can join a chat room. They share the conlang-rooms backend
+// with the authenticated PSISHIFT studio so the two surfaces stay
+// connected (snapshots, dictionaries, etc.) but Glyph users don't have to
+// sign in to talk to Eva first.
+const PUBLIC_PATHS = ['/glyph', '/glyph/', '/conlang-rooms'];
+function isPublicPath(path: string): boolean {
+  if (PUBLIC_PATHS.includes(path)) return true;
+  if (path.startsWith('/glyph/')) return true;
+  if (path.startsWith('/conlang-rooms/')) return true;
+  return false;
+}
+
+function PublicRouter() {
+  return (
+    <Switch>
+      <Route path="/glyph" component={Glyph} />
+      <Route path="/glyph/rooms" component={ConlangRooms} />
+      <Route path="/glyph/rooms/:roomId" component={ConlangRooms} />
       <Route path="/conlang-rooms" component={ConlangRooms} />
       <Route path="/conlang-rooms/:roomId" component={ConlangRooms} />
-      <Route path="/notebook" component={Notebook} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -334,6 +360,14 @@ function CreditDisplay() {
 
 function App() {
   const { user, isLoading } = useAuth();
+  const [location] = useLocation();
+
+  // Glyph and the public chat rooms render BEFORE we look at auth — they
+  // are intentionally accessible without a PSISHIFT account so anyone with
+  // a shared URL can join, build their own conlang, and start chatting.
+  if (isPublicPath(location)) {
+    return <PublicRouter />;
+  }
 
   if (isLoading) {
     return (

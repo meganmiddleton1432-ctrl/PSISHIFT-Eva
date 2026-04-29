@@ -88,6 +88,22 @@ function getLocalIdentity(): { userId: string; displayName: string } {
   return { userId, displayName };
 }
 
+// Glyph stores each visitor's personal conlang in localStorage so two
+// strangers who both visit /glyph end up with two genuinely different
+// languages, instead of sharing the single PSISHIFT studio file. Returns
+// null if the visitor hasn't built or imported one yet, in which case the
+// page falls back to the global studio (signed-in PSISHIFT users).
+const PERSONAL_STUDIO_KEY = "glyphPersonalStudio";
+function getPersonalStudio(): ConlangStudioData | null {
+  try {
+    const raw = localStorage.getItem(PERSONAL_STUDIO_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.symbols) || parsed.symbols.length === 0) return null;
+    return parsed as ConlangStudioData;
+  } catch { return null; }
+}
+
 // ── Glyph rendering (server-supplied svgPath, no need to know the schema) ─
 
 function PathGlyph({ svgPath, size = 26, filled = false }: { svgPath: string; size?: number; filled?: boolean }) {
@@ -418,11 +434,16 @@ function LanguageInspector({
 // ── Lobby (no roomId) ─────────────────────────────────────────────────────
 
 function Lobby() {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const { toast } = useToast();
   const [identity, setIdentity] = useState(getLocalIdentity());
   const [roomName, setRoomName] = useState("");
   const [displayName, setDisplayNameState] = useState(identity.displayName);
+  const [personalStudio, setPersonalStudio] = useState<ConlangStudioData | null>(getPersonalStudio());
+
+  // Glyph users land here without a PSISHIFT account, so we run with NO
+  // global-studio dependency when a personal conlang exists in localStorage.
+  const isGlyphMode = location.startsWith("/glyph");
 
   function setDisplayName(v: string) {
     setDisplayNameState(v);
@@ -434,10 +455,14 @@ function Lobby() {
     refetchInterval: 5000,
   });
 
-  // Need a current studio for the user's own conlang preview
-  const { data: studio } = useQuery<ConlangStudioData>({
+  // Only fall back to the global studio if the visitor doesn't already have
+  // a personal one. Glyph users never need this — keeps the query off the
+  // unauth path so it doesn't 401 noisily.
+  const { data: globalStudio } = useQuery<ConlangStudioData>({
     queryKey: ["/api/studio/conlang"],
+    enabled: !personalStudio && !isGlyphMode,
   });
+  const studio = personalStudio || globalStudio;
 
   const createMut = useMutation({
     mutationFn: async (name: string) => {
@@ -460,11 +485,16 @@ function Lobby() {
       const r = await apiRequest("POST", `/api/conlang-rooms/${roomId}/join`, {
         userId: identity.userId,
         displayName: displayName.trim(),
+        // Send the personal conlang from localStorage if we have one. The
+        // server prefers it over the global studio, so each Glyph visitor
+        // truly chats in their own language.
+        ...(personalStudio ? { personalStudio } : {}),
       });
       const body = await r.json();
       if (!r.ok) throw new Error(body?.error || "Join failed");
       queryClient.invalidateQueries({ queryKey: ["/api/conlang-rooms", roomId] });
-      setLocation(`/conlang-rooms/${roomId}`);
+      const dest = isGlyphMode ? `/glyph/rooms/${roomId}` : `/conlang-rooms/${roomId}`;
+      setLocation(dest);
     } catch (e: any) {
       toast({ title: "Couldn't join room", description: e.message, variant: "destructive" });
     }
@@ -479,15 +509,19 @@ function Lobby() {
       <div className="max-w-3xl mx-auto space-y-4">
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Link href="/">
+            <Link href={isGlyphMode ? "/glyph" : "/"}>
               <Button variant="ghost" size="sm" data-testid="link-home">
-                <ArrowLeft className="h-4 w-4 mr-1" /> Home
+                <ArrowLeft className="h-4 w-4 mr-1" /> {isGlyphMode ? "Glyph" : "Home"}
               </Button>
             </Link>
-            <h1 className="text-2xl font-semibold" data-testid="text-page-title">Conlang Chat Rooms</h1>
+            <h1 className="text-2xl font-semibold" data-testid="text-page-title">
+              {isGlyphMode ? "Glyph Chat Rooms" : "Conlang Chat Rooms"}
+            </h1>
           </div>
-          <Link href="/conlang-studio">
-            <Button variant="outline" size="sm" data-testid="link-studio">Open Studio</Button>
+          <Link href={isGlyphMode ? "/glyph" : "/conlang-studio"}>
+            <Button variant="outline" size="sm" data-testid="link-studio">
+              {isGlyphMode ? "My Language" : "Open Studio"}
+            </Button>
           </Link>
         </header>
 
@@ -517,9 +551,13 @@ function Lobby() {
               </div>
             </div>
             {symbolCount === 0 && (
-              <div className="text-xs text-amber-600 dark:text-amber-400">
-                You need at least one alphabet symbol in your studio before you can join a room.{" "}
-                <Link href="/conlang-studio"><span className="underline">Open the studio →</span></Link>
+              <div className="text-xs text-amber-600 dark:text-amber-400" data-testid="text-no-language-warning">
+                You need a language with at least one alphabet symbol before you can join a room.{" "}
+                <Link href={isGlyphMode ? "/glyph" : "/conlang-studio"}>
+                  <span className="underline">
+                    {isGlyphMode ? "Build one in Glyph →" : "Open the studio →"}
+                  </span>
+                </Link>
               </div>
             )}
           </CardContent>
@@ -608,9 +646,11 @@ type InputToken =
   | { kind: "space" };
 
 function Room({ roomId }: { roomId: string }) {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const { toast } = useToast();
   const [identity] = useState(getLocalIdentity());
+  const [personalStudio] = useState<ConlangStudioData | null>(getPersonalStudio());
+  const isGlyphMode = location.startsWith("/glyph");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Composer state — same model as the existing /conlang-keyboard page.
@@ -627,9 +667,13 @@ function Room({ roomId }: { roomId: string }) {
     refetchOnWindowFocus: true,
   });
 
-  const { data: studio } = useQuery<ConlangStudioData>({
+  // Same fallback chain as the Lobby: prefer the visitor's personal Glyph
+  // conlang from localStorage, only hit the global studio API when needed.
+  const { data: globalStudio } = useQuery<ConlangStudioData>({
     queryKey: ["/api/studio/conlang"],
+    enabled: !personalStudio && !isGlyphMode,
   });
+  const studio = personalStudio || globalStudio;
 
   const me = useMemo(() => room?.members.find((m) => m.userId === identity.userId), [room, identity.userId]);
 
@@ -652,10 +696,13 @@ function Room({ roomId }: { roomId: string }) {
     apiRequest("POST", `/api/conlang-rooms/${roomId}/join`, {
       userId: identity.userId,
       displayName,
+      // Send the personal conlang too — without this, the server would
+      // snapshot the global studio for shared-URL Glyph visitors.
+      ...(personalStudio ? { personalStudio } : {}),
     })
       .then(() => queryClient.invalidateQueries({ queryKey: ["/api/conlang-rooms", roomId] }))
       .catch(() => { /* user can manually go back to lobby and join */ });
-  }, [autoJoinTried, room, studio, me, identity.userId, roomId]);
+  }, [autoJoinTried, room, studio, me, identity.userId, roomId, personalStudio]);
 
   const symbols = studio?.symbols ?? [];
   const dictionary = studio?.dictionary ?? [];
@@ -788,7 +835,9 @@ function Room({ roomId }: { roomId: string }) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-6 text-center">
         <h1 className="text-xl font-semibold">Room not found</h1>
-        <Link href="/conlang-rooms"><Button data-testid="link-back-lobby">Back to lobby</Button></Link>
+        <Link href={isGlyphMode ? "/glyph/rooms" : "/conlang-rooms"}>
+          <Button data-testid="link-back-lobby">Back to lobby</Button>
+        </Link>
       </div>
     );
   }
@@ -806,7 +855,7 @@ function Room({ roomId }: { roomId: string }) {
       {/* Header */}
       <header className="border-b border-border/60 px-4 py-2 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <Link href="/conlang-rooms">
+          <Link href={isGlyphMode ? "/glyph/rooms" : "/conlang-rooms"}>
             <Button variant="ghost" size="sm" data-testid="link-back-lobby">
               <ArrowLeft className="h-4 w-4 mr-1" /> Lobby
             </Button>
@@ -986,7 +1035,15 @@ function Room({ roomId }: { roomId: string }) {
 // ── Default export: route between lobby and per-room view ────────────────
 
 export default function ConlangRoomsPage() {
-  const [match, params] = useRoute<{ roomId: string }>("/conlang-rooms/:roomId");
-  if (match && params?.roomId) return <Room roomId={params.roomId} />;
+  // Same component is mounted under two URL prefixes — the original
+  // `/conlang-rooms/:roomId` (signed-in PSISHIFT users) and the public
+  // `/glyph/rooms/:roomId` (Glyph sister-app). Match either so we can
+  // reach the in-room view from both surfaces.
+  const [matchClassic, classicParams] = useRoute<{ roomId: string }>("/conlang-rooms/:roomId");
+  const [matchGlyph,   glyphParams]   = useRoute<{ roomId: string }>("/glyph/rooms/:roomId");
+  const roomId = (matchClassic && classicParams?.roomId)
+    || (matchGlyph && glyphParams?.roomId)
+    || null;
+  if (roomId) return <Room roomId={roomId} />;
   return <Lobby />;
 }
