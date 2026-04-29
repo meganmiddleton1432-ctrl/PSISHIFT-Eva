@@ -1,18 +1,46 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   ArrowLeft, Plus, Trash2, ChevronLeft, ChevronRight, Download,
   Pen, Eraser, Brush, Highlighter, Pencil, Undo2, Redo2, FileText,
-  Hand, PenTool,
+  Hand, PenTool, BookOpen, MessageCircle, Sparkles, Type, Brain,
+  Volume2, Search, Check, X as XIcon, RefreshCcw, Languages,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import jsPDF from "jspdf";
+import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
+import { speak as speakConlang } from "@/lib/conlang-tts";
 
 type ToolKind = "calligraphy" | "brush" | "marker" | "pencil" | "eraser";
+type Mode = "write" | "alphabet" | "dictionary" | "phrases" | "particles" | "quiz";
+
+// ── conlang studio data shapes (mirror of the studio types) ──────────────
+interface StudioSymbol {
+  id: string; romanization: string; meaning: string; phoneme: string;
+  ttsText: string; category: string; svgPath: string;
+}
+interface DictionaryEntry {
+  id: string; word: string; english: string; level: 1|2|3|4|5|6;
+  partOfSpeech: string; pronunciation: string; symbolIds: string[];
+  example?: { conlang: string; english: string };
+}
+interface Particle {
+  id: string; symbolId: string; romanization: string; pronunciation: string;
+  ttsText: string; function: string; whenToUse: string;
+  position: string;
+  examples?: { conlang: string; english: string }[];
+}
+interface ConlangStudioData {
+  id: string; languageName: string; ttsLang: string;
+  symbols: StudioSymbol[]; dictionary: DictionaryEntry[]; particles?: Particle[];
+}
 
 interface StrokePoint {
   x: number;
@@ -202,9 +230,17 @@ const SWATCHES = [
 
 export default function NotebookPage() {
   const { toast } = useToast();
+  const [mode, setMode] = useState<Mode>("write");
   const [pages, setPages] = useState<Page[]>(loadPages);
   const [pageIdx, setPageIdx] = useState(0);
   const [tool, setTool] = useState<ToolKind>("calligraphy");
+
+  // Conlang study data — fetched once and shared by Alphabet, Dictionary,
+  // Phrases, Particles and Quiz tabs.
+  const { data: studio, isLoading: studioLoading } = useQuery<ConlangStudioData>({
+    queryKey: ["/api/studio/conlang"],
+    staleTime: 60_000,
+  });
   const [color, setColor] = useState("#1a1a1a");
   const [size, setSize] = useState(14);
   const [opacity, setOpacity] = useState(1.0);
@@ -464,22 +500,59 @@ export default function NotebookPage() {
           </p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <Button size="sm" variant="ghost" onClick={undo} disabled={page.strokes.length === 0}
-            className="h-8 gap-1 text-xs" data-testid="button-undo">
-            <Undo2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">Undo</span>
-          </Button>
-          <Button size="sm" variant="ghost" onClick={redo} disabled={page.redo.length === 0}
-            className="h-8 gap-1 text-xs" data-testid="button-redo">
-            <Redo2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">Redo</span>
-          </Button>
-          <Button size="sm" variant="default" onClick={exportPdf} disabled={exporting}
-            className="h-8 gap-1.5 text-xs" data-testid="button-export-pdf">
-            <Download className="h-3.5 w-3.5" />
-            {exporting ? "Exporting…" : "Export PDF"}
-          </Button>
+          {mode === "write" && (
+            <>
+              <Button size="sm" variant="ghost" onClick={undo} disabled={page.strokes.length === 0}
+                className="h-8 gap-1 text-xs" data-testid="button-undo">
+                <Undo2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">Undo</span>
+              </Button>
+              <Button size="sm" variant="ghost" onClick={redo} disabled={page.redo.length === 0}
+                className="h-8 gap-1 text-xs" data-testid="button-redo">
+                <Redo2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">Redo</span>
+              </Button>
+              <Button size="sm" variant="default" onClick={exportPdf} disabled={exporting}
+                className="h-8 gap-1.5 text-xs" data-testid="button-export-pdf">
+                <Download className="h-3.5 w-3.5" />
+                {exporting ? "Exporting…" : "Export PDF"}
+              </Button>
+            </>
+          )}
+          {mode !== "write" && (
+            <Link href="/conlang-studio">
+              <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" data-testid="link-open-studio">
+                <Sparkles className="h-3.5 w-3.5" /><span className="hidden sm:inline">Open Studio</span>
+              </Button>
+            </Link>
+          )}
         </div>
       </header>
 
+      {/* Mode tab bar — switch between handwriting (Write) and conlang
+          study panels (Alphabet / Dictionary / Phrases / Particles / Quiz). */}
+      <div className="flex flex-wrap sm:flex-nowrap border-b border-border/50 bg-background shrink-0 sm:overflow-x-auto"
+        style={{ WebkitOverflowScrolling: "touch" }} data-testid="mode-bar">
+        {MODES.map(m => {
+          const Icon = m.icon;
+          const active = mode === m.id;
+          return (
+            <button
+              key={m.id}
+              onClick={() => setMode(m.id)}
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs border-b-2 whitespace-nowrap transition-all shrink-0 ${
+                active
+                  ? "border-violet-500 text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+              data-testid={`mode-${m.id}`}
+            >
+              <Icon className="h-3.5 w-3.5" />{m.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {mode === "write" && (
+      <>
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 border-b border-border/40 bg-card/40 shrink-0">
         {/* Tools */}
@@ -627,6 +700,553 @@ export default function NotebookPage() {
           <Trash2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">Delete page</span>
         </Button>
       </div>
+      </>
+      )}
+
+      {/* Conlang study panels */}
+      {mode === "alphabet"   && <AlphabetPanel   studio={studio} loading={studioLoading} />}
+      {mode === "dictionary" && <DictionaryPanel studio={studio} loading={studioLoading} />}
+      {mode === "phrases"    && <PhrasesPanel    studio={studio} loading={studioLoading} />}
+      {mode === "particles"  && <ParticlesPanel  studio={studio} loading={studioLoading} />}
+      {mode === "quiz"       && <QuizPanel       studio={studio} loading={studioLoading} />}
+    </div>
+  );
+}
+
+// ── Mode tab definitions ──────────────────────────────────────────────────
+const MODES: { id: Mode; label: string; icon: typeof Pen }[] = [
+  { id: "write",      label: "Write",      icon: PenTool },
+  { id: "alphabet",   label: "Alphabet",   icon: Type },
+  { id: "dictionary", label: "Dictionary", icon: BookOpen },
+  { id: "phrases",    label: "Phrases",    icon: MessageCircle },
+  { id: "particles",  label: "Particles",  icon: Sparkles },
+  { id: "quiz",       label: "Quiz",       icon: Brain },
+];
+
+// ── Shared empty state ────────────────────────────────────────────────────
+function EmptyConlangState({ message, what }: { message: string; what: string }) {
+  return (
+    <div className="flex-1 flex items-center justify-center p-6" data-testid={`empty-${what}`}>
+      <div className="max-w-md text-center space-y-3">
+        <Sparkles className="h-10 w-10 mx-auto text-violet-400/60" />
+        <h2 className="text-base font-semibold">No {what} yet</h2>
+        <p className="text-sm text-muted-foreground">{message}</p>
+        <Link href="/conlang-studio">
+          <Button size="sm" className="gap-1.5 mt-2" data-testid={`button-go-studio-${what}`}>
+            <Sparkles className="h-3.5 w-3.5" /> Open Conlang Studio
+          </Button>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+// ── Glyph SVG renderer (shared by Alphabet / Dictionary / Quiz panels) ────
+function Glyph({ svgPath, size = 64, className = "" }: { svgPath: string; size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 100 100" width={size} height={size} className={className} aria-hidden>
+      <path d={svgPath} stroke="currentColor" strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// ── Alphabet panel ────────────────────────────────────────────────────────
+function AlphabetPanel({ studio, loading }: { studio?: ConlangStudioData; loading: boolean }) {
+  if (loading) return <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
+  const symbols = studio?.symbols ?? [];
+  if (symbols.length === 0) {
+    return <EmptyConlangState what="alphabet" message="Generate your conlang's symbols in the studio first, then they'll show up here." />;
+  }
+  return (
+    <ScrollArea className="flex-1">
+      <div className="p-4 max-w-6xl mx-auto">
+        <div className="mb-4">
+          <h2 className="font-semibold text-base">Alphabet of {studio?.languageName || "your conlang"}</h2>
+          <p className="text-xs text-muted-foreground">{symbols.length} letter{symbols.length === 1 ? "" : "s"} — tap any glyph to hear it spoken.</p>
+        </div>
+        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
+          {symbols.map(s => (
+            <button
+              key={s.id}
+              onClick={() => speakConlang(s.ttsText || s.romanization, studio?.ttsLang || "en-US")}
+              className="group flex flex-col items-center gap-1 p-3 rounded-xl border border-border/40 bg-card/60 hover:border-violet-400/40 hover:bg-violet-500/10 transition-all"
+              data-testid={`alphabet-symbol-${s.id}`}
+            >
+              <Glyph svgPath={s.svgPath} size={56} className="text-foreground" />
+              <div className="text-[10px] font-mono text-violet-200 truncate w-full text-center">{s.romanization}</div>
+              <div className="text-[10px] text-muted-foreground truncate w-full text-center">{s.meaning}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </ScrollArea>
+  );
+}
+
+// ── Dictionary panel ──────────────────────────────────────────────────────
+function DictionaryPanel({ studio, loading }: { studio?: ConlangStudioData; loading: boolean }) {
+  const [q, setQ] = useState("");
+  const [level, setLevel] = useState<number | "all">("all");
+  const dict = studio?.dictionary ?? [];
+  // Memoize so keystrokes only re-run the filter, not the symbol-map build,
+  // and the row list is stable when scrolling.
+  const symMap = useMemo(
+    () => new Map((studio?.symbols ?? []).map(s => [s.id, s])),
+    [studio?.symbols],
+  );
+  const filtered = useMemo(() => {
+    const Q = q.trim().toLowerCase();
+    return dict.filter(e => {
+      if (level !== "all" && e.level !== level) return false;
+      if (!Q) return true;
+      return e.english.toLowerCase().includes(Q) || e.word.toLowerCase().includes(Q);
+    }).slice(0, 600);
+  }, [dict, level, q]);
+  if (loading) return <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
+  if (dict.length === 0) {
+    return <EmptyConlangState what="dictionary" message="Generate your conlang's dictionary in the studio first, then every word will show up here for browsing and search." />;
+  }
+  return (
+    <div className="flex-1 flex flex-col min-h-0">
+      <div className="px-4 py-3 border-b border-border/40 bg-card/30 shrink-0 flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold text-sm">Dictionary</h2>
+        <span className="text-[10px] text-muted-foreground">{dict.length.toLocaleString()} words</span>
+        <div className="flex-1 min-w-[180px] flex items-center gap-2">
+          <Search className="h-3.5 w-3.5 text-muted-foreground" />
+          <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Search English or conlang…"
+            className="h-8 text-sm" data-testid="input-dict-search" />
+        </div>
+        <div className="flex items-center gap-1" data-testid="dict-level-filter">
+          {(["all", 1, 2, 3, 4, 5, 6] as const).map(l => (
+            <button
+              key={l}
+              onClick={() => setLevel(l)}
+              className={`px-2 py-1 rounded text-[10px] font-mono transition-colors ${
+                level === l ? "bg-violet-500/25 text-violet-100" : "text-muted-foreground hover:text-foreground"
+              }`}
+              data-testid={`dict-level-${l}`}
+            >
+              {l === "all" ? "ALL" : `L${l}`}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ScrollArea className="flex-1">
+        <div className="p-3 space-y-1.5 max-w-4xl mx-auto">
+          {filtered.length === 0 && (
+            <p className="text-xs text-center text-muted-foreground py-8">No matches.</p>
+          )}
+          {filtered.map(e => {
+            const ttsParts = (e.symbolIds || []).map(id => symMap.get(id)?.ttsText || symMap.get(id)?.romanization).filter(Boolean).join(" ") || e.pronunciation;
+            return (
+              <button
+                key={e.id}
+                onClick={() => speakConlang(ttsParts, studio?.ttsLang || "en-US")}
+                className="w-full flex items-center gap-3 px-3 py-2 rounded-lg border border-border/40 bg-card/40 hover:border-violet-400/40 hover:bg-violet-500/5 transition-all text-left"
+                data-testid={`dict-entry-${e.id}`}
+              >
+                <div className="flex items-center gap-1 shrink-0">
+                  {(e.symbolIds || []).slice(0, 4).map(id => {
+                    const s = symMap.get(id);
+                    return s ? <Glyph key={id} svgPath={s.svgPath} size={28} className="text-foreground" /> : null;
+                  })}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-mono text-sm text-violet-200 truncate">{e.word}</div>
+                  <div className="text-xs text-muted-foreground truncate">{e.english}</div>
+                </div>
+                <span className="text-[10px] font-mono text-muted-foreground/70 shrink-0">L{e.level}</span>
+                <span className="text-[10px] uppercase tracking-wider text-muted-foreground/60 shrink-0 hidden sm:inline">{e.partOfSpeech}</span>
+                <Volume2 className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0" />
+              </button>
+            );
+          })}
+          {dict.length > 600 && filtered.length === 600 && (
+            <p className="text-[10px] text-center text-muted-foreground py-3">Showing first 600 of {dict.length.toLocaleString()} matches — narrow your search to see more.</p>
+          )}
+        </div>
+      </ScrollArea>
+    </div>
+  );
+}
+
+// ── Phrases panel ─────────────────────────────────────────────────────────
+function PhrasesPanel({ studio, loading }: { studio?: ConlangStudioData; loading: boolean }) {
+  const [translations, setTranslations] = useState<Record<string, string>>({});
+  const [pendingCat, setPendingCat] = useState<string | null>(null);
+  const dict = studio?.dictionary ?? [];
+
+  if (loading) return <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
+  if (!studio || dict.length === 0) {
+    return <EmptyConlangState what="phrases" message="The Phrases panel translates everyday English sentences into your conlang. Generate the dictionary first so the translator has words to work with." />;
+  }
+
+  const translateCategory = async (catId: string, phrases: string[]) => {
+    setPendingCat(catId);
+    try {
+      const updates: Record<string, string> = {};
+      // sequential to keep server load light
+      for (const phrase of phrases) {
+        if (translations[phrase]) continue;
+        const r = await fetch("/api/studio/conlang/translate-text", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ text: phrase }),
+        });
+        if (!r.ok) continue;
+        const j = await r.json();
+        const out = (j.tokens || []).map((t: any) => t.conlang || t.original || "").join(" ").replace(/\s+([.,!?;:])/g, "$1").trim();
+        updates[phrase] = out;
+      }
+      setTranslations(prev => ({ ...prev, ...updates }));
+    } finally {
+      setPendingCat(null);
+    }
+  };
+
+  return (
+    <ScrollArea className="flex-1">
+      <div className="p-4 max-w-4xl mx-auto space-y-4">
+        <div>
+          <h2 className="font-semibold text-base">Phrases &amp; Sayings in {studio.languageName || "your conlang"}</h2>
+          <p className="text-xs text-muted-foreground">Tap "Translate" on a category to convert every English sentence with your dictionary, then tap a phrase to hear it spoken.</p>
+        </div>
+        {CONVERSATIONAL_PHRASE_CATEGORIES.map(cat => (
+          <div key={cat.id} className="rounded-xl border border-border/40 bg-card/30 overflow-hidden" data-testid={`phrase-category-${cat.id}`}>
+            <div className="flex items-center gap-2 px-3 py-2 border-b border-border/40">
+              <h3 className="font-medium text-sm flex-1">{cat.label}</h3>
+              <span className="text-[10px] text-muted-foreground">{cat.phrases.length}</span>
+              <Button size="sm" variant="ghost" className="h-7 gap-1.5 text-xs"
+                onClick={() => translateCategory(cat.id, cat.phrases)}
+                disabled={pendingCat !== null}
+                data-testid={`button-translate-cat-${cat.id}`}>
+                <Languages className="h-3.5 w-3.5" />
+                {pendingCat === cat.id ? "Translating…" : pendingCat ? "Waiting…" : "Translate"}
+              </Button>
+            </div>
+            <ul className="divide-y divide-border/30">
+              {cat.phrases.map((p, i) => {
+                const conlang = translations[p];
+                return (
+                  <li key={i} className="px-3 py-2">
+                    <div className="text-xs text-muted-foreground italic">{p}</div>
+                    {conlang ? (
+                      <button
+                        onClick={() => speakConlang(conlang, studio.ttsLang || "en-US")}
+                        className="font-mono text-sm text-violet-200 mt-0.5 hover:text-violet-100 inline-flex items-center gap-2"
+                        data-testid={`phrase-translation-${cat.id}-${i}`}
+                      >
+                        {conlang} <Volume2 className="h-3 w-3 opacity-60" />
+                      </button>
+                    ) : (
+                      <div className="text-[10px] text-muted-foreground/60 mt-0.5">— not translated yet —</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </ScrollArea>
+  );
+}
+
+// ── Particles panel ───────────────────────────────────────────────────────
+function ParticlesPanel({ studio, loading }: { studio?: ConlangStudioData; loading: boolean }) {
+  if (loading) return <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
+  const particles = studio?.particles ?? [];
+  if (particles.length === 0) {
+    return <EmptyConlangState what="particles" message="Particles (sentence-final tags, suffixes, mood markers) are generated from the studio's grammar wizard. Build your grammar there first and they'll appear here." />;
+  }
+  const symMap = new Map((studio?.symbols ?? []).map(s => [s.id, s]));
+  return (
+    <ScrollArea className="flex-1">
+      <div className="p-4 max-w-4xl mx-auto space-y-2">
+        <h2 className="font-semibold text-base mb-2">Particles &amp; Function Words</h2>
+        {particles.map(p => {
+          const sym = symMap.get(p.symbolId);
+          return (
+            <div key={p.id} className="rounded-xl border border-border/40 bg-card/40 p-3" data-testid={`particle-${p.id}`}>
+              <div className="flex items-start gap-3">
+                {sym && <Glyph svgPath={sym.svgPath} size={48} className="text-foreground shrink-0" />}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-base text-violet-200">{p.romanization}</span>
+                    <span className="text-[10px] uppercase text-muted-foreground tracking-wider">{p.position.replace(/-/g, " ")}</span>
+                    <button onClick={() => speakConlang(p.ttsText || p.romanization, studio?.ttsLang || "en-US")}
+                      className="ml-auto text-muted-foreground hover:text-foreground"
+                      data-testid={`particle-speak-${p.id}`}>
+                      <Volume2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="text-sm font-medium mt-0.5">{p.function}</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{p.whenToUse}</div>
+                  {p.examples && p.examples.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {p.examples.slice(0, 2).map((ex, i) => (
+                        <div key={i} className="text-xs">
+                          <span className="font-mono text-violet-300">{ex.conlang}</span>
+                          <span className="text-muted-foreground italic ml-2">— {ex.english}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </ScrollArea>
+  );
+}
+
+// ── Quiz panel ────────────────────────────────────────────────────────────
+type QuizMode = "glyph-to-meaning" | "meaning-to-glyph" | "word-to-english" | "english-to-word";
+
+interface QuizQuestion {
+  id: string;
+  mode: QuizMode;
+  promptGlyph?: string;
+  promptText?: string;
+  options: { id: string; label?: string; svgPath?: string; correct: boolean }[];
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function buildQuiz(studio: ConlangStudioData, kind: "alphabet" | "dictionary" | "mixed"): QuizQuestion[] {
+  const symbols = studio.symbols ?? [];
+  const dict = studio.dictionary ?? [];
+  const out: QuizQuestion[] = [];
+
+  const wantSymbols = kind !== "dictionary" && symbols.length >= 4;
+  const wantDict    = kind !== "alphabet"   && dict.length    >= 4;
+
+  // Glyph → meaning, and meaning → glyph
+  if (wantSymbols) {
+    const pool = shuffle(symbols).slice(0, 6);
+    for (const s of pool) {
+      const distractors = shuffle(symbols.filter(x => x.id !== s.id && x.meaning !== s.meaning)).slice(0, 3);
+      // glyph → meaning (text options)
+      out.push({
+        id: `g2m-${s.id}`,
+        mode: "glyph-to-meaning",
+        promptGlyph: s.svgPath,
+        options: shuffle([
+          { id: s.id, label: s.meaning, correct: true },
+          ...distractors.map(d => ({ id: d.id, label: d.meaning, correct: false })),
+        ]),
+      });
+      // meaning → glyph (svg options)
+      out.push({
+        id: `m2g-${s.id}`,
+        mode: "meaning-to-glyph",
+        promptText: s.meaning,
+        options: shuffle([
+          { id: s.id, svgPath: s.svgPath, correct: true },
+          ...distractors.map(d => ({ id: d.id, svgPath: d.svgPath, correct: false })),
+        ]),
+      });
+    }
+  }
+
+  if (wantDict) {
+    const pool = shuffle(dict).slice(0, 6);
+    for (const e of pool) {
+      const distractors = shuffle(dict.filter(x => x.id !== e.id && x.english !== e.english)).slice(0, 3);
+      out.push({
+        id: `w2e-${e.id}`,
+        mode: "word-to-english",
+        promptText: e.word,
+        options: shuffle([
+          { id: e.id, label: e.english, correct: true },
+          ...distractors.map(d => ({ id: d.id, label: d.english, correct: false })),
+        ]),
+      });
+      out.push({
+        id: `e2w-${e.id}`,
+        mode: "english-to-word",
+        promptText: e.english,
+        options: shuffle([
+          { id: e.id, label: e.word, correct: true },
+          ...distractors.map(d => ({ id: d.id, label: d.word, correct: false })),
+        ]),
+      });
+    }
+  }
+
+  return shuffle(out).slice(0, 12);
+}
+
+function QuizPanel({ studio, loading }: { studio?: ConlangStudioData; loading: boolean }) {
+  const [kind, setKind] = useState<"alphabet" | "dictionary" | "mixed">("mixed");
+  const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [idx, setIdx] = useState(0);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [score, setScore] = useState({ right: 0, wrong: 0 });
+  const [finished, setFinished] = useState(false);
+
+  const symbols = studio?.symbols ?? [];
+  const dict = studio?.dictionary ?? [];
+  const canAlphabet  = symbols.length >= 4;
+  const canDict      = dict.length    >= 4;
+  const canQuiz      = canAlphabet || canDict;
+
+  const start = useCallback((newKind: "alphabet" | "dictionary" | "mixed") => {
+    if (!studio) return;
+    setKind(newKind);
+    setQuestions(buildQuiz(studio, newKind));
+    setIdx(0); setPicked(null); setScore({ right: 0, wrong: 0 }); setFinished(false);
+  }, [studio]);
+
+  const choose = (optId: string, correct: boolean) => {
+    if (picked) return;
+    setPicked(optId);
+    setScore(s => correct ? { ...s, right: s.right + 1 } : { ...s, wrong: s.wrong + 1 });
+  };
+  const next = () => {
+    if (idx + 1 >= questions.length) { setFinished(true); return; }
+    setIdx(i => i + 1);
+    setPicked(null);
+  };
+
+  if (loading) return <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
+  if (!canQuiz) {
+    return <EmptyConlangState what="quiz" message="Quizzes need at least 4 alphabet symbols or 4 dictionary words. Generate them in the studio first." />;
+  }
+
+  // Setup screen
+  if (questions.length === 0) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="max-w-md w-full space-y-4 text-center">
+          <Brain className="h-12 w-12 mx-auto text-violet-400" />
+          <div>
+            <h2 className="text-lg font-semibold">Quiz yourself on {studio?.languageName || "your conlang"}</h2>
+            <p className="text-sm text-muted-foreground mt-1">Pick a category to start. Each round is a short multiple-choice round.</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <Button variant="outline" onClick={() => start("alphabet")} disabled={!canAlphabet} className="h-auto py-3 flex flex-col gap-1" data-testid="button-quiz-alphabet">
+              <Type className="h-5 w-5" />
+              <span className="text-xs font-semibold">Alphabet</span>
+              <span className="text-[10px] text-muted-foreground">{symbols.length} glyphs</span>
+            </Button>
+            <Button variant="outline" onClick={() => start("dictionary")} disabled={!canDict} className="h-auto py-3 flex flex-col gap-1" data-testid="button-quiz-dictionary">
+              <BookOpen className="h-5 w-5" />
+              <span className="text-xs font-semibold">Dictionary</span>
+              <span className="text-[10px] text-muted-foreground">{dict.length} words</span>
+            </Button>
+            <Button variant="default" onClick={() => start("mixed")} disabled={!canAlphabet && !canDict} className="h-auto py-3 flex flex-col gap-1" data-testid="button-quiz-mixed">
+              <Sparkles className="h-5 w-5" />
+              <span className="text-xs font-semibold">Mixed</span>
+              <span className="text-[10px] opacity-80">Both</span>
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Finished screen
+  if (finished) {
+    const total = score.right + score.wrong;
+    const pct = total === 0 ? 0 : Math.round((score.right / total) * 100);
+    return (
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="max-w-md w-full space-y-4 text-center" data-testid="quiz-result">
+          <Brain className="h-12 w-12 mx-auto text-violet-400" />
+          <h2 className="text-xl font-semibold">Round complete</h2>
+          <p className="text-3xl font-mono">{score.right} / {total} <span className="text-base text-muted-foreground">({pct}%)</span></p>
+          <div className="flex gap-2 justify-center">
+            <Button variant="outline" onClick={() => setQuestions([])} data-testid="button-quiz-new-category">Pick category</Button>
+            <Button onClick={() => start(kind)} className="gap-1.5" data-testid="button-quiz-again">
+              <RefreshCcw className="h-3.5 w-3.5" /> Play again
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const q = questions[idx];
+  return (
+    <div className="flex-1 flex flex-col min-h-0">
+      <div className="px-4 py-2 border-b border-border/40 bg-card/30 shrink-0 flex items-center gap-3">
+        <span className="text-xs text-muted-foreground" data-testid="quiz-progress">Question {idx + 1} / {questions.length}</span>
+        <span className="ml-auto text-xs">
+          <span className="text-emerald-400 font-mono" data-testid="quiz-score-right">✓ {score.right}</span>
+          <span className="mx-2 text-muted-foreground/40">·</span>
+          <span className="text-rose-400 font-mono" data-testid="quiz-score-wrong">✗ {score.wrong}</span>
+        </span>
+        <Button size="sm" variant="ghost" onClick={() => setQuestions([])} className="h-7 text-xs" data-testid="button-quiz-end">End</Button>
+      </div>
+      <ScrollArea className="flex-1">
+        <div className="p-6 max-w-2xl mx-auto space-y-6">
+          {/* Prompt */}
+          <div className="text-center space-y-2">
+            <p className="text-xs uppercase tracking-wider text-muted-foreground">
+              {q.mode === "glyph-to-meaning" && "What does this glyph mean?"}
+              {q.mode === "meaning-to-glyph" && "Pick the glyph that means:"}
+              {q.mode === "word-to-english"  && "What does this word mean in English?"}
+              {q.mode === "english-to-word"  && "Pick the conlang word for:"}
+            </p>
+            <div className="flex items-center justify-center min-h-[120px]">
+              {q.promptGlyph ? (
+                <Glyph svgPath={q.promptGlyph} size={140} className="text-foreground" />
+              ) : (
+                <span className="text-3xl font-mono text-violet-200" data-testid="quiz-prompt-text">{q.promptText}</span>
+              )}
+            </div>
+          </div>
+          {/* Options */}
+          <div className="grid grid-cols-2 gap-3">
+            {q.options.map(opt => {
+              const showResult = picked !== null;
+              const isPicked = picked === opt.id;
+              const cls = !showResult
+                ? "border-border/60 bg-card/60 hover:border-violet-400/60 hover:bg-violet-500/10"
+                : opt.correct
+                  ? "border-emerald-400/70 bg-emerald-500/10"
+                  : isPicked
+                    ? "border-rose-400/70 bg-rose-500/10"
+                    : "border-border/40 bg-card/30 opacity-60";
+              return (
+                <button
+                  key={opt.id}
+                  onClick={() => choose(opt.id, opt.correct)}
+                  disabled={showResult}
+                  className={`relative flex items-center justify-center gap-2 px-4 py-4 rounded-xl border-2 transition-all min-h-[80px] ${cls}`}
+                  data-testid={`quiz-option-${opt.id}`}
+                >
+                  {opt.svgPath ? (
+                    <Glyph svgPath={opt.svgPath} size={56} className="text-foreground" />
+                  ) : (
+                    <span className="text-base font-medium text-center">{opt.label}</span>
+                  )}
+                  {showResult && opt.correct && <Check className="absolute top-2 right-2 h-4 w-4 text-emerald-400" />}
+                  {showResult && isPicked && !opt.correct && <XIcon className="absolute top-2 right-2 h-4 w-4 text-rose-400" />}
+                </button>
+              );
+            })}
+          </div>
+          {picked !== null && (
+            <div className="flex justify-center">
+              <Button onClick={next} className="gap-1.5" data-testid="button-quiz-next">
+                {idx + 1 >= questions.length ? "See result" : "Next"} <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )}
+        </div>
+      </ScrollArea>
     </div>
   );
 }
