@@ -17,3 +17,4 @@ eva_escape*/
 eva_autonomous*/
 autonomous_agent_snapshot*/
 project-backup*
+data/eva-capabilities.json
