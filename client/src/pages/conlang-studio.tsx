@@ -94,6 +94,33 @@ function ttsForEntry(
   return pronunciation;
 }
 
+// Speak a conlang example sentence word-by-word using the dictionary/particle
+// lookup, so each token gets its custom ttsText (instead of letting the
+// browser mispronounce the whole romanized string at once). Mirrors the
+// behavior of `speakWhole` in PhraseCard, but driven by `wordLookup` rather
+// than a phrase translator. Unknown tokens fall back to the raw romanization.
+function speakConlangSentence(
+  conlang: string,
+  lookup: Map<string, ConlangWordEntry>,
+  symbolMap: Map<string, StudioSymbol>,
+  ttsLang: string,
+) {
+  const parts = conlang.split(/(\s+|[.,!?;:"()[\]{}\-—])/).filter(Boolean);
+  const chunks: string[] = [];
+  for (const tok of parts) {
+    if (/^\s+$/.test(tok)) continue;
+    if (/^[.,!?;:"()[\]{}\-—]$/.test(tok)) continue;
+    const found = lookup.get(tok.toLowerCase());
+    const text = found
+      ? ttsForEntry(found.pronunciation, found.symbolIds, symbolMap)
+      : tok;
+    const trimmed = text.trim();
+    if (trimmed) chunks.push(trimmed);
+  }
+  if (!chunks.length) return;
+  speak(chunks.join(", "), ttsLang);
+}
+
 // ── Symbol SVG card ────────────────────────────────────────────────────────
 
 function SymbolCard({ symbol, ttsLang, onClick }: {
@@ -442,7 +469,7 @@ function ParticleCard({
           {particle.examples.map((ex, i) => (
             <div key={i}
               className="rounded-md bg-violet-500/5 px-3 py-2 border border-violet-400/20 cursor-pointer hover:bg-violet-500/10"
-              onClick={() => speak(ex.conlang, ttsLang)}
+              onClick={() => speakConlangSentence(ex.conlang, wordLookup, symbolMap, ttsLang)}
               data-testid={`particle-example-${particle.id}-${i}`}>
               <div className="flex items-start justify-between gap-2">
                 <ConlangSentence
@@ -515,7 +542,7 @@ function SyntaxGuideCard({
             {guide.examples.map((ex, i) => (
               <div key={i}
                 className="rounded-md bg-background/60 px-3 py-2 border border-border/30 cursor-pointer hover:border-violet-400/40"
-                onClick={() => speak(ex.conlang, ttsLang)}
+                onClick={() => speakConlangSentence(ex.conlang, wordLookup, symbolMap, ttsLang)}
                 data-testid={`syntax-example-${i}`}>
                 <div className="flex items-start justify-between gap-2">
                   <ConlangSentence
@@ -1545,7 +1572,7 @@ export default function ConlangStudioPage() {
                     <p className="text-sm font-medium">{rule.rule}</p>
                     <p className="text-xs text-muted-foreground">{rule.description}</p>
                     <div className="rounded-lg bg-muted/40 px-3 py-2 border border-border/30 cursor-pointer hover:bg-muted/60"
-                      onClick={() => speak(rule.example.conlang, ttsLang)}
+                      onClick={() => speakConlangSentence(rule.example.conlang, wordLookup, symbolMap, ttsLang)}
                       data-testid={`grammar-example-${rule.id}`}>
                       <div className="flex items-start justify-between gap-2">
                         <ConlangSentence
