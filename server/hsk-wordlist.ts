@@ -153,6 +153,7 @@ vacuity|vagary|vainglory|valedictory|valor|vanguard|vapid|variegate|vassal|vehem
 // ── Build full wordlist ──────────────────────────────────────────────────────
 
 import { getExtendedWordlist } from './hsk-wordlist-extended';
+import { getMassiveWordlist } from './hsk-wordlist-massive';
 
 let _cached: HskWord[] | null = null;
 
@@ -166,6 +167,7 @@ export function getHskWordlist(): HskWord[] {
     ...expand(L5, 5),
     ...expand(L6, 6),
     ...getExtendedWordlist(),
+    ...getMassiveWordlist(),
   ];
   // De-duplicate by (english + pos): keeps homograph variants (love/noun + love/verb)
   // but drops exact duplicates. When same (en+pos) appears at multiple levels,

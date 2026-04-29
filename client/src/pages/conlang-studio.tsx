@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -780,14 +780,18 @@ const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
 ];
 
 // Categories shown in the "Function Words" tab — small closed-class words
-// that glue sentences together (NOT 'particle', which has its own tab).
+// that glue sentences together, plus adverbs and other modifier classes.
 const FUNCTION_WORD_GROUPS: { pos: string; label: string; sub: string }[] = [
-  { pos: "article",     label: "Articles",      sub: "a / the / this / that" },
-  { pos: "preposition", label: "Prepositions",  sub: "in / on / under / with" },
-  { pos: "conjunction", label: "Conjunctions",  sub: "and / but / or / because" },
-  { pos: "pronoun",     label: "Pronouns",      sub: "I / you / we / they" },
-  { pos: "auxiliary",   label: "Auxiliaries",   sub: "will / can / must / should" },
-  { pos: "number",      label: "Numbers",       sub: "one / two / three / many" },
+  { pos: "adverb",       label: "Adverbs",        sub: "quickly / often / very / here" },
+  { pos: "preposition",  label: "Prepositions",   sub: "in / on / under / with" },
+  { pos: "conjunction",  label: "Conjunctions",   sub: "and / but / or / because" },
+  { pos: "interjection", label: "Interjections",  sub: "oh! / wow! / hello / oops" },
+  { pos: "pronoun",      label: "Pronouns",       sub: "I / you / we / they" },
+  { pos: "article",      label: "Articles",       sub: "a / the / this / that" },
+  { pos: "auxiliary",    label: "Auxiliaries",    sub: "will / can / must / should" },
+  { pos: "particle",     label: "Particles",      sub: "small grammar markers" },
+  { pos: "measure",      label: "Measure words",  sub: "piece / pair / cup / kilo" },
+  { pos: "number",       label: "Numbers",        sub: "one / two / three / many" },
 ];
 
 export default function ConlangStudioPage() {
@@ -1005,6 +1009,25 @@ export default function ConlangStudioPage() {
   // by grammar rules and particle examples) can be tokenized and rendered
   // with glyphs above each known word.
   const wordLookup = buildConlangWordLookup(studio.dictionary, studio.particles);
+
+  // Pre-bucket dictionary entries by part-of-speech for the Function Words tab.
+  // With 88k+ entries (including ~3.9k adverbs from WordNet), filtering and
+  // sorting per-group on every render would be a noticeable perf hit; this
+  // memo keeps it O(n) once per dictionary mutation.
+  const functionWordsByPos = useMemo(() => {
+    const wanted = new Set(FUNCTION_WORD_GROUPS.map(g => g.pos));
+    const map = new Map<string, typeof studio.dictionary>();
+    for (const e of (studio.dictionary ?? [])) {
+      if (!wanted.has(e.partOfSpeech)) continue;
+      const arr = map.get(e.partOfSpeech) ?? [];
+      arr.push(e);
+      map.set(e.partOfSpeech, arr);
+    }
+    for (const arr of map.values()) {
+      arr.sort((a, b) => a.english.localeCompare(b.english));
+    }
+    return map;
+  }, [studio.dictionary]);
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -1602,8 +1625,9 @@ export default function ConlangStudioPage() {
                 Function words in {studio.languageName || "your conlang"}
               </h2>
               <p className="text-[11px] text-muted-foreground mt-1">
-                The closed-class words that glue everything together — articles,
-                prepositions, conjunctions, pronouns, modal helpers, and numbers.
+                Adverbs, prepositions, conjunctions, interjections, and the
+                closed-class words that glue everything together — pronouns,
+                articles, modal helpers, particles, measure words, and numbers.
                 These come from your dictionary; tap any entry to hear it spoken.
               </p>
             </div>
@@ -1641,11 +1665,9 @@ export default function ConlangStudioPage() {
                     Generate dictionary
                   </Button>
                 </div>
-              ) : (
+              ) : tab !== "function-words" ? null : (
                 FUNCTION_WORD_GROUPS.map(group => {
-                  const entries = (studio.dictionary ?? [])
-                    .filter(e => e.partOfSpeech === group.pos)
-                    .sort((a, b) => a.english.localeCompare(b.english));
+                  const entries = functionWordsByPos.get(group.pos) ?? [];
                   return (
                     <section key={group.pos} data-testid={`fw-section-${group.pos}`}>
                       <div className="flex items-baseline justify-between mb-2 border-b border-border/30 pb-1">
