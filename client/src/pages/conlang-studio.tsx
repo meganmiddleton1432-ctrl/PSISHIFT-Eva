@@ -13,7 +13,9 @@ import {
   ArrowLeft, Volume2, Loader2, Download, RotateCcw, Globe,
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
   Zap, Atom, AlertTriangle, ChevronDown, ChevronUp, Keyboard, Mic,
+  MessageCircle,
 } from "lucide-react";
+import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -493,7 +495,7 @@ const LEVEL_COLORS: Record<number, string> = {
 
 // ── Main page ──────────────────────────────────────────────────────────────
 
-type Tab = "setup" | "alphabet" | "characters" | "grammar" | "particles" | "dictionary" | "translator";
+type Tab = "setup" | "alphabet" | "characters" | "grammar" | "particles" | "dictionary" | "phrases" | "translator";
 
 const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
   { id: "setup",      icon: Settings2,  label: "Setup"      },
@@ -502,6 +504,7 @@ const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
   { id: "grammar",    icon: ListOrdered,label: "Grammar"    },
   { id: "particles",  icon: Atom,       label: "Particles"  },
   { id: "dictionary", icon: BookOpen,   label: "Dictionary" },
+  { id: "phrases",    icon: MessageCircle, label: "Phrases" },
   { id: "translator", icon: Globe,      label: "Translator" },
 ];
 
@@ -1155,6 +1158,45 @@ export default function ConlangStudioPage() {
           </ScrollArea>
         </div>
 
+        {/* PHRASES — curated conversational sentences (everyday + niche) */}
+        <div className={`absolute inset-0 flex flex-col ${tab === "phrases" ? "" : "hidden"}`} data-testid="panel-phrases">
+          <div className="px-4 py-3 border-b border-border/40 shrink-0">
+            <h2 className="font-semibold text-sm flex items-center gap-2">
+              <MessageCircle className="h-4 w-4 text-violet-400" />
+              Conversational phrases in {studio.languageName || "your conlang"}
+            </h2>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Everyday lines plus niche ones, translated using your saved
+              dictionary. Click a phrase to hear it spoken.
+            </p>
+          </div>
+          <ScrollArea className="flex-1">
+            <div className="p-4 space-y-6">
+              {(studio.symbols?.length ?? 0) === 0 || (studio.dictionary?.length ?? 0) === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
+                  <MessageCircle className="h-10 w-10 text-violet-400/30" />
+                  <p className="text-muted-foreground text-sm max-w-md">
+                    Generate your alphabet and dictionary first, then come back
+                    here to see how everyday and niche conversational sentences
+                    look in your language.
+                  </p>
+                </div>
+              ) : (
+                CONVERSATIONAL_PHRASE_CATEGORIES.map((cat) => (
+                  <PhraseCategoryBlock
+                    key={cat.id}
+                    category={cat}
+                    studio={studio}
+                    symbolMap={symbolMap}
+                    ttsLang={ttsLang}
+                    onGlyphClick={(s) => setSym(s)}
+                  />
+                ))
+              )}
+            </div>
+          </ScrollArea>
+        </div>
+
         {/* TRANSLATOR */}
         <div className={`absolute inset-0 flex flex-col ${tab === "translator" ? "" : "hidden"}`} data-testid="panel-translator">
           <div className="px-4 py-3 border-b border-border/40 space-y-2 shrink-0">
@@ -1332,6 +1374,314 @@ export default function ConlangStudioPage() {
       {/* Symbol modal */}
       {selectedSymbol && (
         <SymbolModal symbol={selectedSymbol} ttsLang={ttsLang} onClose={() => setSym(null)} />
+      )}
+    </div>
+  );
+}
+
+// ── Phrases tab helpers ────────────────────────────────────────────────────
+
+interface PhraseToken {
+  english: string;          // the original English token (or punctuation)
+  isWord: boolean;          // false for whitespace / punctuation
+  conlang: string;          // dictionary word romanization, or fallback English
+  pronunciation: string;    // tone-marked pronunciation (or "")
+  symbolIds: string[];      // glyphs to render
+  known: boolean;           // matched in dictionary
+}
+
+// Shared normalization for both dictionary indexing and lookup so that
+// "Hello," in the phrase still matches a dictionary entry stored as "hello",
+// and so accented letters survive (e.g. "café"). Strips everything that is
+// not a Unicode letter, mark, or interior apostrophe, and lowercases.
+function normalizeEnglishToken(s: string): string {
+  // Keep letters (\p{L}) + combining marks (\p{M}) + apostrophes inside the
+  // token (so contractions stay together for the split phase too). Strip
+  // surrounding punctuation, then lowercase.
+  return s
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{M}']/gu, "")
+    .replace(/^'+|'+$/g, "");
+}
+
+// Pure client-side phrase translator. Unlike the Translator tab (which
+// auto-generates new dictionary entries for unknown words), this just falls
+// through to the English token so we don't pollute the saved dictionary
+// with one-off curated phrases.
+//
+// Multi-word dictionary entries are matched longest-first via an n-gram
+// sweep, so an entry like {english: "good morning"} is preferred over the
+// individual single-word matches for "good" and "morning".
+function translatePhraseClient(
+  phrase: string,
+  dictionary: { english: string; word: string; pronunciation: string; symbolIds: string[] }[],
+): PhraseToken[] {
+  // Index entries by their full normalized english (multi-word entries get
+  // a key with words joined by single spaces). We do NOT alias each
+  // individual word of a multi-word entry to the same entry, because that
+  // would produce wrong per-word mappings (the same conlang word repeated
+  // for different English words). Single-word entries get their own key.
+  const byNormalizedEnglish = new Map<string, typeof dictionary[number]>();
+  let maxNgram = 1;
+  for (const entry of dictionary) {
+    const words = entry.english
+      .split(/\s+/)
+      .map(normalizeEnglishToken)
+      .filter(Boolean);
+    if (!words.length) continue;
+    const key = words.join(" ");
+    if (!byNormalizedEnglish.has(key)) byNormalizedEnglish.set(key, entry);
+    if (words.length > maxNgram) maxNgram = Math.min(words.length, 5); // cap n-gram window for sanity
+  }
+
+  // Split the phrase, keeping whitespace and standalone punctuation as
+  // separate non-word tokens, but NOT splitting on apostrophes inside a word
+  // so contractions like "don't", "It's", "I'll" stay intact.
+  const rawParts = phrase.split(/(\s+|[.,!?;:"()[\]{}\-—])/);
+
+  // Build a parallel structure: word tokens carry their normalized form; non-word
+  // tokens just pass through. Then we do a longest-match sweep over consecutive
+  // word tokens.
+  type Pre = { kind: "word"; raw: string; norm: string }
+           | { kind: "ws"; raw: string }
+           | { kind: "punct"; raw: string };
+
+  const pre: Pre[] = [];
+  for (const t of rawParts) {
+    if (!t) continue;
+    if (/^\s+$/.test(t)) { pre.push({ kind: "ws", raw: t }); continue; }
+    if (/^[.,!?;:"()[\]{}\-—]$/.test(t)) { pre.push({ kind: "punct", raw: t }); continue; }
+    const norm = normalizeEnglishToken(t);
+    if (!norm) { pre.push({ kind: "punct", raw: t }); continue; }
+    pre.push({ kind: "word", raw: t, norm });
+  }
+
+  const out: PhraseToken[] = [];
+  let i = 0;
+  while (i < pre.length) {
+    const p = pre[i];
+    if (p.kind !== "word") {
+      out.push({ english: p.raw, isWord: false, conlang: p.raw, pronunciation: "", symbolIds: [], known: false });
+      i++;
+      continue;
+    }
+
+    // Try the longest n-gram first. Window is built from consecutive word
+    // tokens, allowing intervening whitespace inside the source phrase but
+    // joining their normalized forms with a single space for the lookup key.
+    let matched = false;
+    for (let n = Math.min(maxNgram, /* cap walk */ 5); n >= 1 && !matched; n--) {
+      // Collect the next `n` consecutive word tokens (skipping whitespace).
+      const wordIdxs: number[] = [];
+      let j = i;
+      while (j < pre.length && wordIdxs.length < n) {
+        if (pre[j].kind === "word") wordIdxs.push(j);
+        else if (pre[j].kind === "punct") break; // don't span punctuation in a multi-word lookup
+        j++;
+      }
+      if (wordIdxs.length < n) continue;
+      const key = wordIdxs.map(k => (pre[k] as { norm: string }).norm).join(" ");
+      const match = byNormalizedEnglish.get(key);
+      if (!match) continue;
+
+      // Render the run as a single phrase-token: original = joined raw, glyphs/
+      // pronunciation come from the matched entry. Whitespace between matched
+      // words is collapsed inside the rendered token.
+      const raws = wordIdxs.map(k => (pre[k] as { raw: string }).raw).join(" ");
+      out.push({
+        english: raws,
+        isWord: true,
+        conlang: match.word,
+        pronunciation: match.pronunciation,
+        symbolIds: match.symbolIds || [],
+        known: true,
+      });
+      // Advance past the last consumed token (preserve any whitespace AFTER it
+      // for the next iteration).
+      i = wordIdxs[wordIdxs.length - 1] + 1;
+      matched = true;
+    }
+
+    if (!matched) {
+      // Single unknown word — italic English fallback so the sentence stays
+      // readable even if the dictionary doesn't cover it yet.
+      out.push({
+        english: p.raw,
+        isWord: true,
+        conlang: p.raw,
+        pronunciation: "",
+        symbolIds: [],
+        known: false,
+      });
+      i++;
+    }
+  }
+  return out;
+}
+
+function PhraseCategoryBlock({
+  category,
+  studio,
+  symbolMap,
+  ttsLang,
+  onGlyphClick,
+}: {
+  category: { id: string; label: string; phrases: string[] };
+  studio: ConlangStudio;
+  symbolMap: Map<string, StudioSymbol>;
+  ttsLang: string;
+  onGlyphClick: (s: StudioSymbol) => void;
+}) {
+  return (
+    <div data-testid={`phrase-category-${category.id}`}>
+      <div className="flex items-center gap-2 mb-2">
+        <h3 className="text-sm font-semibold text-violet-300/90 tracking-wide uppercase text-[11px]">
+          {category.label}
+        </h3>
+        <div className="flex-1 h-px bg-gradient-to-r from-violet-500/30 to-transparent" />
+        <span className="text-[10px] text-muted-foreground">{category.phrases.length}</span>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+        {category.phrases.map((p, i) => (
+          <PhraseCard
+            key={i}
+            english={p}
+            dictionary={studio.dictionary || []}
+            symbolMap={symbolMap}
+            ttsLang={ttsLang}
+            onGlyphClick={onGlyphClick}
+            testId={`phrase-${category.id}-${i}`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PhraseCard({
+  english,
+  dictionary,
+  symbolMap,
+  ttsLang,
+  onGlyphClick,
+  testId,
+}: {
+  english: string;
+  dictionary: any[];
+  symbolMap: Map<string, StudioSymbol>;
+  ttsLang: string;
+  onGlyphClick: (s: StudioSymbol) => void;
+  testId: string;
+}) {
+  const tokens = translatePhraseClient(english, dictionary);
+  const wordTokens = tokens.filter((t) => t.isWord);
+  const knownCount = wordTokens.filter((t) => t.known).length;
+  const totalCount = wordTokens.length;
+  const coverage = totalCount === 0 ? 0 : Math.round((knownCount / totalCount) * 100);
+
+  // Build a single TTS string from the in-dictionary word pronunciations,
+  // with tiny pauses between words so syllable-by-syllable speech still
+  // groups correctly.
+  function speakWhole() {
+    const parts: string[] = [];
+    for (const tok of tokens) {
+      if (!tok.isWord) continue;
+      if (tok.known) {
+        parts.push(ttsForEntry(tok.pronunciation, tok.symbolIds, symbolMap));
+      } else {
+        // Unknown word — speak the English fallback.
+        parts.push(tok.english);
+      }
+    }
+    if (!parts.length) return;
+    speak(parts.join(", "), ttsLang);
+  }
+
+  return (
+    <div
+      className="rounded-xl border border-border/40 bg-card/50 hover:bg-card/70 hover:border-violet-400/40 p-3 transition-colors group"
+      data-testid={testId}
+    >
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <p className="text-xs text-muted-foreground italic flex-1" data-testid={`${testId}-english`}>
+          "{english}"
+        </p>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 shrink-0 opacity-60 group-hover:opacity-100"
+          onClick={speakWhole}
+          data-testid={`${testId}-speak`}
+          title="Speak this phrase"
+        >
+          <Volume2 className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+
+      {/* Glyph + romanization row */}
+      <div className="flex flex-wrap items-end gap-x-2 gap-y-2 font-mono" data-testid={`${testId}-translation`}>
+        {tokens.map((tok, i) => {
+          if (!tok.isWord) {
+            // Whitespace just renders as a small gap; punctuation as inline text.
+            if (/^\s+$/.test(tok.english)) return <span key={i} className="w-1" />;
+            return <span key={i} className="text-muted-foreground self-end pb-0.5 text-sm">{tok.english}</span>;
+          }
+          if (!tok.known) {
+            // Unknown word — italic English placeholder so the user can still
+            // read the sentence even if the dictionary doesn't cover it yet.
+            return (
+              <span
+                key={i}
+                className="inline-flex flex-col items-center align-bottom"
+                title="Not in your dictionary yet"
+              >
+                <span className="text-[10px] text-muted-foreground/60 italic mb-0.5 leading-none">[?]</span>
+                <span className="text-sm italic text-muted-foreground/80">{tok.english}</span>
+              </span>
+            );
+          }
+          const tokSyms = tok.symbolIds
+            .map((id) => symbolMap.get(id))
+            .filter((s): s is StudioSymbol => !!s);
+          return (
+            <span
+              key={i}
+              role="button"
+              tabIndex={0}
+              className="inline-flex flex-col items-center align-bottom cursor-pointer rounded px-0.5 hover:bg-violet-400/10 focus:outline-none focus:ring-2 focus:ring-violet-400/40"
+              onClick={() => speak(ttsForEntry(tok.pronunciation, tok.symbolIds, symbolMap), ttsLang)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  speak(ttsForEntry(tok.pronunciation, tok.symbolIds, symbolMap), ttsLang);
+                }
+              }}
+              title={`${tok.english} → ${tok.conlang}`}
+              data-testid={`${testId}-token-${i}`}
+            >
+              <span className="flex items-end gap-0.5 leading-none mb-0.5 text-foreground">
+                {tokSyms.map((s, gi) => (
+                  <InlineGlyph
+                    key={gi}
+                    symbol={s}
+                    size={22}
+                    onClick={() => onGlyphClick(s)}
+                    testId={`${testId}-glyph-${i}-${gi}`}
+                  />
+                ))}
+              </span>
+              <span className="text-xs text-violet-300/90">{tok.conlang}</span>
+            </span>
+          );
+        })}
+      </div>
+
+      {totalCount > 0 && coverage < 100 && (
+        <p className="text-[10px] text-muted-foreground/60 mt-2" data-testid={`${testId}-coverage`}>
+          {knownCount}/{totalCount} words in your dictionary
+          {coverage < 100 && " — generate more vocabulary or expand the dictionary to cover the rest."}
+        </p>
       )}
     </div>
   );
