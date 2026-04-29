@@ -94,7 +94,7 @@ export interface ConlangStudioData {
 
 /** Bump this when `enrichSymbolStrokes` changes in a way that should
  *  force every existing symbol to re-enrich on next load. */
-const GLYPH_COMPLEXITY_VERSION = 3;
+const GLYPH_COMPLEXITY_VERSION = 4;
 
 // ── Persistence ────────────────────────────────────────────────────────────
 
@@ -222,9 +222,13 @@ function enrichSymbolStrokes(
   hint: StyleHint,
   symbolId: string,
 ): ConlangStroke[] {
-  const seed = hashString('enrich:v2:' + family + ':' + symbolId);
+  // v3 seed → re-derives ornaments now that families add radical-style
+  // composition and per-stroke flicks. Existing alphabets pick this up
+  // automatically through the GLYPH_COMPLEXITY_VERSION bump.
+  const seed = hashString('enrich:v3:' + family + ':' + symbolId);
   const rnd = seededRng(seed);
   const j = (range = 1.5) => (rnd() * 2 - 1) * range;
+  const pick = <T,>(arr: T[]): T => arr[Math.floor(rnd() * arr.length)];
   const extras: ConlangStroke[] = [];
 
   // Pick a "deep" weight that complements the body. We bias slightly thinner
@@ -235,33 +239,92 @@ function enrichSymbolStrokes(
 
   switch (family) {
     case 'cjk': {
-      // Brush "entry tick" pulled across a body line + a tiny diǎn dot in
-      // the upper-left margin (calligraphy seal feel).
-      const lines = strokes.filter(s => s.type === 'line' && s.x1 != null && s.y1 != null);
-      if (lines.length > 0) {
-        const pick = lines[Math.floor(rnd() * lines.length)];
-        const x1 = (pick.x1 ?? 50);
-        const y1 = (pick.y1 ?? 50);
-        // Brush entry stroke — short tick angled into the start of the line.
+      // Build a multi-radical Han-style ideograph. Real Chinese / Japanese
+      // / Korean characters are composed from 2-3 distinct radicals stacked
+      // or set side-by-side, with brush flicks at every stroke ending and
+      // a few diǎn (dot strokes). We layer that structure on top of the
+      // base body so every CJK glyph reads as a dense, multi-stroke
+      // ideograph instead of a single brush mark.
+
+      // 1) Brush entry tick + outgoing flick on EVERY body line that has
+      //    real coordinates. This is what makes a Chinese stroke read as
+      //    a brush stroke rather than a pen line.
+      const lines = strokes.filter(s =>
+        s.type === 'line' && s.x1 != null && s.y1 != null && s.x2 != null && s.y2 != null
+      );
+      for (const ln of lines) {
+        const x1 = ln.x1!, y1 = ln.y1!, x2 = ln.x2!, y2 = ln.y2!;
+        // Direction vector — flick perpendicular to the stroke at the start
+        // and a thicker outgoing flick (na 捺) at the end.
+        const dx = x2 - x1, dy = y2 - y1;
+        const len = Math.max(0.001, Math.sqrt(dx * dx + dy * dy));
+        const nx = -dy / len, ny = dx / len;          // perpendicular
+        const tx = dx / len,  ty = dy / len;          // tangent
+        // Entry tick — small perpendicular hairline at the start.
         extras.push({
           type: 'line',
-          x1: x1 - 5 + j(), y1: y1 - 3 + j(),
-          x2: x1 + j(),     y2: y1 + j(),
-          weight: accent,
+          x1: x1 + nx * 1.6 + j(0.6), y1: y1 + ny * 1.6 + j(0.6),
+          x2: x1 - nx * 1.6 + j(0.6), y2: y1 - ny * 1.6 + j(0.6),
+          weight: 'thin',
         });
-        // "Outgoing flick" off the same stroke's endpoint.
-        const x2 = (pick.x2 ?? x1);
-        const y2 = (pick.y2 ?? y1);
+        // Outgoing flick — angled tail off the endpoint, like a 捺 / 撇.
         extras.push({
           type: 'line',
-          x1: x2 + j(),     y1: y2 + j(),
-          x2: x2 + 4 + j(), y2: y2 + 3 + j(),
+          x1: x2 + j(0.5), y1: y2 + j(0.5),
+          x2: x2 + tx * 4 - nx * 2.5 + j(), y2: y2 + ty * 4 - ny * 2.5 + j(),
           weight: accent,
         });
       }
-      // Corner seal mark — small ornament chosen by hint.
+
+      // 2) Side radical — a small 2-3 stroke component on the left third,
+      //    suggesting a 部首 like 亻 / 氵 / 木 . Drawn small so it doesn't
+      //    overpower the body but is unmistakably "another component".
+      const radicalKind = Math.floor(rnd() * 4);
+      if (radicalKind === 0) {
+        // 亻 person radical — a short downward stroke + a slanting na.
+        extras.push({ type: 'line', x1: 12 + j(0.5), y1: 22 + j(), x2: 14 + j(0.5), y2: 56 + j(), weight: 'medium' });
+        extras.push({ type: 'curve', x1: 13 + j(), y1: 28 + j(), x2: 22 + j(), y2: 56 + j(), cx: 14 + j(), cy: 44 + j(), weight: 'thin' });
+      } else if (radicalKind === 1) {
+        // 氵 water radical — three diǎn dots stacked on the left.
+        extras.push({ type: 'mark', shape: 'teardrop', cx: 12 + j(0.5), cy: 24 + j(), r: 2.2, weight: 'thick' });
+        extras.push({ type: 'mark', shape: 'teardrop', cx: 14 + j(0.5), cy: 42 + j(), r: 2.2, weight: 'thick' });
+        extras.push({ type: 'mark', shape: 'tick',     cx: 12 + j(0.5), cy: 60 + j(), r: 2.4, weight: 'thick' });
+      } else if (radicalKind === 2) {
+        // 木 tree radical — a vertical, a horizontal cross, and two diagonals.
+        extras.push({ type: 'line',  x1: 16 + j(0.5), y1: 22 + j(), x2: 16 + j(0.5), y2: 62 + j(), weight: 'medium' });
+        extras.push({ type: 'line',  x1: 8  + j(0.5), y1: 32 + j(), x2: 24 + j(0.5), y2: 32 + j(), weight: 'medium' });
+        extras.push({ type: 'curve', x1: 16 + j(0.5), y1: 38 + j(), x2: 8  + j(0.5), y2: 56 + j(), cx: 10 + j(), cy: 48 + j(), weight: 'thin' });
+        extras.push({ type: 'curve', x1: 16 + j(0.5), y1: 38 + j(), x2: 24 + j(0.5), y2: 56 + j(), cx: 22 + j(), cy: 48 + j(), weight: 'thin' });
+      } else {
+        // 口 mouth radical — small open square (3 sides, brush-open).
+        extras.push({ type: 'line', x1: 8  + j(0.5), y1: 26 + j(0.5), x2: 24 + j(0.5), y2: 26 + j(0.5), weight: 'medium' });
+        extras.push({ type: 'line', x1: 8  + j(0.5), y1: 26 + j(0.5), x2: 8  + j(0.5), y2: 46 + j(0.5), weight: 'medium' });
+        extras.push({ type: 'line', x1: 24 + j(0.5), y1: 26 + j(0.5), x2: 24 + j(0.5), y2: 46 + j(0.5), weight: 'medium' });
+        extras.push({ type: 'line', x1: 8  + j(0.5), y1: 46 + j(0.5), x2: 24 + j(0.5), y2: 46 + j(0.5), weight: 'thin' });
+      }
+
+      // 3) Top header — one or two short horizontal strokes near the top
+      //    (像 the "亠/宀" style), giving the character a real "roof" feel.
+      if (rnd() < 0.55) {
+        extras.push({ type: 'line', x1: 36 + j(0.6), y1: 14 + j(0.5), x2: 78 + j(0.6), y2: 14 + j(0.5), weight: 'medium' });
+        // Tiny diǎn perched on the roof, like 宀.
+        extras.push({ type: 'mark', shape: 'teardrop', cx: 56 + j(2), cy: 8 + j(0.5), r: 2.0, weight: 'thick' });
+      }
+
+      // 4) Inner stacked horizontals — 2-3 short horizontals inside the
+      //    main body, like the inside of 言 / 三 / 主 — the visual signature
+      //    of "many parallel brush strokes" that defines Han characters.
+      const innerRows = 2 + Math.floor(rnd() * 2); // 2 or 3
+      for (let i = 0; i < innerRows; i++) {
+        const y = 36 + i * 12 + j(0.8);
+        const xL = 38 + j(1.2), xR = 78 + j(1.2);
+        extras.push({ type: 'line', x1: xL, y1: y, x2: xR, y2: y, weight: i === 0 ? 'medium' : 'thin' });
+      }
+
+      // 5) Corner seal — single calligraphic ornament in one corner, the
+      //    "私印" red-stamp feel.
       const corners: Array<[number, number]> = [[12, 12], [88, 12], [12, 88], [88, 88]];
-      const [cx, cy] = corners[Math.floor(rnd() * 4)];
+      const [cx, cy] = pick(corners);
       extras.push({
         type: 'mark', shape: hint.markShape,
         cx: cx + j(), cy: cy + j(),
@@ -305,8 +368,10 @@ function enrichSymbolStrokes(
       break;
     }
     case 'arabic': {
-      // Harakat — a vowel diacritic. Choose above (fatha/damma) or below
-      // (kasra) deterministically.
+      // Layered Naskh-style ornament: harakat (vowel mark) above OR below,
+      // a separate i'jam dot-cluster, and a short kashida-style baseline
+      // extension to give the glyph a flowing "connected to the next
+      // letter" feel.
       const above = rnd() < 0.6;
       extras.push({
         type: 'mark',
@@ -315,41 +380,69 @@ function enrichSymbolStrokes(
         cy: above ? 22 + j() : 84 + j(),
         r: 2.6, weight: 'thick',
       });
-      // Tiny shadda-style mini-tick stacked on the baseline mid.
-      if (rnd() < 0.5) {
+      // Shadda mini-tick (gemination) — small chevron stacked above.
+      extras.push({
+        type: 'mark', shape: 'wedge',
+        cx: 30 + j(4), cy: 18 + j(),
+        r: 2.0, weight: 'thick',
+      });
+      // I'jam dot-cluster — 1, 2, or 3 marks below the baseline (like
+      // ب ي ت ث distinguishing dots).
+      const dotCount = 1 + Math.floor(rnd() * 3);
+      for (let i = 0; i < dotCount; i++) {
         extras.push({
-          type: 'mark', shape: 'wedge',
-          cx: 30 + j(4), cy: 18 + j(),
-          r: 2.0, weight: 'thick',
+          type: 'mark', shape: 'teardrop',
+          cx: 64 + (i - (dotCount - 1) / 2) * 5 + j(0.5),
+          cy: 78 + j(0.6),
+          r: 1.8, weight: 'thick',
         });
       }
+      // Kashida baseline extension — a short curved tail off the right
+      // side, suggesting connection.
+      extras.push({
+        type: 'curve',
+        x1: 86 + j(0.5), y1: 60 + j(),
+        x2: 96 + j(0.5), y2: 56 + j(),
+        cx:  92 + j(0.5), cy: 62 + j(),
+        weight: 'thin',
+      });
       break;
     }
     case 'slavic': {
-      // True serifs — find every roughly-vertical line and cap both ends
-      // with a short horizontal serif bar.
+      // Real serifs at every long-vertical end + an inner counter-spur.
+      // Cyrillic / early Slavic Vyaz scripts have heavy slab serifs.
       const verticals = strokes.filter(s =>
         s.type === 'line'
         && s.x1 != null && s.x2 != null && s.y1 != null && s.y2 != null
         && Math.abs(s.x1! - s.x2!) < 4
         && Math.abs(s.y2! - s.y1!) > 28
-      ).slice(0, 2);
+      );
       for (const vline of verticals) {
         const cx = (vline.x1! + vline.x2!) / 2;
         const yTop = Math.min(vline.y1!, vline.y2!);
         const yBot = Math.max(vline.y1!, vline.y2!);
         extras.push({ type: 'line', x1: cx - 5, y1: yTop, x2: cx + 5, y2: yTop, weight: 'thin' });
         extras.push({ type: 'line', x1: cx - 5, y1: yBot, x2: cx + 5, y2: yBot, weight: 'thin' });
+        // Tiny inner bracket-serif mid-stem.
+        extras.push({ type: 'line', x1: cx, y1: (yTop + yBot) / 2 - 2, x2: cx + 3, y2: (yTop + yBot) / 2, weight: 'thin' });
       }
-      // Hairline counter-spur in the middle for visual "weight".
-      if (verticals.length === 0) {
-        extras.push({ type: 'line', x1: 44, y1: 50, x2: 56, y2: 50, weight: 'thin' });
-      }
+      // Counter-spur and accent flourish.
+      extras.push({ type: 'line', x1: 44, y1: 50, x2: 56, y2: 50, weight: 'thin' });
+      extras.push({
+        type: 'curve',
+        x1: 18 + j(), y1: 18 + j(),
+        x2: 32 + j(), y2: 12 + j(),
+        cx:  24 + j(), cy: 8 + j(),
+        weight: 'thin',
+      });
+      // Titlo-style bar above.
+      extras.push({ type: 'line', x1: 36 + j(0.5), y1: 8 + j(0.3), x2: 64 + j(0.5), y2: 8 + j(0.3), weight: accent });
       break;
     }
     case 'runic': {
-      // Bind-rune crown — a small horizontal at the very top of the
-      // tallest stave + a tiny diagonal flourish at its foot.
+      // Multi-stave bind rune: crown on top, foot flourish, plus 1-2
+      // crossing diagonals (like ᛗ / ᛟ patterns) so the glyph reads as
+      // a real composite rune, not a single stave.
       const stave = strokes.find(s =>
         s.type === 'line'
         && s.x1 != null && s.x2 != null && s.y1 != null && s.y2 != null
@@ -357,13 +450,22 @@ function enrichSymbolStrokes(
         && Math.abs(s.y2! - s.y1!) > 40
       );
       const cx = stave ? stave.x1! : 50;
+      // Crown bar.
       extras.push({ type: 'line', x1: cx - 7, y1: 12, x2: cx + 7, y2: 12, weight: 'medium' });
+      // Pair of diagonal staves crossing the body — bind-rune signature.
+      extras.push({ type: 'line', x1: cx - 14 + j(0.5), y1: 30 + j(0.5), x2: cx + 14 + j(0.5), y2: 70 + j(0.5), weight: accent });
+      extras.push({ type: 'line', x1: cx + 14 + j(0.5), y1: 30 + j(0.5), x2: cx - 14 + j(0.5), y2: 70 + j(0.5), weight: accent });
+      // Foot flourish — small angle out of the bottom.
       extras.push({ type: 'line', x1: cx + j(), y1: 86, x2: cx + 6 + j(), y2: 92, weight: accent });
+      extras.push({ type: 'line', x1: cx + j(), y1: 86, x2: cx - 6 + j(), y2: 92, weight: accent });
+      // Tiny ogham-style notch on the middle of the spine.
+      extras.push({ type: 'line', x1: cx - 4, y1: 50 + j(0.5), x2: cx + 4, y2: 50 + j(0.5), weight: 'thin' });
       break;
     }
     case 'celtic': {
-      // Triskelion-style spiral curl in lower-right, plus a small inscribed
-      // notch on the spine — knotwork accents.
+      // Knotwork-style multi-curl: two interlaced spirals (one tight, one
+      // loose) plus a short S-curve through the middle, mimicking
+      // insular manuscript flourishes.
       extras.push({
         type: 'arc',
         cx: 80 + j(), cy: 84 + j(), r: 6,
@@ -372,45 +474,86 @@ function enrichSymbolStrokes(
       });
       extras.push({
         type: 'arc',
-        cx: 50 + j(), cy: 16 + j(), r: 4,
-        startAngle: 0, endAngle: 270,
+        cx: 80 + j(), cy: 84 + j(), r: 3,
+        startAngle: -90, endAngle: 270,
+        weight: 'thin',
+      });
+      extras.push({
+        type: 'arc',
+        cx: 20 + j(), cy: 16 + j(), r: 5,
+        startAngle: 90, endAngle: 360,
         weight: accent,
       });
+      // S-curve through the body — interlace ribbon.
+      extras.push({
+        type: 'curve',
+        x1: 22 + j(0.6), y1: 50 + j(),
+        x2: 78 + j(0.6), y2: 50 + j(),
+        cx:  35 + j(),   cy: 30 + j(),
+        cx2: 65 + j(),   cy2: 70 + j(),
+        weight: 'thin',
+      });
+      // Tiny triquetra hint — two small arcs near the upper right.
+      extras.push({ type: 'arc', cx: 70, cy: 22, r: 3, startAngle: 0, endAngle: 240, weight: accent });
       break;
     }
     case 'polynesian': {
-      // Two opposing tapa-style notches at corners + a hairline border tick.
-      extras.push({ type: 'line', x1: 12, y1: 12, x2: 22, y2: 18, weight: 'medium' });
-      extras.push({ type: 'line', x1: 88, y1: 88, x2: 78, y2: 82, weight: 'medium' });
+      // Multiple tapa-style notches around the perimeter + an internal
+      // chevron pattern (like Maori kowhaiwhai). Reads as carved
+      // geometric rhythm.
+      const corners: Array<[number, number, number, number]> = [
+        [12, 12, 22, 18], [88, 12, 78, 18],
+        [12, 88, 22, 82], [88, 88, 78, 82],
+      ];
+      for (const [x1, y1, x2, y2] of corners) {
+        extras.push({ type: 'line', x1, y1, x2, y2, weight: 'medium' });
+      }
+      // Inner chevron pair.
+      extras.push({ type: 'line', x1: 30, y1: 50, x2: 50, y2: 38, weight: accent });
+      extras.push({ type: 'line', x1: 50, y1: 38, x2: 70, y2: 50, weight: accent });
+      extras.push({ type: 'line', x1: 30, y1: 62, x2: 50, y2: 50, weight: accent });
+      extras.push({ type: 'line', x1: 50, y1: 50, x2: 70, y2: 62, weight: accent });
+      // Center mark — small diamond.
       extras.push({
         type: 'mark', shape: hint.markShape,
-        cx: 50 + j(2), cy: 92 + j(),
+        cx: 50 + j(0.5), cy: 92 + j(0.5),
         r: 2.0, weight: 'thick',
       });
       break;
     }
     case 'african': {
-      // Inner concentric ring (adinkra layering) — kept as an OPEN arc with
-      // a small gap so it reads as airy linework, never as a filled disc,
-      // even on renderers that snap full circles closed. Plus a tiny
-      // center dot mark.
+      // Adinkra-style layered geometry: two concentric open arcs (so they
+      // read as airy linework, never as filled discs) + four cardinal
+      // tick marks, like the spokes of an Adinkrahene symbol.
       extras.push({
         type: 'arc',
-        cx: 50 + j(), cy: 50 + j(), r: 7,
+        cx: 50 + j(), cy: 50 + j(), r: 9,
         startAngle: 15, endAngle: 345,
         weight: 'medium',
       });
       extras.push({
+        type: 'arc',
+        cx: 50 + j(), cy: 50 + j(), r: 5,
+        startAngle: 195, endAngle: 525,
+        weight: 'thin',
+      });
+      // Four small radial spokes.
+      extras.push({ type: 'line', x1: 50, y1: 36 + j(0.4), x2: 50, y2: 32 + j(0.4), weight: accent });
+      extras.push({ type: 'line', x1: 50, y1: 64 + j(0.4), x2: 50, y2: 68 + j(0.4), weight: accent });
+      extras.push({ type: 'line', x1: 36 + j(0.4), y1: 50, x2: 32 + j(0.4), y2: 50, weight: accent });
+      extras.push({ type: 'line', x1: 64 + j(0.4), y1: 50, x2: 68 + j(0.4), y2: 50, weight: accent });
+      // Center mark — tiny ornament.
+      extras.push({
         type: 'mark', shape: hint.markShape,
-        cx: 50 + j(), cy: 50 + j(),
+        cx: 50 + j(0.4), cy: 50 + j(0.4),
         r: 1.8, weight: 'thick',
       });
       break;
     }
     case 'seasia': {
-      // Distinctive head-loop in upper-left (Thai/Lao "หัว") — open arc so
-      // it reads as a curl, not a filled circle — plus a tail flick off
-      // the lower-right.
+      // Multi-curl head: a Thai-style หัว loop in the upper-left, a
+      // mirror curl in the upper-right, and a sweeping tail flourish off
+      // the bottom-right (like the descender of ฤ / ๆ).
       extras.push({
         type: 'arc',
         cx: 16 + j(), cy: 18 + j(), r: 5,
@@ -418,25 +561,70 @@ function enrichSymbolStrokes(
         weight: 'medium',
       });
       extras.push({
+        type: 'arc',
+        cx: 84 + j(), cy: 18 + j(), r: 4,
+        startAngle: 210, endAngle: 510,
+        weight: 'thin',
+      });
+      // Inner small curl mid-body.
+      extras.push({
+        type: 'arc',
+        cx: 50 + j(), cy: 50 + j(), r: 3,
+        startAngle: 0, endAngle: 300,
+        weight: 'thin',
+      });
+      // Sweeping tail.
+      extras.push({
         type: 'curve',
         x1: 80 + j(), y1: 84,
-        x2: 92 + j(), y2: 78,
-        cx:  90 + j(), cy: 88,
+        x2: 96 + j(), y2: 72,
+        cx:  92 + j(), cy: 90,
+        cx2: 96 + j(), cy2: 80,
         weight: accent,
+      });
+      // Small ascending mark above (like Thai vowel marks ◌ิ ◌ี).
+      extras.push({
+        type: 'mark', shape: 'tick',
+        cx: 50 + j(2), cy: 8 + j(0.5),
+        r: 2.2, weight: 'thick',
       });
       break;
     }
     case 'latin':
     case 'mixed':
     default: {
-      // Restrained serif accent + corner ornament so generic glyphs don't
-      // look bare next to the family-specific ones.
-      extras.push({ type: 'line', x1: 44, y1: 88, x2: 56, y2: 88, weight: 'thin' });
+      // Roman-style serif treatment: bracketed serifs at any vertical
+      // stem ends, an x-height crossbar, and a small cap-line ornament
+      // — gives generic glyphs a real "type-designed" feel.
+      const verticals = strokes.filter(s =>
+        s.type === 'line'
+        && s.x1 != null && s.x2 != null && s.y1 != null && s.y2 != null
+        && Math.abs(s.x1! - s.x2!) < 4
+        && Math.abs(s.y2! - s.y1!) > 24
+      );
+      for (const vline of verticals) {
+        const cx = (vline.x1! + vline.x2!) / 2;
+        const yTop = Math.min(vline.y1!, vline.y2!);
+        const yBot = Math.max(vline.y1!, vline.y2!);
+        // Bracketed serifs (small horizontal cap + bracket curl).
+        extras.push({ type: 'line', x1: cx - 4, y1: yTop, x2: cx + 4, y2: yTop, weight: 'thin' });
+        extras.push({ type: 'line', x1: cx - 4, y1: yBot, x2: cx + 4, y2: yBot, weight: 'thin' });
+        extras.push({ type: 'curve', x1: cx - 4, y1: yBot, x2: cx, y2: yBot - 3, cx: cx - 3, cy: yBot - 1, weight: 'thin' });
+      }
+      // X-height crossbar / counter accent.
+      extras.push({ type: 'line', x1: 44, y1: 50, x2: 56, y2: 50, weight: 'thin' });
+      // Top-line ornament + corner mark — restrained type-designer feel.
       extras.push({ type: 'line', x1: 44, y1: 14, x2: 56, y2: 14, weight: 'thin' });
       extras.push({
         type: 'mark', shape: hint.markShape,
         cx: 14 + j(2), cy: 14 + j(2),
         r: 2.2, weight: 'thick',
+      });
+      // Tiny diacritic above for European look.
+      extras.push({
+        type: 'mark', shape: 'tick',
+        cx: 50 + j(2), cy: 6 + j(0.5),
+        r: 1.8, weight: 'thick',
       });
       break;
     }
