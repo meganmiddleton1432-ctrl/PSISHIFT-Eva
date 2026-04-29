@@ -145,11 +145,16 @@ export function loadStudio(): ConlangStudioData {
       // the article/tense expansion. Idempotent: skips entries that already
       // exist for the same (english, partOfSpeech) pair.
       const withWords = migrateInjectFunctionWords(enriched);
+      // Trim any oversized L6 (massive WordNet) dictionary down to
+      // MASSIVE_DICT_CAP and strip examples on those entries, so the
+      // /api/studio/conlang response stays small enough for the browser
+      // to load. Idempotent — only runs when a save predates the cap.
+      const trimmed = migrateCapMassiveDictionary(withWords);
       // Re-derive ttsLang from current (inspirations, scriptStyle) so the
       // chosen voice always matches the conlang's chosen writing system.
       // This brings older saved studios in line with the script-style
       // matching logic without forcing the user to re-open Setup.
-      return migrateTtsLangToMatchScript(withWords);
+      return migrateTtsLangToMatchScript(trimmed);
     }
   } catch (e: any) {
     console.error('[ConlangStudio] Load failed:', e.message);
@@ -212,6 +217,42 @@ function migrateInjectFunctionWords(data: ConlangStudioData): ConlangStudioData 
   const migrated: ConlangStudioData = { ...data, dictionary: [...data.dictionary, ...additions] };
   try { saveStudio(migrated); } catch { /* best-effort; non-fatal */ }
   console.log(`[ConlangStudio] Injected ${additions.length} new function-word entries (articles/auxiliaries)`);
+  return migrated;
+}
+
+// One-time migration: trim oversized L6 (massive WordNet) dictionaries down to
+// MASSIVE_DICT_CAP entries and strip their `example` field. Earlier versions
+// of generateDictionary() persisted ~78k L6 entries with examples, producing
+// 30+ MB studio files that froze the browser. Idempotent: only rewrites the
+// save when at least one L6 entry would be dropped or stripped.
+function migrateCapMassiveDictionary(data: ConlangStudioData): ConlangStudioData {
+  if (!data.dictionary || data.dictionary.length === 0) return data;
+
+  let l6Seen = 0;
+  let droppedCount = 0;
+  let strippedCount = 0;
+  const trimmed: DictionaryEntry[] = [];
+
+  for (const e of data.dictionary) {
+    if (e.level === 6) {
+      l6Seen++;
+      if (l6Seen > MASSIVE_DICT_CAP) { droppedCount++; continue; }
+      if (e.example) {
+        // Strip the example sentence from L6 entries (kept on L1-L5).
+        const { example, ...rest } = e;
+        strippedCount++;
+        trimmed.push(rest as DictionaryEntry);
+        continue;
+      }
+    }
+    trimmed.push(e);
+  }
+
+  if (droppedCount === 0 && strippedCount === 0) return data;
+
+  const migrated: ConlangStudioData = { ...data, dictionary: trimmed };
+  try { saveStudio(migrated); } catch { /* best-effort; non-fatal */ }
+  console.log(`[ConlangStudio] Trimmed dictionary: dropped ${droppedCount} L6 entries beyond cap (${MASSIVE_DICT_CAP}), stripped examples from ${strippedCount} L6 entries`);
   return migrated;
 }
 
@@ -3522,6 +3563,17 @@ function buildExample(
   }
 }
 
+// Cap on level-6 (massive WordNet) entries kept in the persisted dictionary.
+// The full WordNet bundle is ~78k entries which inflates the studio JSON to
+// 30+ MB and freezes/whitescreens the browser when the whole studio document
+// is shipped to the client on every page load. Keeping the first 20,000 L6
+// entries gives the user roughly 25k+ more words than the original ~13k
+// curated dictionary while keeping the on-the-wire payload around 4 MB.
+// Generated entries beyond the cap are dropped at generation time and any
+// existing oversized save file is trimmed on next load by the migration in
+// loadStudio() (migrateCapMassiveDictionary).
+export const MASSIVE_DICT_CAP = 20000;
+
 export async function generateDictionary(
   _languageName: string,
   _inspirations: string[],
@@ -3533,14 +3585,29 @@ export async function generateDictionary(
 
   // Per-level counters for stable IDs
   const levelCounters: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+  let l6Kept = 0;
+  let l6Dropped = 0;
 
   for (const hsk of wordlist) {
+    // Keep the curated levels (L1-L5) in full; cap the massive WordNet L6
+    // bucket so the persisted dictionary stays a manageable size.
+    if (hsk.level === 6) {
+      if (l6Kept >= MASSIVE_DICT_CAP) { l6Dropped++; continue; }
+      l6Kept++;
+    }
     const built = buildConlangWord(hsk.en, symbols, hsk.pos, hsk.level);
-    const exampleRnd = mulberry32(hashString(hsk.en + ':ex'));
-    const example = buildExample(built.word, hsk.en, hsk.pos, symbols, exampleRnd);
 
     levelCounters[hsk.level] = (levelCounters[hsk.level] ?? 0) + 1;
     const idNum = String(levelCounters[hsk.level]).padStart(4, '0');
+
+    // Skip example sentences for L6: examples roughly double the per-entry
+    // payload and aren't useful for obscure WordNet vocabulary like "abamp"
+    // or "abelmoschus". Curated L1-L5 entries still get example sentences.
+    let example: { conlang: string; english: string } | undefined;
+    if (hsk.level <= 5) {
+      const exampleRnd = mulberry32(hashString(hsk.en + ':ex'));
+      example = buildExample(built.word, hsk.en, hsk.pos, symbols, exampleRnd);
+    }
 
     out.push({
       id: `w${hsk.level}${idNum}`,
@@ -3550,11 +3617,11 @@ export async function generateDictionary(
       partOfSpeech: hsk.pos,
       pronunciation: built.pronunciation,
       symbolIds: built.symbolIds,
-      example,
+      example: example as any,
     });
   }
 
-  console.log(`[ConlangStudio] Generated ${out.length} dictionary entries deterministically`);
+  console.log(`[ConlangStudio] Generated ${out.length} dictionary entries deterministically (L6 capped at ${MASSIVE_DICT_CAP}, dropped ${l6Dropped})`);
   return out;
 }
 
