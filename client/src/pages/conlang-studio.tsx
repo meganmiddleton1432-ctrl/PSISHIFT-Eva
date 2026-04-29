@@ -615,6 +615,7 @@ function SetupPanel({
   const [scriptStyle, setScript]  = useState(data.scriptStyle || "syllabic");
   const [wordOrder, setOrder]     = useState(data.wordOrder || "SOV");
   const [tone, setTone]           = useState(data.toneLanguage || false);
+  const [letEvaDecide, setLetEvaDecide] = useState(false);
 
   const toggle = (i: string) =>
     setInsps(prev => prev.includes(i) ? prev.filter(x => x !== i) : [...prev, i]);
@@ -739,14 +740,44 @@ function SetupPanel({
         </div>
       </div>
 
+      {/* Let Eva decide */}
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => setLetEvaDecide(v => !v)}
+          className={`w-full text-left px-4 py-3 rounded-xl border transition-all flex items-start gap-3 ${
+            letEvaDecide
+              ? "border-violet-500 bg-violet-500/10"
+              : "border-border hover:border-violet-400/40"
+          }`}
+          data-testid="button-let-eva-decide"
+        >
+          <div className={`mt-0.5 h-5 w-5 rounded-md border flex items-center justify-center flex-shrink-0 ${
+            letEvaDecide ? "border-violet-500 bg-violet-500 text-white" : "border-border"
+          }`}>
+            {letEvaDecide && <Sparkles className="h-3 w-3" />}
+          </div>
+          <div className="flex-1">
+            <div className="font-medium text-sm">Let Eva design the language</div>
+            <div className="text-xs text-muted-foreground mt-0.5">
+              Eva reviews your inspirations and decides how the language should be written and spoken — script style, word order, tonality, and the speaking voice. Your choices above become hints she may refine or override.
+            </div>
+          </div>
+        </button>
+      </div>
+
       <Button
         className="w-full gap-2 h-11"
         disabled={!canSubmit || saving}
-        onClick={() => onSave({ languageName: name.trim(), languageDescription: desc, inspirations, scriptStyle, wordOrder, toneLanguage: tone })}
+        onClick={() => onSave({ languageName: name.trim(), languageDescription: desc, inspirations, scriptStyle, wordOrder, toneLanguage: tone, ...(letEvaDecide ? { letEvaDecide: true } as any : {}) })}
         data-testid="button-save-setup"
       >
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-        {canSubmit ? "Save & generate characters" : name.trim() ? "Select at least one inspiration" : "Enter a language name first"}
+        {saving && letEvaDecide
+          ? "Eva is designing the language…"
+          : canSubmit
+            ? (letEvaDecide ? "Let Eva design it & generate" : "Save & generate characters")
+            : name.trim() ? "Select at least one inspiration" : "Enter a language name first"}
       </Button>
     </div>
   );

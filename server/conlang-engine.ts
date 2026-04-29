@@ -202,6 +202,90 @@ function compileMark(cx: number, cy: number, r: number, shape: MarkShape): strin
   }
 }
 
+// ── Handwritten-stroke helpers ─────────────────────────────────────────────
+//
+// Real handwriting is never perfectly straight. A line drawn by a human pen
+// or brush wobbles slightly perpendicular to its main direction, hooks
+// faintly into and out of the stroke, and lands a hair past the intended
+// endpoint. These helpers convert geometric line/curve primitives into
+// cubic-bezier paths with deterministic per-stroke perturbations so each
+// glyph reads as written by hand — not by an algorithm — while remaining
+// fully reproducible (same input always renders identically).
+function strokeRng(...keys: number[]): () => number {
+  // Mix coordinates into a 32-bit seed (LCG), then return a deterministic
+  // float generator. Using all keys means two parallel horizontals get
+  // independent jitter even if their lengths are identical.
+  let s = 2166136261 >>> 0;
+  for (const k of keys) {
+    const ki = Math.floor((k + 1000) * 1000) >>> 0;
+    s = Math.imul(s ^ ki, 16777619) >>> 0;
+  }
+  if (s === 0) s = 1;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+function f2(n: number): string { return n.toFixed(2); }
+function humanLine(x1: number, y1: number, x2: number, y2: number): string {
+  const dx = x2 - x1, dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.6) return `M ${f2(x1)},${f2(y1)} L ${f2(x2)},${f2(y2)}`;
+  const ux = dx / len, uy = dy / len;
+  const px = -uy, py = ux; // unit perpendicular
+  const rnd = strokeRng(x1, y1, x2, y2);
+  // Wobble amplitude scales with stroke length, capped so short ticks stay
+  // crisp and long sweeps aren't grossly bent.
+  const amp = Math.min(2.6, 0.45 + len * 0.045) * (0.65 + 0.7 * rnd());
+  // Two control points with perpendicular perturbation. Mid-positions
+  // wander slightly off the geometric thirds so symmetric strokes never
+  // share identical noise patterns.
+  const t1 = 0.28 + 0.10 * rnd();
+  const t2 = 0.62 + 0.12 * rnd();
+  const o1 = (rnd() - 0.5) * 2 * amp;
+  const o2 = (rnd() - 0.5) * 2 * amp;
+  const c1x = x1 + ux * len * t1 + px * o1;
+  const c1y = y1 + uy * len * t1 + py * o1;
+  const c2x = x1 + ux * len * t2 + px * o2;
+  const c2y = y1 + uy * len * t2 + py * o2;
+  // Slight endpoint overshoot + tiny perpendicular jitter — this is what
+  // makes a stroke feel "ended by a hand" instead of geometrically clipped.
+  const oversh = Math.min(1.1, len * 0.025);
+  const ex = x2 + ux * oversh + px * (rnd() - 0.5) * 0.9;
+  const ey = y2 + uy * oversh + py * (rnd() - 0.5) * 0.9;
+  // And a similar tiny entry-jitter so the start of the stroke is
+  // also off-center, the way a real pen lands on paper.
+  const sx = x1 + px * (rnd() - 0.5) * 0.6;
+  const sy = y1 + py * (rnd() - 0.5) * 0.6;
+  return `M ${f2(sx)},${f2(sy)} C ${f2(c1x)},${f2(c1y)} ${f2(c2x)},${f2(c2y)} ${f2(ex)},${f2(ey)}`;
+}
+function humanQuad(x1: number, y1: number, cx: number, cy: number, x2: number, y2: number): string {
+  // Perturb the control point + add small endpoint shake.
+  const rnd = strokeRng(x1, y1, x2, y2, cx, cy);
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  const amp = Math.min(2.0, 0.4 + len * 0.03) * (0.7 + 0.6 * rnd());
+  const cxw = cx + (rnd() - 0.5) * 2 * amp;
+  const cyw = cy + (rnd() - 0.5) * 2 * amp;
+  const sx = x1 + (rnd() - 0.5) * 0.8;
+  const sy = y1 + (rnd() - 0.5) * 0.8;
+  const ex = x2 + (rnd() - 0.5) * 0.9;
+  const ey = y2 + (rnd() - 0.5) * 0.9;
+  return `M ${f2(sx)},${f2(sy)} Q ${f2(cxw)},${f2(cyw)} ${f2(ex)},${f2(ey)}`;
+}
+function humanCubic(x1: number, y1: number, c1x: number, c1y: number, c2x: number, c2y: number, x2: number, y2: number): string {
+  const rnd = strokeRng(x1, y1, x2, y2, c1x, c2x);
+  const amp = 1.4 * (0.7 + 0.6 * rnd());
+  const c1xw = c1x + (rnd() - 0.5) * 2 * amp;
+  const c1yw = c1y + (rnd() - 0.5) * 2 * amp;
+  const c2xw = c2x + (rnd() - 0.5) * 2 * amp;
+  const c2yw = c2y + (rnd() - 0.5) * 2 * amp;
+  const sx = x1 + (rnd() - 0.5) * 0.7;
+  const sy = y1 + (rnd() - 0.5) * 0.7;
+  const ex = x2 + (rnd() - 0.5) * 0.9;
+  const ey = y2 + (rnd() - 0.5) * 0.9;
+  return `M ${f2(sx)},${f2(sy)} C ${f2(c1xw)},${f2(c1yw)} ${f2(c2xw)},${f2(c2yw)} ${f2(ex)},${f2(ey)}`;
+}
+
 export function compileSvgPath(strokes: ConlangStroke[]): string {
   const parts: string[] = [];
 
@@ -209,7 +293,7 @@ export function compileSvgPath(strokes: ConlangStroke[]): string {
     switch (s.type) {
       case 'line': {
         const x1 = s.x1 ?? 20, y1 = s.y1 ?? 20, x2 = s.x2 ?? 80, y2 = s.y2 ?? 80;
-        parts.push(`M ${x1},${y1} L ${x2},${y2}`);
+        parts.push(humanLine(x1, y1, x2, y2));
         break;
       }
       case 'curve': {
@@ -217,9 +301,9 @@ export function compileSvgPath(strokes: ConlangStroke[]): string {
         const x2 = s.x2 ?? 80, y2 = s.y2 ?? 80;
         const cx = s.cx ?? 50, cy = s.cy ?? 50;
         if (s.cx2 !== undefined && s.cy2 !== undefined) {
-          parts.push(`M ${x1},${y1} C ${cx},${cy} ${s.cx2},${s.cy2} ${x2},${y2}`);
+          parts.push(humanCubic(x1, y1, cx, cy, s.cx2, s.cy2, x2, y2));
         } else {
-          parts.push(`M ${x1},${y1} Q ${cx},${cy} ${x2},${y2}`);
+          parts.push(humanQuad(x1, y1, cx, cy, x2, y2));
         }
         break;
       }

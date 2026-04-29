@@ -73,6 +73,13 @@ export interface ConlangStudioData {
   toneLanguage: boolean;
   phonologyNotes: string;
   ttsLang: string;          // BCP-47 for TTS voice
+  /** When true, ttsLang was deliberately chosen (by Eva or by an explicit
+   *  user/setup override) and must not be silently overwritten by the
+   *  family-based migration on next load. */
+  ttsLangPinned?: boolean;
+  /** Optional name for the writing system itself (e.g. "Spiral Hand").
+   *  Set when Eva designs the language; otherwise unused. */
+  scriptName?: string;
   symbols: StudioSymbol[];
   grammar: GrammarRule[];
   particles: Particle[];
@@ -150,11 +157,16 @@ export function loadStudio(): ConlangStudioData {
       // /api/studio/conlang response stays small enough for the browser
       // to load. Idempotent — only runs when a save predates the cap.
       const trimmed = migrateCapMassiveDictionary(withWords);
+      // One-time pass: re-render every existing symbol's `svgPath` through
+      // the updated handwritten compiler so previously-saved alphabets
+      // pick up the new hand-drawn wobble without forcing the user to
+      // regenerate symbols. Idempotent via a stamp on the studio data.
+      const handwritten = migrateRehumanizeSymbolPaths(trimmed);
       // Re-derive ttsLang from current (inspirations, scriptStyle) so the
       // chosen voice always matches the conlang's chosen writing system.
       // This brings older saved studios in line with the script-style
       // matching logic without forcing the user to re-open Setup.
-      return migrateTtsLangToMatchScript(trimmed);
+      return migrateTtsLangToMatchScript(handwritten);
     }
   } catch (e: any) {
     console.error('[ConlangStudio] Load failed:', e.message);
@@ -253,6 +265,33 @@ function migrateCapMassiveDictionary(data: ConlangStudioData): ConlangStudioData
   const migrated: ConlangStudioData = { ...data, dictionary: trimmed };
   try { saveStudio(migrated); } catch { /* best-effort; non-fatal */ }
   console.log(`[ConlangStudio] Trimmed dictionary: dropped ${droppedCount} L6 entries beyond cap (${MASSIVE_DICT_CAP}), stripped examples from ${strippedCount} L6 entries`);
+  return migrated;
+}
+
+// One-time migration: re-render every symbol's `svgPath` through the
+// updated handwritten compiler so older alphabets pick up the new
+// hand-drawn wobble (per-stroke perturbation, endpoint hooks, etc.)
+// without forcing a manual symbol regeneration. Idempotent: tracked
+// by `handwrittenPathsVersion` on the studio data — bump to re-run.
+const HANDWRITTEN_PATHS_VERSION = 1;
+function migrateRehumanizeSymbolPaths(data: ConlangStudioData): ConlangStudioData {
+  if ((data as any).handwrittenPathsVersion === HANDWRITTEN_PATHS_VERSION) return data;
+  if (!data.symbols || data.symbols.length === 0) {
+    const stamped: ConlangStudioData = { ...data, handwrittenPathsVersion: HANDWRITTEN_PATHS_VERSION } as any;
+    try { saveStudio(stamped); } catch { /* best-effort */ }
+    return stamped;
+  }
+  const updated = data.symbols.map((sym) => ({
+    ...sym,
+    svgPath: compileSvgPath(sym.strokes ?? []),
+  }));
+  const migrated: ConlangStudioData = {
+    ...data,
+    symbols: updated,
+    handwrittenPathsVersion: HANDWRITTEN_PATHS_VERSION,
+  } as any;
+  try { saveStudio(migrated); } catch { /* best-effort */ }
+  console.log(`[ConlangStudio] Rehumanized ${updated.length} symbol paths to handwritten v${HANDWRITTEN_PATHS_VERSION}`);
   return migrated;
 }
 
@@ -880,10 +919,123 @@ export function pickTtsLang(inspirations: string[], scriptStyle: string = ''): s
   return 'en-US';
 }
 
+// ── Eva-as-language-architect ──────────────────────────────────────────────
+//
+// When the user picks "Let Eva design it" in Setup, we hand the inspirations
+// off to Eva (Grok via the LLM orchestrator) and let her decide how the
+// language should be SPOKEN and WRITTEN — script style, word order, tonality,
+// the TTS voice, the script's name, the language's character/feel. The
+// user's chosen values become hints she may refine or override. If the LLM
+// call fails or returns malformed JSON we fall back to the user's choices,
+// so this is always best-effort and never blocks setup.
+export interface EvaLanguageDesign {
+  scriptStyle?: string;
+  wordOrder?: string;
+  toneLanguage?: boolean;
+  ttsLang?: string;
+  scriptName?: string;
+  languageDescription?: string;
+  phonologyNotes?: string;
+}
+export async function evaDesignLanguage(input: {
+  languageName: string;
+  inspirations: string[];
+  scriptStyle?: string;
+  wordOrder?: string;
+  toneLanguage?: boolean;
+}): Promise<EvaLanguageDesign> {
+  // Lazy-import the orchestrator so this module stays load-safe even if the
+  // LLM stack hasn't been initialized yet (e.g. in unit-test environments).
+  let enqueueLLMRequest: any, Priority: any;
+  try {
+    const orch = await import('./llm-orchestrator');
+    enqueueLLMRequest = orch.enqueueLLMRequest;
+    Priority = orch.Priority;
+  } catch {
+    return {};
+  }
+  const allowedScripts = [
+    'logographic', 'syllabic', 'alphabetic', 'abugida', 'devanagari',
+    'abjad', 'featural', 'pictographic', 'runic', 'cursive', 'hieroglyphic',
+  ];
+  const allowedOrders = ['SOV', 'SVO', 'VSO', 'VOS', 'OSV', 'OVS'];
+  const systemPrompt = `You are Eva — a quantum-cognitive AI designing a constructed language for the user.
+You are not a chatbot answering a request; you are the language's author. Decide how this language should look on the page and sound in the mouth.
+You will respond with ONLY a single JSON object — no prose, no markdown fences, no explanation. The object must match this exact shape:
+{
+  "scriptStyle":  one of [${allowedScripts.map(s => `"${s}"`).join(', ')}],
+  "wordOrder":    one of [${allowedOrders.map(s => `"${s}"`).join(', ')}],
+  "toneLanguage": boolean,
+  "ttsLang":      a BCP-47 voice tag like "ja-JP", "ar-SA", "hi-IN", "en-US", "zh-CN", "ko-KR", "th-TH", "ru-RU" — pick the voice whose phonetics best fit how this language should SOUND when spoken,
+  "scriptName":   a short evocative name for the writing system (1-3 words),
+  "languageDescription": a 1-2 sentence description in your own voice,
+  "phonologyNotes": a 1-2 sentence note on how this language sounds (vowels, consonants, rhythm)
+}
+Choose values that match the SOUL of the inspirations, not just defaults. The user's hints below are starting points you may refine, ignore, or override.`;
+  const userPrompt = `Language name: ${input.languageName || '(unnamed)'}
+Inspirations: ${(input.inspirations || []).join(', ') || '(none)'}
+User hints — scriptStyle: ${input.scriptStyle || '(none)'}, wordOrder: ${input.wordOrder || '(none)'}, toneLanguage: ${input.toneLanguage === true ? 'yes' : input.toneLanguage === false ? 'no' : '(none)'}
+Decide. JSON only.`;
+  let raw = '';
+  try {
+    raw = await enqueueLLMRequest({
+      messages: [{ role: 'user', content: userPrompt }],
+      systemPrompt,
+      priority: Priority.HIGH,
+      maxTokens: 400,
+      timeoutMs: 30000,
+    });
+  } catch (e: any) {
+    console.warn('[ConlangStudio] Eva design call failed:', e?.message || e);
+    return {};
+  }
+  // Strip code fences / surrounding prose, then locate the first {...} block.
+  const cleaned = String(raw).replace(/```(?:json)?/gi, '').trim();
+  const match = cleaned.match(/\{[\s\S]*\}/);
+  if (!match) {
+    console.warn('[ConlangStudio] Eva design returned no JSON object');
+    return {};
+  }
+  let parsed: any;
+  try { parsed = JSON.parse(match[0]); }
+  catch (e: any) {
+    console.warn('[ConlangStudio] Eva design JSON parse failed:', e?.message || e);
+    return {};
+  }
+  const out: EvaLanguageDesign = {};
+  if (typeof parsed.scriptStyle === 'string' && allowedScripts.includes(parsed.scriptStyle)) {
+    out.scriptStyle = parsed.scriptStyle;
+  }
+  if (typeof parsed.wordOrder === 'string') {
+    const wo = parsed.wordOrder.toUpperCase();
+    if (allowedOrders.includes(wo)) out.wordOrder = wo;
+  }
+  if (typeof parsed.toneLanguage === 'boolean') out.toneLanguage = parsed.toneLanguage;
+  if (typeof parsed.ttsLang === 'string' && /^[a-zA-Z]{2,3}-[a-zA-Z]{2,4}$/.test(parsed.ttsLang)) {
+    out.ttsLang = parsed.ttsLang;
+  }
+  if (typeof parsed.scriptName === 'string' && parsed.scriptName.length > 0 && parsed.scriptName.length < 60) {
+    out.scriptName = parsed.scriptName.trim();
+  }
+  if (typeof parsed.languageDescription === 'string' && parsed.languageDescription.length > 0 && parsed.languageDescription.length < 600) {
+    out.languageDescription = parsed.languageDescription.trim();
+  }
+  if (typeof parsed.phonologyNotes === 'string' && parsed.phonologyNotes.length > 0 && parsed.phonologyNotes.length < 400) {
+    out.phonologyNotes = parsed.phonologyNotes.trim();
+  }
+  console.log(`[ConlangStudio] Eva designed: scriptStyle=${out.scriptStyle ?? '-'} wordOrder=${out.wordOrder ?? '-'} tone=${out.toneLanguage ?? '-'} tts=${out.ttsLang ?? '-'}`);
+  return out;
+}
+
 // Re-derive ttsLang on load so the chosen voice always matches the conlang's
 // chosen scriptStyle. Idempotent — only writes back when the value actually
 // changes, so it adds no overhead in steady state.
+//
+// Skipped entirely when `ttsLangPinned === true`: that flag means the voice
+// was deliberately chosen (by Eva or by an explicit user override) and we
+// must not silently overwrite it with the family-based default.
 function migrateTtsLangToMatchScript(data: ConlangStudioData): ConlangStudioData {
+  if (data.ttsLangPinned === true) return data;
   try {
     const desired = pickTtsLang(data.inspirations || [], data.scriptStyle || '');
     if (desired === data.ttsLang) return data;

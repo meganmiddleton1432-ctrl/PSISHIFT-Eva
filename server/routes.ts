@@ -1969,7 +1969,7 @@ export async function registerRoutes(
       loadStudio, saveStudio, resetStudio, pickTtsLang,
       generateSymbolSVG, generateSymbolSemantics,
       generateGrammarRules, generateParticles, generateSyntaxGuide, generateDictionary,
-      fetchUrlText, translateText,
+      fetchUrlText, translateText, evaDesignLanguage,
     } = await import('./conlang-studio');
 
     app.get('/api/studio/conlang', (_req, res) => {
@@ -1977,14 +1977,50 @@ export async function registerRoutes(
       catch (e: any) { res.status(500).json({ error: e.message }); }
     });
 
-    app.post('/api/studio/conlang/setup', (req, res) => {
+    app.post('/api/studio/conlang/setup', async (req, res) => {
       try {
         const data = loadStudio();
-        const { languageName, languageDescription, inspirations, scriptStyle, wordOrder, toneLanguage } = req.body;
+        const { languageName, languageDescription, inspirations, scriptStyle, wordOrder, toneLanguage, letEvaDecide } = req.body;
 
         // Detect changes that should invalidate downstream artefacts
-        const newInsps = inspirations ?? data.inspirations;
-        const newScript = scriptStyle ?? data.scriptStyle;
+        let newInsps = inspirations ?? data.inspirations;
+        let newScript = scriptStyle ?? data.scriptStyle;
+        let newOrder = wordOrder ?? data.wordOrder;
+        let newTone = toneLanguage ?? data.toneLanguage;
+        let newDesc = languageDescription ?? data.languageDescription;
+        let newTts: string | undefined;
+
+        // Eva-as-architect: when the user opts in, hand the inspirations off
+        // to Eva and let her (best-effort) decide the script style, word
+        // order, tonality, TTS voice, and the language's character. The
+        // user's chosen values stay as hints she may refine. If the LLM
+        // call fails or returns malformed JSON we silently keep the user's
+        // values, so Setup never blocks on Eva.
+        let newPhonology: string | undefined;
+        let newScriptName: string | undefined;
+        if (letEvaDecide === true) {
+          try {
+            const design = await evaDesignLanguage({
+              languageName: languageName ?? data.languageName ?? '',
+              inspirations: newInsps,
+              scriptStyle: newScript,
+              wordOrder: newOrder,
+              toneLanguage: newTone,
+            });
+            if (design.scriptStyle) newScript = design.scriptStyle;
+            if (design.wordOrder)   newOrder  = design.wordOrder;
+            if (typeof design.toneLanguage === 'boolean') newTone = design.toneLanguage;
+            if (design.ttsLang)     newTts    = design.ttsLang;
+            if (design.languageDescription && (!languageDescription || languageDescription.trim().length === 0)) {
+              newDesc = design.languageDescription;
+            }
+            if (design.phonologyNotes) newPhonology = design.phonologyNotes;
+            if (design.scriptName)     newScriptName = design.scriptName;
+          } catch (e: any) {
+            console.warn('[ConlangStudio] Eva design step failed (continuing with user values):', e?.message || e);
+          }
+        }
+
         const inspChanged =
           JSON.stringify([...(data.inspirations ?? [])].sort()) !==
           JSON.stringify([...newInsps].sort());
@@ -1992,12 +2028,26 @@ export async function registerRoutes(
         const shouldClear = (inspChanged || scriptChanged) && data.symbols.length > 0;
 
         data.languageName = languageName ?? data.languageName;
-        data.languageDescription = languageDescription ?? data.languageDescription;
+        data.languageDescription = newDesc;
         data.inspirations = newInsps;
         data.scriptStyle = newScript;
-        data.wordOrder = wordOrder ?? data.wordOrder;
-        data.toneLanguage = toneLanguage ?? data.toneLanguage;
-        data.ttsLang = pickTtsLang(data.inspirations, data.scriptStyle);
+        data.wordOrder = newOrder;
+        data.toneLanguage = newTone;
+        // If Eva picked a TTS voice that's a real BCP-47 tag, honour it
+        // AND pin it so the family-based migration on next load doesn't
+        // silently overwrite Eva's choice. Otherwise fall back to the
+        // deterministic family-based picker (and unpin) so the voice
+        // tracks the chosen writing system.
+        if (newTts) {
+          data.ttsLang = newTts;
+          data.ttsLangPinned = true;
+        } else if (scriptChanged || inspChanged || !data.ttsLangPinned) {
+          data.ttsLang = pickTtsLang(data.inspirations, data.scriptStyle);
+          data.ttsLangPinned = false;
+        }
+        // Persist Eva-authored phonology / script name when she provided them.
+        if (newPhonology !== undefined) data.phonologyNotes = newPhonology;
+        if (newScriptName !== undefined) data.scriptName = newScriptName;
 
         if (shouldClear) {
           // Inspirations or script style changed — wipe stale generated content
