@@ -84,7 +84,17 @@ export interface ConlangStudioData {
   /** Schema marker for the tonal-mark migration. Bumped to 2 once all
    *  pronunciations have been re-tonified for the language family. */
   pronunciationVersion?: number;
+  /** Schema marker for the per-family glyph enrichment pass. Bumped to 2
+   *  once every stored symbol has had family-appropriate decorative
+   *  strokes (serifs, brush-ticks, harakat, ogham notches, etc.) layered
+   *  on top of the base template. Idempotent — only runs when missing
+   *  or below the current `GLYPH_COMPLEXITY_VERSION`. */
+  glyphComplexityVersion?: number;
 }
+
+/** Bump this when `enrichSymbolStrokes` changes in a way that should
+ *  force every existing symbol to re-enrich on next load. */
+const GLYPH_COMPLEXITY_VERSION = 3;
 
 // ── Persistence ────────────────────────────────────────────────────────────
 
@@ -121,10 +131,16 @@ export function loadStudio(): ConlangStudioData {
       // anything when an old `dot` stroke is found; subsequent saves
       // persist the converted strokes so this becomes a no-op.
       const ornamented = migrateLegacyDots(data);
+      // Layer per-family decorative strokes (brush-ticks, serifs, harakat,
+      // ogham notches, …) onto every existing symbol so old alphabets pick
+      // up the new visual complexity without forcing a regeneration.
+      // Idempotent — only runs when `glyphComplexityVersion` is below
+      // `GLYPH_COMPLEXITY_VERSION`.
+      const enriched = migrateEnrichSymbols(ornamented);
       // Inject articles + auxiliaries into existing dictionaries that pre-date
       // the article/tense expansion. Idempotent: skips entries that already
       // exist for the same (english, partOfSpeech) pair.
-      return migrateInjectFunctionWords(ornamented);
+      return migrateInjectFunctionWords(enriched);
     }
   } catch (e: any) {
     console.error('[ConlangStudio] Load failed:', e.message);
@@ -187,6 +203,268 @@ function migrateInjectFunctionWords(data: ConlangStudioData): ConlangStudioData 
   const migrated: ConlangStudioData = { ...data, dictionary: [...data.dictionary, ...additions] };
   try { saveStudio(migrated); } catch { /* best-effort; non-fatal */ }
   console.log(`[ConlangStudio] Injected ${additions.length} new function-word entries (articles/auxiliaries)`);
+  return migrated;
+}
+
+// ── Per-family glyph enrichment ────────────────────────────────────────────
+// Layers extra family-appropriate decorative strokes on top of an existing
+// symbol's base template — calligraphic brush-ticks for CJK, harakat marks
+// for Arabic, serifs for Cyrillic/Greek, ogham notches for Celtic, etc. —
+// so the same alphabet looks visibly more elaborate, more intentional, and
+// more like a real human-designed script. Deterministic per `symbolId`.
+//
+// Additions are placed in glyph-corner / margin space and are NOT pushed
+// through `applyStyleHint`; they live alongside the body and the small
+// slant mismatch reads as natural decorative offset.
+function enrichSymbolStrokes(
+  strokes: ConlangStroke[],
+  family: StyleFamily,
+  hint: StyleHint,
+  symbolId: string,
+): ConlangStroke[] {
+  const seed = hashString('enrich:v2:' + family + ':' + symbolId);
+  const rnd = seededRng(seed);
+  const j = (range = 1.5) => (rnd() * 2 - 1) * range;
+  const extras: ConlangStroke[] = [];
+
+  // Pick a "deep" weight that complements the body. We bias slightly thinner
+  // than `hint.weightBias` so ornaments read as accents rather than competing
+  // with the main strokes.
+  const accent: 'thin' | 'medium' | 'thick' =
+    hint.weightBias === 'thick' ? 'medium' : 'thin';
+
+  switch (family) {
+    case 'cjk': {
+      // Brush "entry tick" pulled across a body line + a tiny diǎn dot in
+      // the upper-left margin (calligraphy seal feel).
+      const lines = strokes.filter(s => s.type === 'line' && s.x1 != null && s.y1 != null);
+      if (lines.length > 0) {
+        const pick = lines[Math.floor(rnd() * lines.length)];
+        const x1 = (pick.x1 ?? 50);
+        const y1 = (pick.y1 ?? 50);
+        // Brush entry stroke — short tick angled into the start of the line.
+        extras.push({
+          type: 'line',
+          x1: x1 - 5 + j(), y1: y1 - 3 + j(),
+          x2: x1 + j(),     y2: y1 + j(),
+          weight: accent,
+        });
+        // "Outgoing flick" off the same stroke's endpoint.
+        const x2 = (pick.x2 ?? x1);
+        const y2 = (pick.y2 ?? y1);
+        extras.push({
+          type: 'line',
+          x1: x2 + j(),     y1: y2 + j(),
+          x2: x2 + 4 + j(), y2: y2 + 3 + j(),
+          weight: accent,
+        });
+      }
+      // Corner seal mark — small ornament chosen by hint.
+      const corners: Array<[number, number]> = [[12, 12], [88, 12], [12, 88], [88, 88]];
+      const [cx, cy] = corners[Math.floor(rnd() * 4)];
+      extras.push({
+        type: 'mark', shape: hint.markShape,
+        cx: cx + j(), cy: cy + j(),
+        r: 2.4 * (Number.isFinite(hint.markScale) ? hint.markScale : 1),
+        weight: 'thick',
+      });
+      break;
+    }
+    case 'indic': {
+      // Reinforce the shirorekha (top bar) — extend left/right edges out so
+      // the bar feels like a true continuous header line. Add a small
+      // descending matra (vowel sign) curl below the body.
+      const hasTopBar = strokes.some(s =>
+        s.type === 'line'
+        && s.x1 != null && s.x2 != null && s.y1 != null && s.y2 != null
+        && Math.abs(s.y1! - s.y2!) < 3
+        && s.y1! < 32 && s.y1! > 18
+        && Math.abs(s.x2! - s.x1!) > 40
+      );
+      if (hasTopBar) {
+        // Tiny serif caps at the bar ends.
+        extras.push({ type: 'line', x1: 8, y1: 22, x2: 8, y2: 28, weight: accent });
+        extras.push({ type: 'line', x1: 92, y1: 22, x2: 92, y2: 28, weight: accent });
+      } else {
+        extras.push({ type: 'line', x1: 10, y1: 24, x2: 90, y2: 24, weight: 'thick' });
+      }
+      // Subscript matra — small downward curl below the baseline.
+      extras.push({
+        type: 'curve',
+        x1: 38 + j(), y1: 90,
+        x2: 62 + j(), y2: 90,
+        cx: 50 + j(), cy: 96,
+        weight: accent,
+      });
+      // Anusvara dot above the bar.
+      extras.push({
+        type: 'mark', shape: 'crescent',
+        cx: 50 + j(2), cy: 12 + j(),
+        r: 2.2, weight: 'thick',
+      });
+      break;
+    }
+    case 'arabic': {
+      // Harakat — a vowel diacritic. Choose above (fatha/damma) or below
+      // (kasra) deterministically.
+      const above = rnd() < 0.6;
+      extras.push({
+        type: 'mark',
+        shape: above ? 'tick' : 'crescent',
+        cx: 50 + j(8),
+        cy: above ? 22 + j() : 84 + j(),
+        r: 2.6, weight: 'thick',
+      });
+      // Tiny shadda-style mini-tick stacked on the baseline mid.
+      if (rnd() < 0.5) {
+        extras.push({
+          type: 'mark', shape: 'wedge',
+          cx: 30 + j(4), cy: 18 + j(),
+          r: 2.0, weight: 'thick',
+        });
+      }
+      break;
+    }
+    case 'slavic': {
+      // True serifs — find every roughly-vertical line and cap both ends
+      // with a short horizontal serif bar.
+      const verticals = strokes.filter(s =>
+        s.type === 'line'
+        && s.x1 != null && s.x2 != null && s.y1 != null && s.y2 != null
+        && Math.abs(s.x1! - s.x2!) < 4
+        && Math.abs(s.y2! - s.y1!) > 28
+      ).slice(0, 2);
+      for (const vline of verticals) {
+        const cx = (vline.x1! + vline.x2!) / 2;
+        const yTop = Math.min(vline.y1!, vline.y2!);
+        const yBot = Math.max(vline.y1!, vline.y2!);
+        extras.push({ type: 'line', x1: cx - 5, y1: yTop, x2: cx + 5, y2: yTop, weight: 'thin' });
+        extras.push({ type: 'line', x1: cx - 5, y1: yBot, x2: cx + 5, y2: yBot, weight: 'thin' });
+      }
+      // Hairline counter-spur in the middle for visual "weight".
+      if (verticals.length === 0) {
+        extras.push({ type: 'line', x1: 44, y1: 50, x2: 56, y2: 50, weight: 'thin' });
+      }
+      break;
+    }
+    case 'runic': {
+      // Bind-rune crown — a small horizontal at the very top of the
+      // tallest stave + a tiny diagonal flourish at its foot.
+      const stave = strokes.find(s =>
+        s.type === 'line'
+        && s.x1 != null && s.x2 != null && s.y1 != null && s.y2 != null
+        && Math.abs(s.x1! - s.x2!) < 4
+        && Math.abs(s.y2! - s.y1!) > 40
+      );
+      const cx = stave ? stave.x1! : 50;
+      extras.push({ type: 'line', x1: cx - 7, y1: 12, x2: cx + 7, y2: 12, weight: 'medium' });
+      extras.push({ type: 'line', x1: cx + j(), y1: 86, x2: cx + 6 + j(), y2: 92, weight: accent });
+      break;
+    }
+    case 'celtic': {
+      // Triskelion-style spiral curl in lower-right, plus a small inscribed
+      // notch on the spine — knotwork accents.
+      extras.push({
+        type: 'arc',
+        cx: 80 + j(), cy: 84 + j(), r: 6,
+        startAngle: -90, endAngle: 200,
+        weight: 'medium',
+      });
+      extras.push({
+        type: 'arc',
+        cx: 50 + j(), cy: 16 + j(), r: 4,
+        startAngle: 0, endAngle: 270,
+        weight: accent,
+      });
+      break;
+    }
+    case 'polynesian': {
+      // Two opposing tapa-style notches at corners + a hairline border tick.
+      extras.push({ type: 'line', x1: 12, y1: 12, x2: 22, y2: 18, weight: 'medium' });
+      extras.push({ type: 'line', x1: 88, y1: 88, x2: 78, y2: 82, weight: 'medium' });
+      extras.push({
+        type: 'mark', shape: hint.markShape,
+        cx: 50 + j(2), cy: 92 + j(),
+        r: 2.0, weight: 'thick',
+      });
+      break;
+    }
+    case 'african': {
+      // Inner concentric ring (adinkra layering) — kept as an OPEN arc with
+      // a small gap so it reads as airy linework, never as a filled disc,
+      // even on renderers that snap full circles closed. Plus a tiny
+      // center dot mark.
+      extras.push({
+        type: 'arc',
+        cx: 50 + j(), cy: 50 + j(), r: 7,
+        startAngle: 15, endAngle: 345,
+        weight: 'medium',
+      });
+      extras.push({
+        type: 'mark', shape: hint.markShape,
+        cx: 50 + j(), cy: 50 + j(),
+        r: 1.8, weight: 'thick',
+      });
+      break;
+    }
+    case 'seasia': {
+      // Distinctive head-loop in upper-left (Thai/Lao "หัว") — open arc so
+      // it reads as a curl, not a filled circle — plus a tail flick off
+      // the lower-right.
+      extras.push({
+        type: 'arc',
+        cx: 16 + j(), cy: 18 + j(), r: 5,
+        startAngle: 30, endAngle: 330,
+        weight: 'medium',
+      });
+      extras.push({
+        type: 'curve',
+        x1: 80 + j(), y1: 84,
+        x2: 92 + j(), y2: 78,
+        cx:  90 + j(), cy: 88,
+        weight: accent,
+      });
+      break;
+    }
+    case 'latin':
+    case 'mixed':
+    default: {
+      // Restrained serif accent + corner ornament so generic glyphs don't
+      // look bare next to the family-specific ones.
+      extras.push({ type: 'line', x1: 44, y1: 88, x2: 56, y2: 88, weight: 'thin' });
+      extras.push({ type: 'line', x1: 44, y1: 14, x2: 56, y2: 14, weight: 'thin' });
+      extras.push({
+        type: 'mark', shape: hint.markShape,
+        cx: 14 + j(2), cy: 14 + j(2),
+        r: 2.2, weight: 'thick',
+      });
+      break;
+    }
+  }
+  return [...strokes, ...extras];
+}
+
+// One-time, idempotent migration: walk every stored symbol, append the
+// per-family decorative strokes, and re-bake the svgPath. Bumps
+// `glyphComplexityVersion` so subsequent loads skip this work.
+function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
+  if (!data.symbols || data.symbols.length === 0) return data;
+  if ((data.glyphComplexityVersion ?? 0) >= GLYPH_COMPLEXITY_VERSION) return data;
+
+  const family = getStyleFamily(data.inspirations || []);
+  const hint   = getStyleHint(family, data.inspirations || []);
+  const newSymbols = data.symbols.map((sym) => {
+    if (!sym.strokes || sym.strokes.length === 0) return sym;
+    const enriched = enrichSymbolStrokes(sym.strokes, family, hint, sym.id);
+    return { ...sym, strokes: enriched, svgPath: compileSvgPath(enriched) };
+  });
+  const migrated: ConlangStudioData = {
+    ...data,
+    symbols: newSymbols,
+    glyphComplexityVersion: GLYPH_COMPLEXITY_VERSION,
+  };
+  try { saveStudio(migrated); } catch { /* best-effort; non-fatal */ }
+  console.log(`[ConlangStudio] Enriched ${newSymbols.length} glyphs to v${GLYPH_COMPLEXITY_VERSION} (family=${family})`);
   return migrated;
 }
 

@@ -28,7 +28,7 @@ type ToolKind =
   // East-Asian calligraphy brushes
   | "sumi" | "kaisho" | "gyosho" | "sosho"
   | "reisho" | "tensho" | "maobi";
-type Mode = "write" | "chat" | "alphabet" | "dictionary" | "phrases" | "stories" | "poems" | "particles" | "quiz";
+type Mode = "write" | "chat" | "alphabet" | "handwriting" | "dictionary" | "phrases" | "stories" | "poems" | "particles" | "quiz";
 
 // ── conlang studio data shapes (mirror of the studio types) ──────────────
 interface StudioSymbol {
@@ -781,29 +781,31 @@ export default function NotebookPage() {
       )}
 
       {/* Conlang study panels */}
-      {mode === "chat"       && <ChatPanel />}
-      {mode === "alphabet"   && <AlphabetPanel   studio={studio} loading={studioLoading} />}
-      {mode === "dictionary" && <DictionaryPanel studio={studio} loading={studioLoading} />}
-      {mode === "phrases"    && <PhrasesPanel    studio={studio} loading={studioLoading} />}
-      {mode === "stories"    && <StoriesPanel    studio={studio} loading={studioLoading} />}
-      {mode === "poems"      && <PoemsPanel      studio={studio} loading={studioLoading} />}
-      {mode === "particles"  && <ParticlesPanel  studio={studio} loading={studioLoading} />}
-      {mode === "quiz"       && <QuizPanel       studio={studio} loading={studioLoading} />}
+      {mode === "chat"        && <ChatPanel />}
+      {mode === "alphabet"    && <AlphabetPanel    studio={studio} loading={studioLoading} />}
+      {mode === "handwriting" && <HandwritingPanel studio={studio} loading={studioLoading} />}
+      {mode === "dictionary"  && <DictionaryPanel  studio={studio} loading={studioLoading} />}
+      {mode === "phrases"     && <PhrasesPanel     studio={studio} loading={studioLoading} />}
+      {mode === "stories"     && <StoriesPanel     studio={studio} loading={studioLoading} />}
+      {mode === "poems"       && <PoemsPanel       studio={studio} loading={studioLoading} />}
+      {mode === "particles"   && <ParticlesPanel   studio={studio} loading={studioLoading} />}
+      {mode === "quiz"        && <QuizPanel        studio={studio} loading={studioLoading} />}
     </div>
   );
 }
 
 // ── Mode tab definitions ──────────────────────────────────────────────────
 const MODES: { id: Mode; label: string; icon: typeof Pen }[] = [
-  { id: "write",      label: "Write",      icon: PenTool },
-  { id: "chat",       label: "Chat",       icon: MessageCircle },
-  { id: "alphabet",   label: "Alphabet",   icon: Type },
-  { id: "dictionary", label: "Dictionary", icon: BookOpen },
-  { id: "phrases",    label: "Phrases",    icon: MessageCircle },
-  { id: "stories",    label: "Stories",    icon: Library },
-  { id: "poems",      label: "Poems",      icon: Quote },
-  { id: "particles",  label: "Particles",  icon: Sparkles },
-  { id: "quiz",       label: "Quiz",       icon: Brain },
+  { id: "write",       label: "Write",       icon: PenTool },
+  { id: "chat",        label: "Chat",        icon: MessageCircle },
+  { id: "alphabet",    label: "Alphabet",    icon: Type },
+  { id: "handwriting", label: "Handwriting", icon: Feather },
+  { id: "dictionary",  label: "Dictionary",  icon: BookOpen },
+  { id: "phrases",     label: "Phrases",     icon: MessageCircle },
+  { id: "stories",     label: "Stories",     icon: Library },
+  { id: "poems",       label: "Poems",       icon: Quote },
+  { id: "particles",   label: "Particles",   icon: Sparkles },
+  { id: "quiz",        label: "Quiz",        icon: Brain },
 ];
 
 // ── Chat panel (Eva chat experience embedded in the notebook) ─────────────
@@ -1031,6 +1033,319 @@ function AlphabetPanel({ studio, loading }: { studio?: ConlangStudioData; loadin
         </div>
       </div>
     </ScrollArea>
+  );
+}
+
+// ── Handwriting panel ─────────────────────────────────────────────────────
+// Shows worked examples of how the conlang would look HAND-WRITTEN: each
+// glyph picks up a tiny seeded rotation, scale, offset and stroke-weight
+// jitter so a passage reads as a person inking the script onto paper, not
+// a vector font. "Reroll" picks a new seed; the style toggle swaps between
+// fine-pen and broad-brush stroke widths.
+function seededHwRand(seed: number): () => number {
+  let s = (seed | 0) >>> 0 || 1;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+type HwStyle = "pen" | "brush" | "quill";
+
+interface HwGlyphProps {
+  svgPath: string;
+  size?: number;
+  seed: number;
+  style: HwStyle;
+  className?: string;
+}
+
+function HandwrittenGlyph({ svgPath, size = 64, seed, style, className = "" }: HwGlyphProps) {
+  const r = seededHwRand(seed);
+  // Per-glyph natural variation — kept small so the glyph stays readable.
+  const rot   = (r() - 0.5) * 7;       // ±3.5° rotation
+  const scale = 0.9  + r() * 0.18;     // 0.9..1.08
+  const dx    = (r() - 0.5) * 4;       // ±2 px
+  const dy    = (r() - 0.5) * 4;       // ±2 px
+  // Style controls base stroke weight + per-glyph jitter range.
+  const baseW = style === "pen" ? 2.6 : style === "quill" ? 3.4 : 4.6;
+  const wJit  = (r() - 0.5) * (style === "brush" ? 1.8 : 1.0);
+  const sw    = Math.max(1.6, baseW + wJit);
+  // Random "ink density" — slight opacity variation reads as wet/dry brush.
+  const op    = style === "brush" ? 0.78 + r() * 0.22 : 0.92 + r() * 0.08;
+  return (
+    <svg viewBox="0 0 100 100" width={size} height={size} className={className} aria-hidden>
+      <g
+        transform={`translate(${50 + dx} ${50 + dy}) rotate(${rot.toFixed(2)}) scale(${scale.toFixed(3)}) translate(-50 -50)`}
+        opacity={op.toFixed(2)}
+      >
+        <path
+          d={svgPath}
+          stroke="currentColor"
+          strokeWidth={sw.toFixed(2)}
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
+    </svg>
+  );
+}
+
+interface HwPassage {
+  id: string;
+  title: string;
+  english: string;        // English version (shown as gloss under each line)
+  buildWords: (studio: ConlangStudioData) => Array<{ symbolIds: string[]; romanization: string; english: string }>;
+}
+
+// Build pseudo-words from raw symbols when no dictionary has been generated
+// yet. Cycles through the symbol list grouping them into word-sized chunks
+// so the Handwriting panel still has something meaningful to show even
+// before the dictionary step has been run in the studio.
+function buildSymbolPseudoWords(
+  studio: ConlangStudioData,
+  count: number,
+  minLen: number,
+  maxLen: number,
+): Array<{ symbolIds: string[]; romanization: string; english: string }> {
+  const syms = studio.symbols ?? [];
+  if (syms.length === 0) return [];
+  const out: Array<{ symbolIds: string[]; romanization: string; english: string }> = [];
+  let cursor = 0;
+  for (let w = 0; w < count; w++) {
+    // Deterministic length based on word index so re-renders stay stable.
+    const len = minLen + ((w * 7 + 3) % (maxLen - minLen + 1));
+    const ids: string[] = [];
+    const romParts: string[] = [];
+    const meaningParts: string[] = [];
+    for (let k = 0; k < len; k++) {
+      const s = syms[cursor % syms.length];
+      cursor++;
+      ids.push(s.id);
+      romParts.push(s.romanization);
+      meaningParts.push(s.meaning);
+    }
+    out.push({
+      symbolIds: ids,
+      romanization: romParts.join(""),
+      english: meaningParts.join("·"),
+    });
+  }
+  return out;
+}
+
+const HW_PASSAGES: HwPassage[] = [
+  {
+    id: "alphabet",
+    title: "Every letter, by hand",
+    english: "The complete alphabet, written out one glyph at a time.",
+    buildWords: (studio) => (studio.symbols ?? []).map(s => ({
+      symbolIds: [s.id],
+      romanization: s.romanization,
+      english: s.meaning,
+    })),
+  },
+  {
+    id: "common",
+    title: "Common words",
+    english: "Twelve everyday words — the kind a learner copies first.",
+    buildWords: (studio) => {
+      const dict = studio.dictionary ?? [];
+      const fromDict = dict
+        .filter(e => e.symbolIds && e.symbolIds.length >= 1 && e.symbolIds.length <= 4)
+        .filter(e => (e.level ?? 1) <= 2)
+        .slice(0, 12)
+        .map(e => ({ symbolIds: e.symbolIds, romanization: e.word, english: e.english }));
+      // If the dictionary hasn't been generated yet, build short pseudo-words
+      // straight from the alphabet so the panel still shows something useful.
+      return fromDict.length > 0 ? fromDict : buildSymbolPseudoWords(studio, 12, 2, 3);
+    },
+  },
+  {
+    id: "fable",
+    title: "A short passage",
+    english: "Twenty words drawn from across the dictionary, like a manuscript snippet.",
+    buildWords: (studio) => {
+      const dict = studio.dictionary ?? [];
+      const out: Array<{ symbolIds: string[]; romanization: string; english: string }> = [];
+      if (dict.length > 0) {
+        // Pick from a spread of levels so the passage feels like real prose,
+        // not just the simplest words. Cap at 20 for one paper-page.
+        const stride = Math.max(1, Math.floor(dict.length / 20));
+        for (let i = 0; i < dict.length && out.length < 20; i += stride) {
+          const e = dict[i];
+          if (!e || !e.symbolIds || e.symbolIds.length === 0) continue;
+          if (e.symbolIds.length > 5) continue;
+          out.push({ symbolIds: e.symbolIds, romanization: e.word, english: e.english });
+        }
+      }
+      return out.length > 0 ? out : buildSymbolPseudoWords(studio, 20, 2, 5);
+    },
+  },
+];
+
+function HandwritingPanel({ studio, loading }: { studio?: ConlangStudioData; loading: boolean }) {
+  const [passageId, setPassageId] = useState<string>("alphabet");
+  const [style, setStyle]         = useState<HwStyle>("pen");
+  const [seedSalt, setSeedSalt]   = useState<number>(1);
+
+  const symMap = useMemo(
+    () => new Map((studio?.symbols ?? []).map(s => [s.id, s])),
+    [studio?.symbols],
+  );
+
+  const passage = HW_PASSAGES.find(p => p.id === passageId) ?? HW_PASSAGES[0];
+  const words = useMemo(
+    () => (studio ? passage.buildWords(studio) : []),
+    [studio, passage],
+  );
+
+  if (loading) {
+    return <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
+  }
+  if (!studio || (studio.symbols ?? []).length === 0) {
+    return <EmptyConlangState what="handwriting" message="Generate your conlang's symbols and dictionary in the studio first — then we can show you what the language looks like written out by hand." />;
+  }
+
+  // Glyph size + spacing tuned so a 20-word passage fits on one page.
+  const glyphSize = 52;
+  const wordGap   = 14;
+  const lineGap   = 22;
+
+  return (
+    <div className="flex-1 flex flex-col min-h-0">
+      <div className="px-4 py-3 border-b border-border/40 bg-card/30 shrink-0 flex flex-wrap items-center gap-3">
+        <h2 className="font-semibold text-sm">Handwriting · {studio.languageName || "your conlang"}</h2>
+        <div className="flex items-center gap-1" data-testid="hw-passage-picker">
+          {HW_PASSAGES.map(p => (
+            <button
+              key={p.id}
+              onClick={() => setPassageId(p.id)}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                passageId === p.id
+                  ? "bg-violet-500/25 text-violet-100 border border-violet-400/40"
+                  : "text-muted-foreground hover:text-foreground border border-transparent"
+              }`}
+              data-testid={`hw-passage-${p.id}`}
+            >
+              {p.title}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1 ml-auto" data-testid="hw-style-picker">
+          {(["pen", "quill", "brush"] as HwStyle[]).map(s => (
+            <button
+              key={s}
+              onClick={() => setStyle(s)}
+              className={`px-2 py-1 rounded text-[10px] font-mono uppercase tracking-wider transition-colors ${
+                style === s ? "bg-amber-500/20 text-amber-100" : "text-muted-foreground hover:text-foreground"
+              }`}
+              data-testid={`hw-style-${s}`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setSeedSalt(x => x + 1)}
+          className="h-7 gap-1.5"
+          data-testid="button-hw-reroll"
+        >
+          <RefreshCcw className="h-3.5 w-3.5" /> Reroll
+        </Button>
+      </div>
+
+      <ScrollArea className="flex-1">
+        <div className="p-4 max-w-4xl mx-auto">
+          <p className="text-xs text-muted-foreground mb-3 italic" data-testid="text-hw-caption">
+            {passage.english}
+          </p>
+
+          {/* "Paper" — warm off-white with faint horizontal rule lines. */}
+          <div
+            className="rounded-xl shadow-md border border-amber-200/40 dark:border-amber-100/10 p-5 sm:p-7"
+            style={{
+              background:
+                "repeating-linear-gradient(to bottom, rgba(120,90,50,0.0) 0px, rgba(120,90,50,0.0) 87px, rgba(120,90,50,0.18) 88px, rgba(120,90,50,0.0) 89px), linear-gradient(180deg, #f7efdc 0%, #f1e6c8 100%)",
+              color: "#2b1d10",
+            }}
+            data-testid="hw-paper"
+          >
+            <div
+              className="flex flex-wrap"
+              style={{ columnGap: wordGap, rowGap: lineGap }}
+            >
+              {words.length === 0 && (
+                <div className="text-sm italic" style={{ color: "#5b4528" }}>
+                  No words available for this passage yet.
+                </div>
+              )}
+              {words.map((w, wi) => (
+                <div
+                  key={`${passage.id}-${wi}`}
+                  className="flex flex-col items-center"
+                  data-testid={`hw-word-${wi}`}
+                >
+                  <div className="flex items-end" style={{ gap: 1 }}>
+                    {w.symbolIds.map((sid, si) => {
+                      const sym = symMap.get(sid);
+                      if (!sym) return null;
+                      // Per-glyph seed mixes passage + word + glyph + reroll
+                      // salt so Reroll changes ALL glyphs but keeps each
+                      // render deterministic between paints.
+                      const seed = ((wi * 131 + si * 17 + seedSalt * 9973) ^
+                                    (sid.split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 0))) >>> 0;
+                      return (
+                        <HandwrittenGlyph
+                          key={`${sid}-${si}`}
+                          svgPath={sym.svgPath}
+                          size={glyphSize}
+                          seed={seed}
+                          style={style}
+                        />
+                      );
+                    })}
+                  </div>
+                  <div
+                    className="text-[10px] font-mono mt-0.5"
+                    style={{ color: "rgba(70,45,15,0.55)" }}
+                  >
+                    {w.romanization}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Signature row + English gloss in caption-style at the bottom. */}
+            <div
+              className="mt-6 pt-4 border-t flex items-baseline justify-between gap-4"
+              style={{ borderColor: "rgba(120,90,50,0.25)" }}
+            >
+              <div className="text-[11px] italic" style={{ color: "#6a4f25" }}>
+                {words.map(w => w.english).join(" · ")}
+              </div>
+              <div
+                className="text-[10px] font-mono uppercase tracking-widest"
+                style={{ color: "rgba(70,45,15,0.45)" }}
+              >
+                {style} · v{seedSalt}
+              </div>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-muted-foreground mt-3 text-center">
+            Each glyph is given a small random rotation, scale, offset and stroke weight to
+            mimic a hand inking the script on paper. Tap <span className="font-medium">Reroll</span> for a new draft.
+          </p>
+        </div>
+      </ScrollArea>
+    </div>
   );
 }
 

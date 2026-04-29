@@ -14,7 +14,7 @@ Preferred communication style: Simple, everyday language.
 - **Visualizations**: Live Ψ Wave Visualizer, State Space Plot, Metric Graphs, Quantum Mind 3D visualization (Three.js with seven layers).
 - **Deep State Panel**: Displays Eva's quantum parameters and includes IBM Quantum Hardware and IonQ Trapped-Ion Bridge panels.
 - **Cognitive and Emotional Customization**: Eva can define self-named cognitive labels and self-chosen HSL colors, labels, and descriptions for emotional responses.
-- **Notebook Page**: A nine-tab notebook for stylus input supporting various drawing tools (Western and East-Asian calligraphy brushes), multi-page workbook functionality, and one-tap PDF export. It also features an embedded Eva chat, Conlang Alphabet, Dictionary, Phrases, Stories, Poems, Particles, and Quiz functionalities.
+- **Notebook Page**: A ten-tab notebook for stylus input supporting various drawing tools (Western and East-Asian calligraphy brushes), multi-page workbook functionality, and one-tap PDF export. It also features an embedded Eva chat, Conlang Alphabet, Handwriting (parchment-style hand-inked previews with pen/quill/brush style toggle and Reroll), Dictionary, Phrases, Stories, Poems, Particles, and Quiz functionalities.
 - **Conlang Features**: Includes a Conlang Page for live view, a Conlang Keyboard for chat, Voice Chat, and Phrases Tab. Features a per-language ornament system and a user-directed language creation tool without LLM dependency, generating unique SVG characters, grammar rules, and a dictionary with ~70 language inspirations and 10 distinct script families.
 
 ### Backend
