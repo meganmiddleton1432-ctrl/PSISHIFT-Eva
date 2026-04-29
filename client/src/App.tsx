@@ -31,6 +31,7 @@ import ConlangVoice from "@/pages/conlang-voice";
 import ConlangRooms from "@/pages/conlang-rooms";
 import Glyph from "@/pages/glyph";
 import Notebook from "@/pages/notebook";
+import DopamineQuest from "@/pages/dopamine-quest";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
 import { Zap, LogOut, Loader2 } from "lucide-react";
@@ -59,6 +60,7 @@ function Router() {
       <Route path="/conlang-keyboard" component={ConlangKeyboard} />
       <Route path="/conlang-voice" component={ConlangVoice} />
       <Route path="/notebook" component={Notebook} />
+      <Route path="/dopamine-quest" component={DopamineQuest} />
       <Route component={NotFound} />
     </Switch>
   );
