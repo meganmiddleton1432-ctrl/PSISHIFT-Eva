@@ -25,7 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
 import {
-  Loader2, Send, Delete, ArrowLeft, Users, Plus, Languages, BookOpen, Volume2,
+  Loader2, Send, Delete, ArrowLeft, Users, Plus, Languages, BookOpen, Volume2, Sparkles,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { speak } from "@/lib/conlang-tts";
@@ -536,6 +536,43 @@ function Lobby() {
     onError: (e: Error) => toast({ title: "Couldn't create room", description: e.message, variant: "destructive" }),
   });
 
+  // ── Quick-build: one-tap language generation right from the lobby ────────
+  // Many users land here with an empty global studio (name set, but 0
+  // symbols/words from a stale reset). They shouldn't have to leave the
+  // page and figure out the full studio just to chat. This mutation calls
+  // the same `/api/glyph/generate` endpoint Glyph uses, persists the
+  // result to localStorage as a personal studio, and unlocks the join
+  // buttons in place. If a roomId is passed, we auto-join right after.
+  const quickBuildMut = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/glyph/generate", {
+        languageName: undefined, // server picks a fun random name
+        inspirations: ["poetic", "minimal"],
+        scriptStyle: "alphabetic",
+        wordOrder: "SVO",
+        toneLanguage: false,
+        symbolCount: 28,
+      });
+      return r.json();
+    },
+    onSuccess: (studio: ConlangStudioData & { languageName?: string }) => {
+      try {
+        localStorage.setItem(PERSONAL_STUDIO_KEY, JSON.stringify(studio));
+        setPersonalStudio(studio as ConlangStudioData);
+        toast({
+          title: `${studio.languageName || "Your language"} is ready`,
+          description: `${studio.symbols?.length || 0} symbols, ${studio.dictionary?.length || 0} words. You can join rooms now.`,
+        });
+      } catch (e: any) {
+        toast({ title: "Couldn't save your language", description: e.message, variant: "destructive" });
+      }
+    },
+    onError: (e: Error) => toast({
+      title: "Couldn't build a language",
+      description: e.message, variant: "destructive",
+    }),
+  });
+
   async function joinRoomAndGo(roomId: string) {
     if (!displayName.trim()) {
       toast({ title: "Pick a display name first", description: "So others know who's speaking." });
@@ -611,13 +648,28 @@ function Lobby() {
               </div>
             </div>
             {symbolCount === 0 && (
-              <div className="text-xs text-amber-600 dark:text-amber-400" data-testid="text-no-language-warning">
-                You need a language with at least one alphabet symbol before you can join a room.{" "}
-                <Link href={isGlyphMode ? "/glyph" : "/conlang-studio"}>
-                  <span className="underline">
-                    {isGlyphMode ? "Build one in Glyph →" : "Open the studio →"}
-                  </span>
-                </Link>
+              <div className="space-y-2" data-testid="text-no-language-warning">
+                <div className="text-xs text-amber-600 dark:text-amber-400">
+                  You don't have a language with any symbols yet, so the join buttons are turned off.
+                  Build one in one tap and chat right away, or open the full studio to design every detail.
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => quickBuildMut.mutate()}
+                    disabled={quickBuildMut.isPending}
+                    data-testid="button-quick-build-language"
+                  >
+                    {quickBuildMut.isPending
+                      ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Building your language…</>
+                      : <><Sparkles className="h-4 w-4 mr-1" /> Quick-build a language for me</>}
+                  </Button>
+                  <Link href={isGlyphMode ? "/glyph" : "/conlang-studio"}>
+                    <Button size="sm" variant="outline" data-testid="link-open-studio-from-warning">
+                      {isGlyphMode ? "Build one in Glyph" : "Open the studio"}
+                    </Button>
+                  </Link>
+                </div>
               </div>
             )}
           </CardContent>

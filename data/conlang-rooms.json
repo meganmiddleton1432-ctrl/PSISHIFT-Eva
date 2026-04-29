@@ -325,6 +325,12 @@
           "displayName": "Smoke",
           "snapshotId": "610ca8ef43a6709b",
           "joinedAt": 1777498617748
+        },
+        {
+          "userId": "3f149357-6589-4020-ac5e-fea49ad6dc86",
+          "displayName": "Guest-5BK9",
+          "snapshotId": "7bbade8dabd659d3",
+          "joinedAt": 1777500666320
         }
       ],
       "messages": []
