@@ -13,10 +13,11 @@ import {
   ArrowLeft, Volume2, Loader2, Download, RotateCcw, Globe,
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
   Zap, Atom, AlertTriangle, ChevronDown, ChevronUp, Keyboard, Mic,
-  MessageCircle, Hash, Play, Square, FileDown, Library, Quote,
+  MessageCircle, Hash, Play, Square, FileDown, Library, Quote, Brain,
 } from "lucide-react";
 import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
 import { StoriesPanel, PoemsPanel } from "@/components/conlang-content-panels";
+import { FlashcardsPanel } from "@/components/conlang-flashcards";
 import {
   downloadAlphabetPdf,
   downloadGrammarPdf,
@@ -956,7 +957,7 @@ const LEVEL_COLORS: Record<number, string> = {
 
 // ── Main page ──────────────────────────────────────────────────────────────
 
-type Tab = "setup" | "alphabet" | "characters" | "grammar" | "particles" | "dictionary" | "function-words" | "phrases" | "stories" | "poems" | "translator";
+type Tab = "setup" | "alphabet" | "characters" | "grammar" | "particles" | "dictionary" | "function-words" | "phrases" | "stories" | "poems" | "flashcards" | "translator";
 
 const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
   { id: "setup",          icon: Settings2,    label: "Setup"          },
@@ -969,6 +970,7 @@ const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
   { id: "phrases",        icon: MessageCircle,label: "Phrases"        },
   { id: "stories",        icon: Library,      label: "Stories"        },
   { id: "poems",          icon: Quote,        label: "Poems"          },
+  { id: "flashcards",     icon: Brain,        label: "Flashcards"     },
   { id: "translator",     icon: Globe,        label: "Translator"     },
 ];
 
@@ -2227,6 +2229,15 @@ export default function ConlangStudioPage() {
         {/* POEMS */}
         <div className={`absolute inset-0 flex flex-col ${tab === "poems" ? "" : "hidden"}`} data-testid="panel-poems">
           <PoemsPanel studio={studio as any} loading={false} />
+        </div>
+
+        {/* FLASHCARDS */}
+        <div className={`absolute inset-0 flex flex-col ${tab === "flashcards" ? "" : "hidden"}`} data-testid="panel-flashcards">
+          <FlashcardsPanel
+            studio={studio as any}
+            loading={false}
+            speak={(text, lang) => speak(text, lang as any)}
+          />
         </div>
 
         {/* TRANSLATOR */}

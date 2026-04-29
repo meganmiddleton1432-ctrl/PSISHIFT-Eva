@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -31,17 +31,27 @@ export type TToken = {
 };
 
 function EmptyConlangState({ message, what }: { message: string; what: string }) {
+  const [location] = useLocation();
+  // When the user is already inside the studio, sending them to the studio
+  // is confusing — point them at the Dictionary tab they actually need.
+  const inStudio = location.startsWith("/conlang-studio");
   return (
     <div className="flex-1 flex items-center justify-center p-6" data-testid={`empty-${what}`}>
       <div className="max-w-md text-center space-y-3">
         <Sparkles className="h-10 w-10 mx-auto text-violet-400/60" />
         <h2 className="text-base font-semibold">No {what} yet</h2>
         <p className="text-sm text-muted-foreground">{message}</p>
-        <Link href="/conlang-studio">
-          <Button size="sm" className="gap-1.5 mt-2" data-testid={`button-go-studio-${what}`}>
-            <Sparkles className="h-3.5 w-3.5" /> Open Conlang Studio
-          </Button>
-        </Link>
+        {inStudio ? (
+          <p className="text-xs text-violet-400/80 mt-2" data-testid={`hint-go-dict-${what}`}>
+            Open the Dictionary tab and click "Generate dictionary" to unlock {what}.
+          </p>
+        ) : (
+          <Link href="/conlang-studio">
+            <Button size="sm" className="gap-1.5 mt-2" data-testid={`button-go-studio-${what}`}>
+              <Sparkles className="h-3.5 w-3.5" /> Open Conlang Studio
+            </Button>
+          </Link>
+        )}
       </div>
     </div>
   );

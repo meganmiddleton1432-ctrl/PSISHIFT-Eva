@@ -288,10 +288,78 @@ function humanCubic(x1: number, y1: number, c1x: number, c1y: number, c2x: numbe
   return `M ${f2(sx)},${f2(sy)} C ${f2(c1xw)},${f2(c1yw)} ${f2(c2xw)},${f2(c2yw)} ${f2(ex)},${f2(ey)}`;
 }
 
+// Detect adjacent pairs of arc strokes that share center+radius and whose
+// combined sweep covers a full circle (>= 300 degrees). These visually read
+// as one big hollow ring even though they're two separate strokes (dual
+// half-moon yin-style, dwennimmen, etc.). Mark them so compileSvgPath can
+// substitute them with a stylized petal cluster instead.
+// Returns a map: each flagged arc index -> the index that should "own" the
+// petal cluster emission for this pair. Both halves point at the same owner
+// (the lower index), so a single petal cluster is emitted regardless of how
+// jitter shifted the two halves' centers.
+function flagFullCirclePairs(strokes: ConlangStroke[]): Map<number, number> {
+  const flagged = new Map<number, number>();
+  for (let i = 0; i < strokes.length - 1; i++) {
+    if (flagged.has(i)) continue;
+    const a = strokes[i], b = strokes[i + 1];
+    if (a.type !== 'arc' || b.type !== 'arc') continue;
+    const ar = a.r ?? 0, br = b.r ?? 0;
+    if (ar < 8 || br < 8) continue;
+    // Tolerance for jitter from applyStyleHint — strokes can drift by a
+    // few units yet still visually overlap into one ring.
+    const POS_TOL = 6, R_TOL = 2;
+    if (Math.abs((a.cx ?? 0) - (b.cx ?? 0)) > POS_TOL) continue;
+    if (Math.abs((a.cy ?? 0) - (b.cy ?? 0)) > POS_TOL) continue;
+    if (Math.abs(ar - br) > R_TOL) continue;
+    const aSweep = Math.abs((a.endAngle ?? 90) - (a.startAngle ?? -90));
+    const bSweep = Math.abs((b.endAngle ?? 90) - (b.startAngle ?? -90));
+    if (aSweep + bSweep >= 300) {
+      flagged.set(i, i);
+      flagged.set(i + 1, i);
+    }
+  }
+  return flagged;
+}
+
+function petalCluster(cx: number, cy: number, r: number): string {
+  // 6 short tangent ticks evenly spaced around a circle. Reads as a
+  // deliberate ornament rather than an unfinished outline.
+  const ticks = 6;
+  const tickLen = Math.max(2.4, Math.min(r * 0.32, 6.0));
+  const segs: string[] = [];
+  for (let i = 0; i < ticks; i++) {
+    const ang = ((360 * i) / ticks) * Math.PI / 180;
+    const x0 = cx + Math.cos(ang) * (r - tickLen / 2);
+    const y0 = cy + Math.sin(ang) * (r - tickLen / 2);
+    const x1 = cx + Math.cos(ang) * (r + tickLen / 2);
+    const y1 = cy + Math.sin(ang) * (r + tickLen / 2);
+    segs.push(`M ${f2(x0)},${f2(y0)} L ${f2(x1)},${f2(y1)}`);
+  }
+  return segs.join(' ');
+}
+
 export function compileSvgPath(strokes: ConlangStroke[]): string {
   const parts: string[] = [];
+  const fullCirclePairs = flagFullCirclePairs(strokes);
+  const emittedOwners = new Set<number>();
 
-  for (const s of strokes) {
+  for (let idx = 0; idx < strokes.length; idx++) {
+    const s = strokes[idx];
+    // If this arc is half of a same-center matched pair forming a full
+    // circle, substitute one petal cluster for the pair. Both halves of
+    // the pair point at the same owner index; only the first occurrence
+    // emits the petal cluster, so the second arc is silently skipped.
+    if (s.type === 'arc' && fullCirclePairs.has(idx)) {
+      const owner = fullCirclePairs.get(idx)!;
+      if (!emittedOwners.has(owner)) {
+        emittedOwners.add(owner);
+        const o = strokes[owner];
+        parts.push(petalCluster(o.cx ?? 50, o.cy ?? 50, o.r ?? 25));
+      }
+      continue;
+    }
+
+
     switch (s.type) {
       case 'line': {
         const x1 = s.x1 ?? 20, y1 = s.y1 ?? 20, x2 = s.x2 ?? 80, y2 = s.y2 ?? 80;
@@ -312,7 +380,28 @@ export function compileSvgPath(strokes: ConlangStroke[]): string {
       case 'arc': {
         const cx = s.cx ?? 50, cy = s.cy ?? 50, r = s.r ?? 25;
         const sa = s.startAngle ?? -90, ea = s.endAngle ?? 90;
-        parts.push(arcPath(cx, cy, r, sa, ea));
+        const sweep = Math.abs(ea - sa);
+        // Big near-full circles (>= 300 degrees of sweep, radius >= 8) used to
+        // render as a hollow placeholder ring with fill="none". Replace them
+        // with a stylized "petal cluster": 6 short tangent ticks evenly spaced
+        // around the circle. Reads as a deliberate ornament instead of an
+        // unfinished outline.
+        if (sweep >= 300 && r >= 8) {
+          const ticks = 6;
+          const tickLen = Math.max(2.4, Math.min(r * 0.32, 6.0));
+          const segs: string[] = [];
+          for (let i = 0; i < ticks; i++) {
+            const ang = (sa + (sweep * i) / ticks) * Math.PI / 180;
+            const x0 = cx + Math.cos(ang) * (r - tickLen / 2);
+            const y0 = cy + Math.sin(ang) * (r - tickLen / 2);
+            const x1 = cx + Math.cos(ang) * (r + tickLen / 2);
+            const y1 = cy + Math.sin(ang) * (r + tickLen / 2);
+            segs.push(`M ${f2(x0)},${f2(y0)} L ${f2(x1)},${f2(y1)}`);
+          }
+          parts.push(segs.join(' '));
+        } else {
+          parts.push(arcPath(cx, cy, r, sa, ea));
+        }
         break;
       }
       case 'dot': {
@@ -347,8 +436,25 @@ export function compileSvgPath(strokes: ConlangStroke[]): string {
       }
       case 'loop': {
         const cx = s.cx ?? 50, cy = s.cy ?? 50;
-        const rx = s.r ?? 14, ry = (s.r ?? 14) * 0.7;
-        parts.push(`M ${cx},${cy - ry} C ${cx + rx},${cy - ry} ${cx + rx},${cy + ry} ${cx},${cy + ry} C ${cx - rx},${cy + ry} ${cx - rx},${cy - ry} ${cx},${cy - ry} Z`);
+        const baseR = s.r ?? 14;
+        const rx = baseR, ry = baseR * 0.7;
+        // Big closed ovals (r >= 10) used to render as hollow placeholder
+        // ellipses with fill="none". Keep small loops (r < 10) as proper
+        // closed curls (real script element), but break large loops into
+        // an open near-loop with a deliberate gap so they read as a
+        // calligraphic curl rather than an unfinished ring.
+        if (baseR >= 10) {
+          // Open curl: 270-degree spiral with a small inward hook at the
+          // end so it doesn't look like a broken ring.
+          const ax = cx + rx * 0.85, ay = cy - ry * 0.5;
+          parts.push(
+            `M ${cx},${cy - ry} ` +
+            `C ${cx + rx},${cy - ry} ${cx + rx},${cy + ry} ${cx},${cy + ry} ` +
+            `C ${cx - rx},${cy + ry} ${cx - rx},${cy - ry * 0.5} ${ax},${ay}`
+          );
+        } else {
+          parts.push(`M ${cx},${cy - ry} C ${cx + rx},${cy - ry} ${cx + rx},${cy + ry} ${cx},${cy + ry} C ${cx - rx},${cy + ry} ${cx - rx},${cy - ry} ${cx},${cy - ry} Z`);
+        }
         break;
       }
       case 'sweep': {

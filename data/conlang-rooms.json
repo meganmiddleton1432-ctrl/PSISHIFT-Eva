@@ -331,6 +331,12 @@
           "displayName": "Guest-5BK9",
           "snapshotId": "7bbade8dabd659d3",
           "joinedAt": 1777500666320
+        },
+        {
+          "userId": "2c09f3fb-98b5-46fa-b4d5-b67b701ad9a0",
+          "displayName": "Guest-BLBI",
+          "snapshotId": "563998189e096853",
+          "joinedAt": 1777505684536
         }
       ],
       "messages": []

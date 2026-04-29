@@ -108,8 +108,11 @@ export interface ConlangStudioData {
  *  v5: every existing glyph gets `composeForStyle` layered on top so that
  *  the stored alphabet visually expresses its chosen script style
  *  (shirorekha bar for abugida, oval cartouche for hieroglyphic, vertical
- *  stave + branches for runic, block frame for featural, etc.). */
-const GLYPH_COMPLEXITY_VERSION = 5;
+ *  stave + branches for runic, block frame for featural, etc.).
+ *  v6: re-compile every existing svgPath through the updated
+ *  `compileSvgPath` so big hollow placeholder rings/loops are converted
+ *  into stylized petal-clusters and open curls. */
+const GLYPH_COMPLEXITY_VERSION = 6;
 
 // ── Persistence ────────────────────────────────────────────────────────────
 
@@ -751,6 +754,10 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
       const symRng = seededRng(idx * 6521 + 98317 + (sym.id.length * 131));
       next = composeForStyle(next, scriptStyle, symRng, family, inspirations);
     }
+    // v5→6: strokes themselves don't change, but the svgPath compiler now
+    // converts big full-circle arcs / large loops into petal-clusters and
+    // open curls instead of hollow placeholder rings. Recompile every
+    // path so existing symbols pick up the new visual.
     return { ...sym, strokes: next, svgPath: compileSvgPath(next) };
   });
   const migrated: ConlangStudioData = {
