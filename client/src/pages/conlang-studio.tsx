@@ -1640,7 +1640,7 @@ export default function ConlangStudioPage() {
                   <p className="text-xs text-muted-foreground mb-3">
                     {translatorView === "roman"
                       ? "Click any word to hear it · open a word to see its glyphs and details"
-                      : "Click any glyph to see its sound and meaning · click a word to hear the whole word"}
+                      : "Click any glyph to see its sound and meaning · click a word to hear the whole word · the source word in your language appears below each glyph group"}
                   </p>
                   <div className="p-4 rounded-2xl bg-card/60 border border-border/40 font-mono text-base leading-loose">
                     {tokens.map((tok, i) => {
@@ -1652,6 +1652,11 @@ export default function ConlangStudioPage() {
                       const tokSyms = (tok.symbolIds ?? [])
                         .map(id => symbolMap.get(id))
                         .filter((s): s is StudioSymbol => !!s);
+
+                      // Interlinear gloss: prefer the original source word (preserves
+                      // capitalization and inflection from the input page), fall back
+                      // to the dictionary's stored English meaning.
+                      const sourceGloss = (tok.original?.trim() || tok.english || "").replace(/^[.,!?;:'"()[\]{}\-—]+|[.,!?;:'"()[\]{}\-—]+$/g, "");
 
                       if (tok.known && tokSyms.length > 0) {
                         const openWordPopup = () => {
@@ -1686,6 +1691,19 @@ export default function ConlangStudioPage() {
                             )}
                             {showRoman && (
                               <span className={`text-violet-400 text-[11px] underline underline-offset-2 decoration-dotted ${showGlyphs ? "mt-1" : ""}`}>{tok.conlang}</span>
+                            )}
+                            {/* Interlinear source-language gloss — always shown when
+                                glyphs are visible so the reader can see, at a glance,
+                                which word in the original page each glyph cluster
+                                stands for. Hidden in pure-roman view to avoid
+                                doubling up the textual line. */}
+                            {showGlyphs && sourceGloss && (
+                              <span
+                                className="text-muted-foreground text-[10px] italic mt-0.5 max-w-[110px] text-center break-words leading-tight"
+                                data-testid={`token-source-${i}`}
+                              >
+                                {sourceGloss}
+                              </span>
                             )}
                           </span>
                         );

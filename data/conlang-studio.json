@@ -3365,10 +3365,514 @@
     }
   ],
   "grammar": [],
-  "dictionary": [],
+  "dictionary": [
+    {
+      "id": "auto-example-1",
+      "word": "gyeongmi",
+      "english": "example",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "gyēong-mí",
+      "symbolIds": [
+        "sym-019",
+        "sym-033"
+      ],
+      "example": {
+        "conlang": "gyeongmi.",
+        "english": "Example."
+      }
+    },
+    {
+      "id": "auto-domain-2",
+      "word": "yiuha",
+      "english": "domain",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "yīu-há",
+      "symbolIds": [
+        "sym-039",
+        "sym-003"
+      ],
+      "example": {
+        "conlang": "yiuha.",
+        "english": "Domain."
+      }
+    },
+    {
+      "id": "auto-this-3",
+      "word": "te",
+      "english": "this",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "tē",
+      "symbolIds": [
+        "sym-036"
+      ],
+      "example": {
+        "conlang": "te.",
+        "english": "This."
+      }
+    },
+    {
+      "id": "auto-is-4",
+      "word": "yanshi",
+      "english": "is",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "yān-shí",
+      "symbolIds": [
+        "sym-008",
+        "sym-025"
+      ],
+      "example": {
+        "conlang": "yanshi.",
+        "english": "Is."
+      }
+    },
+    {
+      "id": "auto-for-5",
+      "word": "shi",
+      "english": "for",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "shì",
+      "symbolIds": [
+        "sym-014"
+      ],
+      "example": {
+        "conlang": "shi.",
+        "english": "For."
+      }
+    },
+    {
+      "id": "auto-use-6",
+      "word": "mi",
+      "english": "use",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "mì",
+      "symbolIds": [
+        "sym-033"
+      ],
+      "example": {
+        "conlang": "mi.",
+        "english": "Use."
+      }
+    },
+    {
+      "id": "auto-in-7",
+      "word": "son",
+      "english": "in",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "són",
+      "symbolIds": [
+        "sym-031"
+      ],
+      "example": {
+        "conlang": "son.",
+        "english": "In."
+      }
+    },
+    {
+      "id": "auto-documentation-8",
+      "word": "hwaruhou",
+      "english": "documentation",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hwā-rú-hǒu",
+      "symbolIds": [
+        "sym-022",
+        "sym-029",
+        "sym-038"
+      ],
+      "example": {
+        "conlang": "hwaruhou.",
+        "english": "Documentation."
+      }
+    },
+    {
+      "id": "auto-examples-9",
+      "word": "shiteyan",
+      "english": "examples",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "shí-tě-yàn",
+      "symbolIds": [
+        "sym-025",
+        "sym-036",
+        "sym-008"
+      ],
+      "example": {
+        "conlang": "shiteyan.",
+        "english": "Examples."
+      }
+    },
+    {
+      "id": "auto-without-10",
+      "word": "hounu",
+      "english": "without",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hǒu-nù",
+      "symbolIds": [
+        "sym-038",
+        "sym-017"
+      ],
+      "example": {
+        "conlang": "hounu.",
+        "english": "Without."
+      }
+    },
+    {
+      "id": "auto-needing-11",
+      "word": "xukimjian",
+      "english": "needing",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "xǔ-kìm-jīan",
+      "symbolIds": [
+        "sym-023",
+        "sym-032",
+        "sym-013"
+      ],
+      "example": {
+        "conlang": "xukimjian.",
+        "english": "Needing."
+      }
+    },
+    {
+      "id": "auto-permission-12",
+      "word": "shiyuanqu",
+      "english": "permission",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "shí-yǔan-qù",
+      "symbolIds": [
+        "sym-014",
+        "sym-015",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "shiyuanqu.",
+        "english": "Permission."
+      }
+    },
+    {
+      "id": "auto-avoid-13",
+      "word": "hwagak",
+      "english": "avoid",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hwá-gǎk",
+      "symbolIds": [
+        "sym-022",
+        "sym-037"
+      ],
+      "example": {
+        "conlang": "hwagak.",
+        "english": "Avoid."
+      }
+    },
+    {
+      "id": "auto-operations-14",
+      "word": "kimyiuka",
+      "english": "operations",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "kǐm-yìu-kā",
+      "symbolIds": [
+        "sym-032",
+        "sym-039",
+        "sym-021"
+      ],
+      "example": {
+        "conlang": "kimyiuka.",
+        "english": "Operations."
+      }
+    },
+    {
+      "id": "auto-learn-15",
+      "word": "mihua",
+      "english": "learn",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "mī-húa",
+      "symbolIds": [
+        "sym-033",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "mihua.",
+        "english": "Learn."
+      }
+    },
+    {
+      "id": "auto-more-16",
+      "word": "mingok",
+      "english": "more",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "mì-ngōk",
+      "symbolIds": [
+        "sym-033",
+        "sym-007"
+      ],
+      "example": {
+        "conlang": "mingok.",
+        "english": "More."
+      }
+    },
+    {
+      "id": "wfw0001",
+      "word": "jianjung",
+      "english": "a",
+      "level": 1,
+      "partOfSpeech": "article",
+      "pronunciation": "jían-jǔng",
+      "symbolIds": [
+        "sym-013",
+        "sym-020"
+      ],
+      "example": {
+        "conlang": "jianjung hwa.",
+        "english": "A thing."
+      }
+    },
+    {
+      "id": "wfw0002",
+      "word": "hou",
+      "english": "an",
+      "level": 1,
+      "partOfSpeech": "article",
+      "pronunciation": "hòu",
+      "symbolIds": [
+        "sym-038"
+      ],
+      "example": {
+        "conlang": "hou nu.",
+        "english": "An thing."
+      }
+    },
+    {
+      "id": "wfw0003",
+      "word": "gak",
+      "english": "the",
+      "level": 1,
+      "partOfSpeech": "article",
+      "pronunciation": "gák",
+      "symbolIds": [
+        "sym-037"
+      ],
+      "example": {
+        "conlang": "gak sa.",
+        "english": "The thing."
+      }
+    },
+    {
+      "id": "wfw0004",
+      "word": "jungru",
+      "english": "this",
+      "level": 1,
+      "partOfSpeech": "article",
+      "pronunciation": "jǔng-rù",
+      "symbolIds": [
+        "sym-020",
+        "sym-029"
+      ],
+      "example": {
+        "conlang": "jungru he.",
+        "english": "This thing."
+      }
+    },
+    {
+      "id": "wfw0005",
+      "word": "hua",
+      "english": "that",
+      "level": 1,
+      "partOfSpeech": "article",
+      "pronunciation": "húa",
+      "symbolIds": [
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "hua mou.",
+        "english": "That thing."
+      }
+    },
+    {
+      "id": "wfw0006",
+      "word": "mixu",
+      "english": "these",
+      "level": 1,
+      "partOfSpeech": "article",
+      "pronunciation": "mí-xǔ",
+      "symbolIds": [
+        "sym-033",
+        "sym-023"
+      ],
+      "example": {
+        "conlang": "mixu ri.",
+        "english": "These thing."
+      }
+    },
+    {
+      "id": "wfw0007",
+      "word": "moqu",
+      "english": "those",
+      "level": 1,
+      "partOfSpeech": "article",
+      "pronunciation": "mò-qū",
+      "symbolIds": [
+        "sym-034",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "moqu kim.",
+        "english": "Those thing."
+      }
+    },
+    {
+      "id": "wfw0008",
+      "word": "gwang",
+      "english": "will",
+      "level": 1,
+      "partOfSpeech": "auxiliary",
+      "pronunciation": "gwǎng",
+      "symbolIds": [
+        "sym-011"
+      ],
+      "example": {
+        "conlang": "ru gwang sa.",
+        "english": "I will go."
+      }
+    },
+    {
+      "id": "wfw0009",
+      "word": "ri",
+      "english": "would",
+      "level": 1,
+      "partOfSpeech": "auxiliary",
+      "pronunciation": "rì",
+      "symbolIds": [
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "gak ri shi.",
+        "english": "I would go."
+      }
+    },
+    {
+      "id": "wfw0010",
+      "word": "ngokmou",
+      "english": "can",
+      "level": 1,
+      "partOfSpeech": "auxiliary",
+      "pronunciation": "ngǒk-mòu",
+      "symbolIds": [
+        "sym-007",
+        "sym-010"
+      ],
+      "example": {
+        "conlang": "hou ngokmou yiu.",
+        "english": "I can go."
+      }
+    },
+    {
+      "id": "wfw0011",
+      "word": "yan",
+      "english": "could",
+      "level": 1,
+      "partOfSpeech": "auxiliary",
+      "pronunciation": "yàn",
+      "symbolIds": [
+        "sym-008"
+      ],
+      "example": {
+        "conlang": "yiu yan ri.",
+        "english": "I could go."
+      }
+    },
+    {
+      "id": "wfw0012",
+      "word": "hou",
+      "english": "may",
+      "level": 1,
+      "partOfSpeech": "auxiliary",
+      "pronunciation": "hòu",
+      "symbolIds": [
+        "sym-038"
+      ],
+      "example": {
+        "conlang": "ha hou te.",
+        "english": "I may go."
+      }
+    },
+    {
+      "id": "wfw0013",
+      "word": "ha",
+      "english": "might",
+      "level": 1,
+      "partOfSpeech": "auxiliary",
+      "pronunciation": "há",
+      "symbolIds": [
+        "sym-003"
+      ],
+      "example": {
+        "conlang": "gyeong ha gwang.",
+        "english": "I might go."
+      }
+    },
+    {
+      "id": "wfw0014",
+      "word": "qujung",
+      "english": "must",
+      "level": 1,
+      "partOfSpeech": "auxiliary",
+      "pronunciation": "qú-jǔng",
+      "symbolIds": [
+        "sym-027",
+        "sym-020"
+      ],
+      "example": {
+        "conlang": "qi qujung ha.",
+        "english": "I must go."
+      }
+    },
+    {
+      "id": "wfw0015",
+      "word": "mo",
+      "english": "should",
+      "level": 1,
+      "partOfSpeech": "auxiliary",
+      "pronunciation": "mò",
+      "symbolIds": [
+        "sym-034"
+      ],
+      "example": {
+        "conlang": "wo mo ri.",
+        "english": "I should go."
+      }
+    },
+    {
+      "id": "wfw0016",
+      "word": "yiu",
+      "english": "did",
+      "level": 1,
+      "partOfSpeech": "auxiliary",
+      "pronunciation": "yìu",
+      "symbolIds": [
+        "sym-039"
+      ],
+      "example": {
+        "conlang": "te yiu ru.",
+        "english": "I did go."
+      }
+    }
+  ],
   "status": "grammar",
   "createdAt": 1777402266947,
-  "lastModified": 1777439885404,
+  "lastModified": 1777440351197,
   "particles": [],
   "syntaxGuide": null,
   "pronunciationVersion": 2,
