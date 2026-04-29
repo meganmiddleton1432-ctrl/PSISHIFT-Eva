@@ -126,71 +126,78 @@ function arcPath(cx: number, cy: number, r: number, startDeg: number, endDeg: nu
 
 // Compile a single ornament mark centered at (cx, cy) with footprint ~r.
 // Returns an SVG path data fragment (caller stitches them together).
-// Shapes are intentionally tiny and crisp — a glyph ornament, never a blob.
+//
+// IMPORTANT: every ornament here is rendered as an OPEN PATH (no `Z` /
+// no closed loops). The Glyph component renders all symbol paths with
+// `fill="none" stroke="currentColor" strokeWidth=4`, which means any
+// closed shape smaller than ~4 viewBox units fills itself in visually
+// (the two stroked sides overlap into a solid black blob). That is
+// exactly the "big dots" the user complained about. By emitting open
+// strokes — short ticks, opens curves, +, x, ‵ — we get crisp glyph
+// ornaments at the same stroke weight as the rest of the script and
+// nothing ever blobs, regardless of how small `r` is.
 function compileMark(cx: number, cy: number, r: number, shape: MarkShape): string {
   const f = (n: number) => n.toFixed(2);
+  // Most ornaments live in a ~2.0 viewBox-unit half-extent. Keep the
+  // arms small enough that even at strokeWidth=4 the mark reads as a
+  // flick of the pen, never as a filled disc.
+  const a = Math.max(1.6, Math.min(r * 0.9, 2.4));
   switch (shape) {
     case 'diamond': {
-      // 4-point rhombus, slightly taller than wide for elegance
-      const w = r, h = r * 1.15;
-      return `M ${f(cx)},${f(cy - h)} L ${f(cx + w)},${f(cy)} L ${f(cx)},${f(cy + h)} L ${f(cx - w)},${f(cy)} Z`;
+      // Small open ◇ drawn as 3 connected segments (4th side left open).
+      return `M ${f(cx)},${f(cy - a)} L ${f(cx + a)},${f(cy)} L ${f(cx)},${f(cy + a)} L ${f(cx - a)},${f(cy)}`;
     }
     case 'teardrop': {
-      // Brush dian — pointed top-left, fat bottom-right (CJK feel)
-      const a = r * 0.9, b = r * 1.4;
-      return `M ${f(cx - a)},${f(cy - a)} Q ${f(cx + b)},${f(cy - b * 0.4)} ${f(cx + b * 0.6)},${f(cy + b * 0.7)} Q ${f(cx - a * 0.4)},${f(cy + b * 0.6)} ${f(cx - a)},${f(cy - a)} Z`;
+      // CJK 點 / dian: a single brush-dian comma stroke (open Q curve).
+      return `M ${f(cx - a * 0.6)},${f(cy - a * 0.6)} Q ${f(cx + a)},${f(cy - a * 0.2)} ${f(cx + a * 0.6)},${f(cy + a)}`;
     }
     case 'tick': {
-      // Short angled stroke (kana comma feel) — drawn as a tapered wedge
-      const dx = r * 1.4, dy = r * 1.2;
-      return `M ${f(cx - dx * 0.4)},${f(cy - dy)} L ${f(cx + dx)},${f(cy + dy * 0.2)} L ${f(cx + dx * 0.4)},${f(cy + dy)} Z`;
+      // Kana-style comma — a short angled flick.
+      return `M ${f(cx - a * 0.4)},${f(cy - a)} L ${f(cx + a)},${f(cy + a * 0.4)}`;
     }
     case 'crescent': {
-      // Open crescent — outer arc minus inner arc, opens upward
-      const ro = r * 1.3, ri = r * 0.85;
-      return `M ${f(cx - ro)},${f(cy)} A ${f(ro)},${f(ro)} 0 0 1 ${f(cx + ro)},${f(cy)} A ${f(ri)},${f(ri)} 0 0 0 ${f(cx - ri)},${f(cy)} Z`
-        .replace(/ A ([\d.-]+),([\d.-]+) /g, ' A $1 $2 '); // some renderers prefer space-separated radii
+      // Indic/Arabic vowel mark — small open upward arc.
+      return `M ${f(cx - a)},${f(cy)} A ${f(a)},${f(a)} 0 0 1 ${f(cx + a)},${f(cy)}`;
     }
     case 'star4': {
-      // 4-pointed sparkle — two concave arms
-      const o = r * 1.4, i = r * 0.45;
-      return `M ${f(cx)},${f(cy - o)} L ${f(cx + i)},${f(cy - i)} L ${f(cx + o)},${f(cy)} L ${f(cx + i)},${f(cy + i)} L ${f(cx)},${f(cy + o)} L ${f(cx - i)},${f(cy + i)} L ${f(cx - o)},${f(cy)} L ${f(cx - i)},${f(cy - i)} Z`;
+      // 4-pointed sparkle — two crossed lines (✦ skeleton, not filled).
+      const o = a * 1.1;
+      return `M ${f(cx)},${f(cy - o)} L ${f(cx)},${f(cy + o)} M ${f(cx - o)},${f(cy)} L ${f(cx + o)},${f(cy)}`;
     }
     case 'bar': {
-      // Tiny horizontal bar — Devanagari matra
-      const w = r * 1.8, h = r * 0.55;
-      return `M ${f(cx - w)},${f(cy - h)} L ${f(cx + w)},${f(cy - h)} L ${f(cx + w)},${f(cy + h)} L ${f(cx - w)},${f(cy + h)} Z`;
+      // Devanagari matra — short horizontal flick.
+      const w = a * 1.4;
+      return `M ${f(cx - w)},${f(cy)} L ${f(cx + w)},${f(cy)}`;
     }
     case 'ring': {
-      // Open circle (outline only) — needs a hole, drawn as outer-then-inner
-      // path with even-odd fill on the consumer side; since we use a single
-      // 'fill' on the SVG path, fake the ring by drawing a thin annulus-like
-      // shape with two concentric arcs and a Z.
-      const ro = r * 1.15, ri = r * 0.65;
-      return `M ${f(cx - ro)},${f(cy)} A ${f(ro)},${f(ro)} 0 1 1 ${f(cx + ro)},${f(cy)} A ${f(ro)},${f(ro)} 0 1 1 ${f(cx - ro)},${f(cy)} Z `
-           + `M ${f(cx - ri)},${f(cy)} A ${f(ri)},${f(ri)} 0 1 0 ${f(cx + ri)},${f(cy)} A ${f(ri)},${f(ri)} 0 1 0 ${f(cx - ri)},${f(cy)} Z`;
+      // Hawaiian/Latin/Cyrillic dieresis — drawn as a 270° open arc so
+      // the path is OPEN (won't fill in even if r is very small).
+      const ro = a * 1.05;
+      const x1 = cx + ro * Math.cos(Math.PI * 0.25);
+      const y1 = cy + ro * Math.sin(Math.PI * 0.25);
+      const x2 = cx + ro * Math.cos(Math.PI * 1.75);
+      const y2 = cy + ro * Math.sin(Math.PI * 1.75);
+      return `M ${f(x1)},${f(y1)} A ${f(ro)},${f(ro)} 0 1 0 ${f(x2)},${f(y2)}`;
     }
     case 'wedge': {
-      // Small filled triangle (Hebrew square-block accent)
-      const w = r * 1.2, h = r * 1.2;
-      return `M ${f(cx)},${f(cy - h)} L ${f(cx + w)},${f(cy + h * 0.6)} L ${f(cx - w)},${f(cy + h * 0.6)} Z`;
+      // Hebrew-square accent — small open ∧ chevron.
+      return `M ${f(cx - a)},${f(cy + a * 0.6)} L ${f(cx)},${f(cy - a)} L ${f(cx + a)},${f(cy + a * 0.6)}`;
     }
     case 'cross': {
-      // Tiny + drawn as two crossed bars
-      const a = r * 1.2, b = r * 0.35;
-      return `M ${f(cx - a)},${f(cy - b)} L ${f(cx + a)},${f(cy - b)} L ${f(cx + a)},${f(cy + b)} L ${f(cx - a)},${f(cy + b)} Z `
-           + `M ${f(cx - b)},${f(cy - a)} L ${f(cx + b)},${f(cy - a)} L ${f(cx + b)},${f(cy + a)} L ${f(cx - b)},${f(cy + a)} Z`;
+      // Cartouche dotting — tiny + made of two crossed lines (open).
+      return `M ${f(cx - a)},${f(cy)} L ${f(cx + a)},${f(cy)} M ${f(cx)},${f(cy - a)} L ${f(cx)},${f(cy + a)}`;
     }
     case 'swirl': {
-      // Half-spiral curl (Persian flourish) — two stacked quarter-arcs
-      const r1 = r * 1.3, r2 = r * 0.55;
-      return `M ${f(cx + r1)},${f(cy)} A ${f(r1)},${f(r1)} 0 0 1 ${f(cx)},${f(cy + r1)} `
-           + `A ${f(r2)},${f(r2)} 0 0 0 ${f(cx)},${f(cy + r1 - 2 * r2)} Z`;
+      // Persian flourish — half-spiral curl drawn as a single open arc.
+      return `M ${f(cx + a)},${f(cy)} A ${f(a)},${f(a)} 0 0 1 ${f(cx - a * 0.4)},${f(cy + a * 0.6)}`;
     }
     case 'dot':
     default: {
-      // Small filled circle — used as a fallback only
-      return `M ${f(cx - r)},${f(cy)} A ${f(r)},${f(r)} 0 1 1 ${f(cx + r)},${f(cy)} A ${f(r)},${f(r)} 0 1 1 ${f(cx - r)},${f(cy)} Z`;
+      // Legacy fallback. The OLD behaviour was a small filled circle,
+      // which became a solid black blob at strokeWidth=4. Render as a
+      // tiny ‵ tick (single open diagonal flick) instead so it still
+      // reads as a punctuation/diacritic mark but cannot fill in.
+      return `M ${f(cx - a * 0.6)},${f(cy + a * 0.6)} L ${f(cx + a * 0.6)},${f(cy - a * 0.6)}`;
     }
   }
 }
@@ -223,10 +230,14 @@ export function compileSvgPath(strokes: ConlangStroke[]): string {
         break;
       }
       case 'dot': {
-        // Legacy primitive — kept tiny so it never reads as a "blob". Most
-        // generators now emit `mark` strokes which are styled per-language.
-        const cx = s.cx ?? 50, cy = s.cy ?? 50, r = Math.min(s.r ?? 2.2, 2.2);
-        parts.push(`M ${cx - r},${cy} A ${r},${r} 0 1 1 ${cx + r},${cy} A ${r},${r} 0 1 1 ${cx - r},${cy} Z`);
+        // Legacy primitive. The OLD shape (closed circle) blobbed solid
+        // black at strokeWidth=4 because the diameter (~4.4 units) is
+        // smaller than the stroke (4 units). Render as a tiny open ‵
+        // tick instead — visually consistent with the other ornament
+        // strokes and immune to stroke-width blobbing.
+        const cx = s.cx ?? 50, cy = s.cy ?? 50;
+        const a = Math.max(1.6, Math.min(s.r ?? 2.2, 2.4)) * 0.6;
+        parts.push(`M ${(cx - a).toFixed(2)},${(cy + a).toFixed(2)} L ${(cx + a).toFixed(2)},${(cy - a).toFixed(2)}`);
         break;
       }
       case 'mark': {
