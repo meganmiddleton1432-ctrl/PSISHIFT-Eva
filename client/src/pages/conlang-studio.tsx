@@ -978,6 +978,22 @@ export default function ConlangStudioPage() {
       window.localStorage.setItem(LEGACY_VIEW_MODE_STORAGE_KEY, viewMode);
     } catch {}
   }, [viewMode]);
+  // Keep the toggle in sync across other open Studio tabs. The browser fires
+  // a `storage` event in every other tab on the same origin whenever
+  // localStorage changes, so we can mirror the new value into local state
+  // without any extra UI or polling.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea && e.storageArea !== window.localStorage) return;
+      if (e.key !== VIEW_MODE_STORAGE_KEY && e.key !== LEGACY_VIEW_MODE_STORAGE_KEY) return;
+      if (isViewMode(e.newValue)) {
+        setViewMode((prev) => (prev === e.newValue ? prev : (e.newValue as ViewMode)));
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   const playTimerRef                  = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Stop alphabet playback when user navigates away or unmounts
