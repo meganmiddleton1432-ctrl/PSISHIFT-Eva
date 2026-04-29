@@ -237,6 +237,11 @@ const LEGACY_VIEW_MODE_STORAGE_KEY = "conlang-translator-view";
 // on every change, and mirror cross-tab updates via the `storage` event so
 // returning visitors find the studio in the layout they left it in.
 const SYNTAX_OPEN_STORAGE_KEY = "conlang-syntax-open";
+// Persistent filter chip selections for the Grammar and Dictionary tabs.
+// Same pattern as VIEW_MODE_STORAGE_KEY / SYNTAX_OPEN_STORAGE_KEY: read once
+// on first render, write on every change, mirror cross-tab via storage events.
+const GRAMMAR_CAT_STORAGE_KEY = "conlang-grammar-cat";
+const DICT_LEVEL_STORAGE_KEY  = "conlang-dict-level";
 
 function readPersistedBool(key: string, fallback: boolean): boolean {
   if (typeof window === "undefined") return fallback;
@@ -244,6 +249,31 @@ function readPersistedBool(key: string, fallback: boolean): boolean {
     const raw = window.localStorage.getItem(key);
     if (raw === "true") return true;
     if (raw === "false") return false;
+  } catch {}
+  return fallback;
+}
+
+function readPersistedString(key: string, fallback: string): string {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (typeof raw === "string" && raw.length > 0) return raw;
+  } catch {}
+  return fallback;
+}
+
+// Dictionary level filter is a number-or-"all" union. Encode "all" as the
+// literal string and numbers as their decimal representation; reject anything
+// that doesn't round-trip cleanly so corrupt storage falls back gracefully.
+function readPersistedDictLevel(key: string, fallback: number | "all"): number | "all" {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === "all") return "all";
+    if (raw != null && /^-?\d+$/.test(raw)) {
+      const n = Number(raw);
+      if (Number.isFinite(n)) return n;
+    }
   } catch {}
   return fallback;
 }
@@ -962,8 +992,8 @@ export default function ConlangStudioPage() {
   const tabRefs                       = useRef<Record<string, HTMLButtonElement | null>>({});
   const [selectedSymbol, setSym]      = useState<StudioSymbol | null>(null);
   const [dictSearch, setDictSearch]   = useState("");
-  const [dictLevel, setDictLevel]     = useState<number | "all">("all");
-  const [grammarCat, setGrammarCat]   = useState("all");
+  const [dictLevel, setDictLevel]     = useState<number | "all">(() => readPersistedDictLevel(DICT_LEVEL_STORAGE_KEY, "all"));
+  const [grammarCat, setGrammarCat]   = useState<string>(() => readPersistedString(GRAMMAR_CAT_STORAGE_KEY, "all"));
   const [syntaxOpen, setSyntaxOpen]   = useState<boolean>(() => readPersistedBool(SYNTAX_OPEN_STORAGE_KEY, true));
   const [urlInput, setUrlInput]       = useState("");
   const [textInput, setTextInput]     = useState("");
@@ -1028,6 +1058,58 @@ export default function ConlangStudioPage() {
       if (e.newValue === "true" || e.newValue === "false") {
         const next = e.newValue === "true";
         setSyntaxOpen((prev) => (prev === next ? prev : next));
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // Persist the Grammar tab's category chip selection so it survives reloads
+  // and stays in sync across other open Studio tabs. Same shape as the
+  // SYNTAX_OPEN_STORAGE_KEY effect above.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(GRAMMAR_CAT_STORAGE_KEY, grammarCat);
+    } catch {}
+  }, [grammarCat]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea && e.storageArea !== window.localStorage) return;
+      if (e.key !== GRAMMAR_CAT_STORAGE_KEY) return;
+      if (typeof e.newValue === "string" && e.newValue.length > 0) {
+        const next = e.newValue;
+        setGrammarCat((prev) => (prev === next ? prev : next));
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // Persist the Dictionary tab's level filter chip selection. The value is a
+  // number-or-"all" union, encoded as a plain string for storage.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        DICT_LEVEL_STORAGE_KEY,
+        dictLevel === "all" ? "all" : String(dictLevel),
+      );
+    } catch {}
+  }, [dictLevel]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea && e.storageArea !== window.localStorage) return;
+      if (e.key !== DICT_LEVEL_STORAGE_KEY) return;
+      if (e.newValue == null) return;
+      let next: number | "all" | null = null;
+      if (e.newValue === "all") next = "all";
+      else if (/^-?\d+$/.test(e.newValue)) {
+        const n = Number(e.newValue);
+        if (Number.isFinite(n)) next = n;
+      }
+      if (next !== null) {
+        setDictLevel((prev) => (prev === next ? prev : (next as number | "all")));
       }
     };
     window.addEventListener("storage", onStorage);
