@@ -13,7 +13,6 @@ import {
   Hand, PenTool, BookOpen, MessageCircle, Sparkles, Type, Brain,
   Volume2, Search, Check, X as XIcon, RefreshCcw, Languages,
   Feather, Wind, Edit3, Edit2, Droplet, Send, Library, Quote,
-  Loader2, Play, Square,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import jsPDF from "jspdf";
