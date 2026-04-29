@@ -548,6 +548,8 @@ export default function ConlangStudioPage() {
   const qc = useQueryClient();
 
   const [tab, setTab]                 = useState<Tab>("setup");
+  const tabBarRef                     = useRef<HTMLDivElement | null>(null);
+  const tabRefs                       = useRef<Record<string, HTMLButtonElement | null>>({});
   const [selectedSymbol, setSym]      = useState<StudioSymbol | null>(null);
   const [dictSearch, setDictSearch]   = useState("");
   const [dictLevel, setDictLevel]     = useState<number | "all">("all");
@@ -585,6 +587,18 @@ export default function ConlangStudioPage() {
       setPlayingTrans(false);
     }
   }, [tab, playingTrans]);
+  // Whenever the active tab changes (or on first mount), scroll the active
+  // tab button into view inside the horizontally-scrolling tab bar so the
+  // user never ends up on a tab that's hidden off the right edge.
+  useEffect(() => {
+    const btn = tabRefs.current[tab];
+    if (!btn) return;
+    try {
+      btn.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    } catch {
+      btn.scrollIntoView();
+    }
+  }, [tab]);
   useEffect(() => {
     if (tab !== "alphabet" && playingAll) {
       if (playTimerRef.current) clearTimeout(playTimerRef.current);
@@ -786,12 +800,19 @@ export default function ConlangStudioPage() {
         )}
       </header>
 
-      {/* Tab bar */}
-      <div className="flex border-b border-border/50 bg-background shrink-0 overflow-x-auto">
+      {/* Tab bar — wraps to a second row on narrow screens so every tab
+          (including the last "Translator" tab) is always visible without
+          horizontal scrolling. On sm+ the bar collapses to a single row with
+          horizontal scroll, and the active tab auto-scrolls into view. */}
+      <div
+        ref={tabBarRef}
+        className="flex flex-wrap sm:flex-nowrap border-b border-border/50 bg-background shrink-0 sm:overflow-x-auto"
+        style={{ WebkitOverflowScrolling: "touch" }}
+      >
         {TABS.map(t => {
           const disabled =
-            (t.id !== "setup") && !studio.languageName ||
-            (t.id === "translator") && (studio.dictionary ?? []).length === 0;
+            ((t.id !== "setup") && !studio.languageName) ||
+            ((t.id === "translator") && (studio.dictionary ?? []).length === 0 && (studio.symbols ?? []).length === 0);
           const count =
             t.id === "characters" ? (studio.symbols?.length ?? 0) :
             t.id === "dictionary" ? (studio.dictionary?.length ?? 0) :
@@ -799,6 +820,7 @@ export default function ConlangStudioPage() {
           return (
             <button
               key={t.id}
+              ref={el => { tabRefs.current[t.id] = el; }}
               onClick={() => !disabled && setTab(t.id)}
               disabled={disabled}
               className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-xs border-b-2 whitespace-nowrap transition-all shrink-0 ${
