@@ -1,0 +1,354 @@
+// Multi-user conlang chat rooms.
+//
+// Lightweight, JSON-backed chat where each member brings a snapshot of
+// their own constructed language. Messages embed the glyphs they were
+// composed from (svgPath + romanization), so a recipient who has a
+// completely different conlang can still see the sender's writing —
+// and click through to inspect the sender's full vocab/grammar/syntax.
+//
+// We deliberately avoid PostgreSQL here so the feature works in the same
+// JSON-storage model as the existing conlang-studio data (data/*.json)
+// and remains available in environments that haven't run db migrations.
+
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import { ConlangStudioData } from './conlang-studio';
+
+const DATA_DIR = path.join(process.cwd(), 'data');
+const ROOMS_FILE = path.join(DATA_DIR, 'conlang-rooms.json');
+const SNAPSHOTS_DIR = path.join(DATA_DIR, 'conlang-snapshots');
+
+const MAX_MESSAGES_PER_ROOM = 500;
+const MAX_ROOMS = 200;
+const MAX_TEXT = 4000;
+const MAX_TOKENS = 200;
+
+// ── Public types ───────────────────────────────────────────────────────────
+
+/** A single composed glyph in a chat message. Self-contained so the
+ *  recipient can render it without having access to the sender's snapshot. */
+export type MsgToken =
+  | { kind: 'symbol'; romanization: string; meaning: string; svgPath: string }
+  | { kind: 'word'; word: string; english: string; symbols: { romanization: string; svgPath: string }[] }
+  | { kind: 'space' };
+
+export interface RoomMember {
+  userId: string;        // browser-local UUID (no auth required)
+  displayName: string;
+  snapshotId: string;    // points to data/conlang-snapshots/<id>.json
+  joinedAt: number;
+}
+
+export interface RoomMessage {
+  id: string;
+  senderId: string;
+  conlangText: string;   // romanized text
+  englishGloss: string;  // best-effort English translation
+  tokens: MsgToken[];
+  sentAt: number;
+}
+
+interface Room {
+  id: string;
+  name: string;
+  createdAt: number;
+  members: RoomMember[];
+  messages: RoomMessage[];
+}
+
+interface RoomsFile {
+  rooms: Record<string, Room>;
+}
+
+/** Frozen subset of the studio kept per-room-member. Storing a snapshot
+ *  (instead of pointing back at the live global studio) means the member's
+ *  language stays stable inside a room even if they edit their studio later. */
+export interface ConlangSnapshot {
+  id: string;
+  capturedAt: number;
+  languageName: string;
+  languageDescription: string;
+  inspirations: string[];
+  scriptStyle: string;
+  wordOrder: string;
+  toneLanguage: boolean;
+  ttsLang: string;
+  scriptName?: string;
+  phonologyNotes?: string;
+  symbols: any[];
+  grammar: any[];
+  particles: any[];
+  syntaxGuide: any | null;
+  dictionary: any[];
+}
+
+// ── File IO ────────────────────────────────────────────────────────────────
+
+function ensureDirs() {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (!fs.existsSync(SNAPSHOTS_DIR)) fs.mkdirSync(SNAPSHOTS_DIR, { recursive: true });
+}
+
+function loadRooms(): RoomsFile {
+  try {
+    if (!fs.existsSync(ROOMS_FILE)) return { rooms: {} };
+    const raw = fs.readFileSync(ROOMS_FILE, 'utf-8');
+    const parsed = JSON.parse(raw) as RoomsFile;
+    if (!parsed || typeof parsed !== 'object' || !parsed.rooms) return { rooms: {} };
+    return parsed;
+  } catch {
+    return { rooms: {} };
+  }
+}
+
+function saveRooms(d: RoomsFile) {
+  ensureDirs();
+  fs.writeFileSync(ROOMS_FILE, JSON.stringify(d, null, 2), 'utf-8');
+}
+
+function snapshotPath(id: string): string {
+  return path.join(SNAPSHOTS_DIR, `${id}.json`);
+}
+
+function readSnapshotFile(id: string): ConlangSnapshot | null {
+  try {
+    const f = snapshotPath(id);
+    if (!fs.existsSync(f)) return null;
+    return JSON.parse(fs.readFileSync(f, 'utf-8')) as ConlangSnapshot;
+  } catch {
+    return null;
+  }
+}
+
+function writeSnapshotFile(snap: ConlangSnapshot) {
+  ensureDirs();
+  fs.writeFileSync(snapshotPath(snap.id), JSON.stringify(snap), 'utf-8');
+}
+
+function deleteSnapshotFile(id: string) {
+  try {
+    const f = snapshotPath(id);
+    if (fs.existsSync(f)) fs.unlinkSync(f);
+  } catch { /* best-effort */ }
+}
+
+// ── Snapshot management ────────────────────────────────────────────────────
+
+export function snapshotStudioFor(studio: ConlangStudioData): ConlangSnapshot {
+  const id = crypto.randomBytes(8).toString('hex');
+  const snap: ConlangSnapshot = {
+    id,
+    capturedAt: Date.now(),
+    languageName: studio.languageName || 'Unnamed language',
+    languageDescription: studio.languageDescription || '',
+    inspirations: studio.inspirations || [],
+    scriptStyle: studio.scriptStyle || '',
+    wordOrder: studio.wordOrder || 'SVO',
+    toneLanguage: !!studio.toneLanguage,
+    ttsLang: studio.ttsLang || 'en-US',
+    scriptName: studio.scriptName,
+    phonologyNotes: studio.phonologyNotes || '',
+    symbols: studio.symbols || [],
+    grammar: studio.grammar || [],
+    particles: studio.particles || [],
+    syntaxGuide: studio.syntaxGuide || null,
+    dictionary: studio.dictionary || [],
+  };
+  writeSnapshotFile(snap);
+  return snap;
+}
+
+export function getSnapshot(id: string): ConlangSnapshot | null {
+  return readSnapshotFile(id);
+}
+
+// ── Room lifecycle ────────────────────────────────────────────────────────
+
+export function listRooms(): Array<{
+  id: string; name: string; createdAt: number;
+  memberCount: number; messageCount: number; lastActivityAt: number;
+  languageNames: string[];
+}> {
+  const d = loadRooms();
+  const out = Object.values(d.rooms).map(r => {
+    const langs: string[] = [];
+    for (const m of r.members) {
+      const s = readSnapshotFile(m.snapshotId);
+      if (s?.languageName) langs.push(s.languageName);
+    }
+    const lastMsg = r.messages.length ? r.messages[r.messages.length - 1].sentAt : r.createdAt;
+    return {
+      id: r.id, name: r.name, createdAt: r.createdAt,
+      memberCount: r.members.length,
+      messageCount: r.messages.length,
+      lastActivityAt: lastMsg,
+      languageNames: langs,
+    };
+  });
+  out.sort((a, b) => b.lastActivityAt - a.lastActivityAt);
+  return out;
+}
+
+export function createRoom(name: string): Room {
+  ensureDirs();
+  const d = loadRooms();
+  // GC oldest if at cap
+  const ids = Object.keys(d.rooms);
+  if (ids.length >= MAX_ROOMS) {
+    const sorted = Object.values(d.rooms).sort((a, b) => a.createdAt - b.createdAt);
+    const victim = sorted[0];
+    if (victim) {
+      for (const m of victim.members) deleteSnapshotFile(m.snapshotId);
+      delete d.rooms[victim.id];
+    }
+  }
+  const id = crypto.randomBytes(6).toString('hex');
+  const trimmed = String(name || '').trim().slice(0, 80) || 'Untitled room';
+  const room: Room = { id, name: trimmed, createdAt: Date.now(), members: [], messages: [] };
+  d.rooms[id] = room;
+  saveRooms(d);
+  return room;
+}
+
+export function joinRoom(
+  roomId: string, userId: string, displayName: string, snap: ConlangSnapshot
+): { ok: true; room: Room } | { ok: false; reason: string } {
+  const d = loadRooms();
+  const room = d.rooms[roomId];
+  if (!room) return { ok: false, reason: 'room not found' };
+  const cleanName = String(displayName || '').trim().slice(0, 40) || 'Anonymous';
+  const member: RoomMember = {
+    userId, displayName: cleanName, snapshotId: snap.id, joinedAt: Date.now(),
+  };
+  const idx = room.members.findIndex(m => m.userId === userId);
+  if (idx >= 0) {
+    // Rejoin / refresh: drop the old snapshot file so disk doesn't grow forever.
+    deleteSnapshotFile(room.members[idx].snapshotId);
+    room.members[idx] = member;
+  } else {
+    room.members.push(member);
+  }
+  saveRooms(d);
+  return { ok: true, room };
+}
+
+export function postMessage(
+  roomId: string, userId: string, conlangText: string, englishGloss: string, tokens: MsgToken[]
+): { ok: true; message: RoomMessage } | { ok: false; reason: string } {
+  const d = loadRooms();
+  const room = d.rooms[roomId];
+  if (!room) return { ok: false, reason: 'room not found' };
+  if (!room.members.find(m => m.userId === userId)) {
+    return { ok: false, reason: 'not a member of this room' };
+  }
+  const cleanTokens: MsgToken[] = Array.isArray(tokens) ? tokens.slice(0, MAX_TOKENS).filter(isValidToken) : [];
+  const msg: RoomMessage = {
+    id: crypto.randomBytes(6).toString('hex'),
+    senderId: userId,
+    conlangText: String(conlangText || '').slice(0, MAX_TEXT),
+    englishGloss: String(englishGloss || '').slice(0, MAX_TEXT),
+    tokens: cleanTokens,
+    sentAt: Date.now(),
+  };
+  if (!msg.conlangText.trim() && cleanTokens.length === 0) {
+    return { ok: false, reason: 'empty message' };
+  }
+  room.messages.push(msg);
+  if (room.messages.length > MAX_MESSAGES_PER_ROOM) {
+    room.messages = room.messages.slice(-MAX_MESSAGES_PER_ROOM);
+  }
+  saveRooms(d);
+  return { ok: true, message: msg };
+}
+
+function isValidToken(t: any): t is MsgToken {
+  if (!t || typeof t !== 'object') return false;
+  if (t.kind === 'space') return true;
+  if (t.kind === 'symbol') return typeof t.svgPath === 'string' && typeof t.romanization === 'string';
+  if (t.kind === 'word') return typeof t.word === 'string' && Array.isArray(t.symbols);
+  return false;
+}
+
+/** View-model for a single room: members include enough snapshot meta for
+ *  the client to label messages and show a "click to inspect this language"
+ *  affordance, but NOT the heavy dictionary (that is fetched on demand). */
+export function viewRoom(roomId: string): any | null {
+  const d = loadRooms();
+  const room = d.rooms[roomId];
+  if (!room) return null;
+  const members = room.members.map(m => {
+    const s = readSnapshotFile(m.snapshotId);
+    return {
+      userId: m.userId,
+      displayName: m.displayName,
+      snapshotId: m.snapshotId,
+      joinedAt: m.joinedAt,
+      languageName: s?.languageName || 'Unknown',
+      scriptName: s?.scriptName,
+      scriptStyle: s?.scriptStyle,
+      wordOrder: s?.wordOrder,
+      toneLanguage: s?.toneLanguage,
+      ttsLang: s?.ttsLang || 'en-US',
+      languageDescription: s?.languageDescription || '',
+      phonologyNotes: s?.phonologyNotes || '',
+      inspirations: s?.inspirations || [],
+      symbolCount: s?.symbols?.length || 0,
+      wordCount: s?.dictionary?.length || 0,
+      grammarCount: s?.grammar?.length || 0,
+    };
+  });
+  return {
+    id: room.id,
+    name: room.name,
+    createdAt: room.createdAt,
+    members,
+    messages: room.messages,
+  };
+}
+
+/** Returns the full snapshot but with the dictionary trimmed to a window
+ *  for fast loading. The client requests pages via /dictionary endpoint. */
+export function getSnapshotPreview(id: string, dictLimit = 80): any | null {
+  const s = readSnapshotFile(id);
+  if (!s) return null;
+  const totalWords = s.dictionary.length;
+  return {
+    id: s.id,
+    capturedAt: s.capturedAt,
+    languageName: s.languageName,
+    languageDescription: s.languageDescription,
+    inspirations: s.inspirations,
+    scriptStyle: s.scriptStyle,
+    wordOrder: s.wordOrder,
+    toneLanguage: s.toneLanguage,
+    ttsLang: s.ttsLang,
+    scriptName: s.scriptName,
+    phonologyNotes: s.phonologyNotes,
+    symbols: s.symbols,
+    grammar: s.grammar,
+    particles: s.particles,
+    syntaxGuide: s.syntaxGuide,
+    dictionaryPreview: s.dictionary.slice(0, dictLimit),
+    totalWords,
+  };
+}
+
+export function getSnapshotDictionary(
+  id: string, offset = 0, limit = 200, search?: string
+): { entries: any[]; total: number; offset: number; limit: number } | null {
+  const s = readSnapshotFile(id);
+  if (!s) return null;
+  let entries = s.dictionary;
+  if (search && search.trim()) {
+    const q = search.trim().toLowerCase();
+    entries = entries.filter(e =>
+      String(e?.word || '').toLowerCase().includes(q) ||
+      String(e?.english || '').toLowerCase().includes(q)
+    );
+  }
+  const total = entries.length;
+  const off = Math.max(0, Math.min(offset | 0, total));
+  const lim = Math.max(1, Math.min(limit | 0, 500));
+  return { entries: entries.slice(off, off + lim), total, offset: off, limit: lim };
+}
