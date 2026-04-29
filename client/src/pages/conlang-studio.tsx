@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft, Volume2, Loader2, Download, RotateCcw, Globe,
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
-  Zap, Atom, AlertTriangle, ChevronDown, ChevronUp, Keyboard,
+  Zap, Atom, AlertTriangle, ChevronDown, ChevronUp, Keyboard, Mic,
 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -708,6 +708,11 @@ export default function ConlangStudioPage() {
             <Link href="/conlang-keyboard">
               <Button size="sm" variant="default" className="h-8 gap-1.5 text-xs" data-testid="link-conlang-keyboard">
                 <Keyboard className="h-3.5 w-3.5" /> Chat with Eva
+              </Button>
+            </Link>
+            <Link href="/conlang-voice">
+              <Button size="sm" variant="default" className="h-8 gap-1.5 text-xs" data-testid="link-conlang-voice">
+                <Mic className="h-3.5 w-3.5" /> Voice chat
               </Button>
             </Link>
             <a href="/api/studio/conlang/export" download>

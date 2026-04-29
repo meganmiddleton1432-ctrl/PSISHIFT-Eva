@@ -27,6 +27,7 @@ import PoC from "@/pages/poc";
 import ConlangPage from "@/pages/conlang";
 import ConlangStudio from "@/pages/conlang-studio";
 import ConlangKeyboard from "@/pages/conlang-keyboard";
+import ConlangVoice from "@/pages/conlang-voice";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
 import { Zap, LogOut, Loader2 } from "lucide-react";
@@ -53,6 +54,7 @@ function Router() {
       <Route path="/conlang" component={ConlangPage} />
       <Route path="/conlang-studio" component={ConlangStudio} />
       <Route path="/conlang-keyboard" component={ConlangKeyboard} />
+      <Route path="/conlang-voice" component={ConlangVoice} />
       <Route component={NotFound} />
     </Switch>
   );

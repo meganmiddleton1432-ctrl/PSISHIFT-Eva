@@ -8,7 +8,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Send, Delete, ArrowLeft, Volume2 } from "lucide-react";
+import { Loader2, Send, Delete, ArrowLeft, Volume2, Mic } from "lucide-react";
 import { speak } from "@/lib/conlang-tts";
 
 // ── Types matching server/conlang-studio.ts ────────────────────────────────
@@ -390,6 +390,11 @@ export default function ConlangKeyboard() {
             </p>
           </div>
         </div>
+        <Link href="/conlang-voice">
+          <Button variant="outline" size="sm" data-testid="link-voice-chat">
+            <Mic className="h-4 w-4 mr-1" /> Voice chat
+          </Button>
+        </Link>
       </header>
 
       {/* Chat history — flex-1 + min-h-0 so it shrinks when composer grows but never gets covered. */}
