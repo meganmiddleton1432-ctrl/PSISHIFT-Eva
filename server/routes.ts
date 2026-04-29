@@ -1969,7 +1969,8 @@ export async function registerRoutes(
       loadStudio, saveStudio, resetStudio, pickTtsLang,
       generateSymbolSVG, generateSymbolSemantics,
       generateGrammarRules, generateParticles, generateSyntaxGuide, generateDictionary,
-      fetchUrlText, translateText, evaDesignLanguage,
+      fetchUrlText, translateText, evaDesignLanguage, evaDesignParticles,
+      applyParticleOverridesToGrammar, applyParticleOverridesToSyntaxGuide,
     } = await import('./conlang-studio');
     type ConlangStudioDataT = import('./conlang-studio').ConlangStudioData;
 
@@ -2097,10 +2098,29 @@ export async function registerRoutes(
         data.grammar = await generateGrammarRules(
           data.languageName, data.inspirations, data.wordOrder, data.toneLanguage
         );
+        // Ask Eva to redesign the 12 particle sounds so they fit this
+        // language's phonology instead of defaulting to Mandarin/Japanese
+        // (de, le, ma, ba, ne, a, wa, mo, no, su, mi, da). Best-effort —
+        // an LLM failure returns {} and the originals stay in place.
+        const particleOverrides = await evaDesignParticles({
+          languageName: data.languageName,
+          inspirations: data.inspirations,
+          scriptStyle: data.scriptStyle,
+          wordOrder: data.wordOrder,
+          toneLanguage: data.toneLanguage,
+          phonologyNotes: data.phonologyNotes,
+          ttsLang: data.ttsLang,
+        });
         // Particles + syntax guide are generated alongside grammar so the user
-        // gets a complete grammatical system in a single click.
-        data.particles = generateParticles(data.symbols, data.wordOrder, data.inspirations);
-        data.syntaxGuide = generateSyntaxGuide(data.wordOrder, data.toneLanguage);
+        // gets a complete grammatical system in a single click. The overrides
+        // also rewrite particle mentions in the grammar rules and syntax
+        // guide so all three tabs stay phonologically consistent.
+        data.particles = generateParticles(data.symbols, data.wordOrder, data.inspirations, particleOverrides);
+        data.grammar = applyParticleOverridesToGrammar(data.grammar, particleOverrides);
+        data.syntaxGuide = applyParticleOverridesToSyntaxGuide(
+          generateSyntaxGuide(data.wordOrder, data.toneLanguage),
+          particleOverrides,
+        );
         data.status = 'dictionary';
         saveStudio(data);
         res.json(data);
@@ -2269,9 +2289,26 @@ export async function registerRoutes(
             svgPath,
           };
         });
-        const grammar = await generateGrammarRules(name, insps, order, tone);
-        const particles = generateParticles(symbols as any, order, insps);
-        const syntaxGuide = generateSyntaxGuide(order, tone);
+        let grammar = await generateGrammarRules(name, insps, order, tone);
+        // Eva picks particle sounds that fit the language's phonology so
+        // every Glyph language doesn't sound vaguely Sinitic. Best-effort,
+        // and explicitly tagged `source: 'public'` so it runs at LOW
+        // priority with a tighter timeout / no retry — the endpoint is
+        // unauthenticated and must not be able to starve the LLM queue.
+        const particleOverrides = await evaDesignParticles({
+          languageName: name,
+          inspirations: insps,
+          scriptStyle: script,
+          wordOrder: order,
+          toneLanguage: tone,
+          source: 'public',
+        });
+        const particles = generateParticles(symbols as any, order, insps, particleOverrides);
+        grammar = applyParticleOverridesToGrammar(grammar, particleOverrides);
+        const syntaxGuide = applyParticleOverridesToSyntaxGuide(
+          generateSyntaxGuide(order, tone),
+          particleOverrides,
+        );
         const fullDictionary = await generateDictionary(name, insps, symbols as any, order);
         // The full studio dictionary is ~20k entries / ~5 MB JSON, which
         // overflows the 5–10 MB localStorage quota the browser gives us.

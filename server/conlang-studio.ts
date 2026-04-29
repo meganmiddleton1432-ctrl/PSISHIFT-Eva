@@ -1027,6 +1027,254 @@ Decide. JSON only.`;
   return out;
 }
 
+// ── Eva-designed particle phonology ────────────────────────────────────────
+// The default 12 particles (de, le, ma, ba, ne, a, wa, mo, no, su, mi, da)
+// are borrowed straight from Mandarin/Japanese, which makes every generated
+// language sound vaguely Sinitic regardless of its inspirations. This hook
+// asks Eva to rename each particle so its romanization + pronunciation fit
+// the language's actual phonology. Best-effort: an LLM failure or malformed
+// JSON returns an empty override map and the caller silently keeps the
+// defaults.
+
+export interface ParticleOverride {
+  romanization: string;
+  pronunciation: string;
+}
+
+const PARTICLE_DESIGN_KEYS: { key: string; func: string }[] = [
+  { key: 'de', func: 'Possessive / modifier marker (between two nouns: "Y of X")' },
+  { key: 'le', func: 'Completion / change-of-state marker (verb suffix, perfective)' },
+  { key: 'ma', func: 'Yes/no question particle (sentence-final)' },
+  { key: 'ba', func: 'Suggestion / softening particle (sentence-final)' },
+  { key: 'ne', func: 'Continuing question / "and you?" (sentence-final)' },
+  { key: 'a',  func: 'Mild exclamation / emphasis (sentence-final)' },
+  { key: 'wa', func: 'Topic marker (noun suffix)' },
+  { key: 'mo', func: 'Inclusive "also / too" (noun suffix)' },
+  { key: 'no', func: 'Negation particle (verb suffix)' },
+  { key: 'su', func: 'Polite / deferential marker (sentence-final)' },
+  { key: 'mi', func: 'Hearsay / indirect evidence marker (verb suffix)' },
+  { key: 'da', func: 'Direct evidence marker (verb suffix)' },
+];
+
+export async function evaDesignParticles(input: {
+  languageName: string;
+  inspirations: string[];
+  scriptStyle?: string;
+  wordOrder?: string;
+  toneLanguage?: boolean;
+  phonologyNotes?: string;
+  ttsLang?: string;
+  /** "high" for trusted PSISHIFT studio traffic; "low" for the public,
+   *  unauthenticated /api/glyph/generate endpoint so abusive callers
+   *  can't starve the orchestrator queue or amplify LLM cost. */
+  source?: 'studio' | 'public';
+}): Promise<Record<string, ParticleOverride>> {
+  let enqueueLLMRequest: any, Priority: any;
+  try {
+    const orch = await import('./llm-orchestrator');
+    enqueueLLMRequest = orch.enqueueLLMRequest;
+    Priority = orch.Priority;
+  } catch {
+    return {};
+  }
+
+  const systemPrompt = `You are Eva — the author of a constructed language. You are choosing the SOUND of its 12 grammatical particles.
+The default particles in the studio are borrowed from Mandarin and Japanese (de, le, ma, ba, ne, a, wa, mo, no, su, mi, da). You will rename each one so it FITS this language's phonology and inspirations instead of sounding Sinitic.
+Constraints per particle:
+- 1 to 3 lowercase Latin letters, no diacritics, no spaces
+- Easy to pronounce in the target phonology
+- No two particles may share the same romanization
+- Do NOT reuse any of the original 12 names (de, le, ma, ba, ne, a, wa, mo, no, su, mi, da)
+- "pronunciation" is a short English-readable hint (max 12 chars), e.g. "duh", "kee", "tloh"
+Respond with ONLY a single JSON object — no prose, no markdown — keyed by the ORIGINAL particle name:
+{
+  "de": { "romanization": "...", "pronunciation": "..." },
+  "le": { "romanization": "...", "pronunciation": "..." },
+  ...all 12 keys...
+}`;
+
+  const userPrompt = `Language: ${input.languageName || '(unnamed)'}
+Inspirations: ${(input.inspirations || []).join(', ') || '(none)'}
+Script style: ${input.scriptStyle || '(unspecified)'}
+Word order: ${input.wordOrder || '(unspecified)'}
+Tonal: ${input.toneLanguage ? 'yes' : 'no'}${input.ttsLang ? `\nTTS voice: ${input.ttsLang}` : ''}${input.phonologyNotes ? `\nPhonology notes: ${input.phonologyNotes}` : ''}
+
+Particles to rename:
+${PARTICLE_DESIGN_KEYS.map(f => `- "${f.key}" — ${f.func}`).join('\n')}
+
+JSON only.`;
+
+  // Trusted PSISHIFT studio traffic gets HIGH priority + retry on timeout
+  // because the user is waiting on a logged-in flow. Public Glyph traffic
+  // (no auth) gets LOW priority, a tighter 30s timeout, and NO retry, so a
+  // floods of anonymous calls can't starve the queue or amplify cost.
+  const isPublic = input.source === 'public';
+  const priority = isPublic ? Priority.LOW : Priority.HIGH;
+  const timeoutMs = isPublic ? 30000 : 60000;
+  const maxAttempts = isPublic ? 1 : 2;
+
+  let raw = '';
+  let lastErr: any = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      raw = await enqueueLLMRequest({
+        messages: [{ role: 'user', content: userPrompt }],
+        systemPrompt,
+        priority,
+        maxTokens: 600,
+        timeoutMs,
+      });
+      break;
+    } catch (e: any) {
+      lastErr = e;
+      const msg = String(e?.message || e);
+      // Only retry on transient timeout/abort; bail on rate-limit (429) and
+      // structural errors so we don't pile on the queue.
+      if (!/timed out|abort/i.test(msg)) break;
+    }
+  }
+  if (!raw) {
+    console.warn('[ConlangStudio] Eva particle design failed:', lastErr?.message || lastErr);
+    return {};
+  }
+
+  const cleaned = String(raw).replace(/```(?:json)?/gi, '').trim();
+  const match = cleaned.match(/\{[\s\S]*\}/);
+  if (!match) {
+    console.warn('[ConlangStudio] Eva particle design returned no JSON object');
+    return {};
+  }
+  let parsed: any;
+  try { parsed = JSON.parse(match[0]); }
+  catch (e: any) {
+    console.warn('[ConlangStudio] Eva particle design JSON parse failed:', e?.message || e);
+    return {};
+  }
+
+  const out: Record<string, ParticleOverride> = {};
+  const seen = new Set<string>();
+  // Block reusing any of the original Sinitic particle names so the override
+  // actually changes the sound.
+  const reservedOriginals = new Set(PARTICLE_DESIGN_KEYS.map(p => p.key));
+  for (const { key } of PARTICLE_DESIGN_KEYS) {
+    const v = parsed?.[key];
+    if (!v || typeof v !== 'object') continue;
+    const rom = typeof v.romanization === 'string' ? v.romanization.trim().toLowerCase() : '';
+    const pron = typeof v.pronunciation === 'string' ? v.pronunciation.trim() : '';
+    if (!rom || !/^[a-z]{1,3}$/.test(rom)) continue;
+    if (reservedOriginals.has(rom)) continue;
+    if (seen.has(rom)) continue;
+    if (!pron || pron.length > 12) continue;
+    seen.add(rom);
+    out[key] = { romanization: rom, pronunciation: pron };
+  }
+  console.log(`[ConlangStudio] Eva designed ${Object.keys(out).length}/12 particles`);
+  return out;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Rewrite GrammarRule strings so any reference to an overridden particle
+ *  romanization (e.g. "ma" -> "po") stays consistent with the Particles tab.
+ *  Only touches the example.conlang string (whole-word) and quoted forms in
+ *  the rule/description prose, so it can't accidentally rewrite English words
+ *  like "no" or "ne" that happen to match a particle key. */
+export function applyParticleOverridesToGrammar(
+  grammar: GrammarRule[],
+  overrides: Record<string, ParticleOverride>,
+): GrammarRule[] {
+  if (!overrides || Object.keys(overrides).length === 0) return grammar;
+  return grammar.map(g => {
+    let name = g.name;
+    let rule = g.rule;
+    let description = g.description;
+    let conlangEx = g.example?.conlang ?? '';
+    for (const [orig, ov] of Object.entries(overrides)) {
+      const escOrig = escapeRegExp(orig);
+      const wordRe = new RegExp(`\\b${escOrig}\\b`, 'g');
+      // Match both bare quoted ("ma") and hyphen-prefixed quoted ("-mi", "-da")
+      // citations so verb-suffix evidential rules (g017/g018) don't keep
+      // showing the original Sinitic suffix while the Particles tab has
+      // already changed.
+      const quotedBareRe   = new RegExp(`"${escOrig}"`, 'g');
+      const quotedHyphenRe = new RegExp(`"-${escOrig}"`, 'g');
+      const repBare   = `"${ov.romanization}"`;
+      const repHyphen = `"-${ov.romanization}"`;
+      name = name.replace(quotedHyphenRe, repHyphen).replace(quotedBareRe, repBare);
+      rule = rule.replace(quotedHyphenRe, repHyphen).replace(quotedBareRe, repBare);
+      description = description.replace(quotedHyphenRe, repHyphen).replace(quotedBareRe, repBare);
+      // example.conlang is pure conlang so whole-word is safe; also handle
+      // the hyphen-attached form so `verb-mi` becomes `verb-<new>`.
+      conlangEx = conlangEx
+        .replace(new RegExp(`-${escOrig}\\b`, 'g'), `-${ov.romanization}`)
+        .replace(wordRe, ov.romanization);
+    }
+    return {
+      ...g,
+      name,
+      rule,
+      description,
+      example: g.example ? { ...g.example, conlang: conlangEx } : g.example,
+    };
+  });
+}
+
+/** Rewrite the SyntaxGuide's bullet rules and worked-example sentences so
+ *  overridden particle names propagate. The syntax guide hard-codes the
+ *  default particle names in one bullet (`(ma, ba, ne, su)` etc.) and uses
+ *  them inside `examples[].conlang`.
+ *
+ *  Bullet rules contain English prose ("There is no tone"), so we cannot
+ *  whole-word replace — that would silently rewrite ordinary English words
+ *  like "no", "ne", "a" that happen to collide with particle keys. Instead
+ *  we only match particle CITATIONS: a key surrounded by paren/comma/quote
+ *  delimiters such as `(ma, ba, ne, su)` or `"ma"`. The worked examples'
+ *  `conlang` field is pure conlang, so whole-word is safe there. */
+export function applyParticleOverridesToSyntaxGuide(
+  guide: SyntaxGuide | null,
+  overrides: Record<string, ParticleOverride>,
+): SyntaxGuide | null {
+  if (!guide) return guide;
+  if (!overrides || Object.keys(overrides).length === 0) return guide;
+  const rewriteCitations = (s: string): string => {
+    let out = s;
+    for (const [orig, ov] of Object.entries(overrides)) {
+      // Match the particle key only when bounded by [( , "] before AND
+      // [) , "] after. Lookbehind/lookahead keep the delimiters intact.
+      const citationRe = new RegExp(
+        `(?<=[("\\s,])${escapeRegExp(orig)}(?=[)"\\s,.])`,
+        'g',
+      );
+      // …but to avoid rewriting English words that share a key, require
+      // EITHER side to be a non-space delimiter. We drop matches where
+      // both sides are whitespace. (Callback signature with no capture
+      // groups: (match, offset, string).)
+      out = out.replace(citationRe, (_m: string, offset: number, source: string) => {
+        const before = offset > 0 ? source[offset - 1] : '';
+        const after  = source[offset + orig.length] || '';
+        if (/\s/.test(before) && /\s/.test(after)) return orig;
+        return ov.romanization;
+      });
+    }
+    return out;
+  };
+  const rewriteWordwise = (s: string): string => {
+    let out = s;
+    for (const [orig, ov] of Object.entries(overrides)) {
+      const wordRe = new RegExp(`\\b${escapeRegExp(orig)}\\b`, 'g');
+      out = out.replace(wordRe, ov.romanization);
+    }
+    return out;
+  };
+  return {
+    ...guide,
+    rules: guide.rules.map(rewriteCitations),
+    examples: guide.examples.map(ex => ({ ...ex, conlang: rewriteWordwise(ex.conlang) })),
+  };
+}
+
 // Re-derive ttsLang on load so the chosen voice always matches the conlang's
 // chosen scriptStyle. Idempotent — only writes back when the value actually
 // changes, so it adds no overhead in steady state.
@@ -3420,7 +3668,8 @@ function buildParticleTemplates(wordOrder: string): ParticleTemplate[] {
 export function generateParticles(
   symbols: StudioSymbol[],
   wordOrder: string,
-  inspirations: string[]
+  inspirations: string[],
+  overrides?: Record<string, ParticleOverride>,
 ): Particle[] {
   if (!symbols || symbols.length === 0) return [];
 
@@ -3428,11 +3677,30 @@ export function generateParticles(
   // Deterministically assign each particle a symbol from the alphabet so its
   // glyph can be displayed. Pick by hashing the particle romanization with the
   // inspiration set so re-generation gives stable, but style-aware mappings.
+  // The seed deliberately uses the ORIGINAL Sinitic key (`t.romanization`)
+  // so that swapping in Eva-designed particle names later doesn't shuffle
+  // which alphabet glyph each particle landed on.
   const insKey = inspirations.slice().sort().join(',');
   const used = new Set<string>();
   const out: Particle[] = [];
   for (let i = 0; i < tpls.length; i++) {
     const t = tpls[i];
+    const ov = overrides?.[t.romanization];
+    const finalRom  = ov?.romanization  || t.romanization;
+    const finalPron = ov?.pronunciation || t.pronunciation;
+    // Rewrite each example so the conlang half uses the Eva-chosen
+    // romanization wherever the original Sinitic name appeared as a
+    // standalone token.
+    const rewrittenExamples = ov
+      ? t.examples.map(ex => ({
+          english: ex.english,
+          conlang: ex.conlang.replace(
+            new RegExp(`\\b${escapeRegExp(t.romanization)}\\b`, 'g'),
+            finalRom,
+          ),
+        }))
+      : t.examples;
+
     const seed = hashString(`particle:${t.romanization}:${insKey}`);
     let idx = seed % symbols.length;
     let tries = 0;
@@ -3444,13 +3712,13 @@ export function generateParticles(
     out.push({
       id: `p${String(i + 1).padStart(3, '0')}`,
       symbolId: symbols[idx].id,
-      romanization: t.romanization,
-      pronunciation: t.pronunciation,
-      ttsText: t.ttsText,
+      romanization: finalRom,
+      pronunciation: finalPron,
+      ttsText: finalPron,
       function: t.function,
       whenToUse: t.whenToUse,
       position: t.position,
-      examples: t.examples,
+      examples: rewrittenExamples,
     });
   }
   return out;
