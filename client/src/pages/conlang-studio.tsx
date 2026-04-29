@@ -653,10 +653,13 @@ export default function ConlangStudioPage() {
   const urlMut = useMutation({
     mutationFn: (url: string) =>
       apiRequest("POST", "/api/studio/conlang/translate-url", { url }).then(r => r.json()),
-    onSuccess: (d: { tokens: TranslatedToken[] }) => {
-      // Stop any in-progress playback so we never narrate stale tokens.
+    onMutate: () => {
+      // Stop any in-progress playback the moment a new request is fired,
+      // so old narration doesn't keep going while we wait for the fetch.
       playTransRef.current?.cancel();
       setPlayingTrans(false);
+    },
+    onSuccess: (d: { tokens: TranslatedToken[] }) => {
       setTokens(d.tokens);
       setSelToken(null);
       // The backend may have auto-generated new dictionary entries — refresh
@@ -669,9 +672,11 @@ export default function ConlangStudioPage() {
   const textMut = useMutation({
     mutationFn: (text: string) =>
       apiRequest("POST", "/api/studio/conlang/translate-text", { text }).then(r => r.json()),
-    onSuccess: (d: { tokens: TranslatedToken[] }) => {
+    onMutate: () => {
       playTransRef.current?.cancel();
       setPlayingTrans(false);
+    },
+    onSuccess: (d: { tokens: TranslatedToken[] }) => {
       setTokens(d.tokens);
       setSelToken(null);
       qc.invalidateQueries({ queryKey: ["/api/studio/conlang"] });
@@ -1109,7 +1114,7 @@ export default function ConlangStudioPage() {
         <div className={`absolute inset-0 flex flex-col ${tab === "dictionary" ? "" : "hidden"}`} data-testid="panel-dictionary">
           <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0">
             <h2 className="font-semibold text-sm">
-              {(studio.dictionary?.length ?? 0) > 0 ? `${studio.dictionary.length} words (L1–L6)` : "No dictionary yet"}
+              {(studio.dictionary?.length ?? 0) > 0 ? `${studio.dictionary.length.toLocaleString()} words` : "No dictionary yet"}
             </h2>
             <Button size="sm" onClick={() => dictMut.mutate()}
               disabled={dictMut.isPending || (studio.symbols?.length ?? 0) === 0}
@@ -1195,7 +1200,7 @@ export default function ConlangStudioPage() {
               ) : (studio.dictionary?.length ?? 0) === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
                   <BookOpen className="h-10 w-10 text-violet-400/30" />
-                  <p className="text-muted-foreground text-sm">Eva will build a full HSK-style<br />dictionary of 3,800+ words across 6 levels.</p>
+                  <p className="text-muted-foreground text-sm">Eva will build a full HSK-style<br />dictionary of 20,000+ words across all difficulty tiers.</p>
                   <Button onClick={() => dictMut.mutate()} disabled={dictMut.isPending || (studio.symbols?.length ?? 0) === 0} className="gap-2 mt-2">
                     {dictMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
                     {dictMut.isPending ? "Generating…" : "Generate dictionary"}
