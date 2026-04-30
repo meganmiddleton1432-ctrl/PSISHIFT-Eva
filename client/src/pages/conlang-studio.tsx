@@ -24,6 +24,8 @@ import {
   categoryChipSlug,
   autoCorrectGrammarCat,
   filterGrammarByCategory,
+  autoCorrectDictLevel,
+  filterDictionaryByLevel,
 } from "@/lib/conlang-studio-helpers";
 import { StoriesPanel, PoemsPanel } from "@/components/conlang-content-panels";
 import { FlashcardsPanel } from "@/components/conlang-flashcards";
@@ -1443,12 +1445,8 @@ export default function ConlangStudioPage() {
   // preference before the user has generated entries.
   useEffect(() => {
     if (!data) return;
-    if (dictLevel === "all") return;
-    const dict = data.dictionary ?? [];
-    if (dict.length === 0) return;
-    if (!dict.some(e => e.level === dictLevel)) {
-      setDictLevel("all");
-    }
+    const next = autoCorrectDictLevel(dictLevel, data.dictionary ?? []);
+    if (next !== dictLevel) setDictLevel(next);
   }, [data, dictLevel]);
 
   // ── Loading / error states ────────────────────────────────────────────────
@@ -1486,13 +1484,10 @@ export default function ConlangStudioPage() {
   const categories = ["nature","action","concept","emotion","quantity","grammar","time","space"];
   const grammarCategories = ["all", ...Array.from(new Set((studio.grammar ?? []).map(r => r.category)))];
   const filteredGrammar = filterGrammarByCategory(studio.grammar ?? [], grammarCat);
-  const filteredDict = (studio.dictionary ?? []).filter(e => {
-    if (dictLevel !== "all" && e.level !== dictLevel) return false;
-    if (dictSearch) {
-      const q = dictSearch.toLowerCase();
-      return e.english.toLowerCase().includes(q) || e.word.toLowerCase().includes(q);
-    }
-    return true;
+  const filteredDict = filterDictionaryByLevel(studio.dictionary ?? [], dictLevel).filter(e => {
+    if (!dictSearch) return true;
+    const q = dictSearch.toLowerCase();
+    return e.english.toLowerCase().includes(q) || e.word.toLowerCase().includes(q);
   });
 
   // Cap visible dictionary entries for performance (3000+ entries can freeze the browser)

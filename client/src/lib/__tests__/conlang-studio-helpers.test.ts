@@ -3,6 +3,8 @@ import {
   categoryChipSlug,
   autoCorrectGrammarCat,
   filterGrammarByCategory,
+  autoCorrectDictLevel,
+  filterDictionaryByLevel,
 } from '../conlang-studio-helpers';
 
 // These tests lock in the auto-correction behavior the Grammar tab promises:
@@ -128,5 +130,105 @@ describe('Grammar filter snap-back end-to-end flow', () => {
     // The rule list now renders the unfiltered set.
     expect(filterGrammarByCategory(regeneratedGrammar, activeCat))
       .toEqual(regeneratedGrammar);
+  });
+});
+
+describe('autoCorrectDictLevel', () => {
+  const dictionary = [
+    { level: 1 },
+    { level: 1 },
+    { level: 2 },
+    { level: 4 },
+  ];
+
+  it('leaves "all" alone regardless of the dictionary contents', () => {
+    expect(autoCorrectDictLevel('all', dictionary)).toBe('all');
+    expect(autoCorrectDictLevel('all', [])).toBe('all');
+  });
+
+  it('keeps the active level when entries at that level still exist', () => {
+    expect(autoCorrectDictLevel(1, dictionary)).toBe(1);
+    expect(autoCorrectDictLevel(4, dictionary)).toBe(4);
+  });
+
+  it('does not clobber the saved preference while the dictionary is empty', () => {
+    expect(autoCorrectDictLevel(3, [])).toBe(3);
+  });
+
+  it('snaps back to "all" when no entry has the active level', () => {
+    const regenerated = [
+      { level: 2 },
+      { level: 5 },
+    ];
+    expect(autoCorrectDictLevel(1, regenerated)).toBe('all');
+  });
+});
+
+describe('filterDictionaryByLevel', () => {
+  const entries = [
+    { id: 'd1', level: 1 },
+    { id: 'd2', level: 1 },
+    { id: 'd3', level: 2 },
+    { id: 'd4', level: 4 },
+  ];
+
+  it('returns the unfiltered set for the "all" sentinel', () => {
+    expect(filterDictionaryByLevel(entries, 'all')).toEqual(entries);
+  });
+
+  it('returns only the entries at the active level', () => {
+    expect(filterDictionaryByLevel(entries, 1).map(e => e.id)).toEqual(['d1', 'd2']);
+    expect(filterDictionaryByLevel(entries, 4).map(e => e.id)).toEqual(['d4']);
+  });
+
+  it('returns an empty list when no entry matches the active level', () => {
+    expect(filterDictionaryByLevel(entries, 6)).toEqual([]);
+  });
+});
+
+describe('Dictionary level snap-back end-to-end flow', () => {
+  // Mirrors the Grammar snap-back flow but for the Dictionary tab's level
+  // chip:
+  //   1. The user clicks `btn-level-1`, picking the "L1" chip.
+  //   2. The studio data later changes so no entry has level 1.
+  //   3. The auto-correction effect should reset the active chip to
+  //      `btn-level-all` and the entry list should render the unfiltered set.
+
+  it('snaps back to "all" and renders every entry once the level disappears', () => {
+    const initialDictionary = [
+      { id: 'e1', level: 1, word: 'na', english: 'sun' },
+      { id: 'e2', level: 1, word: 'mo', english: 'moon' },
+      { id: 'e3', level: 2, word: 'ka', english: 'river' },
+    ];
+
+    // Step 1: user "clicks" the L1 chip. The chip's test-id must be the
+    // one the click would target.
+    const pickedLevel: number | 'all' = 1;
+    expect(`btn-level-${pickedLevel}`).toBe('btn-level-1');
+
+    // The auto-correction is a no-op while entries at that level are still
+    // present.
+    let activeLevel: number | 'all' =
+      autoCorrectDictLevel(pickedLevel, initialDictionary);
+    expect(activeLevel).toBe(1);
+    expect(filterDictionaryByLevel(initialDictionary, activeLevel).map(e => e.id))
+      .toEqual(['e1', 'e2']);
+
+    // Step 2: data mutates (e.g. dictionary regenerates) so no entry has
+    // level 1 anymore.
+    const regeneratedDictionary = [
+      { id: 'e4', level: 2, word: 'ko', english: 'mountain' },
+      { id: 'e5', level: 3, word: 'ti', english: 'forest' },
+      { id: 'e6', level: 4, word: 'su', english: 'ocean' },
+    ];
+
+    // Step 3: the auto-correction effect runs and snaps the chip back.
+    activeLevel = autoCorrectDictLevel(activeLevel, regeneratedDictionary);
+    expect(activeLevel).toBe('all');
+    expect(`btn-level-${activeLevel}`).toBe('btn-level-all');
+
+    // The entry list now renders the unfiltered set.
+    expect(filterDictionaryByLevel(regeneratedDictionary, activeLevel))
+      .toEqual(regeneratedDictionary);
   });
 });

@@ -51,3 +51,37 @@ export function filterGrammarByCategory<T extends { category: string }>(
 ): T[] {
   return grammar.filter(r => cat === "all" || r.category === cat);
 }
+
+/**
+ * Decide what the Dictionary level filter should be after `dictionary`
+ * changes.
+ *
+ * Mirrors the auto-correction effect on the Dictionary tab: if the user's
+ * currently selected level no longer appears anywhere in the dictionary,
+ * snap back to "all" so they're never stuck staring at an empty list.
+ *
+ * The "all" sentinel and the empty-dictionary case are both treated as
+ * no-ops so a brief absence (e.g. between regeneration kicking off and new
+ * entries arriving) doesn't clobber the saved preference.
+ */
+export function autoCorrectDictLevel(
+  currentLevel: number | "all",
+  dictionary: ReadonlyArray<{ level: number }>,
+): number | "all" {
+  if (currentLevel === "all") return currentLevel;
+  if (dictionary.length === 0) return currentLevel;
+  if (!dictionary.some(e => e.level === currentLevel)) return "all";
+  return currentLevel;
+}
+
+/**
+ * Apply the active Dictionary level filter to a list of entries. When the
+ * active level is "all" (the sentinel used by the chip row), every entry
+ * is returned unchanged.
+ */
+export function filterDictionaryByLevel<T extends { level: number }>(
+  dictionary: ReadonlyArray<T>,
+  level: number | "all",
+): T[] {
+  return dictionary.filter(e => level === "all" || e.level === level);
+}
