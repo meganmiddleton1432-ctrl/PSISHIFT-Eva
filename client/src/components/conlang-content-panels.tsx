@@ -92,7 +92,12 @@ function WordChip({ tok, symMap, ttsLang, idPrefix }: {
     if (/^\s+$/.test(tok.original)) return <span> </span>;
     return <span className="text-muted-foreground">{tok.original}</span>;
   }
-  const ttsText = tok.conlang || tok.original;
+  // Prefer the displayed pronunciation (with tonal diacritics like kā, shá,
+  // sā) over the raw conlang spelling so the audio matches what's printed
+  // beneath the word. Without this the TTS engine reads the bare letters
+  // ("kha sha sa" in flat tone) while the page shows "kā-shá-sā" with
+  // tones — confusing for the user trying to learn the language.
+  const ttsText = tok.pronunciation || tok.conlang || tok.original;
   return (
     <button
       type="button"
@@ -171,7 +176,11 @@ function PlayFullButton({ tokens, ttsLang, label, idSuffix }: {
     if (playing) { stop(); return; }
     const items: string[] = [];
     for (const tok of tokens) {
-      const word = tok.conlang || tok.original;
+      // Speak the displayed pronunciation when available so the audio
+      // matches the tonal-mark line printed under each word (e.g. "kā-shá-sā"
+      // rather than the bare "khasasa"). Falls back to raw conlang text for
+      // tokens that have no pronunciation guide (punctuation, unknowns).
+      const word = tok.pronunciation || tok.conlang || tok.original;
       if (!word || /^\s+$/.test(tok.original)) continue;
       if (/^[.,!?;:'"()\[\]{}\-—]+$/.test(word)) {
         if (items.length > 0 && /[.!?,;:]/.test(word)) {

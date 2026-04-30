@@ -67,6 +67,14 @@ interface ConlangStudioData {
   symbols: StudioSymbol[]; grammar: GrammarRule[]; dictionary: DictionaryEntry[];
   particles?: Particle[]; syntaxGuide?: SyntaxGuide | null;
   status: string;
+  // Eva-authored writing-system metadata. Populated only when the user opted
+  // into "Let Eva design the language" — Eva picks her own script name, a
+  // signature ornament modifier (orbital/spiral/tendrilled/etc), and writes
+  // a short description of how her script visually feels.
+  scriptName?: string;
+  scriptModifier?: string;
+  scriptDescription?: string;
+  phonologyNotes?: string;
 }
 interface TranslatedToken {
   original: string; conlang: string; pronunciation: string;
@@ -1529,6 +1537,29 @@ export default function ConlangStudioPage() {
                 Alphabet of {studio.languageName || "your language"}
                 {(studio.symbols?.length ?? 0) > 0 && <span className="text-muted-foreground"> · {studio.symbols.length} letters</span>}
               </h2>
+              {/* Eva-named script: when the user opted into "Let Eva design",
+                  show the writing system's name + her chosen ornament + her
+                  own description so the user can see what's hers vs Eva's. */}
+              {(studio.scriptName || studio.scriptModifier) && (
+                <div className="text-xs mt-0.5 flex flex-wrap items-center gap-1.5" data-testid="text-eva-script-meta">
+                  {studio.scriptName && (
+                    <span className="font-medium text-violet-600 dark:text-violet-400" data-testid="text-script-name">
+                      {studio.scriptName}
+                    </span>
+                  )}
+                  <span className="text-muted-foreground">{studio.scriptStyle}</span>
+                  {studio.scriptModifier && studio.scriptModifier !== 'plain' && (
+                    <span className="px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-600 dark:text-violet-400 text-[10px] uppercase tracking-wide" data-testid="badge-script-modifier">
+                      {studio.scriptModifier}
+                    </span>
+                  )}
+                </div>
+              )}
+              {studio.scriptDescription && (
+                <p className="text-xs text-muted-foreground mt-0.5 italic" data-testid="text-script-description">
+                  {studio.scriptDescription}
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">Tap any letter to hear how it sounds. Tonal marks show how to pronounce it.</p>
             </div>
             {(studio.symbols?.length ?? 0) > 0 && (

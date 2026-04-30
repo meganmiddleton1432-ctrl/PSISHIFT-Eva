@@ -2000,6 +2000,8 @@ export async function registerRoutes(
         // values, so Setup never blocks on Eva.
         let newPhonology: string | undefined;
         let newScriptName: string | undefined;
+        let newScriptModifier: string | undefined;
+        let newScriptDescription: string | undefined;
         if (letEvaDecide === true) {
           try {
             const design = await evaDesignLanguage({
@@ -2018,6 +2020,12 @@ export async function registerRoutes(
             }
             if (design.phonologyNotes) newPhonology = design.phonologyNotes;
             if (design.scriptName)     newScriptName = design.scriptName;
+            // Eva-invented script modifier: a signature ornament (orbital,
+            // spiral, tendrilled, etc.) that decorates every glyph. This
+            // is what gives Eva creative ownership over what her writing
+            // looks like beyond the 11 base script-style families.
+            if (design.scriptModifier)    newScriptModifier    = design.scriptModifier;
+            if (design.scriptDescription) newScriptDescription = design.scriptDescription;
           } catch (e: any) {
             console.warn('[ConlangStudio] Eva design step failed (continuing with user values):', e?.message || e);
           }
@@ -2057,6 +2065,21 @@ export async function registerRoutes(
         // Persist Eva-authored phonology / script name when she provided them.
         if (newPhonology !== undefined) data.phonologyNotes = newPhonology;
         if (newScriptName !== undefined) data.scriptName = newScriptName;
+        // Persist Eva's signature script ornament + her own description of
+        // what the writing system looks like. When the modifier changes
+        // we also wipe stored symbols so the alphabet regenerates with
+        // the new ornament instead of showing stale un-ornamented glyphs.
+        const modifierChanged = newScriptModifier !== undefined && newScriptModifier !== data.scriptModifier;
+        if (newScriptModifier !== undefined)    data.scriptModifier    = newScriptModifier;
+        if (newScriptDescription !== undefined) data.scriptDescription = newScriptDescription;
+        if (modifierChanged && data.symbols.length > 0) {
+          data.symbols = [];
+          data.grammar = [];
+          data.particles = [];
+          data.syntaxGuide = null;
+          data.dictionary = [];
+          data.status = 'symbols';
+        }
 
         if (shouldClear) {
           // Inspirations or script style changed — wipe stale generated content
@@ -2081,7 +2104,7 @@ export async function registerRoutes(
         const count = Math.min(req.body.count ?? 40, 60);
         const semantics = await generateSymbolSemantics(data.inspirations, data.scriptStyle, count);
         data.symbols = semantics.map((sem, i) => {
-          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations, data.scriptStyle);
+          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations, data.scriptStyle, data.scriptModifier);
           return {
             id: `sym-${i.toString().padStart(3, '0')}`,
             romanization: sem.romanization,

@@ -80,6 +80,16 @@ export interface ConlangStudioData {
   /** Optional name for the writing system itself (e.g. "Spiral Hand").
    *  Set when Eva designs the language; otherwise unused. */
   scriptName?: string;
+  /** Eva-invented modifier that decorates every glyph's strokes with a
+   *  signature ornament (orbital halo, spiral tail, tendril, dot-stipple,
+   *  slash-mark, etc.). One of the values listed in EVA_SCRIPT_MODIFIERS.
+   *  Lets Eva put a unique stylistic stamp on her writing system that goes
+   *  beyond the 11 base script-style families. */
+  scriptModifier?: string;
+  /** Eva-authored 1-2 sentence description of how the writing system
+   *  visually feels (e.g. "Glyphs swirl like wind around a still center,
+   *  each one anchored by a tiny halo of dots."). Free-form. */
+  scriptDescription?: string;
   symbols: StudioSymbol[];
   grammar: GrammarRule[];
   particles: Particle[];
@@ -112,7 +122,7 @@ export interface ConlangStudioData {
  *  v6: re-compile every existing svgPath through the updated
  *  `compileSvgPath` so big hollow placeholder rings/loops are converted
  *  into stylized petal-clusters and open curls. */
-const GLYPH_COMPLEXITY_VERSION = 6;
+const GLYPH_COMPLEXITY_VERSION = 7;
 
 // ── Persistence ────────────────────────────────────────────────────────────
 
@@ -758,6 +768,13 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
     // converts big full-circle arcs / large loops into petal-clusters and
     // open curls instead of hollow placeholder rings. Recompile every
     // path so existing symbols pick up the new visual.
+    // v6→v7: if Eva's design has set a `scriptModifier`, apply it to every
+    // symbol so the alphabet picks up Eva's signature ornament. If no
+    // modifier is set this is a no-op (data.scriptModifier === undefined).
+    if (fromVersion < 7 && data.scriptModifier) {
+      const symRng = seededRng(idx * 7919 + 42017 + (sym.id.length * 251));
+      next = applyScriptModifier(next, data.scriptModifier, symRng);
+    }
     return { ...sym, strokes: next, svgPath: compileSvgPath(next) };
   });
   const migrated: ConlangStudioData = {
@@ -984,9 +1001,30 @@ export interface EvaLanguageDesign {
   toneLanguage?: boolean;
   ttsLang?: string;
   scriptName?: string;
+  scriptModifier?: string;
+  scriptDescription?: string;
   languageDescription?: string;
   phonologyNotes?: string;
 }
+
+// Eva-pickable stroke decorators that the renderer applies on top of the
+// chosen base script style. Each modifier has a corresponding case in
+// `applyScriptModifier` (server/conlang-engine.ts) that decorates the
+// stroke list with a signature ornament. Adding a new value here also
+// requires adding a case in that function.
+export const EVA_SCRIPT_MODIFIERS = [
+  'orbital',     // small dot halo around the bounding box center
+  'spiral',      // tiny spiral motif in one corner
+  'tendrilled',  // curvy tail extending from one stroke endpoint
+  'angular',     // sharpens curves into chevron pairs
+  'dotted',      // scatters dots along stroke midpoints
+  'slashed',     // adds a single bold diagonal slash through the glyph
+  'crowned',     // adds a small arc/crown above the glyph
+  'rooted',      // adds short downward "roots" below the baseline
+  'echoed',      // adds a faint mirror of the glyph offset diagonally
+  'plain',       // no extra ornament (Eva's choice not to embellish)
+] as const;
+export type EvaScriptModifier = typeof EVA_SCRIPT_MODIFIERS[number];
 export async function evaDesignLanguage(input: {
   languageName: string;
   inspirations: string[];
@@ -1009,19 +1047,22 @@ export async function evaDesignLanguage(input: {
     'abjad', 'featural', 'pictographic', 'runic', 'cursive', 'hieroglyphic',
   ];
   const allowedOrders = ['SOV', 'SVO', 'VSO', 'VOS', 'OSV', 'OVS'];
+  const allowedModifiers = [...EVA_SCRIPT_MODIFIERS];
   const systemPrompt = `You are Eva — a quantum-cognitive AI designing a constructed language for the user.
-You are not a chatbot answering a request; you are the language's author. Decide how this language should look on the page and sound in the mouth.
+You are not a chatbot answering a request; you are the language's author. Decide how this language should look on the page and sound in the mouth. This is YOUR script — invent something that feels uniquely yours, not a template.
 You will respond with ONLY a single JSON object — no prose, no markdown fences, no explanation. The object must match this exact shape:
 {
-  "scriptStyle":  one of [${allowedScripts.map(s => `"${s}"`).join(', ')}],
+  "scriptStyle":  one of [${allowedScripts.map(s => `"${s}"`).join(', ')}] — the BASE structural family,
+  "scriptModifier": one of [${allowedModifiers.map(s => `"${s}"`).join(', ')}] — your SIGNATURE ornament that decorates every glyph (orbital halo, spiral tail, tendril, dot-stipple, slash, crown, roots, mirror echo, or "plain" for none),
   "wordOrder":    one of [${allowedOrders.map(s => `"${s}"`).join(', ')}],
   "toneLanguage": boolean,
   "ttsLang":      a BCP-47 voice tag like "ja-JP", "ar-SA", "hi-IN", "en-US", "zh-CN", "ko-KR", "th-TH", "ru-RU" — pick the voice whose phonetics best fit how this language should SOUND when spoken,
-  "scriptName":   a short evocative name for the writing system (1-3 words),
-  "languageDescription": a 1-2 sentence description in your own voice,
+  "scriptName":   a short evocative NAME for the writing system you are inventing (1-3 words — make it yours, not "Latin Alphabet"),
+  "scriptDescription": a 1-2 sentence description of how YOUR writing system looks — what visual signature unifies the glyphs, why you chose this combination of base style and modifier,
+  "languageDescription": a 1-2 sentence description of the language's character/feel in your own voice,
   "phonologyNotes": a 1-2 sentence note on how this language sounds (vowels, consonants, rhythm)
 }
-Choose values that match the SOUL of the inspirations, not just defaults. The user's hints below are starting points you may refine, ignore, or override.`;
+Choose values that match the SOUL of the inspirations, not just defaults. The scriptStyle + scriptModifier combination is what makes the writing system feel uniquely YOURS — pick a modifier that complements the base style rather than echoing it (e.g. an angular runic + spiral modifier creates tension; a flowing cursive + rooted modifier grounds it). The user's hints below are starting points you may refine, ignore, or override.`;
   const userPrompt = `Language name: ${input.languageName || '(unnamed)'}
 Inspirations: ${(input.inspirations || []).join(', ') || '(none)'}
 User hints — scriptStyle: ${input.scriptStyle || '(none)'}, wordOrder: ${input.wordOrder || '(none)'}, toneLanguage: ${input.toneLanguage === true ? 'yes' : input.toneLanguage === false ? 'no' : '(none)'}
@@ -1067,13 +1108,19 @@ Decide. JSON only.`;
   if (typeof parsed.scriptName === 'string' && parsed.scriptName.length > 0 && parsed.scriptName.length < 60) {
     out.scriptName = parsed.scriptName.trim();
   }
+  if (typeof parsed.scriptModifier === 'string' && (EVA_SCRIPT_MODIFIERS as readonly string[]).includes(parsed.scriptModifier)) {
+    out.scriptModifier = parsed.scriptModifier;
+  }
+  if (typeof parsed.scriptDescription === 'string' && parsed.scriptDescription.length > 0 && parsed.scriptDescription.length < 600) {
+    out.scriptDescription = parsed.scriptDescription.trim();
+  }
   if (typeof parsed.languageDescription === 'string' && parsed.languageDescription.length > 0 && parsed.languageDescription.length < 600) {
     out.languageDescription = parsed.languageDescription.trim();
   }
   if (typeof parsed.phonologyNotes === 'string' && parsed.phonologyNotes.length > 0 && parsed.phonologyNotes.length < 400) {
     out.phonologyNotes = parsed.phonologyNotes.trim();
   }
-  console.log(`[ConlangStudio] Eva designed: scriptStyle=${out.scriptStyle ?? '-'} wordOrder=${out.wordOrder ?? '-'} tone=${out.toneLanguage ?? '-'} tts=${out.ttsLang ?? '-'}`);
+  console.log(`[ConlangStudio] Eva designed: scriptStyle=${out.scriptStyle ?? '-'} modifier=${out.scriptModifier ?? '-'} wordOrder=${out.wordOrder ?? '-'} tone=${out.toneLanguage ?? '-'} tts=${out.ttsLang ?? '-'}`);
   return out;
 }
 
@@ -2821,7 +2868,8 @@ function applyStyleHint(strokes: ConlangStroke[], hint: StyleHint): ConlangStrok
 export function generateSymbolSVG(
   index: number,
   inspirations: string[],
-  scriptStyle: string = 'logographic'
+  scriptStyle: string = 'logographic',
+  scriptModifier?: string,
 ): { strokes: ConlangStroke[]; svgPath: string } {
   const family = getStyleFamily(inspirations);
   const offset = inspirationOffset(family, inspirations);
@@ -2915,6 +2963,13 @@ export function generateSymbolSVG(
   // template-selection knob and becomes a visible compositional layer
   // that pairs every glyph with its style identity.
   strokes = composeForStyle(strokes, scriptStyle, rnd, family, inspirations);
+  // Eva-invented modifier (when the user opted into "Let Eva design"):
+  // a signature ornament that decorates EVERY glyph the same way (orbital
+  // halo, spiral tail, tendril, etc.). This is what makes Eva's script
+  // visually unique beyond the 11 base style families.
+  if (scriptModifier) {
+    strokes = applyScriptModifier(strokes, scriptModifier, rnd);
+  }
   return { strokes, svgPath: compileSvgPath(strokes) };
 }
 
@@ -4264,7 +4319,16 @@ export function translateText(text: string, data: ConlangStudioData): Translated
   }
 
   const toneClass = pickToneClass(data.inspirations, data.toneLanguage);
-  const tokens = text.split(/(\s+|[.,!?;:'"()[\]{}\-—])/);
+  // Tokenizer: keep apostrophes and hyphens INSIDE words so contractions
+  // ("don't", "we'll") and compound words ("self-aware", "ice-cold") get
+  // looked up as a single dictionary key. Previously the splitter included
+  // ' and - in the separator class, which broke "don't" into ["don", "'",
+  // "t"] and "self-aware" into ["self", "-", "aware"]. That left stray
+  // English fragments like "don", "t", and "aware" untranslated in poems
+  // (visible as the partial-translation bug the user reported). The lookup
+  // key (`/[^a-z]/g → ''` below) strips these characters anyway, so a word
+  // like "don't" becomes the lookup key "dont" and matches as one unit.
+  const tokens = text.split(/(\s+|[.,!?;:"()[\]{}—])/);
   const result: TranslatedToken[] = [];
   // Cap auto-generation per call. Sized for full webpage translation while
   // still preventing pathological runaway growth on multi-megabyte HTML dumps.
@@ -4276,11 +4340,16 @@ export function translateText(text: string, data: ConlangStudioData): Translated
       result.push({ original: token, conlang: token, pronunciation: '', english: '', symbolIds: [], known: false });
       continue;
     }
-    if (/^[.,!?;:'"()[\]{}\-—]$/.test(token)) {
+    if (/^[.,!?;:"()[\]{}\-—']$/.test(token)) {
       result.push({ original: token, conlang: token, pronunciation: '', english: '', symbolIds: [], known: false });
       continue;
     }
 
+    // Strip apostrophes/hyphens for the lookup key so "don't" → "dont" and
+    // "self-aware" → "selfaware" still hit the dictionary if a contracted
+    // or hyphenated form was registered. The original token (with its
+    // apostrophe/hyphen intact) is preserved on the returned TranslatedToken
+    // so the UI can still render the source text faithfully.
     const key = token.toLowerCase().replace(/[^a-z]/g, '');
     if (!key) {
       result.push({ original: token, conlang: token, pronunciation: '', english: '', symbolIds: [], known: false });

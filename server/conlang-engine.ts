@@ -288,6 +288,108 @@ function humanCubic(x1: number, y1: number, c1x: number, c1y: number, c2x: numbe
   return `M ${f2(sx)},${f2(sy)} C ${f2(c1xw)},${f2(c1yw)} ${f2(c2xw)},${f2(c2yw)} ${f2(ex)},${f2(ey)}`;
 }
 
+// ── Eva-invented script modifier ───────────────────────────────────────────
+// When the user opts into "Let Eva design the language", Eva picks a
+// `scriptModifier` from a curated list. The modifier decorates every
+// glyph's strokes with a signature ornament (orbital halo, spiral tail,
+// tendril, dot-stipple, slash, crown, roots, mirror echo). This is what
+// gives Eva creative ownership over what her writing looks like — beyond
+// just choosing one of the 11 fixed base script families.
+//
+// Deterministic: same (modifier, rng-seed) always produces the same
+// ornament so the alphabet stays stable across reloads. Each modifier
+// is intentionally LOW-INK (1-6 small strokes) so it accents the glyph
+// without overpowering it.
+export function applyScriptModifier(
+  strokes: ConlangStroke[],
+  modifier: string | undefined,
+  rnd: () => number,
+): ConlangStroke[] {
+  if (!modifier || modifier === 'plain') return strokes;
+  const out: ConlangStroke[] = [...strokes];
+  switch (modifier) {
+    case 'orbital': {
+      // 4 small dots arranged as a halo around the center.
+      const cx = 50, cy = 50, r = 38;
+      for (let i = 0; i < 4; i++) {
+        const ang = (i * 90 + 22) * Math.PI / 180;
+        out.push({ type: 'mark', shape: 'dot',
+          cx: cx + Math.cos(ang) * r, cy: cy + Math.sin(ang) * r, r: 1.6 });
+      }
+      return out;
+    }
+    case 'spiral': {
+      // Tiny 1.5-turn spiral curl in the bottom-right corner.
+      const cx = 84 + (rnd() - 0.5) * 4;
+      const cy = 84 + (rnd() - 0.5) * 4;
+      out.push({ type: 'curve', x1: cx - 6, y1: cy,     x2: cx + 4, y2: cy + 4, cx: cx,     cy: cy - 6, weight: 'thin' });
+      out.push({ type: 'curve', x1: cx + 4, y1: cy + 4, x2: cx,     y2: cy + 2, cx: cx + 6, cy: cy + 6, weight: 'thin' });
+      return out;
+    }
+    case 'tendrilled': {
+      // Curvy tail extending from the bottom of the bounding box.
+      const sx = 50 + (rnd() - 0.5) * 16;
+      out.push({ type: 'curve', x1: sx,    y1: 88, x2: sx + 14, y2: 96, cx: sx + 4, cy: 92, weight: 'thin' });
+      out.push({ type: 'curve', x1: sx + 14, y1: 96, x2: sx + 6, y2: 100, cx: sx + 18, cy: 100, weight: 'thin' });
+      return out;
+    }
+    case 'angular': {
+      // Add two short chevron marks in opposite corners — sharp visual punctuation.
+      out.push({ type: 'line', x1: 6,  y1: 14, x2: 14, y2: 6,  weight: 'medium' });
+      out.push({ type: 'line', x1: 14, y1: 6,  x2: 14, y2: 14, weight: 'medium' });
+      out.push({ type: 'line', x1: 86, y1: 94, x2: 94, y2: 86, weight: 'medium' });
+      out.push({ type: 'line', x1: 94, y1: 86, x2: 94, y2: 94, weight: 'medium' });
+      return out;
+    }
+    case 'dotted': {
+      // Three small dots running along the right side of the cell.
+      for (let i = 0; i < 3; i++) {
+        out.push({ type: 'mark', shape: 'dot', cx: 92, cy: 30 + i * 20, r: 1.8 });
+      }
+      return out;
+    }
+    case 'slashed': {
+      // Single bold diagonal slash overlaid across the glyph.
+      out.push({ type: 'line', x1: 14, y1: 86, x2: 86, y2: 14, weight: 'thick' });
+      return out;
+    }
+    case 'crowned': {
+      // Small open arc above the glyph, like a tiara.
+      out.push({ type: 'arc', cx: 50, cy: 14, r: 12, startAngle: 200, endAngle: 340, weight: 'medium' });
+      out.push({ type: 'mark', shape: 'tick', cx: 50, cy: 4, r: 2 });
+      return out;
+    }
+    case 'rooted': {
+      // Three short downward "roots" below the baseline.
+      const ys = 92;
+      out.push({ type: 'line', x1: 30, y1: ys, x2: 26, y2: 100, weight: 'medium' });
+      out.push({ type: 'line', x1: 50, y1: ys, x2: 50, y2: 100, weight: 'medium' });
+      out.push({ type: 'line', x1: 70, y1: ys, x2: 74, y2: 100, weight: 'medium' });
+      return out;
+    }
+    case 'echoed': {
+      // A faint mirror copy of every line stroke offset diagonally by
+      // (+6, +6). Limited to lines so we don't double the glyph's mass.
+      // Marked 'thin' so it reads as an echo, not a duplicate.
+      const echoes: ConlangStroke[] = [];
+      let count = 0;
+      for (const s of strokes) {
+        if (count >= 4) break;
+        if (s.type === 'line' && s.x1 != null && s.y1 != null && s.x2 != null && s.y2 != null) {
+          echoes.push({ type: 'line',
+            x1: s.x1 + 6, y1: s.y1 + 6, x2: s.x2 + 6, y2: s.y2 + 6,
+            weight: 'thin' });
+          count++;
+        }
+      }
+      out.push(...echoes);
+      return out;
+    }
+    default:
+      return strokes;
+  }
+}
+
 // Detect adjacent pairs of arc strokes that share center+radius and whose
 // combined sweep covers a full circle (>= 300 degrees). These visually read
 // as one big hollow ring even though they're two separate strokes (dual
