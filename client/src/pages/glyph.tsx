@@ -241,13 +241,33 @@ export default function Glyph() {
         {library.languages.length > 0 && (
           <Card className="border-violet-500/40" data-testid="card-language-library">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Languages className="h-4 w-4 text-violet-400" />
-                Your languages
-                <Badge variant="outline" className="ml-1 text-[10px]" data-testid="badge-library-count">
-                  {library.languages.length} saved
-                </Badge>
-              </CardTitle>
+              {/* flex-row + justify-between so the save/import icon sits at
+                  the right edge of the "Your languages" bar — previously
+                  the only way to add a saved conlang from PSISHIFT was to
+                  scroll past this bar down to the build card below. */}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Languages className="h-4 w-4 text-violet-400" />
+                  Your languages
+                  <Badge variant="outline" className="ml-1 text-[10px]" data-testid="badge-library-count">
+                    {library.languages.length} saved
+                  </Badge>
+                </CardTitle>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 gap-1.5 border-violet-500/40 text-violet-200 hover:bg-violet-500/10"
+                  onClick={() => importMut.mutate()}
+                  disabled={importMut.isPending}
+                  data-testid="button-save-from-studio"
+                  title="Save your current PSISHIFT Studio language into this library"
+                >
+                  {importMut.isPending
+                    ? <Loader2 className="h-4 w-4 animate-spin" />
+                    : <Download className="h-4 w-4" />}
+                  <span className="hidden sm:inline text-xs">Save from Studio</span>
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
               {/* Active language preview */}
