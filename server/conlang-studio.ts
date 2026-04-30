@@ -3023,10 +3023,24 @@ function composeForStyle(
       // Devanagari/Brahmic: top horizontal "shirorekha" connecting bar
       // (suppressed for South-Indian Brahmic like Tamil/Telugu/Kannada
       // which historically don't have it) + a stacked vowel diacritic.
+      // Vary the headline per glyph (length, slight tilt, occasional break)
+      // so a row of glyphs doesn't read as one continuous identical bar.
       const hasShirorekha = !hasAny(['tamil','telugu','malayalam','kannada','sinhala']);
       const out: ConlangStroke[] = [];
       if (hasShirorekha) {
-        out.push({ type: 'line', x1: 8, y1: 8, x2: 92, y2: 8, weight: 'thick' });
+        const x1 = 4 + Math.floor(rnd() * 8);
+        const x2 = 88 + Math.floor(rnd() * 8);
+        const y  = 6 + Math.floor(rnd() * 5); // 6..10
+        const broken = rnd() < 0.25;
+        if (broken) {
+          // Real Devanagari letters break the shirorekha (e.g. ध / भ).
+          const gapStart = x1 + (x2 - x1) * (0.4 + rnd() * 0.2);
+          const gapEnd   = gapStart + 6 + rnd() * 6;
+          out.push({ type: 'line', x1, y1: y, x2: gapStart, y2: y, weight: 'thick' });
+          out.push({ type: 'line', x1: gapEnd, y1: y, x2, y2: y, weight: 'thick' });
+        } else {
+          out.push({ type: 'line', x1, y1: y, x2, y2: y + (rnd() < 0.5 ? 1 : -1), weight: 'thick' });
+        }
       }
       out.push(...strokes);
       // Vowel diacritic position deterministically rotates through 4 slots
@@ -3050,9 +3064,21 @@ function composeForStyle(
       //    real signs (ि े ो ा), built from real curves/lines instead of
       //    abstract diacritic marks,
       //  - an occasional bottom mark (anusvara/nukta) for dense Indic feel.
+      // The shirorekha length and break-point varies per glyph (real
+      // Devanagari letters like ध / झ / भ have natural gaps).
       const out: ConlangStroke[] = [];
-      // 1. Bold shirorekha — full-width, runs edge-to-edge.
-      out.push({ type: 'line', x1: 0, y1: 10, x2: 100, y2: 10, weight: 'thick' });
+      // 1. Bold shirorekha — varies per glyph; ~30% of letters have a gap.
+      const shY = 9 + Math.floor(rnd() * 3); // 9..11
+      const shX1 = -2 + Math.floor(rnd() * 6);
+      const shX2 = 96 + Math.floor(rnd() * 6);
+      if (rnd() < 0.30) {
+        const gapStart = shX1 + (shX2 - shX1) * (0.45 + rnd() * 0.20);
+        const gapEnd   = gapStart + 7 + rnd() * 8;
+        out.push({ type: 'line', x1: shX1, y1: shY, x2: gapStart, y2: shY, weight: 'thick' });
+        out.push({ type: 'line', x1: gapEnd, y1: shY, x2: shX2, y2: shY, weight: 'thick' });
+      } else {
+        out.push({ type: 'line', x1: shX1, y1: shY, x2: shX2, y2: shY, weight: 'thick' });
+      }
       // Body strokes pushed below the headline so they descend FROM it,
       // matching how real Devanagari letters hang off the bar.
       out.push(...strokes);
@@ -3101,17 +3127,34 @@ function composeForStyle(
     case 'featural': {
       // Hangul-style block: square frame around the body composed of 4
       // straight lines (we have no rect primitive) + an internal divider
-      // that mimics Hangul's jamo separator.
-      const frame: ConlangStroke[] = [
-        { type: 'line', x1: 8,  y1: 8,  x2: 92, y2: 8,  weight: 'medium' },
-        { type: 'line', x1: 92, y1: 8,  x2: 92, y2: 92, weight: 'medium' },
-        { type: 'line', x1: 92, y1: 92, x2: 8,  y2: 92, weight: 'medium' },
-        { type: 'line', x1: 8,  y1: 92, x2: 8,  y2: 8,  weight: 'medium' },
+      // that mimics Hangul's jamo separator. Per-glyph variations: frame
+      // inset shifts ±4, sometimes one side is open (like real Hangul
+      // jamo blocks where only 3 sides are drawn), and the divider count
+      // (1 or 2) and orientation rotates.
+      const inset = 6 + Math.floor(rnd() * 6); // 6..11
+      const farInset = 100 - inset;
+      const sides: ConlangStroke[] = [
+        { type: 'line', x1: inset,    y1: inset,    x2: farInset, y2: inset,    weight: 'medium' },
+        { type: 'line', x1: farInset, y1: inset,    x2: farInset, y2: farInset, weight: 'medium' },
+        { type: 'line', x1: farInset, y1: farInset, x2: inset,    y2: farInset, weight: 'medium' },
+        { type: 'line', x1: inset,    y1: farInset, x2: inset,    y2: inset,    weight: 'medium' },
       ];
-      const divider: ConlangStroke = rnd() < 0.5
-        ? { type: 'line', x1: 8,  y1: 50, x2: 92, y2: 50, weight: 'thin' }
-        : { type: 'line', x1: 50, y1: 8,  x2: 50, y2: 92, weight: 'thin' };
-      return [...frame, divider, ...strokes];
+      // ~25% of glyphs drop one side so the block reads as an open jamo
+      // cell instead of a closed box.
+      const openSide = rnd() < 0.25 ? Math.floor(rnd() * 4) : -1;
+      const frame = sides.filter((_, i) => i !== openSide);
+      // Divider: 1 or 2 dividers, horizontal / vertical / diagonal.
+      const dividers: ConlangStroke[] = [];
+      const dividerKind = Math.floor(rnd() * 4);
+      if (dividerKind === 0) dividers.push({ type: 'line', x1: inset, y1: 50, x2: farInset, y2: 50, weight: 'thin' });
+      else if (dividerKind === 1) dividers.push({ type: 'line', x1: 50, y1: inset, x2: 50, y2: farInset, weight: 'thin' });
+      else if (dividerKind === 2) {
+        dividers.push({ type: 'line', x1: inset, y1: 38, x2: farInset, y2: 38, weight: 'thin' });
+        dividers.push({ type: 'line', x1: inset, y1: 64, x2: farInset, y2: 64, weight: 'thin' });
+      } else {
+        dividers.push({ type: 'line', x1: inset, y1: inset, x2: farInset, y2: farInset, weight: 'thin' });
+      }
+      return [...frame, ...dividers, ...strokes];
     }
     case 'pictographic': {
       // Picture-glyph silhouette frame. Shape is INSPIRATION-AWARE so
@@ -3156,32 +3199,51 @@ function composeForStyle(
           { type: 'arc',  cx: 14, cy: 86, r: 8, startAngle: 90,  endAngle: 180, weight: 'thick' },
         ];
       }
-      // Default pictographic: simple rounded rectangle silhouette.
+      // Default pictographic: simple rounded rectangle silhouette. Frame
+      // proportions vary per glyph (some tall, some wide, some asymmetric)
+      // so a row of pictograms reads as varied silhouettes rather than
+      // 40 copies of the same square.
+      const top = 4 + Math.floor(rnd() * 6);    // 4..9
+      const bot = 91 + Math.floor(rnd() * 6);   // 91..96
+      const left = 4 + Math.floor(rnd() * 6);   // 4..9
+      const right = 91 + Math.floor(rnd() * 6); // 91..96
       return [
         ...strokes,
-        { type: 'line', x1: 12, y1: 6,  x2: 88, y2: 6,  weight: 'thick' },
-        { type: 'line', x1: 12, y1: 94, x2: 88, y2: 94, weight: 'thick' },
-        { type: 'line', x1: 6,  y1: 12, x2: 6,  y2: 88, weight: 'thick' },
-        { type: 'line', x1: 94, y1: 12, x2: 94, y2: 88, weight: 'thick' },
+        { type: 'line', x1: left + 6, y1: top, x2: right - 6, y2: top, weight: 'thick' },
+        { type: 'line', x1: left + 6, y1: bot, x2: right - 6, y2: bot, weight: 'thick' },
+        { type: 'line', x1: left, y1: top + 6, x2: left, y2: bot - 6, weight: 'thick' },
+        { type: 'line', x1: right, y1: top + 6, x2: right, y2: bot - 6, weight: 'thick' },
       ];
     }
     case 'runic': {
       // Vertical stave (the central trunk of every Futhark / Younger
-      // Futhark / Anglo-Saxon rune) plus 2-3 angular branches at varying
-      // heights. Branches alternate sides for visual balance.
-      const branchCount = 2 + Math.floor(rnd() * 2); // 2 or 3
+      // Futhark / Anglo-Saxon rune) plus 1-4 angular branches at varying
+      // heights. When the family is already 'runic' the body generator
+      // (runicChar) ships its own characteristic stave/branches per
+      // tpl-case, so we SKIP the overlay entirely to avoid double-staving
+      // (which made every rune look like the same vertical bar). For
+      // non-runic families adopting the runic style we still add the
+      // overlay, but per-glyph randomization (stave x, branch count,
+      // branch angles) keeps each glyph visually distinct.
+      if (family === 'runic') return strokes;
+      const staveX = 46 + Math.floor(rnd() * 9); // 46..54
+      const branchCount = 1 + Math.floor(rnd() * 4); // 1..4
       const out: ConlangStroke[] = [
-        { type: 'line', x1: 50, y1: 6, x2: 50, y2: 94, weight: 'thick' },
+        { type: 'line', x1: staveX, y1: 6, x2: staveX + Math.floor(rnd() * 5) - 2, y2: 94, weight: 'thick' },
       ];
+      // Optional foot-base (every rune has different terminal habits).
+      if (rnd() < 0.3) {
+        out.push({ type: 'line', x1: staveX - 6, y1: 94, x2: staveX + 6, y2: 94, weight: 'medium' });
+      }
       for (let i = 0; i < branchCount; i++) {
-        const y0 = 22 + (i * 50) / Math.max(1, branchCount - 1);
-        const goRight = (i % 2 === 0);
-        const dx = 28 + Math.floor(rnd() * 8);
-        const dy = -6 + Math.floor(rnd() * 12);
+        const y0 = 18 + Math.floor(rnd() * 60);
+        const goRight = rnd() < 0.5;
+        const dx = 22 + Math.floor(rnd() * 16);
+        const dy = -10 + Math.floor(rnd() * 20);
         out.push({
           type: 'line',
-          x1: 50, y1: y0,
-          x2: goRight ? 50 + dx : 50 - dx,
+          x1: staveX, y1: y0,
+          x2: goRight ? staveX + dx : staveX - dx,
           y2: y0 + dy,
           weight: 'medium',
         });
@@ -3193,53 +3255,98 @@ function composeForStyle(
       // sides, plus a small entry hook on the left and exit hook on the
       // right — the visual signature of a connected cursive script.
       //
-      // For Arabic-family inspirations the baseline becomes a gentle
-      // cubic curve (mashq style) instead of a flat line so the eye
-      // reads a continuous calligraphic ribbon rather than a ruled line.
-      const isArabic = family === 'arabic';
-      const baseLine: ConlangStroke = isArabic
-        ? { type: 'curve',
-            x1: 0,  y1: 78, x2: 100, y2: 80,
-            cx: 28, cy: 76, cx2: 72, cy2: 78, weight: 'thick' }
-        : { type: 'line', x1: 0, y1: 78, x2: 100, y2: 78, weight: 'medium' };
-      const entryHook: ConlangStroke = { type: 'curve', x1: 0,  y1: 78, x2: 18,  y2: 62, cx: 6,  cy: 70, weight: 'thin' };
-      // Exit kashida — for Arabic, dip down-right past the cell edge so
-      // the glyph visually wants to connect to the next one.
-      const exitHook: ConlangStroke = isArabic
-        ? { type: 'curve', x1: 82, y1: 64, x2: 100, y2: 86, cx: 92, cy: 72, cx2: 98, cy2: 80, weight: 'medium' }
-        : { type: 'curve', x1: 82, y1: 60, x2: 100, y2: 78, cx: 94, cy: 68, weight: 'thin' };
-      return [baseLine, entryHook, ...strokes, exitHook];
+      // When the family is already 'arabic' the body generator
+      // (arabicChar) ships its own baseline + kashida tail per tpl-case,
+      // so layering this overlay on top produced a doubled baseline that
+      // dominated every glyph and made all four ت / ث / پ / ب look the
+      // same. In that case we emit ONLY a thin connecting hint (entry
+      // hook) and let the body baseline speak for itself.
+      //
+      // For non-Arabic families we emit a varied baseline (length, slope,
+      // height shift) plus per-glyph optional entry / exit hooks so the
+      // overlay isn't identical across the alphabet.
+      if (family === 'arabic') {
+        if (rnd() < 0.5) {
+          return [{ type: 'curve', x1: 0, y1: 80, x2: 22 + Math.floor(rnd() * 6), y2: 64, cx: 6, cy: 72, weight: 'thin' }, ...strokes];
+        }
+        return strokes;
+      }
+      const yBase = 76 + Math.floor(rnd() * 5); // 76..80
+      const tilt  = Math.floor(rnd() * 5) - 2;  // -2..+2
+      const baseLine: ConlangStroke = { type: 'line', x1: 0, y1: yBase, x2: 100, y2: yBase + tilt, weight: 'medium' };
+      const out: ConlangStroke[] = [baseLine];
+      if (rnd() < 0.7) {
+        out.push({ type: 'curve', x1: 0, y1: yBase, x2: 14 + Math.floor(rnd() * 8), y2: 60 + Math.floor(rnd() * 6), cx: 6, cy: 68 + Math.floor(rnd() * 6), weight: 'thin' });
+      }
+      out.push(...strokes);
+      if (rnd() < 0.7) {
+        out.push({ type: 'curve', x1: 78 + Math.floor(rnd() * 8), y1: 58 + Math.floor(rnd() * 6), x2: 100, y2: yBase, cx: 94, cy: 66 + Math.floor(rnd() * 6), weight: 'thin' });
+      }
+      return out;
     }
     case 'hieroglyphic': {
       // Egyptian-style oval cartouche + interior accent. Always frames the
       // body (unlike pictographic which sometimes uses no frame).
+      // Per-glyph: cartouche radius and aspect varies, plus 1-3 interior
+      // accents at varying positions, so a row of glyphs reads as a real
+      // wall of varied hieroglyphs and not 40 copies of the same oval.
       const accentShape: 'star4' | 'cross' | 'tick' =
         rnd() < 0.34 ? 'star4' : (rnd() < 0.5 ? 'cross' : 'tick');
-      return [
-        { type: 'arc',  cx: 50, cy: 50, r: 44, startAngle: -90, endAngle: 90,  weight: 'thick' },
-        { type: 'arc',  cx: 50, cy: 50, r: 44, startAngle: 90,  endAngle: 270, weight: 'thick' },
-        { type: 'line', x1: 4,  y1: 50, x2: 6,  y2: 50, weight: 'thick' },
-        { type: 'line', x1: 94, y1: 50, x2: 96, y2: 50, weight: 'thick' },
+      const r = 38 + Math.floor(rnd() * 10); // 38..47
+      const cx = 50 + Math.floor(rnd() * 5) - 2;
+      const cy = 50 + Math.floor(rnd() * 5) - 2;
+      const out: ConlangStroke[] = [
+        { type: 'arc',  cx, cy, r, startAngle: -90, endAngle: 90,  weight: 'thick' },
+        { type: 'arc',  cx, cy, r, startAngle: 90,  endAngle: 270, weight: 'thick' },
+        { type: 'line', x1: cx - r - 4,  y1: cy, x2: cx - r - 1,  y2: cy, weight: 'thick' },
+        { type: 'line', x1: cx + r + 1,  y1: cy, x2: cx + r + 4,  y2: cy, weight: 'thick' },
         ...strokes,
-        { type: 'mark', shape: accentShape, cx: 50, cy: 14, r: 3 },
       ];
+      const accentCount = 1 + Math.floor(rnd() * 3); // 1..3
+      for (let i = 0; i < accentCount; i++) {
+        out.push({
+          type: 'mark', shape: accentShape,
+          cx: 30 + Math.floor(rnd() * 40),
+          cy: 10 + Math.floor(rnd() * 14),
+          r: 2 + Math.floor(rnd() * 2),
+        });
+      }
+      return out;
     }
     case 'syllabic': {
       // Cherokee/Vai/Cree under-bar, sometimes with a top diacritic.
+      // Per-glyph: under-bar length, position, slope vary; top mark
+      // shape rotates between tick / dot / crescent so the syllabary
+      // doesn't read as 40 carbon-copies of the same under-bar.
+      const barX1 = 12 + Math.floor(rnd() * 12); // 12..23
+      const barX2 = 76 + Math.floor(rnd() * 12); // 76..87
+      const barY  = 88 + Math.floor(rnd() * 5);  // 88..92
       const out: ConlangStroke[] = [
         ...strokes,
-        { type: 'line', x1: 18, y1: 92, x2: 82, y2: 92, weight: 'medium' },
+        { type: 'line', x1: barX1, y1: barY, x2: barX2, y2: barY + (Math.floor(rnd() * 5) - 2), weight: 'medium' },
       ];
-      if (rnd() < 0.5) {
-        out.push({ type: 'mark', shape: 'tick', cx: 50, cy: 6, r: 2 });
+      if (rnd() < 0.6) {
+        const topShape: 'tick' | 'dot' | 'crescent' =
+          rnd() < 0.34 ? 'tick' : (rnd() < 0.5 ? 'dot' : 'crescent');
+        out.push({
+          type: 'mark', shape: topShape,
+          cx: 30 + Math.floor(rnd() * 40),
+          cy: 4 + Math.floor(rnd() * 6),
+          r: 2,
+        });
       }
       return out;
     }
     case 'alphabetic': {
-      // Single phoneme: just a baseline tick to ground the glyph.
+      // Single phoneme: just a baseline tick to ground the glyph. Length
+      // and position varies per glyph so Latin-style alphabets don't all
+      // sit on the exact same dash.
+      const x1 = 18 + Math.floor(rnd() * 14); // 18..31
+      const x2 = 70 + Math.floor(rnd() * 14); // 70..83
+      const y  = 92 + Math.floor(rnd() * 4);  // 92..95
       return [
         ...strokes,
-        { type: 'line', x1: 24, y1: 94, x2: 76, y2: 94, weight: 'medium' },
+        { type: 'line', x1, y1: y, x2, y2: y, weight: 'medium' },
       ];
     }
     case 'logographic':
