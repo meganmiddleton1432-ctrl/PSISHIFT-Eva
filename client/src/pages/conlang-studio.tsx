@@ -13,7 +13,7 @@ import {
   ArrowLeft, Volume2, Loader2, Download, RotateCcw, Globe,
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
   Zap, Atom, AlertTriangle, ChevronDown, ChevronUp, Keyboard, Mic,
-  MessageCircle, Hash, Play, Square, FileDown, Library, Quote, Brain,
+  MessageCircle, Hash, Play, Square, FileDown, Library, Quote, Brain, Dice5,
 } from "lucide-react";
 import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
 import {
@@ -941,7 +941,7 @@ const LEVEL_COLORS: Record<number, string> = {
 
 // ── Main page ──────────────────────────────────────────────────────────────
 
-type Tab = "setup" | "alphabet" | "characters" | "grammar" | "particles" | "dictionary" | "function-words" | "phrases" | "stories" | "poems" | "flashcards" | "translator";
+type Tab = "setup" | "alphabet" | "characters" | "grammar" | "particles" | "dictionary" | "function-words" | "phrases" | "stories" | "poems" | "flashcards" | "translator" | "dub" | "quest";
 
 const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
   { id: "setup",          icon: Settings2,    label: "Setup"          },
@@ -956,6 +956,8 @@ const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
   { id: "poems",          icon: Quote,        label: "Poems"          },
   { id: "flashcards",     icon: Brain,        label: "Flashcards"     },
   { id: "translator",     icon: Globe,        label: "Translator"     },
+  { id: "dub",            icon: Play,         label: "Dub"            },
+  { id: "quest",          icon: Dice5,        label: "Quest"          },
 ];
 
 // Set of all valid Tab values, derived from TABS so this stays in sync if a
@@ -2946,6 +2948,36 @@ export default function ConlangStudioPage() {
           </>)}
         </div>
 
+        {/* DUB */}
+        <div className={`absolute inset-0 flex flex-col ${tab === "dub" ? "" : "hidden"}`} data-testid="panel-dub">
+          {disabledReasons.get("dub") ? (
+            <DisabledTabMessage tabId="dub" reason={disabledReasons.get("dub")!} onGo={setTab} />
+          ) : (
+            <DubTab studio={studio} ttsLang={ttsLang} />
+          )}
+        </div>
+
+        {/* QUEST */}
+        <div className={`absolute inset-0 flex flex-col ${tab === "quest" ? "" : "hidden"}`} data-testid="panel-quest">
+          <div className="px-4 py-2 border-b border-border/40 shrink-0 flex items-center justify-between gap-2">
+            <div className="text-sm">
+              <span className="font-semibold">Dopamine Quest</span>
+              <span className="text-muted-foreground ml-2">An ADHD-friendly text RPG.</span>
+            </div>
+            <a href="/dopamine-quest" target="_blank" rel="noreferrer"
+              className="text-xs px-2 py-1 rounded-md border border-border/60 hover:bg-card/60"
+              data-testid="link-quest-open">
+              Open in new tab
+            </a>
+          </div>
+          <iframe
+            src="/dopamine-quest"
+            title="Dopamine Quest"
+            className="flex-1 w-full border-0 bg-background"
+            data-testid="iframe-dopamine-quest"
+          />
+        </div>
+
       </div>
 
       {/* Symbol modal */}
@@ -2953,6 +2985,259 @@ export default function ConlangStudioPage() {
         <SymbolModal symbol={selectedSymbol} ttsLang={ttsLang} onClose={() => setSym(null)} />
       )}
     </div>
+  );
+}
+
+// ── Dub tab ────────────────────────────────────────────────────────────────
+//
+// Embeds two YouTube videos and shows a live, line-by-line conlang dub.
+// The English transcript is fetched via /api/studio/conlang/youtube-transcript
+// and each line is translated client-side with translatePhraseClient using the
+// user's current dictionary, so the dub uses *their* language. Optional TTS
+// playback reads the conlang aloud syllable-by-syllable.
+
+const DUB_VIDEOS: { id: string; title: string }[] = [
+  { id: "x1Kksn76jZk", title: "Video 1" },
+  { id: "bXFLX2oN9EQ", title: "Video 2" },
+];
+
+interface TranscriptLine {
+  text: string;
+  offset: number;
+  duration: number;
+}
+
+function DubVideoCard({
+  videoId, title, studio, ttsLang,
+}: {
+  videoId: string;
+  title: string;
+  studio: ConlangStudioData;
+  ttsLang: string;
+}) {
+  const { toast } = useToast();
+  const [lines, setLines] = useState<TranscriptLine[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [activeIdx, setActiveIdx] = useState<number>(-1);
+  const playerRef = useRef<HTMLIFrameElement | null>(null);
+  const pollRef = useRef<number | null>(null);
+  const lastSpokenRef = useRef<number>(-1);
+
+  // Pre-translate every line so playback feels instant. We always return one
+  // entry per caption (even when there are no symbols/dictionary yet) so the
+  // user can still see the captions; the panel shows a clear empty-state hint
+  // instead of dropping the rows. `coverage` records how many tokens actually
+  // matched a dictionary entry, so we can avoid speaking English as if it were
+  // the conlang and instead show an honest warning.
+  const translated = useMemo(() => {
+    return lines.map(l => {
+      const tokens = translatePhraseClient(l.text, studio.dictionary || []);
+      const conlang = tokens.map(t => t.isWord ? t.conlang : t.english).join("").replace(/\s+/g, " ").trim();
+      const pron = tokens.filter(t => t.isWord && t.pronunciation).map(t => t.pronunciation).join(" ");
+      const wordTokens = tokens.filter(t => t.isWord);
+      const known = wordTokens.filter(t => t.known).length;
+      return {
+        english: l.text,
+        conlang,
+        pron,
+        coverage: wordTokens.length === 0 ? 1 : known / wordTokens.length,
+      };
+    });
+  }, [lines, studio]);
+  const hasSymbols = (studio.symbols?.length ?? 0) > 0;
+  const hasDict = (studio.dictionary?.length ?? 0) > 0;
+
+  const fetchTranscript = async () => {
+    setLoading(true); setErr(null); setLines([]);
+    try {
+      const r = await fetch(`/api/studio/conlang/youtube-transcript?videoId=${encodeURIComponent(videoId)}`);
+      const data = await r.json();
+      if (!r.ok) throw new Error(data?.error || "transcript fetch failed");
+      setLines(data.lines || []);
+      if (!data.lines?.length) toast({ title: "No transcript", description: "This video has no captions available.", variant: "destructive" });
+    } catch (e: any) {
+      setErr(e?.message || "Failed to load transcript");
+      toast({ title: "Could not load captions", description: e?.message || "YouTube returned no transcript.", variant: "destructive" });
+    } finally { setLoading(false); }
+  };
+
+  // Poll the YouTube IFrame API via postMessage to keep activeIdx in sync.
+  // We MUST filter messages by `e.source` so a sibling DubVideoCard's player
+  // doesn't drive this card's activeIdx (which would dub the wrong video).
+  // We also restrict to YouTube's own origins for safety.
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      if (typeof e.data !== "string") return;
+      if (e.source !== playerRef.current?.contentWindow) return;
+      if (e.origin && !/^https?:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(e.origin)) return;
+      try {
+        const msg = JSON.parse(e.data);
+        if (msg?.event === "infoDelivery" && typeof msg?.info?.currentTime === "number") {
+          const t = msg.info.currentTime;
+          let idx = -1;
+          for (let i = 0; i < lines.length; i++) {
+            if (t >= lines[i].offset && t < lines[i].offset + Math.max(0.4, lines[i].duration)) { idx = i; break; }
+          }
+          if (idx === -1) {
+            for (let i = lines.length - 1; i >= 0; i--) if (lines[i].offset <= t) { idx = i; break; }
+          }
+          setActiveIdx(idx);
+        }
+      } catch {}
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, [lines]);
+
+  // Ask the embedded player to start sending currentTime updates.
+  useEffect(() => {
+    if (!lines.length) return;
+    const send = () => {
+      try {
+        playerRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: "listening", id: videoId, channel: "widget" }), "*");
+        playerRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: "command", func: "addEventListener", args: ["onStateChange"] }), "*");
+      } catch {}
+    };
+    send();
+    pollRef.current = window.setInterval(() => {
+      try {
+        playerRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: "command", func: "getCurrentTime", args: [] }), "*");
+      } catch {}
+    }, 350) as unknown as number;
+    return () => { if (pollRef.current) window.clearInterval(pollRef.current); };
+  }, [lines, videoId]);
+
+  // Speak the active conlang line whenever it changes (if enabled). We only
+  // speak when at least some words actually translated, so we never read pure
+  // English aloud disguised as the conlang.
+  useEffect(() => {
+    if (!autoSpeak || activeIdx < 0 || activeIdx === lastSpokenRef.current) return;
+    const row = translated[activeIdx];
+    if (!row || row.coverage <= 0) return;
+    const text = row.pron || row.conlang;
+    if (!text) return;
+    lastSpokenRef.current = activeIdx;
+    speak(text, ttsLang).catch(() => {});
+  }, [activeIdx, autoSpeak, translated, ttsLang]);
+
+  return (
+    <div className="rounded-2xl border border-border/40 bg-card/40 overflow-hidden flex flex-col" data-testid={`dub-card-${videoId}`}>
+      <div className="px-3 py-2 border-b border-border/40 flex items-center justify-between gap-2">
+        <div className="text-sm font-semibold">{title}</div>
+        <div className="flex items-center gap-2">
+          <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
+            <input type="checkbox" checked={autoSpeak} onChange={e => setAutoSpeak(e.target.checked)}
+              data-testid={`toggle-autospeak-${videoId}`} />
+            Speak conlang
+          </label>
+          <Button size="sm" variant="outline" onClick={fetchTranscript} disabled={loading}
+            className="gap-1.5 h-7 text-xs" data-testid={`button-load-transcript-${videoId}`}>
+            {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+            {lines.length ? "Refresh" : "Load captions"}
+          </Button>
+        </div>
+      </div>
+
+      <div className="aspect-video bg-black">
+        <iframe
+          ref={playerRef}
+          src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1&modestbranding=1&rel=0`}
+          title={title}
+          className="w-full h-full border-0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          data-testid={`iframe-yt-${videoId}`}
+        />
+      </div>
+
+      <div className="px-3 py-2 border-t border-border/40 min-h-[120px] max-h-[260px] overflow-auto" data-testid={`dub-lines-${videoId}`}>
+        {err && <p className="text-xs text-amber-300">{err}</p>}
+        {!err && !lines.length && !loading && (
+          <p className="text-xs text-muted-foreground">Hit "Load captions" to fetch the English transcript and dub it into your conlang.</p>
+        )}
+        {!err && lines.length > 0 && !hasSymbols && (
+          <p className="text-xs text-amber-300" data-testid={`dub-needs-alphabet-${videoId}`}>
+            Captions loaded. Generate the alphabet on the Setup tab to dub them into your conlang.
+          </p>
+        )}
+        {!err && lines.length > 0 && hasSymbols && !hasDict && (
+          <p className="text-xs text-violet-300" data-testid={`dub-needs-dict-${videoId}`}>
+            Captions loaded. Generate a dictionary so words can be translated, otherwise lines fall back to English.
+          </p>
+        )}
+        {!err && translated.length > 0 && (
+          <ol className="space-y-1.5">
+            {translated.map((row, i) => (
+              <li key={i}
+                className={`rounded-md px-2 py-1.5 text-xs transition-colors ${i === activeIdx ? "bg-violet-500/15 border border-violet-400/40" : "border border-transparent"}`}
+                data-testid={`dub-line-${videoId}-${i}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-violet-200 font-mono break-words">
+                      {row.coverage > 0 && hasSymbols
+                        ? row.conlang
+                        : <span className="text-muted-foreground italic">{row.english}</span>}
+                    </div>
+                    {row.pron && <div className="text-[10px] text-muted-foreground mt-0.5">{row.pron}</div>}
+                    {row.coverage > 0 && hasSymbols && (
+                      <div className="text-[10px] text-muted-foreground/70 mt-0.5">{row.english}</div>
+                    )}
+                    {row.coverage < 1 && row.coverage > 0 && hasSymbols && (
+                      <div className="text-[9px] text-amber-300/70 mt-0.5">
+                        {Math.round(row.coverage * 100)}% in dictionary
+                      </div>
+                    )}
+                  </div>
+                  <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0"
+                    onClick={() => { if (row.coverage > 0) speak(row.pron || row.conlang, ttsLang); }}
+                    disabled={row.coverage <= 0}
+                    data-testid={`button-speak-line-${videoId}-${i}`}>
+                    <Volume2 className="h-3 w-3" />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DubTab({
+  studio, ttsLang,
+}: {
+  studio: ConlangStudioData;
+  ttsLang: string;
+}) {
+  return (
+    <ScrollArea className="flex-1">
+      <div className="p-4 space-y-4 max-w-5xl mx-auto">
+        <div className="space-y-1">
+          <h2 className="font-semibold text-sm">Dub a video into {studio.languageName || "your conlang"}</h2>
+          <p className="text-xs text-muted-foreground">
+            Each English caption is translated word-by-word using your dictionary.
+            Toggle "Speak conlang" to hear your language read the line aloud as the video plays.
+          </p>
+          {(studio.symbols?.length ?? 0) === 0 && (
+            <div className="rounded-xl border border-amber-400/40 bg-amber-500/5 p-3 text-xs text-amber-300">
+              Generate the alphabet first — the dub needs your script's glyphs before it can render anything.
+            </div>
+          )}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {DUB_VIDEOS.map(v => (
+            <DubVideoCard key={v.id} videoId={v.id} title={v.title}
+              studio={studio} ttsLang={ttsLang} />
+          ))}
+        </div>
+      </div>
+    </ScrollArea>
   );
 }
 

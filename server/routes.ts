@@ -2225,6 +2225,31 @@ export async function registerRoutes(
       } catch (e: any) { res.status(500).json({ error: e.message }); }
     });
 
+    // YouTube transcript fetch for the conlang-studio "Dub" tab. Returns
+    // the English transcript with start/duration timestamps so the client
+    // can sync conlang translations to the iframe player.
+    app.get('/api/studio/conlang/youtube-transcript', async (req, res) => {
+      try {
+        const videoId = String(req.query.videoId || '').trim();
+        if (!videoId || !/^[a-zA-Z0-9_-]{6,16}$/.test(videoId)) {
+          return res.status(400).json({ error: 'Bad videoId' });
+        }
+        const { YoutubeTranscript } = await import('youtube-transcript');
+        const lines = await YoutubeTranscript.fetchTranscript(videoId, { lang: 'en' as any })
+          .catch(() => YoutubeTranscript.fetchTranscript(videoId));
+        res.json({
+          videoId,
+          lines: (lines || []).map((l: any) => ({
+            text: String(l.text || '').replace(/&amp;#39;/g, "'").replace(/&amp;quot;/g, '"').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
+            offset: Number(l.offset) / 1000,
+            duration: Number(l.duration) / 1000,
+          })),
+        });
+      } catch (e: any) {
+        res.status(500).json({ error: e?.message ?? 'transcript fetch failed' });
+      }
+    });
+
     // Paginated extended dictionary — serves the 150k+ derived English forms
     // (plurals, -ing/-ed/-ly/-er/-est, re-/un-, -able, -ment, etc.) on demand
     // so the persisted studio JSON stays small. Built from the user's current
