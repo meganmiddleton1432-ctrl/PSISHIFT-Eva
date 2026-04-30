@@ -237,8 +237,12 @@ export default function Glyph() {
           </p>
         </header>
 
-        {/* My Languages library */}
-        {library.languages.length > 0 && (
+        {/* My Languages library — ALWAYS visible (even when empty) so the
+            "Save from Studio" icon in its header is always reachable. The
+            previous `library.languages.length > 0` guard hid the entire
+            card (and the save icon along with it) until the user already
+            had a language, which made the icon impossible to discover. */}
+        {true && (
           <Card className="border-violet-500/40" data-testid="card-language-library">
             <CardHeader className="pb-3">
               {/* flex-row + justify-between so the save/import icon sits at
@@ -270,6 +274,19 @@ export default function Glyph() {
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
+              {/* Empty state: nothing saved yet — point the user at the
+                  save icon in the header (and at the build form below). */}
+              {library.languages.length === 0 && (
+                <div className="rounded-xl border border-dashed border-violet-500/30 p-4 text-center" data-testid="empty-library-state">
+                  <Languages className="h-8 w-8 mx-auto text-violet-400/50" />
+                  <div className="mt-2 text-sm font-medium">No languages saved yet</div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    Tap <span className="text-violet-300 font-medium">Save from Studio</span> above to pull
+                    in the language you built in PSISHIFT, or build a fresh one with the form below.
+                  </div>
+                </div>
+              )}
+
               {/* Active language preview */}
               {active && (
                 <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-3" data-testid="active-language-card">
