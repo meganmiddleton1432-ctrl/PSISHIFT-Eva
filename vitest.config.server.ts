@@ -3,7 +3,10 @@ import path from 'path';
 
 export default defineConfig({
   test: {
-    include: ['server/tests/**/*.test.ts'],
+    include: [
+      'server/tests/**/*.test.ts',
+      'client/src/**/__tests__/**/*.test.ts',
+    ],
     environment: 'node',
     globals: false,
     testTimeout: 15000,

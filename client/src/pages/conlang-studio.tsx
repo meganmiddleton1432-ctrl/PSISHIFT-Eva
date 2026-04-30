@@ -16,6 +16,11 @@ import {
   MessageCircle, Hash, Play, Square, FileDown, Library, Quote, Brain,
 } from "lucide-react";
 import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
+import {
+  categoryChipSlug,
+  autoCorrectGrammarCat,
+  filterGrammarByCategory,
+} from "@/lib/conlang-studio-helpers";
 import { StoriesPanel, PoemsPanel } from "@/components/conlang-content-panels";
 import { FlashcardsPanel } from "@/components/conlang-flashcards";
 import {
@@ -1449,11 +1454,9 @@ export default function ConlangStudioPage() {
   // stable across renders.
   useEffect(() => {
     if (!data) return;
-    if (grammarCat === "all") return;
-    const grammar = data.grammar ?? [];
-    if (grammar.length === 0) return;
-    if (!grammar.some(r => r.category === grammarCat)) {
-      setGrammarCat("all");
+    const next = autoCorrectGrammarCat(grammarCat, data.grammar ?? []);
+    if (next !== grammarCat) {
+      setGrammarCat(next);
     }
   }, [data, grammarCat]);
 
@@ -1505,7 +1508,7 @@ export default function ConlangStudioPage() {
   // Derived lists
   const categories = ["nature","action","concept","emotion","quantity","grammar","time","space"];
   const grammarCategories = ["all", ...Array.from(new Set((studio.grammar ?? []).map(r => r.category)))];
-  const filteredGrammar = (studio.grammar ?? []).filter(r => grammarCat === "all" || r.category === grammarCat);
+  const filteredGrammar = filterGrammarByCategory(studio.grammar ?? [], grammarCat);
   const filteredDict = (studio.dictionary ?? []).filter(e => {
     if (dictLevel !== "all" && e.level !== dictLevel) return false;
     if (dictSearch) {
@@ -1916,7 +1919,7 @@ export default function ConlangStudioPage() {
                   className={`px-3 py-1 rounded-full text-xs whitespace-nowrap border transition-all shrink-0 ${
                     grammarCat === cat ? "bg-violet-500 text-white border-violet-500" : "border-border text-muted-foreground hover:border-violet-400/40"
                   }`}
-                  data-testid={`btn-cat-${cat.toString().trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "unknown"}`}>
+                  data-testid={`btn-cat-${categoryChipSlug(cat)}`}>
                   {cat}
                 </button>
               ))}
