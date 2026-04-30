@@ -12,13 +12,19 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { Sparkles, Loader2, Languages, MessageSquare, Download, ArrowRight } from "lucide-react";
+import {
+  Sparkles, Loader2, Languages, MessageSquare, Download, ArrowRight,
+  Trash2, CheckCircle2, Dice5,
+} from "lucide-react";
 
+// The currently-active language, read by /glyph/rooms and other surfaces.
+// Always a mirror of `library.languages[library.activeId]` so existing
+// readers keep working without migration.
 const PERSONAL_STUDIO_KEY = "glyphPersonalStudio";
+// Multi-language library (added so building a new language no longer wipes
+// out the previous one).
+const LIBRARY_KEY = "glyphLanguageLibrary";
 
-// Curated short list — the full studio supports ~120, but Glyph's first
-// experience should fit on one screen, so we offer the most recognizable
-// language families across scripts plus a free-form "other" field.
 const INSPIRATION_CHIPS = [
   "Japanese", "Mandarin", "Korean", "Arabic", "Hebrew", "Sanskrit",
   "Hindi", "Thai", "Tibetan", "Greek", "Latin", "Russian",
@@ -35,20 +41,71 @@ interface PersonalStudioPreview {
   dictionary?: unknown[];
 }
 
-function loadPersonal(): PersonalStudioPreview | null {
+interface SavedLanguage {
+  id: string;
+  savedAt: number;
+  studio: PersonalStudioPreview & Record<string, any>;
+}
+
+interface Library {
+  activeId: string | null;
+  languages: SavedLanguage[];
+}
+
+function newId() {
+  return "lang_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
+
+function loadLibrary(): Library {
+  // Migrate the legacy single-language key into a one-entry library so
+  // existing users don't lose what they had.
   try {
-    const raw = localStorage.getItem(PERSONAL_STUDIO_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.symbols) || parsed.symbols.length === 0) return null;
-    return parsed;
-  } catch { return null; }
+    const raw = localStorage.getItem(LIBRARY_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.languages)) return parsed;
+    }
+  } catch { /* fall through to migration */ }
+
+  try {
+    const legacy = localStorage.getItem(PERSONAL_STUDIO_KEY);
+    if (legacy) {
+      const studio = JSON.parse(legacy);
+      if (studio && Array.isArray(studio.symbols) && studio.symbols.length > 0) {
+        const id = newId();
+        const lib: Library = {
+          activeId: id,
+          languages: [{ id, savedAt: Date.now(), studio }],
+        };
+        localStorage.setItem(LIBRARY_KEY, JSON.stringify(lib));
+        return lib;
+      }
+    }
+  } catch { /* ignore */ }
+
+  return { activeId: null, languages: [] };
+}
+
+function saveLibrary(lib: Library) {
+  try {
+    localStorage.setItem(LIBRARY_KEY, JSON.stringify(lib));
+    // Keep PERSONAL_STUDIO_KEY in sync so downstream surfaces (chat rooms,
+    // imports) still find the active language without changes.
+    const active = lib.languages.find((l) => l.id === lib.activeId);
+    if (active) {
+      localStorage.setItem(PERSONAL_STUDIO_KEY, JSON.stringify(active.studio));
+    } else {
+      localStorage.removeItem(PERSONAL_STUDIO_KEY);
+    }
+  } catch (e) {
+    console.warn("Couldn't persist language library", e);
+  }
 }
 
 export default function Glyph() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const [personal, setPersonal] = useState<PersonalStudioPreview | null>(null);
+  const [library, setLibrary] = useState<Library>({ activeId: null, languages: [] });
   const [languageName, setLanguageName] = useState("");
   const [insps, setInsps] = useState<string[]>(["Japanese", "Tibetan"]);
   const [extraInsp, setExtraInsp] = useState("");
@@ -57,9 +114,45 @@ export default function Glyph() {
   const [toneLanguage, setToneLanguage] = useState(false);
 
   useEffect(() => {
-    setPersonal(loadPersonal());
+    setLibrary(loadLibrary());
     document.title = "Glyph — Chat in your own language";
   }, []);
+
+  const active = useMemo(
+    () => library.languages.find((l) => l.id === library.activeId) ?? null,
+    [library],
+  );
+
+  function commit(next: Library) {
+    setLibrary(next);
+    saveLibrary(next);
+  }
+
+  function addLanguage(studio: any) {
+    const id = newId();
+    const next: Library = {
+      activeId: id,
+      languages: [...library.languages, { id, savedAt: Date.now(), studio }],
+    };
+    commit(next);
+    return id;
+  }
+
+  function setActive(id: string) {
+    if (id === library.activeId) return;
+    commit({ ...library, activeId: id });
+    const lang = library.languages.find((l) => l.id === id);
+    toast({ title: `Switched to ${lang?.studio?.languageName || "language"}` });
+  }
+
+  function deleteLanguage(id: string) {
+    const remaining = library.languages.filter((l) => l.id !== id);
+    const nextActive = library.activeId === id
+      ? (remaining[0]?.id ?? null)
+      : library.activeId;
+    commit({ activeId: nextActive, languages: remaining });
+    toast({ title: "Language removed" });
+  }
 
   function toggleInsp(name: string) {
     setInsps((cur) => cur.includes(name) ? cur.filter((x) => x !== name) : [...cur, name].slice(0, 6));
@@ -85,12 +178,12 @@ export default function Glyph() {
     },
     onSuccess: (studio: any) => {
       try {
-        localStorage.setItem(PERSONAL_STUDIO_KEY, JSON.stringify(studio));
-        setPersonal(studio);
+        addLanguage(studio);
         toast({
           title: `${studio.languageName} is ready`,
-          description: `${studio.symbols?.length || 0} symbols, ${studio.dictionary?.length || 0} words.`,
+          description: `${studio.symbols?.length || 0} symbols, ${studio.dictionary?.length || 0} words. Saved to your library.`,
         });
+        setLanguageName("");
       } catch (e: any) {
         toast({ title: "Couldn't save your language", description: e.message, variant: "destructive" });
       }
@@ -108,9 +201,8 @@ export default function Glyph() {
     },
     onSuccess: (studio: any) => {
       try {
-        localStorage.setItem(PERSONAL_STUDIO_KEY, JSON.stringify(studio));
-        setPersonal(studio);
-        toast({ title: `Imported ${studio.languageName}` });
+        addLanguage(studio);
+        toast({ title: `Imported ${studio.languageName}`, description: "Saved to your library." });
       } catch (e: any) {
         toast({ title: "Couldn't save the imported language", description: e.message, variant: "destructive" });
       }
@@ -120,12 +212,6 @@ export default function Glyph() {
       description: e.message, variant: "destructive",
     }),
   });
-
-  function clearPersonal() {
-    localStorage.removeItem(PERSONAL_STUDIO_KEY);
-    setPersonal(null);
-    toast({ title: "Cleared your language" });
-  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-violet-950/20 via-background to-background">
@@ -151,47 +237,109 @@ export default function Glyph() {
           </p>
         </header>
 
-        {/* Existing personal studio */}
-        {personal && (
-          <Card className="border-violet-500/40" data-testid="card-personal-studio">
+        {/* My Languages library */}
+        {library.languages.length > 0 && (
+          <Card className="border-violet-500/40" data-testid="card-language-library">
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
-                <Languages className="h-4 w-4 text-violet-400" /> Your language
+                <Languages className="h-4 w-4 text-violet-400" />
+                Your languages
+                <Badge variant="outline" className="ml-1 text-[10px]" data-testid="badge-library-count">
+                  {library.languages.length} saved
+                </Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="flex items-baseline justify-between gap-3 flex-wrap">
-                <div>
-                  <div className="text-2xl font-semibold" data-testid="text-personal-name">
-                    {personal.languageName || "Untitled"}
+              {/* Active language preview */}
+              {active && (
+                <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-3" data-testid="active-language-card">
+                  <div className="flex items-baseline justify-between gap-3 flex-wrap">
+                    <div>
+                      <div className="text-xl font-semibold flex items-center gap-2" data-testid="text-personal-name">
+                        {active.studio.languageName || "Untitled"}
+                        <Badge className="bg-violet-500/20 text-violet-200 border-violet-400/40">
+                          <CheckCircle2 className="h-3 w-3 mr-1" />Active
+                        </Badge>
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {active.studio.symbols?.length || 0} symbols ·{" "}
+                        {active.studio.dictionary?.length || 0} words ·{" "}
+                        {active.studio.scriptStyle || "alphabetic"}
+                      </div>
+                    </div>
+                    <Button onClick={() => setLocation("/glyph/rooms")} data-testid="button-go-to-rooms">
+                      <MessageSquare className="h-4 w-4 mr-1" /> Open Chat Rooms <ArrowRight className="h-4 w-4 ml-1" />
+                    </Button>
                   </div>
-                  <div className="text-xs text-muted-foreground">
-                    {personal.symbols?.length || 0} symbols · {personal.dictionary?.length || 0} words ·{" "}
-                    {personal.scriptStyle || "alphabetic"}
+                  <div className="flex items-center gap-3 overflow-x-auto py-2 mt-2" data-testid="row-glyph-preview">
+                    {(active.studio.symbols || []).slice(0, 14).map((s) => (
+                      <div key={s.id} className="flex flex-col items-center gap-1 min-w-[44px]">
+                        <svg width={36} height={36} viewBox="0 0 100 100" className="text-violet-300">
+                          <path d={s.svgPath || ""} stroke="currentColor" strokeWidth="3" fill="none"
+                            strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                        <span className="text-[10px] text-muted-foreground">{s.romanization}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button variant="ghost" size="sm" onClick={clearPersonal} data-testid="button-clear-personal">
-                    Clear
-                  </Button>
-                  <Button onClick={() => setLocation("/glyph/rooms")} data-testid="button-go-to-rooms">
-                    <MessageSquare className="h-4 w-4 mr-1" /> Open Chat Rooms <ArrowRight className="h-4 w-4 ml-1" />
-                  </Button>
-                </div>
-              </div>
+              )}
 
-              {/* Quick glyph preview strip */}
-              <div className="flex items-center gap-3 overflow-x-auto py-2" data-testid="row-glyph-preview">
-                {(personal.symbols || []).slice(0, 14).map((s) => (
-                  <div key={s.id} className="flex flex-col items-center gap-1 min-w-[44px]">
-                    <svg width={36} height={36} viewBox="0 0 100 100" className="text-violet-300">
-                      <path d={s.svgPath || ""} stroke="currentColor" strokeWidth="3" fill="none"
-                        strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    <span className="text-[10px] text-muted-foreground">{s.romanization}</span>
+              {/* All saved languages list */}
+              {library.languages.length > 1 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] uppercase tracking-wide text-muted-foreground">All saved</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {library.languages.map((lang) => {
+                      const isActive = lang.id === library.activeId;
+                      return (
+                        <div
+                          key={lang.id}
+                          className={`flex items-center gap-2 p-2 rounded-lg border transition-colors ${
+                            isActive
+                              ? "border-violet-400/60 bg-violet-500/10"
+                              : "border-border/50 bg-card/40 hover:border-violet-400/40"
+                          }`}
+                          data-testid={`row-language-${lang.id}`}
+                        >
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-medium truncate" data-testid={`text-lang-name-${lang.id}`}>
+                              {lang.studio.languageName || "Untitled"}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground">
+                              {lang.studio.symbols?.length || 0} symbols · {lang.studio.dictionary?.length || 0} words
+                            </div>
+                          </div>
+                          {!isActive && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setActive(lang.id)}
+                              data-testid={`button-activate-${lang.id}`}
+                            >
+                              Use
+                            </Button>
+                          )}
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-muted-foreground hover:text-red-400"
+                            onClick={() => {
+                              if (confirm(`Delete ${lang.studio.languageName || "this language"}? This can't be undone.`)) {
+                                deleteLanguage(lang.id);
+                              }
+                            }}
+                            data-testid={`button-delete-${lang.id}`}
+                            aria-label="Delete language"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      );
+                    })}
                   </div>
-                ))}
-              </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
@@ -200,10 +348,16 @@ export default function Glyph() {
         <Card data-testid="card-builder">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">
-              {personal ? "Or build a different one" : "Build your language"}
+              {library.languages.length > 0 ? "Build another language" : "Build your language"}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-5">
+            {library.languages.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Each language you build is saved to your library above. Switch between them
+                anytime — your existing ones won't be overwritten.
+              </p>
+            )}
             <div className="space-y-2">
               <Label htmlFor="language-name">Language name (optional)</Label>
               <Input
@@ -286,7 +440,7 @@ export default function Glyph() {
               >
                 {generateMut.isPending
                   ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Building your language…</>
-                  : <><Sparkles className="h-4 w-4 mr-2" /> Build my language</>
+                  : <><Sparkles className="h-4 w-4 mr-2" /> Build {library.languages.length > 0 ? "another" : "my"} language</>
                 }
               </Button>
               <Button
@@ -307,6 +461,33 @@ export default function Glyph() {
               grammar rules, particles, syntax, and a multi-thousand-word dictionary. Saved only
               in your browser.
             </p>
+          </CardContent>
+        </Card>
+
+        {/* Roleplay game — surfaced because the page that links to it
+            (Dopamine Quest) was previously orphaned in the routes file. */}
+        <Card
+          className="border-fuchsia-500/30 bg-gradient-to-br from-fuchsia-950/20 via-background to-rose-950/10 cursor-pointer hover-elevate"
+          onClick={() => setLocation("/dopamine-quest")}
+          data-testid="card-dopamine-quest"
+        >
+          <CardContent className="p-5 flex items-center gap-4">
+            <div className="shrink-0 h-12 w-12 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/30 flex items-center justify-center">
+              <Dice5 className="h-6 w-6 text-fuchsia-300" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-sm flex items-center gap-2">
+                Dopamine Quest
+                <Badge variant="outline" className="text-[10px] text-fuchsia-300 border-fuchsia-400/40">
+                  Roleplay game
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                A short text RPG built for the ADHD brain. Pick a class, manage your spoons,
+                fight intrusive thoughts, finish a quest in 5 minutes.
+              </p>
+            </div>
+            <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0" />
           </CardContent>
         </Card>
 

@@ -60,7 +60,6 @@ function Router() {
       <Route path="/conlang-keyboard" component={ConlangKeyboard} />
       <Route path="/conlang-voice" component={ConlangVoice} />
       <Route path="/notebook" component={Notebook} />
-      <Route path="/dopamine-quest" component={DopamineQuest} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -72,7 +71,7 @@ function Router() {
 // with the authenticated PSISHIFT studio so the two surfaces stay
 // connected (snapshots, dictionaries, etc.) but Glyph users don't have to
 // sign in to talk to Eva first.
-const PUBLIC_PATHS = ['/glyph', '/glyph/', '/conlang-rooms'];
+const PUBLIC_PATHS = ['/glyph', '/glyph/', '/conlang-rooms', '/dopamine-quest'];
 function isPublicPath(path: string): boolean {
   if (PUBLIC_PATHS.includes(path)) return true;
   if (path.startsWith('/glyph/')) return true;
@@ -88,6 +87,7 @@ function PublicRouter() {
       <Route path="/glyph/rooms/:roomId" component={ConlangRooms} />
       <Route path="/conlang-rooms" component={ConlangRooms} />
       <Route path="/conlang-rooms/:roomId" component={ConlangRooms} />
+      <Route path="/dopamine-quest" component={DopamineQuest} />
       <Route component={NotFound} />
     </Switch>
   );
