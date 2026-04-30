@@ -32,6 +32,7 @@ const NAMED_WITH_DICTIONARY: DisabledTabPrereqs = {
 
 const DISABLEABLE_TABS = [
   'alphabet',
+  'sounds',
   'characters',
   'grammar',
   'particles',

@@ -15,7 +15,7 @@ import {
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
   Zap, Atom, AlertTriangle, ChevronDown, ChevronUp, Keyboard, Mic,
   MessageCircle, Hash, Play, Square, FileDown, Library, Quote, Brain, Dice5,
-  Trash2, PanelLeftClose, PanelLeftOpen, Save,
+  Trash2, PanelLeftClose, PanelLeftOpen, Save, AudioLines,
 } from "lucide-react";
 import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
 import {
@@ -142,6 +142,96 @@ function speakConlangSentence(
   }
   if (!chunks.length) return;
   speak(chunks.join(", "), ttsLang);
+}
+
+// ── Sounds & Syllables helpers ────────────────────────────────────────────
+//
+// Used by the Sounds tab to break each alphabet symbol's romanization
+// (which is itself a whole syllable in this writing system, e.g. "quan",
+// "myeong", "no") into onset / nucleus / coda pieces and play each piece
+// on its own. The split is a romanization-level heuristic (it inspects
+// Latin letters and accented vowels). Phoneme strings live in IPA which
+// is harder to feed to the browser's speech engine.
+
+const VOWEL_LETTERS = "aeiouyāáǎàēéěèīíǐìōóǒòūúǔù";
+
+// Onset digraphs that include a letter we'd otherwise treat as a vowel
+// (mostly `qu`, `kw`, `hw` for the labialized stops, and consonant + `y`
+// glides like `ny`, `my`, `ly`). We peel these off the front first so
+// that "quan" becomes onset `qu` + nucleus `a` + coda `n` instead of
+// onset `q` + nucleus `ua` + coda `n`. Otherwise the per-piece TTS
+// override for `qu` (`kwuh`) would never fire.
+const ONSET_DIGRAPHS = ["qu", "kw", "hw", "ny", "my", "ly", "kh", "ch", "sh", "th", "ph", "gh", "zh"];
+
+function isVowelChar(ch: string): boolean {
+  return VOWEL_LETTERS.includes(ch.toLowerCase());
+}
+
+function splitSyllable(romanization: string): { onset: string; nucleus: string; coda: string } {
+  if (!romanization) return { onset: "", nucleus: "", coda: "" };
+  const lower = romanization.toLowerCase();
+  let rest = lower;
+  let onset = "";
+  // Step 1: try to peel a known onset digraph (so `qu` / `ny` etc stay glued).
+  for (const d of ONSET_DIGRAPHS) {
+    if (rest.startsWith(d)) { onset = d; rest = rest.slice(d.length); break; }
+  }
+  // Step 2: keep peeling any remaining leading consonants (covers clusters
+  // like `pr`, `str`).
+  while (rest.length > 0 && !isVowelChar(rest[0])) {
+    onset += rest[0];
+    rest = rest.slice(1);
+  }
+  // Step 3: nucleus = the vowel run.
+  let nucleus = "";
+  while (rest.length > 0 && isVowelChar(rest[0])) {
+    nucleus += rest[0];
+    rest = rest.slice(1);
+  }
+  // Step 4: coda = whatever is left.
+  const coda = rest;
+  // No vowel at all: fall back to treating the whole token as one chunk
+  // so the syllable still plays (rare, e.g. all-consonant exclamations).
+  if (!nucleus) return { onset: "", nucleus: romanization, coda: "" };
+  return { onset, nucleus, coda };
+}
+
+function isVowelPiece(piece: string): boolean {
+  if (!piece) return false;
+  return new RegExp(`[${VOWEL_LETTERS}]`, "i").test(piece);
+}
+
+// Speak a tiny phoneme piece. Vowels are spoken as-is. Consonants get a
+// short schwa appended ("p" → "puh", "kh" → "khuh") so the browser TTS
+// engine actually pronounces the consonant sound instead of spelling out
+// the letter name ("pee", "kay-aitch"). Common digraphs get hand-tuned
+// approximations so they sound right.
+const CONSONANT_SCHWA_OVERRIDES: Record<string, string> = {
+  qu: "kwuh",
+  kw: "kwuh",
+  hw: "hwuh",
+  ng: "ng",
+  ny: "nyuh",
+  my: "myuh",
+  ly: "lyuh",
+  kh: "khuh",
+  ch: "chuh",
+  sh: "shuh",
+  th: "thuh",
+  ph: "fuh",
+  gh: "guh",
+  zh: "zhuh",
+};
+
+function speakSyllablePiece(piece: string, ttsLang: string) {
+  if (!piece) return;
+  if (isVowelPiece(piece)) {
+    speak(piece, ttsLang);
+    return;
+  }
+  const key = piece.toLowerCase();
+  const spoken = CONSONANT_SCHWA_OVERRIDES[key] ?? `${piece}uh`;
+  speak(spoken, ttsLang);
 }
 
 // ── Symbol SVG card ────────────────────────────────────────────────────────
@@ -943,11 +1033,12 @@ const LEVEL_COLORS: Record<number, string> = {
 
 // ── Main page ──────────────────────────────────────────────────────────────
 
-type Tab = "setup" | "alphabet" | "characters" | "grammar" | "particles" | "dictionary" | "function-words" | "phrases" | "stories" | "poems" | "flashcards" | "translator" | "dub" | "quest";
+type Tab = "setup" | "alphabet" | "sounds" | "characters" | "grammar" | "particles" | "dictionary" | "function-words" | "phrases" | "stories" | "poems" | "flashcards" | "translator" | "dub" | "quest";
 
 const TABS: { id: Tab; icon: typeof Settings2; label: string }[] = [
   { id: "setup",          icon: Settings2,    label: "Setup"          },
   { id: "alphabet",       icon: Languages,    label: "Alphabet"       },
+  { id: "sounds",         icon: AudioLines,   label: "Sounds"         },
   { id: "characters",     icon: Sparkles,     label: "Characters"     },
   { id: "grammar",        icon: ListOrdered,  label: "Grammar"        },
   { id: "particles",      icon: Atom,         label: "Particles"      },
@@ -2530,6 +2621,19 @@ export default function ConlangStudioPage() {
           </>)}
         </div>
 
+        {/* SOUNDS — phonics tab: explains how consonants & syllables combine + plays each piece */}
+        <div className={`absolute inset-0 flex flex-col ${tab === "sounds" ? "" : "hidden"}`} data-testid="panel-sounds">
+          {disabledReasons.get("sounds") ? (
+            <DisabledTabMessage tabId="sounds" reason={disabledReasons.get("sounds")!} onGo={setTab} />
+          ) : (
+            <SoundsPanel
+              studio={studio}
+              ttsLang={ttsLang}
+              onGoAlphabet={() => setTab("alphabet")}
+            />
+          )}
+        </div>
+
         {/* CHARACTERS */}
         <div className={`absolute inset-0 flex flex-col ${tab === "characters" ? "" : "hidden"}`} data-testid="panel-characters">
           {disabledReasons.get("characters") ? (
@@ -4043,6 +4147,451 @@ function translatePhraseClient(
     }
   }
   return out;
+}
+
+// ── Sounds & Syllables panel ──────────────────────────────────────────────
+//
+// A "phonics" view of the language: shows the explainer ("each glyph is
+// one syllable"), the unique consonant + vowel sounds extracted from the
+// alphabet, and a card per syllable that breaks it into onset / nucleus /
+// coda pieces with a play button on each piece + the whole.
+
+function SoundsPanel({
+  studio,
+  ttsLang,
+  onGoAlphabet,
+}: {
+  studio: ConlangStudioData;
+  ttsLang: string;
+  onGoAlphabet: () => void;
+}) {
+  const symbols = studio.symbols ?? [];
+
+  // Build deduped onset / nucleus / coda piece lists across the whole
+  // alphabet so we can show a "consonants in this language" panel and a
+  // "vowels in this language" panel up top.
+  const { consonantPieces, vowelPieces, syllableBreakdowns } = useMemo(() => {
+    const consSet = new Map<string, { piece: string; examples: string[] }>();
+    const vowSet = new Map<string, { piece: string; examples: string[] }>();
+    const breakdowns: Array<{ symbol: StudioSymbol; onset: string; nucleus: string; coda: string }> = [];
+    for (const s of symbols) {
+      const parts = splitSyllable(s.romanization || "");
+      breakdowns.push({ symbol: s, ...parts });
+      const addCons = (p: string) => {
+        if (!p) return;
+        const k = p.toLowerCase();
+        const existing = consSet.get(k);
+        if (existing) {
+          if (existing.examples.length < 4 && !existing.examples.includes(s.romanization)) {
+            existing.examples.push(s.romanization);
+          }
+        } else {
+          consSet.set(k, { piece: k, examples: [s.romanization] });
+        }
+      };
+      const addVow = (p: string) => {
+        if (!p) return;
+        const k = p.toLowerCase();
+        const existing = vowSet.get(k);
+        if (existing) {
+          if (existing.examples.length < 4 && !existing.examples.includes(s.romanization)) {
+            existing.examples.push(s.romanization);
+          }
+        } else {
+          vowSet.set(k, { piece: k, examples: [s.romanization] });
+        }
+      };
+      addCons(parts.onset);
+      addVow(parts.nucleus);
+      addCons(parts.coda);
+    }
+    return {
+      consonantPieces: Array.from(consSet.values()).sort((a, b) => a.piece.localeCompare(b.piece)),
+      vowelPieces: Array.from(vowSet.values()).sort((a, b) => a.piece.localeCompare(b.piece)),
+      syllableBreakdowns: breakdowns,
+    };
+  }, [symbols]);
+
+  // Pull a few short multi-syllable dictionary words to show how syllables
+  // chain together into whole words. We grab the first dozen entries whose
+  // conlang form contains at least two of the language's syllables (matched
+  // by symbol romanization).
+  const wordChains = useMemo(() => {
+    const dict = studio.dictionary ?? [];
+    if (!dict.length || !symbols.length) return [];
+    const sortedRoms = symbols
+      .map(s => (s.romanization || "").toLowerCase())
+      .filter(Boolean)
+      .sort((a, b) => b.length - a.length);
+    const chains: Array<{ id: string; word: string; meaning: string; pieces: string[] }> = [];
+    for (const entry of dict) {
+      // DictionaryEntry stores the conlang form on `.word` (the field is
+      // confusingly-named: `english` is the gloss and `word` is the
+      // conlang spelling). See the `DictionaryEntry` type at the top of
+      // this file.
+      const wordLower = (entry.word || "").toLowerCase();
+      if (!wordLower) continue;
+      const pieces: string[] = [];
+      let i = 0;
+      let safe = 0;
+      while (i < wordLower.length && safe++ < 32) {
+        const match = sortedRoms.find(r => wordLower.startsWith(r, i));
+        if (!match) { pieces.length = 0; break; }
+        pieces.push(match);
+        i += match.length;
+      }
+      if (pieces.length >= 2) {
+        chains.push({ id: entry.id, word: entry.word, meaning: entry.english, pieces });
+        if (chains.length >= 12) break;
+      }
+    }
+    return chains;
+  }, [studio.dictionary, symbols]);
+
+  if (symbols.length === 0) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="text-center max-w-sm space-y-3">
+          <AudioLines className="w-10 h-10 mx-auto text-muted-foreground" />
+          <h3 className="font-semibold">No alphabet yet</h3>
+          <p className="text-sm text-muted-foreground">
+            Generate your alphabet first and the Sounds tab will break each glyph into the consonants and vowels you can hear on their own.
+          </p>
+          <Button size="sm" onClick={onGoAlphabet} data-testid="button-sounds-go-alphabet">
+            Go to Alphabet
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0">
+        <div>
+          <h2 className="font-semibold text-sm">
+            Sounds of {studio.languageName || "your language"}
+            <span className="text-muted-foreground"> · {consonantPieces.length} consonants · {vowelPieces.length} vowels</span>
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Each glyph in the alphabet is a whole syllable. Tap any piece to hear it on its own, then tap the whole to hear them blend.
+          </p>
+        </div>
+      </div>
+
+      <ScrollArea className="flex-1">
+        <div className="p-4 space-y-6 max-w-3xl mx-auto">
+          {/* Quick worked examples so the user immediately sees what the
+              tab is for, mirroring the user's own request ("p-ri", "k-he-l"). */}
+          <div className="rounded-lg border border-border/60 bg-muted/30 p-4 space-y-2" data-testid="block-sounds-explainer">
+            <div className="text-sm font-medium">How sounds combine</div>
+            <p className="text-xs text-muted-foreground">
+              A syllable is one beat of sound. Most syllables have a consonant at the start, a vowel in the middle, and sometimes a consonant at the end.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <ExampleChain
+                label="pri"
+                pieces={["p", "ri"]}
+                ttsLang={ttsLang}
+                testId="example-pri"
+              />
+              <ExampleChain
+                label="khel"
+                pieces={["k", "he", "l"]}
+                ttsLang={ttsLang}
+                testId="example-khel"
+              />
+            </div>
+          </div>
+
+          {/* Consonants in this language */}
+          <section className="space-y-2" data-testid="section-consonants">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold">Consonant sounds</h3>
+              <span className="text-xs text-muted-foreground">{consonantPieces.length} sounds</span>
+            </div>
+            {consonantPieces.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No consonants found in your alphabet.</p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                {consonantPieces.map(c => (
+                  <PieceTile
+                    key={`c-${c.piece}`}
+                    piece={c.piece}
+                    examples={c.examples}
+                    ttsLang={ttsLang}
+                    accent="cons"
+                    testId={`tile-consonant-${c.piece}`}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Vowels in this language */}
+          <section className="space-y-2" data-testid="section-vowels">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold">Vowel sounds</h3>
+              <span className="text-xs text-muted-foreground">{vowelPieces.length} sounds</span>
+            </div>
+            {vowelPieces.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No vowels found in your alphabet.</p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                {vowelPieces.map(v => (
+                  <PieceTile
+                    key={`v-${v.piece}`}
+                    piece={v.piece}
+                    examples={v.examples}
+                    ttsLang={ttsLang}
+                    accent="vow"
+                    testId={`tile-vowel-${v.piece}`}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Per-syllable breakdown of every alphabet symbol */}
+          <section className="space-y-2" data-testid="section-syllables">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold">Syllable breakdowns</h3>
+              <span className="text-xs text-muted-foreground">{syllableBreakdowns.length} syllables</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Every glyph in the alphabet is one syllable. Tap each piece to hear it, then tap the whole to hear them blend together.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {syllableBreakdowns.map(b => (
+                <SyllableCard
+                  key={`syl-${b.symbol.id}`}
+                  symbol={b.symbol}
+                  onset={b.onset}
+                  nucleus={b.nucleus}
+                  coda={b.coda}
+                  ttsLang={ttsLang}
+                />
+              ))}
+            </div>
+          </section>
+
+          {/* Optional: dictionary word chains so the user can see how
+              multiple syllables stack into whole words. */}
+          {wordChains.length > 0 && (
+            <section className="space-y-2" data-testid="section-word-chains">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">Words built from syllables</h3>
+                <span className="text-xs text-muted-foreground">{wordChains.length} examples</span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                When you put syllables together you get a whole word. Tap each piece, then tap the whole word.
+              </p>
+              <div className="space-y-2">
+                {wordChains.map(w => (
+                  <WordChainRow
+                    key={`chain-${w.id}`}
+                    word={w.word}
+                    meaning={w.meaning}
+                    pieces={w.pieces}
+                    ttsLang={ttsLang}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </ScrollArea>
+    </>
+  );
+}
+
+function PieceTile({
+  piece, examples, ttsLang, accent, testId,
+}: {
+  piece: string;
+  examples: string[];
+  ttsLang: string;
+  accent: "cons" | "vow";
+  testId?: string;
+}) {
+  const accentClass =
+    accent === "vow"
+      ? "border-amber-400/40 bg-amber-500/5 hover:bg-amber-500/10"
+      : "border-sky-400/40 bg-sky-500/5 hover:bg-sky-500/10";
+  return (
+    <button
+      type="button"
+      onClick={() => speakSyllablePiece(piece, ttsLang)}
+      className={`group flex items-center gap-2 rounded-md border ${accentClass} px-2 py-1.5 text-left transition-colors`}
+      data-testid={testId}
+    >
+      <Volume2 className="w-3.5 h-3.5 text-muted-foreground group-hover:text-foreground shrink-0" />
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-mono font-semibold leading-tight">{piece}</div>
+        {examples.length > 0 && (
+          <div className="text-[10px] text-muted-foreground truncate">
+            in {examples.slice(0, 3).join(", ")}
+          </div>
+        )}
+      </div>
+    </button>
+  );
+}
+
+function SyllableCard({
+  symbol, onset, nucleus, coda, ttsLang,
+}: {
+  symbol: StudioSymbol;
+  onset: string;
+  nucleus: string;
+  coda: string;
+  ttsLang: string;
+}) {
+  const pieces: Array<{ kind: "onset" | "nucleus" | "coda"; value: string }> = [];
+  if (onset)   pieces.push({ kind: "onset",   value: onset });
+  if (nucleus) pieces.push({ kind: "nucleus", value: nucleus });
+  if (coda)    pieces.push({ kind: "coda",    value: coda });
+
+  return (
+    <div
+      className="rounded-md border border-border/60 bg-card p-2.5 space-y-1.5"
+      data-testid={`syllable-card-${symbol.id}`}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="text-sm font-mono font-semibold">{symbol.romanization}</div>
+        <div className="text-[10px] text-muted-foreground font-mono">{symbol.phoneme}</div>
+      </div>
+      {symbol.meaning && (
+        <div className="text-[11px] text-muted-foreground italic">{symbol.meaning}</div>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {pieces.flatMap((p, i) => {
+          const nodes = [];
+          if (i > 0) nodes.push(
+            <span key={`${symbol.id}-${p.kind}-${i}-sep`} className="text-muted-foreground text-xs">+</span>
+          );
+          nodes.push(
+            <button
+              key={`${symbol.id}-${p.kind}-${i}-btn`}
+              type="button"
+              onClick={() => speakSyllablePiece(p.value, ttsLang)}
+              className={`flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-mono transition-colors ${
+                p.kind === "nucleus"
+                  ? "border-amber-400/40 bg-amber-500/5 hover:bg-amber-500/10"
+                  : "border-sky-400/40 bg-sky-500/5 hover:bg-sky-500/10"
+              }`}
+              data-testid={`syllable-piece-${symbol.id}-${p.kind}`}
+            >
+              <Volume2 className="w-3 h-3" />
+              {p.value}
+            </button>
+          );
+          return nodes;
+        })}
+        <span className="text-muted-foreground text-xs ml-auto">=</span>
+        <button
+          type="button"
+          onClick={() => speak(symbol.ttsText || symbol.romanization, ttsLang)}
+          className="flex items-center gap-1 rounded border border-violet-400/50 bg-violet-500/10 hover:bg-violet-500/20 px-2 py-0.5 text-xs font-mono"
+          data-testid={`syllable-whole-${symbol.id}`}
+        >
+          <Play className="w-3 h-3" />
+          {symbol.romanization}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ExampleChain({
+  label, pieces, ttsLang, testId,
+}: {
+  label: string;
+  pieces: string[];
+  ttsLang: string;
+  testId?: string;
+}) {
+  return (
+    <div className="flex items-center gap-1.5 rounded border border-border/60 bg-background px-2 py-1" data-testid={testId}>
+      <span className="text-[10px] uppercase tracking-wide text-muted-foreground mr-1">try</span>
+      {pieces.flatMap((p, i) => {
+        const nodes = [];
+        if (i > 0) nodes.push(
+          <span key={`${label}-${i}-sep`} className="text-muted-foreground text-xs">+</span>
+        );
+        nodes.push(
+          <button
+            key={`${label}-${i}-btn`}
+            type="button"
+            onClick={() => speakSyllablePiece(p, ttsLang)}
+            className="flex items-center gap-1 rounded border border-sky-400/40 bg-sky-500/5 hover:bg-sky-500/10 px-1.5 py-0.5 text-xs font-mono"
+            data-testid={`${testId}-piece-${i}`}
+          >
+            <Volume2 className="w-3 h-3" />
+            {p}
+          </button>
+        );
+        return nodes;
+      })}
+      <span className="text-muted-foreground text-xs">=</span>
+      <button
+        type="button"
+        onClick={() => speak(label, ttsLang)}
+        className="flex items-center gap-1 rounded border border-violet-400/50 bg-violet-500/10 hover:bg-violet-500/20 px-2 py-0.5 text-xs font-mono"
+        data-testid={`${testId}-whole`}
+      >
+        <Play className="w-3 h-3" />
+        {label}
+      </button>
+    </div>
+  );
+}
+
+function WordChainRow({
+  word, meaning, pieces, ttsLang,
+}: {
+  word: string;
+  meaning: string;
+  pieces: string[];
+  ttsLang: string;
+}) {
+  return (
+    <div className="rounded-md border border-border/60 bg-card p-2 flex flex-wrap items-center gap-1.5" data-testid={`word-chain-${word}`}>
+      <div className="min-w-0 mr-1">
+        <div className="text-sm font-mono font-semibold leading-tight">{word}</div>
+        <div className="text-[10px] text-muted-foreground italic truncate">{meaning}</div>
+      </div>
+      {pieces.flatMap((p, i) => {
+        const nodes = [];
+        if (i > 0) nodes.push(
+          <span key={`${word}-${i}-sep`} className="text-muted-foreground text-xs">+</span>
+        );
+        nodes.push(
+          <button
+            key={`${word}-${i}-btn`}
+            type="button"
+            onClick={() => speak(p, ttsLang)}
+            className="flex items-center gap-1 rounded border border-sky-400/40 bg-sky-500/5 hover:bg-sky-500/10 px-1.5 py-0.5 text-xs font-mono"
+            data-testid={`word-chain-${word}-piece-${i}`}
+          >
+            <Volume2 className="w-3 h-3" />
+            {p}
+          </button>
+        );
+        return nodes;
+      })}
+      <span className="text-muted-foreground text-xs ml-auto">=</span>
+      <button
+        type="button"
+        onClick={() => speak(word, ttsLang)}
+        className="flex items-center gap-1 rounded border border-violet-400/50 bg-violet-500/10 hover:bg-violet-500/20 px-2 py-0.5 text-xs font-mono"
+        data-testid={`word-chain-${word}-whole`}
+      >
+        <Play className="w-3 h-3" />
+        {word}
+      </button>
+    </div>
+  );
 }
 
 function PhraseCategoryBlock({
