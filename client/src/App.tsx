@@ -34,7 +34,7 @@ import Notebook from "@/pages/notebook";
 import DopamineQuest from "@/pages/dopamine-quest";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
-import { Zap, LogOut, Loader2 } from "lucide-react";
+import { Zap, LogOut, Loader2, Languages, Sparkles } from "lucide-react";
 
 function Router() {
   return (
@@ -184,6 +184,26 @@ function LandingPage() {
                 <span className="text-violet-400">&#10217;</span>
               </p>
             </div>
+            <a
+              href="/glyph"
+              className="group block mb-6 rounded-lg border border-violet-400/25 bg-gradient-to-br from-violet-500/10 to-indigo-500/10 hover:from-violet-500/20 hover:to-indigo-500/20 hover:border-violet-300/40 transition-all p-4 text-left no-underline"
+              data-testid="link-conlang-feature"
+            >
+              <div className="flex items-start gap-3">
+                <div className="shrink-0 w-10 h-10 rounded-md bg-violet-500/20 flex items-center justify-center">
+                  <Languages className="h-5 w-5 text-violet-300" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-violet-100 font-semibold text-sm md:text-base flex items-center gap-1.5">
+                    Eva invents new languages
+                    <Sparkles className="h-3.5 w-3.5 text-amber-300/80" />
+                  </p>
+                  <p className="text-violet-200/70 text-xs md:text-sm mt-1 leading-snug">
+                    She builds her own writing systems, words, and grammar, then chats with you in them. Try the public Glyph studio, no account needed.
+                  </p>
+                </div>
+              </div>
+            </a>
             <div className="flex items-center gap-2 justify-center md:justify-start text-violet-200/70 text-sm" data-testid="text-trust-indicator">
               <Zap className="h-4 w-4 text-amber-400/70" />
               <span>50 free credits to start</span>
