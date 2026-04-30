@@ -1196,33 +1196,27 @@ const FUNCTION_WORD_GROUPS: { pos: string; label: string; sub: string }[] = [
 
 // ── Saved Languages sidebar ────────────────────────────────────────────────
 //
-// Lists every conlang the user has saved into their local Glyph library
-// (the same `glyphLanguageLibrary` localStorage key /glyph reads from), so
-// the user can find, switch between, and delete their saved languages
-// without leaving the studio. Clicking an entry overwrites the active
-// studio via POST /api/studio/conlang/load and refreshes the studio query.
+// The user's saved conlangs live in the database now (not localStorage), so
+// the same list shows up on every device the user signs in with. The sidebar
+// also has an Explore section listing every PUBLIC conlang any user has
+// saved, so people can browse and try each other's languages.
 //
-// We mirror /glyph's storage shape exactly so the two pages stay in sync:
-//   { activeId: string|null, languages: [{id, savedAt, studio}] }
+// On first mount we migrate any old localStorage library entries up to the
+// server (best-effort) so existing users don't lose their saved languages
+// when they load the new build.
 
 const LIBRARY_KEY = "glyphLanguageLibrary";
 const PERSONAL_STUDIO_KEY = "glyphPersonalStudio";
+const MIGRATED_FLAG = "glyphLibraryMigratedV2";
 
-interface LibraryEntry { id: string; savedAt: number; studio: any; }
-interface LibraryShape { activeId: string | null; languages: LibraryEntry[]; }
-
-function readLibrary(): LibraryShape {
-  try {
-    const raw = localStorage.getItem(LIBRARY_KEY);
-    if (!raw) return { activeId: null, languages: [] };
-    const parsed = JSON.parse(raw);
-    if (parsed && Array.isArray(parsed.languages)) return parsed;
-  } catch { /* ignore */ }
-  return { activeId: null, languages: [] };
-}
-
-function writeLibrary(lib: LibraryShape) {
-  localStorage.setItem(LIBRARY_KEY, JSON.stringify(lib));
+interface ServerSavedLanguage {
+  id: string;
+  name: string;
+  inspirations?: string[];
+  symbolCount: number;
+  wordCount: number;
+  isPublic?: boolean;
+  createdAt: string;
 }
 
 function SavedLanguagesSidebar({
@@ -1238,56 +1232,99 @@ function SavedLanguagesSidebar({
     if (typeof window === "undefined") return false;
     return window.innerWidth < 768;
   });
-  const [lib, setLib] = useState<LibraryShape>(() => readLibrary());
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [section, setSection] = useState<"mine" | "explore">("mine");
 
-  // Refresh the library view whenever localStorage changes — covers the
-  // case where the user saves from another tab (or from the header button)
-  // while the sidebar is mounted. We also re-read on focus because the
-  // `storage` event doesn't fire for the same-tab writer.
+  const mineQuery = useQuery<{ languages: ServerSavedLanguage[] }>({
+    queryKey: ["/api/saved-conlangs"],
+    refetchOnWindowFocus: true,
+  });
+  const exploreQuery = useQuery<{ languages: ServerSavedLanguage[] }>({
+    queryKey: ["/api/saved-conlangs/explore"],
+    enabled: section === "explore" || !mineQuery.isLoading,
+  });
+  const myList = mineQuery.data?.languages ?? [];
+  const exploreList = exploreQuery.data?.languages ?? [];
+
+  // One-time localStorage → server migration. If the user has saved
+  // languages in their old browser library and nothing on the server yet,
+  // upload them so the cross-device list is complete on day one.
   useEffect(() => {
-    const refresh = () => setLib(readLibrary());
-    window.addEventListener("storage", refresh);
-    window.addEventListener("focus", refresh);
-    const t = window.setInterval(refresh, 1500);
-    return () => {
-      window.removeEventListener("storage", refresh);
-      window.removeEventListener("focus", refresh);
-      window.clearInterval(t);
-    };
-  }, []);
+    if (mineQuery.isLoading || mineQuery.isError) return;
+    if (typeof window === "undefined") return;
+    if (localStorage.getItem(MIGRATED_FLAG) === "1") return;
+    if ((mineQuery.data?.languages?.length ?? 0) > 0) {
+      localStorage.setItem(MIGRATED_FLAG, "1");
+      return;
+    }
+    let oldLib: { languages: { id: string; savedAt: number; studio: any }[] } | null = null;
+    try {
+      const raw = localStorage.getItem(LIBRARY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.languages)) oldLib = parsed;
+      }
+    } catch { /* ignore */ }
+    if (!oldLib?.languages?.length) {
+      localStorage.setItem(MIGRATED_FLAG, "1");
+      return;
+    }
+    (async () => {
+      for (const entry of oldLib!.languages) {
+        try {
+          await apiRequest("POST", "/api/saved-conlangs", {
+            name: entry.studio?.languageName ?? "Untitled",
+            studio: entry.studio,
+            isPublic: true,
+          });
+        } catch { /* skip individual failures */ }
+      }
+      localStorage.setItem(MIGRATED_FLAG, "1");
+      qc.invalidateQueries({ queryKey: ["/api/saved-conlangs"] });
+      qc.invalidateQueries({ queryKey: ["/api/saved-conlangs/explore"] });
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mineQuery.isLoading, mineQuery.isError]);
 
-  const saveCurrent = () => {
+  const qc = useQueryClient();
+
+  const saveCurrent = async () => {
     if (!currentStudio?.languageName) {
       toast({ title: "Nothing to save yet", description: "Set up your language first.", variant: "destructive" });
       return;
     }
-    const newId = "lang_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-    const next: LibraryShape = {
-      activeId: newId,
-      languages: [...lib.languages, { id: newId, savedAt: Date.now(), studio: currentStudio }],
-    };
-    writeLibrary(next);
-    localStorage.setItem(PERSONAL_STUDIO_KEY, JSON.stringify(currentStudio));
-    setLib(next);
-    toast({ title: `Saved "${currentStudio.languageName}"`, description: `${next.languages.length} saved languages.` });
+    try {
+      const r = await apiRequest("POST", "/api/saved-conlangs", {
+        name: currentStudio.languageName,
+        studio: currentStudio,
+        isPublic: true,
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data?.error ?? `HTTP ${r.status}`);
+      // Mirror to localStorage as a personal-studio cache so /glyph and
+      // older code paths keep working until they're moved over too.
+      try { localStorage.setItem(PERSONAL_STUDIO_KEY, JSON.stringify(currentStudio)); } catch {}
+      setActiveId(data?.language?.id ?? null);
+      qc.invalidateQueries({ queryKey: ["/api/saved-conlangs"] });
+      qc.invalidateQueries({ queryKey: ["/api/saved-conlangs/explore"] });
+      toast({ title: `Saved "${currentStudio.languageName}"`, description: "Visible on this and your other devices." });
+    } catch (e: any) {
+      toast({ title: "Couldn't save", description: e?.message ?? String(e), variant: "destructive" });
+    }
   };
 
-  const loadEntry = async (entry: LibraryEntry) => {
-    if (!entry?.studio) return;
+  const loadEntry = async (entry: ServerSavedLanguage, opts: { announce?: boolean } = {}) => {
     setLoadingId(entry.id);
     try {
-      const res = await apiRequest("POST", "/api/studio/conlang/load", entry.studio);
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        throw new Error(j?.error ?? `HTTP ${res.status}`);
-      }
-      const next: LibraryShape = { ...lib, activeId: entry.id };
-      writeLibrary(next);
-      localStorage.setItem(PERSONAL_STUDIO_KEY, JSON.stringify(entry.studio));
-      setLib(next);
+      const r = await apiRequest("POST", `/api/saved-conlangs/${encodeURIComponent(entry.id)}/load`, {});
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data?.error ?? `HTTP ${r.status}`);
+      setActiveId(entry.id);
       onLoaded();
-      toast({ title: `Loaded "${entry.studio?.languageName ?? "language"}"` });
+      if (opts.announce !== false) {
+        toast({ title: `Loaded "${entry.name}"` });
+      }
     } catch (e: any) {
       toast({ title: "Couldn't load language", description: e?.message ?? String(e), variant: "destructive" });
     } finally {
@@ -1295,15 +1332,20 @@ function SavedLanguagesSidebar({
     }
   };
 
-  const deleteEntry = (id: string) => {
-    const remaining = lib.languages.filter(l => l.id !== id);
-    const next: LibraryShape = {
-      activeId: lib.activeId === id ? null : lib.activeId,
-      languages: remaining,
-    };
-    writeLibrary(next);
-    setLib(next);
-    toast({ title: "Removed from library" });
+  const deleteEntry = async (id: string) => {
+    try {
+      const r = await apiRequest("DELETE", `/api/saved-conlangs/${encodeURIComponent(id)}`);
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        throw new Error(j?.error ?? `HTTP ${r.status}`);
+      }
+      if (activeId === id) setActiveId(null);
+      qc.invalidateQueries({ queryKey: ["/api/saved-conlangs"] });
+      qc.invalidateQueries({ queryKey: ["/api/saved-conlangs/explore"] });
+      toast({ title: "Removed from library" });
+    } catch (e: any) {
+      toast({ title: "Couldn't delete", description: e?.message ?? String(e), variant: "destructive" });
+    }
   };
 
   if (collapsed) {
@@ -1318,14 +1360,15 @@ function SavedLanguagesSidebar({
           <PanelLeftOpen className="h-4 w-4" />
         </Button>
         <Library className="h-4 w-4 text-violet-400/70 mt-2" />
-        {lib.languages.length > 0 && (
-          <span className="text-[10px] font-mono text-muted-foreground mt-1">{lib.languages.length}</span>
+        {myList.length > 0 && (
+          <span className="text-[10px] font-mono text-muted-foreground mt-1">{myList.length}</span>
         )}
       </div>
     );
   }
 
-  const sorted = [...lib.languages].sort((a, b) => b.savedAt - a.savedAt);
+  const visible = section === "mine" ? myList : exploreList;
+  const sectionLoading = section === "mine" ? mineQuery.isLoading : exploreQuery.isLoading;
 
   return (
     <>
@@ -1337,7 +1380,7 @@ function SavedLanguagesSidebar({
         data-testid="sidebar-backdrop"
       />
       <aside
-        className="w-60 border-r border-border/50 bg-background flex flex-col shrink-0 min-h-0
+        className="w-60 max-w-[85vw] border-r border-border/50 bg-background flex flex-col shrink-0 min-h-0
                    fixed inset-y-0 left-0 z-40 shadow-2xl
                    md:static md:z-auto md:shadow-none md:bg-background/40"
         data-testid="sidebar-saved-languages"
@@ -1345,8 +1388,7 @@ function SavedLanguagesSidebar({
       <div className="flex items-center justify-between px-3 py-2 border-b border-border/40 shrink-0">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground/90">
           <Library className="h-3.5 w-3.5 text-violet-400" />
-          Your languages
-          <span className="text-[10px] font-mono text-muted-foreground">({lib.languages.length})</span>
+          Languages
         </div>
         <Button
           size="icon" variant="ghost" className="h-6 w-6"
@@ -1358,35 +1400,80 @@ function SavedLanguagesSidebar({
         </Button>
       </div>
 
-      <div className="px-2 py-2 border-b border-border/40 shrink-0">
-        <Button
-          size="sm"
-          variant="outline"
-          className="w-full h-8 gap-1.5 text-xs border-violet-500/40 text-violet-300 hover:bg-violet-500/10"
-          onClick={saveCurrent}
-          data-testid="button-save-current-sidebar"
-          disabled={!currentStudio?.languageName}
+      {/* Mine vs Explore tabs. Mine is your own saved conlangs, synced from
+          the server so phone and desktop stay aligned. Explore is every
+          public conlang any user has saved — click one to load it. */}
+      <div className="grid grid-cols-2 border-b border-border/40 shrink-0">
+        <button
+          type="button"
+          className={`text-[11px] py-1.5 transition-colors ${
+            section === "mine"
+              ? "text-violet-300 border-b-2 border-violet-400 bg-violet-500/5"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+          onClick={() => setSection("mine")}
+          data-testid="tab-sidebar-mine"
         >
-          <Save className="h-3.5 w-3.5" />
-          Save current
-        </Button>
+          Mine ({myList.length})
+        </button>
+        <button
+          type="button"
+          className={`text-[11px] py-1.5 transition-colors ${
+            section === "explore"
+              ? "text-violet-300 border-b-2 border-violet-400 bg-violet-500/5"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+          onClick={() => setSection("explore")}
+          data-testid="tab-sidebar-explore"
+        >
+          Explore
+        </button>
       </div>
 
+      {section === "mine" && (
+        <div className="px-2 py-2 border-b border-border/40 shrink-0">
+          <Button
+            size="sm"
+            variant="outline"
+            className="w-full h-8 gap-1.5 text-xs border-violet-500/40 text-violet-300 hover:bg-violet-500/10"
+            onClick={saveCurrent}
+            data-testid="button-save-current-sidebar"
+            disabled={!currentStudio?.languageName}
+          >
+            <Save className="h-3.5 w-3.5" />
+            Save current
+          </Button>
+        </div>
+      )}
+
       <div className="flex-1 overflow-y-auto px-1 py-1 min-h-0" data-testid="list-saved-languages">
-        {sorted.length === 0 && (
+        {sectionLoading && (
+          <div className="px-3 py-6 text-center">
+            <Loader2 className="h-4 w-4 animate-spin text-violet-400 mx-auto" />
+          </div>
+        )}
+        {!sectionLoading && visible.length === 0 && section === "mine" && (
           <div className="px-3 py-6 text-center">
             <p className="text-xs text-muted-foreground/70">No saved languages yet.</p>
             <p className="text-[10px] text-muted-foreground/50 mt-1">
-              Build a language, then click "Save current" to keep it.
+              Build a language, then tap "Save current". Your saved languages
+              follow you across devices.
             </p>
           </div>
         )}
-        {sorted.map(entry => {
-          const name = entry.studio?.languageName ?? "Untitled";
-          const symCount = Array.isArray(entry.studio?.symbols) ? entry.studio.symbols.length : 0;
-          const wordCount = Array.isArray(entry.studio?.dictionary) ? entry.studio.dictionary.length : 0;
-          const isActive = entry.id === lib.activeId;
+        {!sectionLoading && visible.length === 0 && section === "explore" && (
+          <div className="px-3 py-6 text-center">
+            <p className="text-xs text-muted-foreground/70">No public languages yet.</p>
+            <p className="text-[10px] text-muted-foreground/50 mt-1">
+              Be the first — save your language and it shows up here for
+              everyone to try.
+            </p>
+          </div>
+        )}
+        {!sectionLoading && visible.map(entry => {
+          const isActive = entry.id === activeId;
           const isLoading = loadingId === entry.id;
+          const inspirations = (entry.inspirations ?? []).slice(0, 2).join(", ");
           return (
             <div
               key={entry.id}
@@ -1401,14 +1488,15 @@ function SavedLanguagesSidebar({
               <div className="flex items-center gap-1.5">
                 <div className="flex-1 min-w-0">
                   <div className="text-xs font-medium truncate text-foreground" data-testid={`text-saved-name-${entry.id}`}>
-                    {name}
+                    {entry.name}
                   </div>
                   <div className="text-[10px] font-mono text-muted-foreground truncate">
-                    {symCount} sym · {wordCount} word{wordCount === 1 ? "" : "s"}
+                    {entry.symbolCount} sym · {entry.wordCount} word{entry.wordCount === 1 ? "" : "s"}
+                    {inspirations && <span className="ml-1 text-muted-foreground/70">· {inspirations}</span>}
                   </div>
                 </div>
                 {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-400" />}
-                {!isLoading && (
+                {!isLoading && section === "mine" && (
                   <Button
                     size="icon"
                     variant="ghost"

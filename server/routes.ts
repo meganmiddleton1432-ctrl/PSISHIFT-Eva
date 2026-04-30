@@ -34,7 +34,7 @@ import {
 } from "./awareness-engine";
 import { evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
-import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable } from "@shared/schema";
+import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { conversations, messages as messagesTable } from "@shared/models/chat";
 import { eq, and, gt, gte } from "drizzle-orm";
@@ -2223,6 +2223,95 @@ export async function registerRoutes(
         saveStudio(data);
         res.json(data);
       } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    // ── Saved conlangs (per-user library + public Explore) ────────────
+    //
+    // The studio sidebar's saved-languages list lives in the database now
+    // (not localStorage) so it follows the user across devices, and the
+    // `/explore` endpoint surfaces every public language so other users
+    // can browse and try them.
+
+    app.get('/api/saved-conlangs', isAuthenticated, async (req: any, res) => {
+      try {
+        const userId = req.user.claims.sub;
+        const rows = await db.select().from(savedConlangsTable)
+          .where(eq(savedConlangsTable.userId, userId));
+        // Newest first, no studio JSON in the list payload (it's heavy);
+        // the client fetches the full studio when the user clicks "load".
+        rows.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+        res.json({
+          languages: rows.map(r => ({
+            id: r.id, name: r.name, inspirations: r.inspirations,
+            symbolCount: r.symbolCount, wordCount: r.wordCount,
+            isPublic: r.isPublic, createdAt: r.createdAt,
+          })),
+        });
+      } catch (e: any) { res.status(500).json({ error: e?.message ?? 'list failed' }); }
+    });
+
+    app.post('/api/saved-conlangs', isAuthenticated, async (req: any, res) => {
+      try {
+        const userId = req.user.claims.sub;
+        const studio = req.body?.studio;
+        if (!studio || typeof studio !== 'object' || !Array.isArray(studio.symbols)) {
+          return res.status(400).json({ error: 'Invalid studio payload' });
+        }
+        const name = String(req.body?.name ?? studio.languageName ?? 'Untitled').slice(0, 80);
+        const isPublic = req.body?.isPublic !== false; // public by default
+        const inspirations: string[] = Array.isArray(studio.inspirations) ? studio.inspirations.slice(0, 12) : [];
+        const symbolCount = Array.isArray(studio.symbols) ? studio.symbols.length : 0;
+        const wordCount = Array.isArray(studio.dictionary) ? studio.dictionary.length : 0;
+        const [row] = await db.insert(savedConlangsTable).values({
+          userId, name, inspirations, symbolCount, wordCount, isPublic, studio,
+        }).returning();
+        res.json({ language: row });
+      } catch (e: any) { res.status(500).json({ error: e?.message ?? 'save failed' }); }
+    });
+
+    app.delete('/api/saved-conlangs/:id', isAuthenticated, async (req: any, res) => {
+      try {
+        const userId = req.user.claims.sub;
+        const id = String(req.params.id);
+        const result = await db.delete(savedConlangsTable)
+          .where(and(eq(savedConlangsTable.id, id), eq(savedConlangsTable.userId, userId)))
+          .returning();
+        if (!result.length) return res.status(404).json({ error: 'not found' });
+        res.json({ ok: true });
+      } catch (e: any) { res.status(500).json({ error: e?.message ?? 'delete failed' }); }
+    });
+
+    // Load a saved conlang into the active studio. The user must own the
+    // entry OR it must be public (so visitors can audition someone else's
+    // language with one click).
+    app.post('/api/saved-conlangs/:id/load', isAuthenticated, async (req: any, res) => {
+      try {
+        const userId = req.user.claims.sub;
+        const id = String(req.params.id);
+        const [row] = await db.select().from(savedConlangsTable).where(eq(savedConlangsTable.id, id));
+        if (!row) return res.status(404).json({ error: 'not found' });
+        if (row.userId !== userId && !row.isPublic) return res.status(403).json({ error: 'private' });
+        saveStudio(row.studio as any);
+        res.json(loadStudio());
+      } catch (e: any) { res.status(500).json({ error: e?.message ?? 'load failed' }); }
+    });
+
+    // Public Explore feed — every language a user marked public, newest
+    // first, capped to keep payload small. No auth required so the lobby
+    // can show this without making visitors sign in.
+    app.get('/api/saved-conlangs/explore', async (_req, res) => {
+      try {
+        const rows = await db.select().from(savedConlangsTable)
+          .where(eq(savedConlangsTable.isPublic, true));
+        rows.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+        res.json({
+          languages: rows.slice(0, 100).map(r => ({
+            id: r.id, name: r.name, inspirations: r.inspirations,
+            symbolCount: r.symbolCount, wordCount: r.wordCount,
+            createdAt: r.createdAt,
+          })),
+        });
+      } catch (e: any) { res.status(500).json({ error: e?.message ?? 'explore failed' }); }
     });
 
     // Replace the entire studio with the supplied body. Used by the Saved

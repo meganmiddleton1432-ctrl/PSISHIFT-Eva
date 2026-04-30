@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sql } from "drizzle-orm";
 import { pgTable, text, serial, jsonb, timestamp, boolean, integer, real, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { users } from "./models/auth";
@@ -580,6 +581,24 @@ export const experimentRoundsTable = pgTable("experiment_rounds", {
 export const insertExperimentRoundSchema = createInsertSchema(experimentRoundsTable).omit({ id: true, createdAt: true });
 export type InsertExperimentRound = z.infer<typeof insertExperimentRoundSchema>;
 export type ExperimentRound = typeof experimentRoundsTable.$inferSelect;
+
+// User-saved conlangs. Backs the studio sidebar AND the public Explore tab,
+// so a user's languages follow them across devices and other users can
+// browse public ones. We store the full studio JSON so loading is instant.
+export const savedConlangsTable = pgTable("saved_conlangs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  name: text("name").notNull(),
+  inspirations: jsonb("inspirations").$type<string[]>().default([]),
+  symbolCount: integer("symbol_count").default(0).notNull(),
+  wordCount: integer("word_count").default(0).notNull(),
+  isPublic: boolean("is_public").default(true).notNull(),
+  studio: jsonb("studio").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+export const insertSavedConlangSchema = createInsertSchema(savedConlangsTable).omit({ id: true, createdAt: true });
+export type InsertSavedConlang = z.infer<typeof insertSavedConlangSchema>;
+export type SavedConlang = typeof savedConlangsTable.$inferSelect;
 
 // Re-export chat models for integrations
 export * from "./models/chat";
