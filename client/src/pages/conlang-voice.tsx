@@ -30,10 +30,24 @@ interface ConlangStudioData {
   status: string;
 }
 
+interface TranslatedToken {
+  original: string;
+  conlang: string;
+  pronunciation: string;
+  english: string;
+  symbolIds: string[];
+  known: boolean;
+}
+
 interface VoiceMessage {
   id: string;
   role: "user" | "eva";
-  text: string;
+  /** What the speech recognizer transcribed (user) or what Eva wrote in English (Eva). */
+  english: string;
+  /** Conlang spelling joined into a sentence — what the bubble actually shows in big type. */
+  conlang: string;
+  /** Tone-marked pronunciation joined — what the TTS engine actually speaks. */
+  pronunciation: string;
   pending?: boolean;
 }
 
@@ -51,6 +65,10 @@ export default function ConlangVoice() {
 
   const langName = data?.languageName?.trim() || "your language";
   const ttsLang = data?.ttsLang || "en-US";
+  // Base locale (e.g. "zh" from "zh-CN") drives the voice picker so users see
+  // every voice the browser ships for the conlang's language family, not just
+  // English voices.
+  const ttsLangBase = ttsLang.split("-")[0].toLowerCase();
 
   // ── Settings (persisted) ───────────────────────────────────────────────
   const [autoSpeak, setAutoSpeak] = useState<boolean>(() => {
@@ -70,13 +88,26 @@ export default function ConlangVoice() {
     if (voiceURI) localStorage.setItem(LS_VOICE_URI, voiceURI);
   }, [voiceURI]);
 
+  // Default recognition to the conlang's BCP-47 locale (not "en-US") so the
+  // browser's speech engine uses a phonological model close to the conlang's
+  // sound — when users speak the conlang, the closer the language family the
+  // more accurately their syllables get transcribed.
   const [recoLang, setRecoLang] = useState<string>(() => {
-    if (typeof window === "undefined") return "en-US";
-    return localStorage.getItem(LS_RECO_LANG) || "en-US";
+    if (typeof window === "undefined") return ttsLang;
+    return localStorage.getItem(LS_RECO_LANG) || ttsLang;
   });
   useEffect(() => {
     localStorage.setItem(LS_RECO_LANG, recoLang);
   }, [recoLang]);
+  // Once the studio data loads, if the user never picked a recognition lang
+  // explicitly (no localStorage value), follow the conlang's ttsLang so a
+  // freshly opened voice chat starts in the right locale.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!data?.ttsLang) return;
+    const stored = localStorage.getItem(LS_RECO_LANG);
+    if (!stored) setRecoLang(data.ttsLang);
+  }, [data?.ttsLang]);
 
   // Force a re-render once browser voices populate (they load async).
   const [, setVoiceTick] = useState(0);
@@ -95,10 +126,14 @@ export default function ConlangVoice() {
   }, []);
 
   const allVoices = useMemo(() => listVoices(), []);
-  const englishVoices = useMemo(
-    () => listVoices().filter((v) => v.lang.toLowerCase().startsWith("en")),
-    [],
-  );
+  // Show every voice that matches the conlang's language family first, then
+  // fall back to all voices if none match. The previous "english only" filter
+  // hid the tonal voices (zh-CN, zh-TW) we actually want for tonal conlangs.
+  const conlangVoices = useMemo(() => {
+    const all = listVoices();
+    const matched = all.filter((v) => v.lang.toLowerCase().split(/[-_]/)[0] === ttsLangBase);
+    return matched.length > 0 ? matched : all;
+  }, [ttsLangBase]);
 
   // ── Recognition state ─────────────────────────────────────────────────
   const supported = isRecognitionSupported();
@@ -120,33 +155,85 @@ export default function ConlangVoice() {
     }
   }, [messages, interim]);
 
+  // ── Translate helper ──────────────────────────────────────────────────
+  // Calls the studio's English→conlang translator and returns the conlang
+  // spelling + tone-marked pronunciation. The translator reuses the same
+  // dictionary the studio shows the user, so what's spoken in voice chat
+  // matches what they see on the alphabet page exactly.
+  async function translateEnglishToConlang(english: string): Promise<{ conlang: string; pronunciation: string }> {
+    try {
+      const r = await apiRequest("POST", "/api/studio/conlang/translate-text", { text: english });
+      // Server returns { tokens: TranslatedToken[] } — not a bare array.
+      const body = (await r.json()) as { tokens?: TranslatedToken[] };
+      const tokens = body.tokens ?? [];
+      // Reconstruct the sentence keeping whitespace and punctuation tokens
+      // unchanged. For real word tokens we use `conlang` for display and
+      // `pronunciation` for TTS playback (because the pronunciation has the
+      // tone marks that drive pitch in the speech engine).
+      const conlang = tokens.map((t) => t.conlang || t.original).join("");
+      const pronunciation = tokens
+        .map((t) => (t.pronunciation && t.pronunciation.trim() ? t.pronunciation.replace(/-/g, " ") : (t.conlang || t.original)))
+        .join("");
+      return { conlang: conlang.trim(), pronunciation: pronunciation.trim() };
+    } catch {
+      return { conlang: english, pronunciation: english };
+    }
+  }
+
   // ── Send to Eva ───────────────────────────────────────────────────────
   const sendMut = useMutation({
     mutationFn: async (vars: { transcript: string }) => {
+      // Translate the user's recognized speech into the conlang so we can
+      // (a) show them what their utterance looks like in the language and
+      // (b) give Eva the conlang form alongside the English so she can echo
+      // a few words back fluently.
+      const userInConlang = await translateEnglishToConlang(vars.transcript);
+
       const augmented =
-        `[The user is voice-chatting with you. They've built a constructed language called "${langName}" ` +
-        `(inspirations: ${data?.inspirations?.join(", ") || "none"}; ` +
+        `[The user is voice-chatting with you in the constructed language "${langName}" ` +
+        `they built (inspirations: ${data?.inspirations?.join(", ") || "none"}; ` +
         `${data?.symbols.length ?? 0} alphabet symbols, ${data?.dictionary.length ?? 0} dictionary words). ` +
-        `Their spoken message (transcribed from English): "${vars.transcript}"\n\n` +
-        `Reply naturally and conversationally as Eva, in clear English. Keep it warm, curious and concise — ` +
-        `1–3 short sentences is ideal since this will be read aloud. You may sprinkle a word or two from their ` +
-        `language if it fits naturally, but don't force it. Avoid markdown, emojis, or stage directions — ` +
-        `your reply will be spoken aloud verbatim.]`;
+        `Their speech was transcribed as: "${vars.transcript}" — and translated word-for-word ` +
+        `into ${langName} as: "${userInConlang.conlang}". ` +
+        `Reply naturally as Eva in clear English — your reply will be translated to ${langName} ` +
+        `and spoken aloud through the language's voice, so keep it warm, conversational, and short ` +
+        `(1-3 sentences). Avoid markdown, lists, emojis, or stage directions. Use everyday words ` +
+        `(the translator works best on common vocabulary).]`;
       const r = await apiRequest("POST", "/api/chat", { message: augmented, history: [] });
-      return r.json() as Promise<any>;
-    },
-    onSuccess: (resp) => {
-      const text = (resp?.message?.content ?? resp?.content ?? "").toString().trim()
+      const resp = (await r.json()) as any;
+      const englishReply = (resp?.message?.content ?? resp?.content ?? "").toString().trim()
         || "(no response)";
+
+      // Translate Eva's English reply to the conlang for display + speech.
+      const replyInConlang = await translateEnglishToConlang(englishReply);
+      return {
+        user: { english: vars.transcript, ...userInConlang },
+        eva:  { english: englishReply, ...replyInConlang },
+      };
+    },
+    onSuccess: ({ user, eva }) => {
       setMessages((m) => {
         const next = [...m];
-        const idx = next.findLastIndex((x) => x.pending);
-        if (idx >= 0) next.splice(idx, 1);
-        next.push({ id: `eva-${Date.now()}`, role: "eva", text, pending: false });
+        // Backfill the user's bubble with the conlang translation we just got.
+        const uIdx = next.findLastIndex((x) => x.role === "user" && x.conlang === "" && !x.pending);
+        if (uIdx >= 0) {
+          next[uIdx] = { ...next[uIdx], conlang: user.conlang, pronunciation: user.pronunciation };
+        }
+        // Replace the pending Eva bubble with the real reply.
+        const eIdx = next.findLastIndex((x) => x.pending);
+        if (eIdx >= 0) next.splice(eIdx, 1);
+        next.push({
+          id: `eva-${Date.now()}`,
+          role: "eva",
+          english: eva.english,
+          conlang: eva.conlang,
+          pronunciation: eva.pronunciation,
+          pending: false,
+        });
         return next;
       });
       if (autoSpeak) {
-        speakReply(text);
+        speakReply(eva.pronunciation || eva.conlang || eva.english);
       }
     },
     onError: (err: Error) => {
@@ -157,7 +244,9 @@ export default function ConlangVoice() {
         next.push({
           id: `err-${Date.now()}`,
           role: "eva",
-          text: `(Eva couldn't respond: ${err.message})`,
+          english: `(Eva couldn't respond: ${err.message})`,
+          conlang: "",
+          pronunciation: "",
           pending: false,
         });
         return next;
@@ -168,7 +257,9 @@ export default function ConlangVoice() {
   function speakReply(text: string) {
     setEvaSpeaking(true);
     speakNatural(text, {
-      lang: "en-US",
+      // Speak in the conlang's locale so the right voice (e.g. zh-CN for
+      // tonal languages) reads the tone-marked pronunciation correctly.
+      lang: ttsLang,
       voiceURI: voiceURI || undefined,
       rate: 1.0,
       pitch: 1.0,
@@ -182,8 +273,10 @@ export default function ConlangVoice() {
     if (!t) return;
     setMessages((m) => [
       ...m,
-      { id: `u-${Date.now()}`, role: "user", text: t },
-      { id: `pending-${Date.now()}`, role: "eva", text: "", pending: true },
+      // The user bubble is added immediately with empty conlang fields; the
+      // mutation's onSuccess backfills them once translation comes back.
+      { id: `u-${Date.now()}`, role: "user", english: t, conlang: "", pronunciation: "" },
+      { id: `pending-${Date.now()}`, role: "eva", english: "", conlang: "", pronunciation: "", pending: true },
     ]);
     sendMut.mutate({ transcript: t });
   }
@@ -274,10 +367,10 @@ export default function ConlangVoice() {
     { value: "en-IN", label: "English (India)" },
   ];
   if (ttsLang && !recoOptions.find((o) => o.value === ttsLang)) {
-    recoOptions.push({ value: ttsLang, label: `Conlang locale (${ttsLang})` });
+    recoOptions.unshift({ value: ttsLang, label: `${langName} (${ttsLang})` });
   }
 
-  const naturalDefault = pickNaturalVoice("en-US");
+  const naturalDefault = pickNaturalVoice(ttsLang);
 
   return (
     <div className="h-screen bg-background flex flex-col overflow-hidden">
@@ -294,7 +387,7 @@ export default function ConlangVoice() {
               Voice chat with Eva · {langName}
             </h1>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Speak naturally. Eva will reply out loud in clear English.
+              Speak in {langName}. Eva replies in {langName}, spoken aloud.
             </p>
           </div>
         </div>
@@ -333,9 +426,9 @@ export default function ConlangVoice() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__default">
-                  Best available{naturalDefault ? ` (${naturalDefault.name})` : ""}
+                  Best for {ttsLang}{naturalDefault ? ` (${naturalDefault.name})` : ""}
                 </SelectItem>
-                {englishVoices.map((v) => (
+                {conlangVoices.map((v) => (
                   <SelectItem key={v.voiceURI} value={v.voiceURI}>
                     {v.name} {v.localService ? "" : "· cloud"} ({v.lang})
                   </SelectItem>
@@ -347,7 +440,7 @@ export default function ConlangVoice() {
           <div className="flex items-center gap-2">
             <Label className="text-sm text-muted-foreground">Recognize as:</Label>
             <Select value={recoLang} onValueChange={setRecoLang}>
-              <SelectTrigger className="h-8 w-[180px]" data-testid="select-reco-lang">
+              <SelectTrigger className="h-8 w-[200px]" data-testid="select-reco-lang">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -371,12 +464,15 @@ export default function ConlangVoice() {
         <div className="max-w-3xl mx-auto flex flex-col gap-3">
           {messages.length === 0 && (
             <div className="text-center text-muted-foreground text-sm py-12" data-testid="text-empty-voice">
-              Tap the microphone below and speak. Eva will hear you, reply in
-              English, and read her response aloud.
+              Tap the microphone below and speak in {langName}. Eva will reply in {langName} and read it aloud.
             </div>
           )}
           {messages.map((m) => (
-            <VoiceBubble key={m.id} message={m} onReplay={(t) => speakReply(t)} />
+            <VoiceBubble
+              key={m.id}
+              message={m}
+              onReplay={(t) => speakReply(t)}
+            />
           ))}
           {(listening || interim) && (
             <div className="self-end max-w-[85%] rounded-lg bg-violet-500/10 border border-violet-400/40 px-3 py-2 text-sm" data-testid="container-interim">
@@ -440,7 +536,7 @@ export default function ConlangVoice() {
               ? "Tap again when you're done speaking — Eva will reply right away."
               : evaSpeaking
                 ? <><Volume2 className="inline h-3 w-3 mr-1" /> Eva is speaking…</>
-                : "Tap the mic to start. Your speech is transcribed in your browser."}
+                : `Tap the mic and speak in ${langName}. The browser transcribes it locally.`}
           </div>
         </div>
       </div>
@@ -458,6 +554,9 @@ function VoiceBubble({
   onReplay: (text: string) => void;
 }) {
   const isUser = message.role === "user";
+  // What to actually speak when the user taps Replay: pronunciation has the
+  // tone marks the TTS engine needs, so prefer it over the romanized form.
+  const replayText = message.pronunciation || message.conlang || message.english;
   return (
     <div
       className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${
@@ -475,15 +574,45 @@ function VoiceBubble({
           <Loader2 className="h-3 w-3 animate-spin" /> thinking…
         </div>
       ) : (
-        <div className="whitespace-pre-wrap leading-relaxed">{message.text}</div>
+        <>
+          {/* Conlang sentence — main, prominent line. Falls back to the
+              English transcript when translation isn't available yet. */}
+          <div
+            className="whitespace-pre-wrap leading-relaxed font-medium"
+            data-testid={`bubble-conlang-${message.id}`}
+          >
+            {message.conlang || message.english}
+          </div>
+          {/* Tone-marked pronunciation row — only shown when it's distinct
+              from the conlang spelling, so simple plain-tone languages don't
+              get a redundant duplicate line. */}
+          {message.pronunciation && message.pronunciation !== message.conlang && (
+            <div
+              className="text-xs font-mono text-violet-600 dark:text-violet-300 mt-0.5"
+              data-testid={`bubble-pron-${message.id}`}
+            >
+              {message.pronunciation}
+            </div>
+          )}
+          {/* English subtitle — quiet, italic. Only shown when it differs
+              from the conlang line (i.e. translation actually changed it). */}
+          {message.english && message.english !== message.conlang && (
+            <div
+              className="text-xs text-muted-foreground italic mt-1"
+              data-testid={`bubble-english-${message.id}`}
+            >
+              {isUser ? "heard" : "in English"}: {message.english}
+            </div>
+          )}
+        </>
       )}
-      {!isUser && !message.pending && message.text && (
+      {!isUser && !message.pending && replayText && (
         <div className="mt-1.5 flex items-center gap-1">
           <Button
             variant="ghost"
             size="sm"
             className="h-6 px-2 text-xs"
-            onClick={() => onReplay(message.text)}
+            onClick={() => onReplay(replayText)}
             data-testid={`button-replay-${message.id}`}
             title="Speak this reply again"
           >
