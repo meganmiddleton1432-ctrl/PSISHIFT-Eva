@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import OpenAI from 'openai';
-import { compileSvgPath, type ConlangStroke } from './conlang-engine';
+import { compileSvgPath, applyScriptModifier, type ConlangStroke } from './conlang-engine';
 import { getHskWordlist, type HskWord } from './hsk-wordlist';
 import { getLangBank } from './conlang-phonemes-by-language';
 

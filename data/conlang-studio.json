@@ -15,14 +15,731 @@
   "toneLanguage": true,
   "phonologyNotes": "Vowel-rich with harmony like Yoruba, featuring nasals, labiovelars, and emphatic consonants from Arabic influences; high-low tones drive a syllable-timed rhythm pulsing like market drums.",
   "ttsLang": "ar-SA",
-  "symbols": [],
-  "grammar": [],
+  "symbols": [
+    {
+      "id": "sym-000",
+      "romanization": "ta",
+      "meaning": "moon",
+      "phoneme": "/ta/",
+      "ttsText": "tah",
+      "category": "nature",
+      "strokes": [
+        {
+          "type": "arc",
+          "cx": 50,
+          "cy": 50,
+          "r": 28.093333333333334,
+          "startAngle": 0,
+          "endAngle": 360,
+          "weight": "thick"
+        },
+        {
+          "type": "mark",
+          "cx": 49.66333018629448,
+          "cy": 22.74666666666667,
+          "r": 3.3235416666666673,
+          "weight": "thick",
+          "shape": "cross"
+        },
+        {
+          "type": "mark",
+          "cx": 28.468334906852757,
+          "cy": 63.626666666666665,
+          "r": 3.3235416666666673,
+          "weight": "thick",
+          "shape": "cross"
+        },
+        {
+          "type": "mark",
+          "cx": 73.91095372968331,
+          "cy": 61.68,
+          "r": 3.3235416666666673,
+          "weight": "thick",
+          "shape": "cross"
+        },
+        {
+          "type": "line",
+          "x1": 30,
+          "y1": 92,
+          "x2": 26,
+          "y2": 100,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 50,
+          "y1": 92,
+          "x2": 50,
+          "y2": 100,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 70,
+          "y1": 92,
+          "x2": 74,
+          "y2": 100,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 75.09,50.00 L 81.09,50.00 M 62.55,71.73 L 65.55,76.93 M 37.45,71.73 L 34.45,76.93 M 24.91,50.00 L 18.91,50.00 M 37.45,28.27 L 34.45,23.07 M 62.55,28.27 L 65.55,23.07 M 46.06,22.75 L 53.26,22.75 M 49.66,19.15 L 49.66,26.35 M 24.87,63.63 L 32.07,63.63 M 28.47,60.03 L 28.47,67.23 M 70.31,61.68 L 77.51,61.68 M 73.91,58.08 L 73.91,65.28 M 30.16,91.94 C 28.63,94.90 27.33,97.28 26.11,100.28 M 50.17,92.00 C 50.34,94.45 50.55,97.08 50.25,100.20 M 69.79,91.94 C 72.11,94.66 72.36,97.55 73.89,100.00"
+    },
+    {
+      "id": "sym-001",
+      "romanization": "nezhad",
+      "meaning": "release",
+      "phoneme": "/neʒɒːd/",
+      "ttsText": "neh-zhahd",
+      "category": "action",
+      "strokes": [
+        {
+          "type": "line",
+          "x1": 17.05357255251387,
+          "y1": 59.733333333333334,
+          "x2": 83.18690588584721,
+          "y2": 59.733333333333334,
+          "weight": "thick"
+        },
+        {
+          "type": "arc",
+          "cx": 50.12023921918054,
+          "cy": 59.733333333333334,
+          "r": 24.080000000000002,
+          "startAngle": 180,
+          "endAngle": 360,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 30,
+          "y1": 92,
+          "x2": 26,
+          "y2": 100,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 50,
+          "y1": 92,
+          "x2": 50,
+          "y2": 100,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 70,
+          "y1": 92,
+          "x2": 74,
+          "y2": 100,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 17.05,59.78 C 35.73,59.02 59.48,60.52 84.29,59.88 M 26.0,59.7 A 24.080000000000002,24.080000000000002 0 0 1 74.2,59.7 M 30.16,91.94 C 28.63,94.90 27.33,97.28 26.11,100.28 M 50.17,92.00 C 50.34,94.45 50.55,97.08 50.25,100.20 M 69.79,91.94 C 72.11,94.66 72.36,97.55 73.89,100.00"
+    },
+    {
+      "id": "sym-002",
+      "romanization": "mwe",
+      "meaning": "wisdom",
+      "phoneme": "/mwe/",
+      "ttsText": "mweh",
+      "category": "concept",
+      "strokes": [
+        {
+          "type": "arc",
+          "cx": 47.93333333333333,
+          "cy": 50,
+          "r": 26.08666666666667,
+          "startAngle": 0,
+          "endAngle": 360,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 23.13333333333333,
+          "y1": 50,
+          "x2": 76.86666666666667,
+          "y2": 50,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 49.68737803013059,
+          "y1": 24.693333333333335,
+          "x2": 48.24595530320274,
+          "y2": 75.30666666666667,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 30,
+          "y1": 92,
+          "x2": 26,
+          "y2": 100,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 50,
+          "y1": 92,
+          "x2": 50,
+          "y2": 100,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 70,
+          "y1": 92,
+          "x2": 74,
+          "y2": 100,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 71.02,50.00 L 77.02,50.00 M 59.48,69.99 L 62.48,75.19 M 36.39,69.99 L 33.39,75.19 M 24.85,50.00 L 18.85,50.00 M 36.39,30.01 L 33.39,24.81 M 59.48,30.01 L 62.48,24.81 M 23.13,50.23 C 38.60,49.26 57.49,50.31 77.97,49.71 M 49.76,24.69 C 50.43,43.30 47.03,61.28 47.95,76.40 M 30.16,91.94 C 28.63,94.90 27.33,97.28 26.11,100.28 M 50.17,92.00 C 50.34,94.45 50.55,97.08 50.25,100.20 M 69.79,91.94 C 72.11,94.66 72.36,97.55 73.89,100.00"
+    },
+    {
+      "id": "sym-003",
+      "romanization": "safi",
+      "meaning": "tenderness",
+      "phoneme": "/safi/",
+      "ttsText": "sah-fee",
+      "category": "emotion",
+      "strokes": [
+        {
+          "type": "arc",
+          "cx": 48.96666666666667,
+          "cy": 50,
+          "r": 28.093333333333334,
+          "startAngle": 0,
+          "endAngle": 360,
+          "weight": "thick"
+        },
+        {
+          "type": "arc",
+          "cx": 51.03333333333333,
+          "cy": 50,
+          "r": 18.060000000000002,
+          "startAngle": 0,
+          "endAngle": 360,
+          "weight": "medium"
+        },
+        {
+          "type": "arc",
+          "cx": 48.96666666666667,
+          "cy": 50,
+          "r": 8.026666666666667,
+          "startAngle": 0,
+          "endAngle": 360,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 30,
+          "y1": 92,
+          "x2": 26,
+          "y2": 100,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 50,
+          "y1": 92,
+          "x2": 50,
+          "y2": 100,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 70,
+          "y1": 92,
+          "x2": 74,
+          "y2": 100,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 74.06,50.00 L 80.06,50.00 M 61.51,71.73 L 64.51,76.93 M 36.42,71.73 L 33.42,76.93 M 23.87,50.00 L 17.87,50.00 M 36.42,28.27 L 33.42,23.07 M 61.51,28.27 L 64.51,23.07 M 66.20,50.00 L 71.98,50.00 M 58.62,63.14 L 61.51,68.14 M 43.45,63.14 L 40.56,68.14 M 35.86,50.00 L 30.08,50.00 M 43.45,36.86 L 40.56,31.86 M 58.62,36.86 L 61.51,31.86 M 55.71,50.00 L 58.28,50.00 M 52.34,55.84 L 53.62,58.06 M 45.60,55.84 L 44.31,58.06 M 42.22,50.00 L 39.66,50.00 M 45.60,44.16 L 44.31,41.94 M 52.34,44.16 L 53.62,41.94 M 30.16,91.94 C 28.63,94.90 27.33,97.28 26.11,100.28 M 50.17,92.00 C 50.34,94.45 50.55,97.08 50.25,100.20 M 69.79,91.94 C 72.11,94.66 72.36,97.55 73.89,100.00"
+    },
+    {
+      "id": "sym-004",
+      "romanization": "ni",
+      "meaning": "two",
+      "phoneme": "/ni/",
+      "ttsText": "nee",
+      "category": "quantity",
+      "strokes": [
+        {
+          "type": "arc",
+          "cx": 51.03333333333333,
+          "cy": 50,
+          "r": 24.080000000000002,
+          "startAngle": 0,
+          "endAngle": 360,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 50.69666351962782,
+          "y1": 22.74666666666667,
+          "x2": 57.83380547761672,
+          "y2": 14.96,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 50.69666351962782,
+          "y1": 22.74666666666667,
+          "x2": 58.026188228305585,
+          "y2": 30.533333333333335,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 30,
+          "y1": 92,
+          "x2": 26,
+          "y2": 100,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 50,
+          "y1": 92,
+          "x2": 50,
+          "y2": 100,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 70,
+          "y1": 92,
+          "x2": 74,
+          "y2": 100,
+          "weight": "medium"
+        }
+      ],
+      "svgPath": "M 72.11,50.00 L 78.11,50.00 M 61.57,68.26 L 64.57,73.45 M 40.49,68.26 L 37.49,73.45 M 29.95,50.00 L 23.95,50.00 M 40.49,31.74 L 37.49,26.55 M 61.57,31.74 L 64.57,26.55 M 50.61,22.62 C 53.10,20.63 56.03,17.81 58.18,14.49 M 50.55,22.81 C 53.01,24.97 55.62,28.60 58.21,30.66 M 30.16,91.94 C 28.63,94.90 27.33,97.28 26.11,100.28 M 50.17,92.00 C 50.34,94.45 50.55,97.08 50.25,100.20 M 69.79,91.94 C 72.11,94.66 72.36,97.55 73.89,100.00"
+    }
+  ],
+  "grammar": [
+    {
+      "id": "g001",
+      "category": "word-order",
+      "name": "Default word order",
+      "rule": "Sentences follow SVO order: subject, then verb, then object.",
+      "description": "SVO word order is the unmarked default in AfricanTest. Other orders are reserved for emphasis or poetic effect.",
+      "example": {
+        "conlang": "tu lo kha.",
+        "english": "I see the cat."
+      }
+    },
+    {
+      "id": "g002",
+      "category": "negation",
+      "name": "Postverbal negation particle",
+      "rule": "Negate a verb by appending the particle \"si\" after the verb.",
+      "description": "Negation in AfricanTest is suffixal in form but written as a free particle. The negator does not inflect.",
+      "example": {
+        "conlang": "tu lo si.",
+        "english": "I do not see."
+      }
+    },
+    {
+      "id": "g003",
+      "category": "tense",
+      "name": "Past tense via prefix \"bha-\"",
+      "rule": "Mark past tense by prefixing the verb with \"bha-\".",
+      "description": "Past tense in AfricanTest attaches as a verbal prefix. The vowel of the prefix never assimilates.",
+      "example": {
+        "conlang": "tu bha-lo kha.",
+        "english": "I saw the cat."
+      }
+    },
+    {
+      "id": "g004",
+      "category": "tense",
+      "name": "Future tense via suffix \"-ru\"",
+      "rule": "Mark future tense by suffixing the verb with \"-ru\".",
+      "description": "The future suffix is invariant and stress-attracting.",
+      "example": {
+        "conlang": "tu lo-ru kha.",
+        "english": "I will see the cat."
+      }
+    },
+    {
+      "id": "g005",
+      "category": "aspect",
+      "name": "Continuous aspect via reduplication",
+      "rule": "Reduplicate the first syllable of the verb to mark continuous (ongoing) aspect.",
+      "description": "Reduplication is partial: only the onset+vowel of the first syllable copies. Used heavily in narration.",
+      "example": {
+        "conlang": "tu lolo kha.",
+        "english": "I am seeing the cat."
+      }
+    },
+    {
+      "id": "g006",
+      "category": "aspect",
+      "name": "Perfective via \"-ka\" suffix",
+      "rule": "Add \"-ka\" to mark a completed action.",
+      "description": "Perfective aspect emphasises that the action is complete and its effect persists.",
+      "example": {
+        "conlang": "tu lo-ka kha.",
+        "english": "I have seen the cat."
+      }
+    },
+    {
+      "id": "g007",
+      "category": "pronouns",
+      "name": "Pronoun system",
+      "rule": "Pronouns: tu (I), shi (you), ra (he/she/it), tuna (we), shina (you-pl), rana (they). No gender distinction.",
+      "description": "AfricanTest has a six-pronoun system with no grammatical gender. Plural is formed by suffixing -na.",
+      "example": {
+        "conlang": "tuna lo kha.",
+        "english": "We see the cat."
+      }
+    },
+    {
+      "id": "g008",
+      "category": "pluralization",
+      "name": "Plural via reduplication of final syllable",
+      "rule": "Form plural nouns by repeating the final syllable.",
+      "description": "Plural marking on nouns is morphological and obligatory in counted contexts.",
+      "example": {
+        "conlang": "khakha",
+        "english": "cats"
+      }
+    },
+    {
+      "id": "g009",
+      "category": "questions",
+      "name": "Yes/no questions via final \"ke\"",
+      "rule": "Turn any statement into a yes/no question by appending the particle \"ke\" at the end.",
+      "description": "Question intonation is unnecessary; the particle does the work.",
+      "example": {
+        "conlang": "tu lo kha ke?",
+        "english": "Do I see the cat?"
+      }
+    },
+    {
+      "id": "g010",
+      "category": "questions",
+      "name": "Wh-questions in situ",
+      "rule": "Wh-words (what, where, who) stay in their normal sentence position. Add \"ke\" at end for emphasis.",
+      "description": "Wh-words do not front. They simply replace the constituent being questioned.",
+      "example": {
+        "conlang": "tu lo kana ke?",
+        "english": "I see what?"
+      }
+    },
+    {
+      "id": "g011",
+      "category": "possession",
+      "name": "Possession via \"si\" particle",
+      "rule": "Express possession with \"X no Y\" meaning \"Y of X\" (X possesses Y).",
+      "description": "The possessor precedes the possessed, joined by the genitive particle \"si\".",
+      "example": {
+        "conlang": "tu si kha",
+        "english": "my cat"
+      }
+    },
+    {
+      "id": "g012",
+      "category": "agreement",
+      "name": "No subject-verb agreement",
+      "rule": "Verbs do not agree with their subject in person or number.",
+      "description": "Verbs are uninflected for agreement. Person and number are read off the pronoun or noun.",
+      "example": {
+        "conlang": "tuna lo.",
+        "english": "We see."
+      }
+    },
+    {
+      "id": "g013",
+      "category": "comparison",
+      "name": "Comparative via \"ki\" + adjective",
+      "rule": "Use \"ki ADJ\" before a noun phrase to express \"more ADJ than\".",
+      "description": "Comparison uses a free morpheme; the standard of comparison is introduced by \"kara\" (from).",
+      "example": {
+        "conlang": "tu ki tira shi kara.",
+        "english": "I am bigger than you."
+      }
+    },
+    {
+      "id": "g014",
+      "category": "comparison",
+      "name": "Superlative via \"kima\"",
+      "rule": "Use \"kima ADJ\" to mean \"most ADJ\".",
+      "description": "Superlative is built on the comparative morpheme plus the emphatic \"ke\".",
+      "example": {
+        "conlang": "ra kima tira.",
+        "english": "They are the biggest."
+      }
+    },
+    {
+      "id": "g015",
+      "category": "conditionals",
+      "name": "Conditional via \"bo\" particle",
+      "rule": "Conditional clauses end with \"bo\" before the main clause.",
+      "description": "The \"if\" clause comes first and is closed by \"bo\"; the consequent follows directly.",
+      "example": {
+        "conlang": "shi lo bo, tu lo.",
+        "english": "If you see, I see."
+      }
+    },
+    {
+      "id": "g016",
+      "category": "particles",
+      "name": "Topic marker \"ra\"",
+      "rule": "Mark the topic of a sentence by adding \"ra\" after it.",
+      "description": "Topics are typically fronted. The marker establishes the discourse topic distinct from the grammatical subject.",
+      "example": {
+        "conlang": "kha ra, tu lo.",
+        "english": "As for the cat, I see it."
+      }
+    },
+    {
+      "id": "g017",
+      "category": "evidentiality",
+      "name": "Evidential suffix \"-nya\" for hearsay",
+      "rule": "Suffix \"-nya\" on a verb indicates the speaker did not witness the action directly.",
+      "description": "Evidential marking is optional but socially expected when reporting second-hand information.",
+      "example": {
+        "conlang": "ra lo-nya kha.",
+        "english": "They (allegedly) see the cat."
+      }
+    },
+    {
+      "id": "g018",
+      "category": "evidentiality",
+      "name": "Direct evidence suffix \"-gba\"",
+      "rule": "Suffix \"-gba\" indicates direct sensory evidence.",
+      "description": "Used to add credibility; common in testimony, scientific report, and oath.",
+      "example": {
+        "conlang": "tu lo-gba kha.",
+        "english": "I saw the cat (with my own eyes)."
+      }
+    },
+    {
+      "id": "g019",
+      "category": "case",
+      "name": "Accusative marker \"-n\"",
+      "rule": "Mark direct objects with \"-n\" suffix.",
+      "description": "Case marking is suffixal. Animate and inanimate objects are marked identically.",
+      "example": {
+        "conlang": "tu lo khan.",
+        "english": "I see the cat (object)."
+      }
+    },
+    {
+      "id": "g020",
+      "category": "case",
+      "name": "Dative marker \"-ti\"",
+      "rule": "Mark indirect objects/recipients with \"-ti\".",
+      "description": "The dative marks goals, recipients, and benefactives.",
+      "example": {
+        "conlang": "tu gava khati.",
+        "english": "I give to the cat."
+      }
+    },
+    {
+      "id": "g021",
+      "category": "numbers",
+      "name": "Numerals precede the noun",
+      "rule": "Place number words directly before the noun. No measure word needed.",
+      "description": "Numbers do not require a classifier. The number agrees in form with neither the noun nor the verb.",
+      "example": {
+        "conlang": "sha kha",
+        "english": "three cats"
+      }
+    },
+    {
+      "id": "g022",
+      "category": "particles",
+      "name": "Polite particle \"kwa\"",
+      "rule": "Append \"kwa\" at the end of a sentence to mark politeness or deference.",
+      "description": "Politeness is encoded morphologically through a sentence-final particle, not through verb morphology.",
+      "example": {
+        "conlang": "tu lo kha kwa.",
+        "english": "I see the cat (politely)."
+      }
+    },
+    {
+      "id": "g023",
+      "category": "agreement",
+      "name": "Adjectives invariant",
+      "rule": "Adjectives do not inflect for number, gender, or case.",
+      "description": "Adjectival morphology is null. Adjectives precede the noun they modify.",
+      "example": {
+        "conlang": "tira kha",
+        "english": "big cat"
+      }
+    },
+    {
+      "id": "g024",
+      "category": "tense",
+      "name": "Tone marks aspect",
+      "rule": "High tone on verb root marks completed action; low tone marks habitual.",
+      "description": "In tonal mode, the verb root carries aspectual meaning through pitch contour.",
+      "example": {
+        "conlang": "tu lu lo kha.",
+        "english": "I habitually see the cat."
+      }
+    },
+    {
+      "id": "g025",
+      "category": "article",
+      "name": "Indefinite article \"ka\" before nouns",
+      "rule": "Use the indefinite article \"ka\" before a singular noun to mark \"a/an\" — an unspecified, first-mention referent.",
+      "description": "Indefiniteness in AfricanTest is marked overtly. \"ka\" is invariant, never inflects, and always immediately precedes the noun (or its preceding adjective). Drop it for mass nouns and bare plurals when the meaning is generic.",
+      "example": {
+        "conlang": "tu lo ka kha.",
+        "english": "I see a cat."
+      }
+    },
+    {
+      "id": "g026",
+      "category": "article",
+      "name": "Definite article \"la\" before nouns",
+      "rule": "Use the definite article \"la\" before a noun to mark \"the\" — a known, previously-mentioned, or contextually unique referent.",
+      "description": "\"la\" sits in the same slot as \"ka\" and is mutually exclusive with it. Both fall away in vocative address (calling someone) and in proverbs.",
+      "example": {
+        "conlang": "tu lo la kha.",
+        "english": "I see the cat."
+      }
+    },
+    {
+      "id": "g027",
+      "category": "article",
+      "name": "Demonstrative articles \"to / na\"",
+      "rule": "Use \"to\" for proximal \"this\" and \"na\" for distal \"that\" before a noun. They replace (do not stack with) \"ka\"/\"la\".",
+      "description": "Demonstratives are pure determiners — they do not also serve as standalone pronouns. To say \"this one\", use the demonstrative + a generic placeholder noun (\"ra\"-thing).",
+      "example": {
+        "conlang": "tu lo to kha.",
+        "english": "I see this cat."
+      }
+    },
+    {
+      "id": "g028",
+      "category": "adverbs",
+      "name": "Adverb formation via \"-li\" suffix",
+      "rule": "Form an adverb from any adjective by suffixing \"-li\" (e.g. \"tira\" big → \"tirali\" greatly).",
+      "description": "Adverb derivation in AfricanTest is fully productive: ANY adjective can become an adverb. The suffix is invariant and stress-neutral. Inherent adverbs (here, now, often) take no suffix.",
+      "example": {
+        "conlang": "tu lo-ru tirali.",
+        "english": "I will see greatly / very much."
+      }
+    },
+    {
+      "id": "g029",
+      "category": "adverbs",
+      "name": "Adverb placement: immediately after the verb",
+      "rule": "Manner adverbs follow the verb directly. Time and place adverbs front the clause; frequency adverbs sit between subject and verb.",
+      "description": "Adverb position carries scope. Sentence-initial = sets the scene; pre-verbal = quantifies the action; post-verbal = describes the manner.",
+      "example": {
+        "conlang": "bito, tu mira lo kila kha.",
+        "english": "Today, I always see the cat quickly."
+      }
+    },
+    {
+      "id": "g030",
+      "category": "tense",
+      "name": "Present perfect via prefix \"gha-\"",
+      "rule": "Mark the present perfect (\"have done\") by prefixing the verb with \"gha-\".",
+      "description": "The present perfect connects a past event to the present moment. Compatible with the perfective suffix \"-ka\" for emphasis on completion.",
+      "example": {
+        "conlang": "tu gha-lo kha.",
+        "english": "I have seen the cat."
+      }
+    },
+    {
+      "id": "g031",
+      "category": "tense",
+      "name": "Pluperfect via \"bha-…-ka\"",
+      "rule": "Combine the past prefix \"bha-\" with the perfective suffix \"-ka\" to mark the pluperfect (\"had done\").",
+      "description": "The pluperfect places one past event before another. The two morphemes wrap the verb root and never invert.",
+      "example": {
+        "conlang": "tu bha-lo-ka kha.",
+        "english": "I had seen the cat."
+      }
+    },
+    {
+      "id": "g032",
+      "category": "tense",
+      "name": "Future perfect via \"-ru-ka\"",
+      "rule": "Combine the future suffix \"-ru\" with the perfective suffix \"-ka\" (in that order) to mark the future perfect (\"will have done\").",
+      "description": "Future perfect projects a completed event into a future reference time. Order is strict: tense suffix first, aspect suffix second.",
+      "example": {
+        "conlang": "tu lo-ru-ka kha.",
+        "english": "I will have seen the cat."
+      }
+    },
+    {
+      "id": "g033",
+      "category": "tense",
+      "name": "Past progressive via \"bha-\" + reduplication",
+      "rule": "Combine the past prefix \"bha-\" with first-syllable reduplication to mark the past progressive (\"was doing\").",
+      "description": "Reduplication carries continuous aspect; the prefix anchors it in the past. Stacking is the only way to express ongoing past action.",
+      "example": {
+        "conlang": "tu bha-lolo kha.",
+        "english": "I was seeing the cat."
+      }
+    },
+    {
+      "id": "g034",
+      "category": "tense",
+      "name": "Habitual past via free particle \"lu\" + \"bha-\"",
+      "rule": "Place the habitual particle \"lu\" before a past-tense verb to mark the habitual past (\"used to do\").",
+      "description": "Habitual aspect in the past is two morphemes deep: \"lu\" carries the habituality, \"bha-\" anchors the time. Without \"bha-\", \"lu\" reads as present habitual.",
+      "example": {
+        "conlang": "tu lu bha-lo kha.",
+        "english": "I used to see the cat."
+      }
+    }
+  ],
   "particles": [],
-  "syntaxGuide": null,
+  "syntaxGuide": {
+    "wordOrder": "SVO",
+    "title": "SVO word order — Subject + Verb + Object",
+    "pattern": "Subject + Verb + Object",
+    "overview": "Sentences place the subject first, then the verb, then the object. This is the order English uses, and it puts the action right after the actor for quick comprehension.",
+    "rules": [
+      "Default order: Subject + Verb + Object. Other orders are reserved for emphasis or poetry.",
+      "Adjectives precede the nouns they modify (e.g. \"tira kha\" = \"big cat\").",
+      "Numbers also precede the noun, with no measure word required (e.g. \"sha kha\" = \"three cats\").",
+      "Particles (ke, bo, hu, kwa) attach at the end of the sentence; modifier particles (na, ra, pi) attach to the noun phrase they affect.",
+      "Articles precede nouns: \"ka\" (a/an, indefinite), \"la\" (the, definite), \"to\" (this, proximal), \"na\" (that, distal). Mass nouns and bare generic plurals can drop the article.",
+      "Tense morphology stacks predictably: prefix \"bha-\" (past), \"gha-\" (present perfect); suffix \"-ru\" (future); combine to form pluperfect (\"bha-…-ka\") and future perfect (\"-ru-ka\"). Aspect rides on top via reduplication (continuous) or \"-ka\" (perfective).",
+      "Adverbs derive from adjectives by suffixing \"-li\". Manner adverbs follow the verb; frequency adverbs sit between subject and verb; time/place adverbs front the clause.",
+      "Tone on the verb root carries aspectual nuance — high tone marks completed actions, low tone marks habitual ones."
+    ],
+    "examples": [
+      {
+        "conlang": "tu lo kha.",
+        "english": "I see the cat.",
+        "breakdown": "[I] [see] [the cat]"
+      },
+      {
+        "conlang": "shi kana mira.",
+        "english": "You build a house.",
+        "breakdown": "[you] [build] [a house]"
+      },
+      {
+        "conlang": "ra gava pira.",
+        "english": "They give a gift.",
+        "breakdown": "[they] [give] [a gift]"
+      }
+    ],
+    "pitfalls": [
+      "Do not place the verb in the wrong slot. SVO is strict in unmarked sentences — out-of-order constituents read as poetic, archaic, or emphatic.",
+      "Do not stack articles. \"ka la kha\" is ungrammatical — pick exactly one of {ka, la, to, na} per noun phrase.",
+      "Do not invert tense morpheme order. Past prefix → root → aspect suffix → future suffix; the \"bha-…-ka\" wrap and the \"-ru-ka\" sequence are fixed.",
+      "Do not stick \"-li\" on inherent adverbs (here, now, often). The suffix only derives adverbs from adjectives.",
+      "Do not omit the topic marker when the topic differs from the grammatical subject — the listener will assume topic = subject."
+    ]
+  },
   "dictionary": [],
-  "status": "symbols",
+  "status": "grammar",
   "createdAt": 1777445418138,
-  "lastModified": 1777507612511,
+  "lastModified": 1777508122061,
   "glyphComplexityVersion": 7,
   "pronunciationVersion": 0,
   "handwrittenPathsVersion": 1,
