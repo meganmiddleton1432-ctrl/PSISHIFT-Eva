@@ -1511,16 +1511,51 @@ export default function ConlangStudioPage() {
   const setupMut = useMutation({
     mutationFn: (body: Partial<ConlangStudioData>) =>
       apiRequest("POST", "/api/studio/conlang/setup", body).then(r => r.json()),
-    onSuccess: (d: ConlangStudioData & { _cleared?: boolean }) => {
+    onSuccess: async (d: ConlangStudioData & {
+      _cleared?: boolean;
+      _evaChanges?: Record<string, any>;
+    }) => {
       qc.setQueryData(["/api/studio/conlang"], d);
       setTab("characters");
-      if (d._cleared) {
+
+      // When Eva designed the language, surface what she actually chose so
+      // the user can see the toggle did something. Without this the only
+      // visible change was the (often unnoticed) script style on a future
+      // alphabet regeneration — it felt like nothing happened.
+      if (d._evaChanges && Object.keys(d._evaChanges).length > 0) {
+        const c = d._evaChanges;
+        const bits: string[] = [];
+        if (c.scriptName)     bits.push(`named the script "${c.scriptName}"`);
+        if (c.scriptStyle)    bits.push(`script: ${c.scriptStyle}`);
+        if (c.scriptModifier && c.scriptModifier !== 'plain') bits.push(`ornament: ${c.scriptModifier}`);
+        if (c.wordOrder)      bits.push(`order: ${c.wordOrder}`);
+        if (typeof c.toneLanguage === 'boolean') bits.push(c.toneLanguage ? 'tonal' : 'flat tone');
+        if (c.ttsLang)        bits.push(`voice: ${c.ttsLang}`);
+        toast({
+          title: `Eva designed ${d.languageName}`,
+          description: bits.length > 0
+            ? `Eva chose ${bits.join(' · ')}. Building the alphabet now…`
+            : "Building the alphabet now…",
+        });
+      } else if (d._cleared) {
         toast({
           title: "Inspirations changed — regenerating from scratch",
-          description: "Old alphabet, grammar, and dictionary cleared. Click Generate to build new ones in your chosen style.",
+          description: "Old alphabet, grammar, and dictionary cleared. Building new ones now…",
         });
       } else {
         toast({ title: `${d.languageName} is set up!`, description: "Now generate your alphabet." });
+      }
+
+      // Auto-trigger alphabet generation whenever the existing alphabet was
+      // wiped (Eva run, inspirations change, or scriptStyle change). This
+      // makes the "Let Eva design it & generate" button actually fulfill
+      // the "& generate" promise — the user lands on Characters and sees
+      // the freshly-styled glyphs immediately instead of an empty grid.
+      const alphabetEmpty = !d.symbols || d.symbols.length === 0;
+      if (alphabetEmpty && (d._cleared || d._evaChanges)) {
+        try {
+          await symbolsMut.mutateAsync();
+        } catch { /* symbolsMut surfaces its own error toast */ }
       }
     },
     onError: (e: Error) => toast({ title: "Setup failed", description: e.message, variant: "destructive" }),

@@ -2005,6 +2005,11 @@ export async function registerRoutes(
         let newScriptName: string | undefined;
         let newScriptModifier: string | undefined;
         let newScriptDescription: string | undefined;
+        // Track what Eva actually changed so the client can surface it
+        // ("Eva chose: hieroglyphic, ar-SA, named your script 'X' …"). Without
+        // this the user clicks the toggle, sees the same UI, and assumes it
+        // didn't do anything.
+        const evaChanges: Record<string, any> = {};
         if (letEvaDecide === true) {
           try {
             const design = await evaDesignLanguage({
@@ -2014,23 +2019,42 @@ export async function registerRoutes(
               wordOrder: newOrder,
               toneLanguage: newTone,
             });
-            if (design.scriptStyle) newScript = design.scriptStyle;
-            if (design.wordOrder)   newOrder  = design.wordOrder;
-            if (typeof design.toneLanguage === 'boolean') newTone = design.toneLanguage;
-            if (design.ttsLang)     newTts    = design.ttsLang;
+            if (design.scriptStyle) { newScript = design.scriptStyle; evaChanges.scriptStyle = design.scriptStyle; }
+            if (design.wordOrder)   { newOrder  = design.wordOrder;   evaChanges.wordOrder   = design.wordOrder; }
+            if (typeof design.toneLanguage === 'boolean') { newTone = design.toneLanguage; evaChanges.toneLanguage = design.toneLanguage; }
+            if (design.ttsLang)     { newTts    = design.ttsLang;     evaChanges.ttsLang     = design.ttsLang; }
             if (design.languageDescription && (!languageDescription || languageDescription.trim().length === 0)) {
               newDesc = design.languageDescription;
+              evaChanges.languageDescription = design.languageDescription;
             }
-            if (design.phonologyNotes) newPhonology = design.phonologyNotes;
-            if (design.scriptName)     newScriptName = design.scriptName;
+            if (design.phonologyNotes) { newPhonology = design.phonologyNotes; evaChanges.phonologyNotes = design.phonologyNotes; }
+            if (design.scriptName)     { newScriptName = design.scriptName;     evaChanges.scriptName     = design.scriptName; }
             // Eva-invented script modifier: a signature ornament (orbital,
             // spiral, tendrilled, etc.) that decorates every glyph. This
             // is what gives Eva creative ownership over what her writing
             // looks like beyond the 11 base script-style families.
-            if (design.scriptModifier)    newScriptModifier    = design.scriptModifier;
-            if (design.scriptDescription) newScriptDescription = design.scriptDescription;
+            if (design.scriptModifier)    { newScriptModifier    = design.scriptModifier;    evaChanges.scriptModifier    = design.scriptModifier; }
+            if (design.scriptDescription) { newScriptDescription = design.scriptDescription; evaChanges.scriptDescription = design.scriptDescription; }
           } catch (e: any) {
             console.warn('[ConlangStudio] Eva design step failed (continuing with user values):', e?.message || e);
+          }
+        } else {
+          // Eva toggle is OFF — clear any previously Eva-authored prose so
+          // toggling Eva off actually feels different from leaving it on.
+          // Without this, once Eva had set scriptName / scriptDescription /
+          // phonologyNotes, those texts persisted forever and made every
+          // subsequent non-Eva save look identical to an Eva save.
+          if (data.scriptName)        data.scriptName = '';
+          if (data.scriptDescription) data.scriptDescription = '';
+          if (data.scriptModifier && data.scriptModifier !== 'plain') data.scriptModifier = 'plain';
+          if (data.phonologyNotes)    data.phonologyNotes = '';
+          // languageDescription only gets cleared if it looks Eva-authored
+          // (i.e. the user didn't supply their own this turn). The user's
+          // current submission, if non-empty, wins above via newDesc.
+          if ((!languageDescription || languageDescription.trim().length === 0)
+              && data.languageDescription
+              && data.languageDescription.length > 60) {
+            newDesc = '';
           }
         }
 
@@ -2106,7 +2130,13 @@ export async function registerRoutes(
           data.status = 'symbols';
         }
         saveStudio(data);
-        res.json({ ...data, _cleared: shouldClear });
+        res.json({
+          ...data,
+          _cleared: shouldClear,
+          // Surface what Eva actually changed so the client can show the
+          // user a "Eva chose: …" panel instead of an opaque success toast.
+          _evaChanges: letEvaDecide === true ? evaChanges : undefined,
+        });
       } catch (e: any) { res.status(500).json({ error: e.message }); }
     });
 
