@@ -69,11 +69,51 @@ function isPunctOrSpace(s: string): boolean {
   return !s || /^[\s.,!?;:'"()\[\]{}\-—]+$/.test(s);
 }
 
-function WordChip({ tok, symMap, ttsLang, idPrefix }: {
+export type ViewMode = "both" | "roman" | "glyphs";
+
+function ViewModeToggle({
+  value, onChange, idPrefix,
+}: { value: ViewMode; onChange: (v: ViewMode) => void; idPrefix: string }) {
+  return (
+    <div className="flex items-center gap-2 flex-wrap" data-testid={`${idPrefix}-toggle`}>
+      <span className="text-xs text-muted-foreground">View:</span>
+      <div
+        className="inline-flex rounded-lg border border-border/60 bg-card/60 p-0.5"
+        role="radiogroup"
+        aria-label="Glyph and romanization view mode"
+      >
+        {([
+          { id: "both",   label: "Glyphs + Roman" },
+          { id: "roman",  label: "Roman only"     },
+          { id: "glyphs", label: "Glyphs only"    },
+        ] as const).map(opt => (
+          <button
+            key={opt.id}
+            type="button"
+            role="radio"
+            aria-checked={value === opt.id}
+            onClick={() => onChange(opt.id)}
+            className={`px-2.5 py-1 text-[11px] rounded-md transition-colors ${
+              value === opt.id
+                ? "bg-violet-500/20 text-violet-300"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+            }`}
+            data-testid={`${idPrefix}-${opt.id}`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function WordChip({ tok, symMap, ttsLang, idPrefix, viewMode = "both" }: {
   tok: TToken;
   symMap: Map<string, PanelStudioSymbol>;
   ttsLang: string;
   idPrefix: string;
+  viewMode?: ViewMode;
 }) {
   if (isPunctOrSpace(tok.conlang || tok.original)) {
     if (/\n/.test(tok.original)) {
@@ -96,8 +136,13 @@ function WordChip({ tok, symMap, ttsLang, idPrefix }: {
   // sā) over the raw conlang spelling so the audio matches what's printed
   // beneath the word. Without this the TTS engine reads the bare letters
   // ("kha sha sa" in flat tone) while the page shows "kā-shá-sā" with
-  // tones — confusing for the user trying to learn the language.
+  // tones, which confuses the user trying to learn the language.
   const ttsText = tok.pronunciation || tok.conlang || tok.original;
+  // The view toggle hides the glyph row in roman-only mode and hides the
+  // romanization + pronunciation lines in glyphs-only mode. Both is the
+  // default mixed view.
+  const showGlyphs = viewMode !== "roman";
+  const showRoman = viewMode !== "glyphs";
   return (
     <button
       type="button"
@@ -106,7 +151,7 @@ function WordChip({ tok, symMap, ttsLang, idPrefix }: {
       title={`${tok.english || tok.conlang} — tap to hear`}
       data-testid={`${idPrefix}-word-${tok.english || tok.conlang}`}
     >
-      {tok.symbolIds && tok.symbolIds.length > 0 && (
+      {showGlyphs && tok.symbolIds && tok.symbolIds.length > 0 && (
         <span className="flex items-center gap-0 text-foreground">
           {tok.symbolIds.map((sid, i) => {
             const sym = symMap.get(sid);
@@ -114,8 +159,10 @@ function WordChip({ tok, symMap, ttsLang, idPrefix }: {
           })}
         </span>
       )}
-      <span className="font-mono text-[11px] leading-tight text-violet-200 group-hover:text-violet-100">{tok.conlang}</span>
-      {tok.pronunciation && (
+      {showRoman && (
+        <span className="font-mono text-[11px] leading-tight text-violet-200 group-hover:text-violet-100">{tok.conlang}</span>
+      )}
+      {showRoman && tok.pronunciation && (
         <span className="text-[9px] leading-tight text-muted-foreground/80 italic">{tok.pronunciation}</span>
       )}
     </button>
@@ -221,7 +268,7 @@ function PlayFullButton({ tokens, ttsLang, label, idSuffix }: {
   );
 }
 
-export function StoriesPanel({ studio, loading }: { studio?: PanelStudioData; loading: boolean }) {
+export function StoriesPanel({ studio, loading, viewMode = "both", onViewModeChange }: { studio?: PanelStudioData; loading: boolean; viewMode?: ViewMode; onViewModeChange?: (v: ViewMode) => void }) {
   const { byId, pending, error, translate } = useItemTranslator();
   const symMap = useMemo(
     () => new Map((studio?.symbols ?? []).map(s => [s.id, s])),
@@ -238,9 +285,14 @@ export function StoriesPanel({ studio, loading }: { studio?: PanelStudioData; lo
   return (
     <ScrollArea className="flex-1">
       <div className="p-4 max-w-4xl mx-auto space-y-4">
-        <div>
-          <h2 className="font-semibold text-base">Short stories in {lang}</h2>
-          <p className="text-xs text-muted-foreground">Quantum, physics, math, and lab life — fun for adults who love science. Tap a story to translate it; tap any word to hear it spoken.</p>
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="flex-1 min-w-0">
+            <h2 className="font-semibold text-base">Short stories in {lang}</h2>
+            <p className="text-xs text-muted-foreground">Quantum, physics, math, and lab life, fun for adults who love science. Tap a story to translate it; tap any word to hear it spoken.</p>
+          </div>
+          {onViewModeChange && (
+            <ViewModeToggle value={viewMode} onChange={onViewModeChange} idPrefix="stories-view" />
+          )}
         </div>
         {error && <div className="text-xs text-rose-400">{error}</div>}
         {SHORT_STORY_CATEGORIES.map(cat => (
@@ -280,7 +332,7 @@ export function StoriesPanel({ studio, loading }: { studio?: PanelStudioData; lo
                     {tokens && (
                       <div className="mt-2 leading-relaxed text-sm">
                         {tokens.map((t, i) => (
-                          <WordChip key={i} tok={t} symMap={symMap} ttsLang={studio.ttsLang || "en-US"} idPrefix={id} />
+                          <WordChip key={i} tok={t} symMap={symMap} ttsLang={studio.ttsLang || "en-US"} idPrefix={id} viewMode={viewMode} />
                         ))}
                       </div>
                     )}
@@ -295,7 +347,7 @@ export function StoriesPanel({ studio, loading }: { studio?: PanelStudioData; lo
   );
 }
 
-export function PoemsPanel({ studio, loading }: { studio?: PanelStudioData; loading: boolean }) {
+export function PoemsPanel({ studio, loading, viewMode = "both", onViewModeChange }: { studio?: PanelStudioData; loading: boolean; viewMode?: ViewMode; onViewModeChange?: (v: ViewMode) => void }) {
   const { byId, pending, error, translate } = useItemTranslator();
   const symMap = useMemo(
     () => new Map((studio?.symbols ?? []).map(s => [s.id, s])),
@@ -312,9 +364,14 @@ export function PoemsPanel({ studio, loading }: { studio?: PanelStudioData; load
   return (
     <ScrollArea className="flex-1">
       <div className="p-4 max-w-4xl mx-auto space-y-4">
-        <div>
-          <h2 className="font-semibold text-base">Poems in {lang}</h2>
-          <p className="text-xs text-muted-foreground">Cosmic dread, body horror, domestic uncanny, urban folklore, ironic vignettes, and reverent poems about god — for adults. Tap a poem to translate it; tap any word to hear it spoken.</p>
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="flex-1 min-w-0">
+            <h2 className="font-semibold text-base">Poems in {lang}</h2>
+            <p className="text-xs text-muted-foreground">Cosmic dread, body horror, domestic uncanny, urban folklore, ironic vignettes, and reverent poems about god, for adults. Tap a poem to translate it; tap any word to hear it spoken.</p>
+          </div>
+          {onViewModeChange && (
+            <ViewModeToggle value={viewMode} onChange={onViewModeChange} idPrefix="poems-view" />
+          )}
         </div>
         {error && <div className="text-xs text-rose-400">{error}</div>}
         {SHORT_POEM_CATEGORIES.map(cat => (
@@ -354,7 +411,7 @@ export function PoemsPanel({ studio, loading }: { studio?: PanelStudioData; load
                     {tokens && (
                       <div className="mt-2 leading-relaxed text-sm">
                         {tokens.map((t, i) => (
-                          <WordChip key={i} tok={t} symMap={symMap} ttsLang={studio.ttsLang || "en-US"} idPrefix={id} />
+                          <WordChip key={i} tok={t} symMap={symMap} ttsLang={studio.ttsLang || "en-US"} idPrefix={id} viewMode={viewMode} />
                         ))}
                       </div>
                     )}

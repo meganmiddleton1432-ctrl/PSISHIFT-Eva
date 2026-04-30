@@ -2379,7 +2379,8 @@ export default function ConlangStudioPage() {
               <p className="text-xs text-muted-foreground">Tap any letter to hear how it sounds. Tonal marks show how to pronounce it.</p>
             </div>
             {(studio.symbols?.length ?? 0) > 0 && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap justify-end">
+                <ViewModeToggle value={viewMode} onChange={setViewMode} idPrefix="alphabet-view" />
                 <Button
                   size="sm"
                   variant="outline"
@@ -2431,54 +2432,86 @@ export default function ConlangStudioPage() {
             <div className="p-4">
               {(studio.symbols?.length ?? 0) > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                  {(studio.symbols ?? []).map((sym, idx) => (
-                    <div
-                      key={sym.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => { setSym(sym); speak(sym.ttsText, ttsLang, 0.7 as any); }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          setSym(sym); speak(sym.ttsText, ttsLang, 0.7 as any);
-                        }
-                      }}
-                      className="group flex items-center gap-3 p-3 rounded-xl border border-border/50 bg-card/60 hover:border-violet-400/60 hover:bg-violet-500/5 focus:outline-none focus:ring-2 focus:ring-violet-400/40 transition-all text-left cursor-pointer"
-                      aria-label={`Letter ${idx + 1}: ${sym.romanization}, pronounced ${sym.ttsText}, meaning ${sym.meaning.split(",")[0]}`}
-                      data-testid={`alphabet-card-${sym.id}`}
-                    >
-                      <div className="relative shrink-0">
-                        <svg width={64} height={64} viewBox="0 0 100 100" className="rounded-lg bg-background/60 border border-border/30">
-                          <path d={sym.svgPath} stroke="currentColor" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                        <span className="absolute -top-1 -left-1 w-5 h-5 rounded-full bg-violet-500 text-white text-[10px] font-bold flex items-center justify-center shadow">
-                          {idx + 1}
-                        </span>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-baseline gap-2">
-                          <span className="text-lg font-mono font-bold" data-testid={`alphabet-rom-${sym.id}`}>{sym.romanization}</span>
-                          {sym.ttsText && sym.ttsText !== sym.romanization && (
-                            <span className="text-base font-mono font-semibold text-violet-500 dark:text-violet-300" data-testid={`alphabet-tone-${sym.id}`}>
-                              {sym.ttsText}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground font-mono">{sym.phoneme}</div>
-                        <div className="text-xs text-foreground/80 truncate mt-0.5">{sym.meaning.split(",")[0]}</div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); speak(sym.ttsText, ttsLang, 0.7 as any); }}
-                        className="shrink-0 w-9 h-9 rounded-full bg-violet-500/10 text-violet-500 dark:text-violet-300 flex items-center justify-center border border-violet-400/30 group-hover:bg-violet-500 group-hover:text-white transition-all"
-                        data-testid={`alphabet-speak-${sym.id}`}
-                        aria-label={`Hear ${sym.ttsText}`}
-                        title={`Hear: ${sym.ttsText}`}
+                  {(studio.symbols ?? []).map((sym, idx) => {
+                    // The view toggle decides which sides of the card show.
+                    // "glyphs" hides the romanization/tone/phoneme rows so
+                    // the user can practice recognising the script without
+                    // a Latin crutch; "roman" hides the SVG so they can
+                    // focus on pronunciation; "both" is the default mixed
+                    // view.
+                    const showGlyph = viewMode !== "roman";
+                    const showRoman = viewMode !== "glyphs";
+                    return (
+                      <div
+                        key={sym.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => { setSym(sym); speak(sym.ttsText, ttsLang, 0.7 as any); }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setSym(sym); speak(sym.ttsText, ttsLang, 0.7 as any);
+                          }
+                        }}
+                        className="group flex items-center gap-3 p-3 rounded-xl border border-border/50 bg-card/60 hover:border-violet-400/60 hover:bg-violet-500/5 focus:outline-none focus:ring-2 focus:ring-violet-400/40 transition-all text-left cursor-pointer"
+                        aria-label={`Letter ${idx + 1}: ${sym.romanization}, pronounced ${sym.ttsText}, meaning ${sym.meaning.split(",")[0]}`}
+                        data-testid={`alphabet-card-${sym.id}`}
                       >
-                        <Volume2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ))}
+                        {showGlyph && (
+                          <div className="relative shrink-0">
+                            <svg width={64} height={64} viewBox="0 0 100 100" className="rounded-lg bg-background/60 border border-border/30">
+                              <path d={sym.svgPath} stroke="currentColor" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                            <span className="absolute -top-1 -left-1 w-5 h-5 rounded-full bg-violet-500 text-white text-[10px] font-bold flex items-center justify-center shadow">
+                              {idx + 1}
+                            </span>
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          {/* In glyphs-only mode we still want the user to
+                              know which letter (#) they're looking at, so
+                              show the index inline since the SVG-side badge
+                              is hidden. */}
+                          {!showGlyph && (
+                            <div className="text-[10px] uppercase tracking-wide text-violet-400/70 font-semibold mb-0.5">
+                              Letter {idx + 1}
+                            </div>
+                          )}
+                          {showRoman ? (
+                            <>
+                              <div className="flex items-baseline gap-2">
+                                <span className="text-lg font-mono font-bold" data-testid={`alphabet-rom-${sym.id}`}>{sym.romanization}</span>
+                                {sym.ttsText && sym.ttsText !== sym.romanization && (
+                                  <span className="text-base font-mono font-semibold text-violet-500 dark:text-violet-300" data-testid={`alphabet-tone-${sym.id}`}>
+                                    {sym.ttsText}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground font-mono">{sym.phoneme}</div>
+                            </>
+                          ) : (
+                            // Glyphs-only — keep the meaning visible on its
+                            // own row so the user can study what each glyph
+                            // represents without seeing the spelling.
+                            <div className="text-[10px] uppercase tracking-wide text-violet-400/70 font-semibold mb-0.5">
+                              Glyph {idx + 1}
+                            </div>
+                          )}
+                          <div className="text-xs text-foreground/80 truncate mt-0.5">{sym.meaning.split(",")[0]}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); speak(sym.ttsText, ttsLang, 0.7 as any); }}
+                          className="shrink-0 w-9 h-9 rounded-full bg-violet-500/10 text-violet-500 dark:text-violet-300 flex items-center justify-center border border-violet-400/30 group-hover:bg-violet-500 group-hover:text-white transition-all"
+                          data-testid={`alphabet-speak-${sym.id}`}
+                          aria-label={`Hear ${sym.ttsText}`}
+                          title={`Hear: ${sym.ttsText}`}
+                        >
+                          <Volume2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
@@ -3072,27 +3105,30 @@ export default function ConlangStudioPage() {
               </p>
             </div>
             {(studio.dictionary?.length ?? 0) > 0 && (studio.symbols?.length ?? 0) > 0 && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="gap-2 shrink-0"
-                data-testid="button-pdf-phrases"
-                onClick={() => downloadPhrasesPdf(
-                  studio as any,
-                  CONVERSATIONAL_PHRASE_CATEGORIES,
-                  (en) => {
-                    const toks = translatePhraseClient(en, studio.dictionary ?? []);
-                    return {
-                      conlang: toks.map(t => t.conlang).join(""),
-                      pronunciation: toks.filter(t => t.isWord && t.known).map(t => t.pronunciation).filter(Boolean).join(" "),
-                      symbolIds: toks.filter(t => t.isWord && t.known).flatMap(t => t.symbolIds),
-                    };
-                  },
-                ).catch(err => toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" }))}
-              >
-                <FileDown className="h-3.5 w-3.5" />
-                PDF
-              </Button>
+              <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
+                <ViewModeToggle value={viewMode} onChange={setViewMode} idPrefix="phrases-view" />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-2"
+                  data-testid="button-pdf-phrases"
+                  onClick={() => downloadPhrasesPdf(
+                    studio as any,
+                    CONVERSATIONAL_PHRASE_CATEGORIES,
+                    (en) => {
+                      const toks = translatePhraseClient(en, studio.dictionary ?? []);
+                      return {
+                        conlang: toks.map(t => t.conlang).join(""),
+                        pronunciation: toks.filter(t => t.isWord && t.known).map(t => t.pronunciation).filter(Boolean).join(" "),
+                        symbolIds: toks.filter(t => t.isWord && t.known).flatMap(t => t.symbolIds),
+                      };
+                    },
+                  ).catch(err => toast({ title: "PDF export failed", description: String(err?.message ?? err), variant: "destructive" }))}
+                >
+                  <FileDown className="h-3.5 w-3.5" />
+                  PDF
+                </Button>
+              </div>
             )}
           </div>
           <ScrollArea className="flex-1">
@@ -3115,6 +3151,7 @@ export default function ConlangStudioPage() {
                     symbolMap={symbolMap}
                     ttsLang={ttsLang}
                     onGlyphClick={(s) => setSym(s)}
+                    viewMode={viewMode}
                   />
                 ))
               )}
@@ -3128,7 +3165,7 @@ export default function ConlangStudioPage() {
           {disabledReasons.get("stories") ? (
             <DisabledTabMessage tabId="stories" reason={disabledReasons.get("stories")!} onGo={setTab} />
           ) : (
-            <StoriesPanel studio={studio as any} loading={false} />
+            <StoriesPanel studio={studio as any} loading={false} viewMode={viewMode} onViewModeChange={setViewMode} />
           )}
         </div>
 
@@ -3137,7 +3174,7 @@ export default function ConlangStudioPage() {
           {disabledReasons.get("poems") ? (
             <DisabledTabMessage tabId="poems" reason={disabledReasons.get("poems")!} onGo={setTab} />
           ) : (
-            <PoemsPanel studio={studio as any} loading={false} />
+            <PoemsPanel studio={studio as any} loading={false} viewMode={viewMode} onViewModeChange={setViewMode} />
           )}
         </div>
 
@@ -4014,12 +4051,14 @@ function PhraseCategoryBlock({
   symbolMap,
   ttsLang,
   onGlyphClick,
+  viewMode,
 }: {
   category: { id: string; label: string; phrases: string[] };
   studio: ConlangStudio;
   symbolMap: Map<string, StudioSymbol>;
   ttsLang: string;
   onGlyphClick: (s: StudioSymbol) => void;
+  viewMode: ViewMode;
 }) {
   return (
     <div data-testid={`phrase-category-${category.id}`}>
@@ -4040,6 +4079,7 @@ function PhraseCategoryBlock({
             ttsLang={ttsLang}
             onGlyphClick={onGlyphClick}
             testId={`phrase-${category.id}-${i}`}
+            viewMode={viewMode}
           />
         ))}
       </div>
@@ -4054,6 +4094,7 @@ function PhraseCard({
   ttsLang,
   onGlyphClick,
   testId,
+  viewMode,
 }: {
   english: string;
   dictionary: any[];
@@ -4061,7 +4102,13 @@ function PhraseCard({
   ttsLang: string;
   onGlyphClick: (s: StudioSymbol) => void;
   testId: string;
+  viewMode: ViewMode;
 }) {
+  // The view toggle decides whether to render the glyph row above each
+  // word, the romanization underneath, or both. Glyphs-only hides the
+  // romanized conlang spelling so the user practices reading the script.
+  const showGlyphs = viewMode !== "roman";
+  const showRoman = viewMode !== "glyphs";
   const tokens = translatePhraseClient(english, dictionary);
   const wordTokens = tokens.filter((t) => t.isWord);
   const knownCount = wordTokens.filter((t) => t.known).length;
@@ -4118,6 +4165,8 @@ function PhraseCard({
           if (!tok.known) {
             // Unknown word — italic English placeholder so the user can still
             // read the sentence even if the dictionary doesn't cover it yet.
+            // We always show this fallback regardless of view mode because
+            // there's no glyph or romanization available for it.
             return (
               <span
                 key={i}
@@ -4148,18 +4197,22 @@ function PhraseCard({
               title={`${tok.english} → ${tok.conlang}`}
               data-testid={`${testId}-token-${i}`}
             >
-              <span className="flex items-end gap-0.5 leading-none mb-0.5 text-foreground">
-                {tokSyms.map((s, gi) => (
-                  <InlineGlyph
-                    key={gi}
-                    symbol={s}
-                    size={22}
-                    onClick={() => onGlyphClick(s)}
-                    testId={`${testId}-glyph-${i}-${gi}`}
-                  />
-                ))}
-              </span>
-              <span className="text-xs text-violet-300/90">{tok.conlang}</span>
+              {showGlyphs && tokSyms.length > 0 && (
+                <span className="flex items-end gap-0.5 leading-none mb-0.5 text-foreground">
+                  {tokSyms.map((s, gi) => (
+                    <InlineGlyph
+                      key={gi}
+                      symbol={s}
+                      size={22}
+                      onClick={() => onGlyphClick(s)}
+                      testId={`${testId}-glyph-${i}-${gi}`}
+                    />
+                  ))}
+                </span>
+              )}
+              {showRoman && (
+                <span className="text-xs text-violet-300/90">{tok.conlang}</span>
+              )}
             </span>
           );
         })}

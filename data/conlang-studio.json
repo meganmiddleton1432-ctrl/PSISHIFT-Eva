@@ -6867,11 +6867,321 @@
         "conlang": "kovilmyeong.",
         "english": "Ooh."
       }
+    },
+    {
+      "id": "auto-schrdinger-309",
+      "word": "mitlyaku",
+      "english": "schrdinger",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "mít-lya-ku",
+      "symbolIds": [
+        "sym-005",
+        "sym-023",
+        "sym-016"
+      ],
+      "example": {
+        "conlang": "mitlyaku.",
+        "english": "Schrdinger."
+      }
+    },
+    {
+      "id": "auto-opened-310",
+      "word": "kovilpaanihwa",
+      "english": "opened",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "kovil-páani-hwa",
+      "symbolIds": [
+        "sym-017",
+        "sym-011",
+        "sym-007"
+      ],
+      "example": {
+        "conlang": "kovilpaanihwa.",
+        "english": "Opened."
+      }
+    },
+    {
+      "id": "auto-cat-311",
+      "word": "chai",
+      "english": "cat",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chái",
+      "symbolIds": [
+        "sym-003"
+      ],
+      "example": {
+        "conlang": "chai.",
+        "english": "Cat."
+      }
+    },
+    {
+      "id": "auto-handed-312",
+      "word": "nojaan",
+      "english": "handed",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "nó-jaan",
+      "symbolIds": [
+        "sym-004",
+        "sym-034"
+      ],
+      "example": {
+        "conlang": "nojaan.",
+        "english": "Handed."
+      }
+    },
+    {
+      "id": "auto-tiny-313",
+      "word": "nokovil",
+      "english": "tiny",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "no-kóvil",
+      "symbolIds": [
+        "sym-004",
+        "sym-017"
+      ],
+      "example": {
+        "conlang": "nokovil.",
+        "english": "Tiny."
+      }
+    },
+    {
+      "id": "auto-written-314",
+      "word": "mriropaani",
+      "english": "written",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "mri-ró-paani",
+      "symbolIds": [
+        "sym-030",
+        "sym-029",
+        "sym-011"
+      ],
+      "example": {
+        "conlang": "mriropaani.",
+        "english": "Written."
+      }
+    },
+    {
+      "id": "auto-apology-315",
+      "word": "phuonganh",
+      "english": "apology",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phúong-anh",
+      "symbolIds": [
+        "sym-033",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "phuonganh.",
+        "english": "Apology."
+      }
+    },
+    {
+      "id": "auto-sorry-316",
+      "word": "qhounmaimit",
+      "english": "sorry",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qho-unmai-mít",
+      "symbolIds": [
+        "sym-019",
+        "sym-039",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "qhounmaimit.",
+        "english": "Sorry."
+      }
+    },
+    {
+      "id": "auto-until-317",
+      "word": "hwizhi",
+      "english": "until",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hwí-zhi",
+      "symbolIds": [
+        "sym-006",
+        "sym-024"
+      ],
+      "example": {
+        "conlang": "hwizhi.",
+        "english": "Until."
+      }
+    },
+    {
+      "id": "auto-looked-318",
+      "word": "lyaryuanh",
+      "english": "looked",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "lyá-ryu-anh",
+      "symbolIds": [
+        "sym-023",
+        "sym-010",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "lyaryuanh.",
+        "english": "Looked."
+      }
+    },
+    {
+      "id": "auto-stars-319",
+      "word": "chamit",
+      "english": "stars",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chá-mit",
+      "symbolIds": [
+        "sym-021",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "chamit.",
+        "english": "Stars."
+      }
+    },
+    {
+      "id": "auto-back-320",
+      "word": "ryuhwi",
+      "english": "back",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ryu-hwí",
+      "symbolIds": [
+        "sym-010",
+        "sym-006"
+      ],
+      "example": {
+        "conlang": "ryuhwi.",
+        "english": "Back."
+      }
+    },
+    {
+      "id": "auto-notice-321",
+      "word": "myeonganhhwi",
+      "english": "notice",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "myéong-anh-hwi",
+      "symbolIds": [
+        "sym-002",
+        "sym-026",
+        "sym-006"
+      ],
+      "example": {
+        "conlang": "myeonganhhwi.",
+        "english": "Notice."
+      }
+    },
+    {
+      "id": "auto-busy-322",
+      "word": "paani",
+      "english": "busy",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "páani",
+      "symbolIds": [
+        "sym-011"
+      ],
+      "example": {
+        "conlang": "paani.",
+        "english": "Busy."
+      }
+    },
+    {
+      "id": "auto-drifting-323",
+      "word": "phuonghwi",
+      "english": "drifting",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phúong-hwi",
+      "symbolIds": [
+        "sym-033",
+        "sym-006"
+      ],
+      "example": {
+        "conlang": "phuonghwi.",
+        "english": "Drifting."
+      }
+    },
+    {
+      "id": "auto-away-324",
+      "word": "jaanphuong",
+      "english": "away",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jaan-phúong",
+      "symbolIds": [
+        "sym-034",
+        "sym-033"
+      ],
+      "example": {
+        "conlang": "jaanphuong.",
+        "english": "Away."
+      }
+    },
+    {
+      "id": "auto-thirteen-325",
+      "word": "ryudhu",
+      "english": "thirteen",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ryú-dhu",
+      "symbolIds": [
+        "sym-010",
+        "sym-035"
+      ],
+      "example": {
+        "conlang": "ryudhu.",
+        "english": "Thirteen."
+      }
+    },
+    {
+      "id": "auto-billion-326",
+      "word": "ryukhijian",
+      "english": "billion",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ryu-khi-jían",
+      "symbolIds": [
+        "sym-010",
+        "sym-022",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "ryukhijian.",
+        "english": "Billion."
+      }
+    },
+    {
+      "id": "auto-years-327",
+      "word": "khithaayagahawaa",
+      "english": "years",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khi-thaayaga-háwaa",
+      "symbolIds": [
+        "sym-022",
+        "sym-031",
+        "sym-020"
+      ],
+      "example": {
+        "conlang": "khithaayagahawaa.",
+        "english": "Years."
+      }
     }
   ],
   "status": "grammar",
   "createdAt": 1777445418138,
-  "lastModified": 1777582099221,
+  "lastModified": 1777586514511,
   "glyphComplexityVersion": 7,
   "pronunciationVersion": 3,
   "handwrittenPathsVersion": 1,
