@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -998,6 +998,29 @@ function readPersistedTab(key: string, fallback: Tab): Tab {
   return fallback;
 }
 
+// Pull the requested tab out of a URL query string (e.g. "?tab=dictionary").
+// Returns null if the param is missing or doesn't name a real tab so callers
+// can fall back to the persisted/default value, matching the validation we
+// already do for localStorage values via `isTab`.
+function readTabFromSearch(search: string): Tab | null {
+  try {
+    const params = new URLSearchParams(search);
+    const raw = params.get("tab");
+    if (isTab(raw)) return raw;
+  } catch {}
+  return null;
+}
+
+// Initial tab resolution priority: URL `?tab=` wins (so shared/bookmarked
+// links land on the right section), then the persisted localStorage value
+// (so returning visitors keep their last spot), then "setup" as the default.
+function readInitialTab(): Tab {
+  if (typeof window === "undefined") return "setup";
+  const fromUrl = readTabFromSearch(window.location.search);
+  if (fromUrl) return fromUrl;
+  return readPersistedTab(TAB_STORAGE_KEY, "setup");
+}
+
 // Categories shown in the "Function Words" tab — small closed-class words
 // that glue sentences together, plus adverbs and other modifier classes.
 const FUNCTION_WORD_GROUPS: { pos: string; label: string; sub: string }[] = [
@@ -1017,7 +1040,11 @@ export default function ConlangStudioPage() {
   const { toast } = useToast();
   const qc = useQueryClient();
 
-  const [tab, setTab]                 = useState<Tab>(() => readPersistedTab(TAB_STORAGE_KEY, "setup"));
+  const [tab, setTab]                 = useState<Tab>(() => readInitialTab());
+  // Reactive view of the current `?tab=` query param. Wouter's `useSearch`
+  // updates whenever pushState/replaceState/popstate fires, so this is what
+  // lets us react to back/forward navigation and to programmatic URL changes.
+  const search                        = useSearch();
   const tabBarRef                     = useRef<HTMLDivElement | null>(null);
   const tabRefs                       = useRef<Record<string, HTMLButtonElement | null>>({});
   const [selectedSymbol, setSym]      = useState<StudioSymbol | null>(null);
@@ -1168,6 +1195,43 @@ export default function ConlangStudioPage() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
+
+  // Mirror tab state into the URL (`?tab=<id>`) so the active tab is
+  // shareable, bookmarkable and addressable from external links/sidebar
+  // entries. We use `replaceState` for the very first sync (when the URL
+  // doesn't have a `tab=` yet) so the initial render doesn't add a junk
+  // history entry, and `pushState` for every user-driven tab switch after
+  // that so the browser back/forward buttons walk through prior tabs.
+  // Wouter patches both methods to fire events, so `useSearch` above stays
+  // reactive without us doing anything extra.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const currentInUrl = params.get("tab");
+    if (currentInUrl === tab) return;
+    params.set("tab", tab);
+    const newUrl =
+      window.location.pathname + "?" + params.toString() + window.location.hash;
+    // Replace (don't push) when there's no `tab=` yet, or when the existing
+    // value is something we don't recognise — those URLs aren't meaningful
+    // history entries we want the user to be able to go back to.
+    if (currentInUrl == null || !isTab(currentInUrl)) {
+      window.history.replaceState(window.history.state, "", newUrl);
+    } else {
+      window.history.pushState(null, "", newUrl);
+    }
+  }, [tab]);
+
+  // Pull the tab back out of the URL whenever the search string changes
+  // (e.g. the user hit back/forward, or another piece of code navigated).
+  // Invalid `?tab=` values are ignored — we leave the existing state alone
+  // so the page doesn't snap to "setup" on a stray bad link.
+  useEffect(() => {
+    const fromUrl = readTabFromSearch(search ?? "");
+    if (fromUrl && fromUrl !== tab) {
+      setTab(fromUrl);
+    }
+  }, [search]);
 
   const playTimerRef                  = useRef<ReturnType<typeof setTimeout> | null>(null);
 
