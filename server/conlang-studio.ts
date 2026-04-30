@@ -2530,10 +2530,12 @@ function africanChar(tpl: number, rnd: () => number): TStroke[] {
 // real Thai/Lao letterforms while reading as a stroke instead of a dot.
 function seasiaChar(tpl: number, rnd: () => number): TStroke[] {
   const d = () => v(0, 2, rnd);
-  // Open loop: 300° arc starting at -30° -> 270°, leaving a gap on the
-  // right side. Looks like a hand-drawn rolled curl rather than a blob.
+  // Open hook: ~210° arc going clockwise from lower-right through bottom
+  // to top. Reads as a clear "C" hook (like a Thai head-loop opening
+  // rightward) at any radius — never a closed circle. Sweep stays under
+  // 300° so the renderer never substitutes it with a petal/tick ring.
   const loop = (cx: number, cy: number, r = 9): TStroke =>
-    ({ type:'arc', cx: cx+d(), cy: cy+d(), r, startAngle: -30, endAngle: 270, weight:'medium' });
+    ({ type:'arc', cx: cx+d(), cy: cy+d(), r, startAngle: 60, endAngle: 270, weight:'medium' });
   switch (tpl % 14) {
     case 0: return [ // ก — loop on the left, tail rises right
       loop(28, 70, 11),

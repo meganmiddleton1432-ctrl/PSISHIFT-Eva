@@ -483,12 +483,15 @@ export function compileSvgPath(strokes: ConlangStroke[]): string {
         const cx = s.cx ?? 50, cy = s.cy ?? 50, r = s.r ?? 25;
         const sa = s.startAngle ?? -90, ea = s.endAngle ?? 90;
         const sweep = Math.abs(ea - sa);
-        // Big near-full circles (>= 300 degrees of sweep, radius >= 8) used to
-        // render as a hollow placeholder ring with fill="none". Replace them
-        // with a stylized "petal cluster": 6 short tangent ticks evenly spaced
-        // around the circle. Reads as a deliberate ornament instead of an
-        // unfinished outline.
-        if (sweep >= 300 && r >= 8) {
+        // Big near-full circles (>= 320 degrees of sweep, radius >= 16) used
+        // to render as a hollow placeholder ring with fill="none". Replace
+        // them with a stylized "petal cluster": 6 short tangent ticks evenly
+        // spaced around the circle. Reads as a deliberate ornament instead
+        // of an unfinished outline. Threshold tightened from (>=300, >=8)
+        // so legitimate small letter-loops (r 8-12 hooks) keep rendering as
+        // open arcs instead of being substituted with a tick-ring that
+        // looks like a hollow circle.
+        if (sweep >= 320 && r >= 16) {
           const ticks = 6;
           const tickLen = Math.max(2.4, Math.min(r * 0.32, 6.0));
           const segs: string[] = [];
