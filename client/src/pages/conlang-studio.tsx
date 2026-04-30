@@ -3346,9 +3346,23 @@ function DubVideoCard({
       const data = await r.json();
       if (!r.ok) throw new Error(data?.error || "transcript fetch failed");
       setLines(data.lines || []);
-      if (!data.lines?.length) toast({ title: "No transcript", description: "This video has no captions available.", variant: "destructive" });
+      // When there are no captions at all (and even auto-captions are off),
+      // dubbing makes no sense — flip dub mode off so the user hears the
+      // original video audio instead of staring at a silent player. We
+      // surface a soft, informative toast (not destructive) so the
+      // experience degrades gracefully instead of looking broken.
+      if (!data.lines?.length) {
+        setDubOn(false);
+        setErr(data?.error || "This video has no captions available — playing original audio instead.");
+        toast({
+          title: "No captions on this video",
+          description: "Dub turned off so you can hear the original audio. Try the other Dub video, or pick one with captions enabled.",
+        });
+      }
     } catch (e: any) {
       setErr(e?.message || "Failed to load transcript");
+      // Network/server errors keep dub on (the user can still retry), but
+      // never silently — surface a clear message.
       toast({ title: "Could not load captions", description: e?.message || "YouTube returned no transcript.", variant: "destructive" });
     } finally { setLoading(false); }
   };

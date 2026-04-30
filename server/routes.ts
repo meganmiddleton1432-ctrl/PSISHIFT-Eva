@@ -2245,23 +2245,123 @@ export async function registerRoutes(
     // YouTube transcript fetch for the conlang-studio "Dub" tab. Returns
     // the English transcript with start/duration timestamps so the client
     // can sync conlang translations to the iframe player.
+    // Robust YouTube transcript fetcher. The youtube-transcript npm package
+    // is the happy path, but it returns "Transcript is disabled on this
+    // video" for any video where the only tracks are auto-generated, in a
+    // non-English language, or where YouTube has the captions tab hidden.
+    // We fall through several layers:
+    //   1. youtube-transcript (en)
+    //   2. youtube-transcript (no lang restriction)
+    //   3. Scrape the watch page for `captionTracks`, prefer English, fall
+    //      back to ASR (auto), then any track. Translate non-en tracks to
+    //      en using YouTube's `tlang` param so the dub is always English.
+    // If every layer fails we return a structured `noCaptions: true` so
+    // the client can decide to keep the original video audio instead of
+    // muting itself into silence.
+    function decodeXmlEntities(s: string): string {
+      return s
+        .replace(/&amp;#39;/g, "'").replace(/&amp;quot;/g, '"')
+        .replace(/&#39;/g, "'").replace(/&quot;/g, '"')
+        .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ');
+    }
+
+    async function fetchTimedTextXml(baseUrl: string, translateToEn: boolean): Promise<{ text: string; offset: number; duration: number }[]> {
+      const url = translateToEn ? `${baseUrl}&tlang=en` : baseUrl;
+      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+      if (!r.ok) return [];
+      const xml = await r.text();
+      const out: { text: string; offset: number; duration: number }[] = [];
+      // Handles both classic <text start="x" dur="y">…</text> and the
+      // newer srv1 / fmt=json3 fragments produced by the timedtext endpoint.
+      const re = /<text[^>]*start="([\d.]+)"[^>]*?(?:dur="([\d.]+)")?[^>]*>([\s\S]*?)<\/text>/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(xml)) !== null) {
+        const text = decodeXmlEntities(m[3].replace(/<[^>]+>/g, '').trim());
+        if (!text) continue;
+        out.push({ text, offset: Number(m[1]) || 0, duration: Number(m[2] || 2) || 2 });
+      }
+      return out;
+    }
+
+    async function fetchCaptionsViaWatchPage(videoId: string): Promise<{ text: string; offset: number; duration: number }[]> {
+      const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&hl=en`;
+      const r = await fetch(watchUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+      });
+      if (!r.ok) return [];
+      const html = await r.text();
+      // The watch page embeds a JSON blob with `captionTracks` inside
+      // `ytInitialPlayerResponse`. Pull the array out by hand — parsing the
+      // whole blob is brittle because the JSON is wrapped in JS literals.
+      const tracksMatch = html.match(/"captionTracks":(\[[^\]]+\])/);
+      if (!tracksMatch) return [];
+      let tracks: any[] = [];
+      try { tracks = JSON.parse(tracksMatch[1]); } catch { return []; }
+      if (!tracks.length) return [];
+      // Prefer manually written English, then auto English, then any track
+      // we can translate via tlang.
+      const score = (t: any) => {
+        const lang = String(t.languageCode || '').toLowerCase();
+        const auto = String(t.kind || '') === 'asr';
+        if (lang.startsWith('en') && !auto) return 0;
+        if (lang.startsWith('en') && auto)  return 1;
+        if (!auto)                           return 2;
+        return 3;
+      };
+      const sorted = [...tracks].sort((a, b) => score(a) - score(b));
+      for (const t of sorted) {
+        const baseUrl = String(t.baseUrl || '');
+        if (!baseUrl) continue;
+        const isEn = String(t.languageCode || '').toLowerCase().startsWith('en');
+        const lines = await fetchTimedTextXml(baseUrl, !isEn);
+        if (lines.length) return lines;
+      }
+      return [];
+    }
+
     app.get('/api/studio/conlang/youtube-transcript', async (req, res) => {
       try {
         const videoId = String(req.query.videoId || '').trim();
         if (!videoId || !/^[a-zA-Z0-9_-]{6,16}$/.test(videoId)) {
           return res.status(400).json({ error: 'Bad videoId' });
         }
-        const { YoutubeTranscript } = await import('youtube-transcript');
-        const lines = await YoutubeTranscript.fetchTranscript(videoId, { lang: 'en' as any })
-          .catch(() => YoutubeTranscript.fetchTranscript(videoId));
-        res.json({
-          videoId,
-          lines: (lines || []).map((l: any) => ({
-            text: String(l.text || '').replace(/&amp;#39;/g, "'").replace(/&amp;quot;/g, '"').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
-            offset: Number(l.offset) / 1000,
-            duration: Number(l.duration) / 1000,
-          })),
-        });
+        let lines: any[] = [];
+        let source = 'unknown';
+
+        // Layer 1+2: youtube-transcript npm package, English then any.
+        try {
+          const { YoutubeTranscript } = await import('youtube-transcript');
+          const raw = await YoutubeTranscript.fetchTranscript(videoId, { lang: 'en' as any })
+            .catch(() => YoutubeTranscript.fetchTranscript(videoId))
+            .catch(() => [] as any[]);
+          if (Array.isArray(raw) && raw.length) {
+            lines = raw.map((l: any) => ({
+              text: decodeXmlEntities(String(l.text || '')),
+              offset: Number(l.offset) / 1000,
+              duration: Number(l.duration) / 1000,
+            }));
+            source = 'youtube-transcript';
+          }
+        } catch { /* fall through */ }
+
+        // Layer 3: scrape the watch page and use the timedtext endpoint
+        // (translates non-English tracks to English on the fly).
+        if (!lines.length) {
+          try {
+            const scraped = await fetchCaptionsViaWatchPage(videoId);
+            if (scraped.length) { lines = scraped; source = 'watch-page'; }
+          } catch { /* fall through */ }
+        }
+
+        if (!lines.length) {
+          return res.json({ videoId, lines: [], noCaptions: true,
+            error: "This video has no captions available — even auto-generated ones are off. Pick a different video or upload your own captions on YouTube." });
+        }
+        res.json({ videoId, lines, source });
       } catch (e: any) {
         res.status(500).json({ error: e?.message ?? 'transcript fetch failed' });
       }
