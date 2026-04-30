@@ -3074,6 +3074,13 @@ function DubVideoCard({
     } finally { setLoading(false); }
   };
 
+  // Auto-load captions the first time the card mounts so the user doesn't
+  // have to hunt for the button before the dub will work.
+  useEffect(() => {
+    fetchTranscript();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Poll the YouTube IFrame API via postMessage to keep activeIdx in sync.
   // We MUST filter messages by `e.source` so a sibling DubVideoCard's player
   // doesn't drive this card's activeIdx (which would dub the wrong video).
@@ -3152,15 +3159,17 @@ function DubVideoCard({
   }, []);
 
   // Speak the active conlang line whenever it changes (if dub mode is on).
-  // We only speak when at least some words actually translated, so we never
-  // read pure English aloud disguised as the conlang, and only while the
-  // player is actually playing.
+  // We speak whatever the translator produced — even when dictionary coverage
+  // is partial, the conlang words that DID resolve carry the voice. Lines
+  // with zero coverage still get spoken so the user always hears that the
+  // dub is alive (it just sounds like English in that case, which is the
+  // honest signal that they need more vocabulary).
   useEffect(() => {
     if (!dubOn || activeIdx < 0 || activeIdx === lastSpokenRef.current) return;
     if (!isPlayingRef.current) return;
     const row = translated[activeIdx];
-    if (!row || row.coverage <= 0) return;
-    const text = row.pron || row.conlang;
+    if (!row) return;
+    const text = row.pron || row.conlang || row.english;
     if (!text) return;
     lastSpokenRef.current = activeIdx;
     speak(text, ttsLang).catch(() => {});
@@ -3187,7 +3196,7 @@ function DubVideoCard({
       <div className="aspect-video bg-black">
         <iframe
           ref={playerRef}
-          src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1&modestbranding=1&rel=0`}
+          src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1&modestbranding=1&rel=0&mute=1&origin=${encodeURIComponent(typeof window !== "undefined" ? window.location.origin : "")}`}
           title={title}
           className="w-full h-full border-0"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -3235,8 +3244,7 @@ function DubVideoCard({
                     )}
                   </div>
                   <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0"
-                    onClick={() => { if (row.coverage > 0) speak(row.pron || row.conlang, ttsLang); }}
-                    disabled={row.coverage <= 0}
+                    onClick={() => speak(row.pron || row.conlang || row.english, ttsLang)}
                     data-testid={`button-speak-line-${videoId}-${i}`}>
                     <Volume2 className="h-3 w-3" />
                   </Button>
