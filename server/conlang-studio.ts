@@ -138,7 +138,7 @@ function defaultStudio(): ConlangStudioData {
     languageName: '',
     languageDescription: '',
     inspirations: [],
-    scriptStyle: 'syllabic',
+    scriptStyle: 'auto',
     wordOrder: 'SOV',
     toneLanguage: false,
     phonologyNotes: '',

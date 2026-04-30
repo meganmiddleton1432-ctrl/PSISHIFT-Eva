@@ -26,26 +26,6 @@ const INSPIRATION_CHIPS = [
   "Cuneiform", "Old Norse", "Esperanto", "Mayan", "Tifinagh",
 ];
 
-const SCRIPT_STYLES: { val: string; label: string; sub: string }[] = [
-  { val: "auto",          label: "Auto",          sub: "Match my inspirations (recommended)" },
-  { val: "alphabetic",    label: "Alphabetic",    sub: "Symbol = sound (like Latin)" },
-  { val: "syllabic",      label: "Syllabic",      sub: "Symbol = syllable (like Cherokee)" },
-  { val: "logographic",   label: "Logographic",   sub: "Symbol = concept (like Hanzi)" },
-  { val: "abugida",       label: "Abugida",       sub: "Consonant + vowel mark (Brahmic)" },
-  { val: "devanagari",    label: "Devanagari",    sub: "Headline bar + matras (Hindi)" },
-  { val: "abjad",         label: "Abjad",         sub: "Consonant-only (Phoenician)" },
-  { val: "square-hebrew", label: "Square Hebrew", sub: "Roof bar + nikud (Hebrew)" },
-  { val: "cursive",       label: "Cursive",       sub: "Connected flowing strokes (Arabic)" },
-  { val: "kana",          label: "Kana",          sub: "Brush syllables (Japanese)" },
-  { val: "hangul",        label: "Hangul",        sub: "Jamo blocks (Korean)" },
-  { val: "featural",      label: "Featural",      sub: "Strokes encode sound (boxed jamo)" },
-  { val: "cuneiform",     label: "Cuneiform",     sub: "Wedge clusters (Sumerian)" },
-  { val: "pictographic",  label: "Pictographic",  sub: "Picture = word (early scripts)" },
-  { val: "hieroglyphic",  label: "Hieroglyphic",  sub: "Cartouche glyphs (Egyptian)" },
-  { val: "mayan-block",   label: "Mayan Block",   sub: "Rounded block glyphs (Mayan)" },
-  { val: "runic",         label: "Runic",         sub: "Carved angular shapes (Futhark)" },
-];
-
 const WORD_ORDERS = ["SOV", "SVO", "VSO", "VOS", "OVS", "OSV"];
 
 interface PersonalStudioPreview {
@@ -267,26 +247,7 @@ export default function Glyph() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label>Script style</Label>
-                <Select value={scriptStyle} onValueChange={setScriptStyle}>
-                  <SelectTrigger data-testid="select-script-style">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SCRIPT_STYLES.map((s) => (
-                      <SelectItem key={s.val} value={s.val}>
-                        <div className="flex flex-col text-left">
-                          <span>{s.label}</span>
-                          <span className="text-xs text-muted-foreground">{s.sub}</span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Word order</Label>
                 <Select value={wordOrder} onValueChange={setWordOrder}>

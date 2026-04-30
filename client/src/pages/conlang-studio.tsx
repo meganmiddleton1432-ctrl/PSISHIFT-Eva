@@ -755,25 +755,6 @@ const INSPIRATION_SAMPLES: Record<string, string> = {
 };
 
 const WORD_ORDERS = ["SOV","SVO","VSO","VOS","OVS","OSV"];
-const SCRIPT_STYLES = [
-  { val: "auto",          label: "Auto",          sub: "Match my inspirations (recommended)" },
-  { val: "logographic",   label: "Logographic",   sub: "Symbol = concept (like Chinese)" },
-  { val: "syllabic",      label: "Syllabic",      sub: "Symbol = syllable (like Cherokee / Vai)" },
-  { val: "alphabetic",    label: "Alphabetic",    sub: "Symbol = phoneme (like Latin / Cyrillic)" },
-  { val: "abugida",       label: "Abugida",       sub: "Consonant + vowel diacritic (generic Brahmic)" },
-  { val: "devanagari",    label: "Devanagari",    sub: "Top headline bar + matras (Hindi / Sanskrit / Nepali)" },
-  { val: "abjad",         label: "Abjad",         sub: "Consonant-only (like ancient Phoenician)" },
-  { val: "square-hebrew", label: "Square Hebrew", sub: "Roof bar + nikud dots (like Hebrew / Yiddish)" },
-  { val: "cursive",       label: "Cursive",       sub: "Connected flowing strokes (like Arabic / Persian)" },
-  { val: "kana",          label: "Kana",          sub: "Flowing brush syllables (like Japanese hiragana)" },
-  { val: "hangul",        label: "Hangul",        sub: "Square jamo blocks (like Korean)" },
-  { val: "featural",      label: "Featural",      sub: "Strokes encode sound features (boxed jamo)" },
-  { val: "cuneiform",     label: "Cuneiform",     sub: "Wedge clusters (like Sumerian / Akkadian)" },
-  { val: "pictographic",  label: "Pictographic",  sub: "Picture = word (like early scripts)" },
-  { val: "hieroglyphic",  label: "Hieroglyphic",  sub: "Ornate cartouche glyphs (like Egyptian)" },
-  { val: "mayan-block",   label: "Mayan Block",   sub: "Rounded glyph blocks (like Mayan / Linear B)" },
-  { val: "runic",         label: "Runic",         sub: "Carved angular shapes (like Futhark / Ogham)" },
-];
 
 // ── Setup panel ────────────────────────────────────────────────────────────
 
@@ -787,7 +768,7 @@ function SetupPanel({
   const [name, setName]           = useState(data.languageName || "");
   const [desc, setDesc]           = useState(data.languageDescription || "");
   const [inspirations, setInsps]  = useState<string[]>(data.inspirations || []);
-  const [scriptStyle, setScript]  = useState(data.scriptStyle || "syllabic");
+  const [scriptStyle, setScript]  = useState(data.scriptStyle || "auto");
   const [wordOrder, setOrder]     = useState(data.wordOrder || "SOV");
   const [tone, setTone]           = useState(data.toneLanguage || false);
   const [letEvaDecide, setLetEvaDecide] = useState(false);
@@ -856,61 +837,39 @@ function SetupPanel({
         </div>
       </div>
 
-      {/* Script + order */}
+      {/* Word order + tonal. Script style is now picked automatically from
+          your inspirations (or by Eva if you opt in below) so there's no
+          manual list of pre-given styles to choose from. */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
-          <label className="text-sm font-semibold">Script style</label>
-          <div className="space-y-1.5">
-            {SCRIPT_STYLES.map(opt => (
+          <label className="text-sm font-semibold">Word order</label>
+          <div className="grid grid-cols-3 gap-1.5">
+            {WORD_ORDERS.map(wo => (
               <button
-                key={opt.val}
+                key={wo}
                 type="button"
-                onClick={() => setScript(opt.val)}
-                className={`w-full text-left px-3 py-2 rounded-lg border text-sm transition-all ${
-                  scriptStyle === opt.val
-                    ? "border-violet-500 bg-violet-500/10"
-                    : "border-border hover:border-violet-400/40"
+                onClick={() => setOrder(wo)}
+                className={`py-1.5 rounded-lg border text-xs font-mono transition-all ${
+                  wordOrder === wo
+                    ? "border-violet-500 bg-violet-500/10 text-foreground"
+                    : "border-border text-muted-foreground hover:border-violet-400/40"
                 }`}
-                data-testid={`btn-style-${opt.val}`}
+                data-testid={`btn-order-${wo}`}
               >
-                <div className="font-medium">{opt.label}</div>
-                <div className="text-xs text-muted-foreground">{opt.sub}</div>
+                {wo}
               </button>
             ))}
           </div>
         </div>
-
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-semibold">Word order</label>
-            <div className="grid grid-cols-3 gap-1.5">
-              {WORD_ORDERS.map(wo => (
-                <button
-                  key={wo}
-                  type="button"
-                  onClick={() => setOrder(wo)}
-                  className={`py-1.5 rounded-lg border text-xs font-mono transition-all ${
-                    wordOrder === wo
-                      ? "border-violet-500 bg-violet-500/10 text-foreground"
-                      : "border-border text-muted-foreground hover:border-violet-400/40"
-                  }`}
-                  data-testid={`btn-order-${wo}`}
-                >
-                  {wo}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-semibold">Tonal language?</label>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setTone(true)}
-                className={`flex-1 py-2 rounded-lg border text-sm transition-all ${tone ? "border-violet-500 bg-violet-500/10" : "border-border text-muted-foreground"}`}
-                data-testid="btn-tone-yes">Yes</button>
-              <button type="button" onClick={() => setTone(false)}
-                className={`flex-1 py-2 rounded-lg border text-sm transition-all ${!tone ? "border-violet-500 bg-violet-500/10" : "border-border text-muted-foreground"}`}
-                data-testid="btn-tone-no">No</button>
-            </div>
+        <div className="space-y-2">
+          <label className="text-sm font-semibold">Tonal language?</label>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setTone(true)}
+              className={`flex-1 py-2 rounded-lg border text-sm transition-all ${tone ? "border-violet-500 bg-violet-500/10" : "border-border text-muted-foreground"}`}
+              data-testid="btn-tone-yes">Yes</button>
+            <button type="button" onClick={() => setTone(false)}
+              className={`flex-1 py-2 rounded-lg border text-sm transition-all ${!tone ? "border-violet-500 bg-violet-500/10" : "border-border text-muted-foreground"}`}
+              data-testid="btn-tone-no">No</button>
           </div>
         </div>
       </div>

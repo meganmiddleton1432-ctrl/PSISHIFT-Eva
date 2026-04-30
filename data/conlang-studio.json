@@ -9,14 +9,14 @@
   "wordOrder": "SVO",
   "toneLanguage": true,
   "phonologyNotes": "Guttural fricatives and emphatics dominate alongside glottals, with a compact vowel set shaped by contour tones (high-rising, falling, checked); pulses in even SVO rhythms laced with phrasal sandhi.",
-  "ttsLang": "ar-SA",
+  "ttsLang": "zh-CN",
   "symbols": [
     {
       "id": "sym-000",
       "romanization": "ahcha",
       "meaning": "thunder",
       "phoneme": "/ʔaχa/",
-      "ttsText": "ah-khah",
+      "ttsText": "āh-khah",
       "category": "nature",
       "strokes": [
         {
@@ -91,7 +91,7 @@
       "romanization": "ganeretz",
       "meaning": "cross",
       "phoneme": "/ɡanˈeʁets/",
-      "ttsText": "gahn-eh-rets",
+      "ttsText": "gàhn-eh-rets",
       "category": "action",
       "strokes": [
         {
@@ -173,7 +173,7 @@
       "romanization": "ehadam",
       "meaning": "center",
       "phoneme": "/ʔeaˈdam/",
-      "ttsText": "eh-ah-dahm",
+      "ttsText": "ěh-ah-dahm",
       "category": "concept",
       "strokes": [
         {
@@ -241,7 +241,7 @@
       "romanization": "matmitz",
       "meaning": "warmth",
       "phoneme": "/matmits/",
-      "ttsText": "maht-meets",
+      "ttsText": "máht-meets",
       "category": "emotion",
       "strokes": [
         {
@@ -321,7 +321,7 @@
       "romanization": "ra",
       "meaning": "triple",
       "phoneme": "/ʁa/",
-      "ttsText": "rah",
+      "ttsText": "rāh",
       "category": "quantity",
       "strokes": [
         {
@@ -392,7 +392,7 @@
       "romanization": "mitzvahchayim",
       "meaning": "perhaps",
       "phoneme": "/ˈmitsvaχaˈjim/",
-      "ttsText": "meets-vah-khai-yeem",
+      "ttsText": "mèets-vah-khai-yeem",
       "category": "grammar",
       "strokes": [
         {
@@ -455,7 +455,7 @@
       "romanization": "mat",
       "meaning": "moment",
       "phoneme": "/mat/",
-      "ttsText": "maht",
+      "ttsText": "mǎht",
       "category": "time",
       "strokes": [
         {
@@ -521,7 +521,7 @@
       "romanization": "beitor",
       "meaning": "far",
       "phoneme": "/bejtoʁ/",
-      "ttsText": "bait-ohr",
+      "ttsText": "báit-ohr",
       "category": "space",
       "strokes": [
         {
@@ -577,7 +577,7 @@
       "romanization": "oh",
       "meaning": "water",
       "phoneme": "/ʔo/",
-      "ttsText": "oh",
+      "ttsText": "ōh",
       "category": "nature",
       "strokes": [
         {
@@ -631,7 +631,7 @@
       "romanization": "rosheh",
       "meaning": "sing",
       "phoneme": "/ʁoʃʔe/",
-      "ttsText": "rohsh-eh",
+      "ttsText": "ròhsh-eh",
       "category": "action",
       "strokes": [
         {
@@ -707,7 +707,7 @@
       "romanization": "chayim",
       "meaning": "question",
       "phoneme": "/χaˈjim/",
-      "ttsText": "khai-yeem",
+      "ttsText": "khái-yeem",
       "category": "concept",
       "strokes": [
         {
@@ -783,7 +783,7 @@
       "romanization": "tovlev",
       "meaning": "peace",
       "phoneme": "/tovlev/",
-      "ttsText": "tohv-lev",
+      "ttsText": "tǒhv-lev",
       "category": "emotion",
       "strokes": [
         {
@@ -859,7 +859,7 @@
       "romanization": "bat",
       "meaning": "few",
       "phoneme": "/bat/",
-      "ttsText": "baht",
+      "ttsText": "bàht",
       "category": "quantity",
       "strokes": [
         {
@@ -922,7 +922,7 @@
       "romanization": "eh",
       "meaning": "or",
       "phoneme": "/ʔe/",
-      "ttsText": "eh",
+      "ttsText": "ēh",
       "category": "grammar",
       "strokes": [
         {
@@ -999,7 +999,7 @@
       "romanization": "mit",
       "meaning": "morning",
       "phoneme": "/mit/",
-      "ttsText": "meet",
+      "ttsText": "méet",
       "category": "time",
       "strokes": [
         {
@@ -1083,7 +1083,7 @@
       "romanization": "ruachbeit",
       "meaning": "deep",
       "phoneme": "/ˈʁuaχbejt/",
-      "ttsText": "roo-akh-bait",
+      "ttsText": "rǒo-akh-bait",
       "category": "space",
       "strokes": [
         {
@@ -1135,7 +1135,7 @@
       "romanization": "eretz",
       "meaning": "rain",
       "phoneme": "/ˈeʁets/",
-      "ttsText": "eh-rets",
+      "ttsText": "èh-rets",
       "category": "nature",
       "strokes": [
         {
@@ -1201,7 +1201,7 @@
       "romanization": "tzedekrosh",
       "meaning": "climb",
       "phoneme": "/ˈtsedekʁoʃ/",
-      "ttsText": "tseh-dek-rohsh",
+      "ttsText": "tsēh-dek-rohsh",
       "category": "action",
       "strokes": [
         {
@@ -1280,7 +1280,7 @@
       "romanization": "rosh",
       "meaning": "truth",
       "phoneme": "/ʁoʃ/",
-      "ttsText": "rohsh",
+      "ttsText": "róhsh",
       "category": "concept",
       "strokes": [
         {
@@ -1375,7 +1375,7 @@
       "romanization": "ah",
       "meaning": "loneliness",
       "phoneme": "/ʔa/",
-      "ttsText": "ah",
+      "ttsText": "ǎh",
       "category": "emotion",
       "strokes": [
         {
@@ -1436,7 +1436,7 @@
       "romanization": "batshalom",
       "meaning": "more",
       "phoneme": "/batʃaˈlom/",
-      "ttsText": "baht-shah-lohm",
+      "ttsText": "bǎht-shah-lohm",
       "category": "quantity",
       "strokes": [
         {
@@ -1497,7 +1497,7 @@
       "romanization": "chayimgan",
       "meaning": "already",
       "phoneme": "/χaˈjimɡan/",
-      "ttsText": "khai-yeem-gahn",
+      "ttsText": "khái-yeem-gahn",
       "category": "grammar",
       "strokes": [
         {
@@ -1579,7 +1579,7 @@
       "romanization": "shabbattzahal",
       "meaning": "season",
       "phoneme": "/ʃaˈbattsaˈhal/",
-      "ttsText": "shah-baht-tsah-hahl",
+      "ttsText": "shāh-baht-tsah-hahl",
       "category": "time",
       "strokes": [
         {
@@ -1652,7 +1652,7 @@
       "romanization": "shabbat",
       "meaning": "closed",
       "phoneme": "/ʃaˈbat/",
-      "ttsText": "shah-baht",
+      "ttsText": "shàh-baht",
       "category": "space",
       "strokes": [
         {
@@ -1702,7 +1702,7 @@
       "romanization": "or",
       "meaning": "mountain",
       "phoneme": "/oʁ/",
-      "ttsText": "ohr",
+      "ttsText": "ǒhr",
       "category": "nature",
       "strokes": [
         {
@@ -1772,7 +1772,7 @@
       "romanization": "oroh",
       "meaning": "gather",
       "phoneme": "/oʁʔo/",
-      "ttsText": "ohr-oh",
+      "ttsText": "óhr-oh",
       "category": "action",
       "strokes": [
         {
@@ -1852,7 +1852,7 @@
       "romanization": "ad",
       "meaning": "memory",
       "phoneme": "/ad/",
-      "ttsText": "ahd",
+      "ttsText": "āhd",
       "category": "concept",
       "strokes": [
         {
@@ -1915,7 +1915,7 @@
       "romanization": "gan",
       "meaning": "calm",
       "phoneme": "/ɡan/",
-      "ttsText": "gahn",
+      "ttsText": "gàhn",
       "category": "emotion",
       "strokes": [
         {
@@ -1983,7 +1983,7 @@
       "romanization": "beit",
       "meaning": "whole",
       "phoneme": "/bejt/",
-      "ttsText": "bait",
+      "ttsText": "bǎit",
       "category": "quantity",
       "strokes": [
         {
@@ -2066,7 +2066,7 @@
       "romanization": "lev",
       "meaning": "but",
       "phoneme": "/lev/",
-      "ttsText": "lev",
+      "ttsText": "lév",
       "category": "grammar",
       "strokes": [
         {
@@ -2135,7 +2135,7 @@
       "romanization": "shalomra",
       "meaning": "after",
       "phoneme": "/ʃaˈlomʁa/",
-      "ttsText": "shah-lohm-rah",
+      "ttsText": "shàh-lohm-rah",
       "category": "time",
       "strokes": [
         {
@@ -2204,7 +2204,7 @@
       "romanization": "tov",
       "meaning": "corner",
       "phoneme": "/tov/",
-      "ttsText": "tohv",
+      "ttsText": "tōhv",
       "category": "space",
       "strokes": [
         {
@@ -2281,7 +2281,7 @@
       "romanization": "cha",
       "meaning": "wave",
       "phoneme": "/χa/",
-      "ttsText": "khah",
+      "ttsText": "kháh",
       "category": "nature",
       "strokes": [
         {
@@ -2351,7 +2351,7 @@
       "romanization": "chaibat",
       "meaning": "wake",
       "phoneme": "/χaibat/",
-      "ttsText": "khai-baht",
+      "ttsText": "khǎi-baht",
       "category": "action",
       "strokes": [
         {
@@ -2428,7 +2428,7 @@
       "romanization": "levtza",
       "meaning": "dream",
       "phoneme": "/levtsa/",
-      "ttsText": "lev-tsah",
+      "ttsText": "lèv-tsah",
       "category": "concept",
       "strokes": [
         {
@@ -2494,7 +2494,7 @@
       "romanization": "tzaad",
       "meaning": "tenderness",
       "phoneme": "/tsaad/",
-      "ttsText": "tsah-ahd",
+      "ttsText": "tsāh-ahd",
       "category": "emotion",
       "strokes": [
         {
@@ -2560,7 +2560,7 @@
       "romanization": "rimmit",
       "meaning": "scarce",
       "phoneme": "/ʁimmit/",
-      "ttsText": "reem-meet",
+      "ttsText": "réem-meet",
       "category": "quantity",
       "strokes": [
         {
@@ -2646,7 +2646,7 @@
       "romanization": "tzahal",
       "meaning": "if",
       "phoneme": "/tsaˈhal/",
-      "ttsText": "tsah-hahl",
+      "ttsText": "tsǎh-hahl",
       "category": "grammar",
       "strokes": [
         {
@@ -2727,7 +2727,7 @@
       "romanization": "adtov",
       "meaning": "hour",
       "phoneme": "/adtov/",
-      "ttsText": "ahd-tohv",
+      "ttsText": "àhd-tohv",
       "category": "time",
       "strokes": [
         {
@@ -2795,7 +2795,7 @@
       "romanization": "ohruach",
       "meaning": "back",
       "phoneme": "/ʔoˈʁuaχ/",
-      "ttsText": "oh-roo-akh",
+      "ttsText": "ōh-roo-akh",
       "category": "space",
       "strokes": [
         {
@@ -2872,11 +2872,11 @@
   "dictionary": [],
   "status": "grammar",
   "createdAt": 1777445418138,
-  "lastModified": 1777513978037,
+  "lastModified": 1777514918319,
   "glyphComplexityVersion": 7,
-  "pronunciationVersion": 0,
+  "pronunciationVersion": 3,
   "handwrittenPathsVersion": 1,
-  "ttsLangPinned": true,
+  "ttsLangPinned": false,
   "scriptName": "Rhizab",
   "scriptModifier": "rooted",
   "scriptDescription": "Angular abjad forms descend into intricate root systems at their bases, binding the stark consonantal blocks of Aramaic heritage with subterranean vitality, chosen to evoke ancient scripts burrowing into quantum earth for eternal growth.",

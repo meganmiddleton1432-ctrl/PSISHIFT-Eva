@@ -1971,7 +1971,7 @@ export async function registerRoutes(
       generateGrammarRules, generateParticles, generateSyntaxGuide, generateDictionary,
       fetchUrlText, translateText, evaDesignLanguage, evaDesignParticles,
       applyParticleOverridesToGrammar, applyParticleOverridesToSyntaxGuide,
-      GLYPH_COMPLEXITY_VERSION,
+      GLYPH_COMPLEXITY_VERSION, migratePronunciations,
     } = await import('./conlang-studio');
     type ConlangStudioDataT = import('./conlang-studio').ConlangStudioData;
 
@@ -2046,20 +2046,29 @@ export async function registerRoutes(
         data.wordOrder = newOrder;
         data.toneLanguage = newTone;
         // When the tonal toggle flips, force the pronunciation migration to
-        // re-run on next load so existing dictionary words and symbol ttsText
-        // get re-tonified under the new tone class. Without this the user
-        // would see stale (flat or wrong-class) pronunciations stuck on every
-        // existing word until they regenerated the dictionary by hand.
-        if (toneChanged) data.pronunciationVersion = 0;
+        // re-run AND immediately re-tone the saved data so the response we
+        // hand back to the client already has updated tone marks on every
+        // dictionary entry and symbol ttsText. Without the inline call,
+        // setting the version to 0 alone meant the in-memory `data` we
+        // returned still carried the old tones — the migration only ran
+        // lazily later (on the next translateText), so the alphabet's
+        // audio playback and pronunciation spelling stayed stale until the
+        // user happened to translate something.
+        if (toneChanged) {
+          data.pronunciationVersion = 0;
+          migratePronunciations(data);
+        }
         // If Eva picked a TTS voice that's a real BCP-47 tag, honour it
         // AND pin it so the family-based migration on next load doesn't
         // silently overwrite Eva's choice. Otherwise fall back to the
         // deterministic family-based picker (and unpin) so the voice
-        // tracks the chosen writing system.
+        // tracks the chosen writing system. Tonal changes also re-derive
+        // the voice (unless pinned) because the tonal flag steers picks
+        // toward Mandarin-style voices that read tone marks correctly.
         if (newTts) {
           data.ttsLang = newTts;
           data.ttsLangPinned = true;
-        } else if (scriptChanged || inspChanged || !data.ttsLangPinned) {
+        } else if (scriptChanged || inspChanged || toneChanged || !data.ttsLangPinned) {
           data.ttsLang = pickTtsLang(data.inspirations, data.scriptStyle, data.toneLanguage);
           data.ttsLangPinned = false;
         }
