@@ -1781,6 +1781,45 @@ export default function ConlangStudioPage() {
                 <Mic className="h-3.5 w-3.5" /> Voice chat
               </Button>
             </Link>
+            {/* Save the current studio language into the local Glyph
+                library (the "Your languages" bar on /glyph). The user
+                kept asking why the save icon wasn't visible in the
+                conlang studio — this puts it right in the header. */}
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 text-xs border-violet-500/40 text-violet-300 hover:bg-violet-500/10"
+              data-testid="button-save-to-library"
+              onClick={() => {
+                try {
+                  const LIBRARY_KEY = "glyphLanguageLibrary";
+                  const PERSONAL_STUDIO_KEY = "glyphPersonalStudio";
+                  const newId = "lang_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+                  const raw = localStorage.getItem(LIBRARY_KEY);
+                  let lib: { activeId: string | null; languages: { id: string; savedAt: number; studio: any }[] } = { activeId: null, languages: [] };
+                  if (raw) {
+                    try {
+                      const parsed = JSON.parse(raw);
+                      if (parsed && Array.isArray(parsed.languages)) lib = parsed;
+                    } catch { /* ignore */ }
+                  }
+                  lib = {
+                    activeId: newId,
+                    languages: [...lib.languages, { id: newId, savedAt: Date.now(), studio }],
+                  };
+                  localStorage.setItem(LIBRARY_KEY, JSON.stringify(lib));
+                  localStorage.setItem(PERSONAL_STUDIO_KEY, JSON.stringify(studio));
+                  toast({
+                    title: `Saved ${studio.languageName || "language"} to your library`,
+                    description: `Now visible on /glyph (${lib.languages.length} saved).`,
+                  });
+                } catch (e: any) {
+                  toast({ title: "Couldn't save to library", description: e?.message ?? String(e), variant: "destructive" });
+                }
+              }}
+            >
+              <Library className="h-3.5 w-3.5" /> Save to library
+            </Button>
             <Button
               size="sm"
               variant="outline"
