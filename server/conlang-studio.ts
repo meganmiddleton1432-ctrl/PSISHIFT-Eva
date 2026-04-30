@@ -2712,7 +2712,19 @@ function getStyleFamily(inspirations: string[]): StyleFamily {
   const highest = top[1];
   const winners = (Object.entries(scores) as [StyleFamily, number][]).filter(([,v]) => v === highest && v > 0);
   if (winners.length > 1) return 'mixed';
-  return highest > 0 ? top[0] : 'latin';
+  // Even when a single family wins, if the user picked 2+ inspirations from
+  // an "alphabetic" tradition (slavic / runic / celtic / latin / polynesian
+  // / african), route through 'mixed' so the alphabet draws from multiple
+  // complementary generators. Without this, picking Russian + Polish +
+  // Ukrainian would render every glyph through `slavicChar` only and the
+  // 40 characters all looked like the same triangular silhouette. CJK /
+  // Indic / Arabic / Sea-Asia stay single-family because their scripts
+  // really are visually homogeneous and mixing them would feel wrong.
+  const winner = top[0];
+  if (highest >= 2 && (winner === 'slavic' || winner === 'runic' || winner === 'celtic' || winner === 'latin' || winner === 'polynesian' || winner === 'african')) {
+    return 'mixed';
+  }
+  return highest > 0 ? winner : 'latin';
 }
 
 // ── Per-language style differentiation ─────────────────────────────────────
@@ -3107,8 +3119,13 @@ function rotateStrokes180(strokes: ConlangStroke[]): ConlangStroke[] {
 // Resolve the actual char-generator family for an index, including the
 // per-index family rotation done by the 'mixed' branch (so dedup tracks
 // each sub-family independently and overflow transforms apply correctly).
-function effectiveFamilyForIndex(family: string, index: number, inspirations: string[]): string {
-  if (family !== 'mixed') return family;
+// Single source of truth for the ordered family list used by the 'mixed'
+// branch. Both the actual symbol generator AND the dedup bookkeeping must
+// see the SAME list, otherwise dedup tracks one family while glyphs are
+// drawn from another and the duplicate-suppression / overflow-round
+// transforms misfire. Returns family-name strings (matching the keys
+// `familyTemplateCount` understands).
+function resolveMixedFamilies(inspirations: string[]): string[] {
   const insp = inspirations.map(i => i.toLowerCase());
   const any = (arr: string[]) => arr.some(k => insp.includes(k));
   const subs: string[] = [];
@@ -3122,7 +3139,28 @@ function effectiveFamilyForIndex(family: string, index: number, inspirations: st
   if (any(['welsh','irish','gaelic','scottish','cornish','breton','manx','ogham'])) subs.push('celtic');
   if (any(['hawaiian','maori','samoan','tongan','tahitian','fijian','marshallese','rapanui','niuean','tongareva','cree'])) subs.push('polynesian');
   if (any(['swahili','zulu','yoruba','xhosa','igbo','hausa','akan','wolof','somali','tigrinya','shona','kikuyu','sotho','tswana',"ge'ez",'geez','tifinagh','vai','bamum','mende'])) subs.push('african');
-  if (subs.length === 0) return 'latin';
+  if (subs.length === 0) subs.push('latin');
+  // When only ONE alphabetic-tradition family was matched (e.g. Russian +
+  // Polish + Ukrainian — all slavic), pad with up to 2 complementary
+  // generators so the alphabet renders with visible variety. Mirror of the
+  // padding logic in `generateSymbolSVG` — must stay in sync.
+  if (subs.length === 1) {
+    const only = subs[0];
+    const alphabetic = ['latin','slavic','runic','celtic','polynesian','african'];
+    if (alphabetic.includes(only)) {
+      for (const cand of alphabetic) {
+        if (subs.length >= 3) break;
+        if (cand === only) continue;
+        subs.push(cand);
+      }
+    }
+  }
+  return subs;
+}
+
+function effectiveFamilyForIndex(family: string, index: number, inspirations: string[]): string {
+  if (family !== 'mixed') return family;
+  const subs = resolveMixedFamilies(inspirations);
   return subs[index % subs.length];
 }
 
@@ -3264,7 +3302,19 @@ export function generateSymbolSVG(
              'somali','tigrinya','shona','kikuyu','sotho','tswana',
              "ge'ez",'geez','tifinagh','vai','bamum','mende'])) families.push(africanChar);
     if (families.length === 0) families.push(latinChar);
-    strokes = families[index % families.length](tpl, rnd);
+    // Use the shared `resolveMixedFamilies` ordering as the source of truth
+    // so the actual generator picked here matches what `effectiveFamilyForIndex`
+    // tells the dedup tracker. Without this the two could disagree (e.g.
+    // dedup thinks "slavic" while we draw from latinChar) and cause wrong
+    // overflow-round transforms or duplicate glyphs.
+    const familyByName: Record<string, (t: number, r: () => number) => ConlangStroke[]> = {
+      cjk: cjkChar, indic: indicChar, arabic: arabicChar, slavic: slavicChar,
+      runic: runicChar, celtic: celticChar, polynesian: polynesianChar,
+      african: africanChar, seasia: seasiaChar, latin: latinChar,
+    };
+    const resolved = resolveMixedFamilies(inspirations).map(n => familyByName[n] ?? latinChar);
+    const orderedFamilies = resolved.length > 0 ? resolved : families;
+    strokes = orderedFamilies[index % orderedFamilies.length](tpl, rnd);
   } else {
     strokes = latinChar(tpl, rnd);
   }
@@ -3653,16 +3703,55 @@ function composeForStyle(
       return out;
     }
     case 'alphabetic': {
-      // Single phoneme: just a baseline tick to ground the glyph. Length
-      // and position varies per glyph so Latin-style alphabets don't all
-      // sit on the exact same dash.
-      const x1 = 18 + Math.floor(rnd() * 14); // 18..31
-      const x2 = 70 + Math.floor(rnd() * 14); // 70..83
-      const y  = 92 + Math.floor(rnd() * 4);  // 92..95
-      return [
-        ...strokes,
-        { type: 'line', x1, y1: y, x2, y2: y, weight: 'medium' },
-      ];
+      // Slavic / Latin / Greek alphabets in real life carry rich diacritic
+      // variety: the dot of Polish ż, the comma below ą / ę (ogonek), the
+      // double-acute of Hungarian ő, the ring of Czech ů, the breve of
+      // Slovak ň, the underline of Ukrainian і, the kreska of Polish ć.
+      // Picking ONE pattern (a baseline tick) made every glyph in a Slavic
+      // mix look like the same triangle plus a dash. We now rotate per
+      // glyph through 8 distinct ornament patterns so the alphabet visibly
+      // varies across the board, and a Russian + Polish + Ukrainian blend
+      // delivers genuinely different shapes for each character.
+      const out: ConlangStroke[] = [...strokes];
+      const pattern = Math.floor(rnd() * 8);
+      const jx = (a: number, b: number) => a + Math.floor(rnd() * (b - a));
+      switch (pattern) {
+        case 0: { // continuous baseline bar (the original — kept as 1 of 8)
+          out.push({ type: 'line', x1: jx(18, 28), y1: jx(92, 96), x2: jx(72, 84), y2: jx(92, 96), weight: 'medium' });
+          break;
+        }
+        case 1: { // ogonek: small comma-hook below center
+          out.push({ type: 'curve', x1: 48, y1: 90, x2: 56, y2: 100, cx: 60, cy: 92, weight: 'medium' });
+          break;
+        }
+        case 2: { // dot above (Polish ż / Czech ė)
+          out.push({ type: 'dot', cx: jx(44, 56), cy: jx(6, 12), r: 3 });
+          break;
+        }
+        case 3: { // double-acute / kreska pair above
+          out.push({ type: 'line', x1: 38, y1: 4, x2: 44, y2: 12, weight: 'thick' });
+          out.push({ type: 'line', x1: 56, y1: 4, x2: 62, y2: 12, weight: 'thick' });
+          break;
+        }
+        case 4: { // ring above (Czech ů)
+          out.push({ type: 'loop', cx: 50, cy: 8, r: 4, weight: 'medium' });
+          break;
+        }
+        case 5: { // breve above (Slovak / Belarusian й)
+          out.push({ type: 'arc', cx: 50, cy: 6, r: 9, startAngle: -160, endAngle: -20, weight: 'medium' });
+          break;
+        }
+        case 6: { // descender slash through baseline (Polish ł)
+          out.push({ type: 'line', x1: 30, y1: 88, x2: 70, y2: 96, weight: 'thick' });
+          break;
+        }
+        case 7: { // two short baseline ticks (instead of one bar)
+          out.push({ type: 'line', x1: 22, y1: 94, x2: 36, y2: 94, weight: 'medium' });
+          out.push({ type: 'line', x1: 64, y1: 94, x2: 78, y2: 94, weight: 'medium' });
+          break;
+        }
+      }
+      return out;
     }
     case 'cuneiform': {
       // Sumerian / Akkadian cuneiform: a cluster of 4-7 wedge marks
