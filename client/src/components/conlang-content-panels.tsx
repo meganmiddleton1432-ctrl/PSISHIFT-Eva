@@ -46,7 +46,7 @@ function EmptyConlangState({ message, what }: { message: string; what: string })
             Open the Dictionary tab and click "Generate dictionary" to unlock {what}.
           </p>
         ) : (
-          <Link href="/conlang-studio">
+          <Link href="/conlang-studio?tab=dictionary">
             <Button size="sm" className="gap-1.5 mt-2" data-testid={`button-go-studio-${what}`}>
               <Sparkles className="h-3.5 w-3.5" /> Open Conlang Studio
             </Button>

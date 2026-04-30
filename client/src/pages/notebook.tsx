@@ -978,14 +978,16 @@ function ChatPanel() {
 }
 
 // ── Shared empty state ────────────────────────────────────────────────────
-function EmptyConlangState({ message, what }: { message: string; what: string }) {
+// Optional `tab` deep-links the recovery CTA to a specific Studio tab.
+function EmptyConlangState({ message, what, tab }: { message: string; what: string; tab?: string }) {
+  const href = tab ? `/conlang-studio?tab=${tab}` : "/conlang-studio";
   return (
     <div className="flex-1 flex items-center justify-center p-6" data-testid={`empty-${what}`}>
       <div className="max-w-md text-center space-y-3">
         <Sparkles className="h-10 w-10 mx-auto text-violet-400/60" />
         <h2 className="text-base font-semibold">No {what} yet</h2>
         <p className="text-sm text-muted-foreground">{message}</p>
-        <Link href="/conlang-studio">
+        <Link href={href}>
           <Button size="sm" className="gap-1.5 mt-2" data-testid={`button-go-studio-${what}`}>
             <Sparkles className="h-3.5 w-3.5" /> Open Conlang Studio
           </Button>
@@ -1009,7 +1011,7 @@ function AlphabetPanel({ studio, loading }: { studio?: ConlangStudioData; loadin
   if (loading) return <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
   const symbols = studio?.symbols ?? [];
   if (symbols.length === 0) {
-    return <EmptyConlangState what="alphabet" message="Generate your conlang's symbols in the studio first, then they'll show up here." />;
+    return <EmptyConlangState what="alphabet" tab="alphabet" message="Generate your conlang's symbols in the studio first, then they'll show up here." />;
   }
   return (
     <ScrollArea className="flex-1">
@@ -1371,7 +1373,7 @@ function DictionaryPanel({ studio, loading }: { studio?: ConlangStudioData; load
   }, [dict, level, q]);
   if (loading) return <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
   if (dict.length === 0) {
-    return <EmptyConlangState what="dictionary" message="Generate your conlang's dictionary in the studio first, then every word will show up here for browsing and search." />;
+    return <EmptyConlangState what="dictionary" tab="dictionary" message="Generate your conlang's dictionary in the studio first, then every word will show up here for browsing and search." />;
   }
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -1445,7 +1447,7 @@ function PhrasesPanel({ studio, loading }: { studio?: ConlangStudioData; loading
 
   if (loading) return <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
   if (!studio || dict.length === 0) {
-    return <EmptyConlangState what="phrases" message="The Phrases panel translates everyday English sentences into your conlang. Generate the dictionary first so the translator has words to work with." />;
+    return <EmptyConlangState what="phrases" tab="dictionary" message="The Phrases panel translates everyday English sentences into your conlang. Generate the dictionary first so the translator has words to work with." />;
   }
 
   const translateCategory = async (catId: string, phrases: string[]) => {
@@ -1526,7 +1528,7 @@ function ParticlesPanel({ studio, loading }: { studio?: ConlangStudioData; loadi
   if (loading) return <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
   const particles = studio?.particles ?? [];
   if (particles.length === 0) {
-    return <EmptyConlangState what="particles" message="Particles (sentence-final tags, suffixes, mood markers) are generated from the studio's grammar wizard. Build your grammar there first and they'll appear here." />;
+    return <EmptyConlangState what="particles" tab="grammar" message="Particles (sentence-final tags, suffixes, mood markers) are generated from the studio's grammar wizard. Build your grammar there first and they'll appear here." />;
   }
   const symMap = new Map((studio?.symbols ?? []).map(s => [s.id, s]));
   return (

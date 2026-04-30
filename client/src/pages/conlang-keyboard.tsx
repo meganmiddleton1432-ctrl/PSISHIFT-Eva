@@ -353,7 +353,7 @@ export default function ConlangKeyboard() {
     );
   }
 
-  // No saved language at all? Send them to the studio first.
+  // No saved language at all? Send them straight to the Alphabet tab.
   if (symbols.length === 0) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-8 text-center">
@@ -362,7 +362,7 @@ export default function ConlangKeyboard() {
           Build and save your alphabet (and ideally a dictionary) in the studio first — then come back here to chat
           with Eva using it.
         </p>
-        <Link href="/conlang-studio">
+        <Link href="/conlang-studio?tab=alphabet">
           <Button data-testid="link-studio-from-empty">Open Conlang Studio</Button>
         </Link>
       </div>
