@@ -2253,12 +2253,21 @@ export async function registerRoutes(
     app.post('/api/saved-conlangs', isAuthenticated, async (req: any, res) => {
       try {
         const userId = req.user.claims.sub;
-        const studio = req.body?.studio;
-        if (!studio || typeof studio !== 'object' || !Array.isArray(studio.symbols)) {
+        // Lightweight body validator. We don't use insertSavedConlangSchema
+        // here because the client only sends user-provided fields (name,
+        // studio, isPublic) and we derive counts/userId on the server.
+        const body = z.object({
+          name: z.string().max(80).optional(),
+          studio: z.object({}).passthrough(),
+          isPublic: z.boolean().optional(),
+        }).safeParse(req.body);
+        if (!body.success) return res.status(400).json({ error: 'Invalid body', details: body.error.flatten() });
+        const studio = body.data.studio as any;
+        if (!Array.isArray(studio.symbols)) {
           return res.status(400).json({ error: 'Invalid studio payload' });
         }
-        const name = String(req.body?.name ?? studio.languageName ?? 'Untitled').slice(0, 80);
-        const isPublic = req.body?.isPublic !== false; // public by default
+        const name = String(body.data.name ?? studio.languageName ?? 'Untitled').slice(0, 80);
+        const isPublic = body.data.isPublic !== false; // public by default
         const inspirations: string[] = Array.isArray(studio.inspirations) ? studio.inspirations.slice(0, 12) : [];
         const symbolCount = Array.isArray(studio.symbols) ? studio.symbols.length : 0;
         const wordCount = Array.isArray(studio.dictionary) ? studio.dictionary.length : 0;

@@ -1246,18 +1246,16 @@ function SavedLanguagesSidebar({
   });
   const myList = mineQuery.data?.languages ?? [];
   const exploreList = exploreQuery.data?.languages ?? [];
+  const qc = useQueryClient();
 
-  // One-time localStorage → server migration. If the user has saved
-  // languages in their old browser library and nothing on the server yet,
-  // upload them so the cross-device list is complete on day one.
+  // One-time localStorage → server migration. We track per-entry success so
+  // a transient failure on one upload doesn't permanently block migration of
+  // the others on the next page load. Migrated entries default to PRIVATE
+  // because they were saved before the "share publicly" concept existed —
+  // the user can flip them public later from their library.
   useEffect(() => {
     if (mineQuery.isLoading || mineQuery.isError) return;
     if (typeof window === "undefined") return;
-    if (localStorage.getItem(MIGRATED_FLAG) === "1") return;
-    if ((mineQuery.data?.languages?.length ?? 0) > 0) {
-      localStorage.setItem(MIGRATED_FLAG, "1");
-      return;
-    }
     let oldLib: { languages: { id: string; savedAt: number; studio: any }[] } | null = null;
     try {
       const raw = localStorage.getItem(LIBRARY_KEY);
@@ -1266,28 +1264,38 @@ function SavedLanguagesSidebar({
         if (parsed && Array.isArray(parsed.languages)) oldLib = parsed;
       }
     } catch { /* ignore */ }
-    if (!oldLib?.languages?.length) {
-      localStorage.setItem(MIGRATED_FLAG, "1");
-      return;
-    }
+    if (!oldLib?.languages?.length) return;
+    let migratedSet: Set<string>;
+    try {
+      const raw = localStorage.getItem(MIGRATED_FLAG);
+      migratedSet = new Set<string>(raw ? JSON.parse(raw) : []);
+    } catch { migratedSet = new Set<string>(); }
+    const pending = oldLib.languages.filter(e => !migratedSet.has(e.id));
+    if (!pending.length) return;
     (async () => {
-      for (const entry of oldLib!.languages) {
+      let any = false;
+      for (const entry of pending) {
         try {
-          await apiRequest("POST", "/api/saved-conlangs", {
+          const r = await apiRequest("POST", "/api/saved-conlangs", {
             name: entry.studio?.languageName ?? "Untitled",
             studio: entry.studio,
-            isPublic: true,
+            isPublic: false,
           });
-        } catch { /* skip individual failures */ }
+          if (r.ok) {
+            migratedSet.add(entry.id);
+            any = true;
+            // Persist after each success so partial progress survives.
+            localStorage.setItem(MIGRATED_FLAG, JSON.stringify([...migratedSet]));
+          }
+        } catch { /* leave for next attempt */ }
       }
-      localStorage.setItem(MIGRATED_FLAG, "1");
-      qc.invalidateQueries({ queryKey: ["/api/saved-conlangs"] });
-      qc.invalidateQueries({ queryKey: ["/api/saved-conlangs/explore"] });
+      if (any) {
+        qc.invalidateQueries({ queryKey: ["/api/saved-conlangs"] });
+        qc.invalidateQueries({ queryKey: ["/api/saved-conlangs/explore"] });
+      }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mineQuery.isLoading, mineQuery.isError]);
-
-  const qc = useQueryClient();
 
   const saveCurrent = async () => {
     if (!currentStudio?.languageName) {
