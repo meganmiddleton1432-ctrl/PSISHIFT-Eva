@@ -128,7 +128,7 @@ export interface ConlangStudioData {
  *  v6: re-compile every existing svgPath through the updated
  *  `compileSvgPath` so big hollow placeholder rings/loops are converted
  *  into stylized petal-clusters and open curls. */
-const GLYPH_COMPLEXITY_VERSION = 7;
+export const GLYPH_COMPLEXITY_VERSION = 7;
 
 // ── Persistence ────────────────────────────────────────────────────────────
 
@@ -754,8 +754,15 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
 
   const family = getStyleFamily(data.inspirations || []);
   const hint   = getStyleHint(family, data.inspirations || []);
-  const scriptStyle = data.scriptStyle || 'logographic';
   const inspirations = data.inspirations || [];
+  // Resolve 'auto' (or empty) into a concrete style here too so the v4→v5
+  // migration emits the same overlay generateSymbolSVG would have. Without
+  // this, an auto studio falls through composeForStyle's default and never
+  // gets its cuneiform / kana / hangul / mayan-block / square-hebrew layer.
+  const rawStyle = data.scriptStyle || 'logographic';
+  const scriptStyle = (rawStyle === 'auto')
+    ? pickAutoScriptStyle(inspirations)
+    : rawStyle;
   const newSymbols = data.symbols.map((sym, idx) => {
     if (!sym.strokes || sym.strokes.length === 0) return sym;
     let next = sym.strokes;
@@ -1051,6 +1058,7 @@ export async function evaDesignLanguage(input: {
   const allowedScripts = [
     'logographic', 'syllabic', 'alphabetic', 'abugida', 'devanagari',
     'abjad', 'featural', 'pictographic', 'runic', 'cursive', 'hieroglyphic',
+    'cuneiform', 'kana', 'hangul', 'mayan-block', 'square-hebrew',
   ];
   const allowedOrders = ['SOV', 'SVO', 'VSO', 'VOS', 'OSV', 'OVS'];
   const allowedModifiers = [...EVA_SCRIPT_MODIFIERS];
@@ -2892,6 +2900,85 @@ function applyStyleHint(strokes: ConlangStroke[], hint: StyleHint): ConlangStrok
   });
 }
 
+// Map each inspiration to the script style that best matches its real
+// historical writing system. Used by `pickAutoScriptStyle` and `auto` mode
+// so that picking e.g. "Sumerian" yields cuneiform glyphs without forcing
+// the user to also manually pick the matching style.
+const INSPIRATION_TO_SCRIPT: Record<string, string> = {
+  // Logographic CJK
+  'chinese':'logographic','mandarin':'logographic','cantonese':'logographic',
+  'nüshu':'logographic','nushu':'logographic','tangut':'logographic','yi':'logographic',
+  // Japanese - flowing kana (distinct from hanzi block strokes)
+  'japanese':'kana',
+  // Korean - hangul block
+  'korean':'hangul',
+  // Devanagari-family Brahmic
+  'sanskrit':'devanagari','hindi':'devanagari','marathi':'devanagari','nepali':'devanagari',
+  // Generic abugida (Brahmic, no top bar)
+  'tamil':'abugida','bengali':'abugida','punjabi':'abugida','telugu':'abugida',
+  'malayalam':'abugida','sinhala':'abugida','gujarati':'abugida','kannada':'abugida',
+  'odia':'abugida','assamese':'abugida','brahmi':'abugida','kharosthi':'abugida',
+  'tibetan':'abugida','burmese':'abugida','khmer':'abugida','thai':'abugida','lao':'abugida',
+  'javanese':'abugida','balinese':'abugida','baybayin':'abugida','ge\'ez':'abugida','geez':'abugida',
+  // Square-block Hebrew + similar
+  'hebrew':'square-hebrew','aramaic':'square-hebrew','yiddish':'square-hebrew',
+  // Arabic-script (cursive abjad)
+  'arabic':'cursive','persian':'cursive','urdu':'cursive','pashto':'cursive','kurdish':'cursive',
+  'sindhi':'cursive','uyghur':'cursive','syriac':'cursive',
+  // Older abjads (consonant-only, no cursive base)
+  'phoenician':'abjad','akkadian':'cuneiform',
+  // Cuneiform tradition
+  'sumerian':'cuneiform','cuneiform':'cuneiform',
+  // Egyptian-tradition pictographic
+  'egyptian hieroglyphs':'hieroglyphic','coptic':'hieroglyphic',
+  // Mayan / Linear / pre-Columbian
+  'mayan':'mayan-block','linear b':'mayan-block',
+  // Cyrillic / Greek / European alphabets
+  'russian':'alphabetic','ukrainian':'alphabetic','polish':'alphabetic','czech':'alphabetic',
+  'serbian':'alphabetic','bulgarian':'alphabetic','macedonian':'alphabetic',
+  'belarusian':'alphabetic','slovak':'alphabetic','slovenian':'alphabetic','croatian':'alphabetic',
+  'greek':'alphabetic','latin':'alphabetic','italian':'alphabetic','spanish':'alphabetic',
+  'french':'alphabetic','portuguese':'alphabetic','romanian':'alphabetic','catalan':'alphabetic',
+  'german':'alphabetic','dutch':'alphabetic','norwegian':'alphabetic','swedish':'alphabetic',
+  'danish':'alphabetic','icelandic':'alphabetic','finnish':'alphabetic','estonian':'alphabetic',
+  'hungarian':'alphabetic','turkish':'alphabetic','basque':'alphabetic','albanian':'alphabetic',
+  'esperanto':'alphabetic','vietnamese':'alphabetic',
+  'armenian':'alphabetic','georgian':'alphabetic','glagolitic':'alphabetic',
+  // Runic
+  'old norse':'runic','old english':'runic','anglo-saxon':'runic','gothic':'runic',
+  // Celtic / ogham
+  'ogham':'runic','welsh':'alphabetic','irish':'alphabetic','scottish gaelic':'alphabetic',
+  // Mongolian (vertical cursive)
+  'mongolian':'cursive','manchu':'cursive',
+  // West-African scripts (syllabic / featural)
+  'vai':'syllabic','bamum':'syllabic','mende':'syllabic',
+  'n\'ko':'cursive','adlam':'cursive','tifinagh':'runic',
+  // North American syllabaries
+  'cherokee':'syllabic','cree':'syllabic','inuktitut':'syllabic',
+  // Other
+  'amharic':'abugida','somali':'alphabetic','swahili':'alphabetic','zulu':'alphabetic',
+  'xhosa':'alphabetic','yoruba':'alphabetic','hausa':'alphabetic','igbo':'alphabetic',
+  'wolof':'alphabetic','navajo':'alphabetic','quechua':'alphabetic','nahuatl':'alphabetic',
+  'guarani':'alphabetic','hawaiian':'alphabetic','maori':'alphabetic','samoan':'alphabetic',
+  'tongan':'alphabetic','fijian':'alphabetic','tahitian':'alphabetic','chamorro':'alphabetic',
+  'etruscan':'alphabetic',
+};
+
+// Picks the most representative real-world script style for a set of
+// inspirations. Used when scriptStyle is 'auto' or unset. Falls back to
+// 'logographic' if no inspiration has a known mapping.
+export function pickAutoScriptStyle(inspirations: string[]): string {
+  if (!inspirations || inspirations.length === 0) return 'logographic';
+  const counts: Record<string, number> = {};
+  for (const raw of inspirations) {
+    const k = raw.toLowerCase().trim();
+    const style = INSPIRATION_TO_SCRIPT[k];
+    if (style) counts[style] = (counts[style] ?? 0) + 1;
+  }
+  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  return sorted[0]?.[0] ?? 'logographic';
+}
+
 export function generateSymbolSVG(
   index: number,
   inspirations: string[],
@@ -2899,6 +2986,12 @@ export function generateSymbolSVG(
   scriptModifier?: string,
   regenSeed = 0,
 ): { strokes: ConlangStroke[]; svgPath: string } {
+  // Resolve 'auto' (or empty) into a concrete style based on the inspirations
+  // chosen. This is the default in the UI - user picks "Sumerian" and gets
+  // cuneiform glyphs without needing to also manually pick the script style.
+  if (!scriptStyle || scriptStyle === 'auto') {
+    scriptStyle = pickAutoScriptStyle(inspirations);
+  }
   const family = getStyleFamily(inspirations);
   const offset = inspirationOffset(family, inspirations);
   const hint   = getStyleHint(family, inspirations);
@@ -2917,17 +3010,22 @@ export function generateSymbolSVG(
   // Each script style maps to a unique salt so changing the style
   // deterministically rotates template selection AND varies stroke jitter,
   // giving fully different glyphs (not truncated versions of the same one).
-  const styleSalt = scriptStyle === 'syllabic'     ? 12491
-                  : scriptStyle === 'alphabetic'   ? 27361
-                  : scriptStyle === 'abugida'      ? 41213
-                  : scriptStyle === 'devanagari'   ? 33863
-                  : scriptStyle === 'abjad'        ? 53947
-                  : scriptStyle === 'featural'     ? 67421
-                  : scriptStyle === 'pictographic' ? 71993
-                  : scriptStyle === 'runic'        ? 88817
-                  : scriptStyle === 'cursive'      ? 91291
-                  : scriptStyle === 'hieroglyphic' ? 97127
-                  : 0; // logographic
+  const styleSalt = scriptStyle === 'syllabic'      ? 12491
+                  : scriptStyle === 'alphabetic'    ? 27361
+                  : scriptStyle === 'abugida'       ? 41213
+                  : scriptStyle === 'devanagari'    ? 33863
+                  : scriptStyle === 'abjad'         ? 53947
+                  : scriptStyle === 'featural'      ? 67421
+                  : scriptStyle === 'pictographic'  ? 71993
+                  : scriptStyle === 'runic'         ? 88817
+                  : scriptStyle === 'cursive'       ? 91291
+                  : scriptStyle === 'hieroglyphic'  ? 97127
+                  : scriptStyle === 'cuneiform'     ? 103993
+                  : scriptStyle === 'kana'          ? 108881
+                  : scriptStyle === 'hangul'        ? 112141
+                  : scriptStyle === 'mayan-block'   ? 116737
+                  : scriptStyle === 'square-hebrew' ? 122071
+                  : 0; // logographic / auto (auto resolves below)
   const tpl = index + offset + styleSalt + regenSalt;
   const rnd = seededRng(index * 6521 + 98317 + offset + styleSalt + regenSalt);
 
@@ -3369,6 +3467,181 @@ function composeForStyle(
         ...strokes,
         { type: 'line', x1, y1: y, x2, y2: y, weight: 'medium' },
       ];
+    }
+    case 'cuneiform': {
+      // Sumerian / Akkadian cuneiform: a cluster of 4-7 wedge marks
+      // arranged in a small pyramid / row / column pattern. Real cuneiform
+      // letters are pure compositions of wedges pressed into clay - no
+      // curves, no continuous lines. We discard the body strokes entirely
+      // and emit only wedges, varying the cluster shape per glyph.
+      const out: ConlangStroke[] = [];
+      const cluster = Math.floor(rnd() * 4); // 4 patterns
+      const wedgeCount = 4 + Math.floor(rnd() * 4); // 4..7 wedges
+      const wedgePositions: Array<[number, number, number]> = [];
+      if (cluster === 0) {
+        // Pyramid: 3 across the top, 2 in the middle, 1 at bottom
+        const rows = [[20, 50, 80], [30, 70], [50]];
+        for (const [ri, row] of rows.entries()) {
+          for (const x of row) wedgePositions.push([x, 22 + ri * 24, 7]);
+        }
+      } else if (cluster === 1) {
+        // Horizontal row: 4-5 wedges across the middle
+        const n = 4 + Math.floor(rnd() * 2);
+        for (let i = 0; i < n; i++) wedgePositions.push([18 + (64 * i) / (n - 1), 50, 8]);
+      } else if (cluster === 2) {
+        // Vertical column: 3-4 wedges + 1-2 angled
+        const n = 3 + Math.floor(rnd() * 2);
+        for (let i = 0; i < n; i++) wedgePositions.push([35, 22 + (56 * i) / (n - 1), 9]);
+        wedgePositions.push([72, 30, 7]);
+        if (rnd() < 0.5) wedgePositions.push([72, 70, 7]);
+      } else {
+        // Asymmetric cluster: random scatter of 5-6 wedges
+        for (let i = 0; i < wedgeCount; i++) {
+          wedgePositions.push([22 + Math.floor(rnd() * 56), 22 + Math.floor(rnd() * 56), 6 + Math.floor(rnd() * 4)]);
+        }
+      }
+      for (const [cx, cy, r] of wedgePositions) {
+        // Each "wedge" = 3 short lines forming an arrowhead pointing right
+        const tipX = cx + r;
+        out.push({ type: 'line', x1: cx - r, y1: cy - r * 0.7, x2: tipX, y2: cy, weight: 'thick' });
+        out.push({ type: 'line', x1: cx - r, y1: cy + r * 0.7, x2: tipX, y2: cy, weight: 'thick' });
+        out.push({ type: 'line', x1: cx - r, y1: cy - r * 0.7, x2: cx - r, y2: cy + r * 0.7, weight: 'medium' });
+      }
+      return out;
+    }
+    case 'kana': {
+      // Japanese hiragana: 2-4 flowing brush curves with a characteristic
+      // soft start, swelling middle, and tapered exit. We KEEP the body
+      // strokes (so the family generator's structure is preserved) and
+      // add 1-3 flowing tail curls + an optional separator dot. Distinct
+      // from logographic by the brush-flow tails and from syllabic by
+      // never adding an under-bar.
+      const out: ConlangStroke[] = [...strokes];
+      const tailCount = 1 + Math.floor(rnd() * 3); // 1..3 brush tails
+      for (let i = 0; i < tailCount; i++) {
+        const startX = 20 + Math.floor(rnd() * 60);
+        const startY = 20 + Math.floor(rnd() * 30);
+        const endX   = startX + 10 + Math.floor(rnd() * 30);
+        const endY   = startY + 30 + Math.floor(rnd() * 20);
+        const ctrlX  = startX + 20 + Math.floor(rnd() * 10);
+        const ctrlY  = startY - 8 + Math.floor(rnd() * 16);
+        out.push({
+          type: 'curve',
+          x1: startX, y1: startY,
+          x2: endX,   y2: endY,
+          cx: ctrlX,  cy: ctrlY,
+          weight: i === 0 ? 'thick' : 'medium',
+        });
+      }
+      // Optional small dakuten/handakuten dot top-right (~25%)
+      if (rnd() < 0.25) {
+        out.push({ type: 'mark', shape: 'dot', cx: 88 + Math.floor(rnd() * 6), cy: 14 + Math.floor(rnd() * 6), r: 1.8 });
+      }
+      return out;
+    }
+    case 'hangul': {
+      // Korean hangul: a tight square block formed by 2-3 consonant+vowel
+      // jamo arranged in one of the canonical layouts (left+right,
+      // top+bottom, top+bottom+bottom). The body strokes are kept SMALL
+      // and tucked inside the block. The defining feature is the
+      // segmented internal divider that separates jamo regions.
+      const out: ConlangStroke[] = [];
+      const layout = Math.floor(rnd() * 3);
+      // Outer block boundary (light, not a full frame): top + bottom edges
+      // hint at the block without enclosing it like a featural box.
+      out.push({ type: 'line', x1: 12, y1: 14, x2: 88, y2: 14, weight: 'medium' });
+      out.push({ type: 'line', x1: 12, y1: 86, x2: 88, y2: 86, weight: 'medium' });
+      if (layout === 0) {
+        // Left+right (CV): vertical divider at center, body strokes centered
+        out.push({ type: 'line', x1: 50, y1: 18, x2: 50, y2: 82, weight: 'thin' });
+        // Add a small left jamo stroke (consonant) + right jamo stroke (vowel)
+        out.push({ type: 'line', x1: 22, y1: 50, x2: 42, y2: 50, weight: 'thick' });
+        out.push({ type: 'line', x1: 70, y1: 26, x2: 70, y2: 74, weight: 'thick' });
+      } else if (layout === 1) {
+        // Top+bottom (CV stacked): horizontal divider, jamo above and below
+        out.push({ type: 'line', x1: 18, y1: 50, x2: 82, y2: 50, weight: 'thin' });
+        out.push({ type: 'line', x1: 26, y1: 32, x2: 74, y2: 32, weight: 'thick' });
+        out.push({ type: 'line', x1: 50, y1: 58, x2: 50, y2: 78, weight: 'thick' });
+      } else {
+        // Top+bottom+bottom (CVC): two horizontal dividers, three jamo
+        out.push({ type: 'line', x1: 18, y1: 40, x2: 82, y2: 40, weight: 'thin' });
+        out.push({ type: 'line', x1: 18, y1: 66, x2: 82, y2: 66, weight: 'thin' });
+        out.push({ type: 'line', x1: 26, y1: 26, x2: 74, y2: 26, weight: 'thick' });
+        out.push({ type: 'line', x1: 50, y1: 46, x2: 50, y2: 60, weight: 'thick' });
+        out.push({ type: 'line', x1: 30, y1: 76, x2: 70, y2: 76, weight: 'thick' });
+      }
+      // Tuck the body strokes (scaled small) inside the block as a subtle
+      // accent so each glyph still varies even when the block layout repeats.
+      for (const s of strokes.slice(0, 2)) {
+        out.push(s);
+      }
+      return out;
+    }
+    case 'mayan-block': {
+      // Mayan glyph block: a rounded square cartouche with 1-3 internal
+      // "eye" dots and an optional small accent at one corner. Real Mayan
+      // glyphs are dense rounded blocks crammed with small interior shapes.
+      const out: ConlangStroke[] = [...strokes];
+      // Rounded block frame (4 sides + 4 corner arcs)
+      out.push({ type: 'line', x1: 16, y1: 8, x2: 84, y2: 8, weight: 'thick' });
+      out.push({ type: 'line', x1: 16, y1: 92, x2: 84, y2: 92, weight: 'thick' });
+      out.push({ type: 'line', x1: 8, y1: 16, x2: 8, y2: 84, weight: 'thick' });
+      out.push({ type: 'line', x1: 92, y1: 16, x2: 92, y2: 84, weight: 'thick' });
+      out.push({ type: 'arc', cx: 16, cy: 16, r: 8, startAngle: 180, endAngle: 270, weight: 'thick' });
+      out.push({ type: 'arc', cx: 84, cy: 16, r: 8, startAngle: 270, endAngle: 360, weight: 'thick' });
+      out.push({ type: 'arc', cx: 84, cy: 84, r: 8, startAngle: 0,   endAngle: 90,  weight: 'thick' });
+      out.push({ type: 'arc', cx: 16, cy: 84, r: 8, startAngle: 90,  endAngle: 180, weight: 'thick' });
+      // Interior eye dots (1-3) at varying positions
+      const eyeCount = 1 + Math.floor(rnd() * 3);
+      for (let i = 0; i < eyeCount; i++) {
+        out.push({
+          type: 'mark', shape: 'ring',
+          cx: 26 + Math.floor(rnd() * 48),
+          cy: 26 + Math.floor(rnd() * 48),
+          r: 3 + Math.floor(rnd() * 2),
+        });
+      }
+      // Occasional small triangle accent at a corner
+      if (rnd() < 0.4) {
+        const cx = rnd() < 0.5 ? 22 : 78;
+        const cy = rnd() < 0.5 ? 22 : 78;
+        out.push({ type: 'mark', shape: 'wedge', cx, cy, r: 3 });
+      }
+      return out;
+    }
+    case 'square-hebrew': {
+      // Hebrew square script: a strong horizontal top "roof" stroke, a
+      // squared body, and 1-2 small nikud (vowel point) dots BELOW the
+      // letter. Distinct from generic abjad by the horizontal roof and
+      // square footprint.
+      const out: ConlangStroke[] = [];
+      // Bold horizontal roof at the top (the hallmark of Hebrew letters
+      // like ה / ר / ת / ב — every letter has this top edge).
+      out.push({ type: 'line', x1: 14, y1: 18, x2: 86, y2: 18, weight: 'thick' });
+      // Optional small left or right "tag" / serif descending from the roof
+      const tagSide = Math.floor(rnd() * 3); // 0 left, 1 right, 2 none
+      if (tagSide === 0) {
+        out.push({ type: 'line', x1: 14, y1: 18, x2: 14, y2: 28, weight: 'medium' });
+      } else if (tagSide === 1) {
+        out.push({ type: 'line', x1: 86, y1: 18, x2: 86, y2: 28, weight: 'medium' });
+      }
+      // Body strokes from the family generator, shifted DOWN slightly so
+      // they hang from the roof
+      out.push(...strokes);
+      // Nikud (vowel point) dots underneath the letter
+      const nikudCount = Math.floor(rnd() * 3); // 0..2 dots
+      const nikudY = 92;
+      if (nikudCount === 1) {
+        out.push({ type: 'mark', shape: 'dot', cx: 50, cy: nikudY, r: 1.8 });
+      } else if (nikudCount === 2) {
+        out.push({ type: 'mark', shape: 'dot', cx: 38, cy: nikudY, r: 1.6 });
+        out.push({ type: 'mark', shape: 'dot', cx: 62, cy: nikudY, r: 1.6 });
+      }
+      // Optional final-form descending tail (ך / ם / ן / ף / ץ-style) ~20%
+      if (rnd() < 0.20) {
+        out.push({ type: 'line', x1: 78, y1: 70, x2: 78, y2: 96, weight: 'thick' });
+      }
+      return out;
     }
     case 'logographic':
     default:

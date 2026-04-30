@@ -756,17 +756,23 @@ const INSPIRATION_SAMPLES: Record<string, string> = {
 
 const WORD_ORDERS = ["SOV","SVO","VSO","VOS","OVS","OSV"];
 const SCRIPT_STYLES = [
-  { val: "logographic",  label: "Logographic",  sub: "Symbol = concept (like Chinese)" },
-  { val: "syllabic",     label: "Syllabic",     sub: "Symbol = syllable (like Japanese kana)" },
-  { val: "alphabetic",   label: "Alphabetic",   sub: "Symbol = phoneme (like Latin alphabet)" },
-  { val: "abugida",      label: "Abugida",      sub: "Consonant + vowel diacritic (generic Brahmic)" },
-  { val: "devanagari",   label: "Devanagari",   sub: "Top headline bar + matras (Hindi / Sanskrit / Nepali)" },
-  { val: "abjad",        label: "Abjad",        sub: "Consonant-only (like Arabic / Hebrew)" },
-  { val: "featural",     label: "Featural",     sub: "Strokes encode sound features (like Hangul)" },
-  { val: "pictographic", label: "Pictographic", sub: "Picture = word (like early hieroglyphs)" },
-  { val: "runic",        label: "Runic",        sub: "Carved angular shapes (like Futhark)" },
-  { val: "cursive",      label: "Cursive",      sub: "Connected flowing strokes" },
-  { val: "hieroglyphic", label: "Hieroglyphic", sub: "Ornate compound glyphs (like Egyptian)" },
+  { val: "auto",          label: "Auto",          sub: "Match my inspirations (recommended)" },
+  { val: "logographic",   label: "Logographic",   sub: "Symbol = concept (like Chinese)" },
+  { val: "syllabic",      label: "Syllabic",      sub: "Symbol = syllable (like Cherokee / Vai)" },
+  { val: "alphabetic",    label: "Alphabetic",    sub: "Symbol = phoneme (like Latin / Cyrillic)" },
+  { val: "abugida",       label: "Abugida",       sub: "Consonant + vowel diacritic (generic Brahmic)" },
+  { val: "devanagari",    label: "Devanagari",    sub: "Top headline bar + matras (Hindi / Sanskrit / Nepali)" },
+  { val: "abjad",         label: "Abjad",         sub: "Consonant-only (like ancient Phoenician)" },
+  { val: "square-hebrew", label: "Square Hebrew", sub: "Roof bar + nikud dots (like Hebrew / Yiddish)" },
+  { val: "cursive",       label: "Cursive",       sub: "Connected flowing strokes (like Arabic / Persian)" },
+  { val: "kana",          label: "Kana",          sub: "Flowing brush syllables (like Japanese hiragana)" },
+  { val: "hangul",        label: "Hangul",        sub: "Square jamo blocks (like Korean)" },
+  { val: "featural",      label: "Featural",      sub: "Strokes encode sound features (boxed jamo)" },
+  { val: "cuneiform",     label: "Cuneiform",     sub: "Wedge clusters (like Sumerian / Akkadian)" },
+  { val: "pictographic",  label: "Pictographic",  sub: "Picture = word (like early scripts)" },
+  { val: "hieroglyphic",  label: "Hieroglyphic",  sub: "Ornate cartouche glyphs (like Egyptian)" },
+  { val: "mayan-block",   label: "Mayan Block",   sub: "Rounded glyph blocks (like Mayan / Linear B)" },
+  { val: "runic",         label: "Runic",         sub: "Carved angular shapes (like Futhark / Ogham)" },
 ];
 
 // ── Setup panel ────────────────────────────────────────────────────────────

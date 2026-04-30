@@ -18,6 +18,7 @@ Preferred communication style: Simple, everyday language.
 - **Dopamine Quest**: Client-side text RPG designed for ADHD, featuring character classes, short quests, stat management, and intrusive thought popups.
 - **Glyph (sister-app)**: Public, unauthenticated surface for building and chatting in constructed languages, leveraging the Conlang Chat Rooms backend.
 - **Conlang Features**: Live view, keyboard, voice chat, phrases tab, per-language ornament system, user-directed language creation, unique SVG characters with handwritten wobble, grammar rules, and ~31,000-word dictionary. Features an "Eva design language" toggle allowing Eva (via LLM) to determine script style, word order, tonality, TTS voice, and a unique `scriptModifier`.
+- **Script Styles**: 17 picker entries — `auto` (default, picks the matching style from the chosen inspirations), `logographic`, `syllabic`, `alphabetic`, `abugida`, `devanagari`, `abjad`, `square-hebrew`, `cursive`, `kana`, `hangul`, `featural`, `cuneiform`, `pictographic`, `hieroglyphic`, `mayan-block`, `runic`. Each style emits its characteristic structural overlay (wedge clusters, brush tails, jamo blocks, roof + nikud, rounded cartouches, etc.). The `auto` mode maps each inspiration to the script style of its real-world writing system (Sumerian → cuneiform, Japanese → kana, Korean → hangul, Hindi → devanagari, Hebrew → square-hebrew, Mayan → mayan-block, Egyptian → hieroglyphic, Arabic → cursive).
 
 ### Backend
 - **Runtime**: Node.js with Express, TypeScript (ES modules).

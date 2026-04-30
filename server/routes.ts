@@ -1971,6 +1971,7 @@ export async function registerRoutes(
       generateGrammarRules, generateParticles, generateSyntaxGuide, generateDictionary,
       fetchUrlText, translateText, evaDesignLanguage, evaDesignParticles,
       applyParticleOverridesToGrammar, applyParticleOverridesToSyntaxGuide,
+      GLYPH_COMPLEXITY_VERSION,
     } = await import('./conlang-studio');
     type ConlangStudioDataT = import('./conlang-studio').ConlangStudioData;
 
@@ -2120,6 +2121,12 @@ export async function registerRoutes(
             svgPath,
           };
         });
+        // Stamp the freshly generated alphabet at the current glyph version so
+        // migrateEnrichSymbols (which would otherwise re-apply enrichment +
+        // composeForStyle + scriptModifier on next load) recognizes these
+        // symbols as already up-to-date and skips re-migration. Without this
+        // every reload doubled the structural overlay on fresh alphabets.
+        data.glyphComplexityVersion = GLYPH_COMPLEXITY_VERSION;
         data.status = 'grammar';
         saveStudio(data);
         res.json(data);

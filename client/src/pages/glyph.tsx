@@ -27,17 +27,23 @@ const INSPIRATION_CHIPS = [
 ];
 
 const SCRIPT_STYLES: { val: string; label: string; sub: string }[] = [
-  { val: "alphabetic",   label: "Alphabetic",   sub: "Symbol = sound (like Latin)" },
-  { val: "syllabic",     label: "Syllabic",     sub: "Symbol = syllable (like kana)" },
-  { val: "logographic",  label: "Logographic",  sub: "Symbol = concept (like Hanzi)" },
-  { val: "abugida",      label: "Abugida",      sub: "Consonant + vowel mark (Brahmic)" },
-  { val: "devanagari",   label: "Devanagari",   sub: "Headline bar + matras (Hindi)" },
-  { val: "abjad",        label: "Abjad",        sub: "Consonant-only (Arabic / Hebrew)" },
-  { val: "featural",     label: "Featural",     sub: "Strokes encode sound (Hangul)" },
-  { val: "pictographic", label: "Pictographic", sub: "Picture = word (early hieroglyphs)" },
-  { val: "runic",        label: "Runic",        sub: "Carved angular shapes (Futhark)" },
-  { val: "cursive",      label: "Cursive",      sub: "Connected flowing strokes" },
-  { val: "hieroglyphic", label: "Hieroglyphic", sub: "Ornate compound glyphs (Egyptian)" },
+  { val: "auto",          label: "Auto",          sub: "Match my inspirations (recommended)" },
+  { val: "alphabetic",    label: "Alphabetic",    sub: "Symbol = sound (like Latin)" },
+  { val: "syllabic",      label: "Syllabic",      sub: "Symbol = syllable (like Cherokee)" },
+  { val: "logographic",   label: "Logographic",   sub: "Symbol = concept (like Hanzi)" },
+  { val: "abugida",       label: "Abugida",       sub: "Consonant + vowel mark (Brahmic)" },
+  { val: "devanagari",    label: "Devanagari",    sub: "Headline bar + matras (Hindi)" },
+  { val: "abjad",         label: "Abjad",         sub: "Consonant-only (Phoenician)" },
+  { val: "square-hebrew", label: "Square Hebrew", sub: "Roof bar + nikud (Hebrew)" },
+  { val: "cursive",       label: "Cursive",       sub: "Connected flowing strokes (Arabic)" },
+  { val: "kana",          label: "Kana",          sub: "Brush syllables (Japanese)" },
+  { val: "hangul",        label: "Hangul",        sub: "Jamo blocks (Korean)" },
+  { val: "featural",      label: "Featural",      sub: "Strokes encode sound (boxed jamo)" },
+  { val: "cuneiform",     label: "Cuneiform",     sub: "Wedge clusters (Sumerian)" },
+  { val: "pictographic",  label: "Pictographic",  sub: "Picture = word (early scripts)" },
+  { val: "hieroglyphic",  label: "Hieroglyphic",  sub: "Cartouche glyphs (Egyptian)" },
+  { val: "mayan-block",   label: "Mayan Block",   sub: "Rounded block glyphs (Mayan)" },
+  { val: "runic",         label: "Runic",         sub: "Carved angular shapes (Futhark)" },
 ];
 
 const WORD_ORDERS = ["SOV", "SVO", "VSO", "VOS", "OVS", "OSV"];
@@ -66,7 +72,7 @@ export default function Glyph() {
   const [languageName, setLanguageName] = useState("");
   const [insps, setInsps] = useState<string[]>(["Japanese", "Tibetan"]);
   const [extraInsp, setExtraInsp] = useState("");
-  const [scriptStyle, setScriptStyle] = useState("alphabetic");
+  const [scriptStyle, setScriptStyle] = useState("auto");
   const [wordOrder, setWordOrder] = useState("SVO");
   const [toneLanguage, setToneLanguage] = useState(false);
 
