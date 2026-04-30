@@ -309,13 +309,16 @@ export function applyScriptModifier(
   const out: ConlangStroke[] = [...strokes];
   switch (modifier) {
     case 'orbital': {
-      // 4 small dots arranged as a halo around the center.
-      const cx = 50, cy = 50, r = 38;
-      for (let i = 0; i < 4; i++) {
-        const ang = (i * 90 + 22) * Math.PI / 180;
-        out.push({ type: 'mark', shape: 'dot',
-          cx: cx + Math.cos(ang) * r, cy: cy + Math.sin(ang) * r, r: 1.6 });
-      }
+      // Removed: previously stamped 4 small `mark` dots at the corners of
+      // every glyph, which the user reported as visual clutter ("they're in
+      // all of the characters"). The orbital intent is now expressed via a
+      // single thin enclosing arc on top of the glyph rather than dot spam.
+      out.push({
+        type: 'arc',
+        cx: 50, cy: 50, r: 42,
+        startAngle: 200, endAngle: 340,
+        weight: 'thin',
+      });
       return out;
     }
     case 'spiral': {
@@ -342,10 +345,15 @@ export function applyScriptModifier(
       return out;
     }
     case 'dotted': {
-      // Three small dots running along the right side of the cell.
-      for (let i = 0; i < 3; i++) {
-        out.push({ type: 'mark', shape: 'dot', cx: 92, cy: 30 + i * 20, r: 1.8 });
-      }
+      // Removed: previously stamped 3 small `mark` dots along the right
+      // edge of every glyph, which read as visual clutter when applied
+      // uniformly to every character. The "dotted" intent is now expressed
+      // via a single thin vertical guide line on the right.
+      out.push({
+        type: 'line',
+        x1: 92, y1: 24, x2: 92, y2: 76,
+        weight: 'thin',
+      });
       return out;
     }
     case 'slashed': {
@@ -355,8 +363,9 @@ export function applyScriptModifier(
     }
     case 'crowned': {
       // Small open arc above the glyph, like a tiara.
+      // Removed the previous tick `mark` above the arc — it was contributing
+      // to the dot-on-every-glyph clutter without adding meaningful shape.
       out.push({ type: 'arc', cx: 50, cy: 14, r: 12, startAngle: 200, endAngle: 340, weight: 'medium' });
-      out.push({ type: 'mark', shape: 'tick', cx: 50, cy: 4, r: 2 });
       return out;
     }
     case 'rooted': {
