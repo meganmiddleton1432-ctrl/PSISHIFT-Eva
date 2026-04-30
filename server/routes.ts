@@ -2290,16 +2290,19 @@ export async function registerRoutes(
       } catch (e: any) { res.status(500).json({ error: e?.message ?? 'delete failed' }); }
     });
 
-    // Load a saved conlang into the active studio. The user must own the
-    // entry OR it must be public (so visitors can audition someone else's
-    // language with one click).
-    app.post('/api/saved-conlangs/:id/load', isAuthenticated, async (req: any, res) => {
+    // Load a saved conlang into the active studio. Public entries are
+    // loadable by anyone (no auth required) so anonymous visitors hitting
+    // Explore can try a language with one click. Private entries require
+    // the owner to be signed in.
+    app.post('/api/saved-conlangs/:id/load', async (req: any, res) => {
       try {
-        const userId = req.user.claims.sub;
         const id = String(req.params.id);
         const [row] = await db.select().from(savedConlangsTable).where(eq(savedConlangsTable.id, id));
         if (!row) return res.status(404).json({ error: 'not found' });
-        if (row.userId !== userId && !row.isPublic) return res.status(403).json({ error: 'private' });
+        if (!row.isPublic) {
+          const userId = req.user?.claims?.sub;
+          if (!userId || row.userId !== userId) return res.status(403).json({ error: 'private' });
+        }
         saveStudio(row.studio as any);
         res.json(loadStudio());
       } catch (e: any) { res.status(500).json({ error: e?.message ?? 'load failed' }); }

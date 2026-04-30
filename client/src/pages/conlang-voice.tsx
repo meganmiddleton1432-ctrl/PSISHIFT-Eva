@@ -8,6 +8,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -56,6 +58,8 @@ const LS_VOICE_URI = "conlang-voice-output-voice";
 const LS_RECO_LANG = "conlang-voice-reco-lang";
 
 export default function ConlangVoice() {
+  const { isAuthenticated } = useAuth();
+  const { toast } = useToast();
   const { data, isLoading, isError } = useQuery<ConlangStudioData>({
     queryKey: ["/api/studio/conlang"],
     staleTime: 0,
@@ -277,6 +281,17 @@ export default function ConlangVoice() {
   function commitTranscript(transcript: string) {
     const t = transcript.trim();
     if (!t) return;
+    // Eva voice replies use LLM credits, so we need an account to send.
+    // Recognition still works without signing in — the user can practice
+    // pronouncing things and see them transcribed.
+    if (!isAuthenticated) {
+      toast({
+        title: "Sign in to talk with Eva",
+        description: "Voice replies use credits, so chatting needs an account.",
+        variant: "destructive",
+      });
+      return;
+    }
     // Stable id for this user message — passed into the mutation so the
     // backfill in onSuccess targets THIS bubble specifically (not "the last
     // user bubble with empty conlang"), which keeps things correct when the

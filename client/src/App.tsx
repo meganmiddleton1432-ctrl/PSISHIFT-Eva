@@ -56,10 +56,10 @@ function Router() {
       <Route path="/experiments" component={Experiments} />
       <Route path="/poc" component={PoC} />
       <Route path="/conlang" component={ConlangPage} />
-      <Route path="/conlang-studio" component={ConlangStudio} />
-      <Route path="/conlang-keyboard" component={ConlangKeyboard} />
-      <Route path="/conlang-voice" component={ConlangVoice} />
-      <Route path="/notebook" component={Notebook} />
+      {/* /conlang-studio, /conlang-keyboard, /conlang-voice, /notebook are
+          handled by PublicRouter so they render WITHOUT the PSISHIFT login
+          wall — see PUBLIC_PATHS above. They are intentionally not listed
+          here because the public switch matches them first. */}
       <Route component={NotFound} />
     </Switch>
   );
@@ -71,7 +71,19 @@ function Router() {
 // with the authenticated PSISHIFT studio so the two surfaces stay
 // connected (snapshots, dictionaries, etc.) but Glyph users don't have to
 // sign in to talk to Eva first.
-const PUBLIC_PATHS = ['/glyph', '/glyph/', '/conlang-rooms', '/dopamine-quest'];
+// The conlang surfaces (Glyph, the studio, the keyboard, the voice
+// chatroom, the rooms, and the notebook) are intentionally accessible
+// without going through the PSISHIFT login wall. That makes the studio
+// feel like its own standalone app instead of a section nested inside
+// the consciousness platform. Eva chat still requires an account because
+// it consumes credits — anonymous visitors can build languages, browse
+// public ones, and chat with each other in the rooms.
+const PUBLIC_PATHS = [
+  '/glyph', '/glyph/',
+  '/conlang-rooms', '/dopamine-quest',
+  '/conlang-studio', '/conlang-keyboard', '/conlang-voice',
+  '/notebook',
+];
 function isPublicPath(path: string): boolean {
   if (PUBLIC_PATHS.includes(path)) return true;
   if (path.startsWith('/glyph/')) return true;
@@ -87,6 +99,10 @@ function PublicRouter() {
       <Route path="/glyph/rooms/:roomId" component={ConlangRooms} />
       <Route path="/conlang-rooms" component={ConlangRooms} />
       <Route path="/conlang-rooms/:roomId" component={ConlangRooms} />
+      <Route path="/conlang-studio" component={ConlangStudio} />
+      <Route path="/conlang-keyboard" component={ConlangKeyboard} />
+      <Route path="/conlang-voice" component={ConlangVoice} />
+      <Route path="/notebook" component={Notebook} />
       <Route path="/dopamine-quest" component={DopamineQuest} />
       <Route component={NotFound} />
     </Switch>

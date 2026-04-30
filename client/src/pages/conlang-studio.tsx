@@ -9,6 +9,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { apiRequest } from "@/lib/queryClient";
 import { speak, speakSequence, type SpeakSequenceHandle } from "@/lib/conlang-tts";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import {
   ArrowLeft, Volume2, Loader2, Download, RotateCcw, Globe,
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
@@ -1219,6 +1220,22 @@ interface ServerSavedLanguage {
   createdAt: string;
 }
 
+// Read the localStorage-backed library used by anonymous visitors and by
+// /glyph. The shape mirrors what /glyph writes so the two views stay in
+// sync until anonymous users sign in (at which point the migration in
+// useEffect uploads everything).
+function readLocalLibrary(): { languages: { id: string; savedAt: number; studio: any }[] } {
+  if (typeof window === "undefined") return { languages: [] };
+  try {
+    const raw = localStorage.getItem(LIBRARY_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.languages)) return parsed;
+    }
+  } catch { /* ignore */ }
+  return { languages: [] };
+}
+
 function SavedLanguagesSidebar({
   currentStudio, onLoaded,
 }: {
@@ -1226,6 +1243,7 @@ function SavedLanguagesSidebar({
   onLoaded: () => void;
 }) {
   const { toast } = useToast();
+  const { isAuthenticated } = useAuth();
   // Default collapsed on phones so the sidebar doesn't squish the tabs
   // into a tiny vertical stack — on mobile the user opens it as a drawer.
   const [collapsed, setCollapsed] = useState(() => {
@@ -1235,16 +1253,39 @@ function SavedLanguagesSidebar({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [section, setSection] = useState<"mine" | "explore">("mine");
+  // Bump this state to force re-reads of the localStorage library after a
+  // local save/delete (since localStorage doesn't fire `storage` events
+  // in the same tab that wrote it).
+  const [localTick, setLocalTick] = useState(0);
 
   const mineQuery = useQuery<{ languages: ServerSavedLanguage[] }>({
     queryKey: ["/api/saved-conlangs"],
     refetchOnWindowFocus: true,
+    enabled: isAuthenticated,
   });
   const exploreQuery = useQuery<{ languages: ServerSavedLanguage[] }>({
     queryKey: ["/api/saved-conlangs/explore"],
     enabled: section === "explore" || !mineQuery.isLoading,
   });
-  const myList = mineQuery.data?.languages ?? [];
+  // Anonymous users see their localStorage library under "Mine"; signed-in
+  // users see the server-synced one. The shape is normalized to
+  // ServerSavedLanguage so the rendering code below doesn't have to branch.
+  const localLibrary = useMemo(() => {
+    if (isAuthenticated) return [] as ServerSavedLanguage[];
+    return readLocalLibrary().languages
+      .sort((a, b) => b.savedAt - a.savedAt)
+      .map(e => ({
+        id: e.id,
+        name: e.studio?.languageName ?? "Untitled",
+        inspirations: Array.isArray(e.studio?.inspirations) ? e.studio.inspirations : [],
+        symbolCount: Array.isArray(e.studio?.symbols) ? e.studio.symbols.length : 0,
+        wordCount: Array.isArray(e.studio?.dictionary) ? e.studio.dictionary.length : 0,
+        isPublic: false,
+        createdAt: new Date(e.savedAt).toISOString(),
+      } as ServerSavedLanguage));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, localTick]);
+  const myList = isAuthenticated ? (mineQuery.data?.languages ?? []) : localLibrary;
   const exploreList = exploreQuery.data?.languages ?? [];
   const qc = useQueryClient();
 
@@ -1252,8 +1293,10 @@ function SavedLanguagesSidebar({
   // a transient failure on one upload doesn't permanently block migration of
   // the others on the next page load. Migrated entries default to PRIVATE
   // because they were saved before the "share publicly" concept existed —
-  // the user can flip them public later from their library.
+  // the user can flip them public later from their library. Anonymous
+  // visitors don't migrate — they keep using localStorage until they sign in.
   useEffect(() => {
+    if (!isAuthenticated) return;
     if (mineQuery.isLoading || mineQuery.isError) return;
     if (typeof window === "undefined") return;
     let oldLib: { languages: { id: string; savedAt: number; studio: any }[] } | null = null;
@@ -1302,6 +1345,24 @@ function SavedLanguagesSidebar({
       toast({ title: "Nothing to save yet", description: "Set up your language first.", variant: "destructive" });
       return;
     }
+    // Anonymous visitors save to their browser library only — no account
+    // required to use the studio standalone. Sign in to sync the library
+    // across devices and to make it appear in Explore.
+    if (!isAuthenticated) {
+      try {
+        const lib = readLocalLibrary();
+        const newId = "lang_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        const next = { activeId: newId, languages: [...lib.languages, { id: newId, savedAt: Date.now(), studio: currentStudio }] };
+        localStorage.setItem(LIBRARY_KEY, JSON.stringify(next));
+        localStorage.setItem(PERSONAL_STUDIO_KEY, JSON.stringify(currentStudio));
+        setActiveId(newId);
+        setLocalTick(t => t + 1);
+        toast({ title: `Saved "${currentStudio.languageName}"`, description: "Sign in to sync this across your devices." });
+      } catch (e: any) {
+        toast({ title: "Couldn't save", description: e?.message ?? String(e), variant: "destructive" });
+      }
+      return;
+    }
     try {
       const r = await apiRequest("POST", "/api/saved-conlangs", {
         name: currentStudio.languageName,
@@ -1325,9 +1386,26 @@ function SavedLanguagesSidebar({
   const loadEntry = async (entry: ServerSavedLanguage, opts: { announce?: boolean } = {}) => {
     setLoadingId(entry.id);
     try {
-      const r = await apiRequest("POST", `/api/saved-conlangs/${encodeURIComponent(entry.id)}/load`, {});
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data?.error ?? `HTTP ${r.status}`);
+      // Anonymous "Mine" entries live entirely in localStorage, so we have to
+      // push the studio JSON ourselves via the existing /api/studio/conlang/load
+      // endpoint instead of using the auth-gated /:id/load shortcut.
+      if (!isAuthenticated && section === "mine") {
+        const lib = readLocalLibrary();
+        const local = lib.languages.find(e => e.id === entry.id);
+        if (!local) throw new Error("Language not found locally");
+        const r = await apiRequest("POST", "/api/studio/conlang/load", local.studio);
+        if (!r.ok) {
+          const j = await r.json().catch(() => ({}));
+          throw new Error(j?.error ?? `HTTP ${r.status}`);
+        }
+        try { localStorage.setItem(PERSONAL_STUDIO_KEY, JSON.stringify(local.studio)); } catch {}
+        const next = { ...lib, activeId: entry.id };
+        localStorage.setItem(LIBRARY_KEY, JSON.stringify(next));
+      } else {
+        const r = await apiRequest("POST", `/api/saved-conlangs/${encodeURIComponent(entry.id)}/load`, {});
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data?.error ?? `HTTP ${r.status}`);
+      }
       setActiveId(entry.id);
       onLoaded();
       if (opts.announce !== false) {
@@ -1341,6 +1419,19 @@ function SavedLanguagesSidebar({
   };
 
   const deleteEntry = async (id: string) => {
+    if (!isAuthenticated) {
+      try {
+        const lib = readLocalLibrary();
+        const next = { ...lib, languages: lib.languages.filter(l => l.id !== id) };
+        localStorage.setItem(LIBRARY_KEY, JSON.stringify(next));
+        if (activeId === id) setActiveId(null);
+        setLocalTick(t => t + 1);
+        toast({ title: "Removed from library" });
+      } catch (e: any) {
+        toast({ title: "Couldn't delete", description: e?.message ?? String(e), variant: "destructive" });
+      }
+      return;
+    }
     try {
       const r = await apiRequest("DELETE", `/api/saved-conlangs/${encodeURIComponent(id)}`);
       if (!r.ok) {
@@ -2096,9 +2187,13 @@ export default function ConlangStudioPage() {
   return (
     <div className="flex flex-col bg-background" style={{ height: "100dvh" }}>
 
-      {/* Header */}
+      {/* Header. The back arrow points to /glyph (the conlang sister-app
+          home) instead of the main PSISHIFT site, so the studio reads as
+          its own standalone app. Anyone can land directly on this page
+          without signing in — auth is only required for Eva chat and for
+          syncing the saved-languages library across devices. */}
       <header className="flex items-center gap-3 px-4 py-3 border-b border-border/60 bg-background/95 backdrop-blur-md shrink-0">
-        <Link href="/">
+        <Link href="/glyph">
           <Button size="icon" variant="ghost" className="h-8 w-8" data-testid="link-back-home">
             <ArrowLeft className="h-4 w-4" />
           </Button>

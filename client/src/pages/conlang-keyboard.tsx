@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Send, Delete, ArrowLeft, Volume2, Mic } from "lucide-react";
 import { speak } from "@/lib/conlang-tts";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 
 // ── Types matching server/conlang-studio.ts ────────────────────────────────
 
@@ -109,6 +111,8 @@ function lev(a: string, b: string): number {
 // ── Main page ──────────────────────────────────────────────────────────────
 
 export default function ConlangKeyboard() {
+  const { isAuthenticated } = useAuth();
+  const { toast } = useToast();
   // Always refetch when the user lands on this page or refocuses the tab so
   // the keyboard reflects the latest alphabet, dictionary, language name and
   // inspirations from the studio (regenerated symbols, changed inspirations,
@@ -313,6 +317,17 @@ export default function ConlangKeyboard() {
   function pressSend() {
     const { conlang, english, finalTokens } = buildOutgoing();
     if (!conlang.trim()) return;
+    // Eva chat needs an account because it spends LLM credits. The studio
+    // and keyboard themselves work fully without signing in — only sending
+    // a message to Eva requires it.
+    if (!isAuthenticated) {
+      toast({
+        title: "Sign in to chat with Eva",
+        description: "Eva replies use credits, so chatting needs an account. Your typing and language work without signing in.",
+        variant: "destructive",
+      });
+      return;
+    }
     setMessages((m) => [
       ...m,
       {
