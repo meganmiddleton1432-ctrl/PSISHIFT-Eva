@@ -6265,11 +6265,613 @@
         "conlang": "kujab.",
         "english": "Lot."
       }
+    },
+    {
+      "id": "auto-were-271",
+      "word": "hawaakovil",
+      "english": "were",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hawaa-kóvil",
+      "symbolIds": [
+        "sym-020",
+        "sym-017"
+      ],
+      "example": {
+        "conlang": "hawaakovil.",
+        "english": "Were."
+      }
+    },
+    {
+      "id": "auto-strangers-272",
+      "word": "chaijaan",
+      "english": "strangers",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chái-jaan",
+      "symbolIds": [
+        "sym-003",
+        "sym-034"
+      ],
+      "example": {
+        "conlang": "chaijaan.",
+        "english": "Strangers."
+      }
+    },
+    {
+      "id": "auto-commitments-273",
+      "word": "hawaason",
+      "english": "commitments",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "háwaa-son",
+      "symbolIds": [
+        "sym-020",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "hawaason.",
+        "english": "Commitments."
+      }
+    },
+    {
+      "id": "auto-thinking-274",
+      "word": "quanson",
+      "english": "thinking",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qúan-son",
+      "symbolIds": [
+        "sym-000",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "quanson.",
+        "english": "Thinking."
+      }
+    },
+    {
+      "id": "auto-wouldnt-275",
+      "word": "jabdhu",
+      "english": "wouldnt",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jáb-dhu",
+      "symbolIds": [
+        "sym-015",
+        "sym-035"
+      ],
+      "example": {
+        "conlang": "jabdhu.",
+        "english": "Wouldnt."
+      }
+    },
+    {
+      "id": "auto-guy-276",
+      "word": "jian",
+      "english": "guy",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jían",
+      "symbolIds": [
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "jian.",
+        "english": "Guy."
+      }
+    },
+    {
+      "id": "auto-wanna-277",
+      "word": "qhomit",
+      "english": "wanna",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qho-mít",
+      "symbolIds": [
+        "sym-019",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "qhomit.",
+        "english": "Wanna."
+      }
+    },
+    {
+      "id": "auto-tell-278",
+      "word": "hwa",
+      "english": "tell",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hwá",
+      "symbolIds": [
+        "sym-007"
+      ],
+      "example": {
+        "conlang": "hwa.",
+        "english": "Tell."
+      }
+    },
+    {
+      "id": "auto-feeling-279",
+      "word": "quanquan",
+      "english": "feeling",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qúan-quan",
+      "symbolIds": [
+        "sym-000",
+        "sym-000"
+      ],
+      "example": {
+        "conlang": "quanquan.",
+        "english": "Feeling."
+      }
+    },
+    {
+      "id": "auto-gotta-280",
+      "word": "siikhay",
+      "english": "gotta",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "síi-khay",
+      "symbolIds": [
+        "sym-037",
+        "sym-012"
+      ],
+      "example": {
+        "conlang": "siikhay.",
+        "english": "Gotta."
+      }
+    },
+    {
+      "id": "auto-never-281",
+      "word": "rojabzhi",
+      "english": "never",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ro-jáb-zhi",
+      "symbolIds": [
+        "sym-029",
+        "sym-015",
+        "sym-024"
+      ],
+      "example": {
+        "conlang": "rojabzhi.",
+        "english": "Never."
+      }
+    },
+    {
+      "id": "auto-gonna-282",
+      "word": "phuonganhquynh",
+      "english": "gonna",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phúong-anh-quynh",
+      "symbolIds": [
+        "sym-033",
+        "sym-026",
+        "sym-001"
+      ],
+      "example": {
+        "conlang": "phuonganhquynh.",
+        "english": "Gonna."
+      }
+    },
+    {
+      "id": "auto-up-283",
+      "word": "jaan",
+      "english": "up",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jáan",
+      "symbolIds": [
+        "sym-034"
+      ],
+      "example": {
+        "conlang": "jaan.",
+        "english": "Up."
+      }
+    },
+    {
+      "id": "auto-down-284",
+      "word": "jab",
+      "english": "down",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "jáb",
+      "symbolIds": [
+        "sym-015"
+      ],
+      "example": {
+        "conlang": "jab.",
+        "english": "Down."
+      }
+    },
+    {
+      "id": "auto-run-285",
+      "word": "quynhvru",
+      "english": "run",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qúynh-vru",
+      "symbolIds": [
+        "sym-001",
+        "sym-032"
+      ],
+      "example": {
+        "conlang": "quynhvru.",
+        "english": "Run."
+      }
+    },
+    {
+      "id": "auto-desert-286",
+      "word": "zhiguang",
+      "english": "desert",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhí-guang",
+      "symbolIds": [
+        "sym-028",
+        "sym-014"
+      ],
+      "example": {
+        "conlang": "zhiguang.",
+        "english": "Desert."
+      }
+    },
+    {
+      "id": "auto-cry-287",
+      "word": "vanakkampaani",
+      "english": "cry",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "vánakkam-paani",
+      "symbolIds": [
+        "sym-013",
+        "sym-011"
+      ],
+      "example": {
+        "conlang": "vanakkampaani.",
+        "english": "Cry."
+      }
+    },
+    {
+      "id": "auto-goodbye-288",
+      "word": "hwalyaunmai",
+      "english": "goodbye",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hwá-lya-unmai",
+      "symbolIds": [
+        "sym-007",
+        "sym-023",
+        "sym-039"
+      ],
+      "example": {
+        "conlang": "hwalyaunmai.",
+        "english": "Goodbye."
+      }
+    },
+    {
+      "id": "auto-lie-289",
+      "word": "qhohwa",
+      "english": "lie",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qho-hwá",
+      "symbolIds": [
+        "sym-019",
+        "sym-007"
+      ],
+      "example": {
+        "conlang": "qhohwa.",
+        "english": "Lie."
+      }
+    },
+    {
+      "id": "auto-hurt-290",
+      "word": "anh",
+      "english": "hurt",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ánh",
+      "symbolIds": [
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "anh.",
+        "english": "Hurt."
+      }
+    },
+    {
+      "id": "auto-weve-291",
+      "word": "hwiqho",
+      "english": "weve",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hwí-qho",
+      "symbolIds": [
+        "sym-006",
+        "sym-019"
+      ],
+      "example": {
+        "conlang": "hwiqho.",
+        "english": "Weve."
+      }
+    },
+    {
+      "id": "auto-known-292",
+      "word": "dhuvru",
+      "english": "known",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhu-vrú",
+      "symbolIds": [
+        "sym-035",
+        "sym-032"
+      ],
+      "example": {
+        "conlang": "dhuvru.",
+        "english": "Known."
+      }
+    },
+    {
+      "id": "auto-each-293",
+      "word": "ñjaquynh",
+      "english": "each",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ñja-quynh",
+      "symbolIds": [
+        "sym-009",
+        "sym-001"
+      ],
+      "example": {
+        "conlang": "ñjaquynh.",
+        "english": "Each."
+      }
+    },
+    {
+      "id": "auto-long-294",
+      "word": "zhi",
+      "english": "long",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhí",
+      "symbolIds": [
+        "sym-024"
+      ],
+      "example": {
+        "conlang": "zhi.",
+        "english": "Long."
+      }
+    },
+    {
+      "id": "auto-your-295",
+      "word": "hawaa",
+      "english": "your",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "háwaa",
+      "symbolIds": [
+        "sym-020"
+      ],
+      "example": {
+        "conlang": "hawaa.",
+        "english": "Your."
+      }
+    },
+    {
+      "id": "auto-hearts-296",
+      "word": "zhuryu",
+      "english": "hearts",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhu-ryú",
+      "symbolIds": [
+        "sym-038",
+        "sym-010"
+      ],
+      "example": {
+        "conlang": "zhuryu.",
+        "english": "Hearts."
+      }
+    },
+    {
+      "id": "auto-aching-297",
+      "word": "zhumri",
+      "english": "aching",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhu-mrí",
+      "symbolIds": [
+        "sym-038",
+        "sym-030"
+      ],
+      "example": {
+        "conlang": "zhumri.",
+        "english": "Aching."
+      }
+    },
+    {
+      "id": "auto-but-298",
+      "word": "zoa",
+      "english": "but",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zóa",
+      "symbolIds": [
+        "sym-036"
+      ],
+      "example": {
+        "conlang": "zoa.",
+        "english": "But."
+      }
+    },
+    {
+      "id": "auto-youre-299",
+      "word": "sonunmai",
+      "english": "youre",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "són-unmai",
+      "symbolIds": [
+        "sym-018",
+        "sym-039"
+      ],
+      "example": {
+        "conlang": "sonunmai.",
+        "english": "Youre."
+      }
+    },
+    {
+      "id": "auto-shy-300",
+      "word": "twijab",
+      "english": "shy",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "twí-jab",
+      "symbolIds": [
+        "sym-025",
+        "sym-015"
+      ],
+      "example": {
+        "conlang": "twijab.",
+        "english": "Shy."
+      }
+    },
+    {
+      "id": "auto-inside-301",
+      "word": "quanchai",
+      "english": "inside",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "quan-chái",
+      "symbolIds": [
+        "sym-000",
+        "sym-003"
+      ],
+      "example": {
+        "conlang": "quanchai.",
+        "english": "Inside."
+      }
+    },
+    {
+      "id": "auto-both-302",
+      "word": "quananh",
+      "english": "both",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "qúan-anh",
+      "symbolIds": [
+        "sym-000",
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "quananh.",
+        "english": "Both."
+      }
+    },
+    {
+      "id": "auto-whats-303",
+      "word": "hwiunmaitwi",
+      "english": "whats",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hwí-unmai-twi",
+      "symbolIds": [
+        "sym-006",
+        "sym-039",
+        "sym-025"
+      ],
+      "example": {
+        "conlang": "hwiunmaitwi.",
+        "english": "Whats."
+      }
+    },
+    {
+      "id": "auto-going-304",
+      "word": "quynhchai",
+      "english": "going",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "quynh-chái",
+      "symbolIds": [
+        "sym-001",
+        "sym-003"
+      ],
+      "example": {
+        "conlang": "quynhchai.",
+        "english": "Going."
+      }
+    },
+    {
+      "id": "auto-ask-305",
+      "word": "anh",
+      "english": "ask",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ánh",
+      "symbolIds": [
+        "sym-026"
+      ],
+      "example": {
+        "conlang": "anh.",
+        "english": "Ask."
+      }
+    },
+    {
+      "id": "auto-dont-306",
+      "word": "guang",
+      "english": "dont",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "gúang",
+      "symbolIds": [
+        "sym-014"
+      ],
+      "example": {
+        "conlang": "guang.",
+        "english": "Dont."
+      }
+    },
+    {
+      "id": "auto-blind-307",
+      "word": "guangjian",
+      "english": "blind",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "guang-jían",
+      "symbolIds": [
+        "sym-014",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "guangjian.",
+        "english": "Blind."
+      }
+    },
+    {
+      "id": "auto-ooh-308",
+      "word": "kovilmyeong",
+      "english": "ooh",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "kóvil-myeong",
+      "symbolIds": [
+        "sym-017",
+        "sym-002"
+      ],
+      "example": {
+        "conlang": "kovilmyeong.",
+        "english": "Ooh."
+      }
     }
   ],
   "status": "grammar",
   "createdAt": 1777445418138,
-  "lastModified": 1777580581406,
+  "lastModified": 1777582099221,
   "glyphComplexityVersion": 7,
   "pronunciationVersion": 3,
   "handwrittenPathsVersion": 1,

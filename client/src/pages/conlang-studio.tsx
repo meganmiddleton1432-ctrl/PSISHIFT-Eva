@@ -3437,19 +3437,45 @@ export default function ConlangStudioPage() {
 
 // ── Dub tab ────────────────────────────────────────────────────────────────
 //
-// Embeds two YouTube videos and shows a live, line-by-line conlang dub.
-// The English transcript is fetched via /api/studio/conlang/youtube-transcript
-// and each line is translated client-side with translatePhraseClient using the
-// user's current dictionary, so the dub uses *their* language. Uses the real
-// YouTube IFrame Player API (not just postMessage hacks) so mute(), play and
-// state events are reliable across browsers — the previous postMessage-only
-// version silently dropped commands when YouTube didn't recognise the parent
-// origin, which is why the dub never seemed to fire.
+// Lets the user paste any YouTube URL and shows a live, line-by-line conlang
+// dub of that video. The English transcript is fetched via
+// /api/studio/conlang/youtube-transcript and each line is translated
+// server-side (with auto-coining) so the dub uses *their* language. Uses the
+// real YouTube IFrame Player API (not just postMessage hacks) so mute(),
+// play and state events are reliable across browsers — the previous
+// postMessage-only version silently dropped commands when YouTube didn't
+// recognise the parent origin, which is why the dub never seemed to fire.
 
-const DUB_VIDEOS: { id: string; title: string }[] = [
-  { id: "x1Kksn76jZk", title: "Video 1" },
-  { id: "bXFLX2oN9EQ", title: "Video 2" },
-];
+// Pulls the 11-character YouTube video ID out of any common URL shape:
+// youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/…,
+// youtube.com/embed/…, youtube.com/live/…, or even a bare video ID.
+function extractYouTubeId(input: string): string | null {
+  const s = (input || "").trim();
+  if (!s) return null;
+  // Bare 11-char video id (letters, digits, _ and -).
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  // Anything that has the id embedded in it — handle with one URL parse and
+  // a small set of fallbacks rather than a giant brittle regex.
+  try {
+    const url = new URL(s.startsWith("http") ? s : `https://${s}`);
+    const host = url.hostname.replace(/^www\./, "");
+    if (host === "youtu.be") {
+      const id = url.pathname.split("/").filter(Boolean)[0];
+      if (id && /^[A-Za-z0-9_-]{11}$/.test(id)) return id;
+    }
+    if (host === "youtube.com" || host === "m.youtube.com" || host === "music.youtube.com") {
+      const v = url.searchParams.get("v");
+      if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
+      const segs = url.pathname.split("/").filter(Boolean);
+      // /shorts/<id>, /embed/<id>, /live/<id>, /v/<id>
+      const idx = segs.findIndex(p => p === "shorts" || p === "embed" || p === "live" || p === "v");
+      if (idx >= 0 && segs[idx + 1] && /^[A-Za-z0-9_-]{11}$/.test(segs[idx + 1])) return segs[idx + 1];
+    }
+  } catch {}
+  // Last-ditch: pluck the first 11-char id-looking run after `v=`, `/`, or `=`.
+  const m = s.match(/(?:v=|\/)([A-Za-z0-9_-]{11})(?:[?&#/]|$)/);
+  return m ? m[1] : null;
+}
 
 interface TranscriptLine {
   text: string;
@@ -3571,7 +3597,7 @@ function DubVideoCard({
         setErr(data?.error || "This video has no captions available — playing original audio instead.");
         toast({
           title: "No captions on this video",
-          description: "Dub turned off so you can hear the original audio. Try the other Dub video, or pick one with captions enabled.",
+          description: "Dub turned off so you can hear the original audio. Try a different YouTube link, or pick one with captions enabled.",
         });
       }
     } catch (e: any) {
@@ -3770,14 +3796,34 @@ function DubTab({
   studio: ConlangStudioData;
   ttsLang: string;
 }) {
+  const { toast } = useToast();
+  // Two pieces of state: what the user is typing, and what we've actually
+  // committed to play. We keep them separate so the iframe doesn't re-mount
+  // on every keystroke — only when the user hits "Load video".
+  const [urlInput, setUrlInput] = useState("");
+  const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
+
+  const submit = () => {
+    const id = extractYouTubeId(urlInput);
+    if (!id) {
+      toast({
+        title: "That doesn't look like a YouTube link",
+        description: "Paste a URL like https://www.youtube.com/watch?v=… or https://youtu.be/…",
+        variant: "destructive",
+      });
+      return;
+    }
+    setActiveVideoId(id);
+  };
+
   return (
     <ScrollArea className="flex-1">
       <div className="p-4 space-y-4 max-w-5xl mx-auto">
         <div className="space-y-1">
           <h2 className="font-semibold text-sm">Dub a video into {studio.languageName || "your conlang"}</h2>
           <p className="text-xs text-muted-foreground">
-            Each English caption is translated word-by-word using your dictionary.
-            Toggle "Speak conlang" to hear your language read the line aloud as the video plays.
+            Paste any YouTube URL and we'll fetch its English captions, translate each line into your conlang,
+            and speak it aloud over the muted video as it plays.
           </p>
           {(studio.symbols?.length ?? 0) === 0 && (
             <div className="rounded-xl border border-amber-400/40 bg-amber-500/5 p-3 text-xs text-amber-300">
@@ -3785,12 +3831,37 @@ function DubTab({
             </div>
           )}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {DUB_VIDEOS.map(v => (
-            <DubVideoCard key={v.id} videoId={v.id} title={v.title}
-              studio={studio} ttsLang={ttsLang} />
-          ))}
+
+        <div className="flex gap-2 items-center">
+          <Input
+            value={urlInput}
+            onChange={e => setUrlInput(e.target.value)}
+            onKeyDown={e => { if (e.key === "Enter") submit(); }}
+            placeholder="Paste a YouTube URL (e.g. https://www.youtube.com/watch?v=…)"
+            className="flex-1"
+            data-testid="input-dub-youtube-url"
+          />
+          <Button onClick={submit} disabled={!urlInput.trim()} data-testid="button-dub-load-video">
+            Load video
+          </Button>
         </div>
+
+        {activeVideoId ? (
+          <DubVideoCard
+            // Keying by videoId tears down and rebuilds the YT player whenever
+            // the user pastes a different URL — the only way to swap which
+            // video the iframe is showing.
+            key={activeVideoId}
+            videoId={activeVideoId}
+            title="Your video"
+            studio={studio}
+            ttsLang={ttsLang}
+          />
+        ) : (
+          <div className="rounded-2xl border border-dashed border-border/40 bg-card/30 p-8 text-center text-xs text-muted-foreground" data-testid="text-dub-empty-state">
+            Paste a YouTube link above to start dubbing it into your conlang.
+          </div>
+        )}
       </div>
     </ScrollArea>
   );
