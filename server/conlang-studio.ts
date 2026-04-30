@@ -2523,41 +2523,52 @@ function africanChar(tpl: number, rnd: () => number): TStroke[] {
 // seasiaChar — Thai / Lao / Burmese / Khmer: rounded loop-and-tail glyphs
 // with circular heads. Inspired by Thai/Lao script's distinctive rolled-up
 // loop start (ก ข ค) — reads as flowing curves, never angular.
+//
+// Loops are drawn as OPEN arcs (about 300°, leaving a small gap) rather
+// than full circles. Closed circles at small scale read as ink-blobs in
+// the UI cards, while a ~300° arc keeps the rolled-loop character of the
+// real Thai/Lao letterforms while reading as a stroke instead of a dot.
 function seasiaChar(tpl: number, rnd: () => number): TStroke[] {
   const d = () => v(0, 2, rnd);
-  const loop = (cx: number, cy: number, r = 8): TStroke =>
-    ({ type:'arc', cx: cx+d(), cy: cy+d(), r, startAngle: 0, endAngle: 360, weight:'medium' });
+  // Open loop: 300° arc starting at -30° -> 270°, leaving a gap on the
+  // right side. Looks like a hand-drawn rolled curl rather than a blob.
+  const loop = (cx: number, cy: number, r = 9): TStroke =>
+    ({ type:'arc', cx: cx+d(), cy: cy+d(), r, startAngle: -30, endAngle: 270, weight:'medium' });
   switch (tpl % 14) {
     case 0: return [ // ก — loop on the left, tail rises right
-      loop(28, 70, 10),
+      loop(28, 70, 11),
       { type:'curve', x1: 36+d(), y1: 70, x2: 76+d(), y2: 24, cx: 76+d(), cy: 70, weight:'thick' },
     ];
     case 1: return [ // ข — double loop
-      loop(28, 70, 10), loop(50, 70, 10),
+      loop(28, 70, 11), loop(50, 70, 11),
       { type:'curve', x1: 58+d(), y1: 70, x2: 78+d(), y2: 30, cx: 78+d(), cy: 70, weight:'thick' },
     ];
     case 2: return [ // ค — left loop with curl on top
-      loop(30, 70, 10),
+      loop(30, 70, 11),
       { type:'curve', x1: 38+d(), y1: 70, x2: 78+d(), y2: 70, cx: 58+d(), cy: 18, weight:'thick' },
     ];
     case 3: return [ // ง — sharp upward hook
-      loop(70, 30, 10),
+      loop(70, 30, 11),
       { type:'curve', x1: 70+d(), y1: 38, x2: 22+d(), y2: 78, cx: 22+d(), cy: 38, weight:'thick' },
     ];
-    case 4: return [ // จ — closed loop tilted
-      { type:'arc', cx: 50+d(), cy: 50, r: 24, startAngle: 30, endAngle: 360, weight:'thick' },
+    case 4: return [ // จ — open spiral with curl tail
+      { type:'arc', cx: 50+d(), cy: 50, r: 22, startAngle: 30, endAngle: 320, weight:'thick' },
       { type:'curve', x1: 70+d(), y1: 30, x2: 84+d(), y2: 18, cx: 80+d(), cy: 26, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 50, x2: 70+d(), y2: 30, weight:'thin' },
     ];
     case 5: return [ // ด — loop + descending tail
-      loop(35, 35, 10),
-      { type:'curve', x1: 43+d(), y1: 35, x2: 78+d(), y2: 80, cx: 78+d(), cy: 35, weight:'thick' },
+      loop(35, 40, 12),
+      { type:'curve', x1: 47+d(), y1: 40, x2: 78+d(), y2: 80, cx: 78+d(), cy: 40, weight:'thick' },
+      { type:'line', x1: 22+d(), y1: 78, x2: 78+d(), y2: 78, weight:'thin' },
     ];
-    case 6: return [ // ส — large open loop
-      { type:'arc', cx: 50+d(), cy: 50, r: 28, startAngle: -45, endAngle: 270, weight:'thick' },
-      loop(72, 28, 8),
+    case 6: return [ // ส — open C with rising tail and small head
+      { type:'arc', cx: 50+d(), cy: 50, r: 26, startAngle: 30, endAngle: 300, weight:'thick' },
+      { type:'curve', x1: 65+d(), y1: 28, x2: 82+d(), y2: 18, cx: 76+d(), cy: 22, weight:'thick' },
+      loop(72, 30, 6),
     ];
-    case 7: return [ // ห — figure-8
-      loop(50, 32, 12), loop(50, 68, 12),
+    case 7: return [ // ห — figure-8 (open arcs, not full circles)
+      loop(50, 32, 13), loop(50, 68, 13),
+      { type:'line', x1: 50+d(), y1: 45, x2: 50+d(), y2: 55, weight:'thin' },
     ];
     case 8: return [ // ม — double hump
       { type:'arc', cx: 35+d(), cy: 60, r: 16, startAngle: 180, endAngle: 360, weight:'thick' },
@@ -2569,20 +2580,24 @@ function seasiaChar(tpl: number, rnd: () => number): TStroke[] {
       loop(22, 60, 8), loop(78, 60, 8),
     ];
     case 10: return [ // tonal mark above + base loop
-      loop(50, 70, 14),
+      loop(50, 65, 16),
       { type:'curve', x1: 30+d(), y1: 24, x2: 70+d(), y2: 24, cx: 50+d(), cy: 14, weight:'medium' },
+      { type:'line', x1: 30+d(), y1: 85, x2: 70+d(), y2: 85, weight:'thin' },
     ];
-    case 11: return [ // ผ — three loops on a baseline
-      { type:'line', x1: 18+d(), y1: 78, x2: 82+d(), y2: 78, weight:'thin' },
-      loop(28, 70, 8), loop(50, 70, 8), loop(72, 70, 8),
+    case 11: return [ // ผ — baseline + two interlocked humps with stem
+      { type:'line', x1: 18+d(), y1: 78, x2: 82+d(), y2: 78, weight:'thick' },
+      { type:'arc', cx: 35+d(), cy: 78, r: 14, startAngle: 180, endAngle: 360, weight:'thick' },
+      { type:'arc', cx: 65+d(), cy: 78, r: 14, startAngle: 180, endAngle: 360, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 30, x2: 50+d(), y2: 64, weight:'medium' },
     ];
     case 12: return [ // ภ — vertical with two stacked loops
       { type:'line', x1: 50+d(), y1: 18, x2: 50+d(), y2: 82, weight:'thick' },
       loop(40, 38, 8), loop(60, 62, 8),
     ];
-    default: return [ // pure loop (Lao ໂ-style)
-      { type:'arc', cx: 50+d(), cy: 50, r: 22, startAngle: 0, endAngle: 360, weight:'thick' },
-      loop(50, 22, 6),
+    default: return [ // pure loop (Lao ໂ-style) — open arc + cap and tail
+      { type:'arc', cx: 50+d(), cy: 50, r: 22, startAngle: -30, endAngle: 270, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 28, x2: 70+d(), y2: 18, weight:'medium' },
+      { type:'curve', x1: 70+d(), y1: 50, x2: 80+d(), y2: 80, cx: 80+d(), cy: 60, weight:'thick' },
     ];
   }
 }
