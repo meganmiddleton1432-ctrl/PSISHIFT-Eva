@@ -182,7 +182,11 @@ export default function ConlangVoice() {
 
   // ── Send to Eva ───────────────────────────────────────────────────────
   const sendMut = useMutation({
-    mutationFn: async (vars: { transcript: string }) => {
+    // `userMsgId` lets us target the exact user bubble to backfill on
+    // success, so out-of-order mutation responses can't backfill the wrong
+    // bubble (and a previous failed translation can't leave a "hole" that
+    // a later turn accidentally fills).
+    mutationFn: async (vars: { transcript: string; userMsgId: string }) => {
       // Translate the user's recognized speech into the conlang so we can
       // (a) show them what their utterance looks like in the language and
       // (b) give Eva the conlang form alongside the English so she can echo
@@ -211,11 +215,13 @@ export default function ConlangVoice() {
         eva:  { english: englishReply, ...replyInConlang },
       };
     },
-    onSuccess: ({ user, eva }) => {
+    onSuccess: ({ user, eva }, vars) => {
       setMessages((m) => {
         const next = [...m];
-        // Backfill the user's bubble with the conlang translation we just got.
-        const uIdx = next.findLastIndex((x) => x.role === "user" && x.conlang === "" && !x.pending);
+        // Backfill THIS specific user bubble (matched by id) with the conlang
+        // translation. Targeting by id keeps out-of-order responses correct
+        // when the user speaks twice quickly.
+        const uIdx = next.findIndex((x) => x.id === vars.userMsgId);
         if (uIdx >= 0) {
           next[uIdx] = { ...next[uIdx], conlang: user.conlang, pronunciation: user.pronunciation };
         }
@@ -271,14 +277,19 @@ export default function ConlangVoice() {
   function commitTranscript(transcript: string) {
     const t = transcript.trim();
     if (!t) return;
+    // Stable id for this user message — passed into the mutation so the
+    // backfill in onSuccess targets THIS bubble specifically (not "the last
+    // user bubble with empty conlang"), which keeps things correct when the
+    // user speaks twice in quick succession.
+    const userMsgId = `u-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setMessages((m) => [
       ...m,
       // The user bubble is added immediately with empty conlang fields; the
       // mutation's onSuccess backfills them once translation comes back.
-      { id: `u-${Date.now()}`, role: "user", english: t, conlang: "", pronunciation: "" },
+      { id: userMsgId, role: "user", english: t, conlang: "", pronunciation: "" },
       { id: `pending-${Date.now()}`, role: "eva", english: "", conlang: "", pronunciation: "", pending: true },
     ]);
-    sendMut.mutate({ transcript: t });
+    sendMut.mutate({ transcript: t, userMsgId });
   }
 
   // ── Recognizer (created once, callbacks refer to refs for current state) ──
