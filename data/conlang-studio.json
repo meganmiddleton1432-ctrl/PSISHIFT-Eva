@@ -7177,11 +7177,220 @@
         "conlang": "khithaayagahawaa.",
         "english": "Years."
       }
+    },
+    {
+      "id": "auto-quick-328",
+      "word": "ryujaan",
+      "english": "quick",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ryu-jáan",
+      "symbolIds": [
+        "sym-010",
+        "sym-034"
+      ],
+      "example": {
+        "conlang": "ryujaan.",
+        "english": "Quick."
+      }
+    },
+    {
+      "id": "auto-brown-329",
+      "word": "khikhi",
+      "english": "brown",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khi-khí",
+      "symbolIds": [
+        "sym-022",
+        "sym-022"
+      ],
+      "example": {
+        "conlang": "khikhi.",
+        "english": "Brown."
+      }
+    },
+    {
+      "id": "auto-jumps-330",
+      "word": "paanisiihawaa",
+      "english": "jumps",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "paani-síi-hawaa",
+      "symbolIds": [
+        "sym-011",
+        "sym-037",
+        "sym-020"
+      ],
+      "example": {
+        "conlang": "paanisiihawaa.",
+        "english": "Jumps."
+      }
+    },
+    {
+      "id": "auto-lazy-331",
+      "word": "hwizoa",
+      "english": "lazy",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hwí-zoa",
+      "symbolIds": [
+        "sym-006",
+        "sym-036"
+      ],
+      "example": {
+        "conlang": "hwizoa.",
+        "english": "Lazy."
+      }
+    },
+    {
+      "id": "auto-dog-332",
+      "word": "hawaaquan",
+      "english": "dog",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "hawaa-qúan",
+      "symbolIds": [
+        "sym-020",
+        "sym-000"
+      ],
+      "example": {
+        "conlang": "hawaaquan.",
+        "english": "Dog."
+      }
+    },
+    {
+      "id": "auto-front-333",
+      "word": "vanakkamhwazhu",
+      "english": "front",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "vanakkam-hwá-zhu",
+      "symbolIds": [
+        "sym-013",
+        "sym-007",
+        "sym-038"
+      ],
+      "example": {
+        "conlang": "vanakkamhwazhu.",
+        "english": "Front."
+      }
+    },
+    {
+      "id": "auto-elephants-334",
+      "word": "lyacha",
+      "english": "elephants",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "lyá-cha",
+      "symbolIds": [
+        "sym-023",
+        "sym-021"
+      ],
+      "example": {
+        "conlang": "lyacha.",
+        "english": "Elephants."
+      }
+    },
+    {
+      "id": "auto-cool-335",
+      "word": "ku",
+      "english": "cool",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "kú",
+      "symbolIds": [
+        "sym-016"
+      ],
+      "example": {
+        "conlang": "ku.",
+        "english": "Cool."
+      }
+    },
+    {
+      "id": "auto-really-336",
+      "word": "kalaihawaa",
+      "english": "really",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "kalai-háwaa",
+      "symbolIds": [
+        "sym-008",
+        "sym-020"
+      ],
+      "example": {
+        "conlang": "kalaihawaa.",
+        "english": "Really."
+      }
+    },
+    {
+      "id": "auto-trunks-337",
+      "word": "chapaani",
+      "english": "trunks",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "cha-páani",
+      "symbolIds": [
+        "sym-021",
+        "sym-011"
+      ],
+      "example": {
+        "conlang": "chapaani.",
+        "english": "Trunks."
+      }
+    },
+    {
+      "id": "auto-thats-338",
+      "word": "rozhi",
+      "english": "thats",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ró-zhi",
+      "symbolIds": [
+        "sym-029",
+        "sym-028"
+      ],
+      "example": {
+        "conlang": "rozhi.",
+        "english": "Thats."
+      }
+    },
+    {
+      "id": "auto-baaaaaaaaaaahhh-339",
+      "word": "siimit",
+      "english": "baaaaaaaaaaahhh",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "sii-mít",
+      "symbolIds": [
+        "sym-037",
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "siimit.",
+        "english": "Baaaaaaaaaaahhh."
+      }
+    },
+    {
+      "id": "auto-pretty-340",
+      "word": "dhukalai",
+      "english": "pretty",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhu-kálai",
+      "symbolIds": [
+        "sym-035",
+        "sym-008"
+      ],
+      "example": {
+        "conlang": "dhukalai.",
+        "english": "Pretty."
+      }
     }
   ],
   "status": "grammar",
   "createdAt": 1777445418138,
-  "lastModified": 1777587074348,
+  "lastModified": 1777588263745,
   "glyphComplexityVersion": 7,
   "pronunciationVersion": 3,
   "handwrittenPathsVersion": 1,

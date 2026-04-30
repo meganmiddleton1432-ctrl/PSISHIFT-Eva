@@ -2385,6 +2385,68 @@ export async function registerRoutes(
       return out;
     }
 
+    // Bracket-aware extractor for the captionTracks JSON array. The previous
+    // regex only matched arrays whose inner JSON contained no closing bracket
+    // — fine for simple cases, but YouTube has been shipping richer track
+    // metadata (nested arrays in `name.runs`, etc.) that the regex truncated
+    // mid-object, leaving us with a parse error and "no captions". Here we
+    // walk the JSON character by character, tracking string literals and
+    // bracket depth, so the slice we hand to JSON.parse is always valid.
+    function extractCaptionTracksJson(html: string): any[] | null {
+      const key = '"captionTracks":';
+      const keyAt = html.indexOf(key);
+      if (keyAt < 0) return null;
+      let i = keyAt + key.length;
+      while (i < html.length && /\s/.test(html[i])) i++;
+      if (html[i] !== '[') return null;
+      const start = i;
+      let depth = 0;
+      let inStr = false;
+      let esc = false;
+      for (; i < html.length; i++) {
+        const c = html[i];
+        if (esc) { esc = false; continue; }
+        if (c === '\\') { esc = true; continue; }
+        if (inStr) {
+          if (c === '"') inStr = false;
+          continue;
+        }
+        if (c === '"') { inStr = true; continue; }
+        if (c === '[') depth++;
+        else if (c === ']') {
+          depth--;
+          if (depth === 0) {
+            const raw = html.slice(start, i + 1);
+            try { return JSON.parse(raw); } catch { return null; }
+          }
+        }
+      }
+      return null;
+    }
+
+    // Same English-first preference used by every captions source.
+    const trackScore = (t: any) => {
+      const lang = String(t.languageCode || '').toLowerCase();
+      const auto = String(t.kind || '') === 'asr';
+      if (lang.startsWith('en') && !auto) return 0;
+      if (lang.startsWith('en') && auto)  return 1;
+      if (!auto)                           return 2;
+      return 3;
+    };
+
+    async function fetchLinesFromTracks(tracks: any[]): Promise<{ text: string; offset: number; duration: number }[]> {
+      if (!tracks?.length) return [];
+      const sorted = [...tracks].sort((a, b) => trackScore(a) - trackScore(b));
+      for (const t of sorted) {
+        const baseUrl = String(t.baseUrl || '');
+        if (!baseUrl) continue;
+        const isEn = String(t.languageCode || '').toLowerCase().startsWith('en');
+        const lines = await fetchTimedTextXml(baseUrl, !isEn);
+        if (lines.length) return lines;
+      }
+      return [];
+    }
+
     async function fetchCaptionsViaWatchPage(videoId: string): Promise<{ text: string; offset: number; duration: number }[]> {
       const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&hl=en`;
       const r = await fetch(watchUrl, {
@@ -2395,33 +2457,68 @@ export async function registerRoutes(
       });
       if (!r.ok) return [];
       const html = await r.text();
-      // The watch page embeds a JSON blob with `captionTracks` inside
-      // `ytInitialPlayerResponse`. Pull the array out by hand — parsing the
-      // whole blob is brittle because the JSON is wrapped in JS literals.
-      const tracksMatch = html.match(/"captionTracks":(\[[^\]]+\])/);
-      if (!tracksMatch) return [];
-      let tracks: any[] = [];
-      try { tracks = JSON.parse(tracksMatch[1]); } catch { return []; }
-      if (!tracks.length) return [];
-      // Prefer manually written English, then auto English, then any track
-      // we can translate via tlang.
-      const score = (t: any) => {
-        const lang = String(t.languageCode || '').toLowerCase();
-        const auto = String(t.kind || '') === 'asr';
-        if (lang.startsWith('en') && !auto) return 0;
-        if (lang.startsWith('en') && auto)  return 1;
-        if (!auto)                           return 2;
-        return 3;
-      };
-      const sorted = [...tracks].sort((a, b) => score(a) - score(b));
-      for (const t of sorted) {
-        const baseUrl = String(t.baseUrl || '');
-        if (!baseUrl) continue;
-        const isEn = String(t.languageCode || '').toLowerCase().startsWith('en');
-        const lines = await fetchTimedTextXml(baseUrl, !isEn);
-        if (lines.length) return lines;
-      }
-      return [];
+      const tracks = extractCaptionTracksJson(html);
+      if (!tracks) return [];
+      return fetchLinesFromTracks(tracks);
+    }
+
+    // The /embed/ page returns a stripped-down ytInitialPlayerResponse that
+    // sometimes still has captionTracks even when the main watch page doesn't
+    // (age-gated previews, region-restricted videos hitting consent walls,
+    // etc.). Cheap second pass with no extra cost when the watch page worked.
+    async function fetchCaptionsViaEmbedPage(videoId: string): Promise<{ text: string; offset: number; duration: number }[]> {
+      const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?hl=en`;
+      const r = await fetch(embedUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+      });
+      if (!r.ok) return [];
+      const html = await r.text();
+      const tracks = extractCaptionTracksJson(html);
+      if (!tracks) return [];
+      return fetchLinesFromTracks(tracks);
+    }
+
+    // InnerTube is what the official YouTube web app talks to. It returns the
+    // full playerResponse (including captionTracks) much more reliably than
+    // scraping the watch HTML, which is increasingly served behind consent
+    // banners, A/B test variants, and signed-in-only sections. The WEB key
+    // below is the public key embedded in YouTube's web client and has been
+    // stable for years; if Google ever rotates it, we fall through to our
+    // other layers and surface the usual "no captions" message.
+    async function fetchCaptionsViaInnertube(videoId: string): Promise<{ text: string; offset: number; duration: number }[]> {
+      try {
+        const body = {
+          context: {
+            client: {
+              clientName: 'WEB',
+              clientVersion: '2.20240101.00.00',
+              hl: 'en',
+              gl: 'US',
+            },
+          },
+          videoId,
+        };
+        const r = await fetch('https://www.youtube.com/youtubei/v1/player?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',
+            'X-YouTube-Client-Name': '1',
+            'X-YouTube-Client-Version': '2.20240101.00.00',
+            'Origin': 'https://www.youtube.com',
+            'Referer': 'https://www.youtube.com/',
+          },
+          body: JSON.stringify(body),
+        });
+        if (!r.ok) return [];
+        const json: any = await r.json().catch(() => null);
+        const tracks = json?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+        if (!Array.isArray(tracks)) return [];
+        return fetchLinesFromTracks(tracks);
+      } catch { return []; }
     }
 
     app.get('/api/studio/conlang/youtube-transcript', async (req, res) => {
@@ -2458,9 +2555,29 @@ export async function registerRoutes(
           } catch { /* fall through */ }
         }
 
+        // Layer 4: InnerTube API. The official YouTube web client uses this
+        // endpoint, so it returns captionTracks even for videos where the
+        // public watch HTML is served with a consent wall, an A/B variant
+        // that omits ytInitialPlayerResponse, or otherwise hides the data.
+        if (!lines.length) {
+          try {
+            const it = await fetchCaptionsViaInnertube(videoId);
+            if (it.length) { lines = it; source = 'innertube'; }
+          } catch { /* fall through */ }
+        }
+
+        // Layer 5: the embed page. A stripped-down playerResponse, but it
+        // sometimes still has captionTracks when the watch page doesn't.
+        if (!lines.length) {
+          try {
+            const emb = await fetchCaptionsViaEmbedPage(videoId);
+            if (emb.length) { lines = emb; source = 'embed-page'; }
+          } catch { /* fall through */ }
+        }
+
         if (!lines.length) {
           return res.json({ videoId, lines: [], noCaptions: true,
-            error: "This video has no captions available — even auto-generated ones are off. Pick a different video or upload your own captions on YouTube." });
+            error: "This video has no captions available. Try a different video or one with captions enabled on YouTube." });
         }
         res.json({ videoId, lines, source });
       } catch (e: any) {

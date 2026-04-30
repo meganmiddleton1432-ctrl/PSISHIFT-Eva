@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, memo, useCallback } from "react";
 import { Link, useSearch } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -1745,8 +1745,11 @@ export default function ConlangStudioPage() {
   const extReqTokenRef                = useRef(0);
   const [grammarCat, setGrammarCat]   = useState<string>(() => readPersistedString(GRAMMAR_CAT_STORAGE_KEY, "all"));
   const [syntaxOpen, setSyntaxOpen]   = useState<boolean>(() => readPersistedBool(SYNTAX_OPEN_STORAGE_KEY, true));
-  const [urlInput, setUrlInput]       = useState("");
-  const [textInput, setTextInput]     = useState("");
+  // NOTE: the translator's URL and free-text inputs used to live here as
+  // top-level page state. Every keystroke re-rendered the entire ~4800-line
+  // studio JSX (every tab, even the hidden ones), which made typing into the
+  // translator feel laggy. They've been moved into <TranslatorComposer/>
+  // below so typing only re-renders that small sub-component.
   const [tokens, setTokens]           = useState<TranslatedToken[]>([]);
   const [selToken, setSelToken]       = useState<TranslatedToken | null>(null);
   const [playingAll, setPlayingAll]   = useState(false);
@@ -2152,6 +2155,19 @@ export default function ConlangStudioPage() {
     },
     onError: (e: Error) => toast({ title: "Translation failed", description: e.message, variant: "destructive" }),
   });
+
+  // Stable callback references for <TranslatorComposer/>. Without these the
+  // composer's React.memo would be defeated by the inline arrow functions
+  // changing identity on every parent render, forcing the composer (and so
+  // its inputs) to re-render even though their props are functionally
+  // identical. The mutation objects are stable across renders, so wrapping
+  // the calls in useCallback with no dependencies is safe.
+  const onFetchUrl = useCallback((url: string) => {
+    if (url) urlMut.mutate(url);
+  }, [urlMut]);
+  const onTranslateText = useCallback((text: string) => {
+    if (text.trim()) textMut.mutate(text);
+  }, [textMut]);
 
   const resetMut = useMutation({
     mutationFn: () => apiRequest("POST", "/api/studio/conlang/reset", {}).then(r => r.json()),
@@ -3317,28 +3333,12 @@ export default function ConlangStudioPage() {
                 </Button>
               </div>
             )}
-            <div className="flex gap-2">
-              <Input value={urlInput} onChange={e => setUrlInput(e.target.value)}
-                placeholder="Paste a URL to translate its content…"
-                onKeyDown={e => { if (e.key === "Enter" && urlInput.trim()) urlMut.mutate(urlInput.trim()); }}
-                data-testid="input-url" className="text-sm" />
-              <Button onClick={() => urlMut.mutate(urlInput.trim())} disabled={!urlInput.trim() || urlMut.isPending}
-                className="gap-1.5 shrink-0" data-testid="button-translate-url">
-                {urlMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Globe className="h-3.5 w-3.5" />}
-                Fetch
-              </Button>
-            </div>
-            <div className="flex gap-2">
-              <textarea value={textInput} onChange={e => setTextInput(e.target.value)}
-                placeholder="Or type any text here…" rows={2}
-                className="flex-1 rounded-xl border border-border/60 bg-card/80 px-3 py-2 text-sm resize-none focus:outline-none focus:border-violet-400/50 placeholder:text-muted-foreground/40"
-                data-testid="input-translate-text" />
-              <Button variant="outline" onClick={() => textMut.mutate(textInput)} disabled={!textInput.trim() || textMut.isPending}
-                className="self-end gap-1.5 shrink-0" data-testid="button-translate-text">
-                {textMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Languages className="h-3.5 w-3.5" />}
-                Translate
-              </Button>
-            </div>
+            <TranslatorComposer
+              onFetchUrl={onFetchUrl}
+              onTranslateText={onTranslateText}
+              urlPending={urlMut.isPending}
+              textPending={textMut.isPending}
+            />
           </div>
           <ScrollArea className="flex-1">
             <div className="p-4">
@@ -3648,6 +3648,65 @@ function loadYouTubeIframeApi(): Promise<any> {
   return ytApiPromise;
 }
 
+// Owns the translator's URL and free-text inputs. These used to live on the
+// page-level component, which meant every keystroke re-rendered the entire
+// ~4800-line studio JSX (including all hidden tabs) and felt laggy. Moving
+// them here keeps typing-driven re-renders scoped to this small subtree.
+const TranslatorComposer = memo(function TranslatorComposer({
+  onFetchUrl, onTranslateText, urlPending, textPending,
+}: {
+  onFetchUrl: (url: string) => void;
+  onTranslateText: (text: string) => void;
+  urlPending: boolean;
+  textPending: boolean;
+}) {
+  const [urlInput, setUrlInput]   = useState("");
+  const [textInput, setTextInput] = useState("");
+  return (
+    <>
+      <div className="flex gap-2">
+        <Input
+          value={urlInput}
+          onChange={e => setUrlInput(e.target.value)}
+          placeholder="Paste a URL to translate its content…"
+          onKeyDown={e => { if (e.key === "Enter" && urlInput.trim()) onFetchUrl(urlInput.trim()); }}
+          data-testid="input-url"
+          className="text-sm"
+        />
+        <Button
+          onClick={() => onFetchUrl(urlInput.trim())}
+          disabled={!urlInput.trim() || urlPending}
+          className="gap-1.5 shrink-0"
+          data-testid="button-translate-url"
+        >
+          {urlPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Globe className="h-3.5 w-3.5" />}
+          Fetch
+        </Button>
+      </div>
+      <div className="flex gap-2">
+        <textarea
+          value={textInput}
+          onChange={e => setTextInput(e.target.value)}
+          placeholder="Or type any text here…"
+          rows={2}
+          className="flex-1 rounded-xl border border-border/60 bg-card/80 px-3 py-2 text-sm resize-none focus:outline-none focus:border-violet-400/50 placeholder:text-muted-foreground/40"
+          data-testid="input-translate-text"
+        />
+        <Button
+          variant="outline"
+          onClick={() => onTranslateText(textInput)}
+          disabled={!textInput.trim() || textPending}
+          className="self-end gap-1.5 shrink-0"
+          data-testid="button-translate-text"
+        >
+          {textPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Languages className="h-3.5 w-3.5" />}
+          Translate
+        </Button>
+      </div>
+    </>
+  );
+});
+
 function DubVideoCard({
   videoId, title, studio, ttsLang,
 }: {
@@ -3720,6 +3779,15 @@ function DubVideoCard({
   }, [lines, studio.dictionary?.length, studio.symbols?.length]);
   const hasSymbols = (studio.symbols?.length ?? 0) > 0;
   const hasDict = (studio.dictionary?.length ?? 0) > 0;
+  // We only want to silence the original audio when there's actually a
+  // conlang dub to put in its place. If captions are missing, the alphabet
+  // hasn't been generated, or every line falls back to English (coverage = 0
+  // means no dictionary words matched), muting just leaves the user with a
+  // silent (or English-via-TTS) video. We require at least one row with
+  // coverage > 0 AND a non-empty pronunciation/romanization so we know we
+  // really have conlang to speak. Consulted by the dub-toggle effect below.
+  const hasDubbableContent = lines.length > 0 && hasSymbols
+    && translated.some(r => r.coverage > 0 && (r.pron || r.conlang || "").trim().length > 0);
 
   const fetchTranscript = async () => {
     setLoading(true); setErr(null); setLines([]);
@@ -3770,9 +3838,11 @@ function DubVideoCard({
         events: {
           onReady: (e: any) => {
             playerRef.current = e.target;
-            // Start muted whenever dub mode is on so the conlang voice is
-            // the only audio the user hears.
-            try { if (dubOnRef.current) e.target.mute(); else e.target.unMute(); } catch {}
+            // Don't decide whether to mute here — the dub-toggle effect
+            // below runs as soon as `playerReady` flips true and will mute
+            // only if there's actually conlang content to dub. Muting here
+            // unconditionally was the bug where toggling "Dub in conlang"
+            // on a video with no captions left the user in silence.
             setPlayerReady(true);
           },
           onStateChange: (e: any) => {
@@ -3815,15 +3885,18 @@ function DubVideoCard({
     return () => { if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null; } };
   }, [playerReady, lines]);
 
-  // Toggle the YouTube audio whenever the user flips dub mode.
+  // Toggle the YouTube audio whenever the user flips dub mode — but only
+  // mute when there's actually conlang content to substitute. If there are
+  // no captions, no alphabet yet, or every translated row is empty, leave
+  // the original audio playing so the user isn't stuck with silence.
   useEffect(() => {
     const p = playerRef.current;
     if (!p?.mute) return;
     try {
-      if (dubOn) p.mute();
+      if (dubOn && hasDubbableContent) p.mute();
       else { p.unMute(); window.speechSynthesis.cancel(); }
     } catch {}
-  }, [dubOn, playerReady]);
+  }, [dubOn, playerReady, hasDubbableContent]);
 
   // Stop any in-flight conlang speech if the card unmounts (tab change, etc.).
   useEffect(() => {
