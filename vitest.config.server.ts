@@ -6,8 +6,12 @@ export default defineConfig({
     include: [
       'server/tests/**/*.test.ts',
       'client/src/**/__tests__/**/*.test.ts',
+      'client/src/**/__tests__/**/*.test.tsx',
     ],
     environment: 'node',
+    // Per-file `// @vitest-environment jsdom` pragmas opt UI tests into a DOM
+    // environment without forcing every test (e.g. server/, pure-logic specs)
+    // to pay the jsdom startup cost.
     globals: false,
     testTimeout: 15000,
     pool: 'forks',
@@ -17,5 +21,10 @@ export default defineConfig({
       '@shared': path.resolve(__dirname, 'shared'),
       '@': path.resolve(__dirname, 'client/src'),
     },
+  },
+  // The TSX UI tests use the new JSX transform (no `import React`); vite/esbuild
+  // needs to be told to emit `jsx-runtime` calls instead of `React.createElement`.
+  esbuild: {
+    jsx: 'automatic',
   },
 });

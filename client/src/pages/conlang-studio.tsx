@@ -17,6 +17,10 @@ import {
 } from "lucide-react";
 import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
 import {
+  getTabDisabledReason as computeTabDisabledReason,
+  type DisabledTabReason as ImportedDisabledTabReason,
+} from "@/lib/conlang-disabled-tab";
+import {
   categoryChipSlug,
   autoCorrectGrammarCat,
   filterGrammarByCategory,
@@ -991,44 +995,17 @@ function readInitialTab(): Tab {
   return readPersistedTab(TAB_STORAGE_KEY, "setup");
 }
 
-// A tab is "disabled" when its prerequisites haven't been met. Centralising
-// the rule here means the tab bar (which dims & blocks the button) and each
-// panel body (which shows a friendly empty-state when somebody deep-links to
-// a disabled tab) stay in lock-step. Returns null when the tab is reachable.
-interface DisabledTabReason {
-  title: string;
-  description: string;
-  targetTab: Tab;
-  ctaLabel: string;
-}
+// A tab is "disabled" when its prerequisites haven't been met. The rule lives
+// in `@/lib/conlang-disabled-tab` so it can be unit-tested without booting the
+// whole React tree; both the tab bar (which dims & blocks the button) and each
+// panel body (which shows a friendly empty-state when somebody deep-links to a
+// disabled tab) consult it so they stay in lock-step.
+type DisabledTabReason = ImportedDisabledTabReason & { targetTab: Tab };
 function getTabDisabledReason(
   t: Tab,
   studio: Pick<ConlangStudioData, "languageName" | "dictionary" | "symbols">,
 ): DisabledTabReason | null {
-  if (t === "setup") return null;
-  if (!studio.languageName) {
-    return {
-      title: "Set up your language first",
-      description:
-        "This tab unlocks once you've finished the setup wizard. Pick a name and a few inspirations and you'll be able to come right back here.",
-      targetTab: "setup",
-      ctaLabel: "Go to Setup",
-    };
-  }
-  if (
-    t === "translator" &&
-    (studio.dictionary ?? []).length === 0 &&
-    (studio.symbols ?? []).length === 0
-  ) {
-    return {
-      title: "Generate your alphabet first",
-      description:
-        "The translator needs at least an alphabet (and ideally a dictionary) before it can render text in your language.",
-      targetTab: "characters",
-      ctaLabel: "Go to Characters",
-    };
-  }
-  return null;
+  return computeTabDisabledReason(t, studio) as DisabledTabReason | null;
 }
 
 function DisabledTabMessage({
