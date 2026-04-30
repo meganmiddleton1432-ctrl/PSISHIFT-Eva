@@ -2551,20 +2551,22 @@ function seasiaChar(tpl: number, rnd: () => number): TStroke[] {
       loop(70, 30, 11),
       { type:'curve', x1: 70+d(), y1: 38, x2: 22+d(), y2: 78, cx: 22+d(), cy: 38, weight:'thick' },
     ];
-    case 4: return [ // จ — open spiral with curl tail
-      { type:'arc', cx: 50+d(), cy: 50, r: 22, startAngle: 30, endAngle: 320, weight:'thick' },
-      { type:'curve', x1: 70+d(), y1: 30, x2: 84+d(), y2: 18, cx: 80+d(), cy: 26, weight:'thick' },
-      { type:'line', x1: 50+d(), y1: 50, x2: 70+d(), y2: 30, weight:'thin' },
+    case 4: return [ // จ — tall vertical descender with top-left hook (no big arc)
+      { type:'line', x1: 60+d(), y1: 22, x2: 60+d(), y2: 82, weight:'thick' },
+      { type:'curve', x1: 60+d(), y1: 22, x2: 28+d(), y2: 30, cx: 40+d(), cy: 16, weight:'thick' },
+      { type:'curve', x1: 60+d(), y1: 78, x2: 78+d(), y2: 86, cx: 74+d(), cy: 86, weight:'medium' },
+      { type:'line', x1: 30+d(), y1: 50, x2: 50+d(), y2: 50, weight:'thin' },
     ];
     case 5: return [ // ด — loop + descending tail
       loop(35, 40, 12),
       { type:'curve', x1: 47+d(), y1: 40, x2: 78+d(), y2: 80, cx: 78+d(), cy: 40, weight:'thick' },
       { type:'line', x1: 22+d(), y1: 78, x2: 78+d(), y2: 78, weight:'thin' },
     ];
-    case 6: return [ // ส — open C with rising tail and small head
-      { type:'arc', cx: 50+d(), cy: 50, r: 26, startAngle: 30, endAngle: 300, weight:'thick' },
-      { type:'curve', x1: 65+d(), y1: 28, x2: 82+d(), y2: 18, cx: 76+d(), cy: 22, weight:'thick' },
-      loop(72, 30, 6),
+    case 6: return [ // ส — horizontal S-wave (sideways zigzag, no big arc)
+      { type:'curve', x1: 22+d(), y1: 38, x2: 78+d(), y2: 38, cx: 50+d(), cy: 18, weight:'thick' },
+      { type:'curve', x1: 22+d(), y1: 70, x2: 78+d(), y2: 70, cx: 50+d(), cy: 90, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 38, x2: 50+d(), y2: 70, weight:'medium' },
+      { type:'line', x1: 78+d(), y1: 22, x2: 86+d(), y2: 18, weight:'thin' },
     ];
     case 7: return [ // ห — figure-8 (open arcs, not full circles)
       loop(50, 32, 13), loop(50, 68, 13),
@@ -2594,10 +2596,12 @@ function seasiaChar(tpl: number, rnd: () => number): TStroke[] {
       { type:'line', x1: 50+d(), y1: 18, x2: 50+d(), y2: 82, weight:'thick' },
       loop(40, 38, 8), loop(60, 62, 8),
     ];
-    default: return [ // pure loop (Lao ໂ-style) — open arc + cap and tail
-      { type:'arc', cx: 50+d(), cy: 50, r: 22, startAngle: -30, endAngle: 270, weight:'thick' },
-      { type:'line', x1: 50+d(), y1: 28, x2: 70+d(), y2: 18, weight:'medium' },
-      { type:'curve', x1: 70+d(), y1: 50, x2: 80+d(), y2: 80, cx: 80+d(), cy: 60, weight:'thick' },
+    default: return [ // angular peak with two descending feet (Lao ໂ-inspired, no big arc)
+      { type:'line', x1: 22+d(), y1: 70, x2: 50+d(), y2: 22, weight:'thick' },
+      { type:'line', x1: 50+d(), y1: 22, x2: 78+d(), y2: 70, weight:'thick' },
+      { type:'line', x1: 30+d(), y1: 56, x2: 30+d(), y2: 84, weight:'medium' },
+      { type:'line', x1: 70+d(), y1: 56, x2: 70+d(), y2: 84, weight:'medium' },
+      { type:'line', x1: 38+d(), y1: 50, x2: 62+d(), y2: 50, weight:'thin' },
     ];
   }
 }
