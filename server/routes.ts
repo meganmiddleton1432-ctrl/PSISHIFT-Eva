@@ -1967,7 +1967,7 @@ export async function registerRoutes(
   {
     const {
       loadStudio, saveStudio, resetStudio, pickTtsLang,
-      generateSymbolSVG, generateSymbolSemantics,
+      generateSymbolSVG, generateSymbolSemantics, createAlphabetDedup,
       generateGrammarRules, generateParticles, generateSyntaxGuide, generateDictionary,
       fetchUrlText, translateText, evaDesignLanguage, evaDesignParticles,
       applyParticleOverridesToGrammar, applyParticleOverridesToSyntaxGuide,
@@ -2117,8 +2117,12 @@ export async function registerRoutes(
         // glyph in a single batch unique.
         data.regenSeed = (data.regenSeed ?? 0) + 1;
         const semantics = await generateSymbolSemantics(data.inspirations, data.scriptStyle, count, data.regenSeed);
+        // Fresh dedup state per alphabet so two symbols can't end up with
+        // the same template (no more "the same upside-down V" or "the same
+        // three-dot star" repeating across one alphabet).
+        const dedup = createAlphabetDedup();
         data.symbols = semantics.map((sem, i) => {
-          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed);
+          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed, dedup);
           return {
             id: `sym-${i.toString().padStart(3, '0')}`,
             romanization: sem.romanization,
@@ -2335,8 +2339,12 @@ export async function registerRoutes(
         const count = Math.max(20, Math.min(Number(symbolCount) || 30, 40));
 
         const semantics = await generateSymbolSemantics(insps, script, count);
+        // Fresh dedup state so the public/Glyph alphabet doesn't repeat
+        // the same template (upside-down V, three-dot star, etc.) across
+        // letters when the alphabet is bigger than the family's pool.
+        const dedup = createAlphabetDedup();
         const symbols = semantics.map((sem, i) => {
-          const { strokes, svgPath } = generateSymbolSVG(i, insps, script);
+          const { strokes, svgPath } = generateSymbolSVG(i, insps, script, undefined, 0, dedup);
           return {
             id: `sym-${i.toString().padStart(3, '0')}`,
             romanization: sem.romanization,

@@ -2979,12 +2979,122 @@ export function pickAutoScriptStyle(inspirations: string[]): string {
   return sorted[0]?.[0] ?? 'logographic';
 }
 
+// ── Per-alphabet template deduplication ───────────────────────────────────
+//
+// Without this, an alphabet of N letters drawn from a family that has only M
+// hand-authored templates (M < N) ends up with the same template repeated
+// (N - M) times. Users see "the same upside-down V" or "the same Arabic
+// three-dot star" several times across one alphabet.
+//
+// AlphabetDedupState tracks, per family, which case-ids we've already used
+// in this alphabet plus how many full "rounds" we've gone through. The
+// generator bumps `tpl` until it lands on an unused case-id; on overflow
+// rounds (alphabet > template count) it applies a deterministic geometric
+// transform so the repeat doesn't read as a duplicate.
+export type AlphabetDedupState = Map<string, { used: Set<number>; round: number }>;
+
+export function createAlphabetDedup(): AlphabetDedupState {
+  return new Map();
+}
+
+// Number of switch-case templates each char generator exposes. Must stay in
+// sync with the `switch (tpl % N)` constant inside each *Char function above.
+function familyTemplateCount(family: string): number {
+  switch (family) {
+    case 'cjk':         return 20;
+    case 'indic':       return 19;
+    case 'arabic':      return 19;
+    case 'slavic':      return 19;
+    case 'latin':       return 19;
+    case 'runic':       return 16;
+    case 'celtic':      return 14;
+    case 'polynesian':  return 14;
+    case 'african':     return 14;
+    case 'seasia':      return 14;
+    default:            return 14;
+  }
+}
+
+// Helpers to flip / rotate a stroke list around the (50, 50) glyph center.
+// Used as the "variation transform" for overflow rounds when an alphabet has
+// more letters than the family has templates. Even if the underlying case-id
+// repeats, the mirrored / rotated / mirrored+rotated copy reads as a visibly
+// different glyph instead of an obvious duplicate.
+function mirrorStrokesH(strokes: ConlangStroke[]): ConlangStroke[] {
+  const fx = (x?: number) => (x === undefined ? x : 100 - x);
+  return strokes.map((s) => {
+    const out: ConlangStroke = { ...s };
+    if (s.x1  !== undefined) out.x1  = fx(s.x1);
+    if (s.x2  !== undefined) out.x2  = fx(s.x2);
+    if (s.cx  !== undefined) out.cx  = fx(s.cx);
+    if (s.cx2 !== undefined) out.cx2 = fx(s.cx2);
+    // Hooks have a fixed curl direction baked into the type. Swap so a
+    // right-curling hook becomes a left-curling one when mirrored.
+    if (s.type === 'hook_r')      out.type = 'hook_l';
+    else if (s.type === 'hook_l') out.type = 'hook_r';
+    // Arc angles are measured CCW from +X. Mirroring across x=50 maps
+    // angle θ → 180-θ AND reverses sweep direction, so swap start/end.
+    if (s.type === 'arc' && s.startAngle !== undefined && s.endAngle !== undefined) {
+      out.startAngle = 180 - s.endAngle;
+      out.endAngle   = 180 - s.startAngle;
+    }
+    return out;
+  });
+}
+
+function rotateStrokes180(strokes: ConlangStroke[]): ConlangStroke[] {
+  const f = (v?: number) => (v === undefined ? v : 100 - v);
+  return strokes.map((s) => {
+    const out: ConlangStroke = { ...s };
+    if (s.x1  !== undefined) out.x1  = f(s.x1);
+    if (s.y1  !== undefined) out.y1  = f(s.y1);
+    if (s.x2  !== undefined) out.x2  = f(s.x2);
+    if (s.y2  !== undefined) out.y2  = f(s.y2);
+    if (s.cx  !== undefined) out.cx  = f(s.cx);
+    if (s.cy  !== undefined) out.cy  = f(s.cy);
+    if (s.cx2 !== undefined) out.cx2 = f(s.cx2);
+    if (s.cy2 !== undefined) out.cy2 = f(s.cy2);
+    if (s.type === 'arc' && s.startAngle !== undefined && s.endAngle !== undefined) {
+      out.startAngle = s.startAngle + 180;
+      out.endAngle   = s.endAngle + 180;
+    }
+    return out;
+  });
+}
+
+// Resolve the actual char-generator family for an index, including the
+// per-index family rotation done by the 'mixed' branch (so dedup tracks
+// each sub-family independently and overflow transforms apply correctly).
+function effectiveFamilyForIndex(family: string, index: number, inspirations: string[]): string {
+  if (family !== 'mixed') return family;
+  const insp = inspirations.map(i => i.toLowerCase());
+  const any = (arr: string[]) => arr.some(k => insp.includes(k));
+  const subs: string[] = [];
+  if (any(['chinese','mandarin','cantonese','japanese','korean','nüshu','nushu','tangut','manchu','yi',
+           'mayan','egyptian hieroglyphs','cuneiform','linear b','sumerian'])) subs.push('cjk');
+  if (any(['thai','lao','burmese','khmer','vietnamese','tibetan','mongolian','javanese','balinese','baybayin'])) subs.push('seasia');
+  if (any(['sanskrit','hindi','devanagari','tamil','bengali','urdu','punjabi','telugu','malayalam','marathi','sinhala','nepali','gujarati','kannada','odia','assamese','brahmi','kharosthi'])) subs.push('indic');
+  if (any(['arabic','persian','hebrew','aramaic','farsi','pashto','kurdish','amharic','akkadian','phoenician','coptic','sindhi','uyghur','yiddish','syriac',"n'ko",'adlam'])) subs.push('arabic');
+  if (any(['russian','greek','polish','czech','ukrainian','serbian','bulgarian','macedonian','belarusian','slovak','slovenian','croatian','armenian','georgian','glagolitic'])) subs.push('slavic');
+  if (any(['old norse','norse','old english','anglo-saxon','german','dutch','icelandic','swedish','norwegian','danish','frisian','gothic'])) subs.push('runic');
+  if (any(['welsh','irish','gaelic','scottish','cornish','breton','manx','ogham'])) subs.push('celtic');
+  if (any(['hawaiian','maori','samoan','tongan','tahitian','fijian','marshallese','rapanui','niuean','tongareva','cree'])) subs.push('polynesian');
+  if (any(['swahili','zulu','yoruba','xhosa','igbo','hausa','akan','wolof','somali','tigrinya','shona','kikuyu','sotho','tswana',"ge'ez",'geez','tifinagh','vai','bamum','mende'])) subs.push('african');
+  if (subs.length === 0) return 'latin';
+  return subs[index % subs.length];
+}
+
 export function generateSymbolSVG(
   index: number,
   inspirations: string[],
   scriptStyle: string = 'logographic',
   scriptModifier?: string,
   regenSeed = 0,
+  // When provided, the generator deduplicates template choices within an
+  // alphabet (no two symbols hit the same case-id in the same round) and
+  // applies a flip/rotate transform on overflow rounds so visible repeats
+  // disappear even when the alphabet is larger than the template pool.
+  dedup?: AlphabetDedupState,
 ): { strokes: ConlangStroke[]; svgPath: string } {
   // Resolve 'auto' (or empty) into a concrete style based on the inspirations
   // chosen. This is the default in the UI - user picks "Sumerian" and gets
@@ -3026,8 +3136,41 @@ export function generateSymbolSVG(
                   : scriptStyle === 'mayan-block'   ? 116737
                   : scriptStyle === 'square-hebrew' ? 122071
                   : 0; // logographic / auto (auto resolves below)
-  const tpl = index + offset + styleSalt + regenSalt;
+  let tpl = index + offset + styleSalt + regenSalt;
   const rnd = seededRng(index * 6521 + 98317 + offset + styleSalt + regenSalt);
+
+  // ── Dedup: bump tpl until its `% N` lands on a case-id we haven't used
+  //    yet for this family in this round, then record the choice. On
+  //    overflow rounds (alphabet > template count) we'll apply a flip /
+  //    rotate transform after the char generator runs so the visible glyph
+  //    can't be confused with the round-0 version.
+  let variationRound = 0;
+  if (dedup) {
+    const fam = effectiveFamilyForIndex(family, index, inspirations);
+    const N = familyTemplateCount(fam);
+    let entry = dedup.get(fam);
+    if (!entry) {
+      entry = { used: new Set<number>(), round: 0 };
+      dedup.set(fam, entry);
+    }
+    if (entry.used.size >= N) {
+      // We've exhausted every case in this round — start a fresh round
+      // (same templates again) but with a different geometric transform.
+      entry.used.clear();
+      entry.round += 1;
+    }
+    let bump = 0;
+    while (bump < N) {
+      const caseId = (((tpl + bump) % N) + N) % N;
+      if (!entry.used.has(caseId)) {
+        entry.used.add(caseId);
+        tpl = tpl + bump;
+        break;
+      }
+      bump += 1;
+    }
+    variationRound = entry.round;
+  }
 
   let strokes: ConlangStroke[];
 
@@ -3082,6 +3225,17 @@ export function generateSymbolSVG(
     strokes = families[index % families.length](tpl, rnd);
   } else {
     strokes = latinChar(tpl, rnd);
+  }
+
+  // Overflow-round transform: alphabet > template count, so without this
+  // we'd repeat the exact same template a second / third time. Mirror or
+  // rotate to break the visual repeat. Round 0 is a no-op (the common case).
+  if (variationRound === 1) {
+    strokes = mirrorStrokesH(strokes);
+  } else if (variationRound === 2) {
+    strokes = rotateStrokes180(strokes);
+  } else if (variationRound >= 3) {
+    strokes = mirrorStrokesH(rotateStrokes180(strokes));
   }
 
   strokes = applyStyleHint(strokes, hint);
