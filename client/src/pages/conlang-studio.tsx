@@ -1048,6 +1048,134 @@ function DisabledTabMessage({
   );
 }
 
+// ── Extended dictionary block ─────────────────────────────────────────────
+// Renders the lazily-loaded extended-vocabulary entries (the 150k+ derived
+// English forms served by /api/studio/conlang/dictionary-page) below the
+// curated dictionary listing, plus a "Load more" button that pulls the next
+// page on demand. Entries are rendered with the same compact row layout as
+// the curated dictionary so visual rhythm stays consistent.
+function ExtendedDictBlock({
+  entries, total, offset, loading, error, onLoadMore,
+  symbolMap, viewMode, ttsLang, speak, setSym, wordLookup, search,
+}: {
+  entries: DictionaryEntry[];
+  total: number | null;
+  offset: number;
+  loading: boolean;
+  error: string | null;
+  onLoadMore: () => void;
+  symbolMap: Map<string, StudioSymbol>;
+  viewMode: ViewMode;
+  ttsLang: string;
+  speak: (text: string, lang?: string) => void;
+  setSym: (s: StudioSymbol) => void;
+  wordLookup: ReturnType<typeof buildConlangWordLookup>;
+  search: string;
+}) {
+  const remaining = total === null ? null : Math.max(0, total - offset);
+  const hasMore = total === null || (remaining !== null && remaining > 0);
+  const headerLabel = total === null
+    ? (search ? `Extended vocabulary — search "${search}"` : "Extended vocabulary")
+    : (search
+        ? `Extended vocabulary — ${total.toLocaleString()} matches for "${search}"`
+        : `Extended vocabulary — 150,000+ derived words`);
+
+  return (
+    <div className="mt-6 pt-4 border-t border-border/40" data-testid="ext-dict-block">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide" data-testid="ext-dict-header">
+          {headerLabel}
+        </h3>
+        {entries.length > 0 && (
+          <span className="text-[10px] text-muted-foreground/60" data-testid="ext-dict-count">
+            {entries.length.toLocaleString()} loaded
+          </span>
+        )}
+      </div>
+      {entries.length === 0 && !loading && total === 0 && search.trim() && (
+        <p className="text-center text-xs text-muted-foreground py-6" data-testid="ext-dict-no-matches">
+          No extended matches for "{search}".
+        </p>
+      )}
+      {entries.length > 0 && (
+        <div className="grid gap-2">
+          {entries.map(entry => {
+            const glyphs = (entry.symbolIds ?? [])
+              .map(id => symbolMap.get(id))
+              .filter((s): s is StudioSymbol => !!s);
+            const showGlyphs = viewMode !== "roman" && glyphs.length > 0;
+            const showRoman  = viewMode !== "glyphs" || glyphs.length === 0;
+            return (
+              <div
+                key={entry.id}
+                className="flex items-start gap-3 p-3 rounded-xl border border-border/40 bg-card/50 hover:border-violet-400/30 transition-all cursor-pointer"
+                onClick={() => speak(ttsForEntry(entry.pronunciation, entry.symbolIds, symbolMap), ttsLang)}
+                data-testid={`ext-dict-${entry.id}`}
+              >
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded mt-0.5 shrink-0 bg-violet-500/15 text-violet-300 border border-violet-500/20">
+                  EXT
+                </span>
+                <div className="flex-1 min-w-0">
+                  {showGlyphs && (
+                    <div className="flex items-end gap-0.5 flex-wrap mb-1 leading-none" data-testid={`ext-glyphs-${entry.id}`}>
+                      {glyphs.map((sym, i) => (
+                        <InlineGlyph
+                          key={`${entry.id}-g${i}`}
+                          symbol={sym}
+                          size={28}
+                          onClick={() => setSym(sym)}
+                          testId={`ext-glyph-${entry.id}-${i}`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                  {showRoman && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono font-semibold text-sm text-violet-400">{entry.word}</span>
+                      <span className="text-[10px] text-muted-foreground">{entry.pronunciation}</span>
+                      <span className="text-[10px] text-muted-foreground/50">{entry.partOfSpeech}</span>
+                    </div>
+                  )}
+                  <div className="text-sm mt-0.5">{entry.english}</div>
+                </div>
+                <Volume2 className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0 mt-1" />
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {error && (
+        <div className="text-center text-xs text-red-400 mt-3" data-testid="ext-dict-error">
+          Couldn't load more words: {error}
+        </div>
+      )}
+      <div className="flex justify-center mt-4">
+        {hasMore ? (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onLoadMore}
+            disabled={loading}
+            className="gap-2"
+            data-testid="button-ext-dict-load-more"
+          >
+            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {loading
+              ? "Loading more words…"
+              : entries.length === 0
+                ? `Load extended vocabulary${total !== null ? ` (${total.toLocaleString()} available)` : ""}`
+                : `Load 500 more${remaining !== null ? ` (${remaining.toLocaleString()} remaining)` : ""}`}
+          </Button>
+        ) : (
+          <span className="text-xs text-muted-foreground/60" data-testid="ext-dict-exhausted">
+            All extended words loaded.
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // Categories shown in the "Function Words" tab — small closed-class words
 // that glue sentences together, plus adverbs and other modifier classes.
 const FUNCTION_WORD_GROUPS: { pos: string; label: string; sub: string }[] = [
@@ -1077,6 +1205,19 @@ export default function ConlangStudioPage() {
   const [selectedSymbol, setSym]      = useState<StudioSymbol | null>(null);
   const [dictSearch, setDictSearch]   = useState("");
   const [dictLevel, setDictLevel]     = useState<number | "all">(() => readPersistedDictLevel(DICT_LEVEL_STORAGE_KEY, "all"));
+  // Extended dictionary (lazy-loaded 150k+ derived English forms): plurals,
+  // -ing/-ed/-ly/-er/-est, re-/un-, -able, -ment, etc. The persisted studio
+  // dictionary stays small; this pool is fetched in pages of 500 from
+  // /api/studio/conlang/dictionary-page so the page load isn't ballooned.
+  const [extPages, setExtPages]       = useState<DictionaryEntry[]>([]);
+  const [extOffset, setExtOffset]     = useState(0);
+  const [extTotal, setExtTotal]       = useState<number | null>(null);
+  const [extLoading, setExtLoading]   = useState(false);
+  const [extError, setExtError]       = useState<string | null>(null);
+  // Monotonically incrementing token used to discard stale extended-page
+  // responses that arrive AFTER the user has changed the search query.
+  // (See loadMoreExtended below.)
+  const extReqTokenRef                = useRef(0);
   const [grammarCat, setGrammarCat]   = useState<string>(() => readPersistedString(GRAMMAR_CAT_STORAGE_KEY, "all"));
   const [syntaxOpen, setSyntaxOpen]   = useState<boolean>(() => readPersistedBool(SYNTAX_OPEN_STORAGE_KEY, true));
   const [urlInput, setUrlInput]       = useState("");
@@ -1300,6 +1441,70 @@ export default function ConlangStudioPage() {
   const { data, isLoading, isError } = useQuery<ConlangStudioData>({
     queryKey: ["/api/studio/conlang"],
   });
+
+  // ── Extended dictionary loader ───────────────────────────────────────────
+  // Reset the lazily-loaded extended pages whenever the search text changes,
+  // because the server-side search filter is applied BEFORE pagination — old
+  // pages would otherwise be stale w.r.t. the current query. Bump the
+  // request token here too so any in-flight previous-search response is
+  // discarded when it eventually resolves.
+  useEffect(() => {
+    extReqTokenRef.current++;
+    setExtPages([]);
+    setExtOffset(0);
+    setExtTotal(null);
+    setExtError(null);
+  }, [dictSearch]);
+
+  async function loadMoreExtended() {
+    if (extLoading) return;
+    const myToken = ++extReqTokenRef.current;
+    setExtLoading(true);
+    setExtError(null);
+    try {
+      const params = new URLSearchParams({
+        offset: String(extOffset),
+        limit: "500",
+      });
+      if (dictSearch.trim()) params.set("search", dictSearch.trim());
+      const r = await fetch(`/api/studio/conlang/dictionary-page?${params.toString()}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const json = await r.json() as { entries: DictionaryEntry[]; total: number; offset: number; limit: number };
+      // Drop the response if a newer request (e.g. a search-change reset)
+      // has been issued in the meantime — keeps stale pages from being
+      // appended below the user's current search results.
+      if (myToken !== extReqTokenRef.current) return;
+      setExtPages(prev => [...prev, ...json.entries]);
+      setExtOffset(json.offset + json.entries.length);
+      setExtTotal(json.total);
+    } catch (e: any) {
+      if (myToken === extReqTokenRef.current) {
+        setExtError(e?.message ?? String(e));
+      }
+    } finally {
+      if (myToken === extReqTokenRef.current) {
+        setExtLoading(false);
+      }
+    }
+  }
+
+  // Auto-load the first extended page whenever the user types a search query
+  // (debounced 250ms). Without this the user would have to click "Load more"
+  // even though they just searched for something — surfacing matches in the
+  // 150k+ derived pool instantly is the whole point. Skipped while the
+  // dictionary tab isn't open or the level filter excludes L6 entries.
+  useEffect(() => {
+    if (tab !== "dictionary") return;
+    if (dictLevel !== "all" && dictLevel !== 6) return;
+    if (!dictSearch.trim()) return;
+    const t = setTimeout(() => {
+      // The reset effect above runs synchronously when dictSearch changes,
+      // so by the time this fires extOffset is already 0 and extPages is [].
+      loadMoreExtended();
+    }, 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dictSearch, dictLevel, tab]);
 
   // ── Mutations ────────────────────────────────────────────────────────────
 
@@ -2083,7 +2288,17 @@ export default function ConlangStudioPage() {
           )}
           <ScrollArea className="flex-1">
             <div className="p-4">
-              {filteredDict.length > 0 ? (
+              {(studio.dictionary?.length ?? 0) === 0 && extPages.length === 0 && !extLoading ? (
+                <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
+                  <BookOpen className="h-10 w-10 text-violet-400/30" />
+                  <p className="text-muted-foreground text-sm">Eva will build a full HSK-style<br />dictionary of 20,000+ words across all difficulty tiers.</p>
+                  <Button onClick={() => dictMut.mutate()} disabled={dictMut.isPending || (studio.symbols?.length ?? 0) === 0} className="gap-2 mt-2">
+                    {dictMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
+                    {dictMut.isPending ? "Generating…" : "Generate dictionary"}
+                  </Button>
+                </div>
+              ) : (<>
+              {filteredDict.length > 0 && (
                 <>
                   <div className="grid gap-2">
                     {visibleDict.map(entry => {
@@ -2157,18 +2372,37 @@ export default function ConlangStudioPage() {
                     </div>
                   )}
                 </>
-              ) : (studio.dictionary?.length ?? 0) === 0 ? (
-                <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
-                  <BookOpen className="h-10 w-10 text-violet-400/30" />
-                  <p className="text-muted-foreground text-sm">Eva will build a full HSK-style<br />dictionary of 20,000+ words across all difficulty tiers.</p>
-                  <Button onClick={() => dictMut.mutate()} disabled={dictMut.isPending || (studio.symbols?.length ?? 0) === 0} className="gap-2 mt-2">
-                    {dictMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
-                    {dictMut.isPending ? "Generating…" : "Generate dictionary"}
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-center text-muted-foreground py-10">No results for "{dictSearch}"</p>
               )}
+              {/* Show "no curated matches" hint only when (a) the user actually
+                  has a curated dictionary, (b) their current filter excluded
+                  everything, and (c) the extended block won't render below
+                  (otherwise the extended block carries its own messaging). */}
+              {filteredDict.length === 0
+                && (studio.dictionary?.length ?? 0) > 0
+                && dictLevel !== "all"
+                && dictLevel !== 6 && (
+                <p className="text-center text-muted-foreground py-10" data-testid="dict-no-results">
+                  No results for "{dictSearch}"
+                </p>
+              )}
+              {(dictLevel === "all" || dictLevel === 6) && (studio.dictionary?.length ?? 0) > 0 && (
+                <ExtendedDictBlock
+                  entries={extPages}
+                  total={extTotal}
+                  offset={extOffset}
+                  loading={extLoading}
+                  error={extError}
+                  onLoadMore={loadMoreExtended}
+                  symbolMap={symbolMap}
+                  viewMode={viewMode}
+                  ttsLang={ttsLang}
+                  speak={speak}
+                  setSym={setSym}
+                  wordLookup={wordLookup}
+                  search={dictSearch}
+                />
+              )}
+              </>)}
             </div>
           </ScrollArea>
           </>)}

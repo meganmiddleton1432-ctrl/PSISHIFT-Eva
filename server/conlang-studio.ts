@@ -4794,6 +4794,66 @@ export async function generateDictionary(
   return out;
 }
 
+// ── Extended (derived) dictionary page builder ─────────────────────────────
+//
+// The persisted studio dictionary stays small (cap at MASSIVE_DICT_CAP) to
+// keep the JSON shipped to the browser fast to load. The 150k+ derived
+// English forms (plurals, -ing/-ed/-ly/-er/-est, re-/un-, -able, -ment,
+// etc.) live only in server memory and are paged in on demand by the
+// /api/studio/conlang/dictionary-page route, which calls this helper.
+//
+// `search` (case-insensitive substring on the English source word) is
+// applied BEFORE pagination so the user can find any of the 150k+ words
+// regardless of where it sits in the pool. When `search` is empty the
+// derived pool is returned in its natural derivation order.
+export function buildDictionaryPage(
+  symbols: StudioSymbol[],
+  toneClass: ToneClass,
+  derived: HskWord[],
+  offset: number,
+  limit: number,
+  search: string,
+): { entries: DictionaryEntry[]; total: number; offset: number; limit: number } {
+  // Filter by search first so `total` reflects matches, not the raw pool size.
+  let filtered: HskWord[] = derived;
+  const q = (search || '').trim().toLowerCase();
+  if (q.length > 0) {
+    filtered = derived.filter(w => w.en.toLowerCase().includes(q));
+  }
+
+  const total = filtered.length;
+  // Clamp offset/limit safely without bitwise coercion (which wraps at 2^31
+  // and silently sends a giant offset back to 0 — seen in code review).
+  const offNum = Number.isFinite(offset) ? Math.floor(offset) : 0;
+  const limNum = Number.isFinite(limit) ? Math.floor(limit) : 500;
+  const safeOffset = Math.max(0, Math.min(offNum, total));
+  const safeLimit = Math.max(1, Math.min(limNum, 1000));
+  const slice = filtered.slice(safeOffset, safeOffset + safeLimit);
+
+  const entries: DictionaryEntry[] = [];
+  for (let i = 0; i < slice.length; i++) {
+    const hsk = slice[i];
+    const built = buildConlangWord(hsk.en, symbols, hsk.pos, 6, toneClass);
+    // Stable ID derived from the English word so repeat fetches return
+    // the same id (and React's `key={entry.id}` stays stable across pages).
+    const id = `wx${hashString(hsk.en).toString(36)}`;
+    entries.push({
+      id,
+      word: built.word,
+      english: hsk.en,
+      level: 6,
+      partOfSpeech: hsk.pos,
+      pronunciation: built.pronunciation,
+      symbolIds: built.symbolIds,
+      // Examples skipped for the extended pool — same rationale as L6:
+      // payload size & lack of utility for highly-derived forms.
+      example: undefined as any,
+    });
+  }
+
+  return { entries, total, offset: safeOffset, limit: safeLimit };
+}
+
 // ── URL content fetcher ────────────────────────────────────────────────────
 
 export async function fetchUrlText(url: string): Promise<string> {

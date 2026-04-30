@@ -1972,7 +1972,9 @@ export async function registerRoutes(
       fetchUrlText, translateText, evaDesignLanguage, evaDesignParticles,
       applyParticleOverridesToGrammar, applyParticleOverridesToSyntaxGuide,
       GLYPH_COMPLEXITY_VERSION, migratePronunciations,
+      buildDictionaryPage, pickToneClass,
     } = await import('./conlang-studio');
+    const { getDerivedWordlist } = await import('./hsk-wordlist-derived');
     type ConlangStudioDataT = import('./conlang-studio').ConlangStudioData;
 
     app.get('/api/studio/conlang', (_req, res) => {
@@ -2190,6 +2192,29 @@ export async function registerRoutes(
         data.status = 'complete';
         saveStudio(data);
         res.json(data);
+      } catch (e: any) { res.status(500).json({ error: e.message }); }
+    });
+
+    // Paginated extended dictionary — serves the 150k+ derived English forms
+    // (plurals, -ing/-ed/-ly/-er/-est, re-/un-, -able, -ment, etc.) on demand
+    // so the persisted studio JSON stays small. Built from the user's current
+    // symbols + tone class, so every entry uses their conlang's writing system.
+    app.get('/api/studio/conlang/dictionary-page', (req, res) => {
+      try {
+        const data = loadStudio();
+        if (!data.symbols || data.symbols.length === 0) {
+          return res.json({ entries: [], total: 0, offset: 0, limit: 0 });
+        }
+        const offsetRaw = parseInt(String(req.query.offset ?? '0'), 10);
+        const limitRaw  = parseInt(String(req.query.limit ?? '500'), 10);
+        const offset = Number.isFinite(offsetRaw) ? Math.max(0, offsetRaw) : 0;
+        const limit  = Number.isFinite(limitRaw)  ? Math.max(1, Math.min(limitRaw, 1000)) : 500;
+        const search = String(req.query.search ?? '');
+        const toneClass = pickToneClass(data.inspirations, data.toneLanguage);
+        const page = buildDictionaryPage(
+          data.symbols, toneClass, getDerivedWordlist(), offset, limit, search,
+        );
+        res.json(page);
       } catch (e: any) { res.status(500).json({ error: e.message }); }
     });
 
