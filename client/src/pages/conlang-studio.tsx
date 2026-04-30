@@ -3019,11 +3019,22 @@ function DubVideoCard({
   const [lines, setLines] = useState<TranscriptLine[]>([]);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [autoSpeak, setAutoSpeak] = useState(false);
+  // Dub mode is the whole point of this tab, so it starts on. When on, we
+  // mute the YouTube player and speak each conlang line in its place.
+  const [dubOn, setDubOn] = useState(true);
   const [activeIdx, setActiveIdx] = useState<number>(-1);
   const playerRef = useRef<HTMLIFrameElement | null>(null);
   const pollRef = useRef<number | null>(null);
   const lastSpokenRef = useRef<number>(-1);
+  const isPlayingRef = useRef<boolean>(false);
+
+  // Send a YouTube IFrame API command to *this* card's player only.
+  const ytCommand = (func: string, args: any[] = []) => {
+    try {
+      playerRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: "command", func, args }), "*");
+    } catch {}
+  };
 
   // Pre-translate every line so playback feels instant. We always return one
   // entry per caption (even when there are no symbols/dictionary yet) so the
@@ -3066,7 +3077,8 @@ function DubVideoCard({
   // Poll the YouTube IFrame API via postMessage to keep activeIdx in sync.
   // We MUST filter messages by `e.source` so a sibling DubVideoCard's player
   // doesn't drive this card's activeIdx (which would dub the wrong video).
-  // We also restrict to YouTube's own origins for safety.
+  // We also restrict to YouTube's own origins for safety. The same handler
+  // also tracks play/pause state so TTS can stop when the video does.
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (typeof e.data !== "string") return;
@@ -3074,16 +3086,35 @@ function DubVideoCard({
       if (e.origin && !/^https?:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(e.origin)) return;
       try {
         const msg = JSON.parse(e.data);
-        if (msg?.event === "infoDelivery" && typeof msg?.info?.currentTime === "number") {
-          const t = msg.info.currentTime;
-          let idx = -1;
-          for (let i = 0; i < lines.length; i++) {
-            if (t >= lines[i].offset && t < lines[i].offset + Math.max(0.4, lines[i].duration)) { idx = i; break; }
+        if (msg?.event === "infoDelivery") {
+          if (typeof msg?.info?.currentTime === "number") {
+            const t = msg.info.currentTime;
+            let idx = -1;
+            for (let i = 0; i < lines.length; i++) {
+              if (t >= lines[i].offset && t < lines[i].offset + Math.max(0.4, lines[i].duration)) { idx = i; break; }
+            }
+            if (idx === -1) {
+              for (let i = lines.length - 1; i >= 0; i--) if (lines[i].offset <= t) { idx = i; break; }
+            }
+            setActiveIdx(idx);
           }
-          if (idx === -1) {
-            for (let i = lines.length - 1; i >= 0; i--) if (lines[i].offset <= t) { idx = i; break; }
+          if (typeof msg?.info?.playerState === "number") {
+            const playing = msg.info.playerState === 1;
+            isPlayingRef.current = playing;
+            // When the user pauses or scrubs, immediately silence the TTS so
+            // the conlang voice doesn't keep talking over a stopped video.
+            if (!playing) {
+              try { window.speechSynthesis.cancel(); } catch {}
+              lastSpokenRef.current = -1;
+            }
           }
-          setActiveIdx(idx);
+        } else if (msg?.event === "onStateChange") {
+          const playing = msg.info === 1;
+          isPlayingRef.current = playing;
+          if (!playing) {
+            try { window.speechSynthesis.cancel(); } catch {}
+            lastSpokenRef.current = -1;
+          }
         }
       } catch {}
     };
@@ -3091,49 +3122,59 @@ function DubVideoCard({
     return () => window.removeEventListener("message", onMsg);
   }, [lines]);
 
-  // Ask the embedded player to start sending currentTime updates.
+  // Ask the embedded player to start sending currentTime updates and to mute
+  // itself if dub mode is on. Re-applies on transcript reload.
   useEffect(() => {
     if (!lines.length) return;
-    const send = () => {
-      try {
-        playerRef.current?.contentWindow?.postMessage(
-          JSON.stringify({ event: "listening", id: videoId, channel: "widget" }), "*");
-        playerRef.current?.contentWindow?.postMessage(
-          JSON.stringify({ event: "command", func: "addEventListener", args: ["onStateChange"] }), "*");
-      } catch {}
-    };
-    send();
-    pollRef.current = window.setInterval(() => {
-      try {
-        playerRef.current?.contentWindow?.postMessage(
-          JSON.stringify({ event: "command", func: "getCurrentTime", args: [] }), "*");
-      } catch {}
-    }, 350) as unknown as number;
+    try {
+      playerRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: "listening", id: videoId, channel: "widget" }), "*");
+    } catch {}
+    ytCommand("addEventListener", ["onStateChange"]);
+    if (dubOn) ytCommand("mute"); else ytCommand("unMute");
+    pollRef.current = window.setInterval(() => ytCommand("getCurrentTime"), 350) as unknown as number;
     return () => { if (pollRef.current) window.clearInterval(pollRef.current); };
   }, [lines, videoId]);
 
-  // Speak the active conlang line whenever it changes (if enabled). We only
-  // speak when at least some words actually translated, so we never read pure
-  // English aloud disguised as the conlang.
+  // Toggle the YouTube audio whenever the user flips dub mode.
   useEffect(() => {
-    if (!autoSpeak || activeIdx < 0 || activeIdx === lastSpokenRef.current) return;
+    if (!lines.length) return;
+    if (dubOn) ytCommand("mute");
+    else {
+      ytCommand("unMute");
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+  }, [dubOn, lines.length]);
+
+  // Stop any in-flight conlang speech if the card unmounts (tab change, etc.).
+  useEffect(() => {
+    return () => { try { window.speechSynthesis.cancel(); } catch {} };
+  }, []);
+
+  // Speak the active conlang line whenever it changes (if dub mode is on).
+  // We only speak when at least some words actually translated, so we never
+  // read pure English aloud disguised as the conlang, and only while the
+  // player is actually playing.
+  useEffect(() => {
+    if (!dubOn || activeIdx < 0 || activeIdx === lastSpokenRef.current) return;
+    if (!isPlayingRef.current) return;
     const row = translated[activeIdx];
     if (!row || row.coverage <= 0) return;
     const text = row.pron || row.conlang;
     if (!text) return;
     lastSpokenRef.current = activeIdx;
     speak(text, ttsLang).catch(() => {});
-  }, [activeIdx, autoSpeak, translated, ttsLang]);
+  }, [activeIdx, dubOn, translated, ttsLang]);
 
   return (
     <div className="rounded-2xl border border-border/40 bg-card/40 overflow-hidden flex flex-col" data-testid={`dub-card-${videoId}`}>
       <div className="px-3 py-2 border-b border-border/40 flex items-center justify-between gap-2">
         <div className="text-sm font-semibold">{title}</div>
         <div className="flex items-center gap-2">
-          <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
-            <input type="checkbox" checked={autoSpeak} onChange={e => setAutoSpeak(e.target.checked)}
+          <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none" title="Mute the original audio and voice the conlang in its place">
+            <input type="checkbox" checked={dubOn} onChange={e => setDubOn(e.target.checked)}
               data-testid={`toggle-autospeak-${videoId}`} />
-            Speak conlang
+            Dub in conlang
           </label>
           <Button size="sm" variant="outline" onClick={fetchTranscript} disabled={loading}
             className="gap-1.5 h-7 text-xs" data-testid={`button-load-transcript-${videoId}`}>
