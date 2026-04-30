@@ -2102,9 +2102,13 @@ export async function registerRoutes(
       try {
         const data = loadStudio();
         const count = Math.min(req.body.count ?? 40, 60);
-        const semantics = await generateSymbolSemantics(data.inspirations, data.scriptStyle, count);
+        // Bump on every call so each click of "Regenerate alphabet" produces
+        // a visually & phonetically distinct alphabet while keeping every
+        // glyph in a single batch unique.
+        data.regenSeed = (data.regenSeed ?? 0) + 1;
+        const semantics = await generateSymbolSemantics(data.inspirations, data.scriptStyle, count, data.regenSeed);
         data.symbols = semantics.map((sem, i) => {
-          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations, data.scriptStyle, data.scriptModifier);
+          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed);
           return {
             id: `sym-${i.toString().padStart(3, '0')}`,
             romanization: sem.romanization,

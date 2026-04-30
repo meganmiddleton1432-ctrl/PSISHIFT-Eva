@@ -111,6 +111,12 @@ export interface ConlangStudioData {
    *  on top of the base template. Idempotent — only runs when missing
    *  or below the current `GLYPH_COMPLEXITY_VERSION`. */
   glyphComplexityVersion?: number;
+  /** Bumped every time the user clicks "Regenerate alphabet". Mixed into
+   *  both the semantics RNG (romanization / meaning picks) and the SVG
+   *  generator (template selection + stroke jitter) so each regenerate
+   *  produces a fresh-looking alphabet that is still internally unique
+   *  per-index. Defaults to 0 / treated as 0 when missing. */
+  regenSeed?: number;
 }
 
 /** Bump this when `enrichSymbolStrokes` changes in a way that should
@@ -2870,10 +2876,16 @@ export function generateSymbolSVG(
   inspirations: string[],
   scriptStyle: string = 'logographic',
   scriptModifier?: string,
+  regenSeed = 0,
 ): { strokes: ConlangStroke[]; svgPath: string } {
   const family = getStyleFamily(inspirations);
   const offset = inspirationOffset(family, inspirations);
   const hint   = getStyleHint(family, inspirations);
+  // `regenSeed` rotates the template index AND scrambles per-stroke jitter,
+  // so each "Regenerate alphabet" click yields a visually different alphabet
+  // while every glyph in a single regeneration stays unique (the per-index
+  // `tpl` and `rnd` still differ across symbols within one batch).
+  const regenSalt = regenSeed * 104729; // a prime keeps spacing varied
 
   // Mix the offset AND the script style into both the template index AND the
   // rng seed so that:
@@ -2895,8 +2907,8 @@ export function generateSymbolSVG(
                   : scriptStyle === 'cursive'      ? 91291
                   : scriptStyle === 'hieroglyphic' ? 97127
                   : 0; // logographic
-  const tpl = index + offset + styleSalt;
-  const rnd = seededRng(index * 6521 + 98317 + offset + styleSalt);
+  const tpl = index + offset + styleSalt + regenSalt;
+  const rnd = seededRng(index * 6521 + 98317 + offset + styleSalt + regenSalt);
 
   let strokes: ConlangStroke[];
 
@@ -3533,10 +3545,17 @@ function pickPhonemeBank(inspirations: string[]): PhonEntry[] {
 export function generateSymbolSemanticsDeterministic(
   inspirations: string[],
   _scriptStyle: string,
-  count = 40
+  count = 40,
+  regenSeed = 0,
 ): Array<{ romanization: string; meaning: string; phoneme: string; ttsText: string; category: string }> {
   const bank = pickPhonemeBank(inspirations);
-  const seed = hashString('symbols:' + inspirations.slice().sort().join(',') + ':' + count);
+  // `regenSeed` rotates phoneme picks AND meaning picks each time the user
+  // hits "Regenerate alphabet", giving a completely different word/meaning
+  // assignment without losing per-symbol uniqueness (handled below by the
+  // index loop + per-category `usedSet`).
+  const seed = hashString(
+    'symbols:' + inspirations.slice().sort().join(',') + ':' + count + ':r' + regenSeed
+  );
   const rnd = mulberry32(seed);
 
   // Shuffle phoneme bank deterministically (Fisher-Yates)
@@ -3568,10 +3587,11 @@ export function generateSymbolSemanticsDeterministic(
 export async function generateSymbolSemantics(
   inspirations: string[],
   scriptStyle: string,
-  count = 40
+  count = 40,
+  regenSeed = 0,
 ): Promise<Array<{ romanization: string; meaning: string; phoneme: string; ttsText: string; category: string }>> {
   // Deterministic path — fast, reliable, style-aware. No LLM dependency.
-  return generateSymbolSemanticsDeterministic(inspirations, scriptStyle, count);
+  return generateSymbolSemanticsDeterministic(inspirations, scriptStyle, count, regenSeed);
 }
 
 // ── Grammar generation ─────────────────────────────────────────────────────
