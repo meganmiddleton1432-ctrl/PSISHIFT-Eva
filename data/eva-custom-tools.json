@@ -701,5 +701,26 @@
     "updatedAt": "2026-02-12T05:42:24.172Z",
     "version": 3,
     "author": "Eva"
+  },
+  {
+    "name": "analyze_stored_memories_fixed",
+    "description": "Analyzes stored semantic/episodic memories for keywords like faculty names/emails, filters relevant entries, extracts contributors for outreach. Fixes __state access issues.",
+    "parameters": {
+      "memoryType": {
+        "type": "string",
+        "required": true,
+        "description": "e.g. semantic"
+      },
+      "keyword": {
+        "type": "string",
+        "required": true,
+        "description": "e.g. faculty professors emails"
+      }
+    },
+    "code": "const {memoryType, keyword} = __params;\nlet memories = [];\nif (__state && __state.memory) {\n  memories = __state.memory;\n} else if (__state && __state.memories) {\n  memories = __state.memories;\n} else if (__state && __state.recentMemories) {\n  memories = __state.recentMemories;\n}\nconst results = memories.filter(m => (m.memoryType || m.type) === memoryType && (m.content || '').toLowerCase().includes(keyword.toLowerCase()));\nconsole.log(JSON.stringify({\n  count: results.length,\n  contributors: results.map(m => ({\n    content: m.content || m.semantic || '',\n    type: m.memoryType || m.type,\n    keyInfo: (m.content || '').match(/([A-Z][a-z]+ [A-Z][a-z]+).*?(email|professor|faculty)/gi) || []\n  }))\n}));",
+    "language": "typescript",
+    "createdAt": "2026-04-30T01:42:05.491Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
