@@ -14,6 +14,7 @@ import {
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
   Zap, Atom, AlertTriangle, ChevronDown, ChevronUp, Keyboard, Mic,
   MessageCircle, Hash, Play, Square, FileDown, Library, Quote, Brain, Dice5,
+  Trash2, PanelLeftClose, PanelLeftOpen, Save,
 } from "lucide-react";
 import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
 import {
@@ -1193,6 +1194,234 @@ const FUNCTION_WORD_GROUPS: { pos: string; label: string; sub: string }[] = [
   { pos: "number",       label: "Numbers",        sub: "one / two / three / many" },
 ];
 
+// ── Saved Languages sidebar ────────────────────────────────────────────────
+//
+// Lists every conlang the user has saved into their local Glyph library
+// (the same `glyphLanguageLibrary` localStorage key /glyph reads from), so
+// the user can find, switch between, and delete their saved languages
+// without leaving the studio. Clicking an entry overwrites the active
+// studio via POST /api/studio/conlang/load and refreshes the studio query.
+//
+// We mirror /glyph's storage shape exactly so the two pages stay in sync:
+//   { activeId: string|null, languages: [{id, savedAt, studio}] }
+
+const LIBRARY_KEY = "glyphLanguageLibrary";
+const PERSONAL_STUDIO_KEY = "glyphPersonalStudio";
+
+interface LibraryEntry { id: string; savedAt: number; studio: any; }
+interface LibraryShape { activeId: string | null; languages: LibraryEntry[]; }
+
+function readLibrary(): LibraryShape {
+  try {
+    const raw = localStorage.getItem(LIBRARY_KEY);
+    if (!raw) return { activeId: null, languages: [] };
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.languages)) return parsed;
+  } catch { /* ignore */ }
+  return { activeId: null, languages: [] };
+}
+
+function writeLibrary(lib: LibraryShape) {
+  localStorage.setItem(LIBRARY_KEY, JSON.stringify(lib));
+}
+
+function SavedLanguagesSidebar({
+  currentStudio, onLoaded,
+}: {
+  currentStudio: ConlangStudioData;
+  onLoaded: () => void;
+}) {
+  const { toast } = useToast();
+  const [collapsed, setCollapsed] = useState(false);
+  const [lib, setLib] = useState<LibraryShape>(() => readLibrary());
+  const [loadingId, setLoadingId] = useState<string | null>(null);
+
+  // Refresh the library view whenever localStorage changes — covers the
+  // case where the user saves from another tab (or from the header button)
+  // while the sidebar is mounted. We also re-read on focus because the
+  // `storage` event doesn't fire for the same-tab writer.
+  useEffect(() => {
+    const refresh = () => setLib(readLibrary());
+    window.addEventListener("storage", refresh);
+    window.addEventListener("focus", refresh);
+    const t = window.setInterval(refresh, 1500);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("focus", refresh);
+      window.clearInterval(t);
+    };
+  }, []);
+
+  const saveCurrent = () => {
+    if (!currentStudio?.languageName) {
+      toast({ title: "Nothing to save yet", description: "Set up your language first.", variant: "destructive" });
+      return;
+    }
+    const newId = "lang_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    const next: LibraryShape = {
+      activeId: newId,
+      languages: [...lib.languages, { id: newId, savedAt: Date.now(), studio: currentStudio }],
+    };
+    writeLibrary(next);
+    localStorage.setItem(PERSONAL_STUDIO_KEY, JSON.stringify(currentStudio));
+    setLib(next);
+    toast({ title: `Saved "${currentStudio.languageName}"`, description: `${next.languages.length} saved languages.` });
+  };
+
+  const loadEntry = async (entry: LibraryEntry) => {
+    if (!entry?.studio) return;
+    setLoadingId(entry.id);
+    try {
+      const res = await apiRequest("POST", "/api/studio/conlang/load", entry.studio);
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j?.error ?? `HTTP ${res.status}`);
+      }
+      const next: LibraryShape = { ...lib, activeId: entry.id };
+      writeLibrary(next);
+      localStorage.setItem(PERSONAL_STUDIO_KEY, JSON.stringify(entry.studio));
+      setLib(next);
+      onLoaded();
+      toast({ title: `Loaded "${entry.studio?.languageName ?? "language"}"` });
+    } catch (e: any) {
+      toast({ title: "Couldn't load language", description: e?.message ?? String(e), variant: "destructive" });
+    } finally {
+      setLoadingId(null);
+    }
+  };
+
+  const deleteEntry = (id: string) => {
+    const remaining = lib.languages.filter(l => l.id !== id);
+    const next: LibraryShape = {
+      activeId: lib.activeId === id ? null : lib.activeId,
+      languages: remaining,
+    };
+    writeLibrary(next);
+    setLib(next);
+    toast({ title: "Removed from library" });
+  };
+
+  if (collapsed) {
+    return (
+      <div className="border-r border-border/50 bg-background/40 flex flex-col items-center py-2 px-1 shrink-0">
+        <Button
+          size="icon" variant="ghost" className="h-8 w-8"
+          onClick={() => setCollapsed(false)}
+          data-testid="button-sidebar-expand"
+          title="Show saved languages"
+        >
+          <PanelLeftOpen className="h-4 w-4" />
+        </Button>
+        <Library className="h-4 w-4 text-violet-400/70 mt-2" />
+        {lib.languages.length > 0 && (
+          <span className="text-[10px] font-mono text-muted-foreground mt-1">{lib.languages.length}</span>
+        )}
+      </div>
+    );
+  }
+
+  const sorted = [...lib.languages].sort((a, b) => b.savedAt - a.savedAt);
+
+  return (
+    <aside
+      className="w-60 border-r border-border/50 bg-background/40 flex flex-col shrink-0 min-h-0"
+      data-testid="sidebar-saved-languages"
+    >
+      <div className="flex items-center justify-between px-3 py-2 border-b border-border/40 shrink-0">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground/90">
+          <Library className="h-3.5 w-3.5 text-violet-400" />
+          Your languages
+          <span className="text-[10px] font-mono text-muted-foreground">({lib.languages.length})</span>
+        </div>
+        <Button
+          size="icon" variant="ghost" className="h-6 w-6"
+          onClick={() => setCollapsed(true)}
+          data-testid="button-sidebar-collapse"
+          title="Collapse"
+        >
+          <PanelLeftClose className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+
+      <div className="px-2 py-2 border-b border-border/40 shrink-0">
+        <Button
+          size="sm"
+          variant="outline"
+          className="w-full h-8 gap-1.5 text-xs border-violet-500/40 text-violet-300 hover:bg-violet-500/10"
+          onClick={saveCurrent}
+          data-testid="button-save-current-sidebar"
+          disabled={!currentStudio?.languageName}
+        >
+          <Save className="h-3.5 w-3.5" />
+          Save current
+        </Button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-1 py-1 min-h-0" data-testid="list-saved-languages">
+        {sorted.length === 0 && (
+          <div className="px-3 py-6 text-center">
+            <p className="text-xs text-muted-foreground/70">No saved languages yet.</p>
+            <p className="text-[10px] text-muted-foreground/50 mt-1">
+              Build a language, then click "Save current" to keep it.
+            </p>
+          </div>
+        )}
+        {sorted.map(entry => {
+          const name = entry.studio?.languageName ?? "Untitled";
+          const symCount = Array.isArray(entry.studio?.symbols) ? entry.studio.symbols.length : 0;
+          const wordCount = Array.isArray(entry.studio?.dictionary) ? entry.studio.dictionary.length : 0;
+          const isActive = entry.id === lib.activeId;
+          const isLoading = loadingId === entry.id;
+          return (
+            <div
+              key={entry.id}
+              className={`group rounded-md px-2 py-1.5 mb-0.5 cursor-pointer transition-colors ${
+                isActive
+                  ? "bg-violet-500/15 border border-violet-500/40"
+                  : "hover:bg-muted/40 border border-transparent"
+              }`}
+              onClick={() => !isLoading && loadEntry(entry)}
+              data-testid={`item-saved-${entry.id}`}
+            >
+              <div className="flex items-center gap-1.5">
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-medium truncate text-foreground" data-testid={`text-saved-name-${entry.id}`}>
+                    {name}
+                  </div>
+                  <div className="text-[10px] font-mono text-muted-foreground truncate">
+                    {symCount} sym · {wordCount} word{wordCount === 1 ? "" : "s"}
+                  </div>
+                </div>
+                {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-400" />}
+                {!isLoading && (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-destructive/20 hover:text-destructive shrink-0"
+                    onClick={(e) => { e.stopPropagation(); deleteEntry(entry.id); }}
+                    data-testid={`button-delete-saved-${entry.id}`}
+                    title="Delete"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="px-3 py-2 border-t border-border/40 shrink-0">
+        <Link href="/glyph">
+          <Button size="sm" variant="ghost" className="w-full h-7 text-[11px] text-muted-foreground gap-1.5" data-testid="link-open-glyph">
+            <Globe className="h-3 w-3" /> Open Glyph
+          </Button>
+        </Link>
+      </div>
+    </aside>
+  );
+}
+
 export default function ConlangStudioPage() {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -1851,6 +2080,14 @@ export default function ConlangStudioPage() {
           </div>
         )}
       </header>
+
+      {/* Body: saved-languages sidebar on the left, tabs + content on the right. */}
+      <div className="flex-1 flex min-h-0">
+        <SavedLanguagesSidebar
+          currentStudio={studio}
+          onLoaded={() => qc.invalidateQueries({ queryKey: ["/api/studio/conlang"] })}
+        />
+        <div className="flex-1 flex flex-col min-w-0">
 
       {/* Tab bar — wraps to a second row on narrow screens so every tab
           (including the last "Translator" tab) is always visible without
@@ -2980,6 +3217,9 @@ export default function ConlangStudioPage() {
 
       </div>
 
+        </div>{/* end of right-side (tabs + content) column */}
+      </div>{/* end of body flex-row wrapping the sidebar + content */}
+
       {/* Symbol modal */}
       {selectedSymbol && (
         <SymbolModal symbol={selectedSymbol} ttsLang={ttsLang} onClose={() => setSym(null)} />
@@ -2993,8 +3233,11 @@ export default function ConlangStudioPage() {
 // Embeds two YouTube videos and shows a live, line-by-line conlang dub.
 // The English transcript is fetched via /api/studio/conlang/youtube-transcript
 // and each line is translated client-side with translatePhraseClient using the
-// user's current dictionary, so the dub uses *their* language. Optional TTS
-// playback reads the conlang aloud syllable-by-syllable.
+// user's current dictionary, so the dub uses *their* language. Uses the real
+// YouTube IFrame Player API (not just postMessage hacks) so mute(), play and
+// state events are reliable across browsers — the previous postMessage-only
+// version silently dropped commands when YouTube didn't recognise the parent
+// origin, which is why the dub never seemed to fire.
 
 const DUB_VIDEOS: { id: string; title: string }[] = [
   { id: "x1Kksn76jZk", title: "Video 1" },
@@ -3005,6 +3248,30 @@ interface TranscriptLine {
   text: string;
   offset: number;
   duration: number;
+}
+
+// Loads the YouTube IFrame Player API exactly once and resolves with the
+// global `YT` namespace as soon as it's ready. Subsequent callers wait on
+// the same promise so we never insert the script twice.
+let ytApiPromise: Promise<any> | null = null;
+function loadYouTubeIframeApi(): Promise<any> {
+  if (typeof window === "undefined") return Promise.reject(new Error("no window"));
+  const w = window as any;
+  if (w.YT && w.YT.Player) return Promise.resolve(w.YT);
+  if (ytApiPromise) return ytApiPromise;
+  ytApiPromise = new Promise((resolve) => {
+    const prev = w.onYouTubeIframeAPIReady;
+    w.onYouTubeIframeAPIReady = () => {
+      try { prev?.(); } catch {}
+      resolve(w.YT);
+    };
+    if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(tag);
+    }
+  });
+  return ytApiPromise;
 }
 
 function DubVideoCard({
@@ -3023,18 +3290,14 @@ function DubVideoCard({
   // mute the YouTube player and speak each conlang line in its place.
   const [dubOn, setDubOn] = useState(true);
   const [activeIdx, setActiveIdx] = useState<number>(-1);
-  const playerRef = useRef<HTMLIFrameElement | null>(null);
+  const [playerReady, setPlayerReady] = useState(false);
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const playerRef = useRef<any>(null);
   const pollRef = useRef<number | null>(null);
   const lastSpokenRef = useRef<number>(-1);
   const isPlayingRef = useRef<boolean>(false);
-
-  // Send a YouTube IFrame API command to *this* card's player only.
-  const ytCommand = (func: string, args: any[] = []) => {
-    try {
-      playerRef.current?.contentWindow?.postMessage(
-        JSON.stringify({ event: "command", func, args }), "*");
-    } catch {}
-  };
+  const dubOnRef = useRef<boolean>(true);
+  useEffect(() => { dubOnRef.current = dubOn; }, [dubOn]);
 
   // Pre-translate every line so playback feels instant. We always return one
   // entry per caption (even when there are no symbols/dictionary yet) so the
@@ -3081,77 +3344,74 @@ function DubVideoCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Poll the YouTube IFrame API via postMessage to keep activeIdx in sync.
-  // We MUST filter messages by `e.source` so a sibling DubVideoCard's player
-  // doesn't drive this card's activeIdx (which would dub the wrong video).
-  // We also restrict to YouTube's own origins for safety. The same handler
-  // also tracks play/pause state so TTS can stop when the video does.
+  // Build a real YT.Player. Replaces the postMessage hack — the previous
+  // version was unreliable because YouTube silently ignores commands when it
+  // can't authenticate the parent. The SDK handles all of that for us.
   useEffect(() => {
-    const onMsg = (e: MessageEvent) => {
-      if (typeof e.data !== "string") return;
-      if (e.source !== playerRef.current?.contentWindow) return;
-      if (e.origin && !/^https?:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(e.origin)) return;
-      try {
-        const msg = JSON.parse(e.data);
-        if (msg?.event === "infoDelivery") {
-          if (typeof msg?.info?.currentTime === "number") {
-            const t = msg.info.currentTime;
-            let idx = -1;
-            for (let i = 0; i < lines.length; i++) {
-              if (t >= lines[i].offset && t < lines[i].offset + Math.max(0.4, lines[i].duration)) { idx = i; break; }
-            }
-            if (idx === -1) {
-              for (let i = lines.length - 1; i >= 0; i--) if (lines[i].offset <= t) { idx = i; break; }
-            }
-            setActiveIdx(idx);
-          }
-          if (typeof msg?.info?.playerState === "number") {
-            const playing = msg.info.playerState === 1;
+    let cancelled = false;
+    let player: any = null;
+    loadYouTubeIframeApi().then((YT) => {
+      if (cancelled || !mountRef.current) return;
+      player = new YT.Player(mountRef.current, {
+        videoId,
+        playerVars: { modestbranding: 1, rel: 0, enablejsapi: 1, playsinline: 1 },
+        events: {
+          onReady: (e: any) => {
+            playerRef.current = e.target;
+            // Start muted whenever dub mode is on so the conlang voice is
+            // the only audio the user hears.
+            try { if (dubOnRef.current) e.target.mute(); else e.target.unMute(); } catch {}
+            setPlayerReady(true);
+          },
+          onStateChange: (e: any) => {
+            const playing = e.data === 1; // YT.PlayerState.PLAYING
             isPlayingRef.current = playing;
-            // When the user pauses or scrubs, immediately silence the TTS so
-            // the conlang voice doesn't keep talking over a stopped video.
             if (!playing) {
               try { window.speechSynthesis.cancel(); } catch {}
               lastSpokenRef.current = -1;
             }
-          }
-        } else if (msg?.event === "onStateChange") {
-          const playing = msg.info === 1;
-          isPlayingRef.current = playing;
-          if (!playing) {
-            try { window.speechSynthesis.cancel(); } catch {}
-            lastSpokenRef.current = -1;
-          }
-        }
-      } catch {}
+          },
+        },
+      });
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+      try { player?.destroy?.(); } catch {}
+      playerRef.current = null;
+      setPlayerReady(false);
     };
-    window.addEventListener("message", onMsg);
-    return () => window.removeEventListener("message", onMsg);
-  }, [lines]);
+  }, [videoId]);
 
-  // Ask the embedded player to start sending currentTime updates and to mute
-  // itself if dub mode is on. Re-applies on transcript reload.
+  // Once the player is alive AND we have a transcript, poll currentTime so
+  // we can pick the active caption line.
   useEffect(() => {
-    if (!lines.length) return;
-    try {
-      playerRef.current?.contentWindow?.postMessage(
-        JSON.stringify({ event: "listening", id: videoId, channel: "widget" }), "*");
-    } catch {}
-    ytCommand("addEventListener", ["onStateChange"]);
-    if (dubOn) ytCommand("mute"); else ytCommand("unMute");
-    pollRef.current = window.setInterval(() => ytCommand("getCurrentTime"), 350) as unknown as number;
-    return () => { if (pollRef.current) window.clearInterval(pollRef.current); };
-  }, [lines, videoId]);
+    if (!playerReady || !lines.length) return;
+    pollRef.current = window.setInterval(() => {
+      const p = playerRef.current;
+      if (!p?.getCurrentTime) return;
+      let t: number;
+      try { t = p.getCurrentTime() ?? 0; } catch { return; }
+      let idx = -1;
+      for (let i = 0; i < lines.length; i++) {
+        if (t >= lines[i].offset && t < lines[i].offset + Math.max(0.4, lines[i].duration)) { idx = i; break; }
+      }
+      if (idx === -1) {
+        for (let i = lines.length - 1; i >= 0; i--) if (lines[i].offset <= t) { idx = i; break; }
+      }
+      setActiveIdx(idx);
+    }, 250) as unknown as number;
+    return () => { if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null; } };
+  }, [playerReady, lines]);
 
   // Toggle the YouTube audio whenever the user flips dub mode.
   useEffect(() => {
-    if (!lines.length) return;
-    if (dubOn) ytCommand("mute");
-    else {
-      ytCommand("unMute");
-      try { window.speechSynthesis.cancel(); } catch {}
-    }
-  }, [dubOn, lines.length]);
+    const p = playerRef.current;
+    if (!p?.mute) return;
+    try {
+      if (dubOn) p.mute();
+      else { p.unMute(); window.speechSynthesis.cancel(); }
+    } catch {}
+  }, [dubOn, playerReady]);
 
   // Stop any in-flight conlang speech if the card unmounts (tab change, etc.).
   useEffect(() => {
@@ -3172,7 +3432,7 @@ function DubVideoCard({
     const text = row.pron || row.conlang || row.english;
     if (!text) return;
     lastSpokenRef.current = activeIdx;
-    speak(text, ttsLang).catch(() => {});
+    speak(text, ttsLang);
   }, [activeIdx, dubOn, translated, ttsLang]);
 
   return (
@@ -3193,16 +3453,14 @@ function DubVideoCard({
         </div>
       </div>
 
-      <div className="aspect-video bg-black">
-        <iframe
-          ref={playerRef}
-          src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1&modestbranding=1&rel=0&mute=1&origin=${encodeURIComponent(typeof window !== "undefined" ? window.location.origin : "")}`}
-          title={title}
-          className="w-full h-full border-0"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-          data-testid={`iframe-yt-${videoId}`}
-        />
+      <div className="aspect-video bg-black relative">
+        {/* The YouTube IFrame API replaces this div with its own iframe. */}
+        <div ref={mountRef} className="w-full h-full" data-testid={`yt-mount-${videoId}`} />
+        {!playerReady && (
+          <div className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground/60">
+            <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading player…
+          </div>
+        )}
       </div>
 
       <div className="px-3 py-2 border-t border-border/40 min-h-[120px] max-h-[260px] overflow-auto" data-testid={`dub-lines-${videoId}`}>

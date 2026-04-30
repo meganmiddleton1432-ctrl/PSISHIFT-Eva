@@ -2225,6 +2225,23 @@ export async function registerRoutes(
       } catch (e: any) { res.status(500).json({ error: e.message }); }
     });
 
+    // Replace the entire studio with the supplied body. Used by the Saved
+    // Languages sidebar so clicking an entry restores that conlang into the
+    // active studio (overwriting whatever is there). The body is whatever
+    // `loadStudio()` would normally return, so we just persist it directly.
+    app.post('/api/studio/conlang/load', async (req, res) => {
+      try {
+        const body = req.body;
+        if (!body || typeof body !== 'object' || !Array.isArray(body.symbols)) {
+          return res.status(400).json({ error: 'Invalid studio payload (must include a symbols array).' });
+        }
+        saveStudio(body);
+        res.json(loadStudio());
+      } catch (e: any) {
+        res.status(500).json({ error: e?.message ?? 'load failed' });
+      }
+    });
+
     // YouTube transcript fetch for the conlang-studio "Dub" tab. Returns
     // the English transcript with start/duration timestamps so the client
     // can sync conlang translations to the iframe player.
