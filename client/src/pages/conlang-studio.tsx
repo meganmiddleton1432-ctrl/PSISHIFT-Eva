@@ -1855,7 +1855,8 @@ export default function ConlangStudioPage() {
                 <button key={cat} onClick={() => setGrammarCat(cat)}
                   className={`px-3 py-1 rounded-full text-xs whitespace-nowrap border transition-all shrink-0 ${
                     grammarCat === cat ? "bg-violet-500 text-white border-violet-500" : "border-border text-muted-foreground hover:border-violet-400/40"
-                  }`}>
+                  }`}
+                  data-testid={`btn-cat-${cat.toString().trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "unknown"}`}>
                   {cat}
                 </button>
               ))}
