@@ -1055,11 +1055,35 @@ export async function evaDesignLanguage(input: {
   } catch {
     return {};
   }
-  const allowedScripts = [
-    'logographic', 'syllabic', 'alphabetic', 'abugida', 'devanagari',
-    'abjad', 'featural', 'pictographic', 'runic', 'cursive', 'hieroglyphic',
-    'cuneiform', 'kana', 'hangul', 'mayan-block', 'square-hebrew',
-  ];
+  // Restrict Eva's choice to script styles that match AT LEAST ONE of the
+  // user's chosen inspirations (so Slavic + Vietnamese can never silently
+  // become Devanagari just because Eva felt like it). The user's explicit
+  // hint is honored too. We always leave 'alphabetic' as a universal blend
+  // option so Eva can ground the script in something readable when the
+  // inspirations don't share a writing tradition.
+  const inspScripts = new Set<string>();
+  for (const raw of (input.inspirations || [])) {
+    const k = raw.toLowerCase().trim();
+    const style = INSPIRATION_TO_SCRIPT[k];
+    if (style) inspScripts.add(style);
+  }
+  if (input.scriptStyle && input.scriptStyle !== 'auto') {
+    inspScripts.add(input.scriptStyle);
+  }
+  // Always allow 'alphabetic' as a universal fallback. If we have NO mapped
+  // inspirations at all, fall back to the full palette so Eva can still
+  // design something rather than refusing.
+  if (inspScripts.size === 0) {
+    inspScripts.add('logographic'); inspScripts.add('syllabic'); inspScripts.add('alphabetic');
+    inspScripts.add('abugida'); inspScripts.add('devanagari'); inspScripts.add('abjad');
+    inspScripts.add('featural'); inspScripts.add('pictographic'); inspScripts.add('runic');
+    inspScripts.add('cursive'); inspScripts.add('hieroglyphic'); inspScripts.add('cuneiform');
+    inspScripts.add('kana'); inspScripts.add('hangul'); inspScripts.add('mayan-block');
+    inspScripts.add('square-hebrew');
+  } else {
+    inspScripts.add('alphabetic');
+  }
+  const allowedScripts = Array.from(inspScripts);
   const allowedOrders = ['SOV', 'SVO', 'VSO', 'VOS', 'OSV', 'OVS'];
   const allowedModifiers = [...EVA_SCRIPT_MODIFIERS];
   const inspCount = (input.inspirations || []).length;
@@ -3845,10 +3869,12 @@ function applyScriptComplexity(strokes: ConlangStroke[], scriptStyle: string): C
     case 'devanagari':   keepFraction = 0.85; minKeep = 2; break;
     case 'syllabic':     keepFraction = 0.60; minKeep = 2; break;
     case 'cursive':      keepFraction = 0.75; minKeep = 2; break;
-    // Phoneme scripts: terser still.
-    case 'abjad':        keepFraction = 0.50; minKeep = 1; break;
-    case 'runic':        keepFraction = 0.70; minKeep = 2; break;
-    case 'alphabetic':   keepFraction = 0.35; minKeep = 1; break;
+    // Phoneme scripts: terser, but never trimmed so far that the body
+    // collapses to a single line (which used to render as the
+    // "F::-" placeholder shape — vertical stem + 2 dots + baseline).
+    case 'abjad':        keepFraction = 0.55; minKeep = 3; break;
+    case 'runic':        keepFraction = 0.70; minKeep = 3; break;
+    case 'alphabetic':   keepFraction = 0.55; minKeep = 3; break;
     default:             return strokes;
   }
   const keep = Math.max(minKeep, Math.min(strokes.length, Math.ceil(strokes.length * keepFraction)));

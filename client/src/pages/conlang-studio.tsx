@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { apiRequest } from "@/lib/queryClient";
-import { speak, speakSequence, type SpeakSequenceHandle } from "@/lib/conlang-tts";
+import { speak, speakSequence, type SpeakSequenceHandle, isNaturalVoiceEnabled, setNaturalVoiceEnabled, getNaturalVoiceName, setNaturalVoiceName, naturalVoiceOptions } from "@/lib/conlang-tts";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -2156,6 +2156,22 @@ export default function ConlangStudioPage() {
     onError: (e: Error) => toast({ title: "Translation failed", description: e.message, variant: "destructive" }),
   });
 
+  // Eva-polished translation: takes the raw English text and asks Eva for
+  // a slang-aware, context-sensitive conlang line that stays consistent
+  // with the user's existing dictionary. Result replaces `polishedLine` so
+  // the UI can show it side-by-side with the literal token-by-token row.
+  const [polishedLine, setPolishedLine] = useState<{ conlang: string; pron: string; notes: string } | null>(null);
+  const polishMut = useMutation({
+    mutationFn: (text: string) =>
+      apiRequest("POST", "/api/studio/conlang/polish-translation", { text }).then(r => r.json()),
+    onMutate: () => { playTransRef.current?.cancel(); setPlayingTrans(false); },
+    onSuccess: (d: { polished: string; pron: string; notes: string }) => {
+      setPolishedLine({ conlang: d.polished || "", pron: d.pron || "", notes: d.notes || "" });
+      qc.invalidateQueries({ queryKey: ["/api/studio/conlang"] });
+    },
+    onError: (e: Error) => toast({ title: "Polish failed", description: e.message, variant: "destructive" }),
+  });
+
   // Stable callback references for <TranslatorComposer/>. Without these the
   // composer's React.memo would be defeated by the inline arrow functions
   // changing identity on every parent render, forcing the composer (and so
@@ -2168,6 +2184,9 @@ export default function ConlangStudioPage() {
   const onTranslateText = useCallback((text: string) => {
     if (text.trim()) textMut.mutate(text);
   }, [textMut]);
+  const onPolishText = useCallback((text: string) => {
+    if (text.trim()) polishMut.mutate(text);
+  }, [polishMut]);
 
   const resetMut = useMutation({
     mutationFn: () => apiRequest("POST", "/api/studio/conlang/reset", {}).then(r => r.json()),
@@ -2316,6 +2335,7 @@ export default function ConlangStudioPage() {
         </div>
         {studio.languageName && (
           <div className="flex items-center gap-1.5 shrink-0">
+            <NaturalVoiceToggle />
             <Link href="/conlang-keyboard">
               <Button size="sm" variant="default" className="h-8 gap-1.5 text-xs" data-testid="link-conlang-keyboard">
                 <Keyboard className="h-3.5 w-3.5" /> Chat with Eva
@@ -3336,9 +3356,33 @@ export default function ConlangStudioPage() {
             <TranslatorComposer
               onFetchUrl={onFetchUrl}
               onTranslateText={onTranslateText}
+              onPolishText={onPolishText}
               urlPending={urlMut.isPending}
               textPending={textMut.isPending}
+              polishPending={polishMut.isPending}
             />
+            {polishedLine && polishedLine.conlang && (
+              <div className="rounded-xl border border-violet-400/40 bg-violet-500/5 p-3 text-xs space-y-1.5" data-testid="polished-translation">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="h-3 w-3 text-violet-400" />
+                  <span className="text-violet-300 font-semibold">Eva's polished translation</span>
+                  <Button
+                    size="sm" variant="ghost" className="h-6 px-1.5 ml-auto"
+                    onClick={() => speak(polishedLine.pron || polishedLine.conlang, ttsLang, { mode: "natural" })}
+                    data-testid="button-speak-polished"
+                  >
+                    <Volume2 className="h-3 w-3" />
+                  </Button>
+                </div>
+                <div className="font-mono text-foreground" data-testid="text-polished-conlang">{polishedLine.conlang}</div>
+                {polishedLine.pron && (
+                  <div className="font-mono text-violet-300" data-testid="text-polished-pron">/{polishedLine.pron}/</div>
+                )}
+                {polishedLine.notes && (
+                  <div className="text-muted-foreground italic" data-testid="text-polished-notes">{polishedLine.notes}</div>
+                )}
+              </div>
+            )}
           </div>
           <ScrollArea className="flex-1">
             <div className="p-4">
@@ -3648,17 +3692,80 @@ function loadYouTubeIframeApi(): Promise<any> {
   return ytApiPromise;
 }
 
+// Header chip that toggles natural OpenAI TTS on/off and lets the user pick
+// a voice. Hidden behind a localStorage flag so existing users keep the
+// default robotic SpeechSynthesis until they opt in. Clicking the speaker
+// flips on/off; clicking the chevron opens the small voice picker.
+function NaturalVoiceToggle() {
+  const [enabled, setEnabled] = useState<boolean>(() => isNaturalVoiceEnabled());
+  const [voice, setVoice] = useState<string>(() => getNaturalVoiceName());
+  const [open, setOpen] = useState(false);
+  const toggle = () => {
+    const next = !enabled;
+    setEnabled(next);
+    setNaturalVoiceEnabled(next);
+  };
+  const pick = (name: string) => {
+    setVoice(name);
+    setNaturalVoiceName(name);
+    setOpen(false);
+  };
+  return (
+    <div className="relative">
+      <div className="flex items-stretch h-8 rounded-md border border-border/60 overflow-hidden">
+        <button
+          type="button"
+          onClick={toggle}
+          className={`px-2 flex items-center gap-1.5 text-xs ${enabled ? "bg-violet-500/15 text-violet-300" : "bg-transparent text-muted-foreground"} hover:bg-violet-500/20`}
+          data-testid="button-natural-voice-toggle"
+          title={enabled ? `Natural voice ON (${voice})` : "Natural voice OFF — click to enable Eva-grade TTS"}
+        >
+          {enabled ? <Volume2 className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5 opacity-60" />}
+          <span className="hidden sm:inline">{enabled ? "Natural" : "Robot"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen(o => !o)}
+          className="px-1.5 border-l border-border/60 hover:bg-violet-500/10 text-muted-foreground"
+          data-testid="button-natural-voice-picker"
+          title="Choose voice"
+        >
+          <ChevronDown className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      {open && (
+        <div className="absolute right-0 top-9 z-50 w-44 rounded-md border border-border/60 bg-card shadow-lg p-1" data-testid="popup-natural-voice">
+          {naturalVoiceOptions().map(name => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => pick(name)}
+              className={`w-full text-left px-2 py-1.5 text-xs rounded hover:bg-violet-500/10 flex items-center justify-between capitalize ${voice === name ? "text-violet-300" : "text-foreground"}`}
+              data-testid={`option-voice-${name}`}
+            >
+              <span>{name}</span>
+              {voice === name && <Volume2 className="h-3 w-3" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Owns the translator's URL and free-text inputs. These used to live on the
 // page-level component, which meant every keystroke re-rendered the entire
 // ~4800-line studio JSX (including all hidden tabs) and felt laggy. Moving
 // them here keeps typing-driven re-renders scoped to this small subtree.
 const TranslatorComposer = memo(function TranslatorComposer({
-  onFetchUrl, onTranslateText, urlPending, textPending,
+  onFetchUrl, onTranslateText, onPolishText, urlPending, textPending, polishPending,
 }: {
   onFetchUrl: (url: string) => void;
   onTranslateText: (text: string) => void;
+  onPolishText: (text: string) => void;
   urlPending: boolean;
   textPending: boolean;
+  polishPending: boolean;
 }) {
   const [urlInput, setUrlInput]   = useState("");
   const [textInput, setTextInput] = useState("");
@@ -3687,21 +3794,34 @@ const TranslatorComposer = memo(function TranslatorComposer({
         <textarea
           value={textInput}
           onChange={e => setTextInput(e.target.value)}
-          placeholder="Or type any text here…"
+          placeholder="Or type any text here (slang & idioms welcome — try Polish with Eva)…"
           rows={2}
           className="flex-1 rounded-xl border border-border/60 bg-card/80 px-3 py-2 text-sm resize-none focus:outline-none focus:border-violet-400/50 placeholder:text-muted-foreground/40"
           data-testid="input-translate-text"
         />
-        <Button
-          variant="outline"
-          onClick={() => onTranslateText(textInput)}
-          disabled={!textInput.trim() || textPending}
-          className="self-end gap-1.5 shrink-0"
-          data-testid="button-translate-text"
-        >
-          {textPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Languages className="h-3.5 w-3.5" />}
-          Translate
-        </Button>
+        <div className="flex flex-col gap-1.5 shrink-0 self-end">
+          <Button
+            variant="outline"
+            onClick={() => onTranslateText(textInput)}
+            disabled={!textInput.trim() || textPending}
+            className="gap-1.5"
+            data-testid="button-translate-text"
+          >
+            {textPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Languages className="h-3.5 w-3.5" />}
+            Translate
+          </Button>
+          <Button
+            variant="default"
+            onClick={() => onPolishText(textInput)}
+            disabled={!textInput.trim() || polishPending}
+            className="gap-1.5 bg-violet-500 hover:bg-violet-600 text-white"
+            data-testid="button-polish-text"
+            title="Ask Eva for a slang-aware, context-sensitive translation"
+          >
+            {polishPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+            Polish
+          </Button>
+        </div>
       </div>
     </>
   );

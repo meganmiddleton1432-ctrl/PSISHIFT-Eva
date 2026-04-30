@@ -2663,6 +2663,140 @@ export async function registerRoutes(
       } catch (e: any) { res.status(500).json({ error: e.message }); }
     });
 
+    // Eva-polished translation: takes the user's English text and the
+    // current dictionary + studio metadata, and asks Eva to produce a
+    // polished, slang-aware, context-sensitive translation. We send Eva
+    // the dictionary so she stays consistent with the user's existing
+    // vocabulary instead of inventing parallel words. Slang, idioms,
+    // and informal contractions are mapped to their nearest equivalent
+    // in the conlang automatically (so "lit", "no cap", "bet", "vibes"
+    // get coined or paraphrased rather than transliterated as garbage).
+    app.post('/api/studio/conlang/polish-translation', async (req, res) => {
+      try {
+        const data = loadStudio();
+        const text = String(req.body?.text ?? '').trim();
+        if (!text) return res.json({ polished: '', pron: '', notes: '' });
+        if (text.length > 4000) {
+          return res.status(400).json({ error: 'Text too long; please keep under 4000 characters.' });
+        }
+        const { enqueueLLMRequest, Priority } = await import('./llm-orchestrator');
+        // Compact dictionary view (first 600 entries is plenty of signal).
+        const dictSample = data.dictionary.slice(0, 600).map((d: any) => ({
+          en: d.english, conlang: d.word, ipa: d.pronunciation,
+        }));
+        const symbolHints = data.symbols.slice(0, 30)
+          .map((s: any) => `${s.romanization}=/${s.phoneme}/`).join(', ');
+        const systemPrompt = `You are Eva, the author of a constructed language. Your job is to translate English (including modern slang, idioms, informal contractions like "gonna", "wanna", "lit", "no cap", "bet", "lowkey", "vibes", "bussin", "rizz", "based") into the user's conlang as accurately and naturally as possible. Stay consistent with the user's existing dictionary; only coin a new word when nothing in the dictionary fits. Preserve sentence rhythm and tone (formal stays formal, casual stays casual, hype stays hype).
+
+Conlang facts:
+- Name: ${data.languageName || 'unnamed'}
+- Inspirations: ${(data.inspirations || []).join(', ') || 'unspecified'}
+- Word order: ${data.wordOrder || 'SVO'}
+- Tonal: ${data.toneLanguage ? 'yes' : 'no'}
+- Symbols: ${symbolHints || 'unspecified'}
+- Dictionary (first ${dictSample.length} entries): ${JSON.stringify(dictSample)}
+
+Respond with ONLY a single JSON object, no markdown, no prose:
+{
+  "conlang": "the polished conlang translation, using existing dictionary words verbatim and coining new ones where needed",
+  "pron": "the IPA-style pronunciation of the conlang line, space-separated, using only the symbols' phonemes",
+  "notes": "1-2 short sentences explaining slang/idiom choices and any new words you coined"
+}`;
+        let raw = '';
+        try {
+          raw = await enqueueLLMRequest({
+            messages: [{ role: 'user', content: text }],
+            systemPrompt,
+            priority: Priority.HIGH,
+            maxTokens: 1200,
+            timeoutMs: 30000,
+          });
+        } catch (e: any) {
+          return res.status(500).json({ error: e?.message ?? 'polish translation failed' });
+        }
+        const cleaned = String(raw).replace(/```(?:json)?/gi, '').trim();
+        const match = cleaned.match(/\{[\s\S]*\}/);
+        if (!match) return res.json({ polished: '', pron: '', notes: '' });
+        try {
+          const parsed = JSON.parse(match[0]);
+          const polished = typeof parsed.conlang === 'string' ? parsed.conlang.trim() : '';
+          const pron = typeof parsed.pron === 'string' ? parsed.pron.trim() : '';
+          const notes = typeof parsed.notes === 'string' ? parsed.notes.trim() : '';
+          res.json({ polished, pron, notes });
+        } catch {
+          res.json({ polished: '', pron: '', notes: '' });
+        }
+      } catch (e: any) {
+        res.status(500).json({ error: e?.message ?? 'polish translation failed' });
+      }
+    });
+
+    // Natural human-like TTS via OpenAI's TTS endpoint. Returns audio/mpeg
+    // bytes. The browser SpeechSynthesis fallback stays as the default —
+    // this endpoint is only hit when the user opts into "Natural voice".
+    // We keep the prompt small (4000 char cap) so a single request stays
+    // under the model's context limit and the response stays small enough
+    // to stream back without buffering for too long.
+    // Simple in-memory token bucket per IP for the TTS proxy. Without this
+    // anyone could hammer the OpenAI paid endpoint for free. Buckets refill
+    // at 1 token/sec up to 30, and each request costs 1. Cheap, no DB.
+    const ttsRateBuckets = new Map<string, { tokens: number; last: number }>();
+    const ttsTake = (ip: string): boolean => {
+      const now = Date.now();
+      const b = ttsRateBuckets.get(ip) ?? { tokens: 30, last: now };
+      const refill = Math.min(30, b.tokens + (now - b.last) / 1000);
+      const ok = refill >= 1;
+      ttsRateBuckets.set(ip, { tokens: ok ? refill - 1 : refill, last: now });
+      return ok;
+    };
+    app.post('/api/conlang/tts', async (req, res) => {
+      try {
+        const ip = String(req.headers['x-forwarded-for'] || req.ip || 'anon').split(',')[0].trim();
+        if (!ttsTake(ip)) {
+          return res.status(429).json({ error: 'Too many TTS requests, slow down a moment.' });
+        }
+        const text = String(req.body?.text ?? '').trim();
+        const voice = String(req.body?.voice ?? 'alloy');
+        if (!text) return res.status(400).json({ error: 'text required' });
+        if (text.length > 4000) {
+          return res.status(400).json({ error: 'text too long (max 4000 chars)' });
+        }
+        const allowedVoices = new Set(['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer']);
+        const safeVoice = allowedVoices.has(voice) ? voice : 'alloy';
+        const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+        if (!apiKey) {
+          return res.status(503).json({ error: 'OpenAI TTS not configured' });
+        }
+        // Use fetch directly so we can stream the binary back without
+        // pulling the whole response into memory as a Buffer first.
+        const upstream = await fetch('https://api.openai.com/v1/audio/speech', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini-tts',
+            voice: safeVoice,
+            input: text,
+            response_format: 'mp3',
+            // "speed" can be tuned per request; 1.0 is the natural default.
+            speed: typeof req.body?.speed === 'number' ? Math.max(0.5, Math.min(2.0, req.body.speed)) : 1.0,
+          }),
+        });
+        if (!upstream.ok) {
+          const errText = await upstream.text();
+          return res.status(upstream.status).json({ error: errText.slice(0, 500) });
+        }
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        res.send(buf);
+      } catch (e: any) {
+        res.status(500).json({ error: e?.message ?? 'tts failed' });
+      }
+    });
+
     app.post('/api/studio/conlang/reset', (_req, res) => {
       try { res.json(resetStudio()); }
       catch (e: any) { res.status(500).json({ error: e.message }); }

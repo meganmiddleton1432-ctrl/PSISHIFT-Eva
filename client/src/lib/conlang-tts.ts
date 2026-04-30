@@ -19,6 +19,96 @@
 
 import { transliterateForLang, hasNativeScriptForLang } from "./script-transliterate";
 
+// ── Natural-voice (server-side OpenAI TTS) opt-in ─────────────────────────
+// When enabled, speak() / speakSequence() route through /api/conlang/tts
+// which streams MP3 audio from OpenAI's TTS model — much more
+// human-sounding than the browser SpeechSynthesis fallback. Persisted in
+// localStorage so the user's choice survives refreshes. Defaults OFF so
+// users on offline / slow / cost-sensitive sessions are not surprised
+// by a network call on every speak.
+
+const NATURAL_VOICE_KEY = "conlang.naturalVoice.enabled";
+const NATURAL_VOICE_NAME_KEY = "conlang.naturalVoice.name";
+const ALLOWED_NATURAL_VOICES = ["alloy", "echo", "fable", "onyx", "nova", "shimmer"] as const;
+export type NaturalVoiceName = (typeof ALLOWED_NATURAL_VOICES)[number];
+
+let naturalVoiceEnabled = false;
+let naturalVoiceName: NaturalVoiceName = "nova";
+
+if (typeof window !== "undefined") {
+  try {
+    naturalVoiceEnabled = window.localStorage.getItem(NATURAL_VOICE_KEY) === "1";
+    const saved = window.localStorage.getItem(NATURAL_VOICE_NAME_KEY);
+    if (saved && (ALLOWED_NATURAL_VOICES as readonly string[]).includes(saved)) {
+      naturalVoiceName = saved as NaturalVoiceName;
+    }
+  } catch {
+    // localStorage unavailable (incognito, server-render); stay OFF.
+  }
+}
+
+export function setNaturalVoiceEnabled(enabled: boolean): void {
+  naturalVoiceEnabled = enabled;
+  if (typeof window !== "undefined") {
+    try { window.localStorage.setItem(NATURAL_VOICE_KEY, enabled ? "1" : "0"); } catch { /* ignore */ }
+  }
+}
+export function isNaturalVoiceEnabled(): boolean { return naturalVoiceEnabled; }
+export function setNaturalVoiceName(name: NaturalVoiceName): void {
+  naturalVoiceName = name;
+  if (typeof window !== "undefined") {
+    try { window.localStorage.setItem(NATURAL_VOICE_NAME_KEY, name); } catch { /* ignore */ }
+  }
+}
+export function getNaturalVoiceName(): NaturalVoiceName { return naturalVoiceName; }
+export function naturalVoiceOptions(): readonly NaturalVoiceName[] { return ALLOWED_NATURAL_VOICES; }
+
+// Hold the currently-playing natural-voice <audio> so we can cancel it
+// when a new utterance comes in (matches the SpeechSynthesis cancel
+// behaviour and keeps the UI from layering 3 voices on top of each other).
+let activeNaturalAudio: HTMLAudioElement | null = null;
+
+function stopNaturalAudio(): void {
+  if (activeNaturalAudio) {
+    try { activeNaturalAudio.pause(); } catch { /* ignore */ }
+    try { activeNaturalAudio.src = ""; } catch { /* ignore */ }
+    activeNaturalAudio = null;
+  }
+}
+
+async function speakNatural(
+  text: string,
+  opts: { speed?: number; signal?: AbortSignal } = {},
+): Promise<void> {
+  if (typeof window === "undefined") return;
+  const trimmed = text.trim();
+  if (!trimmed) return;
+  stopNaturalAudio();
+  const resp = await fetch("/api/conlang/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      text: trimmed.slice(0, 4000),
+      voice: naturalVoiceName,
+      speed: typeof opts.speed === "number" ? opts.speed : 1.0,
+    }),
+    signal: opts.signal,
+  });
+  if (!resp.ok) {
+    throw new Error(`tts ${resp.status}`);
+  }
+  const blob = await resp.blob();
+  const url = URL.createObjectURL(blob);
+  const audio = new Audio(url);
+  activeNaturalAudio = audio;
+  audio.volume = 1.0;
+  await new Promise<void>((resolve, reject) => {
+    audio.onended = () => { URL.revokeObjectURL(url); if (activeNaturalAudio === audio) activeNaturalAudio = null; resolve(); };
+    audio.onerror = () => { URL.revokeObjectURL(url); if (activeNaturalAudio === audio) activeNaturalAudio = null; reject(new Error("audio error")); };
+    audio.play().catch(reject);
+  });
+}
+
 let voicesCache: SpeechSynthesisVoice[] = [];
 
 function refreshVoices() {
@@ -182,6 +272,29 @@ export function speak(text: string, lang = "en-US", opts: SpeakOptions = {}) {
   const initialSpeakable = mode === "natural" ? makeSpeakableNatural(text) : makeSpeakable(text);
   if (!initialSpeakable) return;
 
+  // Natural-voice path: server-side OpenAI TTS produces a much more
+  // human-sounding result with proper sentence flow, intonation, and
+  // contextual pacing. Fall back to SpeechSynthesis on any error.
+  if (naturalVoiceEnabled) {
+    window.speechSynthesis.cancel();
+    // For SPELL mode we still feed the syllable-spaced text so each
+    // syllable reads as its own beat; for NATURAL mode we feed the
+    // flowing text so the model picks its own prosody.
+    speakNatural(initialSpeakable, { speed: mode === "spell" ? 0.85 : 1.0 }).catch(() => {
+      // Fallback: replay through SpeechSynthesis so the user always
+      // hears something even if the network/quota fails.
+      const utt = new SpeechSynthesisUtterance(initialSpeakable);
+      utt.lang = lang;
+      utt.rate = RATE_BY_LANG[lang] ?? 0.9;
+      utt.pitch = PITCH_BY_LANG[lang] ?? 1.0;
+      utt.volume = 1.0;
+      const v = pickVoice(lang);
+      if (v) utt.voice = v;
+      window.speechSynthesis.speak(utt);
+    });
+    return;
+  }
+
   // For NATURAL mode in non-Latin-script languages, prefer transliteration
   // into the native script so the native voice can read the text fluently
   // (Arabic letters joining, Cyrillic syllables flowing, etc.). Falls back
@@ -245,6 +358,31 @@ export function speakSequence(
   let cancelled = false;
   let resolveDone: () => void = () => {};
   const done = new Promise<void>(r => { resolveDone = r; });
+
+  // Natural-voice path: glue every item into one flowing utterance and let
+  // OpenAI TTS handle the prosody. Cancel via AbortController if the
+  // caller cancels mid-play. Falls back to SpeechSynthesis on error so the
+  // user always gets feedback.
+  if (naturalVoiceEnabled) {
+    const joined = items.map(s => s.trim()).filter(Boolean).join(" ");
+    if (!joined) {
+      resolveDone();
+      return { cancel: () => {}, done };
+    }
+    const ac = new AbortController();
+    speakNatural(joined, { speed: 1.0, signal: ac.signal })
+      .then(() => { if (!cancelled) resolveDone(); })
+      .catch(() => { if (!cancelled) resolveDone(); });
+    return {
+      cancel: () => {
+        cancelled = true;
+        ac.abort();
+        stopNaturalAudio();
+        resolveDone();
+      },
+      done,
+    };
+  }
 
   const utterances: SpeechSynthesisUtterance[] = [];
 
