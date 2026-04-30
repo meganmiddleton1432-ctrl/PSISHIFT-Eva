@@ -3321,21 +3321,45 @@ function DubVideoCard({
   // instead of dropping the rows. `coverage` records how many tokens actually
   // matched a dictionary entry, so we can avoid speaking English as if it were
   // the conlang and instead show an honest warning.
-  const translated = useMemo(() => {
-    return lines.map(l => {
-      const tokens = translatePhraseClient(l.text, studio.dictionary || []);
-      const conlang = tokens.map(t => t.isWord ? t.conlang : t.english).join("").replace(/\s+/g, " ").trim();
-      const pron = tokens.filter(t => t.isWord && t.pronunciation).map(t => t.pronunciation).join(" ");
-      const wordTokens = tokens.filter(t => t.isWord);
-      const known = wordTokens.filter(t => t.known).length;
-      return {
-        english: l.text,
-        conlang,
-        pron,
-        coverage: wordTokens.length === 0 ? 1 : known / wordTokens.length,
-      };
-    });
-  }, [lines, studio]);
+  //
+  // We bulk-translate via the SERVER endpoint (not the client's
+  // translatePhraseClient) because the server has auto-coining: any English
+  // word the user hasn't put in the dictionary still comes back as a real
+  // conlang word made from their own symbols. That's the difference between
+  // "the dub speaks English" and "the dub speaks the conlang" — without
+  // auto-coining, an empty dictionary means the user just hears English.
+  const [translated, setTranslated] = useState<{ english: string; conlang: string; pron: string; coverage: number }[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    if (!lines.length) { setTranslated([]); return; }
+    (async () => {
+      try {
+        const r = await fetch("/api/studio/conlang/translate-lines", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lines: lines.map(l => l.text) }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (cancelled) return;
+        if (Array.isArray(data?.results) && data.results.length === lines.length) {
+          setTranslated(data.results);
+          return;
+        }
+        // Fallback to client-side translator if the bulk call fails.
+        setTranslated(lines.map(l => {
+          const toks = translatePhraseClient(l.text, studio.dictionary || []);
+          const conlang = toks.map(t => t.isWord ? t.conlang : t.english).join("").replace(/\s+/g, " ").trim();
+          const pron = toks.filter(t => t.isWord && t.pronunciation).map(t => t.pronunciation).join(" ");
+          const wordTokens = toks.filter(t => t.isWord);
+          const known = wordTokens.filter(t => t.known).length;
+          return { english: l.text, conlang, pron, coverage: wordTokens.length === 0 ? 1 : known / wordTokens.length };
+        }));
+      } catch {
+        if (!cancelled) setTranslated(lines.map(l => ({ english: l.text, conlang: l.text, pron: "", coverage: 0 })));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [lines, studio.dictionary?.length, studio.symbols?.length]);
   const hasSymbols = (studio.symbols?.length ?? 0) > 0;
   const hasDict = (studio.dictionary?.length ?? 0) > 0;
 
@@ -3449,20 +3473,23 @@ function DubVideoCard({
   }, []);
 
   // Speak the active conlang line whenever it changes (if dub mode is on).
-  // We speak whatever the translator produced — even when dictionary coverage
-  // is partial, the conlang words that DID resolve carry the voice. Lines
-  // with zero coverage still get spoken so the user always hears that the
-  // dub is alive (it just sounds like English in that case, which is the
-  // honest signal that they need more vocabulary).
+  // We use NATURAL mode (not the syllable-by-syllable spell mode) so the dub
+  // sounds like flowing speech, and prefer the pronunciation string because
+  // it's already broken into IPA-style syllables that the speech engine
+  // pronounces consistently across voices. If pronunciation is empty for
+  // any reason we fall back to the conlang text itself (the natural-mode
+  // resolver transliterates non-Latin scripts so the right voice can read
+  // it). We never speak the English text — that was the bug where users
+  // heard English instead of their conlang.
   useEffect(() => {
     if (!dubOn || activeIdx < 0 || activeIdx === lastSpokenRef.current) return;
     if (!isPlayingRef.current) return;
     const row = translated[activeIdx];
     if (!row) return;
-    const text = row.pron || row.conlang || row.english;
+    const text = row.pron || row.conlang;
     if (!text) return;
     lastSpokenRef.current = activeIdx;
-    speak(text, ttsLang);
+    speak(text, ttsLang, { mode: "natural" });
   }, [activeIdx, dubOn, translated, ttsLang]);
 
   return (

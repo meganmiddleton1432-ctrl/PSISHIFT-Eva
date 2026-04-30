@@ -1985,10 +1985,291 @@
   "grammar": [],
   "particles": [],
   "syntaxGuide": null,
-  "dictionary": [],
+  "dictionary": [
+    {
+      "id": "auto-so-1",
+      "word": "mit",
+      "english": "so",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "mít",
+      "symbolIds": [
+        "sym-005"
+      ],
+      "example": {
+        "conlang": "mit.",
+        "english": "So."
+      }
+    },
+    {
+      "id": "auto-i-2",
+      "word": "paanijian",
+      "english": "i",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "paani-jían",
+      "symbolIds": [
+        "sym-011",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "paanijian.",
+        "english": "I."
+      }
+    },
+    {
+      "id": "auto-have-3",
+      "word": "dhu",
+      "english": "have",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "dhú",
+      "symbolIds": [
+        "sym-035"
+      ],
+      "example": {
+        "conlang": "dhu.",
+        "english": "Have."
+      }
+    },
+    {
+      "id": "auto-a-4",
+      "word": "zhi",
+      "english": "a",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhí",
+      "symbolIds": [
+        "sym-024"
+      ],
+      "example": {
+        "conlang": "zhi.",
+        "english": "A."
+      }
+    },
+    {
+      "id": "auto-big-5",
+      "word": "kovil",
+      "english": "big",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "kóvil",
+      "symbolIds": [
+        "sym-017"
+      ],
+      "example": {
+        "conlang": "kovil.",
+        "english": "Big."
+      }
+    },
+    {
+      "id": "auto-question-6",
+      "word": "ñjajaanguang",
+      "english": "question",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ñja-jaan-guang",
+      "symbolIds": [
+        "sym-009",
+        "sym-034",
+        "sym-014"
+      ],
+      "example": {
+        "conlang": "ñjajaanguang.",
+        "english": "Question."
+      }
+    },
+    {
+      "id": "auto-who-7",
+      "word": "zhi",
+      "english": "who",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhí",
+      "symbolIds": [
+        "sym-024"
+      ],
+      "example": {
+        "conlang": "zhi.",
+        "english": "Who."
+      }
+    },
+    {
+      "id": "auto-is-8",
+      "word": "zhulya",
+      "english": "is",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhú-lya",
+      "symbolIds": [
+        "sym-038",
+        "sym-023"
+      ],
+      "example": {
+        "conlang": "zhulya.",
+        "english": "Is."
+      }
+    },
+    {
+      "id": "auto-god-9",
+      "word": "lya",
+      "english": "god",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "lyá",
+      "symbolIds": [
+        "sym-023"
+      ],
+      "example": {
+        "conlang": "lya.",
+        "english": "God."
+      }
+    },
+    {
+      "id": "auto-if-10",
+      "word": "zhichai",
+      "english": "if",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhí-chai",
+      "symbolIds": [
+        "sym-024",
+        "sym-003"
+      ],
+      "example": {
+        "conlang": "zhichai.",
+        "english": "If."
+      }
+    },
+    {
+      "id": "auto-you-11",
+      "word": "khison",
+      "english": "you",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "khí-son",
+      "symbolIds": [
+        "sym-022",
+        "sym-018"
+      ],
+      "example": {
+        "conlang": "khison.",
+        "english": "You."
+      }
+    },
+    {
+      "id": "auto-want-12",
+      "word": "cha",
+      "english": "want",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "chá",
+      "symbolIds": [
+        "sym-021"
+      ],
+      "example": {
+        "conlang": "cha.",
+        "english": "Want."
+      }
+    },
+    {
+      "id": "auto-to-13",
+      "word": "phuong",
+      "english": "to",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "phúong",
+      "symbolIds": [
+        "sym-033"
+      ],
+      "example": {
+        "conlang": "phuong.",
+        "english": "To."
+      }
+    },
+    {
+      "id": "auto-know-14",
+      "word": "zhu",
+      "english": "know",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhú",
+      "symbolIds": [
+        "sym-038"
+      ],
+      "example": {
+        "conlang": "zhu.",
+        "english": "Know."
+      }
+    },
+    {
+      "id": "auto-the-15",
+      "word": "zhi",
+      "english": "the",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "zhí",
+      "symbolIds": [
+        "sym-024"
+      ],
+      "example": {
+        "conlang": "zhi.",
+        "english": "The."
+      }
+    },
+    {
+      "id": "auto-best-16",
+      "word": "twimyeong",
+      "english": "best",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "twí-myeong",
+      "symbolIds": [
+        "sym-025",
+        "sym-002"
+      ],
+      "example": {
+        "conlang": "twimyeong.",
+        "english": "Best."
+      }
+    },
+    {
+      "id": "auto-place-17",
+      "word": "guanghwajian",
+      "english": "place",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "guang-hwa-jían",
+      "symbolIds": [
+        "sym-014",
+        "sym-007",
+        "sym-027"
+      ],
+      "example": {
+        "conlang": "guanghwajian.",
+        "english": "Place."
+      }
+    },
+    {
+      "id": "auto-start-18",
+      "word": "ñjaguang",
+      "english": "start",
+      "level": 3,
+      "partOfSpeech": "noun",
+      "pronunciation": "ñja-guang",
+      "symbolIds": [
+        "sym-009",
+        "sym-014"
+      ],
+      "example": {
+        "conlang": "ñjaguang.",
+        "english": "Start."
+      }
+    }
+  ],
   "status": "grammar",
   "createdAt": 1777445418138,
-  "lastModified": 1777564395697,
+  "lastModified": 1777573270609,
   "glyphComplexityVersion": 7,
   "pronunciationVersion": 3,
   "handwrittenPathsVersion": 1,

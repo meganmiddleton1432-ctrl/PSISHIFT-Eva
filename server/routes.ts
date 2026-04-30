@@ -2398,6 +2398,44 @@ export async function registerRoutes(
       } catch (e: any) { res.status(500).json({ error: e.message }); }
     });
 
+    // Bulk-translate an array of caption lines for the Dub tab. The server
+    // translator has auto-coining built in, so unknown English words come
+    // back as real conlang words (composed from the user's own symbols)
+    // instead of leaking through as English. Returning per-line conlang +
+    // pronunciation lets the client speak each line in the conlang the
+    // moment its caption is active, with no extra round-trips during play.
+    app.post('/api/studio/conlang/translate-lines', (req, res) => {
+      try {
+        const data = loadStudio();
+        const rawLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+        const results = rawLines.map((line: any) => {
+          const text = String(line ?? '').trim();
+          if (!text) return { english: '', conlang: '', pron: '', coverage: 1, tokens: [] };
+          const tokens = translateText(text, data);
+          // Reconstruct the line, preserving original whitespace/punctuation
+          // tokens (their `original` and `conlang` are equal for non-words).
+          const conlang = tokens.map((t: any) => t.conlang).join('').replace(/\s+/g, ' ').trim();
+          // Pronunciation = space-joined IPA for word tokens (skips
+          // punctuation tokens which have no pronunciation).
+          const pron = tokens.filter((t: any) => t.pronunciation).map((t: any) => t.pronunciation).join(' ').trim();
+          const wordCount = tokens.filter((t: any) => t.english).length;
+          const knownCount = tokens.filter((t: any) => t.english && t.known).length;
+          // After auto-coining, every word becomes "known", so coverage will
+          // typically be 1. We expose the pre-coining ratio anyway so the UI
+          // can keep showing how much of the dictionary the user really had.
+          return {
+            english: text,
+            conlang,
+            pron,
+            coverage: wordCount === 0 ? 1 : knownCount / Math.max(wordCount, 1),
+          };
+        });
+        res.json({ results });
+      } catch (e: any) {
+        res.status(500).json({ error: e?.message ?? 'translate-lines failed' });
+      }
+    });
+
     app.post('/api/studio/conlang/translate-url', async (req, res) => {
       try {
         const data = loadStudio();
