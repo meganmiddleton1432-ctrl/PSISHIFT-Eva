@@ -1232,7 +1232,12 @@ function SavedLanguagesSidebar({
   onLoaded: () => void;
 }) {
   const { toast } = useToast();
-  const [collapsed, setCollapsed] = useState(false);
+  // Default collapsed on phones so the sidebar doesn't squish the tabs
+  // into a tiny vertical stack — on mobile the user opens it as a drawer.
+  const [collapsed, setCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.innerWidth < 768;
+  });
   const [lib, setLib] = useState<LibraryShape>(() => readLibrary());
   const [loadingId, setLoadingId] = useState<string | null>(null);
 
@@ -1323,10 +1328,20 @@ function SavedLanguagesSidebar({
   const sorted = [...lib.languages].sort((a, b) => b.savedAt - a.savedAt);
 
   return (
-    <aside
-      className="w-60 border-r border-border/50 bg-background/40 flex flex-col shrink-0 min-h-0"
-      data-testid="sidebar-saved-languages"
-    >
+    <>
+      {/* Mobile-only backdrop. Tap anywhere outside the drawer to close it.
+          On md+ this is hidden because the sidebar lives in the layout flow. */}
+      <div
+        className="md:hidden fixed inset-0 bg-black/50 z-30"
+        onClick={() => setCollapsed(true)}
+        data-testid="sidebar-backdrop"
+      />
+      <aside
+        className="w-60 border-r border-border/50 bg-background flex flex-col shrink-0 min-h-0
+                   fixed inset-y-0 left-0 z-40 shadow-2xl
+                   md:static md:z-auto md:shadow-none md:bg-background/40"
+        data-testid="sidebar-saved-languages"
+      >
       <div className="flex items-center justify-between px-3 py-2 border-b border-border/40 shrink-0">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground/90">
           <Library className="h-3.5 w-3.5 text-violet-400" />
@@ -1418,7 +1433,8 @@ function SavedLanguagesSidebar({
           </Button>
         </Link>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }
 
