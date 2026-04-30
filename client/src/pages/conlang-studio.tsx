@@ -1027,6 +1027,84 @@ function readInitialTab(): Tab {
   return readPersistedTab(TAB_STORAGE_KEY, "setup");
 }
 
+// A tab is "disabled" when its prerequisites haven't been met. Centralising
+// the rule here means the tab bar (which dims & blocks the button) and each
+// panel body (which shows a friendly empty-state when somebody deep-links to
+// a disabled tab) stay in lock-step. Returns null when the tab is reachable.
+interface DisabledTabReason {
+  title: string;
+  description: string;
+  targetTab: Tab;
+  ctaLabel: string;
+}
+function getTabDisabledReason(
+  t: Tab,
+  studio: Pick<ConlangStudioData, "languageName" | "dictionary" | "symbols">,
+): DisabledTabReason | null {
+  if (t === "setup") return null;
+  if (!studio.languageName) {
+    return {
+      title: "Set up your language first",
+      description:
+        "This tab unlocks once you've finished the setup wizard. Pick a name and a few inspirations and you'll be able to come right back here.",
+      targetTab: "setup",
+      ctaLabel: "Go to Setup",
+    };
+  }
+  if (
+    t === "translator" &&
+    (studio.dictionary ?? []).length === 0 &&
+    (studio.symbols ?? []).length === 0
+  ) {
+    return {
+      title: "Generate your alphabet first",
+      description:
+        "The translator needs at least an alphabet (and ideally a dictionary) before it can render text in your language.",
+      targetTab: "characters",
+      ctaLabel: "Go to Characters",
+    };
+  }
+  return null;
+}
+
+function DisabledTabMessage({
+  tabId,
+  reason,
+  onGo,
+}: {
+  tabId: Tab;
+  reason: DisabledTabReason;
+  onGo: (t: Tab) => void;
+}) {
+  return (
+    <div
+      className="flex-1 flex flex-col items-center justify-center text-center gap-3 px-6 py-16"
+      data-testid={`disabled-tab-message-${tabId}`}
+    >
+      <AlertTriangle className="h-10 w-10 text-violet-400/40" />
+      <h3
+        className="font-semibold text-base"
+        data-testid={`disabled-tab-title-${tabId}`}
+      >
+        {reason.title}
+      </h3>
+      <p
+        className="text-muted-foreground text-sm max-w-md"
+        data-testid={`disabled-tab-description-${tabId}`}
+      >
+        {reason.description}
+      </p>
+      <Button
+        onClick={() => onGo(reason.targetTab)}
+        className="gap-2 mt-2"
+        data-testid={`button-disabled-tab-cta-${tabId}`}
+      >
+        {reason.ctaLabel}
+      </Button>
+    </div>
+  );
+}
+
 // Categories shown in the "Function Words" tab — small closed-class words
 // that glue sentences together, plus adverbs and other modifier classes.
 const FUNCTION_WORD_GROUPS: { pos: string; label: string; sub: string }[] = [
@@ -1457,6 +1535,14 @@ export default function ConlangStudioPage() {
   const studio = data;
   const ttsLang = studio.ttsLang || "en-US";
 
+  // Pre-compute the disabled reason for each tab once per render so the tab
+  // bar (which dims the button) and each panel body (which shows a friendly
+  // empty-state when somebody deep-links to a still-locked tab) agree on what
+  // counts as disabled and why.
+  const disabledReasons = new Map<Tab, DisabledTabReason | null>(
+    TABS.map(t => [t.id, getTabDisabledReason(t.id, studio)] as const),
+  );
+
   // Derived lists
   const categories = ["nature","action","concept","emotion","quantity","grammar","time","space"];
   const grammarCategories = ["all", ...Array.from(new Set((studio.grammar ?? []).map(r => r.category)))];
@@ -1561,9 +1647,7 @@ export default function ConlangStudioPage() {
         style={{ WebkitOverflowScrolling: "touch" }}
       >
         {TABS.map(t => {
-          const disabled =
-            ((t.id !== "setup") && !studio.languageName) ||
-            ((t.id === "translator") && (studio.dictionary ?? []).length === 0 && (studio.symbols ?? []).length === 0);
+          const disabled = disabledReasons.get(t.id) != null;
           const count =
             t.id === "characters" ? (studio.symbols?.length ?? 0) :
             t.id === "dictionary" ? (studio.dictionary?.length ?? 0) :
@@ -1601,6 +1685,9 @@ export default function ConlangStudioPage() {
 
         {/* ALPHABET — clean focused alphabet view (every glyph in order with tonal pronunciation + audio) */}
         <div className={`absolute inset-0 flex flex-col ${tab === "alphabet" ? "" : "hidden"}`} data-testid="panel-alphabet">
+          {disabledReasons.get("alphabet") ? (
+            <DisabledTabMessage tabId="alphabet" reason={disabledReasons.get("alphabet")!} onGo={setTab} />
+          ) : (<>
           <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0">
             <div>
               <h2 className="font-semibold text-sm">
@@ -1748,10 +1835,14 @@ export default function ConlangStudioPage() {
               )}
             </div>
           </ScrollArea>
+          </>)}
         </div>
 
         {/* CHARACTERS */}
         <div className={`absolute inset-0 flex flex-col ${tab === "characters" ? "" : "hidden"}`} data-testid="panel-characters">
+          {disabledReasons.get("characters") ? (
+            <DisabledTabMessage tabId="characters" reason={disabledReasons.get("characters")!} onGo={setTab} />
+          ) : (<>
           <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0">
             <div>
               <h2 className="font-semibold text-sm">
@@ -1817,10 +1908,14 @@ export default function ConlangStudioPage() {
               )}
             </div>
           </ScrollArea>
+          </>)}
         </div>
 
         {/* GRAMMAR */}
         <div className={`absolute inset-0 flex flex-col ${tab === "grammar" ? "" : "hidden"}`} data-testid="panel-grammar">
+          {disabledReasons.get("grammar") ? (
+            <DisabledTabMessage tabId="grammar" reason={disabledReasons.get("grammar")!} onGo={setTab} />
+          ) : (<>
           <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0 gap-3 flex-wrap">
             <div>
               <h2 className="font-semibold text-sm">
@@ -1925,10 +2020,14 @@ export default function ConlangStudioPage() {
               )}
             </div>
           </ScrollArea>
+          </>)}
         </div>
 
         {/* PARTICLES */}
         <div className={`absolute inset-0 flex flex-col ${tab === "particles" ? "" : "hidden"}`} data-testid="panel-particles">
+          {disabledReasons.get("particles") ? (
+            <DisabledTabMessage tabId="particles" reason={disabledReasons.get("particles")!} onGo={setTab} />
+          ) : (<>
           <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0 gap-3 flex-wrap">
             <div>
               <h2 className="font-semibold text-sm">
@@ -1990,10 +2089,14 @@ export default function ConlangStudioPage() {
               )}
             </div>
           </ScrollArea>
+          </>)}
         </div>
 
         {/* DICTIONARY */}
         <div className={`absolute inset-0 flex flex-col ${tab === "dictionary" ? "" : "hidden"}`} data-testid="panel-dictionary">
+          {disabledReasons.get("dictionary") ? (
+            <DisabledTabMessage tabId="dictionary" reason={disabledReasons.get("dictionary")!} onGo={setTab} />
+          ) : (<>
           <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0 gap-3 flex-wrap">
             <h2 className="font-semibold text-sm">
               {(studio.dictionary?.length ?? 0) > 0 ? `${studio.dictionary.length.toLocaleString()} words` : "No dictionary yet"}
@@ -2134,10 +2237,14 @@ export default function ConlangStudioPage() {
               )}
             </div>
           </ScrollArea>
+          </>)}
         </div>
 
         {/* FUNCTION WORDS — articles, prepositions, conjunctions, pronouns, auxiliaries, numbers */}
         <div className={`absolute inset-0 flex flex-col ${tab === "function-words" ? "" : "hidden"}`} data-testid="panel-function-words">
+          {disabledReasons.get("function-words") ? (
+            <DisabledTabMessage tabId="function-words" reason={disabledReasons.get("function-words")!} onGo={setTab} />
+          ) : (<>
           <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-border/40 shrink-0">
             <div className="flex-1 min-w-0">
               <h2 className="font-semibold text-sm flex items-center gap-2">
@@ -2257,10 +2364,14 @@ export default function ConlangStudioPage() {
               )}
             </div>
           </ScrollArea>
+          </>)}
         </div>
 
         {/* PHRASES — curated conversational sentences (everyday + niche) */}
         <div className={`absolute inset-0 flex flex-col ${tab === "phrases" ? "" : "hidden"}`} data-testid="panel-phrases">
+          {disabledReasons.get("phrases") ? (
+            <DisabledTabMessage tabId="phrases" reason={disabledReasons.get("phrases")!} onGo={setTab} />
+          ) : (<>
           <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-border/40 shrink-0">
             <div className="flex-1 min-w-0">
               <h2 className="font-semibold text-sm flex items-center gap-2">
@@ -2321,29 +2432,45 @@ export default function ConlangStudioPage() {
               )}
             </div>
           </ScrollArea>
+          </>)}
         </div>
 
         {/* STORIES */}
         <div className={`absolute inset-0 flex flex-col ${tab === "stories" ? "" : "hidden"}`} data-testid="panel-stories">
-          <StoriesPanel studio={studio as any} loading={false} />
+          {disabledReasons.get("stories") ? (
+            <DisabledTabMessage tabId="stories" reason={disabledReasons.get("stories")!} onGo={setTab} />
+          ) : (
+            <StoriesPanel studio={studio as any} loading={false} />
+          )}
         </div>
 
         {/* POEMS */}
         <div className={`absolute inset-0 flex flex-col ${tab === "poems" ? "" : "hidden"}`} data-testid="panel-poems">
-          <PoemsPanel studio={studio as any} loading={false} />
+          {disabledReasons.get("poems") ? (
+            <DisabledTabMessage tabId="poems" reason={disabledReasons.get("poems")!} onGo={setTab} />
+          ) : (
+            <PoemsPanel studio={studio as any} loading={false} />
+          )}
         </div>
 
         {/* FLASHCARDS */}
         <div className={`absolute inset-0 flex flex-col ${tab === "flashcards" ? "" : "hidden"}`} data-testid="panel-flashcards">
-          <FlashcardsPanel
-            studio={studio as any}
-            loading={false}
-            speak={(text, lang) => speak(text, lang as any)}
-          />
+          {disabledReasons.get("flashcards") ? (
+            <DisabledTabMessage tabId="flashcards" reason={disabledReasons.get("flashcards")!} onGo={setTab} />
+          ) : (
+            <FlashcardsPanel
+              studio={studio as any}
+              loading={false}
+              speak={(text, lang) => speak(text, lang as any)}
+            />
+          )}
         </div>
 
         {/* TRANSLATOR */}
         <div className={`absolute inset-0 flex flex-col ${tab === "translator" ? "" : "hidden"}`} data-testid="panel-translator">
+          {disabledReasons.get("translator") ? (
+            <DisabledTabMessage tabId="translator" reason={disabledReasons.get("translator")!} onGo={setTab} />
+          ) : (<>
           <div className="px-4 py-3 border-b border-border/40 space-y-2 shrink-0">
             <h2 className="font-semibold text-sm">Translate into {studio.languageName || "your conlang"}</h2>
             {(studio.symbols?.length ?? 0) === 0 ? (
@@ -2574,6 +2701,7 @@ export default function ConlangStudioPage() {
               )}
             </div>
           </ScrollArea>
+          </>)}
         </div>
 
       </div>
