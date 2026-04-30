@@ -3703,51 +3703,46 @@ function composeForStyle(
       return out;
     }
     case 'alphabetic': {
-      // Slavic / Latin / Greek alphabets in real life carry rich diacritic
-      // variety: the dot of Polish ż, the comma below ą / ę (ogonek), the
-      // double-acute of Hungarian ő, the ring of Czech ů, the breve of
-      // Slovak ň, the underline of Ukrainian і, the kreska of Polish ć.
-      // Picking ONE pattern (a baseline tick) made every glyph in a Slavic
-      // mix look like the same triangle plus a dash. We now rotate per
-      // glyph through 8 distinct ornament patterns so the alphabet visibly
-      // varies across the board, and a Russian + Polish + Ukrainian blend
-      // delivers genuinely different shapes for each character.
+      // Real Slavic / Latin / Greek diacritics sit ABOVE (or, rarely, just
+      // below) the letter as a small isolated mark. They do NOT draw a
+      // line through the body. The previous version emitted full baseline
+      // bars and through-body slashes that visually merged with whatever
+      // strokes the char generator had already drawn, producing cluttered
+      // glyphs that looked like a tangle of random lines.
+      //
+      // New approach: ~45% of glyphs get NO ornament at all so the body
+      // can read cleanly. The rest get ONE small mark, always above the
+      // glyph (cy <= 14), well clear of body strokes (which live in
+      // y = 20..88).
+      const ornament = Math.floor(rnd() * 100);
+      if (ornament < 45) return strokes; // no diacritic — let the body speak
       const out: ConlangStroke[] = [...strokes];
-      const pattern = Math.floor(rnd() * 8);
-      const jx = (a: number, b: number) => a + Math.floor(rnd() * (b - a));
+      const pattern = Math.floor(rnd() * 6);
       switch (pattern) {
-        case 0: { // continuous baseline bar (the original — kept as 1 of 8)
-          out.push({ type: 'line', x1: jx(18, 28), y1: jx(92, 96), x2: jx(72, 84), y2: jx(92, 96), weight: 'medium' });
+        case 0: { // single dot above (Polish ż / Czech ė)
+          out.push({ type: 'dot', cx: 50, cy: 8, r: 3 });
           break;
         }
-        case 1: { // ogonek: small comma-hook below center
-          out.push({ type: 'curve', x1: 48, y1: 90, x2: 56, y2: 100, cx: 60, cy: 92, weight: 'medium' });
+        case 1: { // double-acute / kreska pair above (Hungarian ő)
+          out.push({ type: 'line', x1: 42, y1: 4, x2: 47, y2: 12, weight: 'medium' });
+          out.push({ type: 'line', x1: 53, y1: 4, x2: 58, y2: 12, weight: 'medium' });
           break;
         }
-        case 2: { // dot above (Polish ż / Czech ė)
-          out.push({ type: 'dot', cx: jx(44, 56), cy: jx(6, 12), r: 3 });
-          break;
-        }
-        case 3: { // double-acute / kreska pair above
-          out.push({ type: 'line', x1: 38, y1: 4, x2: 44, y2: 12, weight: 'thick' });
-          out.push({ type: 'line', x1: 56, y1: 4, x2: 62, y2: 12, weight: 'thick' });
-          break;
-        }
-        case 4: { // ring above (Czech ů)
+        case 2: { // ring above (Czech ů)
           out.push({ type: 'loop', cx: 50, cy: 8, r: 4, weight: 'medium' });
           break;
         }
-        case 5: { // breve above (Slovak / Belarusian й)
-          out.push({ type: 'arc', cx: 50, cy: 6, r: 9, startAngle: -160, endAngle: -20, weight: 'medium' });
+        case 3: { // breve above (Slovak / Belarusian й)
+          out.push({ type: 'arc', cx: 50, cy: 8, r: 8, startAngle: -160, endAngle: -20, weight: 'medium' });
           break;
         }
-        case 6: { // descender slash through baseline (Polish ł)
-          out.push({ type: 'line', x1: 30, y1: 88, x2: 70, y2: 96, weight: 'thick' });
+        case 4: { // single acute (Polish ć / Spanish á)
+          out.push({ type: 'line', x1: 46, y1: 12, x2: 54, y2: 4, weight: 'medium' });
           break;
         }
-        case 7: { // two short baseline ticks (instead of one bar)
-          out.push({ type: 'line', x1: 22, y1: 94, x2: 36, y2: 94, weight: 'medium' });
-          out.push({ type: 'line', x1: 64, y1: 94, x2: 78, y2: 94, weight: 'medium' });
+        case 5: { // diaeresis: two dots above (German ä / Russian ё)
+          out.push({ type: 'dot', cx: 42, cy: 8, r: 2 });
+          out.push({ type: 'dot', cx: 58, cy: 8, r: 2 });
           break;
         }
       }
