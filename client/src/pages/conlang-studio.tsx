@@ -862,6 +862,119 @@ const INSPIRATIONS = [
   "Aleut","Yupik","Aleut Cyrillic","Carrier",
   // West African additional
   "Soninke","Krio","Fula","Dyula",
+
+  // ── 300+ further language inspirations ────────────────────────────────
+  // More Tibeto-Burman / Himalayan
+  "Dzongkha","Sherpa","Ladakhi","Balti","Sikkimese","Lhasa Tibetan",
+  "Amdo Tibetan","Khams Tibetan","Spiti","Purigi","Tamang","Newar",
+  "Magar","Limbu Yakthung","Rai","Kiranti","Gurung","Lhomi","Lhotshampa",
+  // More Naga / Northeast India
+  "Ao Naga","Angami","Sema","Lotha","Konyak","Phom","Chang","Khiamniungan",
+  "Yimchunger","Zeme","Liangmai","Rongmei","Karbi","Mising","Tiwa",
+  "Garo","Khasi","Pnar","War","Lyngngam","Hmar","Paite","Thadou","Ralte",
+  // More Tai-Kadai
+  "Zhuang","Buyi","Dong","Sui","Mulam","Maonan","Lakkia","Hlai",
+  "Tay","Nung","Lao Phuan","Phuthai","Saek","Yong","Lue","Khün",
+  "Phake","Aiton","Khamti","Tai Ahom","Tai Nüa","Bouyei",
+  // More Hmong-Mien
+  "White Hmong","Green Hmong","Hmu","A-Hmao","Iu Mien","Kim Mun",
+  "Mun","She","Bunu",
+  // More Dravidian
+  "Tulu","Kodava","Toda","Kota","Brahui","Kurukh","Malto","Gondi",
+  "Khond","Gadaba","Konda",
+  // More Caucasian
+  "Mingrelian","Laz","Svan","Andi","Tsez","Hinukh","Bezhta","Dargwa",
+  "Tabasaran","Rutul","Tsakhur","Aghul","Khinalug","Budukh","Kryts","Udi",
+  "Khwarshi","Botlikh","Karata","Bagvalal","Akhvakh","Tindi","Chamalal",
+  "Godoberi","Hunzib","Lak","Archi",
+  // More Tungusic / Northeast Asia
+  "Evenki","Even","Negidal","Solon","Oroqen","Hezhe","Nanai","Ulch",
+  "Orok","Oroch","Udege","Sibe","Daur","Nivkh","Yukaghir",
+  "Chukchi","Koryak","Itelmen","Aleut Western",
+  // More Mayan
+  "Mam","Q'eqchi'","Tzotzil","Tzeltal","Chol","Pokomam","Q'anjob'al",
+  "Ixil","Kaqchikel","Tzutujil","Achi","Awakatek","Lacandon","Chuj",
+  "Tojolabal","Mopan","Itzaj","Huastec",
+  // More South American
+  "Aguaruna","Shuar","Wayuu","Kuna","Embera","Pirahã","Yanomami",
+  "Tikuna","Bororo","Kayapo","Karajá","Xavante","Mundurukú","Asháninka",
+  "Shipibo","Tehuelche","Kawesqar","Yámana","Mapuche","Aymara Highland",
+  "Quechua Cusco","Quechua Ayacucho","Quechua Bolivian","Wayampi",
+  "Tukano","Desano","Cubeo","Witoto","Bora","Tsachila","Cofán",
+  // More North American Indigenous
+  "Mi'kmaq","Maliseet","Penobscot","Abenaki","Innu","Naskapi",
+  "Atikamekw","Algonquin","Potawatomi","Menominee","Cheyenne","Arapaho",
+  "Pawnee","Wichita","Caddo","Omaha","Ponca","Mandan","Hidatsa","Crow",
+  "Comanche","Shoshone","Paiute","Ute","Yurok","Karuk","Klamath","Modoc",
+  "Nez Perce","Salish","Squamish","Halkomelem","Tlingit","Haida",
+  "Tsimshian","Kwakwala","Nuxalk","Heiltsuk","Slavey","Dene","Hupa",
+  "Pomo","Wintu","Sahaptin","Coeur d'Alene","Spokane","Blackfoot",
+  "Nuu-chah-nulth","Tutchone","Tagish","Gwich'in","Innu-aimun",
+  // More African (Bantu, Nilotic, Cushitic, Berber)
+  "Tashelhit","Tamazight","Riffian","Kabyle","Mzab","Siwi","Zenaga","Tuareg",
+  "Maasai","Samburu","Turkana","Pokot","Kalenjin","Luhya","Luo","Acholi",
+  "Lango","Karamojong","Teso","Madi","Lugbara","Alur","Lendu","Bari",
+  "Toposa","Nuer","Dinka","Shilluk","Anuak","Murle","Mursi","Hamer",
+  "Konso","Sidamo","Wolaytta","Gurage","Afar","Saho","Beja","Nubian",
+  "Songhai","Zarma","Kanuri","Tubu","Tonga","Pedi","Venda","Tsonga",
+  "Ndebele","Lozi","Lamba","Yao","Makonde","Sukuma","Nyamwezi","Kuria",
+  "Iraqw","Datooga","Mossi","Pulaar","Sherbro","Susu","Maninka","Jola",
+  "Serer","Konjo","Fang","Bulu","Duala","Bassa","Tiv","Idoma","Igala",
+  "Tangale","Bole","Margi","Mafa","Kpelle","Loma",
+  // More Semitic
+  "Maltese","Mandaean","Samaritan","Mehri","Soqotri","Hobyot","Bathari",
+  "Harsusi","Jibbali","Argobba","Harari","Zay",
+  // More Slavic / Baltic
+  "Polabian","Lower Sorbian","Upper Sorbian","Kashubian","Pomeranian",
+  "Old Prussian","Silesian","Rusyn","Lemko","Boyko","Hutsul",
+  "Latgalian","Samogitian","Žemaitian",
+  // More European historic / minority
+  "Old Saxon","Middle Dutch","Old Frisian","Old High German",
+  "Middle Low German","Yola","Norn","Anglo-Norman","Old Occitan",
+  "Mozarabic","Galician-Portuguese","Anglish","Cumbric","Pictish",
+  "Galatian","Celtiberian","Lusitanian","Lepontic","Gaulish",
+  "Oscan","Umbrian","Faliscan","Venetic","Messapic","Dacian","Thracian",
+  "Illyrian","Camunic",
+  // Romani / Roma
+  "Vlax Romani","Carpathian Romani","Sinte Romani","Welsh Romani","Erromintxela",
+  // Sign languages
+  "ASL","BSL","French Sign Language","Japanese Sign Language","Auslan",
+  "NZSL","Irish Sign Language","International Sign","Plains Indian Sign",
+  "Nicaraguan Sign Language","Al-Sayyid Bedouin Sign",
+  // Creoles & Pidgins
+  "Haitian Creole","Jamaican Patois","Cape Verdean Creole","Mauritian Creole",
+  "Seychellois Creole","Reunion Creole","Louisiana Creole","Sranan Tongo",
+  "Saramaccan","Papiamento","Chavacano","Singlish","Manglish",
+  "Cameroonian Pidgin","Liberian English","Gullah","Bajan",
+  "Trinidadian Creole","Belizean Creole","Guyanese Creole","Kituba",
+  "Fanagalo","Tsotsitaal","Russenorsk","Naga Pidgin","Nigerian Pidgin",
+  // Constructed languages
+  "Lojban","Toki Pona","Klingon","Quenya","Sindarin","Dothraki",
+  "High Valyrian","Na'vi","Volapük","Interlingua","Ido","Slovio",
+  "Solresol","Loglan","Lingua Franca Nova","Folkspraak","Talossan",
+  "Brithenig","Verdurian","Láadan","aUI","Ithkuil","Kelen",
+  "Tsolyáni","Mando'a","Marain","Atlantean","Trigedasleng","Belter Creole",
+  // More Polynesian / Micronesian / Austronesian outliers
+  "Mokilese","Pingelapese","Ngatikese","Sonsorolese","Tobian","Anuta",
+  "Tikopia","Pukapuka","Rapa","Mangareva","Tuamotu","Marquesan","Austral",
+  "Mangaian","Penrhyn","Aitutaki","Manihiki","Rakahanga","Tongareva",
+  "Wallisian","Futunan","Uvean","Mele-Fila","Emae","West Futuna",
+  "Rennellese","Bellonese","Pileni","Ifira-Mele",
+  // Papuan
+  "Enga","Huli","Kewa","Mendi","Wiru","Foe","Fasu","Daribi","Kiwai",
+  "Motu","Toaripi","Orokolo","Elema","Mailu","Suau","Buang","Yabem",
+  "Bukawa","Manam","Kâte","Nasioi","Buin","Telei","Tok Boi",
+  // Australian Aboriginal
+  "Pitjantjatjara","Yolŋu","Kunwinjku","Tiwi","Murrinh-Patha","Warlpiri",
+  "Kuku-Yalanji","Yidiny","Dyirbal","Wiradjuri","Bundjalung","Gumbainggir",
+  "Kamilaroi","Nyungar","Wajarri","Martu","Pintupi","Luritja","Yindjibarndi",
+  "Bidjara","Wagiman","Bininj Gunwok","Anindilyakwa","Burarra","Iwaidja",
+  "Mawng","Larrakia","Kayardild","Lardil","Arrernte","Anangu",
+  // More ancient / extinct
+  "Sabaean","Minaean","Qatabanic","Hadramautic","Lihyanite","Thamudic",
+  "Safaitic","Ge'ez Old","Eblaite","Hurrian","Urartian","Hattic",
+  "Luwian","Palaic","Elamite","Kassite","Tocharian A","Tocharian B",
+  "Bactrian","Khotanese","Tumshuqese","Saka","Pyu",
 ];
 // Native-script preview for every inspiration. Shown under the chip name so
 // the user can SEE what they're picking — especially useful for non-Latin
