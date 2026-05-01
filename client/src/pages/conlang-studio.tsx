@@ -2162,6 +2162,53 @@ function SavedLanguagesSidebar({
 export default function ConlangStudioPage() {
   const { toast } = useToast();
   const qc = useQueryClient();
+  const { isAuthenticated } = useAuth();
+
+  // Publish the current working language to the public Explore feed in one
+  // click, without requiring the user to first dig into the Languages
+  // sidebar and find the small Globe/Lock toggle icon next to a saved
+  // entry. Mirrors the saveCurrent flow inside LanguageSidebar but is
+  // surfaced as a prominent labeled button in the page header.
+  const publishToExplore = async () => {
+    const current = qc.getQueryData<ConlangStudioData>(["/api/studio/conlang"]);
+    if (!current?.languageName) {
+      toast({
+        title: "Nothing to publish yet",
+        description: "Set up a language first, then publish it to Explore.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!isAuthenticated) {
+      toast({
+        title: "Sign in to publish",
+        description: "Public Explore listings require an account so we can credit you.",
+        variant: "destructive",
+      });
+      return;
+    }
+    try {
+      const r = await apiRequest("POST", "/api/saved-conlangs", {
+        name: current.languageName,
+        studio: current,
+        isPublic: true,
+      });
+      const body = await r.json();
+      if (!r.ok) throw new Error(body?.error ?? `HTTP ${r.status}`);
+      qc.invalidateQueries({ queryKey: ["/api/saved-conlangs"] });
+      qc.invalidateQueries({ queryKey: ["/api/saved-conlangs/explore"] });
+      toast({
+        title: `Published "${current.languageName}" to Explore`,
+        description: "Anyone can now find it in the Explore tab and chat in it.",
+      });
+    } catch (e: any) {
+      toast({
+        title: "Couldn't publish",
+        description: e?.message ?? String(e),
+        variant: "destructive",
+      });
+    }
+  };
 
   const [tab, setTab]                 = useState<Tab>(() => readInitialTab());
   // Reactive view of the current `?tab=` query param. Wouter's `useSearch`
@@ -2841,6 +2888,26 @@ export default function ConlangStudioPage() {
               }}
             >
               <Library className="h-3.5 w-3.5" /> Save to library
+            </Button>
+            {/* Publish the current language to the public Explore feed.
+                The user kept saying they couldn't find a "save to Explore"
+                button in the studio, because the only existing affordance
+                was a tiny Globe/Lock icon on each already-saved sidebar
+                card (and only AFTER the language was saved). This puts a
+                clearly labeled, always-visible button right in the header
+                next to "Save to library". Authentication is required ─
+                publishToExplore handles the sign-in prompt itself. */}
+            <Button
+              size="sm"
+              variant="default"
+              className="h-8 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white"
+              data-testid="button-publish-to-explore"
+              onClick={publishToExplore}
+              title={isAuthenticated
+                ? "Publish this language to the public Explore feed"
+                : "Sign in to publish to Explore"}
+            >
+              <Globe className="h-3.5 w-3.5" /> Publish to Explore
             </Button>
             <Button
               size="sm"
