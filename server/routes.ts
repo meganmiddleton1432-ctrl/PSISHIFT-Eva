@@ -2294,6 +2294,11 @@ export async function registerRoutes(
     // loadable by anyone (no auth required) so anonymous visitors hitting
     // Explore can try a language with one click. Private entries require
     // the owner to be signed in.
+    //
+    // Auto-regen on stale entries: if a saved language has zero symbols
+    // (because it was wiped after a glyph-generator update, or because the
+    // user saved it before generating), we regenerate the alphabet on
+    // load so they never see an empty Characters tab.
     app.post('/api/saved-conlangs/:id/load', async (req: any, res) => {
       try {
         const id = String(req.params.id);
@@ -2304,6 +2309,34 @@ export async function registerRoutes(
           if (!userId || row.userId !== userId) return res.status(403).json({ error: 'private' });
         }
         saveStudio(row.studio as any);
+        const data = loadStudio();
+        if ((!Array.isArray(data.symbols) || data.symbols.length === 0)
+            && Array.isArray(data.inspirations) && data.inspirations.length > 0) {
+          data.regenSeed = (data.regenSeed ?? 0) + 1;
+          const count = 40;
+          const semantics = await generateSymbolSemantics(
+            data.inspirations, data.scriptStyle, count, data.regenSeed,
+          );
+          const dedup = createAlphabetDedup();
+          data.symbols = semantics.map((sem, i) => {
+            const { strokes, svgPath } = generateSymbolSVG(
+              i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed, dedup,
+            );
+            return {
+              id: `sym-${i.toString().padStart(3, '0')}`,
+              romanization: sem.romanization,
+              meaning: sem.meaning,
+              phoneme: sem.phoneme,
+              ttsText: sem.ttsText,
+              category: sem.category,
+              strokes,
+              svgPath,
+            };
+          });
+          data.glyphComplexityVersion = GLYPH_COMPLEXITY_VERSION;
+          data.status = 'grammar';
+          saveStudio(data);
+        }
         res.json(loadStudio());
       } catch (e: any) { res.status(500).json({ error: e?.message ?? 'load failed' }); }
     });
