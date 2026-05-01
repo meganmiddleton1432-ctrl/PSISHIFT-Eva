@@ -1720,7 +1720,7 @@ function SavedLanguagesSidebar({
                     }`}
                     onClick={(e) => { e.stopPropagation(); togglePublic(entry); }}
                     data-testid={`button-toggle-public-${entry.id}`}
-                    title={entry.isPublic ? "Public — click to unlist from Explore" : "Private — click to publish to Explore"}
+                    title={entry.isPublic ? "Public. Click to unlist from Explore." : "Private. Click to publish to Explore."}
                   >
                     {entry.isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
                   </Button>

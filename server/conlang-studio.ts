@@ -3400,6 +3400,26 @@ function composeForStyle(
   const has = (k: string) => insp.includes(k);
   const hasAny = (keys: string[]) => keys.some(k => insp.includes(k));
 
+  // Helper: when the body strokes already contain a near-top horizontal
+  // line (the indicChar `topBar()` baked into every devanagari template,
+  // or the arabicChar `flatBase()` baked into many arabic templates),
+  // strip them before the composer lays its own canonical bar on top.
+  // Without this, mixing inspirations from different families produces
+  // two parallel horizontal lines in the same band, which the user has
+  // reported as a clear visual bug.
+  const stripHorizontalLinesNear = (
+    src: ConlangStroke[],
+    yMin: number,
+    yMax: number,
+  ): ConlangStroke[] =>
+    src.filter(s => {
+      if (s.type !== 'line') return true;
+      const ln = s as Extract<ConlangStroke, { type: 'line' }>;
+      const yMid = (ln.y1 + ln.y2) / 2;
+      const horizontal = Math.abs(ln.y1 - ln.y2) < 4;
+      return !(horizontal && yMid >= yMin && yMid <= yMax);
+    });
+
   switch (scriptStyle) {
     case 'abugida': {
       // Devanagari/Brahmic: top horizontal "shirorekha" connecting bar
@@ -3408,6 +3428,9 @@ function composeForStyle(
       // Vary the headline per glyph (length, slight tilt, occasional break)
       // so a row of glyphs doesn't read as one continuous identical bar.
       const hasShirorekha = !hasAny(['tamil','telugu','malayalam','kannada','sinhala']);
+      // If the body came from indicChar (or any generator that bakes a
+      // top bar at y~22), drop it: the composer's headline replaces it.
+      const body = hasShirorekha ? stripHorizontalLinesNear(strokes, 14, 30) : strokes;
       const out: ConlangStroke[] = [];
       if (hasShirorekha) {
         const x1 = 4 + Math.floor(rnd() * 8);
@@ -3424,9 +3447,9 @@ function composeForStyle(
           out.push({ type: 'line', x1, y1: y, x2, y2: y + (rnd() < 0.5 ? 1 : -1), weight: 'thick' });
         }
       }
-      out.push(...strokes);
+      out.push(...body);
       // Vowel diacritic position deterministically rotates through 4 slots
-      // (above / below / right / left — matching real Brahmic matras).
+      // (above / below / right / left to match real Brahmic matras).
       const variant = Math.floor(rnd() * 4);
       const vowel: ConlangStroke =
         variant === 0 ? { type: 'mark', shape: 'tick',     cx: 50, cy: hasShirorekha ? 4 : 6, r: 2 } :
@@ -3448,8 +3471,11 @@ function composeForStyle(
       //  - an occasional bottom mark (anusvara/nukta) for dense Indic feel.
       // The shirorekha length and break-point varies per glyph (real
       // Devanagari letters like ध / झ / भ have natural gaps).
+      // Strip any baked-in top bar from the body first so the canonical
+      // shirorekha below is the only headline (no doubled bar).
+      const body = stripHorizontalLinesNear(strokes, 14, 30);
       const out: ConlangStroke[] = [];
-      // 1. Bold shirorekha — varies per glyph; ~30% of letters have a gap.
+      // 1. Bold shirorekha varies per glyph; ~30% of letters have a gap.
       const shY = 9 + Math.floor(rnd() * 3); // 9..11
       const shX1 = -2 + Math.floor(rnd() * 6);
       const shX2 = 96 + Math.floor(rnd() * 6);
@@ -3463,8 +3489,8 @@ function composeForStyle(
       }
       // Body strokes pushed below the headline so they descend FROM it,
       // matching how real Devanagari letters hang off the bar.
-      out.push(...strokes);
-      // 2. Canonical matra — rotates through four real Devanagari positions.
+      out.push(...body);
+      // 2. Canonical matra rotates through four real Devanagari positions.
       const matra = Math.floor(rnd() * 4);
       if (matra === 0) {
         // ि — pre-base curl on the left, hooking up over the headline.
@@ -3660,7 +3686,11 @@ function composeForStyle(
       if (rnd() < 0.7) {
         out.push({ type: 'curve', x1: 0, y1: yBase, x2: 14 + Math.floor(rnd() * 8), y2: 60 + Math.floor(rnd() * 6), cx: 6, cy: 68 + Math.floor(rnd() * 6), weight: 'thin' });
       }
-      out.push(...strokes);
+      // Strip any near-baseline horizontal already in the body (e.g. an
+      // arabicChar flatBase at y~86 in a mixed alphabet) so we don't draw
+      // two parallel baselines stacked on top of each other.
+      const bodyNoBase = stripHorizontalLinesNear(strokes, yBase - 6, 92);
+      out.push(...bodyNoBase);
       if (rnd() < 0.7) {
         out.push({ type: 'curve', x1: 78 + Math.floor(rnd() * 8), y1: 58 + Math.floor(rnd() * 6), x2: 100, y2: yBase, cx: 94, cy: 66 + Math.floor(rnd() * 6), weight: 'thin' });
       }

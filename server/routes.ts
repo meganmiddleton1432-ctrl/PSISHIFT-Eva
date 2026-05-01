@@ -2291,7 +2291,7 @@ export async function registerRoutes(
     });
 
     // Toggle the public/private flag on one of the user's saved conlangs.
-    // Owner only — public listings remain readable by anyone via /explore,
+    // Owner only. Public listings remain readable by anyone via /explore,
     // but only the owner can change visibility.
     app.patch('/api/saved-conlangs/:id', isAuthenticated, async (req: any, res) => {
       try {
@@ -2329,7 +2329,11 @@ export async function registerRoutes(
         const [row] = await db.select().from(savedConlangsTable).where(eq(savedConlangsTable.id, id));
         if (!row) return res.status(404).json({ error: 'not found' });
         if (!row.isPublic) {
-          const userId = req.user?.claims?.sub;
+          // This route allows anonymous access for public entries, so we
+          // don't run the isAuthenticated middleware (which is the only
+          // thing that populates req.user). Read the session directly so
+          // the owner can still load their own private rows.
+          const userId = req.session?.userId ?? req.user?.claims?.sub;
           if (!userId || row.userId !== userId) return res.status(403).json({ error: 'private' });
         }
         saveStudio(row.studio as any);
@@ -2360,6 +2364,20 @@ export async function registerRoutes(
           data.glyphComplexityVersion = GLYPH_COMPLEXITY_VERSION;
           data.status = 'grammar';
           saveStudio(data);
+          // Persist the regenerated alphabet back to the saved row so the
+          // next load (and the Explore listing badges) see real counts
+          // instead of zeros.
+          try {
+            await db.update(savedConlangsTable)
+              .set({
+                studio: data as any,
+                symbolCount: data.symbols.length,
+                wordCount: Array.isArray(data.dictionary) ? data.dictionary.length : 0,
+              })
+              .where(eq(savedConlangsTable.id, id));
+          } catch (persistErr) {
+            console.warn('[saved-conlangs/load] regen persist failed:', persistErr);
+          }
         }
         res.json(loadStudio());
       } catch (e: any) { res.status(500).json({ error: e?.message ?? 'load failed' }); }
