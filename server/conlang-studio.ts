@@ -140,6 +140,12 @@ export interface ConlangStudioData {
  *  with no shared frame or ornament. */
 export const GLYPH_COMPLEXITY_VERSION = 8;
 
+// East / Southeast Asian inspiration gating + Asian-mode targets are now
+// defined once in `shared/utils/asian-inspirations.ts` so the server route,
+// the symbol generator, and the React client all read the exact same set
+// of language names. Re-exported here so existing imports keep working.
+export { isAsianOnly, ASIAN_SYMBOL_TARGET, ASIAN_SYMBOL_CAP } from '../shared/utils/asian-inspirations';
+
 // ── Persistence ────────────────────────────────────────────────────────────
 
 function defaultStudio(): ConlangStudioData {
@@ -4638,7 +4644,7 @@ const MEANINGS: Record<string, string[]> = {
 };
 const CATEGORIES = ['nature','action','concept','emotion','quantity','grammar','time','space'] as const;
 
-function pickPhonemeBank(inspirations: string[]): PhonEntry[] {
+function pickPhonemeBank(inspirations: string[], minTarget = 80): PhonEntry[] {
   const insps = inspirations.map(i => i.toLowerCase());
   const has = (arr: string[]) => arr.some(k => insps.some(i => i.includes(k)));
 
@@ -4729,14 +4735,26 @@ function pickPhonemeBank(inspirations: string[]): PhonEntry[] {
   //   THE MATCHED LANGUAGE BANKS THEMSELVES. This keeps the flavor
   //   consistent — Hawaiian gets "kahe", "monu", "lipo" instead of leaking
   //   generic CJK defaults like "qha" or "ghra" into a Polynesian conlang.
-  const TARGET = 80; // symbol count is usually 40, leave headroom for shuffles
-  if (langBanks.length > 0 && out.length < TARGET) {
-    const flat = langBanks.flat();
+  // Symbol count is usually 40, but Asian-only alphabets request thousands.
+  // We pad up to `minTarget` (caller-supplied, defaults to 80) so the bank
+  // never runs short of unique romanizations for the requested glyph count.
+  const TARGET = Math.max(80, minTarget);
+  // Source pool for compounds: prefer the matched language banks so the
+  // padding stays in-flavor; if no per-language bank matched, fall back to
+  // whatever family banks were collected so we still have material to mix.
+  const compoundSource = langBanks.length > 0
+    ? langBanks.flat()
+    : familyBanks.flat();
+  if (compoundSource.length > 0 && out.length < TARGET) {
+    // Two-syllable compounds first (a+b). For very large targets these
+    // alone give compoundSource.length^2 candidates which already covers
+    // the 4,096 Asian target with even modest banks (e.g. 70^2 = 4900).
+    const flat = compoundSource;
+    const cap2 = flat.length * flat.length;
     let i = 0;
-    const maxIter = Math.max(flat.length * flat.length, 200);
-    while (out.length < TARGET && i < maxIter) {
+    while (out.length < TARGET && i < cap2) {
       const a = flat[i % flat.length];
-      const b = flat[(i * 7 + 3) % flat.length];
+      const b = flat[Math.floor(i / flat.length) % flat.length];
       const rom = a[0] + b[0];
       const tts = `${a[1]}-${b[1]}`;
       // Crude IPA concat: strip the trailing/leading slash on join.
@@ -4745,6 +4763,26 @@ function pickPhonemeBank(inspirations: string[]): PhonEntry[] {
       const k = key(composed);
       if (!seen.has(k)) { seen.add(k); out.push(composed); }
       i++;
+    }
+    // Three-syllable compounds (a+b+c) if we still need more. Gives
+    // flat.length^3 additional candidates, plenty for any sane target.
+    if (out.length < TARGET) {
+      const cap3 = flat.length * flat.length * flat.length;
+      let j = 0;
+      while (out.length < TARGET && j < cap3) {
+        const a = flat[j % flat.length];
+        const b = flat[Math.floor(j / flat.length) % flat.length];
+        const c = flat[Math.floor(j / (flat.length * flat.length)) % flat.length];
+        const rom = a[0] + b[0] + c[0];
+        const tts = `${a[1]}-${b[1]}-${c[1]}`;
+        const ipa = a[2].replace(/\/$/, '') +
+                    b[2].replace(/^\//, '').replace(/\/$/, '') +
+                    c[2].replace(/^\//, '');
+        const composed: PhonEntry = [rom, tts, ipa];
+        const k = key(composed);
+        if (!seen.has(k)) { seen.add(k); out.push(composed); }
+        j++;
+      }
     }
   }
 
@@ -4758,7 +4796,10 @@ export function generateSymbolSemanticsDeterministic(
   count = 40,
   regenSeed = 0,
 ): Array<{ romanization: string; meaning: string; phoneme: string; ttsText: string; category: string }> {
-  const bank = pickPhonemeBank(inspirations);
+  // Pad the bank to at least 2x the requested count so the deterministic
+  // shuffle below has plenty of unique syllables to hand out even when the
+  // user asks for thousands of glyphs (Asian-only mode targets ~4,096).
+  const bank = pickPhonemeBank(inspirations, Math.max(80, count * 2));
   // `regenSeed` rotates phoneme picks AND meaning picks each time the user
   // hits "Regenerate alphabet", giving a completely different word/meaning
   // assignment without losing per-symbol uniqueness (handled below by the
@@ -4807,8 +4848,24 @@ export function generateSymbolSemanticsDeterministic(
     let mIdx = Math.floor(rnd() * pool.length);
     let tries = 0;
     while (usedSet.has(mIdx) && tries < pool.length) { mIdx = (mIdx + 1) % pool.length; tries++; }
-    usedSet.add(mIdx);
-    out.push({ romanization: rom, meaning: pool[mIdx] ?? 'meaning', phoneme: ph, ttsText: tts, category });
+    let meaning: string;
+    if (usedSet.size >= pool.length) {
+      // Pool fully exhausted (happens when count > 25 per category, i.e.
+      // any Asian-only alphabet of 200+ symbols). Compose a unique
+      // two-word meaning from the same category pool plus a cross-category
+      // partner so we keep handing out fresh, readable English meanings
+      // instead of repeating "meaning" forever. Using i as the seed keeps
+      // it deterministic across regenerations with the same regenSeed.
+      const partnerCat = CATEGORIES[(i * 13 + 5) % CATEGORIES.length];
+      const partnerPool = MEANINGS[partnerCat];
+      const a = pool[i % pool.length];
+      const b = partnerPool[Math.floor(i / pool.length) % partnerPool.length];
+      meaning = `${a}-${b}`;
+    } else {
+      usedSet.add(mIdx);
+      meaning = pool[mIdx] ?? 'meaning';
+    }
+    out.push({ romanization: rom, meaning, phoneme: ph, ttsText: tts, category });
   }
   return out;
 }

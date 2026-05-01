@@ -1973,6 +1973,7 @@ export async function registerRoutes(
       applyParticleOverridesToGrammar, applyParticleOverridesToSyntaxGuide,
       GLYPH_COMPLEXITY_VERSION, migratePronunciations,
       buildDictionaryPage, pickToneClass,
+      isAsianOnly, ASIAN_SYMBOL_TARGET, ASIAN_SYMBOL_CAP,
     } = await import('./conlang-studio');
     const { getDerivedWordlist } = await import('./hsk-wordlist-derived');
     type ConlangStudioDataT = import('./conlang-studio').ConlangStudioData;
@@ -2143,7 +2144,15 @@ export async function registerRoutes(
     app.post('/api/studio/conlang/generate-symbols', async (req, res) => {
       try {
         const data = loadStudio();
-        const count = Math.min(req.body.count ?? 40, 60);
+        // When the user picked ONLY East/Southeast Asian inspirations
+        // (Chinese, Taiwanese, Japanese, Korean, Vietnamese, Thai, etc.)
+        // the alphabet expands to a CJK-scale ~4,096 character set so it
+        // matches the real-world feel of those writing systems. Any non
+        // Asian pick falls back to the normal 40 / 60 cap.
+        const asianOnly = isAsianOnly(data.inspirations);
+        const defaultCount = asianOnly ? ASIAN_SYMBOL_TARGET : 40;
+        const cap = asianOnly ? ASIAN_SYMBOL_CAP : 60;
+        const count = Math.min(req.body.count ?? defaultCount, cap);
         // Bump on every call so each click of "Regenerate alphabet" produces
         // a visually & phonetically distinct alphabet while keeping every
         // glyph in a single batch unique.

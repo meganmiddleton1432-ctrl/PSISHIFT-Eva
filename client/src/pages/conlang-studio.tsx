@@ -31,6 +31,7 @@ import {
 } from "@/lib/conlang-studio-helpers";
 import { StoriesPanel, PoemsPanel } from "@/components/conlang-content-panels";
 import { FlashcardsPanel } from "@/components/conlang-flashcards";
+import { isAsianOnly, ASIAN_SYMBOL_TARGET } from "@shared/utils/asian-inspirations";
 import {
   downloadAlphabetPdf,
   downloadGrammarPdf,
@@ -2532,8 +2533,14 @@ export default function ConlangStudioPage() {
   });
 
   const symbolsMut = useMutation({
-    mutationFn: () =>
-      apiRequest("POST", "/api/studio/conlang/generate-symbols", { count: 40 }).then(r => r.json()),
+    mutationFn: () => {
+      // Single source of truth lives in `shared/utils/asian-inspirations.ts`,
+      // imported at the top of this file as `isAsianOnly` + `ASIAN_SYMBOL_TARGET`.
+      // Asian-only picks request the full CJK-scale alphabet; everything else
+      // keeps the standard 40-symbol default.
+      const count = isAsianOnly(studio?.inspirations) ? ASIAN_SYMBOL_TARGET : 40;
+      return apiRequest("POST", "/api/studio/conlang/generate-symbols", { count }).then(r => r.json());
+    },
     onSuccess: (d: ConlangStudioData) => {
       qc.setQueryData(["/api/studio/conlang"], d);
       toast({ title: `${d.symbols.length} characters created!`, description: "Click any character to hear it." });
