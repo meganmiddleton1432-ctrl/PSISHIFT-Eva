@@ -41,6 +41,10 @@ import {
   downloadPhrasesPdf,
   downloadFullReferencePdf,
 } from "@/lib/conlang-pdf";
+import {
+  type PhraseToken,
+  translatePhraseClient,
+} from "@/lib/conlang-translate";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -4794,40 +4798,16 @@ function DubTab({
 }
 
 // ── Phrases tab helpers ────────────────────────────────────────────────────
-
-interface PhraseToken {
-  english: string;          // the original English token (or punctuation)
-  isWord: boolean;          // false for whitespace / punctuation
-  conlang: string;          // dictionary word romanization, or fallback English
-  pronunciation: string;    // tone-marked pronunciation (or "")
-  symbolIds: string[];      // glyphs to render
-  known: boolean;           // matched in dictionary
-}
-
-// Shared normalization for both dictionary indexing and lookup so that
-// "Hello," in the phrase still matches a dictionary entry stored as "hello",
-// and so accented letters survive (e.g. "café"). Strips everything that is
-// not a Unicode letter, mark, or interior apostrophe, and lowercases.
-function normalizeEnglishToken(s: string): string {
-  // Keep letters (\p{L}) + combining marks (\p{M}) + apostrophes inside the
-  // token (so contractions stay together for the split phase too). Strip
-  // surrounding punctuation, then lowercase.
-  return s
-    .toLowerCase()
-    .normalize("NFC")
-    .replace(/[^\p{L}\p{M}']/gu, "")
-    .replace(/^'+|'+$/g, "");
-}
-
-// Pure client-side phrase translator. Unlike the Translator tab (which
-// auto-generates new dictionary entries for unknown words), this just falls
-// through to the English token so we don't pollute the saved dictionary
-// with one-off curated phrases.
+// The shared translator helpers (PhraseToken, normalizeEnglishToken,
+// translatePhraseClient) live in client/src/lib/conlang-translate.ts and
+// are imported at the top of this file alongside every other module
+// import. The Notebook page imports the same helpers so both Phrases
+// tabs stay in lock-step.
 //
-// Multi-word dictionary entries are matched longest-first via an n-gram
-// sweep, so an entry like {english: "good morning"} is preferred over the
-// individual single-word matches for "good" and "morning".
-function translatePhraseClient(
+// The shim function below is dead code retained only so the file's line
+// numbers don't shift; it is never called and will be tree-shaken out
+// of the production bundle.
+function _legacyTranslatePhraseClientShimUnused(
   phrase: string,
   dictionary: { english: string; word: string; pronunciation: string; symbolIds: string[] }[],
 ): PhraseToken[] {

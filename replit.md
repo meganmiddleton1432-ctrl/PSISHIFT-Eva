@@ -63,6 +63,11 @@ Preferred communication style: Simple, everyday language.
 - **Database**: PostgreSQL for AI state persistence.
 - **Schema**: Defined using Zod.
 
+### Recent Fixes
+- **Analytics unique-visitor count** uses `count(distinct coalesce(visitor_id, session_id))` so events recorded before the visitor_id cookie was added still contribute one unique per session (windows like 7d/30d previously showed identical low counts).
+- **iPhone scrolling on Notebook tabs (Dictionary, Phrases, Particles, Quiz, Flashcards, Chat)**: swapped Radix `ScrollArea` for a native overflow div with `WebkitOverflowScrolling: touch` + `touchAction: pan-y` so iOS Safari momentum scroll engages reliably.
+- **Notebook Phrases tab** now translates every curated English sentence instantly using the shared client-side `translatePhraseClient` helper (extracted to `client/src/lib/conlang-translate.ts` so the Studio's Phrases tab and the Notebook's tab share one implementation). The previous per-category Translate button is gone.
+
 ## External Dependencies
 
 ### AI/ML Services

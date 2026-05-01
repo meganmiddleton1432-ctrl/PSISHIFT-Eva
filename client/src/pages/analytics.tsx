@@ -44,11 +44,16 @@ export default function Analytics() {
   const { data, isLoading } = useQuery<AnalyticsSummary>({
     queryKey: ['/api/analytics/summary', range],
     queryFn: async () => {
-      const res = await fetch(`/api/analytics/summary?range=${range}`);
+      // cache: 'no-store' so toggling between 7d/30d/24h always hits the
+      // server fresh — without it, some browsers return stale responses
+      // from the disk cache and every range looks like the same number.
+      const res = await fetch(`/api/analytics/summary?range=${range}`, { cache: 'no-store' });
       if (!res.ok) throw new Error('Failed to fetch analytics');
       return res.json();
     },
     refetchInterval: 30000,
+    refetchOnWindowFocus: true,
+    staleTime: 0,
   });
 
   const maxPageCount = data ? Math.max(...data.pageBreakdown.map(p => p.count), 1) : 1;

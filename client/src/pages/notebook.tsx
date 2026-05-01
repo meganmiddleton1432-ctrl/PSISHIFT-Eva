@@ -6,7 +6,6 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   ArrowLeft, Plus, Trash2, ChevronLeft, ChevronRight, Download,
   Pen, Eraser, Brush, Highlighter, Pencil, Undo2, Redo2, FileText,
@@ -21,6 +20,26 @@ import { speak as speakConlang } from "@/lib/conlang-tts";
 import { apiRequest } from "@/lib/queryClient";
 import { StoriesPanel, PoemsPanel } from "@/components/conlang-content-panels";
 import { FlashcardsPanel } from "@/components/conlang-flashcards";
+import { translatePhraseClient } from "@/lib/conlang-translate";
+
+// Native scroll wrapper used in place of Radix's `<ScrollArea>` because
+// Radix wraps its viewport in `overflow: hidden` + a custom scrollbar
+// implementation that frequently fails to engage iOS Safari's momentum
+// scroll inside flex layouts (the user reported the Dictionary tab was
+// completely unscrollable on iPhone). A plain overflow div with
+// `overscroll-contain` and the legacy `-webkit-overflow-scrolling: touch`
+// hint reliably delivers native momentum scroll on every browser we care
+// about, so it's the right primitive here.
+function NativeScroll({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+      style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y" }}
+    >
+      {children}
+    </div>
+  );
+}
 
 type ToolKind =
   | "calligraphy" | "brush" | "marker" | "pencil" | "eraser"
@@ -1014,7 +1033,7 @@ function AlphabetPanel({ studio, loading }: { studio?: ConlangStudioData; loadin
     return <EmptyConlangState what="alphabet" tab="alphabet" message="Generate your conlang's symbols in the studio first, then they'll show up here." />;
   }
   return (
-    <ScrollArea className="flex-1">
+    <NativeScroll>
       <div className="p-4 max-w-6xl mx-auto">
         <div className="mb-4">
           <h2 className="font-semibold text-base">Alphabet of {studio?.languageName || "your conlang"}</h2>
@@ -1035,7 +1054,7 @@ function AlphabetPanel({ studio, loading }: { studio?: ConlangStudioData; loadin
           ))}
         </div>
       </div>
-    </ScrollArea>
+    </NativeScroll>
   );
 }
 
@@ -1264,7 +1283,7 @@ function HandwritingPanel({ studio, loading }: { studio?: ConlangStudioData; loa
         </Button>
       </div>
 
-      <ScrollArea className="flex-1">
+      <NativeScroll>
         <div className="p-4 max-w-4xl mx-auto">
           <p className="text-xs text-muted-foreground mb-3 italic" data-testid="text-hw-caption">
             {passage.english}
@@ -1347,7 +1366,7 @@ function HandwritingPanel({ studio, loading }: { studio?: ConlangStudioData; loa
             mimic a hand inking the script on paper. Tap <span className="font-medium">Reroll</span> for a new draft.
           </p>
         </div>
-      </ScrollArea>
+      </NativeScroll>
     </div>
   );
 }
@@ -1400,7 +1419,7 @@ function DictionaryPanel({ studio, loading }: { studio?: ConlangStudioData; load
           ))}
         </div>
       </div>
-      <ScrollArea className="flex-1">
+      <NativeScroll>
         <div className="p-3 space-y-1.5 max-w-4xl mx-auto">
           {filtered.length === 0 && (
             <p className="text-xs text-center text-muted-foreground py-8">No matches.</p>
@@ -1434,91 +1453,122 @@ function DictionaryPanel({ studio, loading }: { studio?: ConlangStudioData; load
             <p className="text-[10px] text-center text-muted-foreground py-3">Showing first 600 of {dict.length.toLocaleString()} matches — narrow your search to see more.</p>
           )}
         </div>
-      </ScrollArea>
+      </NativeScroll>
     </div>
   );
 }
 
 // ── Phrases panel ─────────────────────────────────────────────────────────
+//
+// The Phrases tab translates every curated English sentence INSTANTLY using
+// the saved dictionary on the client (same shared `translatePhraseClient`
+// helper the Studio uses), so the user sees their conlang the moment the
+// tab opens. The earlier version made every category wait behind a
+// "Translate" button that POSTed to /api/studio/conlang/translate-text per
+// phrase, which made the tab look empty until the user discovered the
+// button — that was the "phrases aren't showing any phrases" bug.
 function PhrasesPanel({ studio, loading }: { studio?: ConlangStudioData; loading: boolean }) {
-  const [translations, setTranslations] = useState<Record<string, string>>({});
-  const [pendingCat, setPendingCat] = useState<string | null>(null);
   const dict = studio?.dictionary ?? [];
+  const symbols = studio?.symbols ?? [];
+
+  // Symbol lookup so we can render the glyph row above each known word.
+  const symMap = useMemo(
+    () => new Map(symbols.map(s => [s.id, s])),
+    [symbols],
+  );
+
+  // Translate every phrase up-front. translatePhraseClient is pure +
+  // synchronous so this is just a per-phrase string walk against the
+  // dictionary; no network, no async state.
+  const translatedPhrases = useMemo(() => {
+    return CONVERSATIONAL_PHRASE_CATEGORIES.map(cat => ({
+      ...cat,
+      items: cat.phrases.map(p => {
+        const tokens = translatePhraseClient(p, dict);
+        const conlang = tokens
+          .map(t => t.conlang)
+          .join("")
+          .replace(/\s+([.,!?;:])/g, "$1")
+          .trim();
+        const knownCount = tokens.filter(t => t.isWord && t.known).length;
+        const totalWords = tokens.filter(t => t.isWord).length;
+        return { english: p, tokens, conlang, knownCount, totalWords };
+      }),
+    }));
+  }, [dict]);
 
   if (loading) return <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
   if (!studio || dict.length === 0) {
     return <EmptyConlangState what="phrases" tab="dictionary" message="The Phrases panel translates everyday English sentences into your conlang. Generate the dictionary first so the translator has words to work with." />;
   }
 
-  const translateCategory = async (catId: string, phrases: string[]) => {
-    setPendingCat(catId);
-    try {
-      const updates: Record<string, string> = {};
-      // sequential to keep server load light
-      for (const phrase of phrases) {
-        if (translations[phrase]) continue;
-        const r = await fetch("/api/studio/conlang/translate-text", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ text: phrase }),
-        });
-        if (!r.ok) continue;
-        const j = await r.json();
-        const out = (j.tokens || []).map((t: any) => t.conlang || t.original || "").join(" ").replace(/\s+([.,!?;:])/g, "$1").trim();
-        updates[phrase] = out;
+  // Speak the whole phrase, joining word pronunciations with brief commas
+  // so syllable-by-syllable speech still groups correctly.
+  function speakPhrase(items: ReturnType<typeof translatePhraseClient>) {
+    const parts: string[] = [];
+    for (const tok of items) {
+      if (!tok.isWord) continue;
+      if (tok.known) {
+        const ttsForWord = (tok.symbolIds || [])
+          .map(id => symMap.get(id)?.ttsText || symMap.get(id)?.romanization)
+          .filter(Boolean)
+          .join(" ") || tok.pronunciation || tok.conlang;
+        parts.push(ttsForWord);
+      } else {
+        parts.push(tok.english);
       }
-      setTranslations(prev => ({ ...prev, ...updates }));
-    } finally {
-      setPendingCat(null);
     }
-  };
+    if (!parts.length) return;
+    speakConlang(parts.join(", "), studio?.ttsLang || "en-US");
+  }
 
   return (
-    <ScrollArea className="flex-1">
+    <NativeScroll>
       <div className="p-4 max-w-4xl mx-auto space-y-4">
         <div>
           <h2 className="font-semibold text-base">Phrases &amp; Sayings in {studio.languageName || "your conlang"}</h2>
-          <p className="text-xs text-muted-foreground">Tap "Translate" on a category to convert every English sentence with your dictionary, then tap a phrase to hear it spoken.</p>
+          <p className="text-xs text-muted-foreground">Translated instantly from your dictionary. Tap any phrase to hear it spoken.</p>
         </div>
-        {CONVERSATIONAL_PHRASE_CATEGORIES.map(cat => (
+        {translatedPhrases.map(cat => (
           <div key={cat.id} className="rounded-xl border border-border/40 bg-card/30 overflow-hidden" data-testid={`phrase-category-${cat.id}`}>
             <div className="flex items-center gap-2 px-3 py-2 border-b border-border/40">
               <h3 className="font-medium text-sm flex-1">{cat.label}</h3>
-              <span className="text-[10px] text-muted-foreground">{cat.phrases.length}</span>
-              <Button size="sm" variant="ghost" className="h-7 gap-1.5 text-xs"
-                onClick={() => translateCategory(cat.id, cat.phrases)}
-                disabled={pendingCat !== null}
-                data-testid={`button-translate-cat-${cat.id}`}>
-                <Languages className="h-3.5 w-3.5" />
-                {pendingCat === cat.id ? "Translating…" : pendingCat ? "Waiting…" : "Translate"}
-              </Button>
+              <span className="text-[10px] text-muted-foreground">{cat.items.length}</span>
             </div>
             <ul className="divide-y divide-border/30">
-              {cat.phrases.map((p, i) => {
-                const conlang = translations[p];
-                return (
-                  <li key={i} className="px-3 py-2">
-                    <div className="text-xs text-muted-foreground italic">{p}</div>
-                    {conlang ? (
-                      <button
-                        onClick={() => speakConlang(conlang, studio.ttsLang || "en-US")}
-                        className="font-mono text-sm text-violet-200 mt-0.5 hover:text-violet-100 inline-flex items-center gap-2"
-                        data-testid={`phrase-translation-${cat.id}-${i}`}
-                      >
-                        {conlang} <Volume2 className="h-3 w-3 opacity-60" />
-                      </button>
-                    ) : (
-                      <div className="text-[10px] text-muted-foreground/60 mt-0.5">— not translated yet —</div>
-                    )}
-                  </li>
-                );
-              })}
+              {cat.items.map((it, i) => (
+                <li key={i} className="px-3 py-2.5">
+                  <div className="flex items-start gap-2">
+                    <button
+                      onClick={() => speakPhrase(it.tokens)}
+                      className="flex-1 text-left group"
+                      data-testid={`phrase-translation-${cat.id}-${i}`}
+                    >
+                      <div className="text-[11px] text-muted-foreground italic mb-1">{it.english}</div>
+                      <div className="font-mono text-sm text-violet-200 group-hover:text-violet-100 break-words">
+                        {it.tokens.map((tok, ti) => {
+                          if (!tok.isWord) return <span key={ti}>{tok.conlang}</span>;
+                          if (!tok.known) {
+                            return <span key={ti} className="italic text-muted-foreground/70">{tok.english}</span>;
+                          }
+                          return <span key={ti}>{tok.conlang}</span>;
+                        })}
+                      </div>
+                      {it.totalWords > 0 && it.knownCount < it.totalWords && (
+                        <div className="text-[9px] text-muted-foreground/50 mt-0.5">
+                          {it.knownCount}/{it.totalWords} words in your dictionary
+                        </div>
+                      )}
+                    </button>
+                    <Volume2 className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0 mt-0.5" />
+                  </div>
+                </li>
+              ))}
             </ul>
           </div>
         ))}
       </div>
-    </ScrollArea>
+    </NativeScroll>
   );
 }
 
@@ -1532,7 +1582,7 @@ function ParticlesPanel({ studio, loading }: { studio?: ConlangStudioData; loadi
   }
   const symMap = new Map((studio?.symbols ?? []).map(s => [s.id, s]));
   return (
-    <ScrollArea className="flex-1">
+    <NativeScroll>
       <div className="p-4 max-w-4xl mx-auto space-y-2">
         <h2 className="font-semibold text-base mb-2">Particles &amp; Function Words</h2>
         {particles.map(p => {
@@ -1569,7 +1619,7 @@ function ParticlesPanel({ studio, loading }: { studio?: ConlangStudioData; loadi
           );
         })}
       </div>
-    </ScrollArea>
+    </NativeScroll>
   );
 }
 
@@ -1759,7 +1809,7 @@ function QuizPanel({ studio, loading }: { studio?: ConlangStudioData; loading: b
         </span>
         <Button size="sm" variant="ghost" onClick={() => setQuestions([])} className="h-7 text-xs" data-testid="button-quiz-end">End</Button>
       </div>
-      <ScrollArea className="flex-1">
+      <NativeScroll>
         <div className="p-6 max-w-2xl mx-auto space-y-6">
           {/* Prompt */}
           <div className="text-center space-y-2">
@@ -1816,7 +1866,7 @@ function QuizPanel({ studio, loading }: { studio?: ConlangStudioData; loading: b
             </div>
           )}
         </div>
-      </ScrollArea>
+      </NativeScroll>
     </div>
   );
 }

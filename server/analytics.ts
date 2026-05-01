@@ -99,10 +99,19 @@ export async function getAnalyticsSummary(range: string = '7d') {
       .orderBy(sql`to_char(${siteAnalyticsTable.createdAt}, 'YYYY-MM-DD HH24') desc`)
       .limit(168),
 
-    db.select({ count: sql<number>`count(distinct ${siteAnalyticsTable.visitorId})` })
+    // Unique visitors: use coalesce(visitor_id, session_id) so old events
+    // recorded BEFORE the visitor_id cookie was added (currently ~950 events
+    // in production with NULL visitor_id) still contribute one unique count
+    // per session instead of being silently dropped. Without this fallback,
+    // a site that just added visitor tracking shows artificially low counts
+    // for windows that include pre-tracking traffic.
+    db.select({ count: sql<number>`count(distinct coalesce(${siteAnalyticsTable.visitorId}, ${siteAnalyticsTable.sessionId}))` })
       .from(siteAnalyticsTable)
       .where(withTime(since)),
 
+    // Returning visitors: visitors (real visitor_id required, since we can't
+    // tell across sessions for null-visitor events) who have more than one
+    // distinct session in the window.
     db.select({ count: sql<number>`count(*)` })
       .from(
         db.select({ visitorId: siteAnalyticsTable.visitorId })
