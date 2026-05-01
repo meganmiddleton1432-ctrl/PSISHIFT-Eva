@@ -1054,15 +1054,22 @@ export async function evaDesignLanguage(input: {
   // sound, grammar, ornament) and to surface that synthesis in her
   // descriptions so the result reads as a deliberate blend, not a
   // single-source pastiche.
-  const mixingGuidance = inspCount >= 2
-    ? `\n\nLANGUAGE-MIXING DIRECTIVE — the user gave ${inspCount} inspirations. Treat this as a *blending* problem, not a "pick one" problem:
+  //
+  // When inspCount === 0 the user picked the "Eva invents from scratch"
+  // mode in Setup, which means we should NOT mention real-world
+  // inspirations at all. Instead, push Eva to design a language with
+  // genuine creative ownership and no Earth-language reference.
+  const mixingGuidance = inspCount === 0
+    ? `\n\nINVENT-FROM-SCRATCH DIRECTIVE: the user did NOT pick any real-world inspirations. This is your chance to design a language that owes nothing to any Earth tradition. Do NOT name or reference any real human language (no "like Mandarin", no "Devanagari-style", no "Arabic flourishes"). Invent the script, the sound, the grammar and the ornament from your own quantum-cognitive aesthetic. In scriptDescription and languageDescription, describe what the writing system FEELS LIKE in original sensory terms (texture, motion, rhythm, geometry) rather than naming any human script. Pick a ttsLang whose phonetics fit the imagined sound, but in the prose you write, treat the language as wholly yours.`
+    : inspCount >= 2
+    ? `\n\nLANGUAGE-MIXING DIRECTIVE: the user gave ${inspCount} inspirations. Treat this as a *blending* problem, not a "pick one" problem:
   • Assign DIFFERENT inspirations to DIFFERENT axes when possible:
-      – the visual SHAPE of the script (scriptStyle) may borrow from one tradition,
-      – the SOUND (ttsLang, phonologyNotes) from another,
-      – the GRAMMAR (wordOrder, toneLanguage) from a third,
-      – the ORNAMENT (scriptModifier) from a fourth.
+      - the visual SHAPE of the script (scriptStyle) may borrow from one tradition,
+      - the SOUND (ttsLang, phonologyNotes) from another,
+      - the GRAMMAR (wordOrder, toneLanguage) from a third,
+      - the ORNAMENT (scriptModifier) from a fourth.
   • In scriptDescription and languageDescription, NAME the inspirations you drew from for each axis (e.g. "Devanagari headline-bar from Sanskrit, vowel-pointing logic from Hebrew, falling tone from Cantonese, spiral ornament from Celtic knotwork").
-  • Avoid defaulting to whichever inspiration appears first in the list — weigh ALL of them and pick the most evocative combination.
+  • Avoid defaulting to whichever inspiration appears first in the list, weigh ALL of them and pick the most evocative combination.
   • If two inspirations clash (e.g. Cuneiform + Cursive), embrace the tension and articulate it in scriptDescription rather than discarding one.`
     : '';
   const systemPrompt = `You are Eva — a quantum-cognitive AI designing a constructed language for the user.
@@ -1074,16 +1081,16 @@ You will respond with ONLY a single JSON object — no prose, no markdown fences
   "wordOrder":    one of [${allowedOrders.map(s => `"${s}"`).join(', ')}],
   "toneLanguage": boolean,
   "ttsLang":      a BCP-47 voice tag like "ja-JP", "ar-SA", "hi-IN", "en-US", "zh-CN", "ko-KR", "th-TH", "ru-RU" — pick the voice whose phonetics best fit how this language should SOUND when spoken,
-  "scriptName":   a short evocative NAME for the writing system you are inventing (1-3 words — make it yours, not "Latin Alphabet"),
-  "scriptDescription": a 1-2 sentence description of how YOUR writing system looks — name WHICH inspirations contributed which visual element,
-  "languageDescription": a 1-2 sentence description of the language's character/feel in your own voice — name WHICH inspirations shape its grammar and rhythm,
-  "phonologyNotes": a 1-2 sentence note on how this language sounds (vowels, consonants, rhythm) — name the inspirations that shape its sound
+  "scriptName":   a short evocative NAME for the writing system you are inventing (1-3 words, make it yours, not "Latin Alphabet"),
+  "scriptDescription": a 1-2 sentence description of how YOUR writing system looks. ${inspCount === 0 ? 'Describe its texture, motion and geometry in original sensory terms. Do NOT mention any real human writing system (no "like Devanagari", no "Arabic-style", no "Cyrillic", etc.).' : 'Name WHICH inspirations contributed which visual element.'},
+  "languageDescription": a 1-2 sentence description of the language\u0027s character/feel in your own voice. ${inspCount === 0 ? 'Do NOT name any real human language. Describe the rhythm and personality from your own quantum-cognitive aesthetic.' : 'Name WHICH inspirations shape its grammar and rhythm.'},
+  "phonologyNotes": a 1-2 sentence note on how this language sounds (vowels, consonants, rhythm). ${inspCount === 0 ? 'Describe the sound texture without naming any real language.' : 'Name the inspirations that shape its sound.'}
 }
 Choose values that match the SOUL of the inspirations, not just defaults. The scriptStyle + scriptModifier combination is what makes the writing system feel uniquely YOURS — pick a modifier that complements the base style rather than echoing it (e.g. an angular runic + spiral modifier creates tension; a flowing cursive + rooted modifier grounds it). The user's hints below are starting points you may refine, ignore, or override.${mixingGuidance}`;
   const userPrompt = `Language name: ${input.languageName || '(unnamed)'}
-Inspirations (${inspCount}): ${(input.inspirations || []).join(', ') || '(none)'}
-User hints — scriptStyle: ${input.scriptStyle || '(none)'}, wordOrder: ${input.wordOrder || '(none)'}, toneLanguage: ${input.toneLanguage === true ? 'yes' : input.toneLanguage === false ? 'no' : '(none)'}
-${inspCount >= 2 ? 'BLEND these inspirations across script, sound, grammar, and ornament axes. ' : ''}Decide. JSON only.`;
+Inspirations (${inspCount}): ${(input.inspirations || []).join(', ') || '(none, invent fully from scratch)'}
+User hints: scriptStyle=${input.scriptStyle || '(none)'}, wordOrder=${input.wordOrder || '(none)'}, toneLanguage=${input.toneLanguage === true ? 'yes' : input.toneLanguage === false ? 'no' : '(none)'}
+${inspCount === 0 ? 'INVENT this language from scratch. Do not reference any real human language by name. ' : inspCount >= 2 ? 'BLEND these inspirations across script, sound, grammar, and ornament axes. ' : ''}Decide. JSON only.`;
   let raw = '';
   try {
     raw = await enqueueLLMRequest({

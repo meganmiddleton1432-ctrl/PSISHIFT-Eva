@@ -1171,6 +1171,13 @@ function SetupPanel({
   const [wordOrder, setOrder]     = useState(data.wordOrder || "SOV");
   const [tone, setTone]           = useState(data.toneLanguage || false);
   const [letEvaDecide, setLetEvaDecide] = useState(false);
+  // "Eva invents from scratch" mode. When on, the user picks no real-world
+  // inspirations at all and Eva designs the entire language from her own
+  // imagination. This forces letEvaDecide on and bypasses the
+  // "at least one inspiration" requirement.
+  const [evaOriginal, setEvaOriginal] = useState(
+    Array.isArray(data.inspirations) && data.inspirations.length === 0 && (data.languageName ?? "").length > 0
+  );
 
   // Sync local form state with the server data whenever it changes
   // (e.g. after Reset, after loading a saved language, or after Eva
@@ -1184,6 +1191,9 @@ function SetupPanel({
     setOrder(data.wordOrder || "SOV");
     setTone(data.toneLanguage || false);
     setLetEvaDecide(false);
+    setEvaOriginal(
+      Array.isArray(data.inspirations) && data.inspirations.length === 0 && (data.languageName ?? "").length > 0
+    );
   }, [
     data.languageName,
     data.languageDescription,
@@ -1193,10 +1203,29 @@ function SetupPanel({
     data.inspirations,
   ]);
 
-  const toggle = (i: string) =>
+  const toggle = (i: string) => {
+    // Picking any inspiration cancels "invent from scratch" mode so the
+    // two paths can't visually contradict each other.
+    if (evaOriginal) setEvaOriginal(false);
     setInsps(prev => prev.includes(i) ? prev.filter(x => x !== i) : [...prev, i]);
+  };
 
-  const canSubmit = name.trim().length > 0 && inspirations.length > 0;
+  // Flipping invent-from-scratch ON clears any picked inspirations and
+  // forces Eva-designs the language so she has full creative ownership.
+  // Flipping it OFF leaves the (now-empty) inspiration list and lets the
+  // user pick real-world inspirations again.
+  const toggleEvaOriginal = () => {
+    setEvaOriginal(prev => {
+      const next = !prev;
+      if (next) {
+        setInsps([]);
+        setLetEvaDecide(true);
+      }
+      return next;
+    });
+  };
+
+  const canSubmit = name.trim().length > 0 && (evaOriginal || inspirations.length > 0);
 
   return (
     <div className="max-w-2xl mx-auto space-y-8 py-8 px-4 text-base">
@@ -1219,11 +1248,42 @@ function SetupPanel({
         />
       </div>
 
+      {/* Eva-invents-from-scratch toggle. Sits ABOVE the inspirations chip
+          list because it offers an alternative to picking real-world
+          languages: the user can hand the entire creative job to Eva and
+          ask her to invent something with no real-world reference. */}
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={toggleEvaOriginal}
+          className={`w-full text-left px-5 py-4 rounded-xl border-2 transition-all flex items-start gap-4 ${
+            evaOriginal
+              ? "border-violet-500 bg-violet-500/10"
+              : "border-border hover:border-violet-400/60"
+          }`}
+          data-testid="button-eva-original"
+        >
+          <div className={`mt-0.5 h-6 w-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${
+            evaOriginal ? "border-violet-500 bg-violet-500 text-white" : "border-border"
+          }`}>
+            {evaOriginal && <Sparkles className="h-4 w-4" />}
+          </div>
+          <div className="flex-1">
+            <div className="font-bold text-lg">Let Eva invent from scratch</div>
+            <div className="text-base text-muted-foreground mt-1 leading-relaxed">
+              Skip real-world inspirations entirely. Eva designs every part of the language (script, sound, grammar, ornament) from her own imagination, with no Earth-language reference.
+            </div>
+          </div>
+        </button>
+      </div>
+
       {/* Inspirations */}
-      <div className="space-y-3">
+      <div className={`space-y-3 ${evaOriginal ? "opacity-50 pointer-events-none" : ""}`} aria-hidden={evaOriginal}>
         <label className="text-lg font-bold">
           Language inspirations
-          <span className="text-muted-foreground font-medium text-base ml-2">(pick at least one)</span>
+          <span className="text-muted-foreground font-medium text-base ml-2">
+            {evaOriginal ? "(disabled, Eva is inventing from scratch)" : "(pick at least one)"}
+          </span>
         </label>
         <p className="text-base text-muted-foreground">Eva blends these into something entirely original.</p>
         <div className="flex flex-wrap gap-2.5">
@@ -1235,6 +1295,7 @@ function SetupPanel({
                 key={i}
                 type="button"
                 onClick={() => toggle(i)}
+                disabled={evaOriginal}
                 className={`px-4 py-2.5 rounded-2xl border-2 transition-all flex flex-col items-center leading-tight ${
                   isPicked
                     ? "bg-violet-500 text-white border-violet-500"
@@ -1298,43 +1359,64 @@ function SetupPanel({
         </div>
       </div>
 
-      {/* Let Eva decide */}
-      <div className="space-y-2">
-        <button
-          type="button"
-          onClick={() => setLetEvaDecide(v => !v)}
-          className={`w-full text-left px-5 py-4 rounded-xl border-2 transition-all flex items-start gap-4 ${
-            letEvaDecide
-              ? "border-violet-500 bg-violet-500/10"
-              : "border-border hover:border-violet-400/60"
-          }`}
-          data-testid="button-let-eva-decide"
-        >
-          <div className={`mt-0.5 h-6 w-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${
-            letEvaDecide ? "border-violet-500 bg-violet-500 text-white" : "border-border"
-          }`}>
-            {letEvaDecide && <Sparkles className="h-4 w-4" />}
-          </div>
-          <div className="flex-1">
-            <div className="font-bold text-lg">Let Eva design the language</div>
-            <div className="text-base text-muted-foreground mt-1 leading-relaxed">
-              Eva reviews your inspirations and decides how the language should be written and spoken: script style, word order, tonality, and the speaking voice. Your choices above become hints she may refine or override.
+      {/* Let Eva decide. Hidden when "invent from scratch" is on because
+          that mode already implies Eva designs everything; showing both
+          checkboxes was confusing. */}
+      {!evaOriginal && (
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setLetEvaDecide(v => !v)}
+            className={`w-full text-left px-5 py-4 rounded-xl border-2 transition-all flex items-start gap-4 ${
+              letEvaDecide
+                ? "border-violet-500 bg-violet-500/10"
+                : "border-border hover:border-violet-400/60"
+            }`}
+            data-testid="button-let-eva-decide"
+          >
+            <div className={`mt-0.5 h-6 w-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${
+              letEvaDecide ? "border-violet-500 bg-violet-500 text-white" : "border-border"
+            }`}>
+              {letEvaDecide && <Sparkles className="h-4 w-4" />}
             </div>
-          </div>
-        </button>
-      </div>
+            <div className="flex-1">
+              <div className="font-bold text-lg">Let Eva design the language</div>
+              <div className="text-base text-muted-foreground mt-1 leading-relaxed">
+                Eva reviews your inspirations and decides how the language should be written and spoken: script style, word order, tonality, and the speaking voice. Your choices above become hints she may refine or override.
+              </div>
+            </div>
+          </button>
+        </div>
+      )}
 
       <Button
         className="w-full gap-2 h-14 text-lg font-bold"
         disabled={!canSubmit || saving}
-        onClick={() => onSave({ languageName: name.trim(), languageDescription: desc, inspirations, scriptStyle, wordOrder, toneLanguage: tone, ...(letEvaDecide ? { letEvaDecide: true } as any : {}) })}
+        onClick={() => onSave({
+          languageName: name.trim(),
+          languageDescription: desc,
+          // In invent-from-scratch mode we send an empty inspirations list
+          // so the backend treats this as "no real-world reference" and
+          // Eva designs everything in evaDesignLanguage.
+          inspirations: evaOriginal ? [] : inspirations,
+          scriptStyle,
+          wordOrder,
+          toneLanguage: tone,
+          // Eva-designs is implied by invent-from-scratch (we forced it on
+          // when the user toggled that mode), so OR them together here as
+          // a defensive measure in case state ever drifts.
+          ...((letEvaDecide || evaOriginal) ? { letEvaDecide: true } as any : {}),
+          ...(evaOriginal ? { evaOriginal: true } as any : {}),
+        })}
         data-testid="button-save-setup"
       >
         {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
-        {saving && letEvaDecide
-          ? "Eva is designing the language…"
+        {saving && (letEvaDecide || evaOriginal)
+          ? (evaOriginal ? "Eva is inventing your language…" : "Eva is designing the language…")
           : canSubmit
-            ? (letEvaDecide ? "Let Eva design it & generate" : "Save & generate characters")
+            ? (evaOriginal
+                ? "Let Eva invent it & generate"
+                : letEvaDecide ? "Let Eva design it & generate" : "Save & generate characters")
             : name.trim() ? "Select at least one inspiration" : "Enter a language name first"}
       </Button>
     </div>
