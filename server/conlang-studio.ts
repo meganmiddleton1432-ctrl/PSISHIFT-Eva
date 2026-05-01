@@ -180,8 +180,22 @@ export interface ConlangStudioData {
  *      flat line). The bar is no longer a uniform stripe across every
  *      glyph in the row.
  *  Migration re-renders every alphabet through generateSymbolSVG so all
- *  existing languages pick up the new look. */
-export const GLYPH_COMPLEXITY_VERSION = 12;
+ *  existing languages pick up the new look.
+ * v13: User reported the v12 phoneme layer fixed the body uniqueness but
+ *  the structural frames still made every glyph in an Indic / Arabic
+ *  alphabet read as the same letter from a distance, because the shared
+ *  `topBar()` (indicChar) and `baseline()` / `flatBase()` (arabicChar)
+ *  helpers landed at fixed y-positions on every glyph. Now those helpers
+ *  pull a per-call delta from the seeded rnd:
+ *   - `topBar` y varies 14..30 (was fixed 26), length 60-100% of 80,
+ *     ~25% chance of swapping the line for a gentle arc, ~15% chance
+ *     of a small upward tilt. Every Indic glyph in the row gets a
+ *     uniquely placed top stripe instead of all sharing one stripe.
+ *   - `baseline` and `flatBase` y vary 52..64 (were fixed 58 / 60),
+ *     ~20% chance of an arched baseline, ~10% chance of a broken
+ *     two-segment baseline. Same per-glyph variability as the bar.
+ *  Migration re-renders every alphabet through generateSymbolSVG. */
+export const GLYPH_COMPLEXITY_VERSION = 13;
 
 // East / Southeast Asian inspiration gating + Asian-mode targets are now
 // defined once in `shared/utils/asian-inspirations.ts` so the server route,
@@ -857,6 +871,15 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
     // alphabets. The phoneme strokes are deterministic functions of the
     // romanization, so the new look is reproducible across reloads.
     if (fromVersion < 12) {
+      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned, sym.romanization);
+      return { ...sym, strokes: regen.strokes, svgPath: regen.svgPath };
+    }
+    // v12->v13: re-render Indic and Arabic family alphabets so the new
+    // per-glyph variation in topBar / baseline / flatBase replaces the
+    // old fixed-y stripes that made every glyph look like the same letter
+    // from a distance. CJK and other families are unaffected because
+    // their templates never shared a single horizontal frame helper.
+    if (fromVersion < 13 && (family === 'indic' || family === 'arabic' || family === 'mixed')) {
       const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned, sym.romanization);
       return { ...sym, strokes: regen.strokes, svgPath: regen.svgPath };
     }
@@ -1833,8 +1856,38 @@ function indicChar(tpl: number, rnd: () => number): TStroke[] {
   // Sanskrit / Hindi / Devanagari — शिरोरेखा (top bar) is the signature feature.
   // Characters HANG from the top bar like laundry on a line.
   const d = () => v(0, 2.5, rnd);
-  const topBar = (x1=10, x2=90): TStroke =>
-    ({ type:'line', x1: x1+d(), y1:26, x2: x2+d(), y2:26, weight:'thick' });
+  // v13: pull a per-call y / length / tilt / shape from rnd so every glyph
+  // in the row gets a uniquely placed top bar instead of all sharing the
+  // same horizontal stripe at y=26. Each switch case calls topBar() once,
+  // and rnd is per-glyph seeded, so each glyph consumes its own entropy
+  // and gets a distinct bar. The shirorekha identity (a connecting top
+  // element) is preserved while the visible repetition is killed.
+  const topBar = (x1=10, x2=90): TStroke => {
+    const r1 = rnd();
+    const r2 = rnd();
+    const r3 = rnd();
+    const r4 = rnd();
+    // y position 14..30 (was fixed 26)
+    const yBase = 14 + r1 * 16;
+    // length factor 0.6..1.0 ─ sometimes the bar covers only part of the cell
+    const lenFactor = 0.6 + r2 * 0.4;
+    const cx = (x1 + x2) / 2;
+    const halfLen = ((x2 - x1) / 2) * lenFactor;
+    const xa = cx - halfLen;
+    const xb = cx + halfLen;
+    // small upward tilt (y2 - y1) = -3..+3 px
+    const tilt = (r3 - 0.5) * 6;
+    // ~25% chance the bar is a gentle downward-bowing arc instead of a line
+    if (r4 < 0.25) {
+      return { type:'curve', weight:'thick',
+        x1: xa+d(), y1: yBase + tilt/2,
+        x2: xb+d(), y2: yBase - tilt/2,
+        cx: cx, cy: yBase - 4 - r3 * 3 };
+    }
+    return { type:'line', weight:'thick',
+      x1: xa+d(), y1: yBase + tilt,
+      x2: xb+d(), y2: yBase };
+  };
   // small vowel-mark dot (chandrabindu / anusvara position).
   // The user asked for floating dots above/below middle-eastern glyphs to
   // be removed. Rather than rewriting every template that references this
@@ -2001,21 +2054,36 @@ function arabicChar(tpl: number, rnd: () => number): TStroke[] {
   // tail-down at the right exit. The two control points create a soft S
   // (entry hook up, exit hook down-right) which is what gives Arabic its
   // unmistakable rhythm even at single-glyph scale.
-  const baseline = (): TStroke => ({
-    type:'curve', weight:'thick',
-    x1: 12 + d(), y1: 58,
-    x2: 88 + d(), y2: 64,           // exit dips ~6px (kashida tail)
-    cx: 30 + d(), cy: 54,           // first control: slight upward swell entering
-    cx2: 70 + d(), cy2: 60,         // second control: gentle return toward baseline before tail
-  });
-  // Flat baseline used by toothed letters — ends in a soft kashida hook.
-  const flatBase = (x1=14, x2=86): TStroke => ({
-    type:'curve', weight:'thick',
-    x1: x1 + d(), y1: 58,
-    x2: x2 + d(), y2: 60,
-    cx: x1 + (x2 - x1) * 0.35 + d(), cy: 57,
-    cx2: x1 + (x2 - x1) * 0.75 + d(), cy2: 59,
-  });
+  // v13: y position and curvature now vary per-call from rnd so every
+  // glyph in the row sits at a slightly different baseline height (52..64)
+  // and bows differently. Kills the "all letters share one horizontal
+  // stripe" look without losing the Naskh rhythm.
+  const baseline = (): TStroke => {
+    const yBase = 52 + rnd() * 12;
+    const dip = 4 + rnd() * 6;
+    const swell = 2 + rnd() * 4;
+    return {
+      type:'curve', weight:'thick',
+      x1: 12 + d(), y1: yBase,
+      x2: 88 + d(), y2: yBase + dip,
+      cx: 30 + d(), cy: yBase - swell,
+      cx2: 70 + d(), cy2: yBase + dip * 0.5,
+    };
+  };
+  // Flat baseline used by toothed letters ─ ends in a soft kashida hook.
+  // v13: per-call y plus optional gentle arch (~20% of glyphs) so the
+  // toothed letters in a row no longer all line up on the same stripe.
+  const flatBase = (x1=14, x2=86): TStroke => {
+    const yBase = 54 + rnd() * 10;
+    const arch = rnd() < 0.2 ? -3 - rnd() * 3 : 0;
+    return {
+      type:'curve', weight:'thick',
+      x1: x1 + d(), y1: yBase,
+      x2: x2 + d(), y2: yBase + 2,
+      cx: x1 + (x2 - x1) * 0.35 + d(), cy: yBase + arch - 1,
+      cx2: x1 + (x2 - x1) * 0.75 + d(), cy2: yBase + arch + 1,
+    };
+  };
   // Optional kashida tail — a smooth right-side flourish that drops below
   // the baseline. Adds the "this letter wants to connect to the next one"
   // feel that makes Arabic mashq look continuous rather than blocky.

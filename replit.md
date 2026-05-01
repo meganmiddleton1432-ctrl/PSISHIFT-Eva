@@ -22,6 +22,7 @@ Preferred communication style: Simple, everyday language.
 - **Open-Form CJK Glyphs**: Templates for CJK characters now emit open-form Chinese radicals.
 - **Connected African / Polynesian Glyphs**: Dot-only templates replaced with connecting strokes and accent dots.
 - **Phoneme-Driven Glyph Uniqueness (v12)**: Adds 2-4 strokes whose shape and position are derived from the romanization, and varies headline bars per-glyph.
+- **Per-Glyph Structural Frames (v13)**: Indic `topBar()` y varies 14..30 (was fixed 26) with variable length, tilt, and ~25% arc shape. Arabic `baseline()` and `flatBase()` y vary 52..64 (were fixed 58/60) with variable dip/swell and ~20% arch. Kills the shared horizontal stripe across all glyphs in a row. Migration v12→v13 re-renders Indic/Arabic/mixed family alphabets.
 - **Conlang Features**: Live view, keyboard, voice chat, phrases tab, per-language ornament system, user-directed language creation, unique SVG characters with handwritten wobble, grammar rules, and a two-tier dictionary. Includes "Eva design language" toggle and "Let Eva invent from scratch" mode.
 - **Real Middle-Eastern Vocabulary**: Dictionary and symbol-meaning generator pull from real native words when middle-eastern inspirations are used.
 - **Floating Diacritic Suppression**: Suppresses hovering ornaments for middle-eastern glyph families, focusing on structural strokes.
