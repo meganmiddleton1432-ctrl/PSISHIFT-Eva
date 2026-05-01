@@ -12,9 +12,10 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/use-auth";
 import {
   Sparkles, Loader2, Languages, MessageSquare, Download, ArrowRight,
-  Trash2, CheckCircle2, Dice5,
+  Trash2, CheckCircle2, Dice5, Globe,
 } from "lucide-react";
 
 // The currently-active language, read by /glyph/rooms and other surfaces.
@@ -45,6 +46,10 @@ interface SavedLanguage {
   id: string;
   savedAt: number;
   studio: PersonalStudioPreview & Record<string, any>;
+  // True iff a POST to /api/saved-conlangs returned ok for this entry.
+  // Drives the "On Explore" badge so we never show a green Globe for a
+  // language that didn't actually make it onto the public feed.
+  publishedToExplore?: boolean;
 }
 
 interface Library {
@@ -105,6 +110,7 @@ function saveLibrary(lib: Library) {
 export default function Glyph() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { isAuthenticated } = useAuth();
   const [library, setLibrary] = useState<Library>({ activeId: null, languages: [] });
   const [languageName, setLanguageName] = useState("");
   const [insps, setInsps] = useState<string[]>(["Japanese", "Tibetan"]);
@@ -128,14 +134,71 @@ export default function Glyph() {
     saveLibrary(next);
   }
 
-  function addLanguage(studio: any) {
+  // Mirror a freshly-built or freshly-imported language to the server's
+  // public Explore feed so signed-in Glyph users show up alongside studio
+  // users. Anonymous Glyph visitors get a 401 and keep their library
+  // local-only. We deliberately do NOT pre-gate on `useAuth().isAuthenticated`
+  // to avoid the race where the auth query has not resolved yet by the
+  // time the user finishes building a language. The server is the source
+  // of truth for whether the publish actually happened.
+  //
+  // Returns a tagged outcome so the caller can show different fallback
+  // messaging for "you're signed out" vs "the server hiccuped" instead of
+  // always telling signed-in users to sign in on a transient 5xx.
+  type PublishOutcome =
+    | { kind: "ok" }
+    | { kind: "unauthenticated" }
+    | { kind: "error"; status?: number };
+  async function publishToExplore(studio: any): Promise<PublishOutcome> {
+    try {
+      const res = await fetch("/api/saved-conlangs", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: studio?.languageName ?? "Untitled",
+          studio,
+          isPublic: true,
+        }),
+      });
+      if (res.ok) return { kind: "ok" };
+      if (res.status === 401 || res.status === 403) return { kind: "unauthenticated" };
+      return { kind: "error", status: res.status };
+    } catch {
+      return { kind: "error" };
+    }
+  }
+
+  // Add a language to the library, attempt to publish it to the global
+  // Explore feed, then update the library entry with the real publish
+  // status. Returns the new local id immediately; the caller can await
+  // `publishedPromise` if it needs the publish result for messaging.
+  function addLanguage(studio: any): { id: string; publishedPromise: Promise<PublishOutcome> } {
     const id = newId();
+    const entry: SavedLanguage = { id, savedAt: Date.now(), studio };
     const next: Library = {
       activeId: id,
-      languages: [...library.languages, { id, savedAt: Date.now(), studio }],
+      languages: [...library.languages, entry],
     };
     commit(next);
-    return id;
+    const publishedPromise = publishToExplore(studio).then((outcome) => {
+      if (outcome.kind === "ok") {
+        // Re-read the library from localStorage so we don't clobber any
+        // intervening edits the user made between the build call and the
+        // server response (rename, delete, etc.).
+        const cur = loadLibrary();
+        const updated: Library = {
+          ...cur,
+          languages: cur.languages.map((l) =>
+            l.id === id ? { ...l, publishedToExplore: true } : l,
+          ),
+        };
+        setLibrary(updated);
+        saveLibrary(updated);
+      }
+      return outcome;
+    });
+    return { id, publishedPromise };
   }
 
   function setActive(id: string) {
@@ -176,14 +239,36 @@ export default function Glyph() {
       });
       return r.json();
     },
-    onSuccess: (studio: any) => {
+    onSuccess: async (studio: any) => {
       try {
-        addLanguage(studio);
+        const { publishedPromise } = addLanguage(studio);
+        const sym = studio.symbols?.length || 0;
+        const words = studio.dictionary?.length || 0;
+        // Show an immediate "saved locally" toast so the user gets fast
+        // feedback, then update them once the server publish settles.
         toast({
           title: `${studio.languageName} is ready`,
-          description: `${studio.symbols?.length || 0} symbols, ${studio.dictionary?.length || 0} words. Saved to your library.`,
+          description: `${sym} symbols, ${words} words. Saved to your library.`,
         });
         setLanguageName("");
+        const outcome = await publishedPromise;
+        if (outcome.kind === "ok") {
+          toast({
+            title: `${studio.languageName} is on Explore`,
+            description: "Anyone can now find it on the global Explore feed.",
+          });
+        } else if (outcome.kind === "unauthenticated") {
+          toast({
+            title: `${studio.languageName} stayed local`,
+            description: "Sign in to share it on the global Explore feed.",
+          });
+        } else {
+          toast({
+            title: `Couldn't share ${studio.languageName} on Explore`,
+            description: "Saved locally for now. We'll retry next time you build or import.",
+            variant: "destructive",
+          });
+        }
       } catch (e: any) {
         toast({ title: "Couldn't save your language", description: e.message, variant: "destructive" });
       }
@@ -199,10 +284,31 @@ export default function Glyph() {
       const r = await apiRequest("GET", "/api/glyph/import-studio");
       return r.json();
     },
-    onSuccess: (studio: any) => {
+    onSuccess: async (studio: any) => {
       try {
-        addLanguage(studio);
-        toast({ title: `Imported ${studio.languageName}`, description: "Saved to your library." });
+        const { publishedPromise } = addLanguage(studio);
+        toast({
+          title: `Imported ${studio.languageName}`,
+          description: "Saved to your library.",
+        });
+        const outcome = await publishedPromise;
+        if (outcome.kind === "ok") {
+          toast({
+            title: `${studio.languageName} is on Explore`,
+            description: "Anyone can now find it on the global Explore feed.",
+          });
+        } else if (outcome.kind === "unauthenticated") {
+          toast({
+            title: `${studio.languageName} stayed local`,
+            description: "Sign in to share it on the global Explore feed.",
+          });
+        } else {
+          toast({
+            title: `Couldn't share ${studio.languageName} on Explore`,
+            description: "Saved locally for now. We'll retry next time you import.",
+            variant: "destructive",
+          });
+        }
       } catch (e: any) {
         toast({ title: "Couldn't save the imported language", description: e.message, variant: "destructive" });
       }
@@ -292,11 +398,20 @@ export default function Glyph() {
                 <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-3" data-testid="active-language-card">
                   <div className="flex items-baseline justify-between gap-3 flex-wrap">
                     <div>
-                      <div className="text-xl font-semibold flex items-center gap-2" data-testid="text-personal-name">
+                      <div className="text-xl font-semibold flex items-center gap-2 flex-wrap" data-testid="text-personal-name">
                         {active.studio.languageName || "Untitled"}
                         <Badge className="bg-violet-500/20 text-violet-200 border-violet-400/40">
                           <CheckCircle2 className="h-3 w-3 mr-1" />Active
                         </Badge>
+                        {active.publishedToExplore && (
+                          <Badge
+                            className="bg-emerald-500/15 text-emerald-300 border-emerald-400/40"
+                            data-testid="badge-on-explore"
+                            title="Posted to the global Explore feed and visible to anyone."
+                          >
+                            <Globe className="h-3 w-3 mr-1" />On Explore
+                          </Badge>
+                        )}
                       </div>
                       <div className="text-xs text-muted-foreground">
                         {active.studio.symbols?.length || 0} symbols ·{" "}
@@ -495,8 +610,11 @@ export default function Glyph() {
 
             <p className="text-xs text-muted-foreground">
               Generation uses the same engine as PSISHIFT's full studio: ~28 hand-drawn symbols,
-              grammar rules, particles, syntax, and a multi-thousand-word dictionary. Saved only
-              in your browser.
+              grammar rules, particles, syntax, and a multi-thousand-word dictionary.
+              {" "}
+              {isAuthenticated
+                ? "Saved to your library and shared on the global Explore feed."
+                : "Saved only in your browser. Sign in to share it on the global Explore feed."}
             </p>
           </CardContent>
         </Card>
@@ -538,7 +656,9 @@ export default function Glyph() {
               <Badge variant="outline" className="text-violet-300 border-violet-400/40">1</Badge>
               <div className="font-medium">You build a language</div>
               <div className="text-xs text-muted-foreground">
-                Symbols, grammar, dictionary — yours alone, in this browser.
+                {isAuthenticated
+                  ? "Symbols, grammar, dictionary. Saved to your library and shared on Explore."
+                  : "Symbols, grammar, dictionary, yours alone in this browser. Sign in to share on Explore."}
               </div>
             </div>
             <div className="space-y-1">
