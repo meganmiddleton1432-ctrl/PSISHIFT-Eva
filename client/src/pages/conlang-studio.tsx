@@ -792,6 +792,76 @@ const INSPIRATIONS = [
   "Cree",
   // Caucasus / early Slavic
   "Armenian","Georgian","Glagolitic",
+
+  // ── 200+ additional languages with distinctive scripts ─────────────────
+  // Ancient Anatolian / Aegean / Iberian
+  "Hittite Hieroglyphs","Linear A","Cypriot","Cypro-Minoan",
+  "Carian","Lycian","Lydian","Old Italic","Gothic",
+  "Younger Futhark","Anglo-Saxon Futhorc","Old Hungarian","Old Turkic","Old Permic",
+  // Ancient Caucasian / Aramaic family
+  "Caucasian Albanian","Hatran","Mandaic","Nabataean","Palmyrene",
+  "Imperial Aramaic","Manichaean","Sogdian","Old Sogdian","Old Uyghur",
+  "Inscriptional Parthian","Inscriptional Pahlavi","Psalter Pahlavi",
+  "Elymaic","Chorasmian",
+  // Ancient Iranian / Mesopotamian
+  "Avestan","Old Persian","Ugaritic","Old North Arabian","Old South Arabian",
+  // Nubian / Meroitic
+  "Meroitic Hieroglyphs","Meroitic Cursive","Old Nubian",
+  // Brahmic extended
+  "Meitei","Lepcha","Limbu","Chakma","Sora Sompeng","Saurashtra",
+  "Sylheti Nagari","Tirhuta","Modi","Sharada","Grantha","Bhaiksuki",
+  "Marchen","Newa","Soyombo","Zanabazar Square","Phags-pa","Siddham",
+  "Khudawadi","Multani","Mahajani","Dogra","Takri",
+  "Pahawh Hmong","Pollard Miao","Lisu","Santali","Ho","Warang Citi",
+  // South Asian languages with Devanagari/Indic roots
+  "Kashmiri","Konkani","Bodo","Dogri","Bhojpuri","Maithili",
+  "Magahi","Awadhi","Rajasthani","Marwari","Garhwali","Mizo","Nagamese",
+  // Southeast Asian abugidas
+  "Cham","Tai Le","Tai Tham","New Tai Lue","Tai Viet","Shan",
+  "Sundanese","Buhid","Hanunoo","Tagbanwa","Rejang","Batak",
+  "Buginese","Makasar","Mon","Karen","Hmong","Mien","Akha","Lahu","Wa",
+  "Tagalog","Cebuano","Ilocano","Hiligaynon","Bicolano","Tetum",
+  // Sinitic varieties
+  "Khitan Small Script","Jurchen","Hokkien","Hakka","Shanghainese",
+  "Min Nan","Teochew","Taiwanese",
+  // African extended
+  "Bassa Vah","Medefaidrin","Tigrinya","Tigre","Oromo","Akan",
+  "Twi","Ewe","Fon","Lingala","Kinyarwanda","Kirundi","Luganda",
+  "Shona","Sesotho","Tswana","Bambara","Mandinka","Sango","Bemba",
+  "Chewa","Tumbuka","Kikuyu","Kikongo",
+  // Modern Pacific / Austronesian
+  "Tok Pisin","Bislama","Marshallese","Kiribati","Niuean","Rarotongan",
+  "Palauan","Kosraean","Pohnpeian","Yapese","Trukese","Nauruan",
+  // American Indigenous extended
+  "Osage","Deseret","Shavian","Aymara","Mapudungun","Lakota","Dakota",
+  "Ojibwe","Mohawk","Choctaw","Hopi","Yucatec Maya","K'iche'",
+  "Mixtec","Zapotec","Tupi","Apache","Creek","Chickasaw",
+  // Caucasian / Central Asian Cyrillic
+  "Yakut","Buryat","Kalmyk","Tatar","Bashkir","Chuvash","Ossetian",
+  "Avar","Chechen","Ingush","Kazakh","Kyrgyz","Turkmen","Uzbek","Tajik",
+  "Karakalpak","Crimean Tatar","Kabardian","Adyghe","Lezgian",
+  // European extended
+  "Belarusian","Old Church Slavonic","Faroese","Frisian","Luxembourgish",
+  "Romansh","Friulian","Sardinian","Sicilian","Neapolitan","Venetian",
+  "Asturian","Galician","Aragonese","Occitan","Corsican",
+  "Manx","Cornish","Breton","Walloon","Bosnian","Montenegrin",
+  // Uralic / Siberian
+  "Karelian","Komi","Udmurt","Mari","Erzya","Khanty","Mansi",
+  "Nenets","Sami","Veps","Moksha",
+  // Germanic regional
+  "Plattdeutsch","Bavarian","Swiss German",
+  // Khoisan / click languages
+  "Khoekhoe","Ju'hoan","Hadza","Sandawe",
+  // More Polynesian / Micronesian
+  "Tuvaluan","Tahitian Maohi","Hawaiian Pidgin",
+  // Brahmic ceremonial / liturgical extras
+  "Pali","Prakrit","Old Tamil","Old Khmer",
+  // Extra ancient
+  "Phrygian","Iberian","Tartessian","Numidian","Punic",
+  // South & Central American syllabaries / scripts
+  "Aleut","Yupik","Aleut Cyrillic","Carrier",
+  // West African additional
+  "Soninke","Krio","Fula","Dyula",
 ];
 // Native-script preview for every inspiration. Shown under the chip name so
 // the user can SEE what they're picking — especially useful for non-Latin
@@ -855,6 +925,119 @@ const INSPIRATION_SAMPLES: Record<string, string> = {
   "Javanese":"ꦗꦮ", "Balinese":"ᬅᬓ᭄ᬱᬭ", "Baybayin":"ᜊᜌ᜔ᜊᜌᜒᜈ᜔",
   "Cree":"ᓀᐦᐃᔭᐍᐏᐣ",
   "Armenian":"Բարև", "Georgian":"გამარჯობა", "Glagolitic":"ⰗⰂⰀⰎⰀ",
+
+  // ── 200+ additional language samples ─────────────────────────────────
+  // Ancient Anatolian / Aegean / Iberian
+  "Hittite Hieroglyphs":"𔐀𔓱𔑮", "Linear A":"𐘀𐘁𐘂",
+  "Cypriot":"𐠀𐠁𐠂", "Cypro-Minoan":"𐠷𐠸",
+  "Carian":"𐊠𐊡", "Lycian":"𐊀𐊁", "Lydian":"𐤠𐤡",
+  "Old Italic":"𐌀𐌁𐌂", "Gothic":"𐌰𐌱𐌲",
+  "Younger Futhark":"ᚠᚢᚦ", "Anglo-Saxon Futhorc":"ᚠᚢᚦᚪ",
+  "Old Hungarian":"𐲀𐲁", "Old Turkic":"𐰀𐰁𐰂", "Old Permic":"𐍐𐍑",
+  // Ancient Caucasian / Aramaic family
+  "Caucasian Albanian":"𐔰𐔱", "Hatran":"𐣠𐣡",
+  "Mandaic":"ࡀࡁࡂ", "Nabataean":"𐢀𐢁", "Palmyrene":"𐡠𐡡",
+  "Imperial Aramaic":"𐡀𐡁", "Manichaean":"𐫀𐫁",
+  "Sogdian":"𐼰𐼱", "Old Sogdian":"𐼀𐼁", "Old Uyghur":"𐽰𐽱",
+  "Inscriptional Parthian":"𐭀𐭁", "Inscriptional Pahlavi":"𐭠𐭡",
+  "Psalter Pahlavi":"𐮀𐮁", "Elymaic":"𐿠𐿡", "Chorasmian":"𐾰𐾱",
+  // Ancient Iranian / Mesopotamian
+  "Avestan":"𐬀𐬁", "Old Persian":"𐎠𐎡𐎢", "Ugaritic":"𐎀𐎁",
+  "Old North Arabian":"𐪀𐪁", "Old South Arabian":"𐩠𐩡",
+  // Nubian / Meroitic
+  "Meroitic Hieroglyphs":"𐦠𐦡", "Meroitic Cursive":"𐦰𐦱",
+  "Old Nubian":"ⳁⳂⳃ",
+  // Brahmic extended
+  "Meitei":"ꯁꯔ", "Lepcha":"ᰁᰦ", "Limbu":"ᤁᤠ",
+  "Chakma":"𑄃𑄧", "Sora Sompeng":"𑃐𑃝", "Saurashtra":"ꢂꢄ",
+  "Sylheti Nagari":"ꠀꠁ", "Tirhuta":"𑒀𑒁",
+  "Modi":"𑘀𑘁", "Sharada":"𑆀𑆁", "Grantha":"𑌅𑌆",
+  "Bhaiksuki":"𑰀𑰁", "Marchen":"𑱰𑱱",
+  "Newa":"𑐀𑐁", "Soyombo":"𑩐𑩑", "Zanabazar Square":"𑨀𑨁",
+  "Phags-pa":"ꡀꡁ", "Siddham":"𑖀𑖁",
+  "Khudawadi":"𑊰𑊱", "Multani":"𑊀𑊁", "Mahajani":"𑅐𑅑",
+  "Dogra":"𑠀𑠁", "Takri":"𑚀𑚁",
+  "Pahawh Hmong":"𖬀𖬁", "Pollard Miao":"𖼀𖼁",
+  "Lisu":"ꓐꓑ", "Santali":"ᱥᱟᱱ", "Ho":"𑢹𑢺", "Warang Citi":"𑢠𑢡",
+  // South Asian
+  "Kashmiri":"کٲشُر", "Konkani":"कोंकणी", "Bodo":"बर'", "Dogri":"डोगरी",
+  "Bhojpuri":"भोजपुरी", "Maithili":"𑒀", "Magahi":"मगही",
+  "Awadhi":"अवधी", "Rajasthani":"राजस्थानी", "Marwari":"मारवाड़ी",
+  "Garhwali":"गढ़वळि", "Mizo":"Chibai", "Nagamese":"Naga",
+  // Southeast Asian
+  "Cham":"ꨀꨁ", "Tai Le":"ᥐᥑ", "Tai Tham":"ᨠᨡ",
+  "New Tai Lue":"ᦀᦁ", "Tai Viet":"ꪀꪁ", "Shan":"႐႑",
+  "Sundanese":"ᮃᮄ", "Buhid":"ᝀᝁ", "Hanunoo":"ᜠᜡ",
+  "Tagbanwa":"ᝠᝡ", "Rejang":"ꤰꤱ", "Batak":"ᯀᯁ",
+  "Buginese":"ᨀᨁ", "Makasar":"𑻠𑻡", "Mon":"မွန်",
+  "Karen":"ဃမံ", "Hmong":"Nyob zoo", "Mien":"Ngaengc",
+  "Akha":"A bie", "Lahu":"Ya nu", "Wa":"Sok pa",
+  "Tagalog":"Kumusta", "Cebuano":"Kumusta", "Ilocano":"Kablaaw",
+  "Hiligaynon":"Kumusta", "Bicolano":"Kumusta", "Tetum":"Ola",
+  // Sinitic varieties
+  "Khitan Small Script":"𘬀𘬁", "Jurchen":"女眞",
+  "Hokkien":"福建話", "Hakka":"客家話", "Shanghainese":"上海話",
+  "Min Nan":"閩南話", "Teochew":"潮州話", "Taiwanese":"台語",
+  // African extended
+  "Bassa Vah":"𖫐𖫑", "Medefaidrin":"𖹀𖹁",
+  "Tigrinya":"ሰላም", "Tigre":"ትግረ", "Oromo":"Akkam",
+  "Akan":"Akwaaba", "Twi":"Akwaaba", "Ewe":"Woezɔ", "Fon":"Kúabɔ̌",
+  "Lingala":"Mbote", "Kinyarwanda":"Muraho", "Kirundi":"Amahoro",
+  "Luganda":"Ki kati", "Shona":"Mhoro", "Sesotho":"Lumela",
+  "Tswana":"Dumela", "Bambara":"I ni ce", "Mandinka":"Salam",
+  "Sango":"Bara", "Bemba":"Mwapoleni", "Chewa":"Moni",
+  "Tumbuka":"Monire", "Kikuyu":"Wĩmwega", "Kikongo":"Mboti",
+  // Modern Pacific
+  "Tok Pisin":"Hello", "Bislama":"Halo", "Marshallese":"Iọkwe",
+  "Kiribati":"Mauri", "Niuean":"Fakaalofa", "Rarotongan":"Kia orana",
+  "Palauan":"Alii", "Kosraean":"Lwen wo", "Pohnpeian":"Kaselehlie",
+  "Yapese":"Mogethin", "Trukese":"Pwipwi", "Nauruan":"Ekamowir",
+  // American Indigenous
+  "Osage":"𐒰𐒱", "Deseret":"𐐀𐐁", "Shavian":"𐑖𐑗",
+  "Aymara":"Kamisaki", "Mapudungun":"Mari mari",
+  "Lakota":"Háu", "Dakota":"Háu",
+  "Ojibwe":"ᐊᓂᔑᓈᐯ", "Mohawk":"Sekoh", "Choctaw":"Halito",
+  "Hopi":"Lolma", "Yucatec Maya":"Bix a beel", "K'iche'":"Saqarik",
+  "Mixtec":"Yochí", "Zapotec":"Padiull", "Tupi":"Avá",
+  "Apache":"Daʼanzho", "Creek":"Hensci", "Chickasaw":"Chokma",
+  // Caucasian / Central Asian Cyrillic
+  "Yakut":"Үтүө", "Buryat":"Сайн", "Kalmyk":"Менд",
+  "Tatar":"Сәлам", "Bashkir":"Сәләм", "Chuvash":"Салам",
+  "Ossetian":"Салам", "Avar":"Салам", "Chechen":"Маршалла",
+  "Ingush":"Маршал", "Kazakh":"Сәлем", "Kyrgyz":"Салам",
+  "Turkmen":"Salam", "Uzbek":"Salom", "Tajik":"Салом",
+  "Karakalpak":"Salem", "Crimean Tatar":"Selâm",
+  "Kabardian":"Уэхуэдэ", "Adyghe":"Сэлам", "Lezgian":"Салам",
+  // European extended
+  "Belarusian":"Прывітанне", "Old Church Slavonic":"Прѣжде",
+  "Faroese":"Hallo", "Frisian":"Goeie", "Luxembourgish":"Moien",
+  "Romansh":"Allegra", "Friulian":"Mandi", "Sardinian":"Salude",
+  "Sicilian":"Salutamu", "Neapolitan":"Salve", "Venetian":"Ciào",
+  "Asturian":"Hola", "Galician":"Ola", "Aragonese":"Ola",
+  "Occitan":"Adieu", "Corsican":"Bonghjornu",
+  "Manx":"Failt ort", "Cornish":"Dydh da", "Breton":"Demat",
+  "Walloon":"Bondjoû", "Bosnian":"Zdravo", "Montenegrin":"Zdravo",
+  // Uralic / Siberian
+  "Karelian":"Terveh", "Komi":"Видза", "Udmurt":"Ӟечбур",
+  "Mari":"Поро", "Erzya":"Шумбра", "Khanty":"Вусся",
+  "Mansi":"Пася", "Nenets":"Ŋарка", "Sami":"Bures",
+  "Veps":"Tervhen", "Moksha":"Шумбрат",
+  // Germanic regional
+  "Plattdeutsch":"Moin", "Bavarian":"Servus", "Swiss German":"Grüezi",
+  // Khoisan / click languages
+  "Khoekhoe":"ǂGâi", "Ju'hoan":"!Tâi", "Hadza":"Mtana", "Sandawe":"Ngalo",
+  // More Pacific
+  "Tuvaluan":"Talofa", "Tahitian Maohi":"Ia ora na", "Hawaiian Pidgin":"Howzit",
+  // Brahmic ceremonial
+  "Pali":"𑀦𑀫𑁄", "Prakrit":"𑀪𑀺𑀓", "Old Tamil":"𑀢𑀫𑀺", "Old Khmer":"𑖁𑖂",
+  // Extra ancient
+  "Phrygian":"𐤠𐤡", "Iberian":"𐊀𐊁", "Tartessian":"𐤠𐤰",
+  "Numidian":"ⵜⴰⵎ", "Punic":"𐤔𐤋𐤌",
+  // Polar / Inuit family
+  "Aleut":"Atqʼa", "Yupik":"ᐃᔅᔅᐃᕝ", "Aleut Cyrillic":"Аангас",
+  "Carrier":"ᐈ ᗥ ᗩ",
+  // West African additional
+  "Soninke":"An sigi", "Krio":"Kushe", "Fula":"Jam tan", "Dyula":"I ni ce",
 };
 
 const WORD_ORDERS = ["SOV","SVO","VSO","VOS","OVS","OSV"];

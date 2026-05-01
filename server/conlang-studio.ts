@@ -2687,26 +2687,67 @@ function getStyleFamily(inspirations: string[]): StyleFamily {
   // is by membership, and ties between families fall through to 'mixed'.
   const cjk        = ['chinese','mandarin','cantonese','japanese','korean',
                       'nüshu','nushu','tangut','manchu','yi',
-                      'mayan','egyptian hieroglyphs','cuneiform','linear b','sumerian'];
+                      'mayan','egyptian hieroglyphs','cuneiform','linear b','sumerian',
+                      'hittite hieroglyphs','khitan small script','jurchen',
+                      'hokkien','hakka','shanghainese','min nan','teochew','taiwanese',
+                      'meroitic hieroglyphs','old persian','ugaritic'];
   const indic      = ['sanskrit','hindi','devanagari','tamil','bengali','urdu','punjabi',
                       'telugu','malayalam','marathi','sinhala','nepali','gujarati',
-                      'kannada','odia','assamese','brahmi','kharosthi'];
+                      'kannada','odia','assamese','brahmi','kharosthi',
+                      'meitei','lepcha','limbu','chakma','saurashtra','sylheti nagari',
+                      'tirhuta','modi','sharada','grantha','bhaiksuki','marchen','newa',
+                      'soyombo','zanabazar square','phags-pa','siddham','khudawadi',
+                      'multani','mahajani','dogra','takri','konkani','bodo','dogri',
+                      'bhojpuri','maithili','magahi','awadhi','rajasthani','marwari',
+                      'garhwali','pali','prakrit','old tamil','old khmer',
+                      'sora sompeng','santali','ho','warang citi','lisu',
+                      'pahawh hmong','pollard miao'];
   const arabic     = ['arabic','persian','hebrew','aramaic','farsi','pashto','kurdish',
                       'amharic','akkadian','phoenician','coptic',
-                      'sindhi','uyghur','yiddish','syriac',"n'ko",'adlam'];
+                      'sindhi','uyghur','yiddish','syriac',"n'ko",'adlam',
+                      'kashmiri','mandaic','manichaean','sogdian','old sogdian',
+                      'old uyghur','avestan','meroitic cursive',
+                      'hatran','nabataean','palmyrene','imperial aramaic',
+                      'old north arabian','old south arabian','punic',
+                      'inscriptional parthian','inscriptional pahlavi','psalter pahlavi',
+                      'elymaic','chorasmian','tigrinya','tigre'];
   const slavic     = ['russian','greek','polish','czech','ukrainian','serbian','bulgarian',
                       'macedonian','belarusian','slovak','slovenian','croatian',
-                      'armenian','georgian','glagolitic'];
+                      'armenian','georgian','glagolitic','old church slavonic',
+                      'bosnian','montenegrin','yakut','buryat','kalmyk','tatar',
+                      'bashkir','chuvash','ossetian','avar','chechen','ingush',
+                      'kazakh','kyrgyz','tajik','karakalpak','crimean tatar',
+                      'kabardian','adyghe','lezgian','komi','udmurt','mari',
+                      'erzya','khanty','mansi','nenets','moksha',
+                      'caucasian albanian','old nubian'];
   const runic      = ['old norse','norse','old english','anglo-saxon','german','dutch',
-                      'icelandic','swedish','norwegian','danish','frisian','gothic'];
-  const celtic     = ['welsh','irish','gaelic','scottish','cornish','breton','manx','ogham'];
+                      'icelandic','swedish','norwegian','danish','frisian','gothic',
+                      'younger futhark','anglo-saxon futhorc','old hungarian',
+                      'old turkic','old permic','plattdeutsch','bavarian','swiss german',
+                      'faroese','luxembourgish','sami'];
+  const celtic     = ['welsh','irish','gaelic','scottish','cornish','breton','manx','ogham',
+                      'romansh','friulian','sardinian','sicilian','neapolitan','venetian',
+                      'asturian','galician','aragonese','occitan','corsican','walloon'];
   const polynesian = ['hawaiian','maori','samoan','tongan','tahitian','fijian','marshallese',
-                      'rapanui','niuean','tongareva','cree'];
+                      'rapanui','niuean','tongareva','cree','rarotongan','tuvaluan',
+                      'tahitian maohi','hawaiian pidgin','tok pisin','bislama',
+                      'palauan','kosraean','pohnpeian','yapese','trukese','nauruan',
+                      'kiribati','tagalog','cebuano','ilocano','hiligaynon','bicolano',
+                      'tetum','aleut','yupik','aleut cyrillic','carrier'];
   const african    = ['swahili','zulu','yoruba','xhosa','igbo','hausa','akan','wolof',
                       'amharic','somali','tigrinya','shona','kikuyu','sotho','tswana',
-                      "ge'ez",'geez','tifinagh','vai','bamum','mende'];
+                      "ge'ez",'geez','tifinagh','vai','bamum','mende',
+                      'bassa vah','medefaidrin','tigre','oromo','twi','ewe','fon',
+                      'lingala','kinyarwanda','kirundi','luganda','sesotho','bambara',
+                      'mandinka','sango','bemba','chewa','tumbuka','kikongo',
+                      'soninke','krio','fula','dyula','khoekhoe',"ju'hoan",'hadza',
+                      'sandawe','numidian'];
   const seasia     = ['thai','lao','burmese','khmer','vietnamese','tibetan','mongolian',
-                      'javanese','balinese','baybayin'];
+                      'javanese','balinese','baybayin',
+                      'cham','tai le','tai tham','new tai lue','tai viet','shan',
+                      'sundanese','buhid','hanunoo','tagbanwa','rejang','batak',
+                      'buginese','makasar','mon','karen','hmong','mien',
+                      'akha','lahu','wa','mizo','nagamese'];
 
   const scores: Record<StyleFamily, number> = {
     cjk:0, indic:0, arabic:0, slavic:0, latin:0, mixed:0,
@@ -3033,6 +3074,116 @@ const INSPIRATION_TO_SCRIPT: Record<string, string> = {
   'guarani':'alphabetic','hawaiian':'alphabetic','maori':'alphabetic','samoan':'alphabetic',
   'tongan':'alphabetic','fijian':'alphabetic','tahitian':'alphabetic','chamorro':'alphabetic',
   'etruscan':'alphabetic',
+
+  // ── 200+ additional script-style mappings ──
+  // Ancient hieroglyphic / cuneiform / logographic
+  'hittite hieroglyphs':'hieroglyphic','meroitic hieroglyphs':'hieroglyphic',
+  'old persian':'cuneiform','ugaritic':'cuneiform',
+  'khitan small script':'logographic','jurchen':'logographic',
+  'hokkien':'logographic','hakka':'logographic','shanghainese':'logographic',
+  'min nan':'logographic','teochew':'logographic','taiwanese':'logographic',
+  // Aegean / Cypriot syllabaries (rounded mark-cluster glyphs)
+  'linear a':'syllabic','cypriot':'syllabic','cypro-minoan':'syllabic',
+  // Anatolian / Iberian alphabets
+  'carian':'alphabetic','lycian':'alphabetic','lydian':'alphabetic',
+  'old italic':'alphabetic','phrygian':'alphabetic','iberian':'alphabetic',
+  'tartessian':'alphabetic','numidian':'alphabetic','punic':'abjad',
+  // Runic family
+  'gothic':'runic','younger futhark':'runic','anglo-saxon futhorc':'runic',
+  'old hungarian':'runic','old turkic':'runic','old permic':'runic',
+  // Aramaic / abjad family
+  'caucasian albanian':'alphabetic','hatran':'abjad','nabataean':'abjad',
+  'palmyrene':'abjad','imperial aramaic':'abjad',
+  'old north arabian':'abjad','old south arabian':'abjad',
+  'inscriptional parthian':'abjad','inscriptional pahlavi':'abjad',
+  'psalter pahlavi':'abjad','elymaic':'abjad','chorasmian':'abjad',
+  // Iranian / Sogdian cursive
+  'mandaic':'cursive','manichaean':'cursive','sogdian':'cursive',
+  'old sogdian':'cursive','old uyghur':'cursive','avestan':'cursive',
+  'meroitic cursive':'cursive',
+  // Old Nubian uses a Coptic-like alphabet
+  'old nubian':'alphabetic',
+  // Brahmic extended (abugidas)
+  'meitei':'abugida','lepcha':'abugida','limbu':'abugida','chakma':'abugida',
+  'sora sompeng':'alphabetic','saurashtra':'abugida','sylheti nagari':'abugida',
+  'tirhuta':'abugida','modi':'abugida','sharada':'abugida','grantha':'abugida',
+  'bhaiksuki':'abugida','marchen':'abugida','newa':'abugida','soyombo':'abugida',
+  'zanabazar square':'abugida','phags-pa':'abugida','siddham':'abugida',
+  'khudawadi':'abugida','multani':'abugida','mahajani':'abugida',
+  'dogra':'abugida','takri':'abugida','pali':'abugida','prakrit':'abugida',
+  'old tamil':'abugida','old khmer':'abugida',
+  // Indic featural / syllabic (Pahawh, Pollard, Ol Chiki, Lisu, Warang)
+  'pahawh hmong':'syllabic','pollard miao':'alphabetic',
+  'lisu':'alphabetic','santali':'alphabetic','ho':'alphabetic',
+  'warang citi':'alphabetic',
+  // South Asian languages mostly Devanagari/Indic
+  'kashmiri':'cursive','konkani':'devanagari','bodo':'devanagari',
+  'dogri':'devanagari','bhojpuri':'devanagari','maithili':'devanagari',
+  'magahi':'devanagari','awadhi':'devanagari','rajasthani':'devanagari',
+  'marwari':'devanagari','garhwali':'devanagari',
+  'mizo':'alphabetic','nagamese':'alphabetic',
+  // Southeast Asian abugidas
+  'cham':'abugida','tai le':'abugida','tai tham':'abugida',
+  'new tai lue':'abugida','tai viet':'abugida','shan':'abugida',
+  'sundanese':'abugida','buhid':'abugida','hanunoo':'abugida',
+  'tagbanwa':'abugida','rejang':'abugida','batak':'abugida',
+  'buginese':'abugida','makasar':'abugida','mon':'abugida','karen':'abugida',
+  'hmong':'alphabetic','mien':'alphabetic','akha':'alphabetic',
+  'lahu':'alphabetic','wa':'alphabetic',
+  'tagalog':'alphabetic','cebuano':'alphabetic','ilocano':'alphabetic',
+  'hiligaynon':'alphabetic','bicolano':'alphabetic','tetum':'alphabetic',
+  // African extended
+  'bassa vah':'alphabetic','medefaidrin':'alphabetic',
+  'tigrinya':'abugida','tigre':'abugida','oromo':'alphabetic',
+  'akan':'alphabetic','twi':'alphabetic','ewe':'alphabetic','fon':'alphabetic',
+  'lingala':'alphabetic','kinyarwanda':'alphabetic','kirundi':'alphabetic',
+  'luganda':'alphabetic','shona':'alphabetic','sesotho':'alphabetic',
+  'tswana':'alphabetic','bambara':'alphabetic','mandinka':'alphabetic',
+  'sango':'alphabetic','bemba':'alphabetic','chewa':'alphabetic',
+  'tumbuka':'alphabetic','kikuyu':'alphabetic','kikongo':'alphabetic',
+  'soninke':'alphabetic','krio':'alphabetic','fula':'alphabetic','dyula':'alphabetic',
+  // Pacific
+  'tok pisin':'alphabetic','bislama':'alphabetic','marshallese':'alphabetic',
+  'kiribati':'alphabetic','niuean':'alphabetic','rarotongan':'alphabetic',
+  'palauan':'alphabetic','kosraean':'alphabetic','pohnpeian':'alphabetic',
+  'yapese':'alphabetic','trukese':'alphabetic','nauruan':'alphabetic',
+  'tuvaluan':'alphabetic','tahitian maohi':'alphabetic','hawaiian pidgin':'alphabetic',
+  // American Indigenous
+  'osage':'alphabetic','deseret':'alphabetic','shavian':'alphabetic',
+  'aymara':'alphabetic','mapudungun':'alphabetic',
+  'lakota':'alphabetic','dakota':'alphabetic',
+  'ojibwe':'syllabic','mohawk':'alphabetic','choctaw':'alphabetic',
+  'hopi':'alphabetic','yucatec maya':'alphabetic',"k'iche'":'alphabetic',
+  'mixtec':'alphabetic','zapotec':'alphabetic','tupi':'alphabetic',
+  'apache':'alphabetic','creek':'alphabetic','chickasaw':'alphabetic',
+  'aleut':'alphabetic','yupik':'syllabic','aleut cyrillic':'alphabetic',
+  'carrier':'syllabic',
+  // Caucasian / Central Asian Cyrillic
+  'yakut':'alphabetic','buryat':'alphabetic','kalmyk':'alphabetic',
+  'tatar':'alphabetic','bashkir':'alphabetic','chuvash':'alphabetic',
+  'ossetian':'alphabetic','avar':'alphabetic','chechen':'alphabetic',
+  'ingush':'alphabetic','kazakh':'alphabetic','kyrgyz':'alphabetic',
+  'turkmen':'alphabetic','uzbek':'alphabetic','tajik':'alphabetic',
+  'karakalpak':'alphabetic','crimean tatar':'alphabetic',
+  'kabardian':'alphabetic','adyghe':'alphabetic','lezgian':'alphabetic',
+  // European extended
+  'belarusian':'alphabetic','old church slavonic':'alphabetic',
+  'faroese':'alphabetic','frisian':'alphabetic','luxembourgish':'alphabetic',
+  'romansh':'alphabetic','friulian':'alphabetic','sardinian':'alphabetic',
+  'sicilian':'alphabetic','neapolitan':'alphabetic','venetian':'alphabetic',
+  'asturian':'alphabetic','galician':'alphabetic','aragonese':'alphabetic',
+  'occitan':'alphabetic','corsican':'alphabetic',
+  'manx':'alphabetic','cornish':'alphabetic','breton':'alphabetic',
+  'walloon':'alphabetic','bosnian':'alphabetic','montenegrin':'alphabetic',
+  // Uralic / Siberian
+  'karelian':'alphabetic','komi':'alphabetic','udmurt':'alphabetic',
+  'mari':'alphabetic','erzya':'alphabetic','khanty':'alphabetic',
+  'mansi':'alphabetic','nenets':'alphabetic','sami':'alphabetic',
+  'veps':'alphabetic','moksha':'alphabetic',
+  // Germanic regional
+  'plattdeutsch':'alphabetic','bavarian':'alphabetic','swiss german':'alphabetic',
+  // Khoisan
+  'khoekhoe':'alphabetic',"ju'hoan":'alphabetic','hadza':'alphabetic','sandawe':'alphabetic',
 };
 
 // Picks the most representative real-world script style for a set of
