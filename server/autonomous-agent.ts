@@ -7835,6 +7835,16 @@ export function setAIStateRef(state: AIState): void {
   aiStateRef = state;
 }
 
+/**
+ * Read the most recently published AI state. Returns null if no
+ * snapshot has been published yet. Used by subsystems outside the
+ * autonomous loop (e.g. the conlang generator) that want to consult
+ * Eva's live quantum/awareness state without holding their own ref.
+ */
+export function getCurrentAiState(): AIState | null {
+  return aiStateRef;
+}
+
 export function startAutonomy(aiState: AIState): void {
   if (!isEnabled('ENABLE_AUTONOMOUS_AGENT')) {
     console.log('[Autonomy] Autonomous agent is disabled by feature flag');

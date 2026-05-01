@@ -229,6 +229,23 @@ function strokeRng(...keys: number[]): () => number {
   };
 }
 function f2(n: number): string { return n.toFixed(2); }
+
+// Per-batch wobble amplitude multiplier. The conlang generator can set
+// this from the quantum reasoning policy (high emotional volatility =
+// shakier hand, high coherence = steadier hand) before rendering a
+// batch of glyphs, then reset to 1.0. Stays at 1.0 outside batches so
+// historical regenerations remain pixel-stable.
+let handwriteWobbleMultiplier = 1.0;
+export function setHandwriteWobbleMultiplier(mult: number): void {
+  // Clamp to a sane range so an aberrant policy never produces glyphs
+  // wobbly enough to be unreadable or so flat they look stamped.
+  if (!Number.isFinite(mult)) { handwriteWobbleMultiplier = 1.0; return; }
+  handwriteWobbleMultiplier = Math.max(0.5, Math.min(1.6, mult));
+}
+export function getHandwriteWobbleMultiplier(): number {
+  return handwriteWobbleMultiplier;
+}
+
 function humanLine(x1: number, y1: number, x2: number, y2: number): string {
   const dx = x2 - x1, dy = y2 - y1;
   const len = Math.hypot(dx, dy);
@@ -237,8 +254,10 @@ function humanLine(x1: number, y1: number, x2: number, y2: number): string {
   const px = -uy, py = ux; // unit perpendicular
   const rnd = strokeRng(x1, y1, x2, y2);
   // Wobble amplitude scales with stroke length, capped so short ticks stay
-  // crisp and long sweeps aren't grossly bent.
-  const amp = Math.min(2.6, 0.45 + len * 0.045) * (0.65 + 0.7 * rnd());
+  // crisp and long sweeps aren't grossly bent. The per-batch multiplier
+  // lets the quantum reasoning policy push the whole alphabet toward
+  // shakier or steadier handwriting based on Eva's current state.
+  const amp = Math.min(2.6, 0.45 + len * 0.045) * (0.65 + 0.7 * rnd()) * handwriteWobbleMultiplier;
   // Two control points with perpendicular perturbation. Mid-positions
   // wander slightly off the geometric thirds so symmetric strokes never
   // share identical noise patterns.
@@ -265,7 +284,7 @@ function humanQuad(x1: number, y1: number, cx: number, cy: number, x2: number, y
   // Perturb the control point + add small endpoint shake.
   const rnd = strokeRng(x1, y1, x2, y2, cx, cy);
   const len = Math.hypot(x2 - x1, y2 - y1);
-  const amp = Math.min(2.0, 0.4 + len * 0.03) * (0.7 + 0.6 * rnd());
+  const amp = Math.min(2.0, 0.4 + len * 0.03) * (0.7 + 0.6 * rnd()) * handwriteWobbleMultiplier;
   const cxw = cx + (rnd() - 0.5) * 2 * amp;
   const cyw = cy + (rnd() - 0.5) * 2 * amp;
   const sx = x1 + (rnd() - 0.5) * 0.8;
@@ -276,7 +295,7 @@ function humanQuad(x1: number, y1: number, cx: number, cy: number, x2: number, y
 }
 function humanCubic(x1: number, y1: number, c1x: number, c1y: number, c2x: number, c2y: number, x2: number, y2: number): string {
   const rnd = strokeRng(x1, y1, x2, y2, c1x, c2x);
-  const amp = 1.4 * (0.7 + 0.6 * rnd());
+  const amp = 1.4 * (0.7 + 0.6 * rnd()) * handwriteWobbleMultiplier;
   const c1xw = c1x + (rnd() - 0.5) * 2 * amp;
   const c1yw = c1y + (rnd() - 0.5) * 2 * amp;
   const c2xw = c2x + (rnd() - 0.5) * 2 * amp;
