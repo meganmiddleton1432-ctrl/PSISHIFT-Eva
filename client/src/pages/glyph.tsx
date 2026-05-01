@@ -201,6 +201,47 @@ export default function Glyph() {
     return { id, publishedPromise };
   }
 
+  // Manual "Add to Explore" trigger for the active language card.
+  // Used when (a) auto-publish on create silently failed, or (b) the user
+  // built the language while signed out and only signed in later, or
+  // (c) they just want a visible confirmation that it landed on the
+  // global feed. Reuses publishToExplore so the success/error/auth
+  // outcomes stay consistent with the auto-publish path.
+  const [publishingId, setPublishingId] = useState<string | null>(null);
+  async function publishActive() {
+    if (!active) return;
+    setPublishingId(active.id);
+    const outcome = await publishToExplore(active.studio);
+    setPublishingId(null);
+    if (outcome.kind === "ok") {
+      const cur = loadLibrary();
+      const updated: Library = {
+        ...cur,
+        languages: cur.languages.map((l) =>
+          l.id === active.id ? { ...l, publishedToExplore: true } : l,
+        ),
+      };
+      setLibrary(updated);
+      saveLibrary(updated);
+      toast({
+        title: "Added to Explore",
+        description: `${active.studio.languageName || "Your language"} is now on the global feed.`,
+      });
+    } else if (outcome.kind === "unauthenticated") {
+      toast({
+        title: "Sign in to publish",
+        description: "Only signed-in users can post a language to the global Explore feed.",
+        variant: "destructive",
+      });
+    } else {
+      toast({
+        title: "Could not add to Explore",
+        description: "Something went wrong on the server. Please try again in a moment.",
+        variant: "destructive",
+      });
+    }
+  }
+
   function setActive(id: string) {
     if (id === library.activeId) return;
     commit({ ...library, activeId: id });
@@ -403,7 +444,7 @@ export default function Glyph() {
                         <Badge className="bg-violet-500/20 text-violet-200 border-violet-400/40">
                           <CheckCircle2 className="h-3 w-3 mr-1" />Active
                         </Badge>
-                        {active.publishedToExplore && (
+                        {active.publishedToExplore ? (
                           <Badge
                             className="bg-emerald-500/15 text-emerald-300 border-emerald-400/40"
                             data-testid="badge-on-explore"
@@ -411,6 +452,27 @@ export default function Glyph() {
                           >
                             <Globe className="h-3 w-3 mr-1" />On Explore
                           </Badge>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={publishActive}
+                            disabled={publishingId === active.id}
+                            className="h-7 px-2 border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/10"
+                            data-testid="button-add-to-explore"
+                            title={
+                              isAuthenticated
+                                ? "Post this language to the global Explore feed."
+                                : "Sign in first to post this language to the global Explore feed."
+                            }
+                          >
+                            {publishingId === active.id ? (
+                              <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                            ) : (
+                              <Globe className="h-3 w-3 mr-1" />
+                            )}
+                            Add to Explore
+                          </Button>
                         )}
                       </div>
                       <div className="text-xs text-muted-foreground">
