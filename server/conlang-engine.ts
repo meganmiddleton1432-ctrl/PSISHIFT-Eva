@@ -403,6 +403,152 @@ export function applyScriptModifier(
       out.push(...echoes);
       return out;
     }
+    // ── v14 modifiers (22 new). Each follows the same low-ink contract:
+    //   1-6 small strokes, weight 'thin' or 'medium' so the base glyph
+    //   stays readable. Coordinates use the standard 0..96 viewBox so
+    //   nothing clips. rnd() is consumed sparingly to keep the visual
+    //   feel deterministic per (modifier, glyph-seed).
+    case 'twin-bars': {
+      // Two parallel thin rails, one near the top and one near the bottom.
+      out.push({ type: 'line', x1: 8, y1: 12, x2: 88, y2: 12, weight: 'thin' });
+      out.push({ type: 'line', x1: 8, y1: 84, x2: 88, y2: 84, weight: 'thin' });
+      return out;
+    }
+    case 'central-cross': {
+      // Small + at the geometric center of the cell.
+      out.push({ type: 'line', x1: 44, y1: 50, x2: 56, y2: 50, weight: 'thin' });
+      out.push({ type: 'line', x1: 50, y1: 44, x2: 50, y2: 56, weight: 'thin' });
+      return out;
+    }
+    case 'corner-anchor': {
+      // Small L hook in one randomly chosen corner.
+      const corner = Math.floor(rnd() * 4);
+      const corners: Array<[number, number, number, number, number, number]> = [
+        [10, 10, 10, 18, 18, 10], // top-left L
+        [90, 10, 90, 18, 82, 10], // top-right
+        [10, 90, 10, 82, 18, 90], // bottom-left
+        [90, 90, 90, 82, 82, 90], // bottom-right
+      ];
+      const [a, b, c, d, e, f] = corners[corner];
+      out.push({ type: 'line', x1: a, y1: b, x2: c, y2: d, weight: 'thin' });
+      out.push({ type: 'line', x1: a, y1: b, x2: e, y2: f, weight: 'thin' });
+      return out;
+    }
+    case 'vertical-tick': {
+      // Single short vertical tick on the right margin.
+      out.push({ type: 'line', x1: 92, y1: 40, x2: 92, y2: 60, weight: 'medium' });
+      return out;
+    }
+    case 'underline': {
+      // Single thick line just below the glyph body.
+      out.push({ type: 'line', x1: 8, y1: 90, x2: 88, y2: 90, weight: 'thick' });
+      return out;
+    }
+    case 'overline': {
+      // Single thick line just above the glyph body.
+      out.push({ type: 'line', x1: 8, y1: 8, x2: 88, y2: 8, weight: 'thick' });
+      return out;
+    }
+    case 'ringed': {
+      // Small open ring in the upper-right corner (two arc halves).
+      out.push({ type: 'arc', cx: 82, cy: 16, r: 6, startAngle: 0,   endAngle: 180, weight: 'thin' });
+      out.push({ type: 'arc', cx: 82, cy: 16, r: 6, startAngle: 180, endAngle: 360, weight: 'thin' });
+      return out;
+    }
+    case 'split-spine': {
+      // Single vertical line through the middle of the cell.
+      out.push({ type: 'line', x1: 50, y1: 10, x2: 50, y2: 90, weight: 'thin' });
+      return out;
+    }
+    case 'leaf-stem': {
+      // Small leaf-shaped curve sprouting from the top of the cell.
+      out.push({ type: 'curve', x1: 50, y1: 10, x2: 60, y2: 4,  cx: 56, cy: 4,  weight: 'thin' });
+      out.push({ type: 'curve', x1: 60, y1: 4,  x2: 50, y2: 14, cx: 56, cy: 14, weight: 'thin' });
+      return out;
+    }
+    case 'tick-row': {
+      // Three short ticks evenly spaced above the glyph.
+      out.push({ type: 'line', x1: 28, y1: 6, x2: 28, y2: 12, weight: 'thin' });
+      out.push({ type: 'line', x1: 50, y1: 6, x2: 50, y2: 12, weight: 'thin' });
+      out.push({ type: 'line', x1: 72, y1: 6, x2: 72, y2: 12, weight: 'thin' });
+      return out;
+    }
+    case 'wave-tail': {
+      // Small wave-shaped curve at the bottom of the cell.
+      out.push({ type: 'curve', x1: 20, y1: 92, x2: 50, y2: 92, cx: 35, cy: 88, weight: 'thin' });
+      out.push({ type: 'curve', x1: 50, y1: 92, x2: 80, y2: 92, cx: 65, cy: 96, weight: 'thin' });
+      return out;
+    }
+    case 'star-point': {
+      // Single 4-point asterisk in the top-right corner.
+      out.push({ type: 'line', x1: 80, y1: 14, x2: 90, y2: 14, weight: 'thin' });
+      out.push({ type: 'line', x1: 85, y1: 9,  x2: 85, y2: 19, weight: 'thin' });
+      out.push({ type: 'line', x1: 81, y1: 10, x2: 89, y2: 18, weight: 'thin' });
+      out.push({ type: 'line', x1: 89, y1: 10, x2: 81, y2: 18, weight: 'thin' });
+      return out;
+    }
+    case 'lozenge': {
+      // Small diamond shape at center-right.
+      out.push({ type: 'line', x1: 80, y1: 50, x2: 86, y2: 44, weight: 'thin' });
+      out.push({ type: 'line', x1: 86, y1: 44, x2: 92, y2: 50, weight: 'thin' });
+      out.push({ type: 'line', x1: 92, y1: 50, x2: 86, y2: 56, weight: 'thin' });
+      out.push({ type: 'line', x1: 86, y1: 56, x2: 80, y2: 50, weight: 'thin' });
+      return out;
+    }
+    case 'hook-left': {
+      // Small downward hook on the left edge.
+      out.push({ type: 'curve', x1: 8, y1: 30, x2: 8, y2: 60, cx: 0, cy: 45, weight: 'thin' });
+      return out;
+    }
+    case 'hook-right': {
+      // Mirror hook on the right edge.
+      out.push({ type: 'curve', x1: 88, y1: 30, x2: 88, y2: 60, cx: 96, cy: 45, weight: 'thin' });
+      return out;
+    }
+    case 'ladder': {
+      // Two short horizontal rungs on the left side, like ladder steps.
+      out.push({ type: 'line', x1: 8, y1: 36, x2: 22, y2: 36, weight: 'thin' });
+      out.push({ type: 'line', x1: 8, y1: 60, x2: 22, y2: 60, weight: 'thin' });
+      return out;
+    }
+    case 'comma-tail': {
+      // Single comma-shaped flourish at the bottom-right.
+      out.push({ type: 'curve', x1: 84, y1: 80, x2: 80, y2: 94, cx: 90, cy: 88, weight: 'thin' });
+      return out;
+    }
+    case 'cap-arc': {
+      // Wide flat arc capping the top of the cell.
+      out.push({ type: 'arc', cx: 50, cy: 18, r: 28, startAngle: 200, endAngle: 340, weight: 'thin' });
+      return out;
+    }
+    case 'foot-arc': {
+      // Mirror arc supporting the bottom of the cell.
+      out.push({ type: 'arc', cx: 50, cy: 82, r: 28, startAngle: 20, endAngle: 160, weight: 'thin' });
+      return out;
+    }
+    case 'dual-orbit': {
+      // Two thin arcs on left and right margins, like parentheses.
+      out.push({ type: 'arc', cx: 14, cy: 50, r: 18, startAngle: 290, endAngle: 70,  weight: 'thin' });
+      out.push({ type: 'arc', cx: 86, cy: 50, r: 18, startAngle: 110, endAngle: 250, weight: 'thin' });
+      return out;
+    }
+    case 'corner-dots': {
+      // Single dot in two opposite corners (picked from rnd).
+      const flip = rnd() < 0.5;
+      const ax = flip ? 12 : 88;
+      const bx = flip ? 88 : 12;
+      out.push({ type: 'dot', cx: ax, cy: 12, r: 1.8 });
+      out.push({ type: 'dot', cx: bx, cy: 88, r: 1.8 });
+      return out;
+    }
+    case 'sigil-dot': {
+      // Single emphasized dot near the center, slightly offset by rnd
+      // so it lands on a different stroke midpoint each glyph.
+      const cx = 50 + (rnd() - 0.5) * 20;
+      const cy = 50 + (rnd() - 0.5) * 20;
+      out.push({ type: 'dot', cx, cy, r: 2.6 });
+      return out;
+    }
     default:
       return strokes;
   }

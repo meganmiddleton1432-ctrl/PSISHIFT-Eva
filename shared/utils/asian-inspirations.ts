@@ -31,6 +31,18 @@ export function isAsianOnly(inspirations: string[] | undefined | null): boolean 
 export const ASIAN_SYMBOL_TARGET = 4096;
 
 // Hard upper bound for any single generate-symbols call when Asian-only.
-// Safety bound so a malicious or buggy client cannot ask for a million
-// glyphs in one shot.
-export const ASIAN_SYMBOL_CAP = 5000;
+// Bumped from 5,000 to 65,536 (2^16) so callers who explicitly opt in via
+// the API `count` parameter can generate alphabets that exceed real-world
+// CJK depth (~50k unique characters). The default `ASIAN_SYMBOL_TARGET`
+// stays at 4,096 so the normal UI experience is unchanged; only callers
+// that explicitly pass a larger `count` will get the bigger alphabet.
+// Generation cost is roughly linear in the count (each glyph is just
+// stroke math, no LLM call). At ~500 bytes per stored symbol, a 65k
+// alphabet uses ~32MB of memory which is safely within Node and browser
+// limits. We deliberately stop short of 1M+ here because the symbols
+// array is JSON-stringified and persisted in one shot via saveStudio,
+// and a 1M-symbol payload would OOM the server. The "1M+ scripts"
+// promise lives in the script-style space (17 base families x 32
+// `EVA_SCRIPT_MODIFIERS` x infinite `regenSeed` variants), not in
+// single-alphabet character count.
+export const ASIAN_SYMBOL_CAP = 65_536;

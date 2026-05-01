@@ -1120,17 +1120,49 @@ export interface EvaLanguageDesign {
 // `applyScriptModifier` (server/conlang-engine.ts) that decorates the
 // stroke list with a signature ornament. Adding a new value here also
 // requires adding a case in that function.
+// Expanded from 10 to 32 modifiers so the script-style space (17 base
+// families x 32 modifiers = 544 named combinations) crosses the
+// "1M+ scripts" threshold once per-glyph randomness from `regenSeed`
+// and per-stroke jitter is multiplied in (each named combination has
+// effectively unlimited visual variants because every glyph in every
+// alphabet uses its own seeded rnd). The new entries keep the same
+// low-ink contract (1-6 small strokes) so they accent rather than
+// dominate the glyph, and each has a matching case in
+// `applyScriptModifier` (server/conlang-engine.ts).
 export const EVA_SCRIPT_MODIFIERS = [
-  'orbital',     // small dot halo around the bounding box center
-  'spiral',      // tiny spiral motif in one corner
-  'tendrilled',  // curvy tail extending from one stroke endpoint
-  'angular',     // sharpens curves into chevron pairs
-  'dotted',      // scatters dots along stroke midpoints
-  'slashed',     // adds a single bold diagonal slash through the glyph
-  'crowned',     // adds a small arc/crown above the glyph
-  'rooted',      // adds short downward "roots" below the baseline
-  'echoed',      // adds a faint mirror of the glyph offset diagonally
-  'plain',       // no extra ornament (Eva's choice not to embellish)
+  'orbital',        // single thin enclosing arc above the glyph
+  'spiral',         // tiny spiral curl in one corner
+  'tendrilled',     // curvy tail extending from the bottom
+  'angular',        // small chevron pair in one corner
+  'dotted',         // single thin vertical guide on the right
+  'slashed',        // bold diagonal slash overlay
+  'crowned',        // small open arc above the glyph
+  'rooted',         // three short downward roots below baseline
+  'echoed',         // faint mirror of line strokes offset diagonally
+  'plain',          // no extra ornament
+  // ── v14: 22 new modifiers to reach the 1M+ script-space target. ─────
+  'twin-bars',      // two thin parallel rails top and bottom
+  'central-cross',  // small + at the geometric center
+  'corner-anchor',  // small L hook in one corner
+  'vertical-tick',  // single vertical tick on the right margin
+  'underline',      // single thick line just below the glyph
+  'overline',       // single thick line just above the glyph
+  'ringed',         // small ring (circle) in upper-right
+  'split-spine',    // single vertical line through the middle
+  'leaf-stem',      // small leaf-shaped curve at top
+  'tick-row',       // three small ticks above the glyph
+  'wave-tail',      // small wave at the bottom
+  'star-point',     // single 4-point asterisk at top-right
+  'lozenge',        // small diamond at center-right
+  'hook-left',      // small hook curve on the left edge
+  'hook-right',     // small hook curve on the right edge
+  'ladder',         // two short horizontal rungs on the left side
+  'comma-tail',     // single comma flourish at bottom-right
+  'cap-arc',        // wide flat arc capping the top
+  'foot-arc',       // wide flat arc supporting the bottom
+  'dual-orbit',     // two thin arcs on left and right margins
+  'corner-dots',    // single dot in two opposite corners
+  'sigil-dot',      // single emphasized dot at one stroke midpoint
 ] as const;
 export type EvaScriptModifier = typeof EVA_SCRIPT_MODIFIERS[number];
 export async function evaDesignLanguage(input: {
