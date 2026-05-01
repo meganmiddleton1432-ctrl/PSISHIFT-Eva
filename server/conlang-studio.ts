@@ -2063,10 +2063,17 @@ function slavicChar(tpl: number, rnd: () => number): TStroke[] {
       { type:'line', x1:84+d(), y1:74,  x2:88+d(), y2:84, weight:'thin'   },
       serif(20, 22), serif(50, 22), serif(80, 22),
     ];
-    case 4: return [ // Ф — vertical with horizontal eye
-      { type:'line', x1:50+d(), y1:14,  x2:50+d(), y2:86, weight:'thick'  },
-      { type:'loop', cx:50+d(), cy:50,  r:22, weight:'medium' },
-      serif(50, 14, 8), serif(50, 86, 8),
+    case 4: return [ // Б — top bar + back vertical + bottom bowl
+      // Replaces the previous Ф (vertical-through-loop). The user reported
+      // that specific shape as visually unwanted, so we use a different
+      // distinctive Cyrillic form: top horizontal bar, full-height left
+      // vertical, and a rounded lower bowl on the right.
+      { type:'line', x1:24+d(), y1:22,  x2:74+d(), y2:22, weight:'thick'  },
+      { type:'line', x1:24+d(), y1:22,  x2:24+d(), y2:80, weight:'medium' },
+      { type:'arc',  cx:48+d(), cy:62,  r:24, startAngle:-90, endAngle:90, weight:'medium' },
+      { type:'line', x1:24+d(), y1:50,  x2:48+d(), y2:50, weight:'thin'   },
+      { type:'line', x1:24+d(), y1:80,  x2:48+d(), y2:80, weight:'thin'   },
+      serif(24, 80),
     ];
     case 5: return [ // Ц — two verticals with serifs + tail
       { type:'line', x1:26+d(), y1:22,  x2:26+d(), y2:74, weight:'medium' },
