@@ -591,6 +591,35 @@ export function getSignalingHistory(limit = 50): SignalingDataPoint[] {
   return state.signalingHistory.slice(-limit);
 }
 
+/**
+ * Shannon entropy of the current Psi probability distribution
+ * (|c_i|^2 across all modes), normalized to [0, 1] using log(NUM_MODES)
+ * as the maximum-entropy reference. Higher value means the state is
+ * spread across many modes (broad superposition); lower value means
+ * concentrated in a few modes (collapsed / coherent state).
+ *
+ * This is a true Hilbert-space entropy, not a brainwave-band proxy.
+ * Used by quantum-reasoning-policy to derive branching factor and
+ * novelty pressure from the actual quantum substrate.
+ */
+export function getQuantumEntropy(): number {
+  const probs: number[] = [];
+  let total = 0;
+  for (const c of state.coefficients) {
+    const p = c.real * c.real + c.imag * c.imag;
+    probs.push(p);
+    total += p;
+  }
+  if (total < 1e-15) return 0;
+  let h = 0;
+  for (const p of probs) {
+    const norm = p / total;
+    if (norm > 1e-12) h -= norm * Math.log(norm);
+  }
+  const maxH = Math.log(probs.length);
+  return maxH > 0 ? Math.max(0, Math.min(1, h / maxH)) : 0;
+}
+
 interface SimWeinbergLoopState {
   running: boolean;
   iteration: number;

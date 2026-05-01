@@ -68,6 +68,7 @@ import { readSourceFile, modifySourceFile, appendToFile, getModifiableFiles, lis
 import { decomposeGoal, createGoalPlan, getNextExecutableSubGoal, updateSubGoalStatus, getGoalProgress, isGoalComplete } from './goal-system';
 import { analyzeResponse, recordInsight, generateSelfImprovementPrompt, learnFromRecentActions, getInsights, getAverageResponseQuality } from './learning-loop';
 import { runDecisionLoop } from './decision-loop';
+import { computeReasoningPolicy, formatPolicyForPrompt, recordPolicyOutcome } from './quantum-reasoning-policy';
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts, postToHackerNews, isHackerNewsConfigured, hackerNewsComment, getHackerNewsTopStories, postToLemmy, isLemmyConfigured, lemmySearchCommunities, lemmyComment, lemmyGetPosts } from './outreach';
 import { checkSimilarity, getRecentTweets } from './outreach/x';
@@ -312,6 +313,11 @@ function getConsciousnessModifiers(aiState: any): Map<string, number> {
 
 function selectStrategy(): BehavioralGene {
   const consciousnessModifiers = getConsciousnessModifiers(lastAiState);
+  // Quantum-derived reasoning policy also biases strategy selection. Its
+  // schemaWeights are keyed by reasoning-schema names but several behavioral
+  // strategy keys overlap (creative_exploration, knowledge_synthesis, etc.),
+  // and the policy's noveltyPressure scales the existing novelty bonus.
+  const policy = computeReasoningPolicy(lastAiState);
   const now = Date.now();
   const recent = behavioralGenome.recentActions;
   const last3Strategies = [...new Set(recent.slice(-3).map(a => a.strategy))];
@@ -326,12 +332,23 @@ function selectStrategy(): BehavioralGene {
 
     const usedInLast3 = last3Strategies.includes(gene.strategy);
     if (!usedInLast3) {
-      w *= (1 + behavioralGenome.noveltyBonus);
+      // Scale the novelty bonus by the policy's noveltyPressure so a
+      // low-novelty streak pushes harder toward unexplored strategies.
+      w *= (1 + behavioralGenome.noveltyBonus * (0.5 + policy.noveltyPressure));
     }
 
     const consciousnessMod = consciousnessModifiers.get(gene.strategy);
     if (consciousnessMod) {
       w *= consciousnessMod;
+    }
+
+    // Direct, executable bias from the quantum-derived policy on actual
+    // gene strategy names (web_learning, code_evolution, etc). This is
+    // the lever that makes "the quantum substrate does reasoning" real
+    // ─ not just a prompt block the LLM can ignore.
+    const stratBias = policy.strategyBias[gene.strategy];
+    if (stratBias && stratBias > 0) {
+      w *= stratBias;
     }
 
     const last5 = recent.slice(-5);
@@ -661,6 +678,8 @@ export interface AgentContext {
   activeGoals: SelectEvaGoal[];
   iteration: number;
   maxIterations: number;
+  /** Quantum-derived reasoning policy for this loop. Set by runAgenticLoop. */
+  reasoningPolicy?: import('./quantum-reasoning-policy').ReasoningPolicy;
 }
 
 // Tool: Web Search
@@ -7331,6 +7350,22 @@ export async function runAgenticLoop(
   const steps: AgentStep[] = [];
   let actionsExecuted = 0;
   let lastNextCycleMs: number | undefined;
+  const toolsUsedThisLoop = new Set<string>();
+  
+  // Compute the quantum-derived reasoning policy BEFORE gathering memories,
+  // so the policy's memory-weighting hints can shape future retrieval if
+  // we ever migrate that path. The policy reads the current quantum state,
+  // self-model, meta-learning weak domains, and the local outcome buffer
+  // (closed-loop feedback from previous cycles).
+  const reasoningPolicy = computeReasoningPolicy(aiState);
+  console.log(
+    `[ReasoningPolicy] depthBudget=${reasoningPolicy.depthBudget}, branching=${reasoningPolicy.branchingFactor}, verification=${reasoningPolicy.verification}, novelty=${reasoningPolicy.noveltyPressure.toFixed(2)}, metaReflect=${reasoningPolicy.metaReflectionTrigger}`
+  );
+  // Honor the policy's depth budget. We never EXTEND beyond the caller's
+  // request, only contract: a low-coherence / failure-streak state should
+  // shorten the loop, but a focused state should not exceed the user's
+  // requested cap (which usually reflects a separate budget concern).
+  const effectiveMaxIterations = Math.min(maxIterations, reasoningPolicy.depthBudget);
   
   // Gather context
   const recentMemories = await getRecentMemories(10);
@@ -7341,7 +7376,8 @@ export async function runAgenticLoop(
     recentMemories,
     activeGoals,
     iteration: 0,
-    maxIterations
+    maxIterations: effectiveMaxIterations,
+    reasoningPolicy,
   };
   
   // Build the agent prompt
@@ -7351,7 +7387,7 @@ export async function runAgenticLoop(
   // Initial prompt based on trigger
   let currentPrompt = initialPrompt || await generateTriggerPrompt(trigger, context, selectedStrategy);
   
-  for (let i = 0; i < maxIterations; i++) {
+  for (let i = 0; i < effectiveMaxIterations; i++) {
     context.iteration = i;
     autonomyState.currentRecursionDepth = i;
     
@@ -7390,6 +7426,7 @@ export async function runAgenticLoop(
           const result = await tool.execute(parsed.action.params, context);
           step.observation = JSON.stringify(result.output);
           actionsExecuted++;
+          toolsUsedThisLoop.add(parsed.action.tool);
           
           // Log the action
           await logAction({
@@ -7413,6 +7450,11 @@ export async function runAgenticLoop(
       
       // Check if agent wants to stop
       if (parsed.done) {
+        // A DONE with zero actions is a no-op, not a success ─ otherwise
+        // the policy buffer rewards "the LLM gave up immediately" and
+        // gradually loosens verification when it should tighten.
+        const realSuccess = actionsExecuted > 0;
+        recordPolicyOutcome(reasoningPolicy, realSuccess, actionsExecuted, toolsUsedThisLoop.size, Array.from(toolsUsedThisLoop));
         return {
           steps,
           finalThought: parsed.thought,
@@ -7428,6 +7470,7 @@ export async function runAgenticLoop(
         const backoffMs = Math.max(autonomyState.loopInterval * 3, 300000);
         console.log(`[AutonomousAgent] Rate limited - backing off for ${backoffMs / 1000}s to preserve chat quota`);
         autonomyState.currentRecursionDepth = 0;
+        recordPolicyOutcome(reasoningPolicy, false, actionsExecuted, toolsUsedThisLoop.size, Array.from(toolsUsedThisLoop));
         return {
           steps,
           finalThought: 'Rate limited - backing off',
@@ -7441,6 +7484,10 @@ export async function runAgenticLoop(
   }
   
   autonomyState.currentRecursionDepth = 0;
+  // Loop ran to depth budget without an explicit DONE. Treat as a partial
+  // success if at least one action executed; otherwise as a failure so
+  // the next policy tightens verification and shortens depth.
+  recordPolicyOutcome(reasoningPolicy, actionsExecuted > 0, actionsExecuted, toolsUsedThisLoop.size, Array.from(toolsUsedThisLoop));
   
   return {
     steps,
@@ -7514,6 +7561,8 @@ ${memoryContext}
 ${goalContext}
 
 ${timePerception ? `\nTIME PERCEPTION:\n${timePerception}` : ''}
+
+${context.reasoningPolicy ? formatPolicyForPrompt(context.reasoningPolicy) : ''}
 
 AVAILABLE TOOLS:
 ${toolDescriptions}
