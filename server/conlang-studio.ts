@@ -155,8 +155,15 @@ export interface ConlangStudioData {
  *  日 / 田 / 中 from kuang()) in favor of open-form radicals (力 / 也 / 之 /
  *  米 / 又). Existing CJK-family alphabets re-render through
  *  generateSymbolSVG so the user no longer sees rows of glyphs with a
- *  uniform square box drawn around the inner strokes. */
-export const GLYPH_COMPLEXITY_VERSION = 10;
+ *  uniform square box drawn around the inner strokes.
+ *  v11: africanChar (cases 4, 11) and polynesianChar (cases 0, 1, 6) drop
+ *  their dot-only templates that rendered as scattered "+" or "..." marks
+ *  with no connecting strokes. Replaced with stroke + dot combinations
+ *  (X cross + center dot, ring + 3 spokes, triangle + dot, bar + 3 dots,
+ *  X + 4 corner dots) so every glyph reads as a connected shape. Existing
+ *  Eva-original (empty inspirations) alphabets and African / Polynesian
+ *  alphabets re-render so the floating-mark glyphs are replaced. */
+export const GLYPH_COMPLEXITY_VERSION = 11;
 
 // East / Southeast Asian inspiration gating + Asian-mode targets are now
 // defined once in `shared/utils/asian-inspirations.ts` so the server route,
@@ -807,6 +814,19 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
     // covering the characters". The new cjkChar templates emit open-form
     // radicals (力 / 也 / 之 / 米 / 又) instead. Other families are unaffected.
     if (fromVersion < 10 && family === 'cjk') {
+      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned);
+      return { ...sym, strokes: regen.strokes, svgPath: regen.svgPath };
+    }
+    // v10→v11: re-render Eva-original (empty inspirations) and African /
+    // Polynesian alphabets through generateSymbolSVG so they pick up the
+    // new africanChar / polynesianChar templates. The previous templates
+    // emitted dot-only glyphs (5 corner dots, 3-dot rows, 4-corner dots,
+    // ring + scattered dots) that rendered as floating "+" / "..." marks
+    // with no connecting strokes. The user reported these as glyphs that
+    // "look like scattered dashes". The new templates add connecting lines
+    // so every glyph reads as a coherent shape. Other families are
+    // unaffected.
+    if (fromVersion < 11 && (!hasInspirations || family === 'african' || family === 'polynesian')) {
       const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned);
       return { ...sym, strokes: regen.strokes, svgPath: regen.svgPath };
     }
@@ -2534,10 +2554,18 @@ function polynesianChar(tpl: number, rnd: () => number): TStroke[] {
   const bar = (x1: number, x2: number, y: number): TStroke =>
     ({ type:'line', x1: x1+d(), y1: y, x2: x2+d(), y2: y, weight:'thick' });
   switch (tpl % 14) {
-    case 0: return [ // single dot
-      dot(50, 50, 6),
+    case 0: return [ // single dot inside a triangle (was: lone floating dot)
+      // Previous template emitted a single isolated dot which read as a
+      // stray punctuation mark, not a glyph. Surround it with a small
+      // triangle so it has structural strokes.
+      ...tri(50, 52, 18),
+      dot(50, 56, 4),
     ];
-    case 1: return [ // row of three dots
+    case 1: return [ // three dots threaded by a horizontal bar
+      // Previous template was 3 detached dots in a row that read as a
+      // lone "..." ellipsis. Connect them with a bar so the strokes form
+      // a coherent shape.
+      bar(20, 80, 50),
       dot(28, 50, 4), dot(50, 50, 4), dot(72, 50, 4),
     ];
     case 2: return [ // triangle
@@ -2553,8 +2581,13 @@ function polynesianChar(tpl: number, rnd: () => number): TStroke[] {
     case 5: return [ // three stacked bars (tapa border)
       bar(20, 80, 30), bar(20, 80, 50), bar(20, 80, 70),
     ];
-    case 6: return [ // dots at corners of a square (4-dot)
-      dot(28, 28, 4), dot(72, 28, 4), dot(28, 72, 4), dot(72, 72, 4),
+    case 6: return [ // four corner dots connected by an X (woven mark)
+      // Previous template was 4 detached corner dots that read as a
+      // floating quincunx of marks. Connect them with diagonals so the
+      // strokes form a recognizable woven X with corner accents.
+      { type:'line', x1: 28+d(), y1: 28, x2: 72+d(), y2: 72, weight:'medium' },
+      { type:'line', x1: 72+d(), y1: 28, x2: 28+d(), y2: 72, weight:'medium' },
+      dot(28, 28, 3), dot(72, 28, 3), dot(28, 72, 3), dot(72, 72, 3),
     ];
     case 7: return [ // chevron (V)
       { type:'line', x1: 22+d(), y1: 30, x2: 50+d(), y2: 70, weight:'thick' },
@@ -2612,9 +2645,16 @@ function africanChar(tpl: number, rnd: () => number): TStroke[] {
     case 3: return [ // adinkrahene — three concentric rings (chief of all)
       ring(30, 'thick'), ring(20, 'thick'), ring(10, 'thick'),
     ];
-    case 4: return [ // four-corner dots + center (compass)
-      dot(28, 28, 5), dot(72, 28, 5), dot(28, 72, 5), dot(72, 72, 5),
-      dot(50, 50, 6),
+    case 4: return [ // compass cross (X with center accent, no scatter dots)
+      // The previous template was 5 isolated dots at corners + center,
+      // which the renderer turns into 5 floating diamond/+ marks with no
+      // connecting structure. The user reported that as glyphs that look
+      // like scattered punctuation rather than letters. Rewritten as a
+      // connected diagonal cross + a small center mark so the strokes
+      // actually form a coherent shape.
+      { type:'line', x1: 22+d(), y1: 22, x2: 78+d(), y2: 78, weight:'thick' },
+      { type:'line', x1: 78+d(), y1: 22, x2: 22+d(), y2: 78, weight:'thick' },
+      dot(50, 50, 4),
     ];
     case 5: return [ // bold X
       { type:'line', x1: 22+d(), y1: 22, x2: 78+d(), y2: 78, weight:'thick' },
@@ -2645,9 +2685,14 @@ function africanChar(tpl: number, rnd: () => number): TStroke[] {
       { type:'line', x1: 22+d(), y1: 78, x2: 22+d(), y2: 22, weight:'thick' },
       ring(20, 'medium'),
     ];
-    case 11: return [ // 3-pointed star (asaase ye duru — earth)
+    case 11: return [ // 3-pointed star (earth) - ring + 3 connected spokes
+      // Previous template emitted a ring + 3 detached dots that read as
+      // floating marks instead of a coherent star. Replaced with a ring
+      // plus three radial spokes that visually connect to it.
       ring(28),
-      dot(50, 22, 5), dot(28, 64, 5), dot(72, 64, 5),
+      { type:'line', x1: 50+d(), y1: 22, x2: 50+d(), y2: 50, weight:'thick' },
+      { type:'line', x1: 28+d(), y1: 64, x2: 50+d(), y2: 50, weight:'thick' },
+      { type:'line', x1: 72+d(), y1: 64, x2: 50+d(), y2: 50, weight:'thick' },
     ];
     case 12: return [ // half-circle on bar (calabash)
       { type:'line', x1: 18+d(), y1: 60, x2: 82+d(), y2: 60, weight:'thick' },

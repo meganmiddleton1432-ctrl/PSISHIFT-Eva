@@ -502,26 +502,18 @@ export function compileSvgPath(strokes: ConlangStroke[]): string {
         const sa = s.startAngle ?? -90, ea = s.endAngle ?? 90;
         const sweep = Math.abs(ea - sa);
         // Big near-full circles (>= 320 degrees of sweep, radius >= 16) used
-        // to render as a hollow placeholder ring with fill="none". Replace
-        // them with a stylized "petal cluster": 6 short tangent ticks evenly
-        // spaced around the circle. Reads as a deliberate ornament instead
-        // of an unfinished outline. Threshold tightened from (>=300, >=8)
-        // so legitimate small letter-loops (r 8-12 hooks) keep rendering as
-        // open arcs instead of being substituted with a tick-ring that
-        // looks like a hollow circle.
+        // to be substituted with a 6-tick "petal cluster" because a hollow
+        // outline ring was deemed unfinished-looking. The user reported that
+        // when concentric full circles (e.g. africanChar gye-nyame /
+        // adinkrahene templates) collapsed into 3 nested 6-tick clusters,
+        // the result read as 18 short radial dashes (a starburst), not as
+        // concentric rings. Render real closed-circle outlines instead, so
+        // a circle stroke renders as a circle. fill="none" on the path is
+        // fine because strokeLinecap="round" and the closed loop reads as
+        // a clean ring at any radius.
         if (sweep >= 320 && r >= 16) {
-          const ticks = 6;
-          const tickLen = Math.max(2.4, Math.min(r * 0.32, 6.0));
-          const segs: string[] = [];
-          for (let i = 0; i < ticks; i++) {
-            const ang = (sa + (sweep * i) / ticks) * Math.PI / 180;
-            const x0 = cx + Math.cos(ang) * (r - tickLen / 2);
-            const y0 = cy + Math.sin(ang) * (r - tickLen / 2);
-            const x1 = cx + Math.cos(ang) * (r + tickLen / 2);
-            const y1 = cy + Math.sin(ang) * (r + tickLen / 2);
-            segs.push(`M ${f2(x0)},${f2(y0)} L ${f2(x1)},${f2(y1)}`);
-          }
-          parts.push(segs.join(' '));
+          const x0 = cx - r, x1 = cx + r;
+          parts.push(`M ${f2(x0)},${f2(cy)} A ${f2(r)},${f2(r)} 0 1,0 ${f2(x1)},${f2(cy)} A ${f2(r)},${f2(r)} 0 1,0 ${f2(x0)},${f2(cy)}`);
         } else {
           parts.push(arcPath(cx, cy, r, sa, ea));
         }
