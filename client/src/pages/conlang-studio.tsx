@@ -2538,7 +2538,15 @@ export default function ConlangStudioPage() {
       // imported at the top of this file as `isAsianOnly` + `ASIAN_SYMBOL_TARGET`.
       // Asian-only picks request the full CJK-scale alphabet; everything else
       // keeps the standard 40-symbol default.
-      const count = isAsianOnly(studio?.inspirations) ? ASIAN_SYMBOL_TARGET : 40;
+      // Read inspirations from the live query cache rather than the closed-over
+      // `studio` variable. When this mutation is fired right after setupMut
+      // completes (the auto-trigger path inside setupMut.onSuccess), the
+      // component has not yet re-rendered, so the closed-over `studio` still
+      // holds the PRE-setup inspirations. That caused users who picked Asian
+      // languages to get 40 chars instead of the CJK-scale 4096.
+      const fresh = qc.getQueryData<ConlangStudioData>(["/api/studio/conlang"]);
+      const inspirations = fresh?.inspirations ?? studio?.inspirations;
+      const count = isAsianOnly(inspirations) ? ASIAN_SYMBOL_TARGET : 40;
       return apiRequest("POST", "/api/studio/conlang/generate-symbols", { count }).then(r => r.json());
     },
     onSuccess: (d: ConlangStudioData) => {

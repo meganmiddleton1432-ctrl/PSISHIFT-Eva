@@ -150,8 +150,13 @@ export interface ConlangStudioData {
  *  Existing Eva-designed alphabets re-render through generateSymbolSVG
  *  with the flag set so any pre-v9 glyph that was wearing a shared
  *  square block / cartouche / shirorekha bar from composeForStyle drops
- *  it on next load. Inspired non-Eva alphabets are left untouched. */
-export const GLYPH_COMPLEXITY_VERSION = 9;
+ *  it on next load. Inspired non-Eva alphabets are left untouched.
+ *  v10: cjkChar drops the closed 4-line square frame templates (口 / 月 /
+ *  日 / 田 / 中 from kuang()) in favor of open-form radicals (力 / 也 / 之 /
+ *  米 / 又). Existing CJK-family alphabets re-render through
+ *  generateSymbolSVG so the user no longer sees rows of glyphs with a
+ *  uniform square box drawn around the inner strokes. */
+export const GLYPH_COMPLEXITY_VERSION = 10;
 
 // East / Southeast Asian inspiration gating + Asian-mode targets are now
 // defined once in `shared/utils/asian-inspirations.ts` so the server route,
@@ -793,6 +798,16 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
     // skip this branch and keep their established look.
     if (fromVersion < 9 && data.evaDesigned) {
       const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, true);
+      return { ...sym, strokes: regen.strokes, svgPath: regen.svgPath };
+    }
+    // v9→v10: re-render CJK-family alphabets through generateSymbolSVG so
+    // existing Chinese / Japanese / Korean / Vietnamese / Mandarin / Cantonese
+    // languages drop the closed 4-line square frame templates (口 / 月 / 日 /
+    // 田 / 中 from kuang()) that the user reported as "boxes with lines inside
+    // covering the characters". The new cjkChar templates emit open-form
+    // radicals (力 / 也 / 之 / 米 / 又) instead. Other families are unaffected.
+    if (fromVersion < 10 && family === 'cjk') {
+      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned);
       return { ...sym, strokes: regen.strokes, svgPath: regen.svgPath };
     }
     return { ...sym, strokes: next, svgPath: compileSvgPath(next) };
@@ -1650,21 +1665,20 @@ function cjkChar(tpl: number, rnd: () => number): TStroke[] {
   // gōu — vertical with hook at bottom (uses hook_r helper)
   const gou = (x: number, y1: number, y2: number): TStroke =>
     ({ type:'hook_r', x1: x+d(), y1, x2: x+d(), y2, weight:'thick' });
-  // 包 — enclosing frame (left vertical + top bar + right vertical with hook)
-  const kuang = (x1: number, y1: number, x2: number, y2: number): TStroke[] => [
-    heng(x1, x2, y1, 'medium'),
-    shu(x2, y1, y2, 'medium'),
-    heng(x1, x2, y2, 'medium'),
-    shu(x1, y1, y2, 'medium'),
-  ];
+  // (No closed-frame helper. The 包 / kuang() 4-line square frame was
+  //  removed in v10 because the user reported rows of glyphs all wearing
+  //  the same square box. Templates 1, 7, 10, 15, 17 now emit open-form
+  //  Chinese radicals (力 / 也 / 之 / 米 / 又) instead.)
   switch (tpl % 20) {
     case 0: return [ // 三 — three balanced horizontals
       heng(20, 78, 28, 'medium'),
       heng(15, 70, 50, 'thin'),
       heng(18, 82, 72, 'thick'),
     ];
-    case 1: return [ // 口 — clean square radical
-      ...kuang(26, 26, 74, 78),
+    case 1: return [ // 力 (force / strength: open angle + diagonal)
+      pie(40, 22, 20, 80),
+      { type:'hook_r', x1: 40+d(), y1: 22, x2: 78+d(), y2: 60, weight:'thick' },
+      pie(58, 50, 28, 82),
     ];
     case 2: return [ // 十 — perfect cross with thicker horizontal
       heng(16, 84, 50, 'thick'),
@@ -1690,11 +1704,10 @@ function cjkChar(tpl: number, rnd: () => number): TStroke[] {
       shu (50, 22, 78, 'medium'),
       heng(18, 82, 78, 'thick'),
     ];
-    case 7: return [ // 月 — moon (frame with two inner bars)
-      shu (28, 22, 78, 'thick'),
-      { type:'hook_r', x1: 28+d(), y1:22, x2: 72+d(), y2:78, weight:'thick' },
-      heng(30, 70, 40, 'thin'),
-      heng(30, 70, 58, 'thin'),
+    case 7: return [ // 也 (particle "also": sweeping curl + hook)
+      heng(20, 78, 30, 'medium'),
+      { type:'hook_r', x1: 30+d(), y1: 30, x2: 78+d(), y2: 80, weight:'thick' },
+      pie(50, 30, 28, 82),
     ];
     case 8: return [ // 山 — mountain (three peaks on a base)
       shu (50, 78, 18, 'thick'),
@@ -1707,9 +1720,11 @@ function cjkChar(tpl: number, rnd: () => number): TStroke[] {
       shu (50, 25, 75, 'medium'),
       heng(15, 85, 75, 'thick'),
     ];
-    case 10: return [ // 日 — sun (box with middle bar)
-      ...kuang(28, 20, 72, 80),
-      heng(28, 72, 50, 'thin'),
+    case 10: return [ // 之 (particle "of": dot + zigzag descending sweep)
+      dian(50, 18),
+      heng(28, 72, 38, 'medium'),
+      pie(72, 38, 28, 70),
+      na (28, 70, 82, 82),
     ];
     case 11: return [ // 木 — tree (cross + four limbs)
       heng(18, 82, 38, 'thick'),
@@ -1735,19 +1750,20 @@ function cjkChar(tpl: number, rnd: () => number): TStroke[] {
       pie(50, 32, 22, 78),
       na (50, 32, 78, 78),
     ];
-    case 15: return [ // 田 — field (box divided by cross)
-      ...kuang(22, 22, 78, 78),
-      heng(22, 78, 50, 'thin'),
-      shu (50, 22, 78, 'thin'),
+    case 15: return [ // 米 (rice: eight radiating strokes)
+      heng(18, 82, 50, 'medium'),
+      shu (50, 20, 80, 'medium'),
+      pie(70, 28, 30, 72),
+      na (30, 28, 70, 72),
     ];
     case 16: return [ // 大 — big (person with extra arm)
       heng(18, 82, 36, 'thick'),
       pie(50, 22, 22, 80),
       na (50, 22, 78, 80),
     ];
-    case 17: return [ // 中 — middle (box with vertical through it)
-      ...kuang(30, 26, 70, 60),
-      gou(50, 18, 82),
+    case 17: return [ // 又 (right hand: clean two-stroke)
+      pie(40, 22, 18, 82),
+      na (40, 32, 82, 78),
     ];
     case 18: return [ // 心 — heart (curved bottom + three dots)
       { type:'curve', x1:18+d(), y1:48, x2:82+d(), y2:48, cx:50+d(), cy:88, weight:'thick' },
