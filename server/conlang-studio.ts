@@ -195,7 +195,7 @@ export interface ConlangStudioData {
  *     ~20% chance of an arched baseline, ~10% chance of a broken
  *     two-segment baseline. Same per-glyph variability as the bar.
  *  Migration re-renders every alphabet through generateSymbolSVG. */
-export const GLYPH_COMPLEXITY_VERSION = 14;
+export const GLYPH_COMPLEXITY_VERSION = 15;
 
 // East / Southeast Asian inspiration gating + Asian-mode targets are now
 // defined once in `shared/utils/asian-inspirations.ts` so the server route,
@@ -1913,18 +1913,33 @@ function indicChar(tpl: number, rnd: () => number): TStroke[] {
     const r2 = rnd();
     const r3 = rnd();
     const r4 = rnd();
-    // y position 14..30 (was fixed 26)
-    const yBase = 14 + r1 * 16;
+    // v15: when an alphabet-level signature is set, the top bar y, tilt
+    // direction, and bow probability are pinned per alphabet so every
+    // shirorekha in this alphabet sits in the same vertical band, leans
+    // the same direction, and either ALL glyphs are bow-arched or NONE
+    // are. Without a signature we keep the v13 wide ranges.
+    const sig = _alphabetSignature;
+    // y position: signature narrows from 14..30 to a small band centered
+    // on signature.topBarY (alphabet stays visually together).
+    const yBase = sig
+      ? sig.topBarY + (r1 - 0.5) * 2 * sig.topBarBand
+      : 14 + r1 * 16;
     // length factor 0.6..1.0 ─ sometimes the bar covers only part of the cell
     const lenFactor = 0.6 + r2 * 0.4;
     const cx = (x1 + x2) / 2;
     const halfLen = ((x2 - x1) / 2) * lenFactor;
     const xa = cx - halfLen;
     const xb = cx + halfLen;
-    // small upward tilt (y2 - y1) = -3..+3 px
-    const tilt = (r3 - 0.5) * 6;
-    // ~25% chance the bar is a gentle downward-bowing arc instead of a line
-    if (r4 < 0.25) {
+    // tilt: signature pins the direction so all bars lean the same way.
+    // tiltSign=0 keeps the legacy random-direction behavior.
+    const tiltMag = (r3 - 0.5) * 6;
+    const tilt = sig && sig.tiltSign !== 0
+      ? Math.abs(tiltMag) * sig.tiltSign
+      : tiltMag;
+    // arc probability: signature is either ~0 or ~0.5..0.7, so the alphabet
+    // is consistently flat or consistently arched (no random mix).
+    const archChance = sig ? sig.bowProb : 0.25;
+    if (r4 < archChance) {
       return { type:'curve', weight:'thick',
         x1: xa+d(), y1: yBase + tilt/2,
         x2: xb+d(), y2: yBase - tilt/2,
@@ -2136,7 +2151,14 @@ function arabicChar(tpl: number, rnd: () => number): TStroke[] {
   // and bows differently. Kills the "all letters share one horizontal
   // stripe" look without losing the Naskh rhythm.
   const baseline = (): TStroke => {
-    const yBase = 52 + rnd() * 12;
+    // v15: when an alphabet-level signature is set, pull the baseline
+    // center from it so every Arabic-family glyph in this alphabet shares
+    // a visible baseline (real Naskh letters all sit on the same line).
+    // Fallback to the v13 wide range when no signature is set.
+    const sig = _alphabetSignature;
+    const yBase = sig
+      ? sig.baselineY + (rnd() - 0.5) * 2 * sig.baselineBand
+      : 52 + rnd() * 12;
     const dip = 4 + rnd() * 6;
     const swell = 2 + rnd() * 4;
     return {
@@ -2151,8 +2173,14 @@ function arabicChar(tpl: number, rnd: () => number): TStroke[] {
   // v13: per-call y plus optional gentle arch (~20% of glyphs) so the
   // toothed letters in a row no longer all line up on the same stripe.
   const flatBase = (x1=14, x2=86): TStroke => {
-    const yBase = 54 + rnd() * 10;
-    const arch = rnd() < 0.2 ? -3 - rnd() * 3 : 0;
+    // v15: signature pins both the baseline band and whether this alphabet
+    // arches its flat baselines. Without a signature we keep the v13 mix.
+    const sig = _alphabetSignature;
+    const yBase = sig
+      ? sig.baselineY + (rnd() - 0.5) * 2 * sig.baselineBand
+      : 54 + rnd() * 10;
+    const archChance = sig ? sig.bowProb : 0.2;
+    const arch = rnd() < archChance ? -3 - rnd() * 3 : 0;
     return {
       type:'curve', weight:'thick',
       x1: x1 + d(), y1: yBase,
@@ -4086,6 +4114,89 @@ function phonemeStrokes(romanization: string, rnd: () => number): ConlangStroke[
   }));
 }
 
+// ── Alphabet-level visual signature (v15) ───────────────────────────────────
+//
+// The user reported that glyphs in a single alphabet looked like they were
+// drawn from different writing systems instead of cousins from the same
+// script. Real alphabets (Arabic, Devanagari, Hangul, Latin) all share a
+// "house style": baseline height, stroke weight, ornament vocabulary, and
+// curvature bias are consistent across letters even though each letter is
+// distinct. This signature captures that house style ONCE per alphabet and
+// is consulted by the family renderers (currently arabicChar baseline /
+// flatBase, indicChar topBar) and by the invent-from-scratch branch in
+// `generateSymbolSVG` so all glyphs in one alphabet visually agree.
+//
+// The signature is set via `setAlphabetSignature` immediately before the
+// synchronous symbol-render loop in routes.ts and reset to null in finally.
+// Same proven race-safety pattern as `setHandwriteWobbleMultiplier` in
+// conlang-engine.ts: Node's single-threaded event loop guarantees that no
+// other request can interleave a different signature into the loop because
+// `.map()` over `generateSymbolSVG` contains no awaits.
+export interface AlphabetStyleSignature {
+  // Pinned family for invent-from-scratch alphabets so all glyphs come from
+  // the same generator (cjk + indic + runic mash-up was the worst offender).
+  // Picked deterministically from regenSeed so each "Regenerate" rolls a
+  // fresh family, but every glyph WITHIN one regen shares it.
+  houseFamily:
+    | 'cjk' | 'indic' | 'arabic' | 'slavic' | 'runic'
+    | 'celtic' | 'polynesian' | 'african' | 'seasia' | 'latin';
+  // Arabic family: per-alphabet baseline center, glyphs jitter inside a
+  // narrow ± band so they share a visible baseline instead of scattering
+  // across the full 52..64 vertical range.
+  baselineY: number;
+  baselineBand: number;
+  // Indic family: per-alphabet top-bar (shirorekha) center + jitter band.
+  topBarY: number;
+  topBarBand: number;
+  // Pinned probability of arched/bowed top bars and arched flat baselines.
+  // Either 0 (alphabet stays flat) or 0.4..0.6 (most glyphs are arched), so
+  // an alphabet doesn't mix flat-bar and arc-bar glyphs randomly.
+  bowProb: number;
+  // Pinned tilt direction for indic top bars: -1 = all lean down-right,
+  // +1 = all lean up-right, 0 = no preferred tilt (random per glyph).
+  tiltSign: -1 | 0 | 1;
+  // Reserved for future per-alphabet ornament-vocabulary biasing.
+  accentSeed: number;
+}
+
+let _alphabetSignature: AlphabetStyleSignature | null = null;
+
+export function setAlphabetSignature(s: AlphabetStyleSignature | null): void {
+  _alphabetSignature = s;
+}
+
+export function getAlphabetSignature(): AlphabetStyleSignature | null {
+  return _alphabetSignature;
+}
+
+export function computeAlphabetStyleSignature(opts: {
+  inspirations: string[];
+  scriptStyle: string;
+  regenSeed: number;
+  languageName?: string;
+}): AlphabetStyleSignature {
+  const seedKey = `${opts.languageName ?? ''}|${opts.scriptStyle}|${(opts.inspirations || []).join(',')}`;
+  const seed = (djb2Hash(seedKey) ^ ((opts.regenSeed | 0) * 104729)) >>> 0;
+  const rng = seededRng(seed);
+  const families = [
+    'cjk', 'indic', 'arabic', 'slavic', 'runic',
+    'celtic', 'polynesian', 'african', 'seasia', 'latin',
+  ] as const;
+  const houseFamily = families[Math.floor(rng() * families.length)];
+  const tiltDie = rng();
+  const tiltSign: -1 | 0 | 1 = tiltDie < 0.33 ? -1 : tiltDie < 0.66 ? 1 : 0;
+  return {
+    houseFamily,
+    baselineY: 54 + rng() * 8,
+    baselineBand: 2 + rng() * 2,
+    topBarY: 18 + rng() * 8,
+    topBarBand: 2 + rng() * 2,
+    bowProb: rng() < 0.4 ? 0.5 + rng() * 0.2 : 0,
+    tiltSign,
+    accentSeed: Math.floor(rng() * 0xffffff),
+  };
+}
+
 export function generateSymbolSVG(
   index: number,
   inspirations: string[],
@@ -4305,9 +4416,28 @@ export function generateSymbolSVG(
       cjkChar, indicChar, arabicChar, slavicChar, runicChar,
       celticChar, polynesianChar, africanChar, seasiaChar, latinChar,
     ];
-    const slot = ((index + Math.floor(regenSalt / 1000)) % inventionPool.length + inventionPool.length) % inventionPool.length;
-    const slotRng = seededRng(index * 7919 + slot * 31337 + regenSalt + 17);
-    strokes = inventionPool[slot](tpl, slotRng);
+    const inventionPoolNames = [
+      'cjk', 'indic', 'arabic', 'slavic', 'runic',
+      'celtic', 'polynesian', 'african', 'seasia', 'latin',
+    ] as const;
+    // v15: when an alphabet-level signature is set, ALL invent-from-scratch
+    // glyphs in this alphabet come from the SAME family generator so they
+    // read as cousins (same baseline behavior, same stroke vocabulary)
+    // instead of a random mash-up where glyph 0 looks Arabic, glyph 1
+    // looks CJK, glyph 2 looks runic, etc. The signature picks the family
+    // deterministically from regenSeed so each "Regenerate" still rolls
+    // a fresh writing system. Without a signature we keep the legacy
+    // per-glyph rotation behavior.
+    const sig = _alphabetSignature;
+    let chosenIdx: number;
+    if (sig) {
+      const idx = inventionPoolNames.indexOf(sig.houseFamily);
+      chosenIdx = idx >= 0 ? idx : inventionPoolNames.indexOf('latin');
+    } else {
+      chosenIdx = ((index + Math.floor(regenSalt / 1000)) % inventionPool.length + inventionPool.length) % inventionPool.length;
+    }
+    const slotRng = seededRng(index * 7919 + chosenIdx * 31337 + regenSalt + 17);
+    strokes = inventionPool[chosenIdx](tpl, slotRng);
     strokes = applyStyleHint(strokes, hint);
     strokes = applyScriptComplexity(strokes, scriptStyle);
     // v14: when this glyph happens to land on the arabicChar slot, skip
@@ -4315,7 +4445,7 @@ export function generateSymbolSVG(
     // disconnected fragments on top of the calligraphic body and break
     // the abjad rhythm. arabicChar's own templates already carry per-
     // glyph identity through their i'jam dot count and stroke shape.
-    if (inventionPool[slot] === arabicChar) glyphSourceFamily = 'arabic';
+    if (inventionPoolNames[chosenIdx] === 'arabic') glyphSourceFamily = 'arabic';
     if (glyphSourceFamily !== 'arabic' && phonExtras.length) {
       strokes = [...strokes, ...phonExtras];
     }

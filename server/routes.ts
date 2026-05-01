@@ -1976,6 +1976,7 @@ export async function registerRoutes(
       GLYPH_COMPLEXITY_VERSION, migratePronunciations,
       buildDictionaryPage, pickToneClass,
       isAsianOnly, ASIAN_SYMBOL_TARGET, ASIAN_SYMBOL_CAP,
+      computeAlphabetStyleSignature, setAlphabetSignature,
     } = await import('./conlang-studio');
     const { getDerivedWordlist } = await import('./hsk-wordlist-derived');
     type ConlangStudioDataT = import('./conlang-studio').ConlangStudioData;
@@ -2241,11 +2242,22 @@ export async function registerRoutes(
         // the same template (no more "the same upside-down V" or "the same
         // three-dot star" repeating across one alphabet).
         const dedup = createAlphabetDedup();
-        // Set the wobble multiplier IMMEDIATELY before the synchronous
-        // map() loop and reset right after. generateSymbolSVG +
-        // compileSvgPath have no awaits inside, so the global stays
-        // race-free across concurrent requests as long as we don't
-        // await between the set and the reset.
+        // v15: compute an alphabet-level visual signature ONCE for this
+        // generation and bracket the synchronous map() loop with it. All
+        // glyphs in this alphabet then share the same baseline band, top
+        // bar position, tilt direction, bow probability, and (for
+        // invent-from-scratch alphabets) house family. Same proven
+        // race-safety pattern as the wobble multiplier — Node's single
+        // threaded event loop guarantees no other request can leak a
+        // different signature into the loop because there are no awaits
+        // between set and reset.
+        const alphabetSignature = computeAlphabetStyleSignature({
+          inspirations: data.inspirations || [],
+          scriptStyle: data.scriptStyle || '',
+          regenSeed: data.regenSeed | 0,
+          languageName: data.languageName,
+        });
+        setAlphabetSignature(alphabetSignature);
         setHandwriteWobbleMultiplier(wobbleMult);
         try {
           data.symbols = semantics.map((sem, i) => {
@@ -2265,6 +2277,7 @@ export async function registerRoutes(
           // Reset so any non-policy callers (legacy migrations, public
           // Glyph endpoint, tests) stay pixel-stable.
           setHandwriteWobbleMultiplier(1.0);
+          setAlphabetSignature(null);
         }
         // Stamp the freshly generated alphabet at the current glyph version so
         // migrateEnrichSymbols (which would otherwise re-apply enrichment +
@@ -2278,6 +2291,7 @@ export async function registerRoutes(
       } catch (e: any) {
         // Belt-and-suspenders reset in case the try/finally above didn't run.
         setHandwriteWobbleMultiplier(1.0);
+        setAlphabetSignature(null);
         res.status(500).json({ error: e.message });
       }
     });
@@ -3127,6 +3141,19 @@ Respond with ONLY a single JSON object, no markdown, no prose:
         // the same template (upside-down V, three-dot star, etc.) across
         // letters when the alphabet is bigger than the family's pool.
         const dedup = createAlphabetDedup();
+        // v15: same alphabet-level visual signature pattern as the studio
+        // path. The signature pins house family + baseline band + top-bar
+        // position + tilt direction so every glyph in this Glyph alphabet
+        // reads as a cousin to the others. regenSeed=0 here (the public
+        // endpoint doesn't persist regenSeed across calls) so the family
+        // and band centers are derived from name + inspirations + script.
+        const alphabetSignature = computeAlphabetStyleSignature({
+          inspirations: insps,
+          scriptStyle: script,
+          regenSeed: 0,
+          languageName: name,
+        });
+        setAlphabetSignature(alphabetSignature);
         // Set wobble right before the sync map loop, reset right after,
         // so concurrent /glyph/generate calls do not clobber each other.
         setHandwriteWobbleMultiplier(wobbleMult);
@@ -3147,6 +3174,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
           });
         } finally {
           setHandwriteWobbleMultiplier(1.0);
+          setAlphabetSignature(null);
         }
         let grammar = await generateGrammarRules(name, insps, order, tone);
         // Eva picks particle sounds that fit the language's phonology so
