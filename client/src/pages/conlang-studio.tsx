@@ -876,6 +876,27 @@ function SetupPanel({
   const [tone, setTone]           = useState(data.toneLanguage || false);
   const [letEvaDecide, setLetEvaDecide] = useState(false);
 
+  // Sync local form state with the server data whenever it changes
+  // (e.g. after Reset, after loading a saved language, or after Eva
+  // designs the language). useState only seeds from props on mount, so
+  // without this the Setup form keeps showing whatever was typed before.
+  useEffect(() => {
+    setName(data.languageName || "");
+    setDesc(data.languageDescription || "");
+    setInsps(data.inspirations || []);
+    setScript(data.scriptStyle || "auto");
+    setOrder(data.wordOrder || "SOV");
+    setTone(data.toneLanguage || false);
+    setLetEvaDecide(false);
+  }, [
+    data.languageName,
+    data.languageDescription,
+    data.scriptStyle,
+    data.wordOrder,
+    data.toneLanguage,
+    data.inspirations,
+  ]);
+
   const toggle = (i: string) =>
     setInsps(prev => prev.includes(i) ? prev.filter(x => x !== i) : [...prev, i]);
 
