@@ -1211,6 +1211,49 @@ function SetupPanel({
     setInsps(prev => prev.includes(i) ? prev.filter(x => x !== i) : [...prev, i]);
   };
 
+  // Pool of fictional, never-real-world language names used by the proto
+  // language button. Picked at random each click so a proto invocation
+  // pre-fills a unique name without forcing the user to think one up.
+  // The list deliberately mixes phonotactic flavours (sharp / soft /
+  // sibilant / glottal) so two consecutive clicks rarely "feel" alike.
+  const PROTO_NAMES = [
+    "Vyrelai", "Kethal", "Orunai", "Ziphren", "Mareki",
+    "Tolvath", "Inaru", "Pyralinth", "Quenari", "Brithua",
+    "Nyrosk", "Ushelon", "Drithai", "Aelvora", "Oryndel",
+    "Sahuvai", "Felanesh", "Korvani", "Tinharu", "Esvaril",
+    "Lumikai", "Threnesi", "Wovaeth", "Shulonai", "Mythari",
+    "Andelir", "Rovaesi", "Phalithun", "Khorvasi", "Yondrekai",
+  ];
+
+  const generateProtoLanguage = () => {
+    // High-entropy unique pick combining timestamp + Math.random so two
+    // clicks in the same second still differ.
+    const idx = (Date.now() ^ Math.floor(Math.random() * 0xffff)) % PROTO_NAMES.length;
+    const protoName = PROTO_NAMES[Math.abs(idx)];
+    setName(protoName);
+    setDesc("");
+    // Eva-original stays on regardless of any inspirations the user
+    // picked. The backend treats the inspiration list as an OPTIONAL
+    // blend hint when protoLanguage is true (Eva can fold them in or
+    // ignore them as she prefers), so we don't wipe them here.
+    setEvaOriginal(true);
+    setLetEvaDecide(true);
+    onSave({
+      languageName: protoName,
+      languageDescription: "",
+      // Pass any picked inspirations through as a blend hint. If the
+      // user picked none this is an empty list, which the backend
+      // treats as "no real-world reference, full Eva invention".
+      inspirations,
+      scriptStyle,
+      wordOrder,
+      toneLanguage: tone,
+      letEvaDecide: true,
+      evaOriginal: true,
+      protoLanguage: true,
+    } as any);
+  };
+
   // Flipping invent-from-scratch ON clears any picked inspirations and
   // forces Eva-designs the language so she has full creative ownership.
   // Flipping it OFF leaves the (now-empty) inspiration list and lets the
@@ -1273,6 +1316,31 @@ function SetupPanel({
             <div className="font-bold text-lg">Let Eva invent from scratch</div>
             <div className="text-base text-muted-foreground mt-1 leading-relaxed">
               Skip real-world inspirations entirely. Eva designs every part of the language (script, sound, grammar, ornament) from her own imagination, with no Earth-language reference.
+            </div>
+          </div>
+        </button>
+
+        {/* Proto-language one-click. A separate path from "Let Eva invent
+            from scratch": this auto-fills a unique fictional name, marks
+            the studio as a proto-language (high-entropy regenSeed on the
+            backend so each click produces a fully unique alphabet), and
+            kicks off the setup save in one tap. Any inspirations the
+            user already picked become an OPTIONAL blend hint Eva can
+            fold in or ignore. */}
+        <button
+          type="button"
+          onClick={generateProtoLanguage}
+          disabled={saving}
+          className="w-full text-left px-5 py-4 rounded-xl border-2 border-dashed border-emerald-500/60 hover:border-emerald-400 hover:bg-emerald-500/5 transition-all flex items-start gap-4 disabled:opacity-50"
+          data-testid="button-eva-proto-language"
+        >
+          <div className="mt-0.5 h-6 w-6 rounded-md border-2 border-emerald-500 bg-emerald-500 text-white flex items-center justify-center flex-shrink-0">
+            <Sparkles className="h-4 w-4" />
+          </div>
+          <div className="flex-1">
+            <div className="font-bold text-lg text-emerald-600 dark:text-emerald-400">Generate Eva proto-language</div>
+            <div className="text-base text-muted-foreground mt-1 leading-relaxed">
+              One tap. Eva picks a unique name and invents a brand-new proto-language with no repeating glyphs, lines, or marks. Any inspirations you picked above blend in as a hint; otherwise Eva works from pure imagination.
             </div>
           </div>
         </button>

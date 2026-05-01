@@ -195,7 +195,7 @@ export interface ConlangStudioData {
  *     ~20% chance of an arched baseline, ~10% chance of a broken
  *     two-segment baseline. Same per-glyph variability as the bar.
  *  Migration re-renders every alphabet through generateSymbolSVG. */
-export const GLYPH_COMPLEXITY_VERSION = 13;
+export const GLYPH_COMPLEXITY_VERSION = 14;
 
 // East / Southeast Asian inspiration gating + Asian-mode targets are now
 // defined once in `shared/utils/asian-inspirations.ts` so the server route,
@@ -880,6 +880,20 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
     // from a distance. CJK and other families are unaffected because
     // their templates never shared a single horizontal frame helper.
     if (fromVersion < 13 && (family === 'indic' || family === 'arabic' || family === 'mixed')) {
+      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned, sym.romanization);
+      return { ...sym, strokes: regen.strokes, svgPath: regen.svgPath };
+    }
+    // v13->v14: re-render Arabic and mixed family alphabets so existing
+    // saved Middle-Eastern languages pick up the restored structural
+    // i'jam dots in arabicChar AND drop the v12 phoneme-stroke overlay
+    // that piled disconnected wavy / looped extras on top of the
+    // calligraphic body. The user reported the v13 result as "looks
+    // nothing like real Arabic" because i'jam dots had been suppressed
+    // and the phoneme overlay made every glyph read as a doodle pile.
+    // Invent-from-scratch alphabets are also re-rendered because their
+    // per-glyph rotation can land any glyph on the arabicChar slot, and
+    // those slot-arabic glyphs need the same overlay carve-out.
+    if (fromVersion < 14 && (family === 'arabic' || family === 'mixed' || !hasInspirations)) {
       const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned, sym.romanization);
       return { ...sym, strokes: regen.strokes, svgPath: regen.svgPath };
     }
@@ -2075,13 +2089,44 @@ function arabicChar(tpl: number, rnd: () => number): TStroke[] {
   //    instead of right-angle corners so the script doesn't look
   //    like a Latin alphabet pretending to be Arabic.
   const d = () => v(0, 3, rnd);
-  // i'jam dots intentionally suppressed. The user reported the floating
-  // dot clusters above/below middle-eastern glyphs as unwanted noise, so
-  // both helpers now return an empty stroke list. Existing call sites in
-  // the switch below still spread the result with `...dotRow(...)` and
-  // `...dotTriangle(...)`, which is a no-op when the arrays are empty.
-  const dotRow = (_n: number, _cx: number, _cy: number, _gap = 6): TStroke[] => [];
-  const dotTriangle = (_cx: number, _cy: number): TStroke[] => [];
+  // v14: structural i'jam dots restored. Real Arabic letters are
+  // distinguished by their dot count and dot position (ب has one dot
+  // below, ت has two above, ث has three above arranged in a triangle,
+  // ج has one dot below the bowl, خ has one above, etc.). Suppressing
+  // these in v13 left every glyph as a bare baseline curve so the
+  // alphabet read as "loose squiggles" instead of a script. These dots
+  // are STRUCTURAL (part of the letter), not the floating harakat /
+  // shadda the prior request asked to remove.
+  // Dot rendering: a near-zero-length line segment relies on the SVG
+  // strokeLinecap="round" to render as a guaranteed-visible filled
+  // circle of diameter ~strokeWidth. This is more reliable than a tight
+  // open arc, which renders as a hollow ring and can look pale.
+  // Both endpoints SHARE one jitter sample so the segment length stays
+  // ~0.16 (well below `humanLine`'s 0.6 threshold in conlang-engine.ts).
+  // Otherwise two independent jitter samples could push the segment
+  // long enough to be humanized into a wobbled cubic instead of a dot.
+  const dotMark = (cx: number, cy: number): TStroke => {
+    const jx = d() * 0.4;
+    const jy = d() * 0.4;
+    return {
+      type: 'line', weight: 'thick',
+      x1: cx + jx - 0.08, y1: cy + jy,
+      x2: cx + jx + 0.08, y2: cy + jy,
+    };
+  };
+  const dotRow = (n: number, cx: number, cy: number, gap = 5): TStroke[] => {
+    const out: TStroke[] = [];
+    const startX = cx - ((n - 1) * gap) / 2;
+    for (let i = 0; i < n; i++) {
+      out.push(dotMark(startX + i * gap, cy));
+    }
+    return out;
+  };
+  const dotTriangle = (cx: number, cy: number): TStroke[] => [
+    dotMark(cx,     cy + 3),
+    dotMark(cx - 4, cy - 2),
+    dotMark(cx + 4, cy - 2),
+  ];
   // Flowing baseline: cubic curve with a gentle dip and a kashida-style
   // tail-down at the right exit. The two control points create a soft S
   // (entry hook up, exit hook down-right) which is what gives Arabic its
@@ -4075,6 +4120,13 @@ export function generateSymbolSVG(
   const family = getStyleFamily(inspirations);
   const offset = inspirationOffset(family, inspirations);
   const hint   = getStyleHint(family, inspirations);
+  // v14: tracks the per-glyph source family generator so an Arabic-slot
+  // glyph in a 'mixed' alphabet still gets the phoneme-overlay carve-out
+  // (the v12 doodle layer breaks calligraphic Naskh letters even when
+  // they're sitting next to non-Arabic glyphs in a blended alphabet).
+  // Defaults to the top-level family; the mixed branch overwrites it
+  // with the actual sub-family chosen for THIS glyph.
+  let glyphSourceFamily: string = family;
   // `regenSeed` rotates the template index AND scrambles per-stroke jitter,
   // so each "Regenerate alphabet" click yields a visually different alphabet
   // while every glyph in a single regeneration stays unique (the per-index
@@ -4163,6 +4215,14 @@ export function generateSymbolSVG(
   } else if (family === 'seasia') {
     strokes = seasiaChar(tpl, rnd);
   } else if (family === 'mixed') {
+    // v14: track which sub-family generator THIS glyph was drawn from so
+    // the phoneme-overlay carve-out for arabic can fire even when the
+    // alphabet's top-level family is 'mixed'. Without this, an Arabic-
+    // slot glyph in a mixed alphabet (e.g. "Arabic + Welsh + Hindi")
+    // still gets the disconnected doodle layer that the user complained
+    // about. Set inside the chosen branch below.
+    // (The variable is declared at function scope further down via
+    //  `glyphSourceFamily`; see below.)
     // Alternate between every matched generator so a blend like
     // "Welsh + Hawaiian" or "Russian + Greek + Latin" actually shows
     // glyphs from BOTH traditions rather than collapsing to one.
@@ -4204,7 +4264,13 @@ export function generateSymbolSVG(
     };
     const resolved = resolveMixedFamilies(inspirations).map(n => familyByName[n] ?? latinChar);
     const orderedFamilies = resolved.length > 0 ? resolved : families;
-    strokes = orderedFamilies[index % orderedFamilies.length](tpl, rnd);
+    const chosenGen = orderedFamilies[index % orderedFamilies.length];
+    strokes = chosenGen(tpl, rnd);
+    // Reverse-lookup which named sub-family this generator came from so
+    // the phoneme-overlay carve-out can fire for Arabic-slot glyphs.
+    for (const [name, gen] of Object.entries(familyByName)) {
+      if (gen === chosenGen) { glyphSourceFamily = name; break; }
+    }
   } else {
     strokes = latinChar(tpl, rnd);
   }
@@ -4244,7 +4310,15 @@ export function generateSymbolSVG(
     strokes = inventionPool[slot](tpl, slotRng);
     strokes = applyStyleHint(strokes, hint);
     strokes = applyScriptComplexity(strokes, scriptStyle);
-    if (phonExtras.length) strokes = [...strokes, ...phonExtras];
+    // v14: when this glyph happens to land on the arabicChar slot, skip
+    // the v12 phoneme-stroke overlay. Those wavy / looped extras pile
+    // disconnected fragments on top of the calligraphic body and break
+    // the abjad rhythm. arabicChar's own templates already carry per-
+    // glyph identity through their i'jam dot count and stroke shape.
+    if (inventionPool[slot] === arabicChar) glyphSourceFamily = 'arabic';
+    if (glyphSourceFamily !== 'arabic' && phonExtras.length) {
+      strokes = [...strokes, ...phonExtras];
+    }
     return { strokes, svgPath: compileSvgPath(strokes) };
   }
 
@@ -4270,7 +4344,15 @@ export function generateSymbolSVG(
   // CJK strokes if she picked Asian, etc.). What changes is that the
   // alphabet no longer gets a uniform script frame stamped on top.
   if (evaDesigned) {
-    if (phonExtras.length) strokes = [...strokes, ...phonExtras];
+    // v14: same arabic-family carve-out as the invent-from-scratch path.
+    // The phoneme overlay turns calligraphic Naskh letters into a soup
+    // of disconnected fragments; arabicChar templates already encode
+    // per-glyph identity in their i'jam dot pattern. Uses the per-glyph
+    // source family so Arabic-slot glyphs in mixed alphabets are also
+    // covered (not just pure-Arabic alphabets).
+    if (glyphSourceFamily !== 'arabic' && phonExtras.length) {
+      strokes = [...strokes, ...phonExtras];
+    }
     return { strokes, svgPath: compileSvgPath(strokes) };
   }
   // Final pass: layer on the script-style "frame" - the structural element
@@ -4285,7 +4367,16 @@ export function generateSymbolSVG(
   // signature ornament. The frame still defines the script identity at a
   // glance, the phoneme strokes give per-glyph uniqueness in the body, and
   // the script modifier (if Eva picked one) runs last so it sits on top.
-  if (phonExtras.length) strokes = [...strokes, ...phonExtras];
+  // v14: arabic-family carve-out. The phoneme overlay was rendering as
+  // disconnected wavy / looped fragments piled on top of the calligraphic
+  // baseline, which the user reported as "looks nothing like the Arabic
+  // alphabet". arabicChar already varies per-glyph through its 19 distinct
+  // Naskh templates and structural i'jam dot patterns, so the phoneme
+  // layer is not needed there to keep glyphs distinct. Uses the per-glyph
+  // source family so Arabic-slot glyphs in mixed alphabets are covered too.
+  if (glyphSourceFamily !== 'arabic' && phonExtras.length) {
+    strokes = [...strokes, ...phonExtras];
+  }
   // Eva-invented modifier (when the user opted into "Let Eva design"):
   // a signature ornament that decorates EVERY glyph the same way (orbital
   // halo, spiral tail, tendril, etc.). This is what makes Eva's script

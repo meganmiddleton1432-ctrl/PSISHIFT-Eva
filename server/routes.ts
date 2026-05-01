@@ -1986,7 +1986,28 @@ export async function registerRoutes(
     app.post('/api/studio/conlang/setup', async (req, res) => {
       try {
         const data = loadStudio();
-        const { languageName, languageDescription, inspirations, scriptStyle, wordOrder, toneLanguage, letEvaDecide } = req.body;
+        const { languageName, languageDescription, inspirations, scriptStyle, wordOrder, toneLanguage, letEvaDecide, protoLanguage } = req.body;
+        // Proto-language one-click: the client asks Eva to invent a brand
+        // new language with high entropy. We bump regenSeed to a fresh
+        // pseudo-random value so the symbol generator (which adds + 1 on
+        // every generate-symbols call) starts from a unique offset each
+        // proto invocation. This is what guarantees "unique every time"
+        // for the alphabet, glyphs, and ornaments. Existing studios stay
+        // on their incremental seed when this flag is absent.
+        if (protoLanguage === true) {
+          const entropy = (Date.now() & 0x7fffffff) ^ Math.floor(Math.random() * 0x7fffffff);
+          data.regenSeed = entropy;
+          // A proto invocation is destructive: any symbols / grammar /
+          // dictionary from a prior language are stale because the new
+          // alphabet will not share romanizations or meanings. Wipe so
+          // the user sees only the freshly-generated proto content.
+          data.symbols = [];
+          data.grammar = [];
+          data.particles = [];
+          data.syntaxGuide = null;
+          data.dictionary = [];
+          data.status = 'symbols';
+        }
 
         // Detect changes that should invalidate downstream artefacts
         let newInsps = inspirations ?? data.inspirations;
