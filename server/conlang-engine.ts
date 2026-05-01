@@ -306,13 +306,17 @@ export function applyScriptModifier(
   rnd: () => number,
 ): ConlangStroke[] {
   if (!modifier || modifier === 'plain') return strokes;
+  // User reported that any signature ornament repeated on every glyph reads
+  // as visual clutter ("v's in every character", "random lines"). Real
+  // writing systems do not stamp the same ornament on every letter. So we
+  // apply the modifier to roughly 30% of glyphs only — those that get it
+  // act as accent variations across the alphabet rather than uniform noise.
+  // Plain modifier always returns unchanged (handled above).
+  if (rnd() >= 0.30) return strokes;
   const out: ConlangStroke[] = [...strokes];
   switch (modifier) {
     case 'orbital': {
-      // Removed: previously stamped 4 small `mark` dots at the corners of
-      // every glyph, which the user reported as visual clutter ("they're in
-      // all of the characters"). The orbital intent is now expressed via a
-      // single thin enclosing arc on top of the glyph rather than dot spam.
+      // Single thin enclosing arc on top of the glyph (no dot spam).
       out.push({
         type: 'arc',
         cx: 50, cy: 50, r: 42,
@@ -337,18 +341,23 @@ export function applyScriptModifier(
       return out;
     }
     case 'angular': {
-      // Add two short chevron marks in opposite corners — sharp visual punctuation.
-      out.push({ type: 'line', x1: 6,  y1: 14, x2: 14, y2: 6,  weight: 'medium' });
-      out.push({ type: 'line', x1: 14, y1: 6,  x2: 14, y2: 14, weight: 'medium' });
-      out.push({ type: 'line', x1: 86, y1: 94, x2: 94, y2: 86, weight: 'medium' });
-      out.push({ type: 'line', x1: 94, y1: 86, x2: 94, y2: 94, weight: 'medium' });
+      // Single small chevron in ONE corner (random pick), thin weight.
+      // Previously emitted 4 chevrons in two corners on every glyph, which
+      // the user reported as the dominant clutter ("v symbols").
+      const corner = Math.floor(rnd() * 4);
+      const positions: Array<[number, number, number, number, number, number]> = [
+        [6,  14, 14, 6,  14, 14], // top-left
+        [86, 14, 94, 6,  86, 14], // top-right
+        [6,  86, 14, 94, 14, 86], // bottom-left
+        [86, 94, 94, 86, 94, 94], // bottom-right
+      ];
+      const [a, b, c, d, e, f] = positions[corner];
+      out.push({ type: 'line', x1: a, y1: b, x2: c, y2: d, weight: 'thin' });
+      out.push({ type: 'line', x1: c, y1: d, x2: e, y2: f, weight: 'thin' });
       return out;
     }
     case 'dotted': {
-      // Removed: previously stamped 3 small `mark` dots along the right
-      // edge of every glyph, which read as visual clutter when applied
-      // uniformly to every character. The "dotted" intent is now expressed
-      // via a single thin vertical guide line on the right.
+      // Single thin vertical guide line on the right (no dot spam).
       out.push({
         type: 'line',
         x1: 92, y1: 24, x2: 92, y2: 76,

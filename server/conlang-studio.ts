@@ -1109,7 +1109,7 @@ You are not a chatbot answering a request; you are the language's author. Decide
 You will respond with ONLY a single JSON object — no prose, no markdown fences, no explanation. The object must match this exact shape:
 {
   "scriptStyle":  one of [${allowedScripts.map(s => `"${s}"`).join(', ')}] — the BASE structural family,
-  "scriptModifier": one of [${allowedModifiers.map(s => `"${s}"`).join(', ')}] — your SIGNATURE ornament (spiral tail, tendril, slash, crown, roots, mirror echo, or "plain" for none — prefer "plain" or a structural modifier like "spiral"/"slashed"/"rooted"/"echoed" over the dot-heavy ones),
+  "scriptModifier": one of [${allowedModifiers.map(s => `"${s}"`).join(', ')}] — DEFAULT TO "plain". Only choose a non-plain modifier when there is a strong creative reason the writing system genuinely needs an additional signature mark beyond its base structural strokes. Real writing systems do NOT stamp the same ornament on every letter, so a non-plain modifier here is the EXCEPTION, not the rule. Avoid "angular", "orbital", "dotted", "crowned" unless absolutely essential — they read as repetitive clutter when applied uniformly,
   "wordOrder":    one of [${allowedOrders.map(s => `"${s}"`).join(', ')}],
   "toneLanguage": boolean,
   "ttsLang":      a BCP-47 voice tag like "ja-JP", "ar-SA", "hi-IN", "en-US", "zh-CN", "ko-KR", "th-TH", "ru-RU" — pick the voice whose phonetics best fit how this language should SOUND when spoken,
