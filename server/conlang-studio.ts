@@ -123,6 +123,14 @@ export interface ConlangStudioData {
    *  produces a fresh-looking alphabet that is still internally unique
    *  per-index. Defaults to 0 / treated as 0 when missing. */
   regenSeed?: number;
+  /** True when Eva is the designer of this language. Either the user
+   *  hit "Let Eva decide" at setup (`letEvaDecide === true`) or used
+   *  the "Let Eva invent from scratch" mode (empty inspirations).
+   *  Eva-designed alphabets skip `composeForStyle` and
+   *  `applyScriptModifier` so every glyph stands on its own as a unique
+   *  hand-drawn shape rather than wearing a shared script frame
+   *  (square block, cartouche, top bar, etc.) or repeating ornament. */
+  evaDesigned?: boolean;
 }
 
 /** Bump this when `enrichSymbolStrokes` changes in a way that should
@@ -137,8 +145,13 @@ export interface ConlangStudioData {
  *  v7: invent-from-scratch alphabets (no inspirations) skip composeForStyle
  *  and applyScriptModifier, and rotate through the full family pool per
  *  glyph index so every glyph reads as its own unique hand-drawn shape
- *  with no shared frame or ornament. */
-export const GLYPH_COMPLEXITY_VERSION = 8;
+ *  with no shared frame or ornament.
+ *  v9: extends the same skip to "Let Eva decide" alphabets (`evaDesigned`).
+ *  Existing Eva-designed alphabets re-render through generateSymbolSVG
+ *  with the flag set so any pre-v9 glyph that was wearing a shared
+ *  square block / cartouche / shirorekha bar from composeForStyle drops
+ *  it on next load. Inspired non-Eva alphabets are left untouched. */
+export const GLYPH_COMPLEXITY_VERSION = 9;
 
 // East / Southeast Asian inspiration gating + Asian-mode targets are now
 // defined once in `shared/utils/asian-inspirations.ts` so the server route,
@@ -769,9 +782,18 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
     // versions). For inspired alphabets this branch is a no-op so existing
     // languages keep their established look.
     if (fromVersion < 8 && !hasInspirations) {
-      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0);
+      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned);
       next = regen.strokes;
       return { ...sym, strokes: next, svgPath: regen.svgPath };
+    }
+    // v8→v9: re-render Eva-designed alphabets (the user picked "Let Eva
+    // decide" at setup) through generateSymbolSVG with `evaDesigned=true`
+    // so they drop the shared script frame / repeated modifier ornament
+    // that pre-v9 builds were stamping on top. Inspired non-Eva alphabets
+    // skip this branch and keep their established look.
+    if (fromVersion < 9 && data.evaDesigned) {
+      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, true);
+      return { ...sym, strokes: regen.strokes, svgPath: regen.svgPath };
     }
     return { ...sym, strokes: next, svgPath: compileSvgPath(next) };
   });
@@ -3686,6 +3708,14 @@ export function generateSymbolSVG(
   // applies a flip/rotate transform on overflow rounds so visible repeats
   // disappear even when the alphabet is larger than the template pool.
   dedup?: AlphabetDedupState,
+  // When true, this alphabet was designed by Eva (the user hit "Let Eva
+  // decide" at setup). Eva-designed alphabets skip composeForStyle and
+  // applyScriptModifier so every glyph reads as its own unique hand-drawn
+  // shape, no matter which inspirations Eva picked. Same treatment as
+  // invent-from-scratch, but Eva's chosen family / style still drive the
+  // body strokes (so an Eva Indic-inspired script still has Indic strokes,
+  // it just no longer wears the shared shirorekha bar / square block).
+  evaDesigned?: boolean,
 ): { strokes: ConlangStroke[]; svgPath: string } {
   // Resolve 'auto' (or empty) into a concrete style based on the inspirations
   // chosen. This is the default in the UI - user picks "Sumerian" and gets
@@ -3874,7 +3904,18 @@ export function generateSymbolSVG(
 
   strokes = applyStyleHint(strokes, hint);
   strokes = applyScriptComplexity(strokes, scriptStyle);
-  // Final pass: layer on the script-style "frame" — the structural element
+  // When Eva designed this language (the user hit "Let Eva decide" at
+  // setup), skip composeForStyle and applyScriptModifier so every glyph
+  // reads as its own unique hand-drawn shape rather than wearing a shared
+  // square block / cartouche / shirorekha bar / repeated ornament. The
+  // body strokes from the inspiration-aware family generator still carry
+  // the chosen flavour (Indic strokes if Eva picked Indic inspirations,
+  // CJK strokes if she picked Asian, etc.). What changes is that the
+  // alphabet no longer gets a uniform script frame stamped on top.
+  if (evaDesigned) {
+    return { strokes, svgPath: compileSvgPath(strokes) };
+  }
+  // Final pass: layer on the script-style "frame" - the structural element
   // that visually defines the chosen writing-system class (top connecting
   // bar for abugida, dots for abjad, block-square for featural, oval
   // cartouche for hieroglyphic, vertical stave for runic, baseline for

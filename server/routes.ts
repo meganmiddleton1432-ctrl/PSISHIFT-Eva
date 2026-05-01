@@ -2109,6 +2109,26 @@ export async function registerRoutes(
         const modifierChanged = newScriptModifier !== undefined && newScriptModifier !== data.scriptModifier;
         if (newScriptModifier !== undefined)    data.scriptModifier    = newScriptModifier;
         if (newScriptDescription !== undefined) data.scriptDescription = newScriptDescription;
+        // Mark this language as Eva-designed when the user opted into "Let
+        // Eva decide". The glyph generator reads this flag to skip the
+        // shared script-style frame (square block, cartouche, top bar) and
+        // the repeated script modifier ornament so every glyph reads as
+        // its own unique hand-drawn shape. Toggling Eva off again clears
+        // the flag so a subsequent regeneration picks up the normal
+        // inspired-alphabet visuals. We compare against the prior boolean
+        // value (treating an unset field as `false`) so a first-ever save
+        // with Eva off does not spuriously wipe symbols.
+        const wasEvaDesigned = data.evaDesigned === true;
+        const isEvaDesigned  = letEvaDecide === true;
+        data.evaDesigned = isEvaDesigned;
+        if (wasEvaDesigned !== isEvaDesigned && data.symbols.length > 0) {
+          data.symbols = [];
+          data.grammar = [];
+          data.particles = [];
+          data.syntaxGuide = null;
+          data.dictionary = [];
+          data.status = 'symbols';
+        }
         if (modifierChanged && data.symbols.length > 0) {
           data.symbols = [];
           data.grammar = [];
@@ -2163,7 +2183,7 @@ export async function registerRoutes(
         // three-dot star" repeating across one alphabet).
         const dedup = createAlphabetDedup();
         data.symbols = semantics.map((sem, i) => {
-          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed, dedup);
+          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed, dedup, data.evaDesigned);
           return {
             id: `sym-${i.toString().padStart(3, '0')}`,
             romanization: sem.romanization,
@@ -2357,7 +2377,7 @@ export async function registerRoutes(
           const dedup = createAlphabetDedup();
           data.symbols = semantics.map((sem, i) => {
             const { strokes, svgPath } = generateSymbolSVG(
-              i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed, dedup,
+              i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed, dedup, data.evaDesigned,
             );
             return {
               id: `sym-${i.toString().padStart(3, '0')}`,
