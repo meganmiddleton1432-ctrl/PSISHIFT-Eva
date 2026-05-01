@@ -162,8 +162,26 @@ export interface ConlangStudioData {
  *  (X cross + center dot, ring + 3 spokes, triangle + dot, bar + 3 dots,
  *  X + 4 corner dots) so every glyph reads as a connected shape. Existing
  *  Eva-original (empty inspirations) alphabets and African / Polynesian
- *  alphabets re-render so the floating-mark glyphs are replaced. */
-export const GLYPH_COMPLEXITY_VERSION = 11;
+ *  alphabets re-render so the floating-mark glyphs are replaced.
+ * v12: User reported every glyph in an alphabet looks "generally the same"
+ *  regardless of inspiration choice. Two changes give every glyph a
+ *  hand-drawn / sound-matched signature so the alphabet reads as if Eva
+ *  meditated on each one and drew it on the fly:
+ *   1. NEW phoneme-driven stroke layer (`phonemeStrokes`): every glyph
+ *      gets 2-4 strokes derived from its romanization. Vowels emit soft
+ *      curves, plosives a sharp kink, fricatives a wavy zigzag, nasals
+ *      a loop, liquids an S-curve. Position and size are hashed off the
+ *      romanization so "ka" and "ki" look distinct even with the same
+ *      family / template. Applied to every alphabet (inspired,
+ *      Eva-designed, and invent-from-scratch).
+ *   2. The abugida / devanagari / abjad structural frames now vary the
+ *      headline bar's y-position (3..18, was 9..11), length (40-100% of
+ *      the cell), and shape (~30% chance of a gentle arc instead of a
+ *      flat line). The bar is no longer a uniform stripe across every
+ *      glyph in the row.
+ *  Migration re-renders every alphabet through generateSymbolSVG so all
+ *  existing languages pick up the new look. */
+export const GLYPH_COMPLEXITY_VERSION = 12;
 
 // East / Southeast Asian inspiration gating + Asian-mode targets are now
 // defined once in `shared/utils/asian-inspirations.ts` so the server route,
@@ -794,7 +812,7 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
     // versions). For inspired alphabets this branch is a no-op so existing
     // languages keep their established look.
     if (fromVersion < 8 && !hasInspirations) {
-      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned);
+      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned, sym.romanization);
       next = regen.strokes;
       return { ...sym, strokes: next, svgPath: regen.svgPath };
     }
@@ -804,7 +822,7 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
     // that pre-v9 builds were stamping on top. Inspired non-Eva alphabets
     // skip this branch and keep their established look.
     if (fromVersion < 9 && data.evaDesigned) {
-      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, true);
+      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, true, sym.romanization);
       return { ...sym, strokes: regen.strokes, svgPath: regen.svgPath };
     }
     // v9→v10: re-render CJK-family alphabets through generateSymbolSVG so
@@ -814,7 +832,7 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
     // covering the characters". The new cjkChar templates emit open-form
     // radicals (力 / 也 / 之 / 米 / 又) instead. Other families are unaffected.
     if (fromVersion < 10 && family === 'cjk') {
-      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned);
+      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned, sym.romanization);
       return { ...sym, strokes: regen.strokes, svgPath: regen.svgPath };
     }
     // v10→v11: re-render Eva-original (empty inspirations) and African /
@@ -827,7 +845,19 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
     // so every glyph reads as a coherent shape. Other families are
     // unaffected.
     if (fromVersion < 11 && (!hasInspirations || family === 'african' || family === 'polynesian')) {
-      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned);
+      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned, sym.romanization);
+      return { ...sym, strokes: regen.strokes, svgPath: regen.svgPath };
+    }
+    // v11->v12: re-render EVERY alphabet through generateSymbolSVG so all
+    // existing languages pick up the new phoneme-driven stroke layer plus
+    // the per-glyph headline-bar variation. The user reported that every
+    // glyph in an alphabet still looks "generally the same" regardless of
+    // which inspiration was picked, so this migration is intentionally
+    // broad: it touches inspired, Eva-designed, AND invent-from-scratch
+    // alphabets. The phoneme strokes are deterministic functions of the
+    // romanization, so the new look is reproducible across reloads.
+    if (fromVersion < 12) {
+      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0, undefined, data.evaDesigned, sym.romanization);
       return { ...sym, strokes: regen.strokes, svgPath: regen.svgPath };
     }
     return { ...sym, strokes: next, svgPath: compileSvgPath(next) };
@@ -3758,6 +3788,159 @@ function effectiveFamilyForIndex(family: string, index: number, inspirations: st
   return subs[index % subs.length];
 }
 
+// ── Phoneme-driven stroke layer (v12) ──────────────────────────────────────
+//
+// Adds 2-4 strokes per glyph derived from the romanization, so each glyph
+// reads as if Eva improvised it on the fly to match its sound. Vowels emit
+// soft curves, plosives a sharp angular kink, fricatives a wavy zigzag,
+// nasals a small loop, liquids an S-curve. Position and size are hashed
+// off the romanization so "ka" and "ki" look distinct even when the base
+// template happens to match.
+//
+// All strokes land in the inner safe zone (x: 14..86, y: 22..82) so the
+// phoneme layer never collides with the structural frame (top bar at y~6..18,
+// outer cartouche at the cell edges).
+function djb2Hash(s: string): number {
+  let h = 5381 >>> 0;
+  for (let i = 0; i < s.length; i++) h = (((h << 5) + h) ^ s.charCodeAt(i)) >>> 0;
+  return h >>> 0;
+}
+
+function classifyPhoneme(ch: string): 'vowel' | 'plosive' | 'fricative' | 'nasal' | 'liquid' | 'other' {
+  if ('aeiouäöüáéíóúàèìòùâêîôûãõåœyø'.includes(ch)) return 'vowel';
+  if ('ptkbdgqc'.includes(ch)) return 'plosive';
+  if ('sfvzhxjþðß'.includes(ch)) return 'fricative';
+  if ('mnñ'.includes(ch)) return 'nasal';
+  if ('lrwŋ'.includes(ch)) return 'liquid';
+  return 'other';
+}
+
+// Returns 2-4 strokes whose shape, position, and orientation are deterministic
+// functions of `romanization`. Same input always returns the same strokes.
+function phonemeStrokes(romanization: string, rnd: () => number): ConlangStroke[] {
+  if (!romanization) return [];
+  const r = romanization.toLowerCase().replace(/[^a-zäöüáéíóúàèìòùâêîôûãõåœñþðßŋyø]/g, '');
+  if (r.length === 0) return [];
+  const h = djb2Hash(r);
+  const out: ConlangStroke[] = [];
+  // Sample window: inner safe zone so phoneme strokes never overlap the
+  // structural frame layered later by composeForStyle.
+  const innerX = (off: number) => 22 + ((h >> off) % 56);  // 22..78
+  const innerY = (off: number) => 30 + ((h >> off) % 44);  // 30..74
+
+  // Stroke 1: PRIMARY - driven by the first phoneme, defines the glyph's
+  // dominant gesture. Vowel-initial glyphs feel open / curved; plosives feel
+  // sharp; fricatives feel turbulent; nasals feel rounded; liquids feel
+  // flowing.
+  const first = classifyPhoneme(r[0]);
+  const px = innerX(0);
+  const py = innerY(4);
+  const tilt = ((h >> 8) % 7) - 3;  // -3..3
+  switch (first) {
+    case 'vowel': {
+      // Open arc that sweeps through the body
+      const r1 = 14 + ((h >> 12) % 10);
+      const startA = (h >> 16) % 360;
+      const span = 140 + ((h >> 20) % 100);
+      out.push({ type: 'arc', cx: px, cy: py, r: r1, startAngle: startA, endAngle: startA + span, weight: 'medium' });
+      break;
+    }
+    case 'plosive': {
+      // Sharp 2-segment kink (^ shape rotated by tilt)
+      const w = 14 + ((h >> 12) % 10);
+      const x1 = px - w, x2 = px, x3 = px + w;
+      const y1 = py + tilt, y2 = py - 14 + tilt, y3 = py + tilt;
+      out.push({ type: 'line', x1, y1, x2, y2, weight: 'thick' });
+      out.push({ type: 'line', x1: x2, y1: y2, x2: x3, y2: y3, weight: 'thick' });
+      break;
+    }
+    case 'fricative': {
+      // Wavy zigzag built from two opposing curves
+      const w = 12 + ((h >> 12) % 8);
+      out.push({ type: 'curve', x1: px - w, y1: py, x2: px, y2: py, cx: px - w / 2, cy: py - 7, weight: 'medium' });
+      out.push({ type: 'curve', x1: px, y1: py, x2: px + w, y2: py, cx: px + w / 2, cy: py + 7, weight: 'medium' });
+      break;
+    }
+    case 'nasal': {
+      // Small full loop
+      const r1 = 7 + ((h >> 12) % 5);
+      out.push({ type: 'arc', cx: px, cy: py, r: r1, startAngle: 0, endAngle: 359, weight: 'medium' });
+      break;
+    }
+    case 'liquid': {
+      // S-curve sweep
+      const w = 14 + ((h >> 12) % 8);
+      out.push({ type: 'curve', x1: px - w, y1: py - 6, x2: px + w, y2: py + 6, cx: px, cy: py, cx2: px, cy2: py, weight: 'medium' });
+      break;
+    }
+    default: {
+      // Diagonal slash
+      const w = 12 + ((h >> 12) % 10);
+      out.push({ type: 'line', x1: px - w, y1: py + w / 2, x2: px + w, y2: py - w / 2, weight: 'medium' });
+    }
+  }
+
+  // Stroke 2: VOWEL ACCENT - every glyph with a vowel gets a small accent
+  // mark whose position is hashed off the vowel character. This is what
+  // makes "ka" / "ki" / "ko" / "ku" visually distinct even with the same
+  // template (the accent lands in 4 different quadrants).
+  const vowel = r.split('').find(c => classifyPhoneme(c) === 'vowel');
+  if (vowel) {
+    // Map a/e/i/o/u to 5 distinct positions so each vowel gives its own
+    // signature mark on the glyph. Languages with non-Latin vowels fall
+    // back to a hashed position.
+    const vowelMap: Record<string, [number, number, number]> = {
+      a: [76, 30, 4],
+      e: [78, 50, 3],
+      i: [76, 70, 3],
+      o: [22, 50, 5],
+      u: [24, 70, 4],
+    };
+    const slot = vowelMap[vowel];
+    if (slot) {
+      const [vx, vy, vr] = slot;
+      out.push({ type: 'dot', cx: vx, cy: vy, r: vr, weight: 'thick' });
+    } else {
+      out.push({ type: 'dot', cx: innerX(24), cy: innerY(28), r: 3, weight: 'thick' });
+    }
+  }
+
+  // Stroke 3: TAIL FLOURISH - last phoneme decides whether to add a tail
+  // stroke. Plosive endings ("-k", "-t") get a sharp tick. Liquid endings
+  // ("-l", "-r") get a curl. Nasal endings ("-n", "-m") get a small bar.
+  // Vowel/fricative endings get nothing - the glyph stays open. This means
+  // monosyllables ending in a vowel are deliberately simpler, matching
+  // their phonetic openness.
+  const last = classifyPhoneme(r[r.length - 1]);
+  if (last === 'plosive') {
+    const tx = innerX(20);
+    const ty = 78;
+    out.push({ type: 'line', x1: tx - 6, y1: ty, x2: tx + 6, y2: ty - 6, weight: 'medium' });
+  } else if (last === 'liquid') {
+    const tx = innerX(20);
+    const ty = 70 + ((h >> 24) % 8);
+    out.push({ type: 'curve', x1: tx - 8, y1: ty, x2: tx + 8, y2: ty, cx: tx, cy: ty + 8, weight: 'medium' });
+  } else if (last === 'nasal') {
+    const tx = innerX(20);
+    const ty = 76;
+    out.push({ type: 'line', x1: tx - 8, y1: ty, x2: tx + 8, y2: ty, weight: 'medium' });
+  }
+
+  // Apply a small per-glyph wobble using rnd so the same romanization in
+  // different alphabets (different regenSeed) drifts slightly. Without this
+  // the phoneme layer would be byte-identical across regenerations of the
+  // same language. The wobble is bounded (±2 px) so it never breaks the
+  // intentional vowel-accent quadrant placement above.
+  const wob = (n: number | undefined) =>
+    typeof n === 'number' ? n + (rnd() * 4 - 2) : n;
+  return out.map(s => ({
+    ...s,
+    x1: wob(s.x1), y1: wob(s.y1),
+    x2: wob(s.x2), y2: wob(s.y2),
+    cx: wob(s.cx), cy: wob(s.cy),
+  }));
+}
+
 export function generateSymbolSVG(
   index: number,
   inspirations: string[],
@@ -3777,6 +3960,11 @@ export function generateSymbolSVG(
   // body strokes (so an Eva Indic-inspired script still has Indic strokes,
   // it just no longer wears the shared shirorekha bar / square block).
   evaDesigned?: boolean,
+  // v12: optional romanization, used to derive the phoneme-driven stroke
+  // layer so each glyph reads as a unique hand-drawn shape that matches
+  // its sound. Defaults to '' for backward compatibility (no phoneme
+  // strokes get added when the romanization isn't known).
+  romanization: string = '',
 ): { strokes: ConlangStroke[]; svgPath: string } {
   // Resolve 'auto' (or empty) into a concrete style based on the inspirations
   // chosen. This is the default in the UI - user picks "Sumerian" and gets
@@ -3939,6 +4127,13 @@ export function generateSymbolSVG(
   // The handwritten wobble in compileSvgPath still applies, so each glyph
   // looks pen-drawn instead of geometric.
   const isInventFromScratch = !inspirations || inspirations.length === 0;
+  // v12: phoneme-driven stroke layer. Adds 2-4 strokes whose shape and
+  // position are derived from the romanization, so each glyph reads as
+  // if Eva improvised it on the fly to match its sound. The phoneme RNG
+  // is seeded from the romanization so the same glyph always gets the
+  // same wobble across reloads.
+  const phonRng = seededRng(djb2Hash(romanization || `idx-${index}`) + 31);
+  const phonExtras = phonemeStrokes(romanization, phonRng);
   if (isInventFromScratch) {
     const inventionPool: ((t: number, r: () => number) => ConlangStroke[])[] = [
       cjkChar, indicChar, arabicChar, slavicChar, runicChar,
@@ -3949,6 +4144,7 @@ export function generateSymbolSVG(
     strokes = inventionPool[slot](tpl, slotRng);
     strokes = applyStyleHint(strokes, hint);
     strokes = applyScriptComplexity(strokes, scriptStyle);
+    if (phonExtras.length) strokes = [...strokes, ...phonExtras];
     return { strokes, svgPath: compileSvgPath(strokes) };
   }
 
@@ -3974,6 +4170,7 @@ export function generateSymbolSVG(
   // CJK strokes if she picked Asian, etc.). What changes is that the
   // alphabet no longer gets a uniform script frame stamped on top.
   if (evaDesigned) {
+    if (phonExtras.length) strokes = [...strokes, ...phonExtras];
     return { strokes, svgPath: compileSvgPath(strokes) };
   }
   // Final pass: layer on the script-style "frame" - the structural element
@@ -3984,6 +4181,11 @@ export function generateSymbolSVG(
   // template-selection knob and becomes a visible compositional layer
   // that pairs every glyph with its style identity.
   strokes = composeForStyle(strokes, scriptStyle, rnd, family, inspirations);
+  // v12: phoneme layer goes BETWEEN the structural frame and the optional
+  // signature ornament. The frame still defines the script identity at a
+  // glance, the phoneme strokes give per-glyph uniqueness in the body, and
+  // the script modifier (if Eva picked one) runs last so it sits on top.
+  if (phonExtras.length) strokes = [...strokes, ...phonExtras];
   // Eva-invented modifier (when the user opted into "Let Eva design"):
   // a signature ornament that decorates EVERY glyph the same way (orbital
   // halo, spiral tail, tendril, etc.). This is what makes Eva's script
@@ -4060,14 +4262,42 @@ function composeForStyle(
       const body = hasShirorekha ? stripHorizontalLinesNear(strokes, 14, 30) : strokes;
       const out: ConlangStroke[] = [];
       if (hasShirorekha) {
-        const x1 = 4 + Math.floor(rnd() * 8);
-        const x2 = 88 + Math.floor(rnd() * 8);
-        const y  = 6 + Math.floor(rnd() * 5); // 6..10
-        // Always continuous now. The previous "broken" branch produced two
-        // short horizontal segments with a gap, which the user reported as
-        // unwanted "double dashes" when the body strokes were faint at
-        // small thumbnail sizes.
-        out.push({ type: 'line', x1, y1: y, x2, y2: y + (rnd() < 0.5 ? 1 : -1), weight: 'thick' });
+        // v12: the canonical shirorekha used to land at y=6..10 spanning
+        // the full cell width on every glyph, so a row of glyphs read as
+        // one identical horizontal stripe. Now the headline varies in:
+        //   - y position (3..18, 4x the previous range)
+        //   - length (40-100% of the cell, occasionally a half-bar)
+        //   - shape (line / gentle arc / two-tier short bar) so the row
+        //     reads as a row of distinct hand-drawn letters instead of
+        //     a single continuous bar.
+        const y = 3 + Math.floor(rnd() * 16);              // 3..18
+        const lengthRoll = rnd();
+        const widthFrac = lengthRoll < 0.30 ? 0.45 + rnd() * 0.20 // half bar
+                       : lengthRoll < 0.65 ? 0.65 + rnd() * 0.20 // 3/4 bar
+                       :                     0.92 + rnd() * 0.10; // full bar
+        const cellW = 96;
+        const totalW = cellW * widthFrac;
+        const xOffset = (cellW - totalW) / 2 + (rnd() * 8 - 4);
+        const x1 = 2 + xOffset;
+        const x2 = x1 + totalW;
+        const shapeRoll = rnd();
+        if (shapeRoll < 0.30) {
+          // Gentle arc instead of a straight line so the headline reads
+          // as if hand-drawn by Eva rather than ruled.
+          out.push({ type: 'curve', x1, y1: y, x2, y2: y + Math.floor(rnd() * 3 - 1), cx: (x1 + x2) / 2, cy: y - 4 - Math.floor(rnd() * 3), weight: 'thick' });
+        } else if (shapeRoll < 0.45) {
+          // Two short stacked tiers (rare): top tier short and inset,
+          // main tier full, separated by a few px. Reads like a
+          // headline + accent on one glyph.
+          const topInset = totalW * 0.30;
+          out.push({ type: 'line', x1: x1 + topInset, y1: y - 5, x2: x2 - topInset, y2: y - 5, weight: 'medium' });
+          out.push({ type: 'line', x1, y1: y, x2, y2: y, weight: 'thick' });
+        } else {
+          // Standard flat headline, with a small tilt so two adjacent
+          // glyphs in a row don't share a perfectly level bar.
+          const tilt = Math.floor(rnd() * 5 - 2); // -2..+2
+          out.push({ type: 'line', x1, y1: y, x2, y2: y + tilt, weight: 'thick' });
+        }
       }
       out.push(...body);
       // Floating vowel diacritics (matras / anusvara) intentionally omitted
@@ -4093,14 +4323,32 @@ function composeForStyle(
       // shirorekha below is the only headline (no doubled bar).
       const body = stripHorizontalLinesNear(strokes, 14, 30);
       const out: ConlangStroke[] = [];
-      // 1. Bold shirorekha (always continuous).
-      // The previous variant occasionally split the bar into two segments
-      // with a gap. The user reported that as unwanted "double dashes",
-      // so the headline is now always a single unbroken stroke.
-      const shY = 9 + Math.floor(rnd() * 3); // 9..11
-      const shX1 = -2 + Math.floor(rnd() * 6);
-      const shX2 = 96 + Math.floor(rnd() * 6);
-      out.push({ type: 'line', x1: shX1, y1: shY, x2: shX2, y2: shY, weight: 'thick' });
+      // v12: previously the devanagari shirorekha was a single unbroken
+      // line at y=9..11 spanning the full cell width on every glyph, so
+      // a row of glyphs read as one continuous identical stripe. Now the
+      // headline varies in y (5..16), length (60-110% of the cell, with
+      // a slight overhang past the cell on full bars), and shape (line
+      // / gentle arc), so the row reads as distinct hand-drawn letters
+      // instead of a uniform connected stripe.
+      const shY = 5 + Math.floor(rnd() * 12);          // 5..16
+      const widthRoll = rnd();
+      const widthFrac = widthRoll < 0.35 ? 0.62 + rnd() * 0.18 // medium bar
+                     : widthRoll < 0.70 ? 0.85 + rnd() * 0.15 // long bar
+                     :                    1.02 + rnd() * 0.10; // overhanging bar
+      const shCellW = 100;
+      const shTotalW = shCellW * widthFrac;
+      const shXOff = (shCellW - shTotalW) / 2 + Math.floor(rnd() * 6 - 3);
+      const shX1 = shXOff;
+      const shX2 = shX1 + shTotalW;
+      const arcRoll = rnd();
+      if (arcRoll < 0.28) {
+        // Gentle arc instead of straight line so the headline feels
+        // hand-drawn rather than ruled.
+        out.push({ type: 'curve', x1: shX1, y1: shY, x2: shX2, y2: shY + Math.floor(rnd() * 3 - 1), cx: (shX1 + shX2) / 2, cy: shY - 5 - Math.floor(rnd() * 3), weight: 'thick' });
+      } else {
+        const shTilt = Math.floor(rnd() * 5 - 2); // -2..+2
+        out.push({ type: 'line', x1: shX1, y1: shY, x2: shX2, y2: shY + shTilt, weight: 'thick' });
+      }
       // Body strokes pushed below the headline so they descend FROM it,
       // matching how real Devanagari letters hang off the bar.
       out.push(...body);

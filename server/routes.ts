@@ -2183,7 +2183,7 @@ export async function registerRoutes(
         // three-dot star" repeating across one alphabet).
         const dedup = createAlphabetDedup();
         data.symbols = semantics.map((sem, i) => {
-          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed, dedup, data.evaDesigned);
+          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed, dedup, data.evaDesigned, sem.romanization);
           return {
             id: `sym-${i.toString().padStart(3, '0')}`,
             romanization: sem.romanization,
@@ -2377,7 +2377,7 @@ export async function registerRoutes(
           const dedup = createAlphabetDedup();
           data.symbols = semantics.map((sem, i) => {
             const { strokes, svgPath } = generateSymbolSVG(
-              i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed, dedup, data.evaDesigned,
+              i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed, dedup, data.evaDesigned, sem.romanization,
             );
             return {
               id: `sym-${i.toString().padStart(3, '0')}`,
@@ -3036,7 +3036,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
         // letters when the alphabet is bigger than the family's pool.
         const dedup = createAlphabetDedup();
         const symbols = semantics.map((sem, i) => {
-          const { strokes, svgPath } = generateSymbolSVG(i, insps, script, undefined, 0, dedup);
+          const { strokes, svgPath } = generateSymbolSVG(i, insps, script, undefined, 0, dedup, undefined, sem.romanization);
           return {
             id: `sym-${i.toString().padStart(3, '0')}`,
             romanization: sem.romanization,
