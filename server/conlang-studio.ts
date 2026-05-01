@@ -4,6 +4,12 @@ import OpenAI from 'openai';
 import { compileSvgPath, applyScriptModifier, type ConlangStroke } from './conlang-engine';
 import { getHskWordlist, type HskWord } from './hsk-wordlist';
 import { getLangBank } from './conlang-phonemes-by-language';
+import {
+  hasMiddleEasternInspiration,
+  lookupRealWord,
+  lookupMeaningByRoman,
+  syllabifyRom,
+} from './conlang-real-vocab';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const STUDIO_FILE = path.join(DATA_DIR, 'conlang-studio.json');
@@ -233,7 +239,7 @@ function migrateInjectFunctionWords(data: ConlangStudioData): ConlangStudioData 
   let counter = 0;
   for (const fw of NEW_FUNCTION_WORDS) {
     if (seen.has(`${fw.en}::${fw.pos}`)) continue;
-    const built = buildConlangWord(fw.en, data.symbols, fw.pos, 1, toneClass);
+    const built = buildConlangWord(fw.en, data.symbols, fw.pos, 1, toneClass, data.inspirations ?? []);
     const exampleRnd = mulberry32(hashString(fw.en + ':ex:fw'));
     const example = buildExample(built.word, fw.en, fw.pos, data.symbols, exampleRnd);
     counter++;
@@ -446,9 +452,12 @@ function enrichSymbolStrokes(
       break;
     }
     case 'indic': {
-      // Reinforce the shirorekha (top bar) — extend left/right edges out so
-      // the bar feels like a true continuous header line. Add a small
-      // descending matra (vowel sign) curl below the body.
+      // Indic enrichment is intentionally minimal now. The user asked for
+      // the floating subscript matra curls and anusvara dots above the
+      // shirorekha to be removed for middle-eastern glyphs. We still add
+      // small serif caps at the ends of the existing top bar (or lay down a
+      // headline if the body lacks one) so the Devanagari silhouette stays
+      // recognisable, but no extra hovering ornament is layered on top.
       const hasTopBar = strokes.some(s =>
         s.type === 'line'
         && s.x1 != null && s.x2 != null && s.y1 != null && s.y2 != null
@@ -457,67 +466,19 @@ function enrichSymbolStrokes(
         && Math.abs(s.x2! - s.x1!) > 40
       );
       if (hasTopBar) {
-        // Tiny serif caps at the bar ends.
         extras.push({ type: 'line', x1: 8, y1: 22, x2: 8, y2: 28, weight: accent });
         extras.push({ type: 'line', x1: 92, y1: 22, x2: 92, y2: 28, weight: accent });
       } else {
         extras.push({ type: 'line', x1: 10, y1: 24, x2: 90, y2: 24, weight: 'thick' });
       }
-      // Subscript matra — small downward curl below the baseline.
-      extras.push({
-        type: 'curve',
-        x1: 38 + j(), y1: 90,
-        x2: 62 + j(), y2: 90,
-        cx: 50 + j(), cy: 96,
-        weight: accent,
-      });
-      // Anusvara dot above the bar.
-      extras.push({
-        type: 'mark', shape: 'crescent',
-        cx: 50 + j(2), cy: 12 + j(),
-        r: 2.2, weight: 'thick',
-      });
       break;
     }
     case 'arabic': {
-      // Layered Naskh-style ornament: harakat (vowel mark) above OR below,
-      // a separate i'jam dot-cluster, and a short kashida-style baseline
-      // extension to give the glyph a flowing "connected to the next
-      // letter" feel.
-      const above = rnd() < 0.6;
-      extras.push({
-        type: 'mark',
-        shape: above ? 'tick' : 'crescent',
-        cx: 50 + j(8),
-        cy: above ? 22 + j() : 84 + j(),
-        r: 2.6, weight: 'thick',
-      });
-      // Shadda mini-tick (gemination) — small chevron stacked above.
-      extras.push({
-        type: 'mark', shape: 'wedge',
-        cx: 30 + j(4), cy: 18 + j(),
-        r: 2.0, weight: 'thick',
-      });
-      // I'jam dot-cluster — 1, 2, or 3 marks below the baseline (like
-      // ب ي ت ث distinguishing dots).
-      const dotCount = 1 + Math.floor(rnd() * 3);
-      for (let i = 0; i < dotCount; i++) {
-        extras.push({
-          type: 'mark', shape: 'teardrop',
-          cx: 64 + (i - (dotCount - 1) / 2) * 5 + j(0.5),
-          cy: 78 + j(0.6),
-          r: 1.8, weight: 'thick',
-        });
-      }
-      // Kashida baseline extension — a short curved tail off the right
-      // side, suggesting connection.
-      extras.push({
-        type: 'curve',
-        x1: 86 + j(0.5), y1: 60 + j(),
-        x2: 96 + j(0.5), y2: 56 + j(),
-        cx:  92 + j(0.5), cy: 62 + j(),
-        weight: 'thin',
-      });
+      // Arabic enrichment is intentionally minimal now. The user asked for
+      // the floating harakat marks, shadda wedges, i'jam dot-clusters and
+      // kashida baseline tails to be removed for middle-eastern glyphs, so
+      // this family adds no extra ornament. The body shape itself carries
+      // the consonant identity.
       break;
     }
     case 'slavic': {
@@ -1755,9 +1716,15 @@ function indicChar(tpl: number, rnd: () => number): TStroke[] {
   const d = () => v(0, 2.5, rnd);
   const topBar = (x1=10, x2=90): TStroke =>
     ({ type:'line', x1: x1+d(), y1:26, x2: x2+d(), y2:26, weight:'thick' });
-  // small vowel-mark dot (chandrabindu / anusvara position)
-  const bindu = (cx: number, cy=14): TStroke =>
-    ({ type:'dot', cx: cx+d(), cy: cy+d(), r: 2.4, weight:'thick' });
+  // small vowel-mark dot (chandrabindu / anusvara position).
+  // The user asked for floating dots above/below middle-eastern glyphs to
+  // be removed. Rather than rewriting every template that references this
+  // helper, we keep the symbol in scope but make it emit a zero-impact
+  // marker that the renderer skips (r=0 dots are drawn as nothing visible).
+  // Existing call sites still type-check and the silhouette comes purely
+  // from the structural strokes (top bar + body shape).
+  const bindu = (_cx: number, _cy=14): TStroke =>
+    ({ type:'dot', cx: -100, cy: -100, r: 0, weight:'thin' });
   switch (tpl % 19) {
     case 0: return [ // क — top bar + central vertical + crescent
       topBar(),
@@ -1904,20 +1871,13 @@ function arabicChar(tpl: number, rnd: () => number): TStroke[] {
   //    instead of right-angle corners so the script doesn't look
   //    like a Latin alphabet pretending to be Arabic.
   const d = () => v(0, 3, rnd);
-  // Tight i'jam dot row — smaller radius, closer spacing, matches Naskh.
-  const dotRow = (n: number, cx: number, cy: number, gap = 6): TStroke[] => {
-    const result: TStroke[] = [];
-    // Center the cluster above/below the centroid of the body.
-    const startX = cx - ((n - 1) * gap) / 2;
-    for (let i = 0; i < n; i++) result.push({ type:'dot', cx: startX + i * gap + d(), cy: cy + d(), r: 1.9, weight:'thick' });
-    return result;
-  };
-  // i'jam triangle — tighter than before so it reads as ∴ not ∵ scattered.
-  const dotTriangle = (cx: number, cy: number): TStroke[] => [
-    { type:'dot', cx: cx - 3.5 + d(), cy: cy + 2.5 + d(), r: 1.8, weight:'thick' },
-    { type:'dot', cx: cx + 3.5 + d(), cy: cy + 2.5 + d(), r: 1.8, weight:'thick' },
-    { type:'dot', cx: cx       + d(), cy: cy - 2.5 + d(), r: 1.8, weight:'thick' },
-  ];
+  // i'jam dots intentionally suppressed. The user reported the floating
+  // dot clusters above/below middle-eastern glyphs as unwanted noise, so
+  // both helpers now return an empty stroke list. Existing call sites in
+  // the switch below still spread the result with `...dotRow(...)` and
+  // `...dotTriangle(...)`, which is a no-op when the arrays are empty.
+  const dotRow = (_n: number, _cx: number, _cy: number, _gap = 6): TStroke[] => [];
+  const dotTriangle = (_cx: number, _cy: number): TStroke[] => [];
   // Flowing baseline: cubic curve with a gentle dip and a kashida-style
   // tail-down at the right exit. The two control points create a soft S
   // (entry hook up, exit hook down-right) which is what gives Arabic its
@@ -3946,15 +3906,11 @@ function composeForStyle(
         out.push({ type: 'line', x1, y1: y, x2, y2: y + (rnd() < 0.5 ? 1 : -1), weight: 'thick' });
       }
       out.push(...body);
-      // Vowel diacritic position deterministically rotates through 4 slots
-      // (above / below / right / left to match real Brahmic matras).
-      const variant = Math.floor(rnd() * 4);
-      const vowel: ConlangStroke =
-        variant === 0 ? { type: 'mark', shape: 'tick',     cx: 50, cy: hasShirorekha ? 4 : 6, r: 2 } :
-        variant === 1 ? { type: 'mark', shape: 'crescent', cx: 50, cy: 96, r: 3 } :
-        variant === 2 ? { type: 'mark', shape: 'bar',      cx: 96, cy: 50, r: 3 } :
-                        { type: 'mark', shape: 'crescent', cx: 4,  cy: 50, r: 3 };
-      out.push(vowel);
+      // Floating vowel diacritics (matras / anusvara) intentionally omitted
+      // here. The user reported these as stray "extra symbols" hovering above
+      // and around middle-eastern (Indic) glyphs, so the abugida composer
+      // now only lays down the canonical shirorekha headline and the body
+      // strokes; the consonant shape itself carries the identity.
       return out;
     }
     case 'devanagari': {
@@ -3984,47 +3940,18 @@ function composeForStyle(
       // Body strokes pushed below the headline so they descend FROM it,
       // matching how real Devanagari letters hang off the bar.
       out.push(...body);
-      // 2. Canonical matra rotates through four real Devanagari positions.
-      const matra = Math.floor(rnd() * 4);
-      if (matra === 0) {
-        // ि — pre-base curl on the left, hooking up over the headline.
-        out.push({ type: 'curve', x1: 8,  y1: 78, x2: 8,  y2: 10, cx: -2, cy: 44, weight: 'medium' });
-        out.push({ type: 'line',  x1: 8,  y1: 6,  x2: 14, y2: 6,                  weight: 'medium' });
-      } else if (matra === 1) {
-        // े — short vertical above the shirorekha.
-        out.push({ type: 'line',  x1: 50, y1: 0,  x2: 50, y2: 8,  weight: 'medium' });
-      } else if (matra === 2) {
-        // ो — top-right hook + post-base vertical.
-        out.push({ type: 'line',  x1: 92, y1: 12, x2: 92, y2: 78, weight: 'medium' });
-        out.push({ type: 'curve', x1: 86, y1: 4,  x2: 96, y2: 4,  cx: 91, cy: -1, weight: 'medium' });
-      } else {
-        // ा — plain post-base vertical on the right.
-        out.push({ type: 'line',  x1: 92, y1: 12, x2: 92, y2: 82, weight: 'medium' });
-      }
-      // 3. Optional bottom dot — anusvara/nukta texture (~30%).
-      if (rnd() < 0.3) {
-        const cx = 30 + Math.floor(rnd() * 40);
-        out.push({ type: 'mark', shape: 'dot', cx, cy: 96, r: 1.6 });
-      }
+      // Floating matras (vowel signs) and anusvara/nukta dots intentionally
+      // omitted; the user asked for the stray symbols around middle-eastern
+      // glyphs to go away. The bold shirorekha headline above still gives
+      // every glyph its unmistakable Devanagari silhouette.
       return out;
     }
     case 'abjad': {
-      // Arabic/Hebrew: 1-3 small i'jam dots above OR below the consonant
-      // body to disambiguate it. Persian/Arabic family slightly biased
-      // above; Hebrew/Aramaic biased below (nikud-style).
-      const aboveBias = hasAny(['hebrew','aramaic','syriac','phoenician']) ? 0.35 : 0.7;
-      const above = rnd() < aboveBias;
-      const y = above ? 6 : 96;
-      const dotCount = 1 + Math.floor(rnd() * 3); // 1, 2, or 3
-      const xs = dotCount === 1 ? [50] : dotCount === 2 ? [38, 62] : [32, 50, 68];
-      const dots: ConlangStroke[] = xs.map(x => ({
-        type: 'mark', shape: 'diamond', cx: x, cy: y, r: 2,
-      }));
-      // Optional shadda-style wedge (gemination) — uncommon ornament.
-      const shadda: ConlangStroke[] = rnd() < 0.3
-        ? [{ type: 'mark', shape: 'wedge', cx: 50, cy: above ? 14 : 88, r: 2 }]
-        : [];
-      return [...strokes, ...dots, ...shadda];
+      // Arabic / Hebrew consonant body. The user asked for the floating
+      // i'jam / nikud dots and shadda wedges to be removed for middle-eastern
+      // glyphs, so this style now passes the body through untouched. The
+      // consonant shape itself carries the identity.
+      return strokes;
     }
     case 'featural': {
       // Hangul-style block: square frame around the body composed of 4
@@ -4796,12 +4723,31 @@ export function generateSymbolSemanticsDeterministic(
   // Distribute categories roughly evenly, walking through CATEGORIES
   const out: Array<{ romanization: string; meaning: string; phoneme: string; ttsText: string; category: string }> = [];
   const meaningPickedPerCat = new Map<string, Set<number>>();
+  // Track real-word meanings already taken so two symbols don't both claim
+  // "king" just because the bank yielded the syllable twice.
+  const realMeaningsUsed = new Set<string>();
+  const me = hasMiddleEasternInspiration(inspirations);
   for (let i = 0; i < count; i++) {
     const [rom, tts, ph] = picked[i] ?? PHONEMES_DEFAULT[i % PHONEMES_DEFAULT.length];
     const category = CATEGORIES[i % CATEGORIES.length];
     const pool = MEANINGS[category];
     if (!meaningPickedPerCat.has(category)) meaningPickedPerCat.set(category, new Set());
     const usedSet = meaningPickedPerCat.get(category)!;
+
+    // For middle-eastern inspirations, prefer the REAL meaning of the picked
+    // syllable so e.g. "raja" maps to "king" instead of "tenderness". When the
+    // real meaning is already taken (the bank repeated the same real word) we
+    // fall through to the random pool so every symbol still ends up with a
+    // unique meaning slot.
+    if (me) {
+      const real = lookupMeaningByRoman(rom, inspirations);
+      if (real && !realMeaningsUsed.has(real.english)) {
+        realMeaningsUsed.add(real.english);
+        out.push({ romanization: rom, meaning: real.english, phoneme: ph, ttsText: tts, category });
+        continue;
+      }
+    }
+
     let mIdx = Math.floor(rnd() * pool.length);
     let tries = 0;
     while (usedSet.has(mIdx) && tries < pool.length) { mIdx = (mIdx + 1) % pool.length; tries++; }
@@ -5241,6 +5187,7 @@ function buildConlangWord(
   pos: string,
   level: number,
   toneClass: ToneClass = 'plain',
+  inspirations: string[] = [],
 ): { word: string; pronunciation: string; symbolIds: string[] } {
   if (symbols.length === 0) {
     return { word: english, pronunciation: english.toUpperCase(), symbolIds: [] };
@@ -5248,6 +5195,38 @@ function buildConlangWord(
 
   const seed = hashString(english + ':' + level + ':' + toneClass);
   const rnd = mulberry32(seed);
+
+  // Real-word override for middle-eastern inspirations. When the user picked
+  // Hindi / Sanskrit / Urdu / Arabic / Hebrew / Persian (or a mix), use the
+  // actual translation of the English source word instead of stitching
+  // random symbol syllables. The symbol IDs are then resolved by matching
+  // the real word's syllables against existing alphabet entries (longest
+  // prefix wins) so the dictionary entry still has glyphs to render.
+  if (hasMiddleEasternInspiration(inspirations)) {
+    // Rotate the language pick by hashing the English word so a Hindi+Arabic
+    // mix yields a real mix instead of always defaulting to Hindi.
+    const rotation = hashString(english) >>> 0;
+    const real = lookupRealWord(english, inspirations, rotation);
+    if (real) {
+      const realSyllables = syllabifyRom(real.rom);
+      const tonified = applyTonesToSyllables(realSyllables, toneClass, 0, seed);
+      // Map each syllable to the closest existing symbol so the entry still
+      // renders glyphs. Match priority: exact rom, then startsWith on the
+      // syllable's first letter, then the first symbol as a last resort.
+      const ids: string[] = realSyllables.map(syl => {
+        const exact = symbols.find(s => s.romanization.toLowerCase() === syl.toLowerCase());
+        if (exact) return exact.id;
+        const head = syl.charAt(0).toLowerCase();
+        const start = symbols.find(s => s.romanization.toLowerCase().startsWith(head));
+        return (start ?? symbols[0]).id;
+      });
+      return {
+        word: real.rom,
+        pronunciation: tonified.join('-'),
+        symbolIds: ids,
+      };
+    }
+  }
 
   // Number of syllables based on POS and length:
   //   short function words → 1 syllable
@@ -5436,7 +5415,7 @@ export async function generateDictionary(
       if (l6Kept >= MASSIVE_DICT_CAP) { l6Dropped++; continue; }
       l6Kept++;
     }
-    const built = buildConlangWord(hsk.en, symbols, hsk.pos, hsk.level, toneClass);
+    const built = buildConlangWord(hsk.en, symbols, hsk.pos, hsk.level, toneClass, inspirations);
 
     levelCounters[hsk.level] = (levelCounters[hsk.level] ?? 0) + 1;
     const idNum = String(levelCounters[hsk.level]).padStart(4, '0');
@@ -5485,6 +5464,7 @@ export function buildDictionaryPage(
   offset: number,
   limit: number,
   search: string,
+  inspirations: string[] = [],
 ): { entries: DictionaryEntry[]; total: number; offset: number; limit: number } {
   // Filter by search first so `total` reflects matches, not the raw pool size.
   let filtered: HskWord[] = derived;
@@ -5505,7 +5485,7 @@ export function buildDictionaryPage(
   const entries: DictionaryEntry[] = [];
   for (let i = 0; i < slice.length; i++) {
     const hsk = slice[i];
-    const built = buildConlangWord(hsk.en, symbols, hsk.pos, 6, toneClass);
+    const built = buildConlangWord(hsk.en, symbols, hsk.pos, 6, toneClass, inspirations);
     // Stable ID derived from the English word so repeat fetches return
     // the same id (and React's `key={entry.id}` stays stable across pages).
     const id = `wx${hashString(hsk.en).toString(36)}`;
@@ -5669,7 +5649,7 @@ export function translateText(text: string, data: ConlangStudioData): Translated
     // This guarantees "all words are translated" — no more letter-soup fallback
     // unless the studio truly has no symbols to compose from.
     if (!match && data.symbols.length > 0 && autoGenCount < MAX_AUTO_GEN) {
-      const generated = buildConlangWord(key, data.symbols, 'noun', 3, toneClass);
+      const generated = buildConlangWord(key, data.symbols, 'noun', 3, toneClass, data.inspirations ?? []);
       // Stable, collision-free ID: deterministic from the English source word
       // (so re-translating the same text never creates duplicates) plus a
       // length suffix to handle the rare case of a hash collision.

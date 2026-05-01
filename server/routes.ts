@@ -2678,6 +2678,7 @@ export async function registerRoutes(
         const toneClass = pickToneClass(data.inspirations, data.toneLanguage);
         const page = buildDictionaryPage(
           data.symbols, toneClass, getDerivedWordlist(), offset, limit, search,
+          data.inspirations ?? [],
         );
         res.json(page);
       } catch (e: any) { res.status(500).json({ error: e.message }); }

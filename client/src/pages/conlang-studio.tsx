@@ -3320,17 +3320,17 @@ export default function ConlangStudioPage() {
             </div>
           </div>
           {(studio.dictionary?.length ?? 0) > 0 && (
-            <div className="px-4 py-2 border-b border-border/30 flex flex-wrap gap-2 shrink-0 items-center">
-              <div className="flex items-center gap-1.5 flex-1 min-w-36">
-                <Search className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+            <div className="px-4 py-3 border-b border-border/30 flex flex-wrap gap-2 shrink-0 items-center">
+              <div className="flex items-center gap-2 flex-1 min-w-36">
+                <Search className="h-4 w-4 text-muted-foreground shrink-0" />
                 <input value={dictSearch} onChange={e => setDictSearch(e.target.value)}
-                  placeholder="Search…" className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/50"
+                  placeholder="Search…" className="flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground/50"
                   data-testid="input-dict-search" />
               </div>
               <div className="flex gap-1.5 flex-wrap">
                 {(["all",1,2,3,4,5,6] as const).map(lvl => (
                   <button key={lvl} onClick={() => setDictLevel(lvl)}
-                    className={`px-2.5 py-1 rounded-full text-xs border transition-all ${
+                    className={`px-3 py-1.5 rounded-full text-sm border transition-all ${
                       dictLevel === lvl ? "bg-violet-500 text-white border-violet-500" : "border-border text-muted-foreground hover:border-violet-400/40"
                     }`} data-testid={`btn-level-${lvl}`}>
                     {lvl === "all" ? "All" : `L${lvl}`}
@@ -3364,19 +3364,19 @@ export default function ConlangStudioPage() {
                       const showGlyphs = viewMode !== "roman" && glyphs.length > 0;
                       const showRoman  = viewMode !== "glyphs" || glyphs.length === 0;
                       return (
-                      <div key={entry.id} className="flex items-start gap-3 p-3 rounded-xl border border-border/40 bg-card/50 hover:border-violet-400/30 transition-all cursor-pointer"
+                      <div key={entry.id} className="flex items-start gap-3 p-4 rounded-xl border border-border/40 bg-card/50 hover:border-violet-400/30 transition-all cursor-pointer"
                         onClick={() => speak(ttsForEntry(entry.pronunciation, entry.symbolIds, symbolMap), ttsLang)} data-testid={`dict-${entry.id}`}>
-                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded mt-0.5 shrink-0 ${LEVEL_COLORS[entry.level] ?? "bg-muted text-muted-foreground"}`}>
+                        <span className={`text-xs font-bold px-2 py-1 rounded mt-0.5 shrink-0 ${LEVEL_COLORS[entry.level] ?? "bg-muted text-muted-foreground"}`}>
                           L{entry.level}
                         </span>
                         <div className="flex-1 min-w-0">
                           {showGlyphs && (
-                            <div className="flex items-end gap-0.5 flex-wrap mb-1 leading-none" data-testid={`glyphs-${entry.id}`}>
+                            <div className="flex items-end gap-1 flex-wrap mb-2 leading-none" data-testid={`glyphs-${entry.id}`}>
                               {glyphs.map((sym, i) => (
                                 <InlineGlyph
                                   key={`${entry.id}-g${i}`}
                                   symbol={sym}
-                                  size={28}
+                                  size={44}
                                   onClick={() => setSym(sym)}
                                   testId={`glyph-${entry.id}-${i}`}
                                 />
@@ -3385,15 +3385,15 @@ export default function ConlangStudioPage() {
                           )}
                           {showRoman && (
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-mono font-semibold text-sm text-violet-400">{entry.word}</span>
-                              <span className="text-[10px] text-muted-foreground">{entry.pronunciation}</span>
-                              <span className="text-[10px] text-muted-foreground/50">{entry.partOfSpeech}</span>
+                              <span className="font-mono font-semibold text-lg text-violet-400">{entry.word}</span>
+                              <span className="text-sm text-muted-foreground">{entry.pronunciation}</span>
+                              <span className="text-sm text-muted-foreground/60">{entry.partOfSpeech}</span>
                             </div>
                           )}
-                          <div className="text-sm mt-0.5">{entry.english}</div>
+                          <div className="text-base mt-1">{entry.english}</div>
                           {entry.example?.conlang && (
                             <div
-                              className="text-xs text-muted-foreground mt-1 cursor-pointer"
+                              className="text-sm text-muted-foreground mt-2 cursor-pointer"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 speakConlangSentence(entry.example!.conlang, wordLookup, symbolMap, ttsLang);
@@ -3407,14 +3407,14 @@ export default function ConlangStudioPage() {
                                 ttsLang={ttsLang}
                                 onGlyphClick={setSym}
                                 testId={`dict-example-sentence-${entry.id}`}
-                                glyphSize={18}
+                                glyphSize={26}
                                 viewMode={viewMode}
                               />
-                              <div className="italic mt-0.5">{entry.example.english}</div>
+                              <div className="italic mt-1">{entry.example.english}</div>
                             </div>
                           )}
                         </div>
-                        <Volume2 className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0 mt-1" />
+                        <Volume2 className="h-4 w-4 text-muted-foreground/30 shrink-0 mt-1" />
                       </div>
                     );})}
                   </div>
