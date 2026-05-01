@@ -1,24 +1,205 @@
 {
-  "id": "studio-1777635686516",
-  "languageName": "Solith",
-  "languageDescription": "Solith surges with coiled anticipation in its subject-object-verb cascades, layering essences into resonant clusters that erupt in verb-forged clarity, evoking the bloom of fractal nebulae.",
-  "inspirations": [],
-  "scriptStyle": "featural",
+  "id": "studio-1777637085922",
+  "languageName": "WithInsp",
+  "languageDescription": "",
+  "inspirations": [
+    "Hindi",
+    "Sanskrit"
+  ],
+  "scriptStyle": "devanagari",
   "wordOrder": "SOV",
   "toneLanguage": false,
-  "phonologyNotes": "Plosives fracture into liquid glides amid expansive rounded vowels, pulsing with a subterranean thrum that builds and dissipates like geothermal vents in cosmic stone.",
-  "ttsLang": "ko-KR",
-  "symbols": [],
+  "phonologyNotes": "",
+  "ttsLang": "hi-IN",
+  "symbols": [
+    {
+      "id": "sym-000",
+      "romanization": "shak",
+      "meaning": "flower",
+      "phoneme": "/ʃak/",
+      "ttsText": "shahk",
+      "category": "nature",
+      "strokes": [
+        {
+          "type": "line",
+          "x1": -2,
+          "y1": 10,
+          "x2": 97,
+          "y2": 10,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 50.427299989442766,
+          "y1": 26.240000000000002,
+          "x2": 50.521483345650104,
+          "y2": 77.72,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 22.38878333509287,
+          "y1": 53.96,
+          "x2": 75.42878333509287,
+          "y2": 53.96,
+          "weight": "thin"
+        },
+        {
+          "type": "mark",
+          "cx": -100.32937506598273,
+          "cy": -98.5,
+          "r": 1.4,
+          "weight": "thin",
+          "shape": "bar"
+        }
+      ],
+      "svgPath": "M -2.00,10.18 C 29.18,9.01 60.38,11.20 98.10,9.84 M 50.27,26.24 C 51.68,42.97 52.18,60.11 50.66,78.82 M 22.39,54.19 C 37.95,55.15 56.94,53.12 76.53,54.37 M -104.81,-98.50 L -95.85,-98.50"
+    },
+    {
+      "id": "sym-001",
+      "romanization": "khel",
+      "meaning": "stand",
+      "phoneme": "/kʰel/",
+      "ttsText": "khel",
+      "category": "action",
+      "strokes": [
+        {
+          "type": "line",
+          "x1": 3,
+          "y1": 11,
+          "x2": 98,
+          "y2": 11,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 28.93608332453564,
+          "y1": 30.2,
+          "x2": 42.78878333509287,
+          "y2": 53.96,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 39.72878333509287,
+          "y1": 53.96,
+          "x2": 29.101483345650106,
+          "y2": 77.72,
+          "weight": "medium"
+        },
+        {
+          "type": "line",
+          "x1": 58.516083324535636,
+          "y1": 30.2,
+          "x2": 69.30878333509287,
+          "y2": 53.96,
+          "weight": "thin"
+        },
+        {
+          "type": "line",
+          "x1": 72.36878333509287,
+          "y1": 53.96,
+          "x2": 57.661483345650105,
+          "y2": 77.72,
+          "weight": "thin"
+        }
+      ],
+      "svgPath": "M 3.00,11.02 C 33.86,10.24 67.69,10.04 99.10,11.26 M 28.90,30.24 C 32.93,37.55 38.03,46.97 42.96,54.56 M 39.93,53.96 C 35.47,61.90 31.97,69.26 28.92,78.24 M 58.36,30.18 C 62.63,37.26 64.82,46.91 69.27,54.49 M 72.35,53.91 C 67.07,60.05 64.40,70.11 57.04,78.09"
+    },
+    {
+      "id": "sym-002",
+      "romanization": "shukriydhar",
+      "meaning": "meaning",
+      "phoneme": "/ʃukɾijadʱaɾ/",
+      "ttsText": "shook-ree-yah-dhahr",
+      "category": "concept",
+      "strokes": [
+        {
+          "type": "line",
+          "x1": 1,
+          "y1": 9,
+          "x2": 98,
+          "y2": 9,
+          "weight": "thick"
+        },
+        {
+          "type": "curve",
+          "x1": 28.93608332453564,
+          "y1": 30.2,
+          "x2": 70.9214833456501,
+          "y2": 77.72,
+          "cx": 75.71364999472138,
+          "cy": 38.120000000000005,
+          "cx2": 31.28391667546436,
+          "cy2": 69.8,
+          "weight": "medium"
+        },
+        {
+          "type": "mark",
+          "cx": -100.32937506598273,
+          "cy": -98.5,
+          "r": 1.4,
+          "weight": "thin",
+          "shape": "bar"
+        }
+      ],
+      "svgPath": "M 1.00,9.03 C 32.53,10.27 68.13,7.94 99.10,9.22 M 28.61,30.00 C 76.89,37.70 31.00,69.08 70.91,78.10 M -104.81,-98.50 L -95.85,-98.50"
+    },
+    {
+      "id": "sym-003",
+      "romanization": "merashakti",
+      "meaning": "grief",
+      "phoneme": "/meɾaːʃakti/",
+      "ttsText": "meh-rah-shahk-tee",
+      "category": "emotion",
+      "strokes": [
+        {
+          "type": "line",
+          "x1": 2,
+          "y1": 9,
+          "x2": 97,
+          "y2": 9,
+          "weight": "thick"
+        },
+        {
+          "type": "line",
+          "x1": 36.147299989442764,
+          "y1": 26.240000000000002,
+          "x2": 36.20587501319654,
+          "y2": 79.7,
+          "weight": "medium"
+        },
+        {
+          "type": "curve",
+          "x1": 35.64878333509287,
+          "y1": 53.96,
+          "x2": 82.10587501319654,
+          "y2": 79.7,
+          "cx": 82.64,
+          "cy": 50,
+          "weight": "medium"
+        },
+        {
+          "type": "mark",
+          "cx": -100.32937506598273,
+          "cy": -98.5,
+          "r": 1.4,
+          "weight": "thin",
+          "shape": "bar"
+        }
+      ],
+      "svgPath": "M 2.00,8.89 C 32.19,10.32 71.09,7.52 98.10,9.42 M 35.89,26.24 C 35.53,43.04 38.41,65.08 36.65,80.80 M 35.63,54.26 Q 83.14,48.56 82.52,79.60 M -104.81,-98.50 L -95.85,-98.50"
+    }
+  ],
   "grammar": [],
   "particles": [],
   "syntaxGuide": null,
   "dictionary": [],
-  "status": "symbols",
-  "createdAt": 1777635686516,
-  "lastModified": 1777635699628,
+  "status": "grammar",
+  "createdAt": 1777637085922,
+  "lastModified": 1777637086050,
   "handwrittenPathsVersion": 1,
-  "ttsLangPinned": true,
-  "scriptName": "Virellae",
-  "scriptModifier": "plain",
-  "scriptDescription": "Virellae manifests as nested lattices of radiant spokes and hollowed orbits, each glyph a self-contained vortex of strokes that hum with implied rotation and crystalline tension."
+  "ttsLangPinned": false,
+  "regenSeed": 1,
+  "glyphComplexityVersion": 8
 }

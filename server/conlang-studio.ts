@@ -133,8 +133,12 @@ export interface ConlangStudioData {
  *  stave + branches for runic, block frame for featural, etc.).
  *  v6: re-compile every existing svgPath through the updated
  *  `compileSvgPath` so big hollow placeholder rings/loops are converted
- *  into stylized petal-clusters and open curls. */
-export const GLYPH_COMPLEXITY_VERSION = 7;
+ *  into stylized petal-clusters and open curls.
+ *  v7: invent-from-scratch alphabets (no inspirations) skip composeForStyle
+ *  and applyScriptModifier, and rotate through the full family pool per
+ *  glyph index so every glyph reads as its own unique hand-drawn shape
+ *  with no shared frame or ornament. */
+export const GLYPH_COMPLEXITY_VERSION = 8;
 
 // ── Persistence ────────────────────────────────────────────────────────────
 
@@ -745,9 +749,23 @@ function migrateEnrichSymbols(data: ConlangStudioData): ConlangStudioData {
     // v6→v7: if Eva's design has set a `scriptModifier`, apply it to every
     // symbol so the alphabet picks up Eva's signature ornament. If no
     // modifier is set this is a no-op (data.scriptModifier === undefined).
-    if (fromVersion < 7 && data.scriptModifier) {
+    // Skip when the studio has zero inspirations (Eva-original / invent-
+    // from-scratch mode): those alphabets must read as fully unique
+    // hand-drawn glyphs with no shared decorative ornament.
+    const hasInspirations = Array.isArray(data.inspirations) && data.inspirations.length > 0;
+    if (fromVersion < 7 && data.scriptModifier && hasInspirations) {
       const symRng = seededRng(idx * 7919 + 42017 + (sym.id.length * 251));
       next = applyScriptModifier(next, data.scriptModifier, symRng);
+    }
+    // v7→v8: re-render every glyph in invent-from-scratch alphabets through
+    // generateSymbolSVG so they pick up the new per-glyph family rotation
+    // (and lose any shared frame / ornament that was baked into earlier
+    // versions). For inspired alphabets this branch is a no-op so existing
+    // languages keep their established look.
+    if (fromVersion < 8 && !hasInspirations) {
+      const regen = generateSymbolSVG(idx, inspirations, scriptStyle, data.scriptModifier, data.regenSeed ?? 0);
+      next = regen.strokes;
+      return { ...sym, strokes: next, svgPath: regen.svgPath };
     }
     return { ...sym, strokes: next, svgPath: compileSvgPath(next) };
   });
@@ -3804,6 +3822,37 @@ export function generateSymbolSVG(
     strokes = orderedFamilies[index % orderedFamilies.length](tpl, rnd);
   } else {
     strokes = latinChar(tpl, rnd);
+  }
+
+  // Eva-original / invent-from-scratch mode: when the user picked NO real
+  // inspirations, Eva is inventing the language. The user reported that
+  // shared structural frames (the top "shirorekha" bar, the block square,
+  // the cartouche, etc.) plus the signature ornament made every glyph
+  // look like a slight variation of the same letter. They want each
+  // invented glyph to read as its OWN unique hand-drawn shape.
+  //
+  // To do that, in invent-from-scratch mode we:
+  //   1. Override the family pick with a per-glyph rotation through the
+  //      entire generator pool, so glyph 0 might be cjk-derived, glyph 1
+  //      indic-derived, glyph 2 runic-derived, etc. Each glyph effectively
+  //      gets its own "font" instead of all sharing one tradition.
+  //   2. Skip composeForStyle entirely (no shared top bar / frame).
+  //   3. Skip applyScriptModifier entirely (no orbital, V-chevrons, dots,
+  //      tendrils repeating across glyphs).
+  // The handwritten wobble in compileSvgPath still applies, so each glyph
+  // looks pen-drawn instead of geometric.
+  const isInventFromScratch = !inspirations || inspirations.length === 0;
+  if (isInventFromScratch) {
+    const inventionPool: ((t: number, r: () => number) => ConlangStroke[])[] = [
+      cjkChar, indicChar, arabicChar, slavicChar, runicChar,
+      celticChar, polynesianChar, africanChar, seasiaChar, latinChar,
+    ];
+    const slot = ((index + Math.floor(regenSalt / 1000)) % inventionPool.length + inventionPool.length) % inventionPool.length;
+    const slotRng = seededRng(index * 7919 + slot * 31337 + regenSalt + 17);
+    strokes = inventionPool[slot](tpl, slotRng);
+    strokes = applyStyleHint(strokes, hint);
+    strokes = applyScriptComplexity(strokes, scriptStyle);
+    return { strokes, svgPath: compileSvgPath(strokes) };
   }
 
   // Overflow-round transform: alphabet > template count, so without this
