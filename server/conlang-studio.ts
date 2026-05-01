@@ -2009,9 +2009,15 @@ function arabicChar(tpl: number, rnd: () => number): TStroke[] {
       // Inner hamza-style mark (the small ء sitting in the cup of the kaf).
       { type:'curve', x1:38+d(), y1:38, x2:50+d(), y2:46, cx:46+d(), cy:36, cx2:50+d(), cy2:42, weight:'thin' },
     ];
-    case 15: return [ // ل / لا — tall hook descender
-      { type:'line', x1:30+d(), y1:18, x2:30+d(), y2:60, weight:'thick' },
-      { type:'arc', cx:46+d(), cy:60, r:16, startAngle:90, endAngle:270, weight:'thick' },
+    case 15: return [ // Aramaic ܛ-style — slanted body with top crown loop and inner tick
+      // Replaces the previous lam (vertical + c-hook at bottom). The user
+      // reported that exact "straight line + c" silhouette as visually
+      // unwanted, so we use a different distinctive Semitic form: a
+      // slanted main stroke that opens into a small crown loop at the top
+      // and carries an interior tick midway down for ornament weight.
+      { type:'curve', x1:34+d(), y1:30, x2:62+d(), y2:78, cx:38+d(), cy:54, cx2:54+d(), cy2:72, weight:'thick' },
+      { type:'arc',  cx:42+d(), cy:26, r:10, startAngle:-200, endAngle:20, weight:'medium' },
+      { type:'line', x1:46+d(), y1:54, x2:58+d(), y2:50, weight:'thin' },
     ];
     case 16: return [ // م — circle on the line + tail
       { type:'loop', cx:36+d(), cy:54, r:12, weight:'thick' },
