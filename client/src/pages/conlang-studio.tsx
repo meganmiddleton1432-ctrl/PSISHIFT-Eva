@@ -15,7 +15,7 @@ import {
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
   Zap, Atom, AlertTriangle, ChevronDown, ChevronUp, Keyboard, Mic,
   MessageCircle, Hash, Play, Square, FileDown, Library, Quote, Brain, Dice5,
-  Trash2, PanelLeftClose, PanelLeftOpen, Save, AudioLines,
+  Trash2, PanelLeftClose, PanelLeftOpen, Save, AudioLines, Lock,
 } from "lucide-react";
 import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
 import {
@@ -1509,6 +1509,29 @@ function SavedLanguagesSidebar({
     }
   };
 
+  const togglePublic = async (entry: ServerSavedLanguage) => {
+    if (!isAuthenticated) {
+      toast({ title: "Sign in to publish", description: "Public Explore listings require an account.", variant: "destructive" });
+      return;
+    }
+    const next = !entry.isPublic;
+    try {
+      const r = await apiRequest("PATCH", `/api/saved-conlangs/${encodeURIComponent(entry.id)}`, { isPublic: next });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data?.error ?? `HTTP ${r.status}`);
+      qc.invalidateQueries({ queryKey: ["/api/saved-conlangs"] });
+      qc.invalidateQueries({ queryKey: ["/api/saved-conlangs/explore"] });
+      toast({
+        title: next ? `Published "${entry.name}"` : `Unpublished "${entry.name}"`,
+        description: next
+          ? "Now visible in the Explore tab for everyone."
+          : "Removed from Explore. Still saved in your library.",
+      });
+    } catch (e: any) {
+      toast({ title: "Couldn't update visibility", description: e?.message ?? String(e), variant: "destructive" });
+    }
+  };
+
   const deleteEntry = async (id: string) => {
     if (!isAuthenticated) {
       try {
@@ -1686,6 +1709,22 @@ function SavedLanguagesSidebar({
                   </div>
                 </div>
                 {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-400" />}
+                {!isLoading && section === "mine" && isAuthenticated && (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className={`h-6 w-6 shrink-0 ${
+                      entry.isPublic
+                        ? "text-emerald-400 hover:bg-emerald-500/15"
+                        : "opacity-60 group-hover:opacity-100 hover:bg-violet-500/15 hover:text-violet-300"
+                    }`}
+                    onClick={(e) => { e.stopPropagation(); togglePublic(entry); }}
+                    data-testid={`button-toggle-public-${entry.id}`}
+                    title={entry.isPublic ? "Public — click to unlist from Explore" : "Private — click to publish to Explore"}
+                  >
+                    {entry.isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                  </Button>
+                )}
                 {!isLoading && section === "mine" && (
                   <Button
                     size="icon"

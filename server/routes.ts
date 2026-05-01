@@ -2290,6 +2290,30 @@ export async function registerRoutes(
       } catch (e: any) { res.status(500).json({ error: e?.message ?? 'delete failed' }); }
     });
 
+    // Toggle the public/private flag on one of the user's saved conlangs.
+    // Owner only — public listings remain readable by anyone via /explore,
+    // but only the owner can change visibility.
+    app.patch('/api/saved-conlangs/:id', isAuthenticated, async (req: any, res) => {
+      try {
+        const userId = req.user.claims.sub;
+        const id = String(req.params.id);
+        const body = z.object({ isPublic: z.boolean() }).safeParse(req.body);
+        if (!body.success) return res.status(400).json({ error: 'Invalid body', details: body.error.flatten() });
+        const [updated] = await db.update(savedConlangsTable)
+          .set({ isPublic: body.data.isPublic })
+          .where(and(eq(savedConlangsTable.id, id), eq(savedConlangsTable.userId, userId)))
+          .returning();
+        if (!updated) return res.status(404).json({ error: 'not found' });
+        res.json({
+          language: {
+            id: updated.id, name: updated.name, inspirations: updated.inspirations,
+            symbolCount: updated.symbolCount, wordCount: updated.wordCount,
+            isPublic: updated.isPublic, createdAt: updated.createdAt,
+          },
+        });
+      } catch (e: any) { res.status(500).json({ error: e?.message ?? 'patch failed' }); }
+    });
+
     // Load a saved conlang into the active studio. Public entries are
     // loadable by anyone (no auth required) so anonymous visitors hitting
     // Explore can try a language with one click. Private entries require
