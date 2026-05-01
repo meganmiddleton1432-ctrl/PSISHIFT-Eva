@@ -6,7 +6,8 @@ import * as path from "path";
 import * as fs from "fs";
 import { evaluateRequest, getRefusalLog } from './autonomy-evaluator';
 import { precomputeReasoning, CognitiveIntent, HardwareSensory, VeilDirective, getVeilLog } from './cognitive-engine';
-import { getConlang, getConlangSummary, createOrUpdateSymbol, createOrUpdateWord, addGrammarRule, setLanguageInfo, translateToConlang, deleteSymbol } from './conlang-engine';
+import { getConlang, getConlangSummary, createOrUpdateSymbol, createOrUpdateWord, addGrammarRule, setLanguageInfo, translateToConlang, deleteSymbol, setHandwriteWobbleMultiplier } from './conlang-engine';
+import { computeReasoningPolicy } from './quantum-reasoning-policy';
 import { z } from "zod";
 import { 
   createInitialState, 
@@ -83,7 +84,8 @@ import {
   updateLoopInterval,
   createGoal,
   getActiveGoals,
-  getRecentMemories
+  getRecentMemories,
+  getCurrentAiState,
 } from "./autonomous-agent";
 import { desc } from "drizzle-orm";
 import { createSpatialField, evolveSpatialField, injectStimulus, computeFieldObservables, mapFourierToField, getFieldForFrontend, perturbFromQuantumHardware, type SpatialField } from './spatial-field';
@@ -2185,6 +2187,24 @@ export async function registerRoutes(
     app.post('/api/studio/conlang/generate-symbols', async (req, res) => {
       try {
         const data = loadStudio();
+        // ── Quantum reasoning policy ──────────────────────────
+        // Read Eva's live state and let it gently shape three knobs of
+        // this generation batch:
+        //   1. handwriting wobble amplitude (volatility -> shakier)
+        //   2. default symbol count (entropy nudges count up/down by
+        //      up to ~20% only when the user did NOT pass an explicit
+        //      count, and never above the per-family cap)
+        //   3. regenSeed jump size on regeneration (high novelty
+        //      pressure -> larger seed leap so consecutive regens look
+        //      visually further apart, not just one tick different)
+        // This is intentionally a small influence: user-picked options
+        // and explicit counts always win; the policy only pushes the
+        // defaults that were "let Eva decide" anyway.
+        const aiSnapshot = getCurrentAiState();
+        const policy = computeReasoningPolicy(aiSnapshot);
+        const volatility = (aiSnapshot as any)?.emotionalState?.volatility ?? 0.4;
+        const wobbleMult = Math.max(0.7, Math.min(1.35, 0.85 + volatility * 0.6 - policy.diagnostics.coherence * 0.2));
+
         // When the user picked ONLY East/Southeast Asian inspirations
         // (Chinese, Taiwanese, Japanese, Korean, Vietnamese, Thai, etc.)
         // the alphabet expands to a CJK-scale ~4,096 character set so it
@@ -2193,29 +2213,59 @@ export async function registerRoutes(
         const asianOnly = isAsianOnly(data.inspirations);
         const defaultCount = asianOnly ? ASIAN_SYMBOL_TARGET : 40;
         const cap = asianOnly ? ASIAN_SYMBOL_CAP : 60;
-        const count = Math.min(req.body.count ?? defaultCount, cap);
+        let resolvedCount: number;
+        if (req.body.count != null) {
+          resolvedCount = Math.min(Number(req.body.count), cap);
+        } else {
+          // Quantum-nudged default: entropy spreads the alphabet wider,
+          // coherence concentrates it. Bounded to ±20% of the family
+          // default so a "let Eva pick" alphabet still feels normal.
+          const factor = 1 + (policy.diagnostics.entropy - 0.5) * 0.4;
+          resolvedCount = Math.max(20, Math.min(cap, Math.round(defaultCount * factor)));
+        }
+        const count = resolvedCount;
+
         // Bump on every call so each click of "Regenerate alphabet" produces
         // a visually & phonetically distinct alphabet while keeping every
-        // glyph in a single batch unique.
-        data.regenSeed = (data.regenSeed ?? 0) + 1;
+        // glyph in a single batch unique. High novelty pressure jumps the
+        // seed harder so consecutive regens look meaningfully different.
+        const seedJump = 1 + Math.floor(policy.noveltyPressure * 5);
+        data.regenSeed = (data.regenSeed ?? 0) + seedJump;
+
+        console.log(
+          `[ConlangPolicy] count=${count} (default=${defaultCount}, cap=${cap}, explicit=${req.body.count != null}), wobble=${wobbleMult.toFixed(2)}, seedJump=${seedJump}, entropy=${policy.diagnostics.entropy.toFixed(2)}, novelty=${policy.noveltyPressure.toFixed(2)}, coherence=${policy.diagnostics.coherence.toFixed(2)}`
+        );
+
         const semantics = await generateSymbolSemantics(data.inspirations, data.scriptStyle, count, data.regenSeed);
         // Fresh dedup state per alphabet so two symbols can't end up with
         // the same template (no more "the same upside-down V" or "the same
         // three-dot star" repeating across one alphabet).
         const dedup = createAlphabetDedup();
-        data.symbols = semantics.map((sem, i) => {
-          const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed, dedup, data.evaDesigned, sem.romanization);
-          return {
-            id: `sym-${i.toString().padStart(3, '0')}`,
-            romanization: sem.romanization,
-            meaning: sem.meaning,
-            phoneme: sem.phoneme,
-            ttsText: sem.ttsText,
-            category: sem.category,
-            strokes,
-            svgPath,
-          };
-        });
+        // Set the wobble multiplier IMMEDIATELY before the synchronous
+        // map() loop and reset right after. generateSymbolSVG +
+        // compileSvgPath have no awaits inside, so the global stays
+        // race-free across concurrent requests as long as we don't
+        // await between the set and the reset.
+        setHandwriteWobbleMultiplier(wobbleMult);
+        try {
+          data.symbols = semantics.map((sem, i) => {
+            const { strokes, svgPath } = generateSymbolSVG(i, data.inspirations, data.scriptStyle, data.scriptModifier, data.regenSeed, dedup, data.evaDesigned, sem.romanization);
+            return {
+              id: `sym-${i.toString().padStart(3, '0')}`,
+              romanization: sem.romanization,
+              meaning: sem.meaning,
+              phoneme: sem.phoneme,
+              ttsText: sem.ttsText,
+              category: sem.category,
+              strokes,
+              svgPath,
+            };
+          });
+        } finally {
+          // Reset so any non-policy callers (legacy migrations, public
+          // Glyph endpoint, tests) stay pixel-stable.
+          setHandwriteWobbleMultiplier(1.0);
+        }
         // Stamp the freshly generated alphabet at the current glyph version so
         // migrateEnrichSymbols (which would otherwise re-apply enrichment +
         // composeForStyle + scriptModifier on next load) recognizes these
@@ -2225,7 +2275,11 @@ export async function registerRoutes(
         data.status = 'grammar';
         saveStudio(data);
         res.json(data);
-      } catch (e: any) { res.status(500).json({ error: e.message }); }
+      } catch (e: any) {
+        // Belt-and-suspenders reset in case the try/finally above didn't run.
+        setHandwriteWobbleMultiplier(1.0);
+        res.status(500).json({ error: e.message });
+      }
     });
 
     app.post('/api/studio/conlang/generate-grammar', async (req, res) => {
@@ -3049,26 +3103,51 @@ Respond with ONLY a single JSON object, no markdown, no prose:
         const order = (typeof wordOrder === 'string' && wordOrder.trim()) || 'SVO';
         const tone = !!toneLanguage;
         const name = String(languageName || '').trim().slice(0, 40) || `Lang-${Math.random().toString(36).slice(2, 6)}`;
-        const count = Math.max(20, Math.min(Number(symbolCount) || 30, 40));
+        // Same quantum-policy nudges as the studio path, scoped to this
+        // single anonymous generation. User-supplied symbolCount always
+        // wins; only the default 30 is policy-shaped.
+        const aiSnapshot = getCurrentAiState();
+        const policy = computeReasoningPolicy(aiSnapshot);
+        const volatility = (aiSnapshot as any)?.emotionalState?.volatility ?? 0.4;
+        const wobbleMult = Math.max(0.7, Math.min(1.35, 0.85 + volatility * 0.6 - policy.diagnostics.coherence * 0.2));
+        let glyphCount: number;
+        if (symbolCount != null) {
+          glyphCount = Math.max(20, Math.min(Number(symbolCount), 40));
+        } else {
+          const factor = 1 + (policy.diagnostics.entropy - 0.5) * 0.4;
+          glyphCount = Math.max(20, Math.min(40, Math.round(30 * factor)));
+        }
+        const count = glyphCount;
+        console.log(
+          `[ConlangPolicy] glyph count=${count} (default=30, explicit=${symbolCount != null}), wobble=${wobbleMult.toFixed(2)}, entropy=${policy.diagnostics.entropy.toFixed(2)}, coherence=${policy.diagnostics.coherence.toFixed(2)}`
+        );
 
         const semantics = await generateSymbolSemantics(insps, script, count);
         // Fresh dedup state so the public/Glyph alphabet doesn't repeat
         // the same template (upside-down V, three-dot star, etc.) across
         // letters when the alphabet is bigger than the family's pool.
         const dedup = createAlphabetDedup();
-        const symbols = semantics.map((sem, i) => {
-          const { strokes, svgPath } = generateSymbolSVG(i, insps, script, undefined, 0, dedup, undefined, sem.romanization);
-          return {
-            id: `sym-${i.toString().padStart(3, '0')}`,
-            romanization: sem.romanization,
-            meaning: sem.meaning,
-            phoneme: sem.phoneme,
-            ttsText: sem.ttsText,
-            category: sem.category,
-            strokes,
-            svgPath,
-          };
-        });
+        // Set wobble right before the sync map loop, reset right after,
+        // so concurrent /glyph/generate calls do not clobber each other.
+        setHandwriteWobbleMultiplier(wobbleMult);
+        let symbols;
+        try {
+          symbols = semantics.map((sem, i) => {
+            const { strokes, svgPath } = generateSymbolSVG(i, insps, script, undefined, 0, dedup, undefined, sem.romanization);
+            return {
+              id: `sym-${i.toString().padStart(3, '0')}`,
+              romanization: sem.romanization,
+              meaning: sem.meaning,
+              phoneme: sem.phoneme,
+              ttsText: sem.ttsText,
+              category: sem.category,
+              strokes,
+              svgPath,
+            };
+          });
+        } finally {
+          setHandwriteWobbleMultiplier(1.0);
+        }
         let grammar = await generateGrammarRules(name, insps, order, tone);
         // Eva picks particle sounds that fit the language's phonology so
         // every Glyph language doesn't sound vaguely Sinitic. Best-effort,
