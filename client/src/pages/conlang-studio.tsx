@@ -903,30 +903,34 @@ function SetupPanel({
   const canSubmit = name.trim().length > 0 && inspirations.length > 0;
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6 py-6 px-4">
+    <div className="max-w-2xl mx-auto space-y-8 py-8 px-4 text-base">
       {/* Language name */}
-      <div className="space-y-2">
-        <label className="text-sm font-semibold">Language name</label>
+      <div className="space-y-3">
+        <label className="text-lg font-bold">Language name</label>
         <Input
           value={name}
           onChange={e => setName(e.target.value)}
           placeholder="e.g. Vareshi, Koromai, Thaevun…"
+          className="h-12 text-lg font-medium"
           data-testid="input-lang-name"
         />
         <Input
           value={desc}
           onChange={e => setDesc(e.target.value)}
           placeholder="Optional description"
-          className="text-sm"
+          className="h-11 text-base"
           data-testid="input-lang-desc"
         />
       </div>
 
       {/* Inspirations */}
-      <div className="space-y-2">
-        <label className="text-sm font-semibold">Language inspirations <span className="text-muted-foreground font-normal">(pick at least one)</span></label>
-        <p className="text-xs text-muted-foreground">Eva blends these into something entirely original.</p>
-        <div className="flex flex-wrap gap-2">
+      <div className="space-y-3">
+        <label className="text-lg font-bold">
+          Language inspirations
+          <span className="text-muted-foreground font-medium text-base ml-2">(pick at least one)</span>
+        </label>
+        <p className="text-base text-muted-foreground">Eva blends these into something entirely original.</p>
+        <div className="flex flex-wrap gap-2.5">
           {INSPIRATIONS.map(i => {
             const sample = INSPIRATION_SAMPLES[i];
             const isPicked = inspirations.includes(i);
@@ -935,19 +939,19 @@ function SetupPanel({
                 key={i}
                 type="button"
                 onClick={() => toggle(i)}
-                className={`px-3 py-1.5 rounded-2xl border transition-all flex flex-col items-center leading-tight ${
+                className={`px-4 py-2.5 rounded-2xl border-2 transition-all flex flex-col items-center leading-tight ${
                   isPicked
                     ? "bg-violet-500 text-white border-violet-500"
-                    : "border-border text-muted-foreground hover:border-violet-400/50 hover:text-foreground"
+                    : "border-border text-foreground hover:border-violet-400/70 hover:text-foreground"
                 }`}
                 data-testid={`btn-insp-${i}`}
-                title={sample ? `${i} — ${sample}` : i}
+                title={sample ? `${i}: ${sample}` : i}
               >
-                <span className="text-sm">{i}</span>
+                <span className="text-base font-semibold">{i}</span>
                 {sample && (
                   <span
-                    className={`text-[11px] mt-0.5 font-serif tracking-wide ${
-                      isPicked ? "text-white/80" : "text-muted-foreground/70"
+                    className={`text-sm mt-0.5 font-serif tracking-wide ${
+                      isPicked ? "text-white/85" : "text-muted-foreground"
                     }`}
                     data-testid={`text-insp-sample-${i}`}
                     aria-label={`${i} script sample`}
@@ -964,19 +968,19 @@ function SetupPanel({
       {/* Word order + tonal. Script style is now picked automatically from
           your inspirations (or by Eva if you opt in below) so there's no
           manual list of pre-given styles to choose from. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <label className="text-sm font-semibold">Word order</label>
-          <div className="grid grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div className="space-y-3">
+          <label className="text-lg font-bold">Word order</label>
+          <div className="grid grid-cols-3 gap-2">
             {WORD_ORDERS.map(wo => (
               <button
                 key={wo}
                 type="button"
                 onClick={() => setOrder(wo)}
-                className={`py-1.5 rounded-lg border text-xs font-mono transition-all ${
+                className={`py-3 rounded-lg border-2 text-base font-mono font-bold transition-all ${
                   wordOrder === wo
-                    ? "border-violet-500 bg-violet-500/10 text-foreground"
-                    : "border-border text-muted-foreground hover:border-violet-400/40"
+                    ? "border-violet-500 bg-violet-500/15 text-foreground"
+                    : "border-border text-foreground hover:border-violet-400/60"
                 }`}
                 data-testid={`btn-order-${wo}`}
               >
@@ -985,14 +989,14 @@ function SetupPanel({
             ))}
           </div>
         </div>
-        <div className="space-y-2">
-          <label className="text-sm font-semibold">Tonal language?</label>
+        <div className="space-y-3">
+          <label className="text-lg font-bold">Tonal language?</label>
           <div className="flex gap-2">
             <button type="button" onClick={() => setTone(true)}
-              className={`flex-1 py-2 rounded-lg border text-sm transition-all ${tone ? "border-violet-500 bg-violet-500/10" : "border-border text-muted-foreground"}`}
+              className={`flex-1 py-3 rounded-lg border-2 text-base font-semibold transition-all ${tone ? "border-violet-500 bg-violet-500/15 text-foreground" : "border-border text-foreground hover:border-violet-400/60"}`}
               data-testid="btn-tone-yes">Yes</button>
             <button type="button" onClick={() => setTone(false)}
-              className={`flex-1 py-2 rounded-lg border text-sm transition-all ${!tone ? "border-violet-500 bg-violet-500/10" : "border-border text-muted-foreground"}`}
+              className={`flex-1 py-3 rounded-lg border-2 text-base font-semibold transition-all ${!tone ? "border-violet-500 bg-violet-500/15 text-foreground" : "border-border text-foreground hover:border-violet-400/60"}`}
               data-testid="btn-tone-no">No</button>
           </div>
         </div>
@@ -1003,34 +1007,34 @@ function SetupPanel({
         <button
           type="button"
           onClick={() => setLetEvaDecide(v => !v)}
-          className={`w-full text-left px-4 py-3 rounded-xl border transition-all flex items-start gap-3 ${
+          className={`w-full text-left px-5 py-4 rounded-xl border-2 transition-all flex items-start gap-4 ${
             letEvaDecide
               ? "border-violet-500 bg-violet-500/10"
-              : "border-border hover:border-violet-400/40"
+              : "border-border hover:border-violet-400/60"
           }`}
           data-testid="button-let-eva-decide"
         >
-          <div className={`mt-0.5 h-5 w-5 rounded-md border flex items-center justify-center flex-shrink-0 ${
+          <div className={`mt-0.5 h-6 w-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${
             letEvaDecide ? "border-violet-500 bg-violet-500 text-white" : "border-border"
           }`}>
-            {letEvaDecide && <Sparkles className="h-3 w-3" />}
+            {letEvaDecide && <Sparkles className="h-4 w-4" />}
           </div>
           <div className="flex-1">
-            <div className="font-medium text-sm">Let Eva design the language</div>
-            <div className="text-xs text-muted-foreground mt-0.5">
-              Eva reviews your inspirations and decides how the language should be written and spoken — script style, word order, tonality, and the speaking voice. Your choices above become hints she may refine or override.
+            <div className="font-bold text-lg">Let Eva design the language</div>
+            <div className="text-base text-muted-foreground mt-1 leading-relaxed">
+              Eva reviews your inspirations and decides how the language should be written and spoken: script style, word order, tonality, and the speaking voice. Your choices above become hints she may refine or override.
             </div>
           </div>
         </button>
       </div>
 
       <Button
-        className="w-full gap-2 h-11"
+        className="w-full gap-2 h-14 text-lg font-bold"
         disabled={!canSubmit || saving}
         onClick={() => onSave({ languageName: name.trim(), languageDescription: desc, inspirations, scriptStyle, wordOrder, toneLanguage: tone, ...(letEvaDecide ? { letEvaDecide: true } as any : {}) })}
         data-testid="button-save-setup"
       >
-        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+        {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
         {saving && letEvaDecide
           ? "Eva is designing the language…"
           : canSubmit
