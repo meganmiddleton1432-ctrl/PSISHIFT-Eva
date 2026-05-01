@@ -1789,10 +1789,14 @@ function indicChar(tpl: number, rnd: () => number): TStroke[] {
       { type:'arc', cx:64+d(), cy:54, r:14, startAngle:-90, endAngle:90, weight:'medium' },
       { type:'line', x1:36+d(), y1:54, x2:64+d(), y2:54, weight:'thin' },
     ];
-    case 5: return [ // फ — bar + loop + vertical descender
+    case 5: return [ // ज — bar + sweeping reverse-S body + small inner hook
+      // Replaces the previous फ (top bar + loop + tall vertical descender).
+      // That layout read as Cyrillic Ф because the vertical bisected the
+      // loop. The user reported it as unwanted, so we use a flowing
+      // ja-style stroke instead: no closed loop, no full-height vertical.
       topBar(),
-      { type:'loop', cx:42+d(), cy:54, r:14, weight:'medium' },
-      { type:'line', x1:62+d(), y1:26, x2:62+d(), y2:82, weight:'thin' },
+      { type:'curve', x1:66+d(), y1:26, x2:30+d(), y2:78, cx:28+d(), cy:42, cx2:66+d(), cy2:64, weight:'medium' },
+      { type:'arc', cx:48+d(), cy:54, r:7, startAngle:-90, endAngle:170, weight:'thin' },
     ];
     case 6: return [ // झ — bar + complex sweep with internal dot
       topBar(),
