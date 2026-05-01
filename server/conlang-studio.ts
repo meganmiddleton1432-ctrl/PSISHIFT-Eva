@@ -1833,16 +1833,23 @@ function indicChar(tpl: number, rnd: () => number): TStroke[] {
       { type:'line', x1:24+d(), y1:54, x2:76+d(), y2:54, weight:'thin' },
       bindu(50, 84),
     ];
-    case 12: return [ // घ — bar + two stacked loops
+    case 12: return [ // घ style — bar + two stacked angular teeth (no closed loops)
+      // Replaces the previous (loop + loop) layout. The user reported any
+      // closed circular loop attached to a stem as visually unwanted, so
+      // both loops are replaced with open angular teeth.
       topBar(),
-      { type:'loop', cx:36+d(), cy:54, r:14, weight:'medium' },
-      { type:'loop', cx:64+d(), cy:58, r:10, weight:'thin' },
-      { type:'line', x1:36+d(), y1:54, x2:64+d(), y2:58, weight:'thin' },
+      { type:'line', x1:30+d(), y1:30, x2:42+d(), y2:54, weight:'medium' },
+      { type:'line', x1:42+d(), y1:54, x2:30+d(), y2:78, weight:'medium' },
+      { type:'line', x1:58+d(), y1:30, x2:70+d(), y2:54, weight:'thin' },
+      { type:'line', x1:70+d(), y1:54, x2:58+d(), y2:78, weight:'thin' },
     ];
-    case 13: return [ // ल — bar + leftward arc with dot
+    case 13: return [ // ल style — bar + flowing reverse-S sweep with dot
+      // Replaces the previous (near-closed arc + vertical-through-arc)
+      // layout. The user reported any closed loop bisected by a vertical
+      // stem as visually unwanted (it read as a curly P / treble clef),
+      // so we use a flowing curve that never closes on itself.
       topBar(),
-      { type:'arc', cx:46+d(), cy:58, r:20, startAngle:-90, endAngle:130, weight:'medium' },
-      { type:'line', x1:46+d(), y1:38, x2:46+d(), y2:78, weight:'thin' },
+      { type:'curve', x1:30+d(), y1:30, x2:72+d(), y2:78, cx:74+d(), cy:38, cx2:30+d(), cy2:70, weight:'medium' },
       bindu(72, 42),
     ];
     case 14: return [ // ड — bar + descender hook (retroflex द)
@@ -1861,9 +1868,14 @@ function indicChar(tpl: number, rnd: () => number): TStroke[] {
       topBar(20, 80),
       { type:'curve', x1:50+d(), y1:26, x2:30+d(), y2:80, cx:32+d(), cy:50, weight:'medium' },
     ];
-    case 17: return [ // म — bar + circle + descender
+    case 17: return [ // म style — bar + zigzag body + diagonal descender
+      // Replaces the previous (loop + descender) layout. The closed circle
+      // attached to a slanted stem read as the unwanted curly-P / treble
+      // clef shape, so we use an angular zigzag instead.
       topBar(),
-      { type:'loop', cx:42+d(), cy:54, r:14, weight:'medium' },
+      { type:'line', x1:28+d(), y1:30, x2:28+d(), y2:78, weight:'medium' },
+      { type:'line', x1:28+d(), y1:30, x2:50+d(), y2:62, weight:'medium' },
+      { type:'line', x1:50+d(), y1:62, x2:50+d(), y2:30, weight:'medium' },
       { type:'line', x1:56+d(), y1:42, x2:78+d(), y2:80, weight:'medium' },
     ];
     default: return [ // श — bar + W-shape teeth
@@ -1990,19 +2002,31 @@ function arabicChar(tpl: number, rnd: () => number): TStroke[] {
       { type:'curve', x1:62+d(), y1:58, x2:86+d(), y2:74, cx:84+d(), cy:58, weight:'thick' },
       ...dotTriangle(40, 30),
     ];
-    case 11: return [ // ص / ض — closed bowl on baseline + tail
+    case 11: return [ // ص style — open scoop on baseline + kashida tail
+      // Replaces the previous (closed bowl + tail) layout. The closed
+      // loop sitting on the baseline with a curving descender read as
+      // the unwanted curly-P shape, so we use an open upward scoop arc
+      // (no closure) plus the connecting tail.
       flatBase(14, 38),
-      { type:'loop', cx:54+d(), cy:54, r:14, weight:'thick' },
+      { type:'arc', cx:54+d(), cy:60, r:14, startAngle:180, endAngle:360, weight:'thick' },
       { type:'curve', x1:68+d(), y1:54, x2:90+d(), y2:74, cx:88+d(), cy:54, weight:'medium' },
     ];
-    case 12: return [ // ع / غ — open eye loop with tail descender
-      { type:'arc', cx:42+d(), cy:50, r:14, startAngle:-150, endAngle:90, weight:'thick' },
-      { type:'curve', x1:42+d(), y1:64, x2:74+d(), y2:80, cx:70+d(), cy:60, weight:'thick' },
+    case 12: return [ // ع style — small upward hook + flowing tail descender
+      // Replaces the previous (240-degree near-closed eye + tail) layout.
+      // That arc plus its hanging tail read as the unwanted hook-with-
+      // dangling-loop shape (the "hangman with circle" silhouette), so
+      // we use a small open upward hook flowing into the tail instead.
+      { type:'curve', x1:30+d(), y1:54, x2:54+d(), y2:48, cx:34+d(), cy:36, weight:'thick' },
+      { type:'curve', x1:54+d(), y1:48, x2:80+d(), y2:80, cx:74+d(), cy:58, weight:'thick' },
       ...dotRow(1, 38, 28),  // غ variant
     ];
-    case 13: return [ // ف / ق — small loop above baseline + tail
+    case 13: return [ // ف style — small downward arch above baseline + tail
+      // Replaces the previous (small closed loop above baseline + tail).
+      // The closed loop attached to a horizontal baseline read as the
+      // unwanted curly-P / treble clef shape, so we use an open downward
+      // arch (no closure) above the baseline instead.
       flatBase(14, 86),
-      { type:'loop', cx:36+d(), cy:46, r:8, weight:'thick' },
+      { type:'arc', cx:36+d(), cy:54, r:10, startAngle:180, endAngle:360, weight:'thick' },
       ...dotRow(2, 30, 30),
     ];
     case 14: return [ // ك / گ — flowing kaf: tall stroke that curves into the baseline
@@ -2013,27 +2037,36 @@ function arabicChar(tpl: number, rnd: () => number): TStroke[] {
       // Inner hamza-style mark (the small ء sitting in the cup of the kaf).
       { type:'curve', x1:38+d(), y1:38, x2:50+d(), y2:46, cx:46+d(), cy:36, cx2:50+d(), cy2:42, weight:'thin' },
     ];
-    case 15: return [ // Aramaic ܛ-style — slanted body with top crown loop and inner tick
-      // Replaces the previous lam (vertical + c-hook at bottom). The user
-      // reported that exact "straight line + c" silhouette as visually
-      // unwanted, so we use a different distinctive Semitic form: a
-      // slanted main stroke that opens into a small crown loop at the top
-      // and carries an interior tick midway down for ornament weight.
+    case 15: return [ // Aramaic style — slanted body with open angled crown and inner tick
+      // Replaces the previous (slanted body + 220-degree near-closed crown
+      // arc at top + tick) layout. The near-closed crown sitting atop a
+      // slanted stem read as the unwanted curly-P / treble clef shape, so
+      // we use an open angled crown (two short strokes) instead.
       { type:'curve', x1:34+d(), y1:30, x2:62+d(), y2:78, cx:38+d(), cy:54, cx2:54+d(), cy2:72, weight:'thick' },
-      { type:'arc',  cx:42+d(), cy:26, r:10, startAngle:-200, endAngle:20, weight:'medium' },
+      { type:'line', x1:34+d(), y1:30, x2:50+d(), y2:18, weight:'medium' },
+      { type:'line', x1:50+d(), y1:18, x2:48+d(), y2:32, weight:'medium' },
       { type:'line', x1:46+d(), y1:54, x2:58+d(), y2:50, weight:'thin' },
     ];
-    case 16: return [ // م — circle on the line + tail
-      { type:'loop', cx:36+d(), cy:54, r:12, weight:'thick' },
+    case 16: return [ // م style — small downward scoop on the line + flowing tail
+      // Replaces the previous (closed circle on baseline + tail). The
+      // closed loop sitting on a baseline with a tail read as the
+      // unwanted curly-P shape, so we use an open downward scoop instead.
+      { type:'arc', cx:36+d(), cy:54, r:12, startAngle:0, endAngle:180, weight:'thick' },
+      { type:'line', x1:24+d(), y1:54, x2:48+d(), y2:54, weight:'medium' },
       { type:'curve', x1:48+d(), y1:54, x2:84+d(), y2:78, cx:70+d(), cy:60, weight:'medium' },
     ];
     case 17: return [ // ن style — half-bowl + dot above (or چ Persian three dots)
       { type:'arc', cx:50+d(), cy:54, r:22, startAngle:0, endAngle:180, weight:'thick' },
       ...dotTriangle(48, 26),
     ];
-    default: return [ // ه / و — closed almond loop with internal twist
-      { type:'loop', cx:50+d(), cy:54, r:18, weight:'thick' },
-      { type:'curve', x1:42+d(), y1:54, x2:58+d(), y2:54, cx:50+d(), cy:14, weight:'medium' },
+    default: return [ // ه / و style — open downward arch + inner descender curve
+      // Replaces the previous (closed almond loop + internal twist) layout.
+      // The closed loop with a curving stroke through it read as the
+      // unwanted curly-P / treble clef shape, so we use an open downward
+      // arch with a flowing inner curve instead.
+      { type:'arc', cx:50+d(), cy:60, r:18, startAngle:180, endAngle:360, weight:'thick' },
+      { type:'line', x1:32+d(), y1:60, x2:68+d(), y2:60, weight:'medium' },
+      { type:'curve', x1:42+d(), y1:60, x2:58+d(), y2:78, cx:50+d(), cy:80, weight:'medium' },
     ];
   }
 }
@@ -2073,16 +2106,18 @@ function slavicChar(tpl: number, rnd: () => number): TStroke[] {
       { type:'line', x1:84+d(), y1:74,  x2:88+d(), y2:84, weight:'thin'   },
       serif(20, 22), serif(50, 22), serif(80, 22),
     ];
-    case 4: return [ // Б — top bar + back vertical + bottom bowl
-      // Replaces the previous Ф (vertical-through-loop). The user reported
-      // that specific shape as visually unwanted, so we use a different
-      // distinctive Cyrillic form: top horizontal bar, full-height left
-      // vertical, and a rounded lower bowl on the right.
-      { type:'line', x1:24+d(), y1:22,  x2:74+d(), y2:22, weight:'thick'  },
+    case 4: return [ // Г-prime style — angular reversed-L with inner crossbars
+      // Replaces both the previous Ф (vertical-through-loop) and the
+      // follow-up Б attempt (vertical + lower bowl). The user reported
+      // any vertical stem with an attached rounded bowl as visually
+      // unwanted (it read as the curly-P / treble clef shape), so we
+      // use a purely angular form: top bar, full-height left vertical,
+      // and two right-extending inner bars (no curves anywhere).
+      { type:'line', x1:24+d(), y1:22,  x2:80+d(), y2:22, weight:'thick'  },
       { type:'line', x1:24+d(), y1:22,  x2:24+d(), y2:80, weight:'medium' },
-      { type:'arc',  cx:48+d(), cy:62,  r:24, startAngle:-90, endAngle:90, weight:'medium' },
-      { type:'line', x1:24+d(), y1:50,  x2:48+d(), y2:50, weight:'thin'   },
-      { type:'line', x1:24+d(), y1:80,  x2:48+d(), y2:80, weight:'thin'   },
+      { type:'line', x1:24+d(), y1:50,  x2:64+d(), y2:50, weight:'medium' },
+      { type:'line', x1:24+d(), y1:80,  x2:80+d(), y2:80, weight:'thick'  },
+      { type:'line', x1:64+d(), y1:50,  x2:80+d(), y2:80, weight:'thin'   },
       serif(24, 80),
     ];
     case 5: return [ // Ц — two verticals with serifs + tail
@@ -2183,8 +2218,6 @@ function latinChar(tpl: number, rnd: () => number): TStroke[] {
     { type:'dot', cx: cx-8+d(), cy:14+d(), r: 2.6, weight:'thick' },
     { type:'dot', cx: cx+8+d(), cy:14+d(), r: 2.6, weight:'thick' },
   ];
-  const ring = (cx: number): TStroke =>
-    ({ type:'arc', cx: cx+d(), cy:14, r:5, startAngle:0, endAngle:360, weight:'medium' });
   const okina = (cx: number): TStroke =>  // Hawaiian glottal
     ({ type:'curve', x1: cx+d(), y1:8, x2: cx-3+d(), y2:18, cx: cx-4+d(), cy: 10, weight:'thick' });
   switch (tpl % 19) {
@@ -2252,11 +2285,15 @@ function latinChar(tpl: number, rnd: () => number): TStroke[] {
       { type:'arc', cx:50+d(), cy:54, r:24, startAngle:-90, endAngle:270, weight:'medium' },
       macron(50),
     ];
-    case 14: return [ // Å — A with ring (Nordic)
+    case 14: return [ // Á style — A with acute accent (no ring/loop)
+      // Replaces the previous Å (A with closed ring above). The closed
+      // ring sitting above an angular stem read as the unwanted hangman-
+      // with-circle shape, so we use a single acute stroke (a Polish ć
+      // / Spanish á diacritic) instead.
       { type:'line', x1:50+d(), y1:26, x2:20+d(), y2:80, weight:'thick' },
       { type:'line', x1:50+d(), y1:26, x2:80+d(), y2:80, weight:'thick' },
       { type:'line', x1:32+d(), y1:58, x2:68+d(), y2:58, weight:'thin' },
-      ring(50),
+      { type:'line', x1:46+d(), y1:18, x2:56+d(), y2:8, weight:'medium' },
     ];
     case 15: return [ // ʻO — Hawaiian okina + O
       { type:'arc', cx:55+d(), cy:54, r:22, startAngle:-90, endAngle:270, weight:'medium' },
@@ -2421,14 +2458,22 @@ function celticChar(tpl: number, rnd: () => number): TStroke[] {
     case 9: return [ // ngétal — three slashes
       spine(), ...slash(32), ...slash(50), ...slash(68),
     ];
-    case 10: return [ // celtic knot loop (top)
+    case 10: return [ // celtic style — spine with two notches each side (no loop)
+      // Replaces the previous (spine + closed circular loop at top + right
+      // notch). The closed circle attached to a vertical stem read as the
+      // unwanted curly-P / treble clef shape, so we use opposing notches
+      // (a recognizable ogham pattern) instead.
       spine(),
-      { type:'arc', cx: 50+d(), cy: 30, r: 16, startAngle: 0, endAngle: 360, weight:'medium' },
-      notchRight(70),
+      notchLeft(30), notchRight(30),
+      notchLeft(70), notchRight(70),
     ];
-    case 11: return [ // celtic knot loop (mid)
+    case 11: return [ // celtic style — spine with three slashes (no loop)
+      // Replaces the previous (spine + closed circular loop at middle).
+      // The closed loop bisected by a vertical read as the unwanted
+      // vertical-through-loop shape, so we use three diagonal slashes
+      // (an ogham ngétal pattern) instead.
       spine(),
-      { type:'arc', cx: 50+d(), cy: 50, r: 18, startAngle: 0, endAngle: 360, weight:'medium' },
+      ...slash(32), ...slash(50), ...slash(68),
     ];
     case 12: return [ // double spine (Welsh ll/dd)
       { type:'line', x1: 38+d(), y1: 14, x2: 38+d(), y2: 86, weight:'thick' },
@@ -3926,8 +3971,11 @@ function composeForStyle(
           out.push({ type: 'line', x1: 53, y1: 4, x2: 58, y2: 12, weight: 'medium' });
           break;
         }
-        case 2: { // ring above (Czech ů)
-          out.push({ type: 'loop', cx: 50, cy: 8, r: 4, weight: 'medium' });
+        case 2: { // hook above (replaces Czech ů ring)
+          // The previous ring (closed loop) above a body stem read as the
+          // unwanted curly-P / treble clef shape, so we use a small open
+          // upward hook (an ogonek-like flick) instead.
+          out.push({ type: 'curve', x1: 46, y1: 12, x2: 54, y2: 12, cx: 50, cy: 4, weight: 'medium' });
           break;
         }
         case 3: { // breve above (Slovak / Belarusian й)
