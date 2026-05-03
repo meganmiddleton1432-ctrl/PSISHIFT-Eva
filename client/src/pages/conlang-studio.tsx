@@ -43,6 +43,7 @@ import {
 } from "@/lib/conlang-pdf";
 import {
   type PhraseToken,
+  normalizeEnglishToken,
   translatePhraseClient,
 } from "@/lib/conlang-translate";
 
@@ -4798,121 +4799,10 @@ function DubTab({
 }
 
 // ── Phrases tab helpers ────────────────────────────────────────────────────
-// The shared translator helpers (PhraseToken, normalizeEnglishToken,
-// translatePhraseClient) live in client/src/lib/conlang-translate.ts and
-// are imported at the top of this file alongside every other module
-// import. The Notebook page imports the same helpers so both Phrases
-// tabs stay in lock-step.
-//
-// The shim function below is dead code retained only so the file's line
-// numbers don't shift; it is never called and will be tree-shaken out
-// of the production bundle.
-function _legacyTranslatePhraseClientShimUnused(
-  phrase: string,
-  dictionary: { english: string; word: string; pronunciation: string; symbolIds: string[] }[],
-): PhraseToken[] {
-  // Index entries by their full normalized english (multi-word entries get
-  // a key with words joined by single spaces). We do NOT alias each
-  // individual word of a multi-word entry to the same entry, because that
-  // would produce wrong per-word mappings (the same conlang word repeated
-  // for different English words). Single-word entries get their own key.
-  const byNormalizedEnglish = new Map<string, typeof dictionary[number]>();
-  let maxNgram = 1;
-  for (const entry of dictionary) {
-    const words = entry.english
-      .split(/\s+/)
-      .map(normalizeEnglishToken)
-      .filter(Boolean);
-    if (!words.length) continue;
-    const key = words.join(" ");
-    if (!byNormalizedEnglish.has(key)) byNormalizedEnglish.set(key, entry);
-    if (words.length > maxNgram) maxNgram = Math.min(words.length, 5); // cap n-gram window for sanity
-  }
-
-  // Split the phrase, keeping whitespace and standalone punctuation as
-  // separate non-word tokens, but NOT splitting on apostrophes inside a word
-  // so contractions like "don't", "It's", "I'll" stay intact.
-  const rawParts = phrase.split(/(\s+|[.,!?;:"()[\]{}\-—])/);
-
-  // Build a parallel structure: word tokens carry their normalized form; non-word
-  // tokens just pass through. Then we do a longest-match sweep over consecutive
-  // word tokens.
-  type Pre = { kind: "word"; raw: string; norm: string }
-           | { kind: "ws"; raw: string }
-           | { kind: "punct"; raw: string };
-
-  const pre: Pre[] = [];
-  for (const t of rawParts) {
-    if (!t) continue;
-    if (/^\s+$/.test(t)) { pre.push({ kind: "ws", raw: t }); continue; }
-    if (/^[.,!?;:"()[\]{}\-—]$/.test(t)) { pre.push({ kind: "punct", raw: t }); continue; }
-    const norm = normalizeEnglishToken(t);
-    if (!norm) { pre.push({ kind: "punct", raw: t }); continue; }
-    pre.push({ kind: "word", raw: t, norm });
-  }
-
-  const out: PhraseToken[] = [];
-  let i = 0;
-  while (i < pre.length) {
-    const p = pre[i];
-    if (p.kind !== "word") {
-      out.push({ english: p.raw, isWord: false, conlang: p.raw, pronunciation: "", symbolIds: [], known: false });
-      i++;
-      continue;
-    }
-
-    // Try the longest n-gram first. Window is built from consecutive word
-    // tokens, allowing intervening whitespace inside the source phrase but
-    // joining their normalized forms with a single space for the lookup key.
-    let matched = false;
-    for (let n = Math.min(maxNgram, /* cap walk */ 5); n >= 1 && !matched; n--) {
-      // Collect the next `n` consecutive word tokens (skipping whitespace).
-      const wordIdxs: number[] = [];
-      let j = i;
-      while (j < pre.length && wordIdxs.length < n) {
-        if (pre[j].kind === "word") wordIdxs.push(j);
-        else if (pre[j].kind === "punct") break; // don't span punctuation in a multi-word lookup
-        j++;
-      }
-      if (wordIdxs.length < n) continue;
-      const key = wordIdxs.map(k => (pre[k] as { norm: string }).norm).join(" ");
-      const match = byNormalizedEnglish.get(key);
-      if (!match) continue;
-
-      // Render the run as a single phrase-token: original = joined raw, glyphs/
-      // pronunciation come from the matched entry. Whitespace between matched
-      // words is collapsed inside the rendered token.
-      const raws = wordIdxs.map(k => (pre[k] as { raw: string }).raw).join(" ");
-      out.push({
-        english: raws,
-        isWord: true,
-        conlang: match.word,
-        pronunciation: match.pronunciation,
-        symbolIds: match.symbolIds || [],
-        known: true,
-      });
-      // Advance past the last consumed token (preserve any whitespace AFTER it
-      // for the next iteration).
-      i = wordIdxs[wordIdxs.length - 1] + 1;
-      matched = true;
-    }
-
-    if (!matched) {
-      // Single unknown word — italic English fallback so the sentence stays
-      // readable even if the dictionary doesn't cover it yet.
-      out.push({
-        english: p.raw,
-        isWord: true,
-        conlang: p.raw,
-        pronunciation: "",
-        symbolIds: [],
-        known: false,
-      });
-      i++;
-    }
-  }
-  return out;
-}
+// PhraseToken, normalizeEnglishToken, and translatePhraseClient are all
+// imported from client/src/lib/conlang-translate.ts at the top of this
+// file so the Notebook's Phrases tab and the Studio's Phrases tab share
+// one implementation. See that file for full docs on the algorithm.
 
 // ── Sounds & Syllables panel ──────────────────────────────────────────────
 //
