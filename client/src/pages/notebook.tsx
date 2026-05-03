@@ -21,11 +21,6 @@ import { apiRequest } from "@/lib/queryClient";
 import { StoriesPanel, PoemsPanel } from "@/components/conlang-content-panels";
 import { FlashcardsPanel } from "@/components/conlang-flashcards";
 import { translatePhraseClient } from "@/lib/conlang-translate";
-import {
-  HandwrittenGlyph as HandwrittenGlyphReal,
-  type ConlangStroke as GR_ConlangStroke,
-} from "@/lib/glyph-render";
-import { deriveProfileFromLanguageName } from "@shared/glyph-profile";
 
 // Native scroll wrapper used in place of Radix's `<ScrollArea>` because
 // Radix wraps its viewport in `overflow: hidden` + a custom scrollbar
@@ -57,7 +52,6 @@ type Mode = "write" | "chat" | "alphabet" | "handwriting" | "dictionary" | "phra
 interface StudioSymbol {
   id: string; romanization: string; meaning: string; phoneme: string;
   ttsText: string; category: string; svgPath: string;
-  strokes?: GR_ConlangStroke[];
 }
 interface DictionaryEntry {
   id: string; word: string; english: string; level: 1|2|3|4|5|6;
@@ -72,7 +66,6 @@ interface Particle {
 }
 interface ConlangStudioData {
   id: string; languageName: string; ttsLang: string;
-  scriptStyle?: string;
   symbols: StudioSymbol[]; dictionary: DictionaryEntry[]; particles?: Particle[];
 }
 
@@ -1024,39 +1017,11 @@ function EmptyConlangState({ message, what, tab }: { message: string; what: stri
 }
 
 // ── Glyph SVG renderer (shared by Alphabet / Dictionary / Quiz panels) ────
-//
-// Now backed by the hand-drawn renderer: each glyph is rendered with the
-// active language's pen tool, ink color, and paper texture. Falls back
-// gracefully to the raw `svgPath` when the symbol record is missing the
-// `strokes` array (legacy data).
-function Glyph({
-  svgPath,
-  strokes,
-  studio,
-  size = 64,
-  className = "",
-  paper = false,
-}: {
-  svgPath?: string;
-  strokes?: GR_ConlangStroke[];
-  studio?: { languageName?: string; scriptStyle?: string };
-  size?: number;
-  className?: string;
-  paper?: boolean;
-}) {
-  const profile = deriveProfileFromLanguageName(
-    studio?.languageName ?? "",
-    studio?.scriptStyle,
-  );
+function Glyph({ svgPath, size = 64, className = "" }: { svgPath: string; size?: number; className?: string }) {
   return (
-    <HandwrittenGlyphReal
-      strokes={strokes}
-      profile={profile}
-      size={size}
-      paper={paper}
-      fallbackSvgPath={svgPath}
-      className={className}
-    />
+    <svg viewBox="0 0 100 100" width={size} height={size} className={className} aria-hidden>
+      <path d={svgPath} stroke="currentColor" strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -1082,7 +1047,7 @@ function AlphabetPanel({ studio, loading }: { studio?: ConlangStudioData; loadin
               className="group flex flex-col items-center gap-1 p-3 rounded-xl border border-border/40 bg-card/60 hover:border-violet-400/40 hover:bg-violet-500/10 transition-all"
               data-testid={`alphabet-symbol-${s.id}`}
             >
-              <Glyph svgPath={s.svgPath} strokes={s.strokes} studio={studio} size={56} className="text-foreground" paper />
+              <Glyph svgPath={s.svgPath} size={56} className="text-foreground" />
               <div className="text-[10px] font-mono text-violet-200 truncate w-full text-center">{s.romanization}</div>
               <div className="text-[10px] text-muted-foreground truncate w-full text-center">{s.meaning}</div>
             </button>
@@ -1471,7 +1436,7 @@ function DictionaryPanel({ studio, loading }: { studio?: ConlangStudioData; load
                 <div className="flex items-center gap-1 shrink-0">
                   {(e.symbolIds || []).slice(0, 4).map(id => {
                     const s = symMap.get(id);
-                    return s ? <Glyph key={id} svgPath={s.svgPath} strokes={s.strokes} studio={studio} size={28} className="text-foreground" /> : null;
+                    return s ? <Glyph key={id} svgPath={s.svgPath} size={28} className="text-foreground" /> : null;
                   })}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -1625,7 +1590,7 @@ function ParticlesPanel({ studio, loading }: { studio?: ConlangStudioData; loadi
           return (
             <div key={p.id} className="rounded-xl border border-border/40 bg-card/40 p-3" data-testid={`particle-${p.id}`}>
               <div className="flex items-start gap-3">
-                {sym && <Glyph svgPath={sym.svgPath} strokes={sym.strokes} studio={studio} size={48} className="text-foreground shrink-0" />}
+                {sym && <Glyph svgPath={sym.svgPath} size={48} className="text-foreground shrink-0" />}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono text-base text-violet-200">{p.romanization}</span>
@@ -1665,9 +1630,8 @@ interface QuizQuestion {
   id: string;
   mode: QuizMode;
   promptGlyph?: string;
-  promptStrokes?: GR_ConlangStroke[];
   promptText?: string;
-  options: { id: string; label?: string; svgPath?: string; strokes?: GR_ConlangStroke[]; correct: boolean }[];
+  options: { id: string; label?: string; svgPath?: string; correct: boolean }[];
 }
 
 function shuffle<T>(arr: T[]): T[] {
@@ -1697,7 +1661,6 @@ function buildQuiz(studio: ConlangStudioData, kind: "alphabet" | "dictionary" | 
         id: `g2m-${s.id}`,
         mode: "glyph-to-meaning",
         promptGlyph: s.svgPath,
-        promptStrokes: s.strokes,
         options: shuffle([
           { id: s.id, label: s.meaning, correct: true },
           ...distractors.map(d => ({ id: d.id, label: d.meaning, correct: false })),
@@ -1709,7 +1672,7 @@ function buildQuiz(studio: ConlangStudioData, kind: "alphabet" | "dictionary" | 
         mode: "meaning-to-glyph",
         promptText: s.meaning,
         options: shuffle([
-          { id: s.id, svgPath: s.svgPath, strokes: s.strokes, correct: true },
+          { id: s.id, svgPath: s.svgPath, correct: true },
           ...distractors.map(d => ({ id: d.id, svgPath: d.svgPath, correct: false })),
         ]),
       });
@@ -1858,7 +1821,7 @@ function QuizPanel({ studio, loading }: { studio?: ConlangStudioData; loading: b
             </p>
             <div className="flex items-center justify-center min-h-[120px]">
               {q.promptGlyph ? (
-                <Glyph svgPath={q.promptGlyph} strokes={q.promptStrokes} studio={studio} size={140} className="text-foreground" paper />
+                <Glyph svgPath={q.promptGlyph} size={140} className="text-foreground" />
               ) : (
                 <span className="text-3xl font-mono text-violet-200" data-testid="quiz-prompt-text">{q.promptText}</span>
               )}
@@ -1885,7 +1848,7 @@ function QuizPanel({ studio, loading }: { studio?: ConlangStudioData; loading: b
                   data-testid={`quiz-option-${opt.id}`}
                 >
                   {opt.svgPath ? (
-                    <Glyph svgPath={opt.svgPath} strokes={opt.strokes} studio={studio} size={56} className="text-foreground" />
+                    <Glyph svgPath={opt.svgPath} size={56} className="text-foreground" />
                   ) : (
                     <span className="text-base font-medium text-center">{opt.label}</span>
                   )}

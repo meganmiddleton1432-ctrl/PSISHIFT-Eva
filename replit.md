@@ -63,16 +63,6 @@ Preferred communication style: Simple, everyday language.
 - **Database**: PostgreSQL for AI state persistence.
 - **Schema**: Defined using Zod.
 
-### Calligraphic Glyph Renderer
-- **Hand-drawn pipeline**: Every glyph in the studio, notebook, glyph (sister-app), and PDF export is now rendered through `client/src/lib/glyph-render.tsx` using `perfect-freehand` for tapered, variable-width outlines and `simplex-noise` for seeded Perlin jitter on the control points.
-- **Six pen tools** (`shared/glyph-profile.ts`): reed, qalam, flex-nib, brush, quill, cuneiform. Each branch shapes the stroke differently: reed and qalam apply a chisel angle; flex-nib uses pressure curves; brush adds wet/dry kasure (split-bristle dropouts); quill adds micro-stutters; cuneiform stamps wedge tips at sample points.
-- **Six paper textures**: cream, parchment, rice, vellum, ledger, clay — implemented as SVG gradients plus an `feTurbulence` fiber filter scoped per-glyph.
-- **Per-language render profile**: A `GlyphRenderProfile` (penTool, penAngleDeg, baselinePressure, handTiltDeg, inkColor, inkAlphaJitter, paperStyle, jitterSeed, strokeSpeed, perLanguageScale) is generated deterministically from `(languageName, scriptStyle)` via `deriveProfileFromLanguageName`. Coherent presets map script styles to authentic pen+paper+ink combinations (e.g. `abjad-arabic` -> reed pen + parchment + iron-gall; `cjk-han` -> brush + rice paper + sumi).
-- **Re-render with a different hand**: A button in the Characters tab header re-rolls the profile via `rerollGlyphProfile`. Overrides are stored per-studio in localStorage and broadcast through a custom event so every mounted glyph re-renders instantly. A reset button clears the override.
-- **Export glyph SVG**: SymbolModal exposes a download button that produces a self-contained SVG (paper + ink + filter defs inlined) via `renderGlyphToStandaloneSvg`.
-- **PDF export**: `conlang-pdf.ts` now rasterizes each glyph through the standalone SVG renderer when stroke data is available, falling back to the legacy single-path SVG for older saved languages.
-- **Pen-style label**: SymbolModal shows the active pen tool's label and origin (e.g. "Reed Pen · Ancient Egypt").
-
 ### Recent Fixes
 - **Analytics unique-visitor count** uses `count(distinct coalesce(visitor_id, session_id))` so events recorded before the visitor_id cookie was added still contribute one unique per session (windows like 7d/30d previously showed identical low counts).
 - **iPhone scrolling on Notebook tabs (Dictionary, Phrases, Particles, Quiz, Flashcards, Chat)**: swapped Radix `ScrollArea` for a native overflow div with `WebkitOverflowScrolling: touch` + `touchAction: pan-y` so iOS Safari momentum scroll engages reliably.

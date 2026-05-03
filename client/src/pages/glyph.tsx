@@ -17,28 +17,6 @@ import {
   Sparkles, Loader2, Languages, MessageSquare, Download, ArrowRight,
   Trash2, CheckCircle2, Dice5, Globe,
 } from "lucide-react";
-import { HandwrittenGlyph, type ConlangStroke } from "@/lib/glyph-render";
-import { deriveProfileFromLanguageName } from "@shared/glyph-profile";
-
-function PreviewGlyph({
-  studio,
-  sym,
-}: {
-  studio: { languageName?: string; scriptStyle?: string };
-  sym: { id: string; svgPath?: string; strokes?: ConlangStroke[]; romanization?: string };
-}) {
-  const profile = deriveProfileFromLanguageName(studio.languageName ?? "", studio.scriptStyle);
-  return (
-    <HandwrittenGlyph
-      strokes={sym.strokes}
-      profile={profile}
-      size={36}
-      paper={false}
-      fallbackSvgPath={sym.svgPath}
-      ariaLabel={sym.romanization}
-    />
-  );
-}
 
 // The currently-active language, read by /glyph/rooms and other surfaces.
 // Always a mirror of `library.languages[library.activeId]` so existing
@@ -510,7 +488,10 @@ export default function Glyph() {
                   <div className="flex items-center gap-3 overflow-x-auto py-2 mt-2" data-testid="row-glyph-preview">
                     {(active.studio.symbols || []).slice(0, 14).map((s) => (
                       <div key={s.id} className="flex flex-col items-center gap-1 min-w-[44px]">
-                        <PreviewGlyph studio={active.studio} sym={s as any} />
+                        <svg width={36} height={36} viewBox="0 0 100 100" className="text-violet-300">
+                          <path d={s.svgPath || ""} stroke="currentColor" strokeWidth="3" fill="none"
+                            strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
                         <span className="text-[10px] text-muted-foreground">{s.romanization}</span>
                       </div>
                     ))}
