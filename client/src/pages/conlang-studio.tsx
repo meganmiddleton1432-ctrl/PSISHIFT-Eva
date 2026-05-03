@@ -45,6 +45,28 @@ import {
   type PhraseToken,
   translatePhraseClient,
 } from "@/lib/conlang-translate";
+import {
+  HandwrittenGlyph,
+  PenStyleBadge,
+  renderGlyphToStandaloneSvg,
+} from "@/lib/glyph-render";
+import {
+  useReactiveGlyphProfile,
+  rerollGlyphProfile,
+  clearGlyphProfileOverride,
+} from "@/lib/use-glyph-profile";
+import { PEN_TOOL_INFO, type GlyphRenderProfile } from "@shared/glyph-profile";
+import { Pen as PenIcon, Download as DownloadIcon } from "lucide-react";
+
+// Hook used by every inline glyph render site to grab the active language's
+// hand-drawn render profile straight out of the React Query cache (no prop
+// threading needed, since the studio query is already shared globally).
+function useStudioGlyphProfile(): GlyphRenderProfile {
+  const { data: studio } = useQuery<ConlangStudioData>({
+    queryKey: ["/api/studio/conlang"],
+  });
+  return useReactiveGlyphProfile(studio);
+}
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -239,13 +261,72 @@ function speakSyllablePiece(piece: string, ttsLang: string) {
   speak(spoken, ttsLang);
 }
 
+// ── Hand-drawn glyph helper components ────────────────────────────────────
+
+function ParticleGlyph({ sym }: { sym: StudioSymbol }) {
+  const profile = useStudioGlyphProfile();
+  return (
+    <HandwrittenGlyph
+      strokes={sym.strokes}
+      profile={profile}
+      size={56}
+      fallbackSvgPath={sym.svgPath}
+      ariaLabel={`Glyph for ${sym.romanization}`}
+    />
+  );
+}
+
+function AlphabetCardGlyph({ sym }: { sym: StudioSymbol }) {
+  const profile = useStudioGlyphProfile();
+  return (
+    <HandwrittenGlyph
+      strokes={sym.strokes}
+      profile={profile}
+      size={64}
+      fallbackSvgPath={sym.svgPath}
+      className="rounded-lg border border-border/30"
+      ariaLabel={`Glyph for ${sym.romanization}`}
+    />
+  );
+}
+
+function RerollHandButton({ studioId, scriptStyle }: { studioId: string; scriptStyle?: string }) {
+  const profile = useStudioGlyphProfile();
+  const info = PEN_TOOL_INFO[profile.penTool];
+  return (
+    <div className="flex items-center gap-1">
+      <Button
+        size="sm"
+        variant="outline"
+        className="gap-2"
+        title={`Currently writing with: ${info.label}. Click to roll a fresh hand.`}
+        data-testid="button-reroll-hand"
+        onClick={() => rerollGlyphProfile(studioId, scriptStyle)}
+      >
+        <PenIcon className="h-3.5 w-3.5" />
+        <span className="hidden sm:inline">{info.label}</span>
+        <span className="sm:hidden">Hand</span>
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="px-2"
+        title="Reset to the default hand for this language"
+        data-testid="button-reset-hand"
+        onClick={() => clearGlyphProfileOverride(studioId)}
+      >
+        ↺
+      </Button>
+    </div>
+  );
+}
+
 // ── Symbol SVG card ────────────────────────────────────────────────────────
 
 function SymbolCard({ symbol, ttsLang, onClick }: {
   symbol: StudioSymbol; ttsLang: string; onClick: () => void;
 }) {
-  const segments = symbol.svgPath.split(/(?= M )/).map(s => s.trim()).filter(Boolean);
-  const aligned = segments.length === symbol.strokes.length;
+  const profile = useStudioGlyphProfile();
   return (
     <div
       className="group flex flex-col items-center gap-1.5 p-2 rounded-xl border border-border/40 bg-card/60 hover:border-violet-400/40 hover:bg-violet-500/5 transition-all cursor-pointer"
@@ -253,18 +334,14 @@ function SymbolCard({ symbol, ttsLang, onClick }: {
       data-testid={`symbol-card-${symbol.id}`}
     >
       <div className="relative">
-        <svg width={68} height={68} viewBox="0 0 100 100" className="rounded-lg bg-background/60">
-          {aligned
-            ? symbol.strokes.map((st, i) => {
-                // ALWAYS stroke, NEVER fill. Real script glyphs are
-                // outline-stroked; filling closed loops or arc-marks
-                // produced the "big black dots" the user kept seeing.
-                const w = st.weight === "thin" ? "0.9" : st.weight === "thick" ? "2.8" : "1.6";
-                return <path key={i} d={segments[i]} stroke="currentColor" strokeWidth={w} fill="none" strokeLinecap="round" strokeLinejoin="round" />;
-              })
-            : <path d={symbol.svgPath} stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          }
-        </svg>
+        <HandwrittenGlyph
+          strokes={symbol.strokes}
+          profile={profile}
+          size={68}
+          fallbackSvgPath={symbol.svgPath}
+          className="rounded-lg"
+          ariaLabel={`Glyph for ${symbol.romanization}`}
+        />
         <button
           className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-violet-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow"
           onClick={e => { e.stopPropagation(); speak(symbol.ttsText, ttsLang); }}
@@ -288,13 +365,45 @@ function SymbolCard({ symbol, ttsLang, onClick }: {
 // ── Symbol detail modal ────────────────────────────────────────────────────
 
 function SymbolModal({ symbol, ttsLang, onClose }: { symbol: StudioSymbol; ttsLang: string; onClose: () => void }) {
+  const profile = useStudioGlyphProfile();
+  const penInfo = PEN_TOOL_INFO[profile.penTool];
+  const downloadGlyphSvg = () => {
+    // Always render through the standalone helper so the exported file is
+    // self-contained. When strokes are missing (legacy data) we hand a
+    // single-line stroke synthesized from the saved svgPath to the renderer
+    // via the fallback path so the file still ends up with paper + ink
+    // styling instead of an empty document.
+    let svg: string;
+    if (symbol.strokes && symbol.strokes.length > 0) {
+      svg = renderGlyphToStandaloneSvg(symbol.strokes, profile, 512);
+    } else if (symbol.svgPath) {
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+        <path d="${symbol.svgPath}" fill="none" stroke="${profile.inkColor}" stroke-width="3.2"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+    } else {
+      return;
+    }
+    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${symbol.romanization || symbol.id}.svg`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose}>
       <div className="bg-card border border-border rounded-2xl p-6 max-w-xs w-full shadow-2xl" onClick={e => e.stopPropagation()} data-testid="symbol-modal">
         <div className="flex gap-4 items-start">
-          <svg width={100} height={100} viewBox="0 0 100 100" className="rounded-xl border border-border/40 bg-background/60 shrink-0">
-            <path d={symbol.svgPath} stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <HandwrittenGlyph
+            strokes={symbol.strokes}
+            profile={profile}
+            size={100}
+            fallbackSvgPath={symbol.svgPath}
+            className="rounded-xl border border-border/40 shrink-0"
+            ariaLabel={`Glyph for ${symbol.romanization}`}
+          />
           <div className="flex-1 min-w-0 space-y-1">
             <div className="text-2xl font-mono font-bold" data-testid="modal-rom">{symbol.romanization}</div>
             {symbol.ttsText && symbol.ttsText !== symbol.romanization && (
@@ -305,10 +414,17 @@ function SymbolModal({ symbol, ttsLang, onClose }: { symbol: StudioSymbol; ttsLa
             <div className="text-sm text-muted-foreground">{symbol.phoneme}</div>
             <div className="text-sm">{symbol.meaning}</div>
             <Badge variant="secondary" className="text-[10px]">{symbol.category}</Badge>
+            <div className="text-[10px] text-muted-foreground pt-1" data-testid="modal-pen-style">
+              <span className="font-medium text-violet-600 dark:text-violet-300">{penInfo.label}</span>
+              <span className="opacity-70"> · {penInfo.origin}</span>
+            </div>
           </div>
         </div>
         <Button className="w-full mt-4 gap-2" variant="outline" onClick={() => speak(symbol.ttsText, ttsLang, 0.65 as any)} data-testid="modal-speak">
           <Volume2 className="h-4 w-4" /> Pronounce: "{symbol.ttsText}"
+        </Button>
+        <Button className="w-full mt-2 gap-2" variant="outline" size="sm" onClick={downloadGlyphSvg} data-testid="modal-export-svg">
+          <DownloadIcon className="h-3.5 w-3.5" /> Export glyph as SVG
         </Button>
         <Button className="w-full mt-2" variant="ghost" size="sm" onClick={onClose}>Close</Button>
       </div>
@@ -321,19 +437,25 @@ function SymbolModal({ symbol, ttsLang, onClose }: { symbol: StudioSymbol; ttsLa
 function InlineGlyph({ symbol, size = 26, onClick, testId }: {
   symbol: StudioSymbol; size?: number; onClick: () => void; testId?: string;
 }) {
+  const profile = useStudioGlyphProfile();
   return (
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }}
-      className="inline-flex items-center justify-center rounded hover:bg-violet-400/15 transition-colors p-0.5 text-foreground hover:text-violet-600 dark:hover:text-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-400/40"
+      className="inline-flex items-center justify-center rounded hover:bg-violet-400/15 transition-colors p-0.5 focus:outline-none focus:ring-2 focus:ring-violet-400/40"
       data-testid={testId}
       title={`${symbol.romanization} — ${symbol.meaning.split(",")[0]}`}
       aria-label={`${symbol.romanization} (${symbol.meaning.split(",")[0]})`}
     >
-      <svg width={size} height={size} viewBox="0 0 100 100" className="overflow-visible">
-        <path d={symbol.svgPath} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <HandwrittenGlyph
+        strokes={symbol.strokes}
+        profile={profile}
+        size={size}
+        paper={false}
+        fallbackSvgPath={symbol.svgPath}
+        className="overflow-visible"
+      />
     </button>
   );
 }
@@ -607,9 +729,7 @@ function ParticleCard({
               data-testid={`particle-glyph-${particle.id}`}
               aria-label="Hear character"
             >
-              <svg width={56} height={56} viewBox="0 0 100 100">
-                <path d={sym.svgPath} stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <ParticleGlyph sym={sym} />
             </button>
           )}
           <div className="flex-1 min-w-0">
@@ -3182,9 +3302,7 @@ export default function ConlangStudioPage() {
                       >
                         {showGlyph && (
                           <div className="relative shrink-0">
-                            <svg width={64} height={64} viewBox="0 0 100 100" className="rounded-lg bg-background/60 border border-border/30">
-                              <path d={sym.svgPath} stroke="currentColor" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
+                            <AlphabetCardGlyph sym={sym} />
                             <span className="absolute -top-1 -left-1 w-5 h-5 rounded-full bg-violet-500 text-white text-[10px] font-bold flex items-center justify-center shadow">
                               {idx + 1}
                             </span>
@@ -3292,6 +3410,9 @@ export default function ConlangStudioPage() {
                   <FileDown className="h-3.5 w-3.5" />
                   PDF
                 </Button>
+              )}
+              {(studio.symbols?.length ?? 0) > 0 && (
+                <RerollHandButton studioId={studio.id} scriptStyle={studio.scriptStyle} />
               )}
               <Button size="sm" onClick={() => symbolsMut.mutate()} disabled={symbolsMut.isPending} className="gap-2" data-testid="button-generate-symbols">
                 {symbolsMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}

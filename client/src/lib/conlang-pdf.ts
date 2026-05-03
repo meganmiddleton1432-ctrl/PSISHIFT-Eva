@@ -1,4 +1,12 @@
 import { jsPDF } from 'jspdf';
+import {
+  renderGlyphToStandaloneSvg,
+  type ConlangStroke,
+} from './glyph-render';
+import {
+  type GlyphRenderProfile,
+  deriveProfileFromLanguageName,
+} from '@shared/glyph-profile';
 
 // ── Types (kept loose so this lib doesn't depend on the page module) ─────
 
@@ -10,6 +18,7 @@ export interface PdfStudioSymbol {
   ttsText: string;
   category: string;
   svgPath: string;
+  strokes?: ConlangStroke[];
 }
 export interface PdfDictionaryEntry {
   id: string; word: string; english: string; level: number;
@@ -35,6 +44,7 @@ export interface PdfStudio {
   grammar?: PdfGrammarRule[];
   dictionary?: PdfDictionaryEntry[];
   particles?: PdfParticle[];
+  renderProfile?: GlyphRenderProfile;
 }
 
 // ── Glyph rasterization ──────────────────────────────────────────────────
@@ -43,13 +53,24 @@ export interface PdfStudio {
 // into an off-screen <canvas> first and added as a PNG. Rendered with
 // transparent-look-on-white at 4× the visible PDF size for crispness.
 
-function glyphToPng(svgPath: string, px = 256): Promise<string> {
+function glyphToPng(
+  sym: PdfStudioSymbol,
+  profile: GlyphRenderProfile,
+  px = 256,
+): Promise<string> {
   return new Promise((resolve, reject) => {
-    if (!svgPath) { resolve(''); return; }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${px}" height="${px}">
-      <path d="${svgPath}" fill="none" stroke="black" stroke-width="3.2"
-            stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>`;
+    // Prefer the new hand-drawn pipeline when stroke data is present;
+    // otherwise fall back to the legacy single-path SVG so older saved
+    // languages still print something.
+    let svg: string;
+    if (sym.strokes && sym.strokes.length > 0) {
+      svg = renderGlyphToStandaloneSvg(sym.strokes, profile, px);
+    } else if (sym.svgPath) {
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${px}" height="${px}">
+        <path d="${sym.svgPath}" fill="none" stroke="${profile.inkColor}" stroke-width="3.2"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+    } else { resolve(''); return; }
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const img = new Image();
@@ -69,10 +90,20 @@ function glyphToPng(svgPath: string, px = 256): Promise<string> {
   });
 }
 
-async function preRender(symbols: PdfStudioSymbol[], px = 256): Promise<Map<string, string>> {
+function profileFor(studio: PdfStudio): GlyphRenderProfile {
+  return studio.renderProfile
+    ?? deriveProfileFromLanguageName(studio.languageName ?? '', studio.scriptStyle);
+}
+
+async function preRender(
+  studio: PdfStudio,
+  px = 256,
+): Promise<Map<string, string>> {
+  const symbols = studio.symbols ?? [];
+  const profile = profileFor(studio);
   const out = new Map<string, string>();
   await Promise.all(symbols.map(async s => {
-    try { out.set(s.id, await glyphToPng(s.svgPath, px)); } catch { /* skip */ }
+    try { out.set(s.id, await glyphToPng(s, profile, px)); } catch { /* skip */ }
   }));
   return out;
 }
@@ -536,7 +567,7 @@ async function drawPhrases(
 
 export async function downloadAlphabetPdf(studio: PdfStudio): Promise<void> {
   const doc = newDoc(`${studio.languageName} — Alphabet`);
-  const pngs = await preRender(studio.symbols || []);
+  const pngs = await preRender(studio);
   await drawAlphabetGrid(doc, studio, pngs);
   footer(doc, studio.languageName || 'Conlang');
   doc.save(`${fileSafe(studio.languageName)}-alphabet.pdf`);
@@ -551,7 +582,7 @@ export async function downloadGrammarPdf(studio: PdfStudio): Promise<void> {
 
 export async function downloadParticlesPdf(studio: PdfStudio): Promise<void> {
   const doc = newDoc(`${studio.languageName} — Particles`);
-  const pngs = await preRender(studio.symbols || [], 128);
+  const pngs = await preRender(studio, 128);
   await drawParticles(doc, studio, pngs);
   footer(doc, studio.languageName || 'Conlang');
   doc.save(`${fileSafe(studio.languageName)}-particles.pdf`);
@@ -559,7 +590,7 @@ export async function downloadParticlesPdf(studio: PdfStudio): Promise<void> {
 
 export async function downloadDictionaryPdf(studio: PdfStudio): Promise<void> {
   const doc = newDoc(`${studio.languageName} — Dictionary`);
-  const pngs = await preRender(studio.symbols || [], 96);
+  const pngs = await preRender(studio, 96);
   await drawDictionary(doc, studio, pngs);
   footer(doc, studio.languageName || 'Conlang');
   doc.save(`${fileSafe(studio.languageName)}-dictionary.pdf`);
@@ -567,7 +598,7 @@ export async function downloadDictionaryPdf(studio: PdfStudio): Promise<void> {
 
 export async function downloadFunctionWordsPdf(studio: PdfStudio): Promise<void> {
   const doc = newDoc(`${studio.languageName} — Function words`);
-  const pngs = await preRender(studio.symbols || [], 96);
+  const pngs = await preRender(studio, 96);
   await drawFunctionWords(doc, studio, pngs);
   footer(doc, studio.languageName || 'Conlang');
   doc.save(`${fileSafe(studio.languageName)}-function-words.pdf`);
@@ -579,7 +610,7 @@ export async function downloadPhrasesPdf(
   translateFn: (en: string) => { conlang: string; pronunciation: string; symbolIds: string[] },
 ): Promise<void> {
   const doc = newDoc(`${studio.languageName} — Phrases`);
-  const pngs = await preRender(studio.symbols || [], 128);
+  const pngs = await preRender(studio, 128);
   await drawPhrases(doc, studio, pngs, phraseCategories, translateFn);
   footer(doc, studio.languageName || 'Conlang');
   doc.save(`${fileSafe(studio.languageName)}-phrases.pdf`);
@@ -593,7 +624,7 @@ export async function downloadFullReferencePdf(
   translateFn: (en: string) => { conlang: string; pronunciation: string; symbolIds: string[] },
 ): Promise<void> {
   const doc = newDoc(`${studio.languageName} — Reference`);
-  const pngs = await preRender(studio.symbols || [], 192);
+  const pngs = await preRender(studio, 192);
   await drawCover(doc, studio, pngs);
   await drawAlphabetGrid(doc, studio, pngs, true);
   drawGrammar(doc, studio, true);
