@@ -295,13 +295,11 @@ function GlyphSvg({
                 const sweep = Math.abs((st.endAngle ?? 90) - (st.startAngle ?? -90));
                 if (sweep >= 160) return null;
               }
-              // Mark strokes are diacritics (tiny ornament ticks). At the new
-              // thick stroke weights they blob out into fat crosses and diamonds.
-              // Render them at strokeWidth=1.0 / opacity=0.45 so they stay as
-              // fine accent marks rather than dominant shapes.
-              const isMark = st.type === 'mark';
-              const sw = isMark ? 1.0 : (STROKE_W[st.weight ?? "medium"] ?? STROKE_W.medium);
-              const op = isMark ? 0.45 : (st.weight === "thin" ? 0.6 : 0.92);
+              // Mark strokes are tiny diacritic ornaments. They read as random
+              // ticks and tildes at the new stroke weights — skip them entirely.
+              if (st.type === 'mark') return null;
+              const sw = STROKE_W[st.weight ?? "medium"] ?? STROKE_W.medium;
+              const op = st.weight === "thin" ? 0.6 : 0.92;
               return (
                 <path
                   key={i}
