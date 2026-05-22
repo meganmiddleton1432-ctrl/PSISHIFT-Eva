@@ -242,11 +242,81 @@ function speakSyllablePiece(piece: string, ttsLang: string) {
 
 // ── Symbol SVG card ────────────────────────────────────────────────────────
 
+// ── Shared glyph SVG renderer ──────────────────────────────────────────────
+// All three glyph surfaces (SymbolCard, SymbolModal, InlineGlyph) render
+// through this component so ink weight, color, and paper feel are consistent.
+//
+// Design choices:
+//  - Stroke weights are ~2x the old values so marks read as actual writing,
+//    not wireframe sketches.
+//  - Ink color: deep iron-gall (#1a1508) on warm parchment (#faf6ee) in light
+//    mode; warm cream (#d6c89a) on aged-paper (#1c1a13) in dark mode.
+//  - Padded viewBox (-5 -5 110 110) so thick strokes don't clip at edges.
+//  - SVG drop-shadow filter adds depth without expensive displacement maps.
+//  - Thin strokes render at 60% opacity to simulate lighter ink pressure.
+
+const STROKE_W: Record<string, number> = { thin: 2.0, medium: 3.2, thick: 5.0 };
+
+function GlyphSvg({
+  symbol,
+  size,
+  paper = true,
+  className,
+}: {
+  symbol: StudioSymbol;
+  size: number;
+  paper?: boolean;
+  className?: string;
+}) {
+  const segments = useMemo(
+    () => symbol.svgPath.split(/(?= M )/).map(s => s.trim()).filter(Boolean),
+    [symbol.svgPath],
+  );
+  const aligned = segments.length === symbol.strokes.length;
+  return (
+    <svg width={size} height={size} viewBox="-5 -5 110 110" className={className}>
+      <defs>
+        <filter id="eva-glyph-shadow" x="-12%" y="-12%" width="124%" height="124%">
+          <feDropShadow dx="0.5" dy="0.8" stdDeviation="0.5" floodColor="#1a1508" floodOpacity="0.28" />
+        </filter>
+        <filter id="eva-glyph-shadow-dark" x="-12%" y="-12%" width="124%" height="124%">
+          <feDropShadow dx="0.5" dy="0.8" stdDeviation="0.5" floodColor="#000000" floodOpacity="0.45" />
+        </filter>
+      </defs>
+      {paper && (
+        <rect x="-5" y="-5" width="110" height="110" rx="7" className="fill-[#faf6ee] dark:fill-[#1c1a13]" />
+      )}
+      <g filter="url(#eva-glyph-shadow)" className="dark:[filter:url(#eva-glyph-shadow-dark)]">
+        {aligned
+          ? symbol.strokes.map((st, i) => (
+              <path
+                key={i}
+                d={segments[i]}
+                className="fill-none stroke-[#1a1508] dark:stroke-[#d6c89a]"
+                strokeWidth={STROKE_W[st.weight ?? "medium"] ?? STROKE_W.medium}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeOpacity={st.weight === "thin" ? 0.6 : 0.92}
+              />
+            ))
+          : (
+            <path
+              d={symbol.svgPath}
+              className="fill-none stroke-[#1a1508] dark:stroke-[#d6c89a]"
+              strokeWidth={STROKE_W.medium}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )
+        }
+      </g>
+    </svg>
+  );
+}
+
 function SymbolCard({ symbol, ttsLang, onClick }: {
   symbol: StudioSymbol; ttsLang: string; onClick: () => void;
 }) {
-  const segments = symbol.svgPath.split(/(?= M )/).map(s => s.trim()).filter(Boolean);
-  const aligned = segments.length === symbol.strokes.length;
   return (
     <div
       className="group flex flex-col items-center gap-1.5 p-2 rounded-xl border border-border/40 bg-card/60 hover:border-violet-400/40 hover:bg-violet-500/5 transition-all cursor-pointer"
@@ -254,18 +324,7 @@ function SymbolCard({ symbol, ttsLang, onClick }: {
       data-testid={`symbol-card-${symbol.id}`}
     >
       <div className="relative">
-        <svg width={68} height={68} viewBox="0 0 100 100" className="rounded-lg bg-background/60">
-          {aligned
-            ? symbol.strokes.map((st, i) => {
-                // ALWAYS stroke, NEVER fill. Real script glyphs are
-                // outline-stroked; filling closed loops or arc-marks
-                // produced the "big black dots" the user kept seeing.
-                const w = st.weight === "thin" ? "0.9" : st.weight === "thick" ? "2.8" : "1.6";
-                return <path key={i} d={segments[i]} stroke="currentColor" strokeWidth={w} fill="none" strokeLinecap="round" strokeLinejoin="round" />;
-              })
-            : <path d={symbol.svgPath} stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          }
-        </svg>
+        <GlyphSvg symbol={symbol} size={72} className="rounded-lg" />
         <button
           className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-violet-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow"
           onClick={e => { e.stopPropagation(); speak(symbol.ttsText, ttsLang); }}
@@ -293,9 +352,7 @@ function SymbolModal({ symbol, ttsLang, onClose }: { symbol: StudioSymbol; ttsLa
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose}>
       <div className="bg-card border border-border rounded-2xl p-6 max-w-xs w-full shadow-2xl" onClick={e => e.stopPropagation()} data-testid="symbol-modal">
         <div className="flex gap-4 items-start">
-          <svg width={100} height={100} viewBox="0 0 100 100" className="rounded-xl border border-border/40 bg-background/60 shrink-0">
-            <path d={symbol.svgPath} stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <GlyphSvg symbol={symbol} size={110} className="rounded-xl border border-border/40 shrink-0" />
           <div className="flex-1 min-w-0 space-y-1">
             <div className="text-2xl font-mono font-bold" data-testid="modal-rom">{symbol.romanization}</div>
             {symbol.ttsText && symbol.ttsText !== symbol.romanization && (
@@ -332,9 +389,7 @@ function InlineGlyph({ symbol, size = 26, onClick, testId }: {
       title={`${symbol.romanization} — ${symbol.meaning.split(",")[0]}`}
       aria-label={`${symbol.romanization} (${symbol.meaning.split(",")[0]})`}
     >
-      <svg width={size} height={size} viewBox="0 0 100 100" className="overflow-visible">
-        <path d={symbol.svgPath} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <GlyphSvg symbol={symbol} size={size} paper={false} className="overflow-visible" />
     </button>
   );
 }

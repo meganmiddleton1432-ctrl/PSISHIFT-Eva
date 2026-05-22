@@ -488,9 +488,21 @@ export default function Glyph() {
                   <div className="flex items-center gap-3 overflow-x-auto py-2 mt-2" data-testid="row-glyph-preview">
                     {(active.studio.symbols || []).slice(0, 14).map((s) => (
                       <div key={s.id} className="flex flex-col items-center gap-1 min-w-[44px]">
-                        <svg width={36} height={36} viewBox="0 0 100 100" className="text-violet-300">
-                          <path d={s.svgPath || ""} stroke="currentColor" strokeWidth="3" fill="none"
-                            strokeLinecap="round" strokeLinejoin="round" />
+                        <svg width={36} height={36} viewBox="-5 -5 110 110">
+                          <defs>
+                            <filter id="glyph-preview-shadow" x="-12%" y="-12%" width="124%" height="124%">
+                              <feDropShadow dx="0.4" dy="0.6" stdDeviation="0.5" floodColor="#1a1508" floodOpacity="0.28" />
+                            </filter>
+                          </defs>
+                          <rect x="-5" y="-5" width="110" height="110" rx="5" className="fill-[#faf6ee] dark:fill-[#1c1a13]" />
+                          <path
+                            d={s.svgPath || ""}
+                            className="fill-none stroke-[#1a1508] dark:stroke-[#d6c89a]"
+                            strokeWidth="3.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            filter="url(#glyph-preview-shadow)"
+                          />
                         </svg>
                         <span className="text-[10px] text-muted-foreground">{s.romanization}</span>
                       </div>
