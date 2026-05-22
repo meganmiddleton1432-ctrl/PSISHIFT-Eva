@@ -407,26 +407,21 @@ function migrateRemoveArcStrokes(data: ConlangStudioData): ConlangStudioData {
   );
   if (!hasArcs) return data;
 
-  // Regenerate ALL symbols (not just affected ones) so dedup works correctly
-  // across the whole alphabet — partial regeneration can produce duplicate-
-  // looking glyphs if dedup state doesn't account for the unchanged symbols.
-  const dedup = createAlphabetDedup();
-  const updated = (data.symbols ?? []).map((sym, i) => {
-    const { strokes, svgPath } = generateSymbolSVG(
-      i,
-      data.inspirations ?? [],
-      data.scriptStyle,
-      data.scriptModifier,
-      data.regenSeed ?? 0,
-      dedup,
-      data.evaDesigned,
-      sym.romanization ?? '',
+  // Strip arc and mark strokes directly from each symbol's stroke list and
+  // recompile svgPath. This is simpler and safer than calling generateSymbolSVG,
+  // which would produce new arc/mark strokes from templates that still have them.
+  let removed = 0;
+  const updated = (data.symbols ?? []).map(sym => {
+    const clean = (sym.strokes ?? []).filter(
+      st => st.type !== 'arc' && st.type !== 'mark',
     );
-    return { ...sym, strokes, svgPath };
+    if (clean.length === (sym.strokes ?? []).length) return sym;
+    removed += (sym.strokes ?? []).length - clean.length;
+    return { ...sym, strokes: clean, svgPath: compileSvgPath(clean) };
   });
   const migrated: ConlangStudioData = { ...data, symbols: updated };
   try { saveStudio(migrated); } catch { /* best-effort */ }
-  console.log(`[ConlangStudio] Regenerated ${updated.length} symbols to remove arc/mark strokes`);
+  console.log(`[ConlangStudio] Stripped ${removed} arc/mark strokes from ${updated.length} symbols`);
   return migrated;
 }
 
