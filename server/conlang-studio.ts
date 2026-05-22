@@ -4483,6 +4483,7 @@ export function generateSymbolSVG(
     if (glyphSourceFamily !== 'arabic' && phonExtras.length) {
       strokes = [...strokes, ...phonExtras];
     }
+    strokes = strokes.filter(s => s.type !== 'arc' && s.type !== 'mark');
     return { strokes, svgPath: compileSvgPath(strokes) };
   }
 
@@ -4517,6 +4518,7 @@ export function generateSymbolSVG(
     if (glyphSourceFamily !== 'arabic' && phonExtras.length) {
       strokes = [...strokes, ...phonExtras];
     }
+    strokes = strokes.filter(s => s.type !== 'arc' && s.type !== 'mark');
     return { strokes, svgPath: compileSvgPath(strokes) };
   }
   // Final pass: layer on the script-style "frame" - the structural element
@@ -4548,6 +4550,7 @@ export function generateSymbolSVG(
   if (scriptModifier) {
     strokes = applyScriptModifier(strokes, scriptModifier, rnd);
   }
+  strokes = strokes.filter(s => s.type !== 'arc' && s.type !== 'mark');
   return { strokes, svgPath: compileSvgPath(strokes) };
 }
 
