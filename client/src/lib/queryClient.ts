@@ -16,6 +16,38 @@ export function setSessionId(sessionId: string): void {
   localStorage.setItem('evaSessionId', sessionId);
 }
 
+function delay(ms: number) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function isStartingUp(res: Response): Promise<boolean> {
+  if (res.status !== 503) return false;
+  try {
+    const clone = res.clone();
+    const body = await clone.json();
+    return typeof body?.message === 'string' && body.message.toLowerCase().includes('starting up');
+  } catch {
+    return false;
+  }
+}
+
+async function fetchWithStartupRetry(
+  url: string,
+  options: RequestInit,
+  maxAttempts = 8,
+  retryDelayMs = 2000,
+): Promise<Response> {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const res = await fetch(url, options);
+    if (await isStartingUp(res)) {
+      await delay(retryDelayMs);
+      continue;
+    }
+    return res;
+  }
+  return fetch(url, options);
+}
+
 export async function apiRequest(
   method: string,
   url: string,
@@ -26,8 +58,8 @@ export async function apiRequest(
   if (sessionId) {
     headers['X-Session-Id'] = sessionId;
   }
-  
-  const res = await fetch(url, {
+
+  const res = await fetchWithStartupRetry(url, {
     method,
     headers,
     body: data ? JSON.stringify(data) : undefined,
@@ -49,8 +81,8 @@ export const getQueryFn: <T>(options: {
     if (sessionId) {
       headers['X-Session-Id'] = sessionId;
     }
-    
-    const res = await fetch(queryKey.join("/") as string, {
+
+    const res = await fetchWithStartupRetry(queryKey.join("/") as string, {
       credentials: "include",
       headers,
     });
@@ -61,12 +93,12 @@ export const getQueryFn: <T>(options: {
 
     await throwIfResNotOk(res);
     const data = await res.json();
-    
+
     // Store session ID if returned by server
     if (data?.sessionId) {
       setSessionId(data.sessionId);
     }
-    
+
     return data;
   };
 
