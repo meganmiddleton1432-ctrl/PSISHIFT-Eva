@@ -289,15 +289,23 @@ function GlyphSvg({
       <g filter="url(#eva-glyph-shadow)" className="dark:[filter:url(#eva-glyph-shadow-dark)]">
         {aligned
           ? symbol.strokes.map((st, i) => {
-              // Large-sweep arcs (>= 160°) render as partial rings / half-circles
-              // that read as stray circles on the glyph. Skip them entirely.
               if (st.type === 'arc') {
                 const sweep = Math.abs((st.endAngle ?? 90) - (st.startAngle ?? -90));
-                if (sweep >= 160) return null;
+                // Arcs >= 120° form partial rings or orbital halos. Skip them.
+                // (Previous threshold was 160° but 120-160° arcs still looked
+                // like stray crescents, and the orbital modifier uses 140°.)
+                if (sweep >= 120) return null;
+                // Small-radius arcs with moderate sweep look like pebble blobs
+                // even below 120°. r <= 10 at >= 80° is a tight C-lump.
+                if ((st.r ?? 999) <= 10 && sweep >= 80) return null;
               }
-              // Mark strokes are tiny diacritic ornaments. They read as random
-              // ticks and tildes at the new stroke weights — skip them entirely.
+              // Mark strokes are tiny diacritic ornaments — skip them entirely.
               if (st.type === 'mark') return null;
+              // Closed-Z paths are old loop strokes compiled before the engine
+              // fix (migration re-bakes them on next load, but filter here so
+              // existing stored data across all languages looks clean now).
+              const seg = segments[i] ?? '';
+              if (/Z/i.test(seg)) return null;
               const sw = STROKE_W[st.weight ?? "medium"] ?? STROKE_W.medium;
               const op = st.weight === "thin" ? 0.6 : 0.92;
               return (
