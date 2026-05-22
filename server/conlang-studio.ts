@@ -369,7 +369,7 @@ function migrateCapMassiveDictionary(data: ConlangStudioData): ConlangStudioData
 // hand-drawn wobble (per-stroke perturbation, endpoint hooks, etc.)
 // without forcing a manual symbol regeneration. Idempotent: tracked
 // by `handwrittenPathsVersion` on the studio data — bump to re-run.
-const HANDWRITTEN_PATHS_VERSION = 1;
+const HANDWRITTEN_PATHS_VERSION = 2; // v2: fixed dot arm size + loop → C-bracket
 function migrateRehumanizeSymbolPaths(data: ConlangStudioData): ConlangStudioData {
   if ((data as any).handwrittenPathsVersion === HANDWRITTEN_PATHS_VERSION) return data;
   if (!data.symbols || data.symbols.length === 0) {

@@ -685,13 +685,11 @@ export function compileSvgPath(strokes: ConlangStroke[]): string {
         break;
       }
       case 'dot': {
-        // Legacy primitive. The OLD shape (closed circle) blobbed solid
-        // black at strokeWidth=4 because the diameter (~4.4 units) is
-        // smaller than the stroke (4 units). Render as a tiny open ‵
-        // tick instead — visually consistent with the other ornament
-        // strokes and immune to stroke-width blobbing.
+        // Render as a clearly-visible diagonal slash (arm = 4 units so at
+        // the new strokeWidth=2.0 the mark reads as a line, not a round blob).
+        // Old code used arm ~1.0 which blobbed solid at thick stroke weights.
         const cx = s.cx ?? 50, cy = s.cy ?? 50;
-        const a = Math.max(1.6, Math.min(s.r ?? 2.2, 2.4)) * 0.6;
+        const a = 4;
         parts.push(`M ${(cx - a).toFixed(2)},${(cy + a).toFixed(2)} L ${(cx + a).toFixed(2)},${(cy - a).toFixed(2)}`);
         break;
       }
@@ -718,23 +716,15 @@ export function compileSvgPath(strokes: ConlangStroke[]): string {
         const cx = s.cx ?? 50, cy = s.cy ?? 50;
         const baseR = s.r ?? 14;
         const rx = baseR, ry = baseR * 0.7;
-        // Big closed ovals (r >= 10) used to render as hollow placeholder
-        // ellipses with fill="none". Keep small loops (r < 10) as proper
-        // closed curls (real script element), but break large loops into
-        // an open near-loop with a deliberate gap so they read as a
-        // calligraphic curl rather than an unfinished ring.
-        if (baseR >= 10) {
-          // Open curl: 270-degree spiral with a small inward hook at the
-          // end so it doesn't look like a broken ring.
-          const ax = cx + rx * 0.85, ay = cy - ry * 0.5;
-          parts.push(
-            `M ${cx},${cy - ry} ` +
-            `C ${cx + rx},${cy - ry} ${cx + rx},${cy + ry} ${cx},${cy + ry} ` +
-            `C ${cx - rx},${cy + ry} ${cx - rx},${cy - ry * 0.5} ${ax},${ay}`
-          );
-        } else {
-          parts.push(`M ${cx},${cy - ry} C ${cx + rx},${cy - ry} ${cx + rx},${cy + ry} ${cx},${cy + ry} C ${cx - rx},${cy + ry} ${cx - rx},${cy - ry} ${cx},${cy - ry} Z`);
-        }
+        // Both large and small loops used to render as ring-like shapes
+        // (270-degree spirals or closed Z ovals) that look like stray circles
+        // stuck onto the glyph. All loop sizes now render as an open C-bracket
+        // (a single smooth parenthesis curve) — clearly calligraphic, never
+        // reads as a circle or ring because there is no enclosed space.
+        parts.push(
+          `M ${f2(cx - rx * 0.2)},${f2(cy - ry)} ` +
+          `C ${f2(cx + rx * 1.3)},${f2(cy - ry)} ${f2(cx + rx * 1.3)},${f2(cy + ry)} ${f2(cx - rx * 0.2)},${f2(cy + ry)}`
+        );
         break;
       }
       case 'sweep': {
