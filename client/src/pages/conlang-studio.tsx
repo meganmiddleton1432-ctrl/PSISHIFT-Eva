@@ -288,17 +288,32 @@ function GlyphSvg({
       )}
       <g filter="url(#eva-glyph-shadow)" className="dark:[filter:url(#eva-glyph-shadow-dark)]">
         {aligned
-          ? symbol.strokes.map((st, i) => (
-              <path
-                key={i}
-                d={segments[i]}
-                className="fill-none stroke-[#1a1508] dark:stroke-[#d6c89a]"
-                strokeWidth={STROKE_W[st.weight ?? "medium"] ?? STROKE_W.medium}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeOpacity={st.weight === "thin" ? 0.6 : 0.92}
-              />
-            ))
+          ? symbol.strokes.map((st, i) => {
+              // Large-sweep arcs (>= 160°) render as partial rings / half-circles
+              // that read as stray circles on the glyph. Skip them entirely.
+              if (st.type === 'arc') {
+                const sweep = Math.abs((st.endAngle ?? 90) - (st.startAngle ?? -90));
+                if (sweep >= 160) return null;
+              }
+              // Mark strokes are diacritics (tiny ornament ticks). At the new
+              // thick stroke weights they blob out into fat crosses and diamonds.
+              // Render them at strokeWidth=1.0 / opacity=0.45 so they stay as
+              // fine accent marks rather than dominant shapes.
+              const isMark = st.type === 'mark';
+              const sw = isMark ? 1.0 : (STROKE_W[st.weight ?? "medium"] ?? STROKE_W.medium);
+              const op = isMark ? 0.45 : (st.weight === "thin" ? 0.6 : 0.92);
+              return (
+                <path
+                  key={i}
+                  d={segments[i]}
+                  className="fill-none stroke-[#1a1508] dark:stroke-[#d6c89a]"
+                  strokeWidth={sw}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeOpacity={op}
+                />
+              );
+            })
           : (
             <path
               d={symbol.svgPath}
