@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Switch, Route, Link, useLocation } from "wouter";
-import { queryClient } from "./lib/queryClient";
+import { queryClient, fetchWithStartupRetry } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -129,7 +129,7 @@ function LandingPage() {
         ? { email, password }
         : { email, password, firstName, lastName };
 
-      const response = await fetch(endpoint, {
+      const response = await fetchWithStartupRetry(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

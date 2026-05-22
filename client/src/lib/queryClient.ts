@@ -31,7 +31,7 @@ async function isStartingUp(res: Response): Promise<boolean> {
   }
 }
 
-async function fetchWithStartupRetry(
+export async function fetchWithStartupRetry(
   url: string,
   options: RequestInit,
   maxAttempts = 8,
