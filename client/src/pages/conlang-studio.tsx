@@ -321,13 +321,19 @@ function GlyphSvg({
               );
             })
           : (
-            <path
-              d={symbol.svgPath}
-              className="fill-none stroke-[#1a1508] dark:stroke-[#d6c89a]"
-              strokeWidth={STROKE_W.medium}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+            // Non-aligned fallback: render segment-by-segment so we can still
+            // filter closed-Z paths (old loop strokes) even without stroke metadata.
+            segments.map((seg, i) => /Z/i.test(seg) ? null : (
+              <path
+                key={i}
+                d={seg}
+                className="fill-none stroke-[#1a1508] dark:stroke-[#d6c89a]"
+                strokeWidth={STROKE_W.medium}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeOpacity={0.92}
+              />
+            ))
           )
         }
       </g>

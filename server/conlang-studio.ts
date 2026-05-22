@@ -258,11 +258,15 @@ export function loadStudio(): ConlangStudioData {
       // pick up the new hand-drawn wobble without forcing the user to
       // regenerate symbols. Idempotent via a stamp on the studio data.
       const handwritten = migrateRehumanizeSymbolPaths(trimmed);
+      // Fully regenerate any symbol whose stored strokes still include arc
+      // or mark types (from older engine versions). Runs after the svgPath
+      // recompile so the final stored data has only curve/line strokes.
+      const arcFixed = migrateRemoveArcStrokes(handwritten);
       // Re-derive ttsLang from current (inspirations, scriptStyle) so the
       // chosen voice always matches the conlang's chosen writing system.
       // This brings older saved studios in line with the script-style
       // matching logic without forcing the user to re-open Setup.
-      return migrateTtsLangToMatchScript(handwritten);
+      return migrateTtsLangToMatchScript(arcFixed);
     }
   } catch (e: any) {
     console.error('[ConlangStudio] Load failed:', e.message);
@@ -369,7 +373,7 @@ function migrateCapMassiveDictionary(data: ConlangStudioData): ConlangStudioData
 // hand-drawn wobble (per-stroke perturbation, endpoint hooks, etc.)
 // without forcing a manual symbol regeneration. Idempotent: tracked
 // by `handwrittenPathsVersion` on the studio data — bump to re-run.
-const HANDWRITTEN_PATHS_VERSION = 2; // v2: fixed dot arm size + loop → C-bracket
+const HANDWRITTEN_PATHS_VERSION = 3; // v3: fully regenerate symbols with arc/mark strokes
 function migrateRehumanizeSymbolPaths(data: ConlangStudioData): ConlangStudioData {
   if ((data as any).handwrittenPathsVersion === HANDWRITTEN_PATHS_VERSION) return data;
   if (!data.symbols || data.symbols.length === 0) {
@@ -388,6 +392,41 @@ function migrateRehumanizeSymbolPaths(data: ConlangStudioData): ConlangStudioDat
   } as any;
   try { saveStudio(migrated); } catch { /* best-effort */ }
   console.log(`[ConlangStudio] Rehumanized ${updated.length} symbol paths to handwritten v${HANDWRITTEN_PATHS_VERSION}`);
+  return migrated;
+}
+
+// One-time migration: fully regenerate any symbol that still has arc or
+// mark type strokes, replacing its stored strokes and svgPath with output
+// from the current engine templates (which now use only curve/line strokes).
+// Idempotent — after this runs, no symbol has arc/mark strokes, so the
+// `hasArcs` check is false and this function returns immediately on all
+// subsequent calls.
+function migrateRemoveArcStrokes(data: ConlangStudioData): ConlangStudioData {
+  const hasArcs = (data.symbols ?? []).some(s =>
+    (s.strokes ?? []).some(st => st.type === 'arc' || st.type === 'mark'),
+  );
+  if (!hasArcs) return data;
+
+  // Regenerate ALL symbols (not just affected ones) so dedup works correctly
+  // across the whole alphabet — partial regeneration can produce duplicate-
+  // looking glyphs if dedup state doesn't account for the unchanged symbols.
+  const dedup = createAlphabetDedup();
+  const updated = (data.symbols ?? []).map((sym, i) => {
+    const { strokes, svgPath } = generateSymbolSVG(
+      i,
+      data.inspirations ?? [],
+      data.scriptStyle,
+      data.scriptModifier,
+      data.regenSeed ?? 0,
+      dedup,
+      data.evaDesigned,
+      sym.romanization ?? '',
+    );
+    return { ...sym, strokes, svgPath };
+  });
+  const migrated: ConlangStudioData = { ...data, symbols: updated };
+  try { saveStudio(migrated); } catch { /* best-effort */ }
+  console.log(`[ConlangStudio] Regenerated ${updated.length} symbols to remove arc/mark strokes`);
   return migrated;
 }
 
