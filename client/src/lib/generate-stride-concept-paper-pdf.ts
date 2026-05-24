@@ -162,20 +162,27 @@ export function generateSTRIDEConceptPaperPDF() {
   p('Formatting: Calibri-equivalent typeface, 11-point, 1-inch margins. Tables allowed and do not count toward word limits. References do not count toward word limits.');
 
   // Budget consistency callout box
-  ck(20);
+  ck(28);
   y += 2;
+  const calloutText = 'Select $1,750,000 in Application Section 2. The budget table in Section 6.1 of this concept paper reflects that total across all three stages.';
+  const calloutLines = doc.splitTextToSize(calloutText, mw - 8);
+  const calloutH = 10 + calloutLines.length * 5;
   doc.setFillColor(255, 248, 220);
   doc.setDrawColor(200, 160, 0);
   doc.setLineWidth(0.5);
-  doc.roundedRect(m, y, mw, 16, 2, 2, 'FD');
+  doc.roundedRect(m, y, mw, calloutH, 2, 2, 'FD');
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(140, 90, 0);
-  doc.text('Funding Level:', m + 3, y + 5.5);
+  doc.text('Funding Level:', m + 4, y + 6);
   doc.setFont('helvetica', 'normal');
-  doc.text('Select $1,750,000 in Application Section 2. The budget table in Section 6.1 of this concept paper reflects that total across all three stages.', m + 3, y + 11);
+  let calloutY = y + 11;
+  for (const line of calloutLines) {
+    doc.text(line, m + 4, calloutY);
+    calloutY += 5;
+  }
   doc.setTextColor(0, 0, 0);
-  y += 20;
+  y += calloutH + 4;
 
   // ── Section 4 ────────────────────────────────────────────────────────────
   doc.addPage(); y = m; header();
