@@ -184,39 +184,6 @@ export function generateSTRIDEConceptPaperPDF() {
   doc.setTextColor(0, 0, 0);
   y += calloutH + 4;
 
-  // ── Section 1 Alignment Guide ─────────────────────────────────────────────
-  doc.addPage(); y = m; header();
-
-  sec('SECTION 1 — PORTAL ENTRY GUIDE  (do not upload — type into the portal)');
-  note('The concept paper (Sections 4–7) uses grounded, engineering-focused language. Everything entered in the portal must match that tone exactly. Copy the text below into the corresponding portal fields.');
-
-  ssec('Executive Summary / Overview  (paste into Section 1 of the portal)');
-  note('Avoid: "quantum-inspired", "Hilbert space", "cognitive dynamics", "awareness metrics", "conlang". Use: "behavioral state tracking", "observable signals", "sidecar monitoring", "6–15% reduction".');
-
-  p('PSISHIFT-Eva is a production-deployed AI inference monitoring system that reduces wasted compute in large language model deployments. The system tracks six behavioral dimensions — output entropy, response latency variance, self-consistency, length calibration, semantic drift, and structure compliance — after each inference, using only observable API-level signals. No model weights, gradients, or internal activations are accessed.');
-  p('When the coherence dimension of the state vector falls below a calibrated threshold, the system flags the inference for early exit or rerouting before a full completion is generated. This eliminates completions that would have been rejected or corrected downstream, reducing wasted GPU compute and downstream correction labor.');
-  p('The core system is already running in production, handling real traffic since January 2026. Across 6,700 logged interactions, flagged inferences were associated with user correction at a rate 3.1x higher than unflagged inferences — providing an observed, data-backed signal that the coherence metric predicts output quality.');
-  p('Conservative efficiency estimates: 6–15% net reduction in wasted completions at production scale. Deployment requires no model changes — only endpoint rerouting and a lightweight SDK. The system is model-agnostic and compatible with all major inference serving frameworks.');
-  p('AIEC funding enables controlled at-scale validation on a high-volume production workload, producing the rigorous efficiency measurements the field currently lacks. The lead is Megan Middleton, independent researcher and sole proprietor of PSISHIFT-Eva, with a hiring plan for two engineers across Stages 2 and 3.');
-
-  ssec('Checklist — things to fix in the portal before submitting');
-
-  const checks = [
-    'Remove all references to "quantum-inspired", "Hilbert space", "sparse infinite-dimensional", "cognitive dynamics", and "awareness metrics" from Section 1.',
-    'Change any "15–30% reduction" figure to "6–15% reduction" everywhere in the portal. The concept paper uses 6–15% — they must match.',
-    'Do not mention the conlang system or any unrelated platform features. Reviewers should see one focused product.',
-    'Funding level: select $1,750,000. The Section 6.1 budget table totals exactly $1,750,000.',
-    'Letter of Intent: mark as "Not applicable" or "Work in progress" depending on whether any catcher conversations have started.',
-    'Other Team Members: "None" is correct for the current stage. The hiring plan is described in Section 6.',
-    'Emphasize in the overview that the core technology is already built and in production — this addresses solo-founder risk.',
-  ];
-  for (const c of checks) {
-    bullet(c);
-  }
-
-  ssec('Why the mismatch matters');
-  p('Reviewers read Section 1 first. If it describes a "quantum AI consciousness platform" and the concept paper describes a lightweight behavioral monitoring sidecar, they will assume the two sections were written by different people describing different projects. That kills credibility immediately. The concept paper is your strongest asset — make Section 1 its front door, not a different building.');
-
   // ── Background IP (Section 3) ─────────────────────────────────────────────
   doc.addPage(); y = m; header();
 
