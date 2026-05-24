@@ -184,26 +184,6 @@ export function generateSTRIDEConceptPaperPDF() {
   doc.setTextColor(0, 0, 0);
   y += calloutH + 4;
 
-  // ── Background IP (Section 3) ─────────────────────────────────────────────
-  doc.addPage(); y = m; header();
-
-  sec('SECTION 3 — BACKGROUND IP');
-  note('Describe any pre-existing intellectual property relevant to this application.');
-
-  p('PSISHIFT-Eva\'s core IP is proprietary software and methodology developed entirely by the founder over approximately eight months of independent research. All IP is currently protected as trade secret. No patents have been filed to date. The codebase is closed-source and proprietary.');
-
-  ssec('1.  AI State Modeling Framework');
-  p('A novel mathematical approach that represents AI behavioral dynamics as evolving vectors updated after each inference using a fixed-point recurrence relation. Six dimensions are tracked continuously from observable API-level signals — output entropy, response latency variance, self-consistency across probe completions, length calibration, semantic drift, and structure compliance — without accessing model weights, gradients, or internal activations. The specific formulation, dimensional weighting scheme, and recurrence parameters are original work with no prior publication.');
-
-  ssec('2.  Reasoning Policy Engine');
-  p('A proprietary system that derives eight structured inference control parameters from the live state vector, the system\'s self-model, and an outcome history buffer. The parameters — depth budget, branching factor, verification strictness, novelty pressure, schema weights, memory weighting, attention focus, and meta-reflection level — are applied via structured prompting and lightweight probe completions to actively influence inference behavior. The architecture, parameter set, and calibration methodology are unpublished.');
-
-  ssec('3.  Coherence-Based Early-Exit Protocol');
-  p('A proprietary threshold-based decision protocol that determines, before a full completion is generated, whether the current inference trajectory is likely to produce output that will be rejected or corrected. The protocol uses the coherence dimension of the state vector combined with contextual history to make the early-exit decision in under 5 ms. The calibration approach and decision boundary methodology are original and unpublished.');
-
-  ssec('Protection Status');
-  p('All three components are maintained as trade secrets. The codebase is closed-source. No patents have been filed; the founder is evaluating provisional patent filing for the state modeling formulation and the early-exit protocol prior to any public disclosure. No third-party code or open-source components implement the core IP described above.');
-
   // ── Section 4 ────────────────────────────────────────────────────────────
   doc.addPage(); y = m; header();
 
