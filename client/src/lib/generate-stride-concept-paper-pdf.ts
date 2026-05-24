@@ -171,9 +171,9 @@ export function generateSTRIDEConceptPaperPDF() {
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(140, 90, 0);
-  doc.text('IMPORTANT — Before submitting:', m + 3, y + 5.5);
+  doc.text('Funding Level:', m + 3, y + 5.5);
   doc.setFont('helvetica', 'normal');
-  doc.text('This concept paper reflects a total project cost of $790,000. Ensure the figure entered in Application Section 2 matches this amount exactly.', m + 3, y + 11);
+  doc.text('Select $1,750,000 in Application Section 2. The budget table in Section 6.1 of this concept paper reflects that total across all three stages.', m + 3, y + 11);
   doc.setTextColor(0, 0, 0);
   y += 20;
 
@@ -328,22 +328,23 @@ export function generateSTRIDEConceptPaperPDF() {
   const bRows = [
     ['Cost Element', 'Stage 1 — Milestone $', 'Stage 2 — Milestone $', 'Stage 3 — Milestone $', 'Total Proposed'],
     ['DIRECT LABOR', '', '', '', ''],
-    ['Founder / Principal Investigator', '$20,000', '$150,000', '$180,000', '$350,000'],
-    ['ML Infrastructure Engineer (Stage 2+)', '$0', '$120,000', '$120,000', '$240,000'],
-    ['Data Analyst (Stage 3)', '$0', '$0', '$80,000', '$80,000'],
-    ['TOTAL DIRECT LABOR', '$20,000', '$270,000', '$380,000', '$670,000'],
+    ['Founder / Principal Investigator', '$50,000', '$270,000', '$300,000', '$620,000'],
+    ['ML Infrastructure Engineer (Stage 2+)', '$0', '$180,000', '$180,000', '$360,000'],
+    ['Data / ML Analyst (Stage 2+)', '$0', '$75,000', '$100,000', '$175,000'],
+    ['TOTAL DIRECT LABOR', '$50,000', '$525,000', '$580,000', '$1,155,000'],
     ['OTHER DIRECT COSTS', '', '', '', ''],
-    ['Compute / cloud services', '$5,000', '$40,000', '$50,000', '$95,000'],
-    ['Materials & supplies (incl. laptops)', '$2,000', '$5,000', '$3,000', '$10,000'],
-    ['Travel', '$0', '$5,000', '$10,000', '$15,000'],
-    ['TOTAL OTHER DIRECT COSTS', '$7,000', '$50,000', '$63,000', '$120,000'],
-    ['TOTAL PRICE', '$27,000', '$320,000', '$443,000', '$790,000'],
+    ['Compute / cloud services', '$25,000', '$100,000', '$120,000', '$245,000'],
+    ['Equipment & materials', '$20,000', '$20,000', '$10,000', '$50,000'],
+    ['Travel & conferences', '$0', '$20,000', '$30,000', '$50,000'],
+    ['Subcontractor / consulting', '$30,000', '$60,000', '$160,000', '$250,000'],
+    ['TOTAL OTHER DIRECT COSTS', '$75,000', '$200,000', '$320,000', '$595,000'],
+    ['TOTAL PRICE', '$125,000', '$725,000', '$900,000', '$1,750,000'],
   ];
 
   const bColW = [mw * 0.32, mw * 0.17, mw * 0.17, mw * 0.17, mw * 0.17];
   const bRowH = 7.5;
   doc.setFontSize(8.5);
-  const boldRows = new Set([0, 5, 6, 9, 10]);
+  const boldRows = new Set([0, 1, 5, 6, 11, 12]);
   const headerRows = new Set([0]);
 
   for (let i = 0; i < bRows.length; i++) {
