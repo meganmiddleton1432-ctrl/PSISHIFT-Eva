@@ -396,9 +396,9 @@ export function generateSTRIDEConceptPaperPDF() {
   // ── Appendix A ────────────────────────────────────────────────────────────
   doc.addPage(); y = m; header();
   sec('APPENDIX A: Referenced Publications');
-  p('The following manuscripts are referenced in Section 5 (Team Qualifications). Both are grounded in the PSISHIFT-Eva production dataset and are available to reviewers upon request. If the STRIDE portal supports supplementary attachments, both manuscripts will be included with the submission; otherwise they are available upon direct reviewer inquiry through the challenge administrators.');
-  p('1. Middleton, M. (2026). "The PSISHIFT Framework: Measuring Inference Coherence in Production AI Systems." Covers the coherence measurement model, the six-dimensional scoring methodology, and the PSISHIFT-Eva system architecture. Manuscript available upon reviewer request.');
-  p('2. Middleton, M. (2026). "PSISHIFT Behavioral Signaling: Extracting Correction Signals from Production LLM Interactions." Covers behavioral signal extraction from interaction logs, the correction-event labeling protocol, and statistical validation against the 6,742-interaction production dataset. Manuscript available upon reviewer request.');
+  p('The following manuscripts are referenced in Section 5 (Team Qualifications). Both are grounded in the PSISHIFT-Eva production dataset and are included as supplementary attachments to this submission.');
+  p('1. Middleton, M. (2026). "The PSISHIFT Framework: Measuring Inference Coherence in Production AI Systems." Covers the coherence measurement model, the six-dimensional scoring methodology, and the PSISHIFT-Eva system architecture.');
+  p('2. Middleton, M. (2026). "PSISHIFT Behavioral Signaling: Extracting Correction Signals from Production LLM Interactions." Covers behavioral signal extraction from interaction logs, the correction-event labeling protocol, and statistical validation against the 6,742-interaction production dataset.');
 
   // ── Footers ────────────────────────────────────────────────────────────────
   const totalPages = doc.getNumberOfPages();

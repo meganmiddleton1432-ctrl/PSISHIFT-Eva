@@ -327,9 +327,9 @@ export async function generateSTRIDEConceptPaperDOCX() {
     body('U.S. competitiveness is directly served. A measurement standard developed, validated, and released by a U.S.-based initiative — and submitted to MLCommons, which sets international ML benchmarking norms — positions U.S. methodology at the center of how AI efficiency is evaluated globally. Measurement standards have outsized influence: the organization that defines how efficiency is measured shapes how efficiency is pursued.'),
 
     h1('APPENDIX A: Referenced Publications', true),
-    body('The following manuscripts are referenced in Section 5 (Team Qualifications). Both are grounded in the PSISHIFT-Eva production dataset and are available to reviewers upon request. If the STRIDE portal supports supplementary attachments, both manuscripts will be included with the submission; otherwise they are available upon direct reviewer inquiry through the challenge administrators.'),
-    body('1. Middleton, M. (2026). "The PSISHIFT Framework: Measuring Inference Coherence in Production AI Systems." Covers the coherence measurement model, the six-dimensional scoring methodology, and the PSISHIFT-Eva system architecture. Manuscript available upon reviewer request.'),
-    body('2. Middleton, M. (2026). "PSISHIFT Behavioral Signaling: Extracting Correction Signals from Production LLM Interactions." Covers behavioral signal extraction from interaction logs, the correction-event labeling protocol, and statistical validation against the 6,742-interaction production dataset. Manuscript available upon reviewer request.'),
+    body('The following manuscripts are referenced in Section 5 (Team Qualifications). Both are grounded in the PSISHIFT-Eva production dataset and are included as supplementary attachments to this submission.'),
+    body('1. Middleton, M. (2026). "The PSISHIFT Framework: Measuring Inference Coherence in Production AI Systems." Covers the coherence measurement model, the six-dimensional scoring methodology, and the PSISHIFT-Eva system architecture.'),
+    body('2. Middleton, M. (2026). "PSISHIFT Behavioral Signaling: Extracting Correction Signals from Production LLM Interactions." Covers behavioral signal extraction from interaction logs, the correction-event labeling protocol, and statistical validation against the 6,742-interaction production dataset.'),
   ];
 
   const doc = new Document({
