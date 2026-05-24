@@ -286,8 +286,10 @@ export function generateSTRIDEConceptPaperPDF() {
   p('Submit ICEB to MLCommons LLM efficiency working group. Present at two ML infrastructure conferences. Publish field adoption report covering real-world waste rate measurements across validation sites. Release ICEB v2.0 incorporating community feedback. Hire one ML engineer to maintain toolkit and one technical writer to produce integration documentation.');
   p('Deliverable: MLCommons submission, ICEB v2.0, field adoption report, public conference presentations.');
 
-  sssec('Team Structure');
-  p('PSISHIFT-Eva is currently a solo initiative. Stage 2 AIEC funding enables hiring one ML engineer for toolkit development and validation. Stage 3 funding adds one technical writer for documentation and outreach. No federal computing resources are anticipated; all measurement workloads run on standard cloud infrastructure budgeted in Other Direct Costs.');
+  sssec('Team Structure and Solo-Founder Risk');
+  p('PSISHIFT-Eva is currently a solo initiative, and the application addresses this directly. The milestone structure of the Fast Track is specifically well-matched to the solo stage: Stage 1 is entirely internal validation work — applying existing instrumentation to two additional workloads, packaging the reference dataset, and publishing a validation report. This is work one person with a running production system can legitimately complete in one month. No external partners, coordinated teams, or institutional collaborators are required until Stage 2.');
+  p('Stage 2 introduces external validation sites, but these are lightweight engagements — organizations running the open-source toolkit on their own inference logs and sharing results, not deep deployment partnerships. The coordination burden is manageable for one engineer and one ML contractor. The first hire (ML engineer, Stage 2) is made before external validation begins, meaning the team scales before the workload does. AIEC milestone payments are gated to deliverables, so the funder carries no risk on solo execution past Stage 1 without seeing a validated output first.');
+  p('Stage 3 funding adds one technical writer for documentation and outreach. No federal computing resources are anticipated; all measurement workloads run on standard cloud infrastructure budgeted in Other Direct Costs.');
 
   sssec('Risk Management');
   p('Primary technical risk: the labeling methodology may not generalize cleanly to validation sites with different user interaction patterns. Mitigation: Stage 1 includes two cross-environment validation runs before any public release, with a defined threshold for label consistency (target: >85% agreement with site-reported correction rates).');
@@ -310,7 +312,11 @@ export function generateSTRIDEConceptPaperPDF() {
     ['Compute / cloud services', '$20,000', '$80,000', '$100,000', '$200,000'],
     ['Equipment & materials', '$15,000', '$15,000', '$10,000', '$40,000'],
     ['Travel & conferences', '$0', '$20,000', '$40,000', '$60,000'],
-    ['Subcontractor / consulting', '$35,000', '$185,000', '$150,000', '$370,000'],
+    ['Statistical consulting (validation study design)', '$20,000', '$50,000', '$30,000', '$100,000'],
+    ['Legal / open-source licensing counsel', '$15,000', '$20,000', '$15,000', '$50,000'],
+    ['External validation site coordination', '$0', '$80,000', '$60,000', '$140,000'],
+    ['Security & code audit (toolkit release)', '$0', '$35,000', '$0', '$35,000'],
+    ['MLCommons submission & standards outreach', '$0', '$0', '$45,000', '$45,000'],
     ['TOTAL OTHER DIRECT COSTS', '$70,000', '$300,000', '$300,000', '$670,000'],
     ['TOTAL PRICE', '$120,000', '$750,000', '$880,000', '$1,750,000'],
   ];
@@ -318,7 +324,7 @@ export function generateSTRIDEConceptPaperPDF() {
   const bColW = [mw * 0.32, mw * 0.17, mw * 0.17, mw * 0.17, mw * 0.17];
   const bRowH = 7.5;
   doc.setFontSize(8.5);
-  const boldRows = new Set([0, 1, 5, 6, 11, 12]);
+  const boldRows = new Set([0, 1, 5, 6, 15, 16]);
   const headerRows = new Set([0]);
 
   for (let i = 0; i < bRows.length; i++) {
