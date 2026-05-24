@@ -14,6 +14,7 @@ import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye,
 import { generatePaperPDF } from "@/lib/generate-paper-pdf";
 import { generateSignalingPaperPDF } from "@/lib/generate-signaling-paper-pdf";
 import { generateSTRIDEConceptPaperPDF } from "@/lib/generate-stride-concept-paper-pdf";
+import { generateSTRIDEConceptPaperDOCX } from "@/lib/generate-stride-concept-paper-docx";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
@@ -2499,7 +2500,8 @@ export default function Home() {
                 <a href="/papers/PSISHIFT-Framework-Paper.pdf" download className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-download-framework"><FileText className="h-4 w-4 text-muted-foreground" />Framework Paper</a>
                 <button onClick={() => generateSignalingPaperPDF()} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-download-signaling-paper"><FileText className="h-4 w-4 text-muted-foreground" />Signaling Paper</button>
                 <button onClick={() => generatePaperPDF()} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-download-paper"><Download className="h-4 w-4 text-muted-foreground" />Download Paper</button>
-                <button onClick={() => generateSTRIDEConceptPaperPDF()} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-stride-concept-paper"><FileText className="h-4 w-4 text-emerald-500" />STRIDE Concept Paper</button>
+                <button onClick={() => generateSTRIDEConceptPaperPDF()} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-stride-concept-paper"><FileText className="h-4 w-4 text-emerald-500" />STRIDE Concept Paper (PDF)</button>
+                <button onClick={() => generateSTRIDEConceptPaperDOCX()} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-stride-concept-paper-docx"><FileText className="h-4 w-4 text-blue-500" />STRIDE Concept Paper (Word)</button>
                 <button onClick={() => setDevToolsOpen(true)} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-dev-tools"><Wrench className="h-4 w-4 text-muted-foreground" />Dev Tools</button>
                 <div className="border-t border-border my-1" />
                 <Link href="/about" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-about"><Info className="h-4 w-4 text-muted-foreground" />About Eva</Link>
