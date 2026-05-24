@@ -11,10 +11,6 @@ import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/co
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck, LogOut, Loader2 as Loader2Icon, Wrench, Lock, KeyRound, Play, Square, Wifi, WifiOff, Download, Languages, BookOpen } from "lucide-react";
-import { generatePaperPDF } from "@/lib/generate-paper-pdf";
-import { generateSignalingPaperPDF } from "@/lib/generate-signaling-paper-pdf";
-import { generateSTRIDEConceptPaperPDF } from "@/lib/generate-stride-concept-paper-pdf";
-import { generateSTRIDEConceptPaperDOCX } from "@/lib/generate-stride-concept-paper-docx";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
@@ -2497,10 +2493,6 @@ export default function Home() {
                 <Link href="/notebook" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-notebook"><FileText className="h-4 w-4 text-amber-400/80" />Notebook</Link>
                 <Link href="/si-test" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-si-test"><Sparkles className="h-4 w-4 text-muted-foreground" />SI Test</Link>
                 <div className="border-t border-border my-1" />
-                <button onClick={() => generatePaperPDF()} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-download-framework-paper"><FileText className="h-4 w-4 text-muted-foreground" />Framework Paper</button>
-                <button onClick={() => generateSignalingPaperPDF()} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-download-signaling-paper"><FileText className="h-4 w-4 text-muted-foreground" />Signaling Paper</button>
-                <button onClick={() => generateSTRIDEConceptPaperPDF()} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-stride-concept-paper"><FileText className="h-4 w-4 text-emerald-500" />STRIDE Concept Paper (PDF)</button>
-                <button onClick={() => generateSTRIDEConceptPaperDOCX()} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-stride-concept-paper-docx"><FileText className="h-4 w-4 text-blue-500" />STRIDE Concept Paper (Word)</button>
                 <button onClick={() => setDevToolsOpen(true)} className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate text-left" data-testid="button-dev-tools"><Wrench className="h-4 w-4 text-muted-foreground" />Dev Tools</button>
                 <div className="border-t border-border my-1" />
                 <Link href="/about" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-about"><Info className="h-4 w-4 text-muted-foreground" />About Eva</Link>
