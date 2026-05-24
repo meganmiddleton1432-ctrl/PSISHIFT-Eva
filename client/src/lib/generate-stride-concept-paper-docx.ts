@@ -114,20 +114,23 @@ function budgetTable(): Table {
     { label: 'TOTAL PRICE', s1: '$120,000', s2: '$750,000', s3: '$880,000', total: '$1,750,000', header: true },
   ] as Array<{ label: string; s1: string; s2: string; s3: string; total: string; header?: boolean; subhead?: boolean }>;
 
-  const colWidths = [3200, 1300, 1300, 1300, 1300];
+  // Letter page 8.5" = 12240 twips, 1" margins each side = 9360 twips content width
+  const TABLE_W = 9360;
+  const colWidths = [3760, 1400, 1400, 1400, 1400];
 
   const makeCell = (text: string, bold: boolean, fill: string, width: number) =>
     new TableCell({
       width: { size: width, type: WidthType.DXA },
       shading: { type: ShadingType.CLEAR, fill },
+      margins: { top: 60, bottom: 60, left: 80, right: 80 },
       children: [new Paragraph({
-        spacing: { before: 40, after: 40 },
+        spacing: { before: 0, after: 0 },
         children: [new TextRun({ text, font: FONT, size: SIZE_XS, bold, color: bold && fill === '14145A' ? 'FFFFFF' : COLOR_BLACK })],
       })],
     });
 
   return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
+    width: { size: TABLE_W, type: WidthType.DXA },
     rows: rows.map(r => {
       const fill = r.header ? '14145A' : r.subhead ? 'DCDCEB' : 'F5F5FA';
       const bold = !!(r.header || r.subhead);
