@@ -141,7 +141,7 @@ export function generateSTRIDEConceptPaperPDF() {
   doc.setFontSize(11);
   doc.setFont('helvetica', 'normal');
   const fields = [
-    ['Applicant / Team:', 'PSIShift'],
+    ['Applicant / Team:', 'PSISHIFT-Eva'],
     ['Lead:', 'Megan Middleton, Independent Researcher / Sole Proprietor'],
     ['Application Deadline:', 'July 13, 2026 (11:59 PM PT)'],
     ['Track:', 'Fast Track'],
@@ -169,7 +169,7 @@ export function generateSTRIDEConceptPaperPDF() {
   ssec('4.1  Prior Work and Evidence');
   note('Briefly describe prior work — research findings, lab- or production-scale experiments, prototypes, pilot deployments, customer discovery — that supports the stage you selected.  (max. 250 words)');
 
-  p('PSIShift has been in active development since September 2025. The current production version launched in January 2026 and has run continuously since, accumulating over 6,700 user interactions from 168 unique visitors.');
+  p('PSISHIFT-Eva has been in active development since September 2025. The current production version launched in January 2026 and has run continuously since, accumulating over 6,700 user interactions from 168 unique visitors.');
   p('Prior work includes three fully implemented, production-deployed components:');
   sssec('Quantum-inspired state modeling.');
   p('A running system that tracks AI cognitive dynamics in real time using evolving vectors in a sparse infinite-dimensional Fourier Hilbert space, updated on every inference with negligible latency overhead.');
@@ -187,12 +187,12 @@ export function generateSTRIDEConceptPaperPDF() {
   note('Source and scale of inefficiency | Translation-ready technology | Expected efficiency gains | Differentiation.  (max. 1,500 words; up to 3 figures)');
 
   sssec('Source and Scale of the Inefficiency');
-  p('The inefficiency PSIShift targets is inference-time waste: the consistent generation of outputs that will be rejected, corrected, or reviewed downstream, with no signal from the model that a problem is occurring before compute is spent.');
+  p('The inefficiency PSISHIFT-Eva targets is inference-time waste: the consistent generation of outputs that will be rejected, corrected, or reviewed downstream, with no signal from the model that a problem is occurring before compute is spent.');
   p('Inference is the dominant cost center in production AI deployments. Cost-per-token and GPU-hours are the standard metrics, but they obscure a specific, addressable problem: a meaningful fraction of completions are wasted compute regardless of how clean the generation process appeared. Published estimates put consequential output errors at 15–25% in high-stakes production environments. In a system processing one million inferences daily at $0.002 per inference, that is $3,000–$5,000 in daily wasted compute before accounting for downstream correction labor.');
   p('Current monitoring solutions operate post-hoc. They catch bad outputs after generation completes, but cannot prevent the compute from being spent. No deployed system monitors the reasoning state continuously during inference and intervenes before a problematic completion is produced.');
 
   sssec('Translation-Ready Technology');
-  p('PSIShift\'s core technology has three integrated components, all running in production:');
+  p('PSISHIFT-Eva\'s core technology has three integrated components, all running in production:');
 
   sssec('1. Quantum-Inspired State Representation.');
   p('The system models AI cognitive dynamics as evolving vectors in a sparse infinite-dimensional Fourier Hilbert space. Six primary awareness dimensions are tracked continuously: attention focus, novelty pressure, coherence, verification strictness, meta-reflection depth, and goal alignment. The state update is a lightweight vector operation running parallel to inference, adding negligible latency. This is not a simulation — it runs on every inference in the deployed platform.');
@@ -249,8 +249,8 @@ export function generateSTRIDEConceptPaperPDF() {
   p('Efficiency gains are measurable in $/token (reduced by early exit on low-coherence completions), GPU-hours (reduced by eliminated full completions), and downstream labor (reduced human review and correction). All three are directly measurable in a controlled deployment.');
 
   sssec('Differentiation');
-  p('Existing efficiency approaches — quantization, pruning, speculative decoding, KV-cache optimization — make existing inferences cheaper. They do not eliminate inferences that should not happen. PSIShift addresses a different problem: identifying and cutting off bad inference trajectories before they complete.');
-  p('The approaches are fully complementary. PSIShift deploys as a sidecar on top of a quantized, cached, speculative-decoding-enabled stack, adding an efficiency layer those approaches cannot provide. Barriers to adoption are low: model-agnostic, API-based, no training required, compatible with all major inference frameworks.');
+  p('Existing efficiency approaches — quantization, pruning, speculative decoding, KV-cache optimization — make existing inferences cheaper. They do not eliminate inferences that should not happen. PSISHIFT-Eva addresses a different problem: identifying and cutting off bad inference trajectories before they complete.');
+  p('The approaches are fully complementary. PSISHIFT-Eva deploys as a sidecar on top of a quantized, cached, speculative-decoding-enabled stack, adding an efficiency layer those approaches cannot provide. Barriers to adoption are low: model-agnostic, API-based, no training required, compatible with all major inference frameworks.');
 
   // ── Section 5 ────────────────────────────────────────────────────────────
   doc.addPage(); y = m; header();
@@ -262,7 +262,7 @@ export function generateSTRIDEConceptPaperPDF() {
 
   sssec('At-Scale Deployment Opportunity');
   p('The target deployment environment for Stage 2 is a production inference stack processing a minimum of 100,000 inferences per day across a high-stakes application domain — customer service automation, clinical decision support, or legal document processing. These environments have the highest consequential error rates and the most to gain from pre-output coherence filtering.');
-  p('Deployment model: PSIShift operates as a sidecar monitoring service. Inference requests route through the monitoring layer, which computes the state update and coherence signal in under 5 milliseconds, then either passes the request through unchanged or flags it for rerouting before completion. The operator\'s existing serving infrastructure requires no modification beyond endpoint rerouting.');
+  p('Deployment model: PSISHIFT-Eva operates as a sidecar monitoring service. Inference requests route through the monitoring layer, which computes the state update and coherence signal in under 5 milliseconds, then either passes the request through unchanged or flags it for rerouting before completion. The operator\'s existing serving infrastructure requires no modification beyond endpoint rerouting.');
 
   sssec('Why Now');
   p('The core technology is already running in production, handling real traffic, with a stable API and a documented integration path. What Stage 2 provides is volume and controlled experimental conditions sufficient to produce the efficiency figures the field currently lacks. The technology readiness level is appropriate for Stage 2 deployment — this is an engineering and validation challenge, not a research challenge.');
@@ -282,7 +282,7 @@ export function generateSTRIDEConceptPaperPDF() {
   ssec('6.  Work Plan');
 
   sssec('Stage 1 — Baseline and Plan (1 month, Fast Track)');
-  p('Deploy PSIShift monitoring stack in shadow mode on target workload — observing traffic without intercepting it. Establish baselines: current rejection and correction rate, GPU-hours per useful output, cost-per-useful-output. Instrument the catcher environment for ongoing measurement. Define success criteria for Stage 2.');
+  p('Deploy PSISHIFT-Eva monitoring stack in shadow mode on target workload — observing traffic without intercepting it. Establish baselines: current rejection and correction rate, GPU-hours per useful output, cost-per-useful-output. Instrument the catcher environment for ongoing measurement. Define success criteria for Stage 2.');
   p('Optimize state update kernel for target inference volume. Profile latency under load. Build and document integration SDK for vLLM, TGI, and Triton. Finalize Stage 2 deployment plan: rollout schedule, coherence threshold calibration approach, measurement protocol, and go/no-go criteria.');
   p('Deliverable: baseline efficiency report, integration SDK v1, Stage 2 deployment plan.');
 
@@ -297,7 +297,7 @@ export function generateSTRIDEConceptPaperPDF() {
   p('Deliverable: multi-operator efficiency validation, commercial product launch, public results report.');
 
   sssec('Team Structure and Collaboration');
-  p('PSIShift is currently a solo initiative. AIEC funding enables hiring one senior ML infrastructure engineer in Stage 2 and one data analyst in Stage 3. No federal computing resources (ACCESS, NAIRR) are anticipated, though applications will be evaluated if queue times or costs create bottlenecks in Stage 2.');
+  p('PSISHIFT-Eva is currently a solo initiative. AIEC funding enables hiring one senior ML infrastructure engineer in Stage 2 and one data analyst in Stage 3. No federal computing resources (ACCESS, NAIRR) are anticipated, though applications will be evaluated if queue times or costs create bottlenecks in Stage 2.');
 
   sssec('Risk Management');
   p('Primary technical risk: coherence threshold calibration varies by task domain, requiring per-deployment tuning. Mitigation: shadow-mode Stage 1 deployment establishes domain-specific baselines before any filtering is applied, eliminating guesswork.');
@@ -368,7 +368,7 @@ export function generateSTRIDEConceptPaperPDF() {
   ssec('6.2  In-Kind Contributions');
   note('(max. 200 words)');
 
-  p('PSIShift does not have confirmed in-kind commitments from external partners at this stage. The primary in-kind contribution is the founder\'s labor — approximately 60 hours per week — and the existing technology base representing an estimated 1,500–2,000 hours of engineering work contributed as background IP.');
+  p('PSISHIFT-Eva does not have confirmed in-kind commitments from external partners at this stage. The primary in-kind contribution is the founder\'s labor — approximately 60 hours per week — and the existing technology base representing an estimated 1,500–2,000 hours of engineering work contributed as background IP.');
   p('Computing infrastructure for Stage 1 baseline and shadow-mode deployment will run on existing cloud plans at minimal incremental cost. Additional compute required for at-scale testing in Stage 2 is budgeted as a direct cost in the budget table above.');
 
   // ── Section 7 ────────────────────────────────────────────────────────────
@@ -381,7 +381,7 @@ export function generateSTRIDEConceptPaperPDF() {
 
   p('The long-term vision is a standard coherence monitoring layer for production AI inference — the equivalent of what application performance monitoring became for traditional software. Every high-volume inference stack should have a continuous signal indicating whether the model\'s reasoning state is healthy before a completion is produced.');
   p('The real-world commercial impact has two dimensions. The first is direct cost reduction: in a landscape where U.S. AI inference spending is measured in tens of billions annually, a 6–15% reduction in wasted compute is a material number. The second is quality improvement in high-stakes applications — clinical, legal, financial, and safety-critical systems where a bad output is not just wasted compute but a liability.');
-  p('The U.S. competitiveness angle is concrete. Solutions that reduce compute-per-useful-output extend the effective capacity of domestic data centers without requiring new hardware. PSIShift\'s model-agnostic, API-based architecture means it can be applied across the heterogeneous landscape of U.S. AI deployment — from hyperscaler APIs to on-premise enterprise inference — without ecosystem lock-in or vendor dependency.');
+  p('The U.S. competitiveness angle is concrete. Solutions that reduce compute-per-useful-output extend the effective capacity of domestic data centers without requiring new hardware. PSISHIFT-Eva\'s model-agnostic, API-based architecture means it can be applied across the heterogeneous landscape of U.S. AI deployment — from hyperscaler APIs to on-premise enterprise inference — without ecosystem lock-in or vendor dependency.');
   p('The commercial path is an API-based monitoring service priced per inference-month, with pricing benchmarked against the compute savings delivered. A customer capturing $15,000 per day in efficiency gains can support a meaningful subscription price while still coming out well ahead.');
 
   // ── Footer on all pages ──────────────────────────────────────────────────
@@ -392,8 +392,8 @@ export function generateSTRIDEConceptPaperPDF() {
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(150, 150, 150);
     doc.text(`Page ${i} of ${totalPages}`, pw / 2, ph - 10, { align: 'center' });
-    doc.text('PSIShift — STRIDE Ventures AI Efficiency Challenge — Confidential', m, ph - 10);
+    doc.text('PSISHIFT-Eva — STRIDE Ventures AI Efficiency Challenge — Confidential', m, ph - 10);
   }
 
-  doc.save('PSIShift-STRIDE-Concept-Paper.pdf');
+  doc.save('PSISHIFT-Eva-STRIDE-Concept-Paper.pdf');
 }
