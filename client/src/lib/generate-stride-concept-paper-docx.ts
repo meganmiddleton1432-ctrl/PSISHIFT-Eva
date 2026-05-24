@@ -15,18 +15,20 @@ const COLOR_GRAY = '646464';
 const COLOR_AMBER = '8C5A00';
 const COLOR_BLACK = '000000';
 
-function h1(text: string): Paragraph {
+function h1(text: string, breakBefore = false): Paragraph {
   return new Paragraph({
     heading: HeadingLevel.HEADING_1,
+    pageBreakBefore: breakBefore,
     spacing: { before: 240, after: 120 },
     border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '000000' } },
     children: [new TextRun({ text, font: FONT, size: 26, bold: true, color: COLOR_BLACK })],
   });
 }
 
-function h2(text: string): Paragraph {
+function h2(text: string, breakBefore = false): Paragraph {
   return new Paragraph({
     heading: HeadingLevel.HEADING_2,
+    pageBreakBefore: breakBefore,
     spacing: { before: 200, after: 80 },
     children: [new TextRun({ text, font: FONT, size: SIZE, bold: true, color: COLOR_SECTION })],
   });
@@ -181,10 +183,8 @@ export async function generateSTRIDEConceptPaperDOCX() {
     new Paragraph({ spacing: { after: 80 }, children: [] }),
     note('Formatting: Calibri 11pt, 1-inch margins, letter paper. Tables do not count toward word limits. References do not count toward word limits.'),
 
-    pageBreak(),
-
     // ── Section 4 ────────────────────────────────────────────────────────────
-    h1('SECTION 4: TECHNICAL APPROACH'),
+    h1('SECTION 4: TECHNICAL APPROACH', true),
 
     h2('4.1  Prior Work and Evidence'),
     note('Briefly describe prior work that supports the stage selected. (max. 250 words)'),
@@ -202,9 +202,7 @@ export async function generateSTRIDEConceptPaperDOCX() {
     h3('Waste Rate estimation methodology.'),
     body('A documented protocol for computing deployment-level Waste Rate from correction signals, stress-tested against live production data. This is the core measurement protocol ICEB standardizes.'),
 
-    pageBreak(),
-
-    h2('4.2(B)  Benchmarking Team — Technical Approach'),
+    h2('4.2(B)  Benchmarking Team — Technical Approach', true),
     note('Gap in current benchmarking landscape | Benchmark design | Validation methodology | Expected adoption. (max. 1,500 words; up to 3 figures)'),
 
     h3('The Core Differentiator: A Dataset That Does Not Exist Elsewhere'),
@@ -248,10 +246,8 @@ export async function generateSTRIDEConceptPaperDOCX() {
     h3('Differentiation from Existing Benchmarks'),
     body('HELM, BIG-Bench, MMLU, and related suites evaluate output quality in controlled settings using reference answers. They do not measure production waste. ICEB fills a structurally different role: a production measurement standard for operators, not an academic capability evaluation.'),
 
-    pageBreak(),
-
     // ── Section 5 ────────────────────────────────────────────────────────────
-    h1('SECTION 5: BENCHMARK ADOPTION AND STANDARDIZATION'),
+    h1('SECTION 5: BENCHMARK ADOPTION AND STANDARDIZATION', true),
     note('(max. 750 words)'),
 
     h2('5B.  Benchmarking Team — Adoption and Standardization Path'),
@@ -267,10 +263,8 @@ export async function generateSTRIDEConceptPaperDOCX() {
     bullet('Benchmark gaming. ICEB mitigates gaming by grounding the Waste Rate in downstream user correction signals, which are much harder to game than static reference outputs, and by releasing the labeling methodology alongside the score so gaming attempts are transparent.'),
     bullet('Adoption velocity. Stage 3 includes a formal MLCommons submission and active outreach to the three AI observability platforms most likely to surface ICEB natively, exposing the metric to their combined user base without requiring individual operator integrations.'),
 
-    pageBreak(),
-
     // ── Section 6 ────────────────────────────────────────────────────────────
-    h1('SECTION 6: WORK PLAN, MILESTONES & BUDGET'),
+    h1('SECTION 6: WORK PLAN, MILESTONES & BUDGET', true),
     note('(max. 1,000 words; budget table is in addition to the word limit)'),
 
     h2('6.  Work Plan'),
@@ -311,10 +305,8 @@ export async function generateSTRIDEConceptPaperDOCX() {
     body('PSISHIFT-Eva does not have confirmed in-kind commitments from external partners at this stage. The primary in-kind contribution is the founder\'s labor — approximately 60 hours per week since September 2025 — and the existing production platform, reference dataset, and measurement methodology representing an estimated 1,500–2,000 hours of engineering and research work contributed as background IP.'),
     body('The 6,742-interaction reference dataset with ground-truth correction labels is contributed as in-kind. Its collection and labeling required continuous production operation over 147 days and represents a direct cost already absorbed by the founder. This dataset would cost an estimated $80,000–$120,000 to collect from scratch through a paid data collection program.'),
 
-    pageBreak(),
-
     // ── Section 7 ────────────────────────────────────────────────────────────
-    h1('SECTION 7: VISION & REAL-WORLD COMMERCIAL IMPACT'),
+    h1('SECTION 7: VISION & REAL-WORLD COMMERCIAL IMPACT', true),
 
     h2('7.1  Vision & Real-World Commercial Impact'),
     note('(max. 250 words)'),
