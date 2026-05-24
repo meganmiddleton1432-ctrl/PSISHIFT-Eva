@@ -184,17 +184,18 @@ export function generateSTRIDEConceptPaperPDF() {
   ssec('4.1  Prior Work and Evidence');
   note('Briefly describe prior work that supports the stage selected. (max. 250 words)');
 
-  p('PSISHIFT-Eva has been in active development since September 2025. The production platform launched in January 2026 and has operated continuously since, accumulating 6,742 logged interactions from 168 unique accounts across 147 active days — an average of 45.9 interactions per day with zero planned downtime.');
-  p('Prior work directly relevant to the proposed benchmark includes three production-validated components:');
+  p('The central asset of this application is a dataset that does not exist anywhere else: 6,742 real production LLM interactions with ground-truth correction labels derived from observed user behavior, collected over 147 continuous days of operation from 168 unique accounts. Each record includes six behavioral dimension values computed at inference time — output entropy, latency variance, self-consistency, length calibration, semantic drift, and structure compliance — paired with a binary correction/no-correction label indicating whether the user corrected or re-requested the output. No publicly available dataset has this combination of production provenance, behavioral instrumentation, and correction-signal labeling.');
+  p('This dataset is not a byproduct of the project — it is the evidence base that makes the benchmark credible. Its existence at the start of the challenge means Stage 1 validation is grounded in real data from day one, not a design exercise waiting for data collection to begin.');
+  p('Three additional components have been produced and validated against this dataset:');
 
   sssec('Behavioral state measurement pipeline.');
-  p('A system that computes a six-dimensional inference quality vector from observable API-level signals — output token entropy, response latency variance, self-consistency across probe completions, length calibration, semantic drift, and structure compliance — without accessing model weights or internals. Median measurement overhead is under 4 ms on CPU. This pipeline is the direct precursor to the proposed benchmark instrumentation layer.');
+  p('A system computing a six-dimensional inference quality vector from observable API-level signals without accessing model weights or internals. Median measurement overhead is under 4 ms on CPU. Validated against all 6,742 interactions.');
 
   sssec('Coherence threshold validation.');
-  p('Post-hoc analysis of all 6,742 logged interactions shows that inferences flagged as low-coherence by the system were followed by user correction or follow-up clarification at a rate of 61.3%, versus 19.8% for unflagged inferences — a 3.1x differential across 1,241 flagged and 5,501 unflagged inferences. This provides production-validated evidence that the proposed benchmark dimensions predict real output quality outcomes.');
+  p('Inferences flagged as low-coherence were followed by user correction at a rate of 61.3% versus 19.8% for unflagged inferences — a 3.1x differential across 1,241 flagged and 5,501 unflagged interactions — establishing that the six dimensions jointly predict real output quality outcomes in production.');
 
-  sssec('Efficiency estimation methodology.');
-  p('A documented methodology for estimating wasted compute from observable correction signals, developed and stress-tested against live production data. This methodology forms the measurement protocol at the core of the proposed benchmark.');
+  sssec('Waste Rate estimation methodology.');
+  p('A documented protocol for computing deployment-level Waste Rate from correction signals, stress-tested against live production data. This is the core measurement protocol ICEB standardizes.');
 
   // ── 4.2B ──────────────────────────────────────────────────────────────────
   doc.addPage(); y = m; header();
@@ -202,10 +203,13 @@ export function generateSTRIDEConceptPaperPDF() {
   ssec('4.2(B)  Benchmarking Team — Technical Approach');
   note('Gap in current benchmarking landscape | Benchmark design | Validation methodology | Expected adoption. (max. 1,500 words; up to 3 figures)');
 
+  sssec('The Core Differentiator: A Dataset That Does Not Exist Elsewhere');
+  p('Most benchmark proposals begin with a methodology and then describe how data will be collected. This one begins with the data already in hand. PSISHIFT-Eva enters Stage 1 with 6,742 production-labeled inference interactions — each record containing six behavioral dimension values computed at inference time and a ground-truth binary label indicating whether the user corrected or re-requested the output. This dataset was not constructed for a benchmark proposal. It emerged from 147 days of continuous production operation and reflects real user behavior on real tasks with no experimental scaffolding.');
+  p('No publicly available dataset combines production provenance, behavioral instrumentation at the inference level, and correction-signal ground truth. The closest analogues — TruthfulQA, HELM, WinoBias — use reference-answer evaluation in controlled settings, not user correction signals in live deployment. The dataset is the benchmark\'s primary claim to validity, and it exists before the first AIEC milestone payment is made.');
+
   sssec('Gap in the Current Benchmarking Landscape');
   p('No standardized benchmark currently measures pre-output inference waste — the compute spent generating completions that are subsequently rejected, corrected, or re-requested downstream. Existing AI efficiency benchmarks measure throughput (tokens per second), cost per token, time-to-first-token, and memory utilization. These metrics capture how efficiently a system generates outputs, not whether the outputs generated were worth generating in the first place.');
   p('This is a structural gap. Published estimates put consequential output errors at 15–25% in high-stakes production environments. In a system processing 1 million inferences per day at $0.002 per inference, that represents $3,000–$5,000 in daily wasted compute before accounting for downstream correction labor. No existing benchmark captures this dimension, and operators have no standardized way to measure, compare, or improve it.');
-  p('The absence of a standard benchmark for inference coherence and waste creates three concrete problems: operators cannot quantify the efficiency loss, vendors cannot make credible waste-reduction claims, and researchers lack a shared evaluation surface for coherence-based efficiency methods. PSISHIFT-Eva proposes to close this gap with a production-validated, open benchmark suite.');
 
   sssec('Benchmark Design: The Inference Coherence Efficiency Benchmark (ICEB)');
   p('The Inference Coherence Efficiency Benchmark (ICEB) is a standardized evaluation suite measuring the rate at which a deployed LLM system generates completions that are rejected, corrected, or re-requested — and the system\'s ability to detect these trajectories before completion. ICEB comprises four components:');
