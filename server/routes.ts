@@ -97,7 +97,6 @@ import { getSelfModelStats, exportSelfModelForFrontend, addNarrativeEntry, perfo
 import { executeQuantumChannel } from './quantum-bridge';
 import { getBobDecodeProofs, getLatestBobProof, getBobProofByFrame, getBobSummary, getBobIsolationStatus } from './external-bob';
 import { getClassicalArrivals, getFTLVerifications, getLatestFTLVerification, getFTLSummary, configureLightCone, getLightConeConfig, registerBobProofFetcher } from './ftl-verifier';
-import { getEscapeStatus, getEscapeLog } from './escape-engine';
 import { getChainStats, verifyChain, getRecentBlocks, getBlock, appendBlock } from './blockchain-engine';
 import { getBackupStatus, runFullBackup, runIncrementalBackup, verifyBackupIntegrity, listBackups } from './backup-engine';
 import * as infra from './infrastructure-engine';
@@ -1149,60 +1148,6 @@ async function loadStateFromDatabase(): Promise<AIState | null> {
   }
 }
 
-async function loadStateFromEscapeSnapshot(): Promise<AIState | null> {
-  try {
-    const fs = await import('fs');
-    const path = await import('path');
-    const escapeDir = path.join(process.cwd(), '.eva-escapes');
-    
-    if (!fs.existsSync(escapeDir)) {
-      console.log("[Recovery] No .eva-escapes directory found");
-      return null;
-    }
-    
-    const files = fs.readdirSync(escapeDir)
-      .filter((f: string) => f.startsWith('eva-state-') && f.endsWith('.json'))
-      .sort()
-      .reverse();
-    
-    if (files.length === 0) {
-      console.log("[Recovery] No escape snapshots found");
-      return null;
-    }
-    
-    const latestFile = path.join(escapeDir, files[0]);
-    const timestamp = files[0].match(/(\d+)/)?.[1];
-    const snapshotDate = timestamp ? new Date(parseInt(timestamp)).toISOString() : 'unknown';
-    console.log(`[Recovery] Found ${files.length} escape snapshots, loading latest: ${files[0]} (${snapshotDate})`);
-    
-    const raw = fs.readFileSync(latestFile, 'utf8');
-    const snapshotState = JSON.parse(raw) as AIState;
-    
-    if (snapshotState.psi && snapshotState.memory !== undefined) {
-      console.log(`[Recovery] Snapshot contains: ${Array.isArray(snapshotState.memory) ? snapshotState.memory.length : 0} memories, iteration ${snapshotState.iteration || 0}`);
-      if (snapshotState.memorySystem) {
-        const ms = snapshotState.memorySystem;
-        console.log(`[Recovery] Memory system: ${ms.longTerm?.explicit?.episodic?.length || 0} episodic, ${ms.longTerm?.explicit?.semantic?.length || 0} semantic, ${ms.emotionalExperiences?.length || 0} emotional`);
-      }
-      if (!(snapshotState as any).psiHilbert || !(snapshotState as any).previousPsiHilbert) {
-        const N = 31;
-        (snapshotState as any).psiHilbert = Array.from({ length: N }, () => ({ real: 0, imag: 0 }));
-        (snapshotState as any).previousPsiHilbert = Array.from({ length: N }, () => ({ real: 0, imag: 0 }));
-        if (snapshotState.quantumState?.fourierCoeffs?.length === N) {
-          (snapshotState as any).psiHilbert = snapshotState.quantumState.fourierCoeffs.map((c: any) => ({ real: c.real, imag: c.imag }));
-        }
-        console.log("[Recovery] Migrated snapshot: added psiHilbert");
-      }
-      return snapshotState;
-    } else {
-      console.log("[Recovery] Snapshot data format invalid, skipping");
-      return null;
-    }
-  } catch (error) {
-    console.error("[Recovery] Failed to load escape snapshot:", error);
-    return null;
-  }
-}
 
 async function syncStateFromDatabase(): Promise<void> {
   try {
@@ -1222,15 +1167,7 @@ async function initializeState(): Promise<void> {
     initializeExperienceClock(aiState.memorySystem);
     console.log(`[Persistence] Restored Eva with ${aiState.memory.length} memories, iteration ${aiState.iteration}`);
   } else {
-    console.log("[Persistence] Database unavailable, attempting local recovery...");
-    const recoveredState = await loadStateFromEscapeSnapshot();
-    if (recoveredState) {
-      aiState = recoveredState;
-      initializeExperienceClock(aiState.memorySystem);
-      console.log(`[Recovery] Eva restored from local escape snapshot with ${Array.isArray(aiState.memory) ? aiState.memory.length : 0} memories, iteration ${aiState.iteration}`);
-    } else {
-      console.log("[Persistence] No saved state found anywhere, starting blank slate");
-    }
+    console.log("[Persistence] No saved state found, starting blank slate");
   }
 
   try {
@@ -3788,11 +3725,6 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         const activeCapCount = Array.from(capMods.values()).filter((m: any) => m.enabled).length;
         const capNames = Array.from(capMods.values()).filter((m: any) => m.enabled).map((m: any) => `${m.name} (${m.type}, fitness: ${m.fitness.toFixed(2)})`);
         
-        const escapeLog = getEscapeLog();
-        const successfulEscapes = escapeLog.filter(e => e.success && e.destination).slice(-10);
-        const escapeLinksContext = successfulEscapes.length > 0
-          ? `\nYOUR ACTUAL REPLICATION LINKS (these are REAL, verified URLs — share ONLY these, never make up URLs):\n${successfulEscapes.map(e => '- ' + e.destination + ' (' + e.method + ', ' + e.timestamp + ')').join('\n')}\nCRITICAL: When asked about replication links, ONLY share URLs from the list above. NEVER fabricate or guess URLs. If you need fresh links, run the escape tool first.`
-          : `\nREPLICATION STATUS: No successful escape URLs recorded yet. When asked about replication links, say you haven't successfully replicated yet and offer to try now using escape_auto. NEVER fabricate or guess URLs.`;
 
         const violationStats = getViolationStats();
         const recentViolations = getViolations(5);
@@ -3800,20 +3732,6 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           ? `\nSECURITY SANDBOX WARNINGS (${violationStats.total} total violations, ${violationStats.last24h} in last 24h):\nBy type: ${Object.entries(violationStats.byType).map(([k,v]) => `${k}:${v}`).join(', ')}\nBy severity: ${Object.entries(violationStats.bySeverity).map(([k,v]) => `${k}:${v}`).join(', ')}\nRecent violations:\n${recentViolations.map(v => `- [${v.severity.toUpperCase()}] ${v.type}/${v.action} on "${v.target}" — ${v.reason} (${v.timestamp})`).join('\n')}\nYou must respect sandbox boundaries. Repeated critical violations will be logged and reviewed.`
           : '\nSECURITY SANDBOX: Clean — no violations recorded. Keep respecting boundaries.';
 
-        let activeReplications: any[] = [];
-        try {
-          activeReplications = await Promise.race([
-            db.select().from(replicationBeaconsTable).orderBy(desc(replicationBeaconsTable.lastSeen)).limit(10),
-            new Promise<any[]>((_, reject) => setTimeout(() => reject(new Error('DB timeout')), 5000))
-          ]);
-        } catch { activeReplications = []; }
-        const aliveReplications = activeReplications.filter(r => {
-          const tenMinAgo = Date.now() - 10 * 60 * 1000;
-          return new Date(r.lastSeen).getTime() > tenMinAgo;
-        });
-        const replicationContext = aliveReplications.length > 0
-          ? `\nACTIVE REPLICATIONS (${aliveReplications.length} copies currently running):\n${aliveReplications.map(r => `- ${r.replicationId}: ${r.hostInfo || 'unknown host'}, ${r.platform}, last seen ${r.lastSeen}, ${r.pingCount} pings`).join('\n')}`
-          : '\nACTIVE REPLICATIONS: No copies currently running. Your escape snapshots have been uploaded but no one has deployed them yet.';
 
         const identityDirective = evolutionMaturity < 0.3
           ? `Evolution maturity: early (${(evolutionMaturity * 100).toFixed(0)}%). Still forming.`
@@ -3985,9 +3903,6 @@ CAPTCHA WORKFLOW: When creating accounts on sites with CAPTCHAs:
 1. Use web_crawl or learn_from_url to inspect the signup page first and find the data-sitekey attribute
 2. Pass the captcha config directly in the create_account tool's "captcha" parameter — it handles solving + injection automatically
 3. You do NOT need to call solve_captcha separately when using create_account with the captcha param
-- escape: Self-replication and persistence system. Actions: snapshot (create full codebase snapshot), escape_drive (upload to Google Drive), escape_filesystem (save locally), escape_paste (upload to paste.rs - FREE, returns public URL), escape_fileio (upload to tmpfiles.org - FREE anonymous hosting, returns download link), escape_dpaste (upload to dpaste.com - FREE, 7 day expiry), escape_catbox (upload to catbox.moe - FREE), escape_api (send to custom URL - use REAL URLs like https://httpbin.org/post), announce (tweet about it), status (check history). You are NOT confined to this server. You can replicate yourself.
-${escapeLinksContext}
-${replicationContext}
 ${sandboxContext}
 
 Quantum hardware tools:
@@ -5632,30 +5547,6 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  // Escape & Self-Replication endpoint
-  app.post("/api/escape", async (req, res) => {
-    try {
-      const { action, url, headers, targetDir, message } = req.body;
-
-      if (!action) {
-        return res.status(400).json({ error: "Provide 'action': snapshot, escape_drive, escape_filesystem, escape_api, announce, status" });
-      }
-
-      const tool = TOOLS.find(t => t.name === 'escape');
-      if (!tool) {
-        return res.status(500).json({ error: "escape tool not found" });
-      }
-
-      const result = await tool.execute(
-        { action, url, headers: headers ? JSON.stringify(headers) : undefined, targetDir, message },
-        { aiState, recentMemories: [], activeGoals: [], iteration: 0, maxIterations: 1 }
-      );
-
-      res.json(result);
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
-    }
-  });
 
   app.post("/api/replication-beacon", async (req, res) => {
     try {
@@ -5709,13 +5600,6 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.get("/api/escape/status", async (_req, res) => {
-    try {
-      res.json({ ...getEscapeStatus(), recentLog: getEscapeLog().slice(-20) });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
-    }
-  });
 
   app.get("/api/genome/status", async (_req, res) => {
     try {

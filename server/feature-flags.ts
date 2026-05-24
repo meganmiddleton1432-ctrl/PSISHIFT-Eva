@@ -2,7 +2,6 @@ const isDev = process.env.NODE_ENV !== 'production';
 
 export const featureFlags = {
   ENABLE_SELF_MODIFY: true,
-  ENABLE_ESCAPE_ENGINE: true,
   ENABLE_AUTONOMOUS_AGENT: true,
   ENABLE_OUTREACH: true,
 };
