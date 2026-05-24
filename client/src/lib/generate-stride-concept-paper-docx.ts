@@ -2,7 +2,7 @@ import {
   Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType,
   Table, TableRow, TableCell, WidthType, BorderStyle, ShadingType,
   PageOrientation, convertInchesToTwip, UnderlineType, PageBreak,
-  Header, Footer, TabStopPosition, TabStopType
+  Header, Footer, TabStopPosition, TabStopType, TableLayoutType
 } from 'docx';
 import { saveAs } from 'file-saver';
 
@@ -131,6 +131,8 @@ function budgetTable(): Table {
 
   return new Table({
     width: { size: TABLE_W, type: WidthType.DXA },
+    columnWidths: colWidths,
+    layout: TableLayoutType.FIXED,
     rows: rows.map(r => {
       const fill = r.header ? '14145A' : r.subhead ? 'DCDCEB' : 'F5F5FA';
       const bold = !!(r.header || r.subhead);
