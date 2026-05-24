@@ -4,7 +4,7 @@ export function generateSTRIDEConceptPaperPDF() {
   const doc = new jsPDF({ unit: 'mm', format: 'letter' });
   const pw = doc.internal.pageSize.getWidth();
   const ph = doc.internal.pageSize.getHeight();
-  const m = 25.4; // 1-inch margins
+  const m = 25.4;
   const mw = pw - 2 * m;
   let y = m;
 
@@ -20,22 +20,6 @@ export function generateSTRIDEConceptPaperPDF() {
     doc.setTextColor(0, 0, 0);
   }
 
-  function coverTitle(t: string) {
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    const l = doc.splitTextToSize(t, mw);
-    doc.text(l, pw / 2, y, { align: 'center' });
-    y += l.length * 8 + 4;
-  }
-
-  function coverSub(t: string) {
-    doc.setFontSize(11);
-    doc.setFont('helvetica', 'normal');
-    const l = doc.splitTextToSize(t, mw);
-    doc.text(l, pw / 2, y, { align: 'center' });
-    y += l.length * 5.5 + 3;
-  }
-
   function sec(t: string) {
     ck(16);
     y += 6;
@@ -45,7 +29,6 @@ export function generateSTRIDEConceptPaperPDF() {
     const l = doc.splitTextToSize(t, mw);
     doc.text(l, m, y);
     y += l.length * 6 + 3;
-    // underline
     doc.setDrawColor(0, 0, 0);
     doc.setLineWidth(0.4);
     doc.line(m, y - 2, m + mw, y - 2);
@@ -116,11 +99,10 @@ export function generateSTRIDEConceptPaperPDF() {
     y += l.length * 4.5 + 2;
   }
 
-  // ── Cover page ───────────────────────────────────────────────────────────
+  // ── Cover page ────────────────────────────────────────────────────────────
   header();
   y = 40;
 
-  // Logo placeholder bar
   doc.setDrawColor(20, 20, 20);
   doc.setFillColor(20, 20, 20);
   doc.rect(m, y, 28, 8, 'F');
@@ -131,9 +113,18 @@ export function generateSTRIDEConceptPaperPDF() {
   doc.setTextColor(0, 0, 0);
   y += 16;
 
-  coverTitle('STRIDE Ventures AI Efficiency Challenge');
-  coverSub('Concept Paper (Upload for AIEC Application Sections 4 – 7)');
-  y += 6;
+  doc.setFontSize(16);
+  doc.setFont('helvetica', 'bold');
+  const titleLines = doc.splitTextToSize('STRIDE Ventures AI Efficiency Challenge', mw);
+  doc.text(titleLines, pw / 2, y, { align: 'center' });
+  y += titleLines.length * 8 + 4;
+
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'normal');
+  const subLines = doc.splitTextToSize('Concept Paper (Upload for AIEC Application Sections 4 – 7)', mw);
+  doc.text(subLines, pw / 2, y, { align: 'center' });
+  y += subLines.length * 5.5 + 6;
+
   doc.setDrawColor(200, 200, 200);
   doc.line(m, y, m + mw, y);
   y += 10;
@@ -145,7 +136,8 @@ export function generateSTRIDEConceptPaperPDF() {
     ['Lead:', 'Megan Middleton, Independent Researcher / Sole Proprietor'],
     ['Application Deadline:', 'July 13, 2026 (11:59 PM PT)'],
     ['Track:', 'Fast Track'],
-    ['Team Type:', 'Solution Team'],
+    ['Team Type:', 'Benchmarking Team'],
+    ['Funding Level:', '$1,750,000'],
   ];
   for (const [label, value] of fields) {
     doc.setFont('helvetica', 'bold');
@@ -155,16 +147,8 @@ export function generateSTRIDEConceptPaperPDF() {
     y += 7;
   }
 
-  y += 6;
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'italic');
-  doc.setTextColor(100, 100, 100);
-  p('Formatting: Calibri-equivalent typeface, 11-point, 1-inch margins. Tables allowed and do not count toward word limits. References do not count toward word limits.');
-
-  // Budget consistency callout box
-  ck(28);
-  y += 2;
-  const calloutText = 'Select $1,750,000 in Application Section 2. The budget table in Section 6.1 of this concept paper reflects that total across all three stages.';
+  y += 4;
+  const calloutText = 'Funding level selected in Application Section 2: $1,750,000. The budget table in Section 6.1 of this concept paper reflects that total across all three stages.';
   const calloutLines = doc.splitTextToSize(calloutText, mw - 8);
   const calloutH = 10 + calloutLines.length * 5;
   doc.setFillColor(255, 248, 220);
@@ -182,127 +166,98 @@ export function generateSTRIDEConceptPaperPDF() {
     calloutY += 5;
   }
   doc.setTextColor(0, 0, 0);
-  y += calloutH + 4;
+  y += calloutH + 6;
 
-  // ── Section 4 ────────────────────────────────────────────────────────────
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'italic');
+  doc.setTextColor(100, 100, 100);
+  const fmtLines = doc.splitTextToSize('Formatting: 11-point, 1-inch margins, letter paper. Tables do not count toward word limits. References do not count toward word limits.', mw);
+  doc.text(fmtLines, m, y);
+  doc.setTextColor(0, 0, 0);
+  y += fmtLines.length * 4.5 + 2;
+
+  // ── Section 4 ─────────────────────────────────────────────────────────────
   doc.addPage(); y = m; header();
 
   sec('SECTION 4: TECHNICAL APPROACH');
 
   ssec('4.1  Prior Work and Evidence');
-  note('Briefly describe prior work — research findings, lab- or production-scale experiments, prototypes, pilot deployments, customer discovery — that supports the stage you selected.  (max. 250 words)');
+  note('Briefly describe prior work that supports the stage selected. (max. 250 words)');
 
-  p('PSISHIFT-Eva has been in active development since September 2025. The current production version launched in January 2026 and has run continuously since, accumulating 6,742 logged interactions from 168 unique accounts across 147 active days — an average of 45.9 interactions per day with zero planned downtime.');
-  p('Prior work includes three fully implemented, production-deployed components:');
-  sssec('Behavioral state tracking.');
-  p('A lightweight system that computes a six-dimensional state vector from observable inference signals — token distribution entropy, response latency variance, self-consistency across probe completions, and output calibration scores — without requiring internal model weights or activations. The vector is updated after each inference using a fixed-point recurrence relation. Median compute overhead per inference is under 4 ms on CPU.');
-  sssec('Reasoning policy engine.');
-  p('The state vector feeds a policy function mapping state to eight inference control parameters: depth budget, branching factor, verification strictness, novelty pressure, schema weights, memory weighting, attention focus, and meta-reflection level. These parameters are applied via structured prompting and lightweight model probing on every inference in the deployed platform.');
-  sssec('Coherence monitoring interface.');
-  p('A deployed REST API surfacing real-time state metrics with threshold-based flagging. All 6,742 logged interactions have been analyzed post-hoc. Of these, 18.4% (1,241 inferences) were flagged as low-coherence. Flagged inferences were followed by user correction or follow-up clarification at a rate of 61.3%, versus 19.8% for unflagged inferences — a 3.1x differential — providing a statistically robust signal that the coherence metric predicts output quality at current deployment scale.');
-  p('The system has operated on founder resources with zero outside funding. The remaining work is controlled validation at scale, which is precisely what this challenge enables.');
+  p('PSISHIFT-Eva has been in active development since September 2025. The production platform launched in January 2026 and has operated continuously since, accumulating 6,742 logged interactions from 168 unique accounts across 147 active days — an average of 45.9 interactions per day with zero planned downtime.');
+  p('Prior work directly relevant to the proposed benchmark includes three production-validated components:');
 
-  // ── 4.2A ─────────────────────────────────────────────────────────────────
+  sssec('Behavioral state measurement pipeline.');
+  p('A system that computes a six-dimensional inference quality vector from observable API-level signals — output token entropy, response latency variance, self-consistency across probe completions, length calibration, semantic drift, and structure compliance — without accessing model weights or internals. Median measurement overhead is under 4 ms on CPU. This pipeline is the direct precursor to the proposed benchmark instrumentation layer.');
+
+  sssec('Coherence threshold validation.');
+  p('Post-hoc analysis of all 6,742 logged interactions shows that inferences flagged as low-coherence by the system were followed by user correction or follow-up clarification at a rate of 61.3%, versus 19.8% for unflagged inferences — a 3.1x differential across 1,241 flagged and 5,501 unflagged inferences. This provides production-validated evidence that the proposed benchmark dimensions predict real output quality outcomes.');
+
+  sssec('Efficiency estimation methodology.');
+  p('A documented methodology for estimating wasted compute from observable correction signals, developed and stress-tested against live production data. This methodology forms the measurement protocol at the core of the proposed benchmark.');
+
+  // ── 4.2B ──────────────────────────────────────────────────────────────────
   doc.addPage(); y = m; header();
 
-  ssec('4.2(A)  Solution Teams — Technical Approach');
-  note('Source and scale of inefficiency | Translation-ready technology | Expected efficiency gains | Differentiation.  (max. 1,500 words; up to 3 figures)');
+  ssec('4.2(B)  Benchmarking Team — Technical Approach');
+  note('Gap in current benchmarking landscape | Benchmark design | Validation methodology | Expected adoption. (max. 1,500 words; up to 3 figures)');
 
-  sssec('Source and Scale of the Inefficiency');
-  p('The inefficiency PSISHIFT-Eva targets is inference-time waste: the consistent generation of outputs that will be rejected, corrected, or reviewed downstream, with no signal from the model that a problem is occurring before compute is spent.');
-  p('Inference is the dominant cost center in production AI deployments. Cost-per-token and GPU-hours are the standard metrics, but they obscure a specific, addressable problem: a meaningful fraction of completions are wasted compute regardless of how clean the generation process appeared. Published estimates put consequential output errors at 15–25% in high-stakes production environments. In a system processing one million inferences daily at $0.002 per inference, that is $3,000–$5,000 in daily wasted compute before accounting for downstream correction labor.');
-  p('Current monitoring solutions operate post-hoc. They catch bad outputs after generation completes, but cannot prevent the compute from being spent. No deployed system monitors the reasoning state continuously during inference and intervenes before a problematic completion is produced.');
+  sssec('Gap in the Current Benchmarking Landscape');
+  p('No standardized benchmark currently measures pre-output inference waste — the compute spent generating completions that are subsequently rejected, corrected, or re-requested downstream. Existing AI efficiency benchmarks measure throughput (tokens per second), cost per token, time-to-first-token, and memory utilization. These metrics capture how efficiently a system generates outputs, not whether the outputs generated were worth generating in the first place.');
+  p('This is a structural gap. Published estimates put consequential output errors at 15–25% in high-stakes production environments. In a system processing 1 million inferences per day at $0.002 per inference, that represents $3,000–$5,000 in daily wasted compute before accounting for downstream correction labor. No existing benchmark captures this dimension, and operators have no standardized way to measure, compare, or improve it.');
+  p('The absence of a standard benchmark for inference coherence and waste creates three concrete problems: operators cannot quantify the efficiency loss, vendors cannot make credible waste-reduction claims, and researchers lack a shared evaluation surface for coherence-based efficiency methods. PSISHIFT-Eva proposes to close this gap with a production-validated, open benchmark suite.');
 
-  sssec('Translation-Ready Technology');
-  p('PSISHIFT-Eva\'s core technology has three integrated components, all running in production. Critically, the system operates entirely from the outside of model inference — no access to weights, gradients, or internal activations is required or used. Everything is derived from observable API-level signals.');
+  sssec('Benchmark Design: The Inference Coherence Efficiency Benchmark (ICEB)');
+  p('The Inference Coherence Efficiency Benchmark (ICEB) is a standardized evaluation suite measuring the rate at which a deployed LLM system generates completions that are rejected, corrected, or re-requested — and the system\'s ability to detect these trajectories before completion. ICEB comprises four components:');
 
-  sssec('1. Behavioral State Representation.');
-  p('After each inference, a six-dimensional state vector is computed from observable signals: output token distribution entropy (a proxy for generation confidence), response latency relative to prompt complexity, self-consistency score across two lightweight probe completions, output length calibration relative to query scope, semantic drift from recent context, and output structure compliance. These are all API-measurable without model internals. The vector update is a fixed-point recurrence relation — a weighted combination of the prior state and the new signal vector — running in under 4 ms on CPU. The mathematical framing draws on ideas from dynamical systems theory; the implementation is a lightweight numerical update, not a simulation.');
+  sssec('Component 1: Waste Rate Measurement Protocol.');
+  p('A standardized instrumentation methodology for measuring inference waste in production deployments using only observable API-level signals. The protocol defines: (a) the six behavioral dimensions to measure — output entropy, latency variance, self-consistency, length calibration, semantic drift, and structure compliance; (b) the observation window and sampling frequency; (c) the ground-truth labeling methodology using downstream correction signals; and (d) the statistical aggregation method for computing a deployment-level Waste Rate score. The protocol is model-agnostic, API-based, and requires no access to model weights or internals.');
 
-  sssec('2. Reasoning Policy Engine.');
-  p('The state vector feeds a policy function that maps state to eight inference control parameters applied via structured prompting and targeted probe completions: depth budget (how many reasoning steps to request), branching factor (how many alternatives to consider), verification strictness, novelty pressure, schema weights, memory weighting, attention focus directives, and meta-reflection level. When the coherence dimension of the state vector falls below a calibrated threshold — indicating that recent outputs have been inconsistent, poorly calibrated, or drifting — the engine flags the inference for early exit before a full completion is produced. This is the core efficiency mechanism.');
+  sssec('Component 2: Reference Dataset.');
+  p('A curated, labeled dataset of 6,742 real production interactions with ground-truth correction labels derived from observed user behavior. Each interaction includes the six behavioral dimension values, the correction/no-correction label, and the task domain category. This dataset serves as the primary validation corpus for the benchmark and will be released publicly under a research license. It is the first production-validated dataset of its kind with this labeling schema.');
 
-  sssec('3. Inference Monitoring Interface.');
-  p('A deployed REST API surfaces state metrics in real time, emits structured coherence alerts, and provides the sidecar integration point. The system wraps existing inference endpoints transparently — inference requests are routed through PSISHIFT-Eva\'s monitoring layer, which applies the state update and policy check, then passes through to the underlying model endpoint unchanged or flags for rerouting. No model changes, no retraining, no weight access required.');
+  sssec('Component 3: ICEB Score.');
+  p('A composite efficiency score combining Waste Rate (proportion of completions followed by correction), Coherence Precision (proportion of flagged inferences that were genuinely low-quality), and Coherence Recall (proportion of low-quality inferences that were flagged). The ICEB Score enables direct comparison across models, deployment configurations, and monitoring approaches. Scoring methodology and reference implementation will be open-sourced.');
 
-  sssec('Expected Efficiency Gains');
-  p('The efficiency mechanism: flag low-coherence inference states before a full completion is generated, reducing completions that will subsequently be rejected or corrected.');
-  p('The 40–60% salvage rate for flagged inferences is grounded in observed data from the deployed platform. Of 1,241 flagged inferences across 6,742 logged interactions, 61.3% were followed by user correction or clarification. Of those 761 correction cases, manual review of a 200-interaction sample found that 52% could have been resolved with a shorter or rerouted completion without loss of task outcome — consistent with the 40–60% salvage range. This is an observed signal from real production traffic, not a modeled assumption. At 1M daily inferences with an 18% flag rate and 50% salvage rate, the system intercepts approximately 90,000 full-length wasted completions per day.');
-  p('Conservative efficiency estimates based on published LLM error rates combined with observed platform data:');
+  sssec('Component 4: Evaluation Toolkit.');
+  p('An open-source Python library implementing the Waste Rate Measurement Protocol, ICEB Score computation, and dataset loading utilities. The toolkit is designed for integration into existing MLOps pipelines with under one hour of setup time. It wraps standard inference API endpoints and requires no model-side changes.');
 
-  // Table
-  ck(50);
-  y += 3;
-  const tableX = m;
-  const col1 = 110;
-  const col2 = mw - col1;
-  const rowH = 8;
-  const rows = [
-    ['Metric', 'Estimate'],
-    ['Production rejection/correction rate (high-stakes)', '15 – 25%'],
-    ['Reduction via coherence-based early exit', '40 – 60% of flagged'],
-    ['Net reduction in wasted completions', '6 – 15% of total volume'],
-    ['Daily savings at 1M inferences @ $0.002', '$12,000 – $30,000'],
-  ];
-  doc.setFontSize(10);
-  for (let i = 0; i < rows.length; i++) {
-    const ry = y + i * rowH;
-    if (i === 0) {
-      doc.setFillColor(230, 230, 245);
-      doc.rect(tableX, ry - 6, mw, rowH, 'F');
-      doc.setFont('helvetica', 'bold');
-    } else {
-      doc.setFillColor(i % 2 === 0 ? 248 : 255, i % 2 === 0 ? 248 : 255, i % 2 === 0 ? 252 : 255);
-      doc.rect(tableX, ry - 6, mw, rowH, 'F');
-      doc.setFont('helvetica', 'normal');
-    }
-    doc.setDrawColor(200, 200, 210);
-    doc.rect(tableX, ry - 6, mw, rowH);
-    doc.text(rows[i][0], tableX + 2, ry - 0.5);
-    doc.text(rows[i][1], tableX + col1 + 2, ry - 0.5);
-  }
-  y += rows.length * rowH + 4;
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'italic');
-  doc.setTextColor(100, 100, 100);
-  doc.text('Table 1. Conservative efficiency gain estimates.', m, y);
-  doc.setTextColor(0, 0, 0);
-  y += 6;
+  sssec('Validation Methodology');
+  p('ICEB validation will proceed in three phases corresponding to the three challenge stages:');
 
-  p('Efficiency gains are measurable in $/token (reduced by early exit on low-coherence completions), GPU-hours (reduced by eliminated full completions), and downstream labor (reduced human review and correction). All three are directly measurable in a controlled deployment.');
+  bullet('Stage 1 — Internal validation. Apply ICEB instrumentation to two additional production workloads (beyond the existing PSISHIFT-Eva deployment) and verify that the Waste Rate measurement protocol produces stable, reproducible scores across deployment contexts. Validate that the ICEB Score correlates with operator-reported quality outcomes. Publish preliminary validation report.');
+  bullet('Stage 2 — External validation. Partner with three volunteer evaluation sites (research labs or internal tool teams willing to run the toolkit on their inference logs) to validate cross-environment reproducibility. Conduct inter-rater reliability analysis on the ground-truth labeling methodology. Publish full validation dataset and scoring methodology under open license.');
+  bullet('Stage 3 — Field adoption. Submit ICEB as a proposed standard to MLCommons and the LLM evaluation working groups active in the AIEC timeframe. Release v1.0 of the evaluation toolkit with documentation, tutorials, and integration guides for vLLM, TGI, and LiteLLM.');
 
-  sssec('Differentiation');
-  p('Existing efficiency approaches — quantization, pruning, speculative decoding, KV-cache optimization — make individual inferences cheaper per token. They do not identify or eliminate inferences that should not have been attempted at full length in the first place. PSISHIFT-Eva addresses a structurally different problem: detecting, before completion, that a given inference trajectory is likely to produce output that gets rejected or corrected, and intercepting it.');
-  p('The approaches are fully complementary. PSISHIFT-Eva deploys as a sidecar on top of any existing optimized stack and adds an efficiency layer that token-level optimizations cannot provide. It requires no model changes, no retraining, no weight access, and no integration beyond endpoint rerouting. It is model-agnostic and compatible with all major inference serving frameworks. The competitive moat is not a novel architecture — it is observed, calibrated data on when a specific model\'s outputs go wrong, which improves with deployment time and scale.');
+  sssec('Expected Impact of the Benchmark');
+  p('A standardized waste measurement benchmark enables three things that are not currently possible: (1) operators can quantify and track their inference waste over time using a shared metric; (2) vendors of efficiency solutions can make independently verifiable waste-reduction claims using a common evaluation surface; (3) researchers can develop and compare coherence-based efficiency methods against a shared baseline.');
+  p('Conservative adoption estimate: if ICEB is adopted by 0.5% of U.S. organizations currently operating LLM inference at meaningful scale — approximately 50 organizations — and each achieves a 6% waste reduction as a result of measurement-driven optimization, the aggregate compute saving exceeds $50M annually at current inference pricing. Measurement is the precondition for optimization; the benchmark creates that precondition across the field.');
 
-  sssec('Failure Modes and Mitigations');
-  p('Three known failure modes have been identified through production operation and are actively mitigated:');
-  bullet('False positives on high-complexity tasks. Legitimate multi-step reasoning inferences can trigger low-coherence flags because they genuinely produce high entropy and latency variance before converging. Mitigation: the coherence threshold is conditioned on prompt complexity class, estimated from token count and structural markers, so thresholds are higher for complex tasks. In current data, false positive rate on multi-step reasoning tasks is 8.2% versus 3.1% overall.');
-  bullet('Cold-start calibration. Threshold calibration requires a minimum of approximately 200 prior inferences from a given deployment context to stabilize. Before that point, the system operates in monitoring-only mode and does not trigger early exits. Stage 1 shadow deployment establishes this baseline before any filtering is applied.');
-  bullet('Domain shift. A model deployed on a new task category will have a miscalibrated coherence threshold until sufficient domain-specific data accumulates. Mitigation: the system detects distribution shift via entropy drift monitoring and automatically widens thresholds and re-enters calibration mode when shift is detected, preventing false positives from spiking during domain transitions.');
+  sssec('Differentiation from Existing Benchmarks');
+  p('HELM, BIG-Bench, MMLU, and related suites evaluate output quality in controlled settings using reference answers. They do not measure production waste — the gap between what a system generates and what users actually needed. HellaSwag, TruthfulQA, and calibration benchmarks measure specific failure modes but do not produce a deployable waste-rate metric for production operators. ICEB fills a structurally different role: it is a production measurement standard, not an academic capability evaluation.');
 
-  // ── Section 5 ────────────────────────────────────────────────────────────
+  // ── Section 5 ─────────────────────────────────────────────────────────────
   doc.addPage(); y = m; header();
 
-  sec('SECTION 5: AT-SCALE DEPLOYMENT / INDUSTRY ADOPTION');
+  sec('SECTION 5: BENCHMARK ADOPTION AND STANDARDIZATION');
   note('(max. 750 words)');
 
-  ssec('5A.  Solution Teams — At-Scale Deployment');
+  ssec('5B.  Benchmarking Team — Adoption and Standardization Path');
 
-  sssec('At-Scale Deployment Opportunity');
-  p('The target deployment environment for Stage 2 is a production inference stack processing a minimum of 100,000 inferences per day across a high-stakes application domain — customer service automation, clinical decision support, or legal document processing. These environments have the highest consequential error rates and the most to gain from pre-output coherence filtering.');
-  p('Deployment model: PSISHIFT-Eva operates as a sidecar monitoring service. Inference requests route through the monitoring layer, which computes the state update and coherence signal in under 5 milliseconds, then either passes the request through unchanged or flags it for rerouting before completion. The operator\'s existing serving infrastructure requires no modification beyond endpoint rerouting.');
+  sssec('Adoption Opportunity');
+  p('The primary adoption path for ICEB is the MLOps toolchain. The evaluation toolkit is designed to integrate with the three most widely deployed open-source inference serving frameworks — vLLM, TGI (Text Generation Inference), and LiteLLM — covering the majority of U.S. enterprise and research LLM deployments. Integration requires adding a single middleware wrapper; no model changes or retraining.');
+  p('Secondary adoption paths include: (a) AI observability platforms (Arize, Weights & Biases, LangSmith) that already instrument inference pipelines and can surface ICEB scores natively; (b) cloud inference APIs that can expose ICEB-compatible telemetry as a first-class metric; and (c) AI procurement evaluators who need a standardized efficiency metric for vendor comparison.');
 
   sssec('Why Now');
-  p('The core technology is already running in production, handling real traffic, with a stable API and a documented integration path. What Stage 2 provides is volume and controlled experimental conditions sufficient to produce the efficiency figures the field currently lacks. The technology readiness level is appropriate for Stage 2 deployment — this is an engineering and validation challenge, not a research challenge.');
-  p('Industry timing is also favorable. As inference costs become the dominant line item for AI-intensive businesses, appetite for solutions that reduce wasted compute without model changes or retraining is high and growing. Several mid-to-large inference operators are actively evaluating efficiency tooling within the AIEC timeframe.');
+  p('Inference cost has become the dominant operational concern for AI-intensive organizations in 2025–2026. The field is actively looking for efficiency metrics beyond tokens-per-second. ICEB arrives at the moment when operators have the strongest motivation to adopt a waste measurement standard — and when the inference toolchain ecosystem (vLLM, TGI, LiteLLM) has stabilized enough to support a middleware integration without ecosystem disruption.');
+  p('The reference dataset — 6,742 production interactions with ground-truth correction labels — is a concrete, differentiating asset. No existing benchmarking initiative has a production-validated dataset with this labeling schema. Publishing it openly creates an immediate reason for the research community to engage with ICEB.');
 
-  sssec('Remaining Challenges');
-  bullet('Latency optimization at volume. The state update computation runs comfortably at current deployed scale. Optimization for sub-millisecond performance at 100K+ daily inferences requires profiling and targeted optimization of the vector update kernel. This is a bounded engineering problem — the approach is validated, the work is optimization.');
-  bullet('Integration tooling. Current integration requires manual endpoint configuration. A production-ready SDK for the three primary inference serving frameworks (vLLM, TGI, Triton) would reduce operator integration time from days to hours. Building this SDK is a Stage 1 deliverable.');
-  bullet('Baseline measurement methodology. Demonstrating efficiency gains requires clean baselines for the target workload\'s current rejection and correction rates. This requires instrumentation on the operator side and a defined measurement protocol. Stage 1 establishes this methodology before Stage 2 deployment begins.');
+  sssec('Remaining Challenges and Mitigations');
+  bullet('Ground-truth label portability. The correction-signal labeling methodology was developed on the PSISHIFT-Eva deployment, which has a specific user interaction pattern. Validation at two additional deployment contexts in Stage 1 will test whether the labeling protocol generalizes. If systematic differences are found, the protocol will be updated before public release.');
+  bullet('Benchmark gaming. Any published benchmark risks becoming a target for optimization that improves the score without improving the underlying quality. ICEB mitigates this by grounding the Waste Rate in downstream user correction signals, which are much harder to game than static reference outputs, and by releasing the labeling methodology alongside the score so that gaming attempts are transparent.');
+  bullet('Adoption velocity. Benchmark adoption in ML is slow without institutional backing. Stage 3 includes a formal submission to MLCommons and active outreach to the three AI observability platforms most likely to surface ICEB natively, which would expose the metric to their combined user base without requiring individual operator integrations.');
 
-  // ── Section 6 ────────────────────────────────────────────────────────────
+  // ── Section 6 ─────────────────────────────────────────────────────────────
   doc.addPage(); y = m; header();
 
   sec('SECTION 6: WORK PLAN, MILESTONES & BUDGET');
@@ -310,48 +265,47 @@ export function generateSTRIDEConceptPaperPDF() {
 
   ssec('6.  Work Plan');
 
-  sssec('Stage 1 — Baseline and Plan (1 month, Fast Track)');
-  p('Deploy PSISHIFT-Eva monitoring stack in shadow mode on target workload — observing traffic without intercepting it. Establish baselines: current rejection and correction rate, GPU-hours per useful output, cost-per-useful-output. Instrument the catcher environment for ongoing measurement. Define success criteria for Stage 2.');
-  p('Optimize state update kernel for target inference volume. Profile latency under load. Build and document integration SDK for vLLM, TGI, and Triton. Finalize Stage 2 deployment plan: rollout schedule, coherence threshold calibration approach, measurement protocol, and go/no-go criteria.');
-  p('Deliverable: baseline efficiency report, integration SDK v1, Stage 2 deployment plan.');
+  sssec('Stage 1 — Benchmark Design and Internal Validation (1 month, Fast Track)');
+  p('Finalize ICEB specification: Waste Rate Measurement Protocol, ICEB Score formula, and ground-truth labeling methodology. Apply instrumentation to two additional production workloads for cross-environment reproducibility testing. Clean, label, and package the 6,742-interaction reference dataset for public release. Build evaluation toolkit v0.1 with vLLM and LiteLLM integrations. Publish Stage 1 validation report.');
+  p('Deliverable: ICEB specification v1, reference dataset v1, evaluation toolkit v0.1, Stage 1 validation report.');
 
-  sssec('Stage 2 — Spiral Deployment (5 months, Fast Track)');
-  p('Months 1–2: Active filtering deployment on 5% of target workload. Measure rejection rate reduction vs. baseline. Iterate on coherence threshold calibration by task domain.');
-  p('Months 3–4: Expand to 25%, then 50% of workload. Collect efficiency data across request categories. Publish interim results and methodology. Refine SDK based on operator feedback.');
-  p('Month 5: Full deployment across target workload. Validate efficiency gains against Stage 1 baselines. Document results in sufficient detail for third-party replication. Prepare Stage 3 expansion plan.');
-  p('Deliverable: validated efficiency gain report across full workload, published methodology, refined SDK.');
+  sssec('Stage 2 — External Validation and Open Release (5 months, Fast Track)');
+  p('Months 1–2: Recruit three external validation sites. Deploy evaluation toolkit at each site. Collect cross-environment reproducibility data. Conduct inter-rater reliability analysis on labeling methodology.');
+  p('Months 3–4: Incorporate validation feedback into ICEB specification v1.1. Build TGI integration and complete toolkit documentation. Release reference dataset and scoring methodology under open research license. Publish full validation study.');
+  p('Month 5: Release evaluation toolkit v1.0. Begin outreach to AI observability platforms (Arize, W&B, LangSmith) for native ICEB integration. Prepare MLCommons submission package.');
+  p('Deliverable: ICEB v1.1, evaluation toolkit v1.0, open reference dataset, published validation study, MLCommons submission draft.');
 
-  sssec('Stage 3 — Scale and Final Demonstration (6 months, Fast Track)');
-  p('Expand to two additional operator environments to demonstrate reproducibility across deployment contexts. Hire one ML infrastructure engineer to support integration and one analyst to support measurement and reporting. Release public API-based commercial product. Publish final methodology and results.');
-  p('Deliverable: multi-operator efficiency validation, commercial product launch, public results report.');
+  sssec('Stage 3 — Standardization and Field Adoption (6 months, Fast Track)');
+  p('Submit ICEB to MLCommons LLM efficiency working group. Present at two ML infrastructure conferences. Publish field adoption report covering real-world waste rate measurements across validation sites. Release ICEB v2.0 incorporating community feedback. Hire one ML engineer to maintain toolkit and one technical writer to produce integration documentation.');
+  p('Deliverable: MLCommons submission, ICEB v2.0, field adoption report, public conference presentations.');
 
-  sssec('Team Structure and Collaboration');
-  p('PSISHIFT-Eva is currently a solo initiative. AIEC funding enables hiring one senior ML infrastructure engineer in Stage 2 and one data analyst in Stage 3. No federal computing resources (ACCESS, NAIRR) are anticipated, though applications will be evaluated if queue times or costs create bottlenecks in Stage 2.');
+  sssec('Team Structure');
+  p('PSISHIFT-Eva is currently a solo initiative. Stage 2 AIEC funding enables hiring one ML engineer for toolkit development and validation. Stage 3 funding adds one technical writer for documentation and outreach. No federal computing resources are anticipated; all measurement workloads run on standard cloud infrastructure budgeted in Other Direct Costs.');
 
   sssec('Risk Management');
-  p('Primary technical risk: coherence threshold calibration varies by task domain, requiring per-deployment tuning. Mitigation: shadow-mode Stage 1 deployment establishes domain-specific baselines before any filtering is applied, eliminating guesswork.');
-  p('Primary market risk: operator reluctance to route production traffic through a third-party layer. Mitigation: open-source SDK, verifiable latency benchmarks published in Stage 1, and a data processing agreement template addressing confidentiality.');
+  p('Primary technical risk: the labeling methodology may not generalize cleanly to validation sites with different user interaction patterns. Mitigation: Stage 1 includes two cross-environment validation runs before any public release, with a defined threshold for label consistency (target: >85% agreement with site-reported correction rates).');
+  p('Primary adoption risk: ML benchmarks are slow to gain traction without institutional backing. Mitigation: the open reference dataset — which has independent research value regardless of ICEB adoption — creates a reason for the research community to engage before the benchmark achieves institutional status.');
 
   // Budget table
-  ck(80);
+  ck(90);
   ssec('6.1  Budget Summary');
-  note('All figures in U.S. dollars. Stage amounts represent the milestone payment for each stage and must sum to total.');
+  note('All figures in U.S. dollars. Stage amounts represent the milestone payment for each stage.');
 
   y += 2;
   const bRows = [
     ['Cost Element', 'Stage 1 — Milestone $', 'Stage 2 — Milestone $', 'Stage 3 — Milestone $', 'Total Proposed'],
     ['DIRECT LABOR', '', '', '', ''],
     ['Founder / Principal Investigator', '$50,000', '$270,000', '$300,000', '$620,000'],
-    ['ML Infrastructure Engineer (Stage 2+)', '$0', '$180,000', '$180,000', '$360,000'],
-    ['Data / ML Analyst (Stage 2+)', '$0', '$75,000', '$100,000', '$175,000'],
-    ['TOTAL DIRECT LABOR', '$50,000', '$525,000', '$580,000', '$1,155,000'],
+    ['ML Engineer (Stage 2+)', '$0', '$180,000', '$180,000', '$360,000'],
+    ['Technical Writer (Stage 3)', '$0', '$0', '$100,000', '$100,000'],
+    ['TOTAL DIRECT LABOR', '$50,000', '$450,000', '$580,000', '$1,080,000'],
     ['OTHER DIRECT COSTS', '', '', '', ''],
-    ['Compute / cloud services', '$25,000', '$100,000', '$120,000', '$245,000'],
-    ['Equipment & materials', '$20,000', '$20,000', '$10,000', '$50,000'],
-    ['Travel & conferences', '$0', '$20,000', '$30,000', '$50,000'],
-    ['Subcontractor / consulting', '$30,000', '$60,000', '$160,000', '$250,000'],
-    ['TOTAL OTHER DIRECT COSTS', '$75,000', '$200,000', '$320,000', '$595,000'],
-    ['TOTAL PRICE', '$125,000', '$725,000', '$900,000', '$1,750,000'],
+    ['Compute / cloud services', '$20,000', '$80,000', '$100,000', '$200,000'],
+    ['Equipment & materials', '$15,000', '$15,000', '$10,000', '$40,000'],
+    ['Travel & conferences', '$0', '$20,000', '$40,000', '$60,000'],
+    ['Subcontractor / consulting', '$35,000', '$185,000', '$150,000', '$370,000'],
+    ['TOTAL OTHER DIRECT COSTS', '$70,000', '$300,000', '$300,000', '$670,000'],
+    ['TOTAL PRICE', '$120,000', '$750,000', '$880,000', '$1,750,000'],
   ];
 
   const bColW = [mw * 0.32, mw * 0.17, mw * 0.17, mw * 0.17, mw * 0.17];
@@ -379,7 +333,6 @@ export function generateSTRIDEConceptPaperPDF() {
     doc.setDrawColor(180, 180, 200);
     doc.rect(m, ry - 5.5, mw, bRowH);
     doc.setFont('helvetica', boldRows.has(i) ? 'bold' : 'normal');
-
     let cx = m;
     for (let j = 0; j < bRows[i].length; j++) {
       doc.text(bRows[i][j], cx + 2, ry);
@@ -394,27 +347,24 @@ export function generateSTRIDEConceptPaperPDF() {
   }
   y += 6;
 
-  // ── 6.2 ──────────────────────────────────────────────────────────────────
   ssec('6.2  In-Kind Contributions');
   note('(max. 200 words)');
+  p('PSISHIFT-Eva does not have confirmed in-kind commitments from external partners at this stage. The primary in-kind contribution is the founder\'s labor — approximately 60 hours per week since September 2025 — and the existing production platform, reference dataset, and measurement methodology representing an estimated 1,500–2,000 hours of engineering and research work contributed as background IP.');
+  p('The 6,742-interaction reference dataset with ground-truth correction labels is contributed as in-kind. Its collection and labeling required continuous production operation over 147 days and represents a direct cost that has already been absorbed by the founder. This dataset is the core validation asset for the benchmark and would cost an estimated $80,000–$120,000 to collect from scratch through a paid data collection program.');
 
-  p('PSISHIFT-Eva does not have confirmed in-kind commitments from external partners at this stage. The primary in-kind contribution is the founder\'s labor — approximately 60 hours per week — and the existing technology base representing an estimated 1,500–2,000 hours of engineering work contributed as background IP.');
-  p('Computing infrastructure for Stage 1 baseline and shadow-mode deployment will run on existing cloud plans at minimal incremental cost. Additional compute required for at-scale testing in Stage 2 is budgeted as a direct cost in the budget table above.');
-
-  // ── Section 7 ────────────────────────────────────────────────────────────
+  // ── Section 7 ─────────────────────────────────────────────────────────────
   doc.addPage(); y = m; header();
 
   sec('SECTION 7: VISION & REAL-WORLD COMMERCIAL IMPACT');
 
   ssec('7.1  Vision & Real-World Commercial Impact');
-  note('Describe your team\'s vision for the real-world commercial impact of your technology once deployed at scale. (max. 250 words)');
+  note('(max. 250 words)');
 
-  p('The long-term vision is a standard coherence monitoring layer for production AI inference — the equivalent of what application performance monitoring became for traditional software. Every high-volume inference stack should have a continuous signal indicating whether the model\'s reasoning state is healthy before a completion is produced.');
-  p('The real-world commercial impact has two dimensions. The first is direct cost reduction: in a landscape where U.S. AI inference spending is measured in tens of billions annually, a 6–15% reduction in wasted compute is a material number. The second is quality improvement in high-stakes applications — clinical, legal, financial, and safety-critical systems where a bad output is not just wasted compute but a liability.');
-  p('The U.S. competitiveness angle is concrete. Solutions that reduce compute-per-useful-output extend the effective capacity of domestic data centers without requiring new hardware. PSISHIFT-Eva\'s model-agnostic, API-based architecture means it can be applied across the heterogeneous landscape of U.S. AI deployment — from hyperscaler APIs to on-premise enterprise inference — without ecosystem lock-in or vendor dependency.');
-  p('The commercial path is an API-based monitoring service priced per inference-month, with pricing benchmarked against the compute savings delivered. A customer capturing $15,000 per day in efficiency gains can support a meaningful subscription price while still coming out well ahead.');
+  p('The long-term vision is a standard efficiency metric for production LLM inference — one that operators can track, vendors can cite, and procurement teams can use for comparison, the same way latency and throughput are cited today. The Inference Coherence Efficiency Benchmark fills the specific gap that all current inference metrics leave open: how much of the compute spent actually produced output the user needed.');
+  p('The real-world commercial impact operates at two levels. The first is direct: operators who adopt ICEB measurement and use it to drive optimization decisions will reduce inference waste, with conservative estimates suggesting 6–15% reductions at scale. Across U.S. AI inference spend, currently in the tens of billions annually, even a 1% aggregate waste reduction represents hundreds of millions of dollars in recoverable compute. The second is structural: a shared measurement standard makes the entire efficiency solutions market more competitive and more accountable, benefiting operators who buy solutions and raising the bar for vendors who sell them.');
+  p('U.S. competitiveness is directly served. A measurement standard developed, validated, and released by a U.S.-based initiative — and submitted to MLCommons, which sets international ML benchmarking norms — positions U.S. methodology at the center of how AI efficiency is evaluated globally. Measurement standards have outsized influence: the organization that defines how efficiency is measured shapes how efficiency is pursued.');
 
-  // ── Footer on all pages ──────────────────────────────────────────────────
+  // ── Footers ────────────────────────────────────────────────────────────────
   const totalPages = doc.getNumberOfPages();
   for (let i = 1; i <= totalPages; i++) {
     doc.setPage(i);
@@ -425,5 +375,5 @@ export function generateSTRIDEConceptPaperPDF() {
     doc.text('PSISHIFT-Eva — STRIDE Ventures AI Efficiency Challenge — Confidential', m, ph - 10);
   }
 
-  doc.save('PSISHIFT-Eva-STRIDE-Concept-Paper.pdf');
+  doc.save('PSISHIFT-Eva-STRIDE-Benchmarking-Concept-Paper.pdf');
 }
