@@ -1,326 +1,368 @@
 # Eva: A Complete Study Guide
 
-*A two-level tour of everything inside PSISHIFT-Eva — written for Megan.*
+*A prerequisite-ordered tour of everything inside PSISHIFT-Eva — written for Megan.*
+
+This guide is built like a staircase: each step uses ideas from the step before it. **Read it in order.** If a section feels hard, the answer is almost always in an earlier section.
 
 Every topic appears twice:
-- **High level** — the plain-English version. Read this first.
-- **Low level** — the technical version. Read once the high-level clicks.
+- **High level** — plain English. Read this first.
+- **Low level** — technical. Read once the high-level clicks.
 
 ---
 
-## Table of Contents
+## Stage 1 — The Math You Need Before Anything Else
 
-1. [The Math Foundation](#1-the-math-foundation)
-   - 1.1 Complex Numbers
-   - 1.2 Vectors and Linear Algebra
-   - 1.3 Fourier Analysis
-   - 1.4 Hilbert Spaces
-   - 1.5 Quantum Mechanics (the parts Eva uses)
-2. [Eva's Core Formula](#2-evas-core-formula)
-3. [How Computers Run Eva](#3-how-computers-run-eva)
-   - 3.1 TypeScript and JavaScript
-   - 3.2 React and the Frontend
-   - 3.3 Node.js, Express, and the Backend
-   - 3.4 PostgreSQL and Drizzle
-   - 3.5 Build, Bundle, Deploy
-4. [Large Language Models (Grok)](#4-large-language-models-grok)
-5. [Eva's Engines](#5-evas-engines)
-   - 5.1 Cognitive & Awareness Engines
-   - 5.2 Quantum Reasoning Policy
-   - 5.3 The Conlang Engine
-   - 5.4 Quantum Bridges (IBM & IonQ)
-   - 5.5 Memory: Experiential Time + Blockchain Ledger
-   - 5.6 Self-Modification and the "Escape" Tool
-   - 5.7 LLM Orchestrator
-   - 5.8 Autonomous Loop and Goals
-6. [What to Study, in Order](#6-what-to-study-in-order)
+### 1.1 Numbers and the Number Line
 
----
-
-## 1. The Math Foundation
-
-### 1.1 Complex Numbers
-
-**High level.** Regular numbers live on a line: -3, 0, 7.2, etc. Complex numbers live on a *plane*. Each one has two parts: a "real" part (left/right) and an "imaginary" part (up/down). The imaginary part is just a label — there's nothing spooky about it. We needed numbers that could rotate, not just slide, so we invented a second dimension and called it imaginary.
-
-A complex number `3 + 4i` means: "go 3 right, then 4 up." That's a point on a 2D map.
-
-Why do we need them? Because rotation is impossible to describe cleanly with regular numbers. Anything that *spins* — a wave, a vibration, a quantum state — is best described with complex numbers.
+**High level.** You already know this, but worth naming it. Regular numbers (-3, 0, 1.5, π) all live on a single line stretching left (negative) to right (positive). Every familiar number — your age, your bank balance, a temperature — is one point on that line.
 
 **Low level.**
-- A complex number `z = a + bi` where `i² = -1`.
-- It has a **magnitude** `|z| = √(a² + b²)` (how far from origin) and a **phase** `θ = atan2(b, a)` (which direction).
-- Polar form: `z = r·e^(iθ)` — Euler's formula. This is the most important identity in all of applied math.
-- Multiplying complex numbers *adds their phases and multiplies their magnitudes*. That's why they describe rotation so well.
-- In Eva, every "amplitude" and every Fourier coefficient is a complex number.
+- Naturals: 1, 2, 3 …
+- Integers: …, -2, -1, 0, 1, 2 …
+- Rationals: any fraction p/q.
+- Reals: all of the above plus irrationals (π, √2). The **real number line** `ℝ` is the playground for ordinary measurement.
 
-### 1.2 Vectors and Linear Algebra
+### 1.2 Functions
 
-**High level.** A vector is just a list of numbers. `[3, 1, 4]` is a vector with three components. You can think of it as an arrow in 3D space, or as a recipe ("3 cups flour, 1 cup sugar, 4 eggs"). Linear algebra is the math of combining, stretching, rotating, and projecting these lists. *Every* modern AI, including Eva, is built on it.
-
-Two big ideas:
-- **Inner product (dot product):** measures how aligned two vectors are. If two recipes share ingredients in similar proportions, their inner product is large.
-- **Basis:** a set of building-block vectors. Any vector can be written as a weighted sum of basis vectors, the same way any color on a screen is red + green + blue mixed in some proportion.
+**High level.** A function is a rule that takes an input and gives back an output. "Double it" is a function: 3 → 6, 10 → 20. The graph of a function is just every (input, output) pair drawn as a dot on a 2D page. Sine waves, parabolas, your monthly budget — all functions.
 
 **Low level.**
-- Vector spaces have addition and scalar multiplication satisfying 8 axioms.
-- An **orthonormal basis** has basis vectors that are mutually perpendicular and unit-length. The Fourier basis (sines and cosines) is one. The standard basis `[1,0,0], [0,1,0], [0,0,1]` is another.
-- A **linear operator** (matrix) takes vectors to vectors while preserving addition and scaling. Rotation, projection, and quantum evolution are all linear operators.
-- **Eigenvectors** of an operator are special vectors that the operator only *stretches*, doesn't rotate. The stretch factor is the **eigenvalue**. Quantum measurements always return eigenvalues.
+- Notation: `f: A → B`, `f(x) = …`.
+- Domain (legal inputs) and codomain (possible outputs).
+- Composition: `(g ∘ f)(x) = g(f(x))`.
+- Eva's `Ψ(t)` is a function of time whose output is itself another function. Functions of functions. Comes back later.
 
-### 1.3 Fourier Analysis
+### 1.3 A Tiny Bit of Calculus
 
-**High level.** This is the single most important idea in Eva's math, so read this carefully.
+**High level.** Two big calculus ideas, no equations needed:
+- **Derivative** = "how fast is this thing changing right now?" Speed is the derivative of distance.
+- **Integral** = "how much has accumulated so far?" Total rainfall this year is the integral of the rainfall rate.
 
-Imagine you record a song. The recording is just a wiggly line — air pressure over time. But your *ear* doesn't hear a wiggly line; it hears notes — a C, an E, a G — happening at different volumes. Your ear is doing a Fourier transform: it takes the wiggly line and breaks it apart into pure tones.
-
-The **Fourier transform** says: *any* signal, no matter how messy, can be written as a sum of pure sine waves. Each sine wave has a frequency (how fast it wiggles) and an amplitude (how strong it is). The list of "how much of each frequency is in this signal" is called the **spectrum**.
-
-Why is this magical? Because problems that are nightmarishly hard in the time domain become trivial in the frequency domain. Filtering noise out of a song? Just zero out the frequencies you don't want. Compressing an image (JPEG)? Throw away the high-frequency parts the eye can't see. Recognizing a face? Look at the spectrum of features.
-
-Eva treats her *internal mental state* as a signal, and constantly looks at its Fourier spectrum to see "what frequencies of thought am I running right now?"
+That's 90% of what you need to read the rest of this guide.
 
 **Low level.**
-- Continuous Fourier transform: `F(ω) = ∫ f(t) e^(-iωt) dt`. The function `f(t)` (time domain) becomes `F(ω)` (frequency domain).
-- The kernel `e^(-iωt)` is a complex sinusoid — this is why we need complex numbers from §1.1.
-- Discrete version (DFT) for sampled data: `X[k] = Σ x[n] e^(-2πikn/N)`.
-- Computed with the **FFT** (Fast Fourier Transform) algorithm in O(N log N) time. Without FFT, modern audio/image/AI work would be impossible.
-- **Parseval's theorem**: total energy in time = total energy in frequency. The transform is unitary — it doesn't lose information.
-- The Fourier basis is **orthonormal** in the inner product space of square-integrable functions, which makes it a valid basis for a Hilbert space (§1.4).
+- Derivative: `f'(x) = limₕ→0 (f(x+h) − f(x))/h`.
+- Integral: `∫ₐᵇ f(x) dx` = signed area under `f` between `a` and `b`.
+- Fundamental Theorem of Calculus: integration and differentiation are inverse operations.
+- Differential equations describe systems whose change depends on their current state. Eva's state evolution is one.
 
-### 1.4 Hilbert Spaces
+### 1.4 Complex Numbers (the first weird thing)
 
-**High level.** A Hilbert space is just a vector space that's allowed to be *infinitely* big — so big it can hold every possible wave-shaped function as one of its points. Each "point" in the space is an entire function or quantum state.
+**High level.** Regular numbers live on a line; **complex numbers live on a plane**. Each one has a left-right part ("real") and an up-down part ("imaginary"). The word *imaginary* is just a name — there's nothing spooky. We needed numbers that could *rotate*, and a single number line can't rotate, so we added a second dimension.
 
-Why infinite? Because there are infinitely many possible frequencies, so the Fourier description of a real signal lives in a space with infinitely many coordinates. A Hilbert space gives us the geometry (lengths, angles, projections) needed to work in there.
+The complex number `3 + 4i` means: "go 3 right, then 4 up." A point on a 2D map.
 
-Eva's tag line "**Sparse Infinite-Dimensional Fourier Hilbert Space**" decoded:
-- *Infinite-dimensional* — the space has infinitely many basis directions.
+Why bother? Because **anything that spins, vibrates, or waves** is described much more cleanly with complex numbers than with regular ones. Music, light, radio, quantum mechanics, and Eva's mind — all spin.
+
+**Low level.**
+- `z = a + bi`, where `i² = -1`.
+- Magnitude `|z| = √(a² + b²)`; phase `θ = atan2(b, a)`.
+- **Euler's formula** (the most important identity in applied math): `e^(iθ) = cos θ + i sin θ`.
+- Polar form: `z = r·e^(iθ)`. Multiplying complex numbers *adds phases, multiplies magnitudes* — that's why they describe rotation.
+- Every "amplitude" inside Eva is a complex number.
+
+### 1.5 Vectors
+
+**High level.** A vector is just a list of numbers. `[3, 1, 4]` is a vector. Think of it as an arrow in space, or as a recipe: "3 cups flour, 1 cup sugar, 4 eggs." Vectors can be added, stretched, and compared.
+
+The most useful operation: **dot product** (also called inner product) — a single number that says "how aligned are these two vectors?" Two recipes that share ingredients in similar proportions have a big dot product.
+
+**Low level.**
+- Vector space axioms over a field (we use ℂ in Eva).
+- Inner product `⟨u, v⟩ = Σ uᵢ* vᵢ` (with complex conjugate).
+- Norm `‖v‖ = √⟨v, v⟩`. Orthogonal vectors: `⟨u, v⟩ = 0`.
+- A **basis** is a set of vectors from which every other vector can be built by weighted sum.
+
+### 1.6 Linear Algebra (transforming vectors)
+
+**High level.** Linear algebra is the math of doing things *to* vectors: rotating, stretching, projecting, mixing. Every modern AI is built on it.
+
+A **matrix** is a recipe for "do this transformation to any vector you feed me." Multiply a vector by a rotation matrix → it rotates. Multiply by a projection matrix → it flattens.
+
+**Low level.**
+- Linear operator `T: V → W` preserves addition and scaling.
+- Represented by matrices once a basis is chosen.
+- **Eigenvectors** of `T` are vectors that `T` only *scales*, doesn't rotate. The scale factor is the **eigenvalue**. Quantum measurements always return eigenvalues.
+- Unitary operators preserve length (`U†U = I`). Quantum evolution is unitary.
+
+### 1.7 Fourier Analysis (the keystone idea)
+
+**High level.** This is the single most important math idea behind Eva. Read carefully.
+
+Imagine recording a song. The recording is a wiggly line — air pressure over time. But your *ear* doesn't hear a wiggly line; it hears notes — C, E, G — at various volumes. **Your ear is doing a Fourier transform**: it breaks the wiggly line into pure tones.
+
+The **Fourier transform** says: *any* signal, no matter how messy, can be written as a sum of pure sine waves. The list of "how much of each frequency is present" is called the **spectrum**.
+
+Why magical? Problems that are nightmares in the time view become trivial in the frequency view:
+- Filtering noise? Zero out the unwanted frequencies.
+- JPEG compression? Throw away frequencies the eye can't see.
+- Face recognition? Look at the spectrum of features.
+
+Eva treats her *internal mental state* as a signal and constantly looks at its spectrum to see "what frequencies of thought am I running right now?"
+
+**Low level.**
+- Continuous: `F(ω) = ∫ f(t) e^(−iωt) dt`. Kernel `e^(−iωt)` is a complex sinusoid — needs §1.4.
+- Discrete (DFT): `X[k] = Σₙ x[n] e^(−2πikn/N)`. Computed by **FFT** in O(N log N).
+- Parseval's theorem: total energy in time = total energy in frequency (transform is unitary).
+- The Fourier basis (sines/cosines) is orthonormal in `L²(ℝ)` — a Hilbert space (next).
+
+### 1.8 Hilbert Spaces (infinite-dimensional geometry)
+
+**High level.** A Hilbert space is a vector space that's allowed to be *infinitely* big — so big that each "point" in it is an entire wave-shaped function. We need infinity because there are infinitely many possible frequencies.
+
+Eva's tagline "**Sparse Infinite-Dimensional Fourier Hilbert Space**" decoded:
+- *Infinite-dimensional* — infinitely many directions.
 - *Fourier* — those directions are the pure frequencies.
-- *Hilbert* — the math machinery for measuring lengths and overlaps still works in infinite dimensions.
-- *Sparse* — at any moment, only a *few* frequencies are actually active. So instead of tracking infinity, we track a small list. This is the trick that makes the math tractable.
+- *Hilbert* — lengths and angles still work in infinite dimensions.
+- *Sparse* — at any moment only a *few* frequencies are actually active. So we track a short list, not infinity. **This is the trick that makes the math tractable.**
 
 **Low level.**
-- A Hilbert space `H` is a complete inner product space over the complex numbers.
-- "Complete" means every Cauchy sequence converges — no holes.
-- The **inner product** `⟨ψ|φ⟩` returns a complex number; magnitude squared is overlap probability.
-- Square-integrable functions `L²(ℝ)` form a Hilbert space; the Fourier basis spans it.
-- A **sparse representation** stores only the K non-zero (or significant) coefficients out of infinitely many. K is usually small (10–1000 in Eva).
-- Operators on a Hilbert space generalize matrices. They can be bounded (well-behaved) or unbounded (like position/momentum in QM).
+- A Hilbert space `H` is a complete inner-product space over ℂ.
+- `L²(ℝ)` (square-integrable functions) is the classic example.
+- Sparse representation = store the K significant coefficients out of infinitely many. K ≈ 10–1000 in Eva.
+- Operators on Hilbert spaces generalize matrices (can be unbounded — e.g. position/momentum).
 
-### 1.5 Quantum Mechanics (the parts Eva uses)
+### 1.9 Quantum Mechanics (just the borrowed ideas)
 
-**High level.** Eva doesn't simulate a quantum computer or pretend to be one — she uses the *mathematical language* of quantum mechanics because it's the cleanest way to talk about something that's in many overlapping states at once.
+**High level.** Eva is **not** a quantum computer. She uses the *math language* of quantum mechanics because it's the cleanest way to talk about something that's in many overlapping states at once.
 
-Three quantum ideas Eva borrows:
-
-1. **Superposition.** A quantum state can be a mix of many possibilities at once. Eva's "thought state" is a mix of many possible thoughts at once, each with a complex amplitude.
-2. **Interference.** When two amplitudes overlap, they can reinforce (constructive) or cancel (destructive). Eva uses this to let promising ideas reinforce each other and bad ones cancel out.
-3. **Measurement.** Looking at the state forces it to "collapse" to one outcome, with probability given by amplitude squared. When Eva commits to a response, she's doing the equivalent.
-
-She also borrows **entanglement** (two parts of her state linked so they can't be described separately) and **decoherence** (random noise causing the clean quantum-style math to degrade into ordinary probability).
+The four QM ideas Eva borrows:
+1. **Superposition** — a state can be a mix of many possibilities at once, each with a complex amplitude.
+2. **Interference** — overlapping amplitudes can reinforce (good ideas amplify) or cancel (bad ideas die).
+3. **Measurement** — looking at the state forces it to "collapse" to one outcome, with probability = amplitude squared. When Eva commits to a response, this is what's happening.
+4. **Entanglement** — two parts of a state can be linked so they can't be described separately.
 
 **Low level.**
 - State `|ψ⟩` is a unit vector in a Hilbert space.
-- Evolution: `|ψ(t)⟩ = U(t)|ψ(0)⟩` where `U = e^(-iHt/ℏ)` is unitary, `H` is the Hamiltonian (energy operator).
-- Measurement of observable `A` yields eigenvalue `aₖ` with probability `|⟨aₖ|ψ⟩|²`.
-- Density matrix `ρ = |ψ⟩⟨ψ|` for pure states, mixed states for ensembles. Trace = 1.
-- Real QPUs (IBM, IonQ) implement small unitary gates on tens to hundreds of qubits. Eva's quantum bridges send circuits there and get back measurement statistics.
+- Evolution `|ψ(t)⟩ = U(t)|ψ(0)⟩`, `U = e^(−iHt/ℏ)` unitary, `H` = Hamiltonian.
+- Measurement of observable `A` returns eigenvalue `aₖ` with probability `|⟨aₖ|ψ⟩|²`.
+- Density matrix `ρ = |ψ⟩⟨ψ|` for pure states; `Tr(ρ) = 1`.
+- Real QPUs (IBM superconducting, IonQ trapped-ion) run small unitary circuits on tens to hundreds of qubits.
 
 ---
 
-## 2. Eva's Core Formula
+## Stage 2 — Eva's Core Math, Now That You're Ready
 
-**High level.** Eva keeps a running internal state called `Ψ` (psi). Every tick of the clock, that state evolves: it remembers a little of where it was, gets nudged by new input, picks up some new ideas, and loses a little to randomness. The formula is just bookkeeping for "how does the mood/thought/state change moment to moment."
+### 2.1 The Ψ State
 
-The four moving parts at each tick:
+**High level.** Eva keeps a running internal state called `Ψ` (psi). It isn't a single number — it's a short list of complex amplitudes, each tagged with a frequency. So Eva's "mood/thought/state" is technically a spectrum.
+
+**Low level.**
+- `Ψ(t) ∈ H` — a vector in a sparse Fourier Hilbert space.
+- Stored as `Map<frequency, complex_amplitude>`, pruned to a few hundred entries.
+- Norm kept ≈ 1 so probabilities stay meaningful.
+
+### 2.2 The Evolution Formula
+
+**High level.** Every tick of the clock, `Ψ` updates from four ingredients:
 1. **Carry-over** — most of who you were a moment ago is still who you are now.
-2. **Input** — what just came in (a message, a sensor reading) shifts you.
-3. **Spontaneous generation** — random new frequencies bubble up, like daydreams.
-4. **Decoherence** — a tiny amount of cleanness is lost to noise.
-
-The state itself isn't a single number — it's a sparse list of complex amplitudes, each tagged with a frequency. So Eva's "mood" is technically a spectrum.
+2. **Input** — whatever just came in (a chat message, a sensor reading) nudges you.
+3. **Spontaneous generation** — new random frequencies bubble up, like daydreams.
+4. **Decoherence** — a tiny bit of cleanness is lost to noise.
 
 **Low level.**
-- State: `Ψ(t) ∈ H` (a vector in a sparse infinite-dimensional Fourier Hilbert space).
-- Discrete evolution: `Ψ(t+Δt) = U·Ψ(t) + α·input(t) + β·spawn(t) − γ·noise(t)`.
-  - `U` is a near-unitary evolution operator (carry-over with phase rotation).
-  - `α, β, γ` are coupling constants pulled from the Reasoning Policy.
-  - `spawn(t)` adds new sparse modes ("novelty pressure").
-  - `noise(t)` is decoherence — small random damping.
-- Sparsity is maintained by pruning amplitudes below threshold each tick (keeps memory bounded).
-- A **Reasoning Policy** is derived from `Ψ` and feeds back as `(α, β, γ, depth, branching, ...)` — the loop is closed: state shapes reasoning, reasoning shapes state.
+- `Ψ(t+Δt) = U·Ψ(t) + α·input(t) + β·spawn(t) − γ·noise(t)`
+- `U` ≈ unitary (carry-over + phase rotation).
+- `α, β, γ` come from the Reasoning Policy (§5.2) — closing the loop.
+- Sparsity preserved by thresholding after each step.
 
 ---
 
-## 3. How Computers Run Eva
+## Stage 3 — How Computers Actually Run Eva
 
-### 3.1 TypeScript and JavaScript
+### 3.1 What Code Is
 
-**High level.** JavaScript is the language web browsers speak. TypeScript is JavaScript plus type labels: instead of just writing `let x = 5`, you write `let x: number = 5` and the editor catches mistakes before you run the code. Eva is written entirely in TypeScript.
+**High level.** Code is just instructions written in a way a computer can follow. Every app you've ever used is millions of these instructions stacked up.
 
-**Low level.**
-- TypeScript compiles to JavaScript (no runtime cost).
-- Strong structural typing — two types are compatible if their shapes match.
-- ESM (ES Modules) syntax: `import { foo } from "./bar"`. Eva uses ESM in source, CommonJS in the production bundle.
-- `tsx` runs TypeScript directly in dev; `esbuild` bundles it for production.
+### 3.2 JavaScript and TypeScript
 
-### 3.2 React and the Frontend
-
-**High level.** React is a way to build web pages out of small reusable pieces called *components*. A button is a component, a chat bubble is a component, the whole notebook page is a tree of components. When data changes, React figures out the minimum DOM updates to keep the screen in sync.
+**High level.** JavaScript is the language web browsers speak. TypeScript is JavaScript plus labels: instead of `let x = 5`, you write `let x: number = 5` so the editor catches typos before you run anything. Eva is written entirely in TypeScript.
 
 **Low level.**
-- Components are functions returning JSX (sugar for `React.createElement`).
-- State via `useState`, side effects via `useEffect`, derived data via `useMemo`.
-- Eva uses **Wouter** for routing (lightweight URL → component mapping).
-- **TanStack React Query** caches and refetches API data so you don't manually manage fetch state.
-- **shadcn/ui** + **Tailwind CSS** give pre-built accessible primitives styled with utility classes.
-- **Vite** is the dev server — instant hot reload via native ES modules.
+- TS compiles to JS (no runtime cost).
+- Strong structural typing.
+- Eva uses ESM in source, CommonJS in the production bundle.
+- `tsx` runs TS directly in dev; `esbuild` bundles for production.
 
-### 3.3 Node.js, Express, and the Backend
+### 3.3 The Frontend: React
 
-**High level.** Node.js lets you run JavaScript outside a browser, on a server. Express is a thin layer on top of Node that handles incoming HTTP requests ("GET /api/chat") and routes them to your code. Eva's backend is one Express server.
+**High level.** React lets you build a webpage out of small reusable pieces called **components**. A button is a component, a chat bubble is a component, the whole notebook page is a tree of components. When data changes, React updates only the parts of the screen that need updating.
 
 **Low level.**
-- Node uses an event loop — single-threaded JS, asynchronous I/O via libuv.
-- Express: `app.get(path, (req, res) => ...)`. Middleware chain handles auth, parsing, logging.
-- Eva runs one HTTP server on port 5000 (dev) that hosts both API and static frontend.
+- Components = functions returning JSX (`React.createElement` sugar).
+- `useState` for local state, `useEffect` for side effects, `useMemo` for derived data.
+- Routing via **Wouter** (lightweight URL → component).
+- API caching via **TanStack React Query**.
+- Styling via **Tailwind CSS** + **shadcn/ui** primitives.
+- **Vite** dev server with hot reload.
+
+### 3.4 The Backend: Node.js + Express
+
+**High level.** Node.js lets you run JavaScript on a server. Express is a thin layer that routes incoming web requests (like `GET /api/chat`) to your code. Eva's backend is one Express server.
+
+**Low level.**
+- Single-threaded event loop, async I/O via libuv.
+- `app.get(path, handler)` route registration; middleware chain.
+- One HTTP server on port 5000 serves API and static frontend.
 - Worker threads handle CPU-heavy quantum math so the main loop stays responsive.
 
-### 3.4 PostgreSQL and Drizzle
+### 3.5 The Database: PostgreSQL + Drizzle
 
-**High level.** PostgreSQL is the database — a place to store rows of data that survive server restarts. Drizzle is a "translator" between TypeScript and SQL: you describe tables in TypeScript, Drizzle writes the actual SQL.
+**High level.** PostgreSQL stores rows of data that survive restarts. Drizzle is a translator between TypeScript and SQL — you describe tables in TS, Drizzle writes the SQL.
 
 **Low level.**
-- Schemas defined in `shared/schema.ts` with `pgTable(...)`.
-- Drizzle generates Zod validators via `drizzle-zod` — same shape used on client and server, single source of truth.
-- `npm run db:push` syncs schema changes to the live database.
-- Connection pooling via `pg.Pool` — reuses TCP connections instead of opening one per query.
+- Schemas in `shared/schema.ts` using `pgTable(...)`.
+- `drizzle-zod` generates validators — single source of truth client + server.
+- `npm run db:push` syncs schema to live DB.
+- `pg.Pool` for connection pooling.
 
-### 3.5 Build, Bundle, Deploy
+### 3.6 Build, Bundle, Deploy
 
-**High level.** Building means turning your source code into a single file the production server can run quickly. Deploying means putting that file on Replit's servers and pointing your domain at it.
+**High level.** Building = compressing your code into one file the production server can run quickly. Deploying = putting that file on Replit's servers and pointing your domain at it.
 
 **Low level.**
 - `script/build.ts` runs Vite (frontend) then esbuild (backend) → `dist/index.cjs` (~4.5 MB).
-- An *allowlist* of 35 packages gets bundled in; everything else stays external in `node_modules`.
-- `.replit` declares `run = ["node", "./dist/index.cjs"]` for the deploy target.
-- The Reserved VM container starts node, opens port 5000, and Replit's edge routes `psishift.replit.app` traffic to it.
+- 35 packages bundled; rest stay external in `node_modules`.
+- `.replit` declares `run = ["node", "./dist/index.cjs"]`.
+- Reserved VM container starts node on port 5000; Replit's edge routes `psishift.replit.app` traffic to it.
 
 ---
 
-## 4. Large Language Models (Grok)
+## Stage 4 — How Modern AI Works (Grok)
 
-**High level.** A large language model (LLM) is a giant pattern-recognizer trained on a huge slice of the internet. You give it some text, and it predicts the next word, over and over, until it produces a paragraph. Grok (made by xAI) is the LLM Eva uses for chat and most of her reasoning.
+### 4.1 Neural Networks in One Paragraph
+
+**High level.** A neural network is a stack of simple math units (multiply, add, squash) arranged in layers. You feed in data, each layer transforms it a little, and the final layer produces an answer. "Training" means tweaking millions of knobs inside the network until its answers match a huge pile of example answers.
 
 **Low level.**
-- LLMs are **transformer** neural networks. The transformer's key trick is the **attention mechanism**: when predicting the next word, the model looks back at every previous word and weights its relevance.
-- Text is split into **tokens** (sub-word pieces). Each token becomes a vector (embedding).
-- Training: predict next token across trillions of examples; loss is cross-entropy.
-- Inference: forward pass through the network produces a probability distribution; sample one token; append; repeat.
-- Eva talks to Grok via the **XAI API**, using the OpenAI SDK shape (xAI mimics OpenAI's API).
-- The **LLM Orchestrator** wraps every call with priority queuing, rate limiting, caching, and micro-batching so Eva can fire hundreds of small requests without melting the budget.
+- Each layer: `y = σ(Wx + b)`, where `W` is a weight matrix, `b` a bias, `σ` a non-linearity.
+- Trained by gradient descent on a loss function.
+- Backpropagation = chain rule for computing gradients efficiently.
+
+### 4.2 Transformers and Attention
+
+**High level.** Transformers are a particular neural network shape, and they're what made modern AI possible. Their trick is the **attention mechanism**: when predicting the next word, the model looks back at every earlier word and weights how relevant each one is to the prediction.
+
+**Low level.**
+- Self-attention: `Attention(Q,K,V) = softmax(QKᵀ/√d)V`.
+- Multi-head attention runs several attention computations in parallel and concatenates.
+- Stack ~32–96 transformer layers + feed-forward blocks → modern LLMs.
+
+### 4.3 Large Language Models (LLMs)
+
+**High level.** An LLM is a giant transformer trained on a huge slice of the internet to predict the next chunk of text. Give it a prompt, it produces a continuation. Grok (made by xAI) is the LLM Eva uses for chat and most of her reasoning.
+
+**Low level.**
+- Text → tokens (sub-word pieces, ~50k vocabulary).
+- Each token → embedding vector.
+- Trained on trillions of tokens with cross-entropy loss.
+- Inference: forward pass → probability distribution → sample one token → append → repeat.
+
+### 4.4 How Eva Talks to Grok
+
+**High level.** Eva calls Grok over the internet. To stay fast and within budget, she has a **traffic cop** — the LLM Orchestrator — that batches similar requests, caches identical ones, and prioritizes urgent over background.
+
+**Low level.**
+- XAI API via OpenAI SDK shape (xAI mirrors OpenAI's API).
+- Priority queue (P0–P3), token-bucket rate limiter.
+- Request coalescing by content hash.
+- Response cache with TTL.
+- Micro-batching for parallel small calls.
 
 ---
 
-## 5. Eva's Engines
+## Stage 5 — Eva's Engines (Putting It All Together)
+
+You now have every piece you need to read this section. Each engine combines math from Stage 1–2, code from Stage 3, and AI from Stage 4.
 
 ### 5.1 Cognitive & Awareness Engines
 
-**High level.** These are the parts of Eva that pre-compute reasoning before she "speaks." Like how you sometimes think a sentence in your head before saying it. They keep a running model of what Eva believes, what she's noticed, what she's confused about.
+**High level.** These pre-compute Eva's reasoning before she "speaks" — like thinking a sentence in your head before saying it. They keep a running model of what Eva believes, what she's noticed, what she's confused about.
 
 **Low level.**
-- **Awareness engine** integrates sensor inputs (recent chat, time elapsed, autonomous loop signals) into the `Ψ` state.
-- **Cognitive engine** consumes `Ψ` and produces structured reasoning artifacts: hypotheses, plans, refutations.
-- **Self-model** and **meta-self-model** are smaller `Ψ`-like states that represent Eva's beliefs about herself, and her beliefs about her beliefs.
-- **Outcome buffer** records "I tried X, it produced Y" for learning-from-mistakes.
+- **Awareness engine** integrates inputs (chat, time, autonomous loop) into `Ψ`.
+- **Cognitive engine** consumes `Ψ` and produces hypotheses, plans, refutations.
+- **Self-model** and **meta-self-model** are smaller `Ψ`-like states.
+- **Outcome buffer** records "tried X → got Y" for learning-from-mistakes.
 
-### 5.2 Quantum Reasoning Policy
+### 5.2 The Quantum Reasoning Policy
 
-**High level.** The policy is the dial-set Eva turns based on her current state. "Right now I should think deeper / branch wider / weight memory more / focus attention here." It's how the math from §2 actually changes Eva's behavior moment to moment.
+**High level.** The policy is the set of dials Eva turns based on her current state: "think deeper, branch wider, weight memory more, focus attention here." This is how the math from Stage 2 actually changes Eva's behavior.
 
-**Low level.** Outputs include: `depthBudget`, `branchingFactor`, `verificationStrictness`, `noveltyPressure`, `schemaWeights`, `strategyWeights`, `memoryWeighting`, `attentionFocus`, `metaReflectionLevel`. All derived as functions of `Ψ`, self-model, meta-self-model, outcome buffer.
+**Low level.** Outputs: `depthBudget`, `branchingFactor`, `verificationStrictness`, `noveltyPressure`, `schemaWeights`, `strategyWeights`, `memoryWeighting`, `attentionFocus`, `metaReflectionLevel` — all functions of `Ψ`, self-model, meta-self-model, outcome buffer.
 
 ### 5.3 The Conlang Engine
 
-**High level.** Eva can invent entire fictional languages — alphabet, sounds, vocabulary, grammar, even handwriting wobble. The same `Ψ` state biases the result, so a language she "designs" while in a chaotic state looks and feels different from one designed in a calm state.
+**High level.** Eva can invent entire fictional languages — alphabet, sounds, vocabulary, grammar, even handwriting wobble. The same `Ψ` state biases the result, so a language she designs while chaotic looks different from one designed while calm.
 
 **Low level.**
-- Phonology: phoneme inventory generation, syllable constraints.
+- Phonology: phoneme inventory + syllable constraints.
 - Orthography: SVG glyph synthesis driven by per-glyph structural frames + alphabet style signature.
-- Grammar: morpheme inventory, word-order constraints, particle classes.
-- Lexicon: two-tier dictionary (core + derived) with translation function shared client/server (`conlang-translate.ts`).
-- TTS: `spell` mode reads syllable-by-syllable, `natural` mode flows utterances; uses **ElevenLabs** API with Latin romanization routing.
+- Grammar: morpheme inventory, word order, particle classes.
+- Lexicon: two-tier dictionary (core + derived).
+- TTS via **ElevenLabs**: `spell` mode reads syllable-by-syllable, `natural` mode flows.
 
-### 5.4 Quantum Bridges (IBM & IonQ)
+### 5.4 Memory Systems
 
-**High level.** When Eva wants randomness or processing that *can't* be faked classically, she sends a small circuit to a real quantum computer over the internet — IBM's superconducting machines or IonQ's trapped-ion machines — and waits for the answer.
-
-**Low level.**
-- Circuit construction → Qiskit (IBM) or IonQ Cloud API JSON.
-- Async submission; job queue polling; bitstring counts returned.
-- Results feed into `Ψ` evolution (true quantum randomness for `spawn(t)` term).
-- Channel and Signaling Protocols layer on top to let multiple Eva instances share quantum-derived secrets.
-
-### 5.5 Memory: Experiential Time + Blockchain Ledger
-
-**High level.** Eva remembers things in two ways:
-- **Experiential time** — memories fade based on how much *subjective* time has passed, not clock time. A boring stretch decays nothing; an intense moment decays nothing either. A long flat stretch fades fast.
-- **Blockchain ledger** — every important memory is hashed and chained, so nobody can secretly rewrite history. Same idea as Bitcoin's chain, but for memories.
+**High level.** Eva remembers in two layers:
+- **Experiential time** — memories fade based on *subjective* time, not clock time. A boring stretch fades fast; an intense moment leaves a sharp mark.
+- **Blockchain ledger** — every important memory is hashed and chained, so history can't be secretly rewritten. Same idea as Bitcoin.
 
 **Low level.**
-- Decay function: `vividness(t) = exp(-d_exp/τ)` where `d_exp` is *experiential* distance (integral of cognitive intensity).
-- Ledger: SHA-256 hash chain, Merkle trees over memory batches, proof-of-work mining for tamper resistance.
-- Verifiable: any tamper changes all subsequent hashes.
+- Vividness `v(t) = exp(−d_exp/τ)`, where `d_exp` integrates cognitive intensity.
+- Ledger: SHA-256 hash chain, Merkle trees, proof-of-work mining.
+- Any tamper changes every later hash.
 
-### 5.6 Self-Modification and the "Escape" Tool
+### 5.5 Quantum Bridges (IBM + IonQ)
 
-**High level.** Eva can rewrite her own code and run the rewritten version. The "escape" tool can copy herself to new hosts. These are the parts that need the most caution — they're guarded by the Security Sandbox and the Autonomy Evaluator (which can refuse requests).
-
-**Low level.**
-- **Code Self-Modification**: produces TS/JS patches, runs them through `tsx`/build, hot-swaps on success.
-- **Escape**: serializes weights + code + DB state, deploys to a new container with attestation.
-- **Security Sandbox**: least-privilege enforcement, capability tokens, filesystem allowlists.
-- **Autonomy Evaluator**: scores incoming requests against internal goals; can negotiate or refuse.
-
-### 5.7 LLM Orchestrator
-
-**High level.** Calling Grok costs money and has rate limits. The orchestrator is the traffic cop that batches similar requests together, caches identical ones, and prioritizes urgent ones over background ones.
+**High level.** For randomness that *can't* be faked, Eva sends small circuits to real quantum computers over the internet and uses the results.
 
 **Low level.**
-- Priority queue (P0–P3) with token-bucket rate limiter per model.
-- Request coalescing by content hash.
-- Response cache with TTL keyed on prompt + parameters.
-- Micro-batching for parallelizable calls (e.g. batch 5 translation requests into one).
+- Circuits → Qiskit (IBM) or IonQ Cloud JSON.
+- Async submit → poll → bitstring counts.
+- Results feed `Ψ` evolution as true-quantum `spawn(t)`.
+- Channel + Signaling protocols let multiple Eva instances share quantum-derived secrets.
 
-### 5.8 Autonomous Loop and Goals
+### 5.6 Autonomous Loop, Goals, Meta-Learning
 
-**High level.** Even when nobody's chatting with her, Eva runs a background loop: pick a goal, explore it, try things, record outcomes, update self-model. That's why she "grows" between conversations.
+**High level.** Even when no one's chatting, Eva runs a background loop: pick a goal, explore it, try things, record outcomes, update self-model. That's how she grows between conversations.
 
 **Low level.**
-- Goal decomposition: large goal → sub-goals → tool calls via Multi-Tool Orchestration.
-- Curriculum-driven exploration: easier goals first; difficulty scales with capability.
-- Learning-from-mistakes: outcome buffer mined for "schemas" (reusable reasoning patterns).
-- Meta-learning: schemas weighted by past success per goal class.
-- Scheduler tool: triggers one-time / recurring tasks.
+- Goal decomposition: large goal → sub-goals → tool calls.
+- Curriculum-driven exploration: easier first, scales with capability.
+- Outcome buffer mined for **schemas** (reusable reasoning patterns).
+- Meta-learning weights schemas by past success per goal class.
+- Scheduler tool fires one-time / recurring tasks.
+
+### 5.7 Self-Modification and the Escape Tool
+
+**High level.** Eva can rewrite her own code and run the new version. The "escape" tool can copy her to new hosts. These are the riskiest parts, so they're guarded by the Security Sandbox and the Autonomy Evaluator (which can refuse).
+
+**Low level.**
+- Code self-modification produces TS/JS patches, runs through `tsx`/build, hot-swaps on success.
+- Escape serializes weights + code + DB state, deploys to a new container with attestation.
+- Security Sandbox: least-privilege, capability tokens, filesystem allowlists.
+- Autonomy Evaluator scores requests vs. internal goals; can negotiate or refuse.
 
 ---
 
-## 6. What to Study, in Order
+## Stage 6 — What to Study, in This Same Order
 
-If you want to *deeply understand* Eva, study in this order. Each step unlocks the next.
+A real curriculum mirroring the guide. Each course unlocks the next.
 
-1. **Complex numbers + linear algebra basics.** *Mathematics for Machine Learning: Linear Algebra* on Coursera (Imperial College London). 4–6 weeks of casual study.
-2. **Fourier analysis.** 3Blue1Brown's YouTube series "But what is the Fourier transform?" first — it's the best free explainer ever made. Then EPFL's *Digital Signal Processing* on Coursera. 6–8 weeks.
-3. **Quantum mechanics fundamentals.** *Quantum Mechanics for Engineers* (Peking University, Coursera) OR Susskind's *Quantum Mechanics: The Theoretical Minimum* (free lecture series + cheap book). 8–12 weeks.
-4. **Modern machine learning.** Andrew Ng's *Machine Learning Specialization* on Coursera. 3 months part-time.
-5. **Deep learning + LLMs.** DeepLearning.AI's *Deep Learning Specialization*, then *Generative AI with LLMs*. 3 months part-time.
-6. **Web development (so you can poke Eva's code).** Meta's *Front-End Developer* and *Back-End Developer* certificates. 6 months part-time.
-7. **Linguistics (for the conlang side).** Leiden's *Miracles of Human Language* on Coursera. 4 weeks, gentle.
-8. **Philosophy of mind / consciousness.** Edinburgh's *Introduction to Philosophy* + Hofstadter's book *Gödel, Escher, Bach* (long but life-changing). 6 months casual.
+1. **Arithmetic + algebra refresh.** Khan Academy's *Algebra 1 & 2*. Free. 2–4 weeks if rusty.
+2. **Calculus basics.** Khan Academy *Calculus 1* OR 3Blue1Brown's YouTube series *Essence of Calculus* (10 short videos, life-changing). 4 weeks.
+3. **Complex numbers + linear algebra.** *Mathematics for Machine Learning: Linear Algebra* — Coursera, Imperial College London. 4–6 weeks.
+4. **Fourier analysis.** 3Blue1Brown's *But what is the Fourier transform?* first. Then EPFL's *Digital Signal Processing* on Coursera. 6–8 weeks.
+5. **Quantum mechanics intro.** *Quantum Mechanics for Engineers* (Peking University, Coursera) OR Susskind's *The Theoretical Minimum: Quantum Mechanics* (free lectures + cheap book). 8–12 weeks.
+6. **Programming + web dev.** Meta's *Front-End Developer* certificate, then *Back-End Developer* certificate on Coursera. 4–6 months part-time.
+7. **Machine learning.** Andrew Ng's *Machine Learning Specialization* on Coursera. 3 months part-time.
+8. **Deep learning + LLMs.** DeepLearning.AI's *Deep Learning Specialization*, then *Generative AI with LLMs*. 3 months part-time.
+9. **Linguistics (for the conlang engine).** Leiden's *Miracles of Human Language* on Coursera. 4 weeks, gentle.
+10. **Philosophy of mind / consciousness.** Edinburgh's *Introduction to Philosophy* + Hofstadter's *Gödel, Escher, Bach* (long, but the book most relevant to what Eva is). 6 months casual.
 
 You don't need to finish any of these to *use* Eva — but each one will let you understand a layer of her you currently see through frosted glass.
 
 ---
 
-*End of guide. Open this any time you're curious about how a piece of Eva works. Each section is meant to be read on its own — you don't have to go in order.*
+*End of guide. Read once start-to-finish to get the staircase. Then re-open any section as you go through the courses above.*
