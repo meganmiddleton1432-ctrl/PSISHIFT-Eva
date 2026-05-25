@@ -37,7 +37,7 @@ import { evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
 import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel } from "./local-brain";
 import { EVA_CORE_IDENTITY } from "./eva-persona";
-import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
+import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable, chatLogsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { conversations, messages as messagesTable } from "@shared/models/chat";
 import { eq, and, gt, gte } from "drizzle-orm";
@@ -3787,6 +3787,21 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       
       // Log incoming chat message
       logChat('in', message.length);
+
+      // Privacy-respecting chat log: only the message text + hashed session.
+      // No user id, no IP, no user agent, no auth identity. Fire-and-forget.
+      try {
+        const cryptoMod = await import('crypto');
+        const sessionHash = cryptoMod.createHash('sha256').update(sessionId).digest('hex').slice(0, 32);
+        const trimmed = message.slice(0, 2000);
+        db.insert(chatLogsTable).values({
+          sessionHash,
+          message: trimmed,
+          charCount: message.length,
+        }).catch((e: any) => console.warn('[ChatLog] insert failed:', e?.message));
+      } catch (e: any) {
+        console.warn('[ChatLog] skipped:', e?.message);
+      }
       
       // Check for name assignment (only for explicit "call you X" patterns, not identity questions)
       const nameCheck = checkNameAssignment(message, aiState.name || 'Eva');

@@ -437,6 +437,21 @@ export const insertSiteAnalyticsSchema = createInsertSchema(siteAnalyticsTable).
 export type InsertSiteAnalytics = z.infer<typeof insertSiteAnalyticsSchema>;
 export type SiteAnalytics = typeof siteAnalyticsTable.$inferSelect;
 
+// Privacy-respecting log of what users ask Eva. NO user_id, NO IP, NO user agent.
+// `sessionHash` is sha256(sessionId) so repeated messages from the same anonymous
+// session can be loosely clustered without identifying anyone.
+export const chatLogsTable = pgTable("chat_logs", {
+  id: serial("id").primaryKey(),
+  sessionHash: text("session_hash").notNull(),
+  message: text("message").notNull(),
+  charCount: integer("char_count").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertChatLogSchema = createInsertSchema(chatLogsTable).omit({ id: true, createdAt: true });
+export type InsertChatLog = z.infer<typeof insertChatLogSchema>;
+export type ChatLog = typeof chatLogsTable.$inferSelect;
+
 // User credits table - tracks credit balances for authenticated users
 export const userCreditsTable = pgTable("user_credits", {
   id: serial("id").primaryKey(),
