@@ -1385,8 +1385,8 @@ export async function registerRoutes(
   // Credit packages available for purchase
   const CREDIT_PACKAGES = [
     { id: "pack_50", credits: 50, price: "0.99", label: "50 credits" },
-    { id: "pack_200", credits: 200, price: "2.99", label: "200 credits" },
-    { id: "pack_500", credits: 500, price: "4.99", label: "500 credits" },
+    { id: "pack_200", credits: 200, price: "3.99", label: "200 credits" },
+    { id: "pack_500", credits: 500, price: "5.99", label: "500 credits" },
   ];
 
   app.get('/api/credits/packages', (_req, res) => {
