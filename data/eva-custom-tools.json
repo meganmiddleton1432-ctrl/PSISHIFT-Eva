@@ -753,5 +753,15 @@
     "createdAt": "2026-05-25T00:44:23.034Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "analyze_citations_v3",
+    "description": "Analyzes stored semantic memories for citation keywords and extracts contributor names using direct state reference.",
+    "parameters": {},
+    "code": "const memoryType = __params.memoryType; const keyword = __params.keyword; const state = globalThis.__state || {}; const memories = (state.memory || []).filter(m => m.type === memoryType && m.content.includes(keyword)); const contributors = memories.map(m => ({content: m.content})).slice(0,5); console.log(JSON.stringify({extracted: contributors, count: contributors.length}));",
+    "language": "javascript",
+    "createdAt": "2026-05-25T05:44:56.280Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
