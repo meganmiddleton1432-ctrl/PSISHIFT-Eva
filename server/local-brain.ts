@@ -138,15 +138,17 @@ export async function memoryStitch(message: string, limit = 30): Promise<StitchR
   };
 }
 
-// ---- Phase 2: Local LLM (Phi-3-mini via node-llama-cpp) ------------------
+// ---- Phase 2: Local LLM (Qwen2.5-7B-Instruct via node-llama-cpp) --------
 
 import * as path from "path";
 import * as fs from "fs";
 
 const MODEL_DIR = path.resolve(process.cwd(), "models");
-const MODEL_FILENAME = "Phi-3-mini-4k-instruct-q4.gguf";
-const MODEL_URL = "https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf/resolve/main/Phi-3-mini-4k-instruct-q4.gguf";
+const MODEL_FILENAME = "Qwen2.5-7B-Instruct-Q4_K_M.gguf";
+const MODEL_URL = "https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf";
 const MODEL_PATH = path.join(MODEL_DIR, MODEL_FILENAME);
+const MODEL_DOWNLOAD_SIZE_LABEL = "~4.7 GB";
+const MODEL_DISPLAY_NAME = "Qwen2.5-7B-Instruct";
 
 type LocalModelStatus = "idle" | "downloading" | "loading" | "ready" | "error";
 
@@ -204,7 +206,7 @@ export async function ensureLocalModel(): Promise<void> {
       if (!fs.existsSync(MODEL_PATH)) {
         localState.status = "downloading";
         localState.downloadProgress = 0;
-        console.log(`[LocalBrain] Downloading Phi-3-mini to ${MODEL_PATH} (~2.4 GB, one time)...`);
+        console.log(`[LocalBrain] Downloading ${MODEL_DISPLAY_NAME} to ${MODEL_PATH} (${MODEL_DOWNLOAD_SIZE_LABEL}, one time)...`);
         const downloader = await nlc.createModelDownloader({
           modelUrl: MODEL_URL,
           dirPath: MODEL_DIR,
@@ -226,7 +228,7 @@ export async function ensureLocalModel(): Promise<void> {
       }
 
       localState.status = "loading";
-      console.log(`[LocalBrain] Loading Phi-3-mini into memory...`);
+      console.log(`[LocalBrain] Loading ${MODEL_DISPLAY_NAME} into memory...`);
       localState.llama = await nlc.getLlama();
       localState.model = await localState.llama.loadModel({ modelPath: MODEL_PATH });
       localState.context = await localState.model.createContext({ contextSize: 2048 });
@@ -236,7 +238,7 @@ export async function ensureLocalModel(): Promise<void> {
       localState.session = null;
       localState.status = "ready";
       localState.errorMessage = null;
-      console.log(`[LocalBrain] Phi-3-mini ready. Off-grid replies available.`);
+      console.log(`[LocalBrain] ${MODEL_DISPLAY_NAME} ready. Off-grid replies available.`);
     } catch (err: any) {
       localState.status = "error";
       localState.errorMessage = err?.message ?? String(err);
