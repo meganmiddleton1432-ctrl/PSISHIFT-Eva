@@ -4422,8 +4422,13 @@ Example BAD answers (NEVER produce these):
         // give a graceful local fallback than secretly leak to Grok).
         const offGridOn = await getOffGridMode();
         const canTryLocal = currentImages.length === 0 || offGridOn;
+        const personaState = {
+          moodPct: Math.round((aiState.emotionalState?.moodLevel ?? 0.5) * 100),
+          volatilityPct: Math.round((aiState.emotionalState?.volatility ?? 0.3) * 100),
+          omega: aiState.omega ?? 0,
+        };
         const local = canTryLocal
-          ? await routedReply(message, memoryContext)
+          ? await routedReply(message, memoryContext, personaState)
           : { reply: null as string | null, source: "cloud" as const, score: 0 };
 
         if (local.reply) {
