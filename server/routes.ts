@@ -2979,23 +2979,23 @@ Respond with ONLY a single JSON object, no markdown, no prose:
         if (!ttsTake(uid)) return res.status(429).json({ error: 'Too many requests' });
         const file = req.file;
         if (!file) return res.status(400).json({ error: 'audio file required' });
-        const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
-        if (!apiKey) return res.status(503).json({ error: 'STT not configured' });
-        const baseUrl = (process.env.AI_INTEGRATIONS_OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
+        const elKey = process.env.ELEVENLABS_API_KEY;
+        if (!elKey) return res.status(503).json({ error: 'STT not configured' });
         const lang = typeof req.body?.language === 'string' ? req.body.language : undefined;
-        const form = new FormData();
         const ext = (file.originalname || 'audio.webm').split('.').pop() || 'webm';
         const blob = new Blob([file.buffer], { type: file.mimetype || 'audio/webm' });
+        const form = new FormData();
         form.append('file', blob, `audio.${ext}`);
-        form.append('model', 'whisper-1');
-        if (lang && lang !== 'auto') form.append('language', lang);
-        const upstream = await fetch(`${baseUrl}/audio/transcriptions`, {
+        form.append('model_id', 'scribe_v1');
+        if (lang && lang !== 'auto') form.append('language_code', lang);
+        const upstream = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
           method: 'POST',
-          headers: { 'Authorization': `Bearer ${apiKey}` },
+          headers: { 'xi-api-key': elKey },
           body: form as any,
         });
         if (!upstream.ok) {
           const errText = await upstream.text();
+          console.warn('[STT] upstream error', upstream.status, errText.slice(0, 200));
           return res.status(upstream.status).json({ error: errText.slice(0, 500) });
         }
         const data = await upstream.json() as { text?: string };
