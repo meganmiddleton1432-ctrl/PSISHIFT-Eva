@@ -2247,11 +2247,11 @@ export default function Home() {
 
       const controller = new AbortController();
       chatAbortRef.current = controller;
-      const { getSessionId } = await import('@/lib/queryClient');
+      const { fetchWithStartupRetry, getSessionId } = await import('@/lib/queryClient');
       const sessionId = getSessionId();
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (sessionId) headers['X-Session-Id'] = sessionId;
-      const response = await fetch('/api/chat', {
+      const response = await fetchWithStartupRetry('/api/chat', {
         method: 'POST',
         headers,
         credentials: 'include',

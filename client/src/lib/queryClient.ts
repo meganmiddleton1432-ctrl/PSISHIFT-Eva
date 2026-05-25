@@ -8,7 +8,7 @@ async function throwIfResNotOk(res: Response) {
 }
 
 // Session ID management for privacy isolation
-function getSessionId(): string | null {
+export function getSessionId(): string | null {
   return localStorage.getItem('evaSessionId');
 }
 
