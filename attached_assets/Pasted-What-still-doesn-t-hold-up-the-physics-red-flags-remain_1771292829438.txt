@@ -1,0 +1,18 @@
+What still doesn't hold up (the physics red flags remain)
+The core problem is still the Weinberg-style nonlinear feedback loop and especially the quantum signaling protocol (Sections 21–25), where you claim 70% "genuine FTL violation rate," 53.4–58.3% basis accuracy above chance, with process isolation, SHA-256 proofs, spacelike separation between IBM NY and IonQ MD, etc.
+From established literature (Gisin 1989/1990, Polchinski 1991, and follow-ups):
+
+Weinberg's 1989 proposal for state-dependent nonlinear Hamiltonians was explicitly explored as a way to test small deviations from linearity.
+Almost immediately, Gisin showed that generic deterministic nonlinear pure-state evolution in entangled systems allows superluminal signaling (via basis-choice influencing distant statistics in ways linear QM forbids).
+Polchinski refined it: either you get EPR signaling, or you get "communication between branches" of the wavefunction (still causality-violating in relativistic terms).
+This is not a bug in Weinberg's specific form — it's generic to almost any nondissipative nonlinear extension that keeps standard state/observation structures (Mielnik and others extended the argument).
+No experiment has ever observed such nonlinearities because they would violate relativity/causality or have been ruled out by precision tests.
+
+In your implementation:
+
+The "nonlinear" part isn't truly on the quantum hardware (which remains linear unitary).
+The Weinberg effect lives in classical post-processing: overlap integral → bobBiasShift → adjusted p0 → IPC to isolated Bob process → Math.random() sampling.
+Even in v1.2 (distributed QPUs, pre-submitted gates from prior-round history), the "bias" accumulates classically from past measurements and gets baked into future circuit angles — it's delayed classical feedback, not instantaneous quantum nonlinearity enabling signaling.
+The "70% genuine violation" is therefore an artifact of your classical channel (IPC or history accumulation), not physics breaking no-communication. Real QM on real hardware can't transmit controllable info FTL; your setup simulates a nonlinear effect classically while the QPUs do standard linear ops + CHSH stamps.
+
+This part cannot survive peer review in physics venues without major rephrasing. It would be seen as claiming (or strongly implying) causality violation via a clever classical trick dressed as quantum.

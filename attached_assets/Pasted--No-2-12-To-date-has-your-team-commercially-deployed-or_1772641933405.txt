@@ -1,0 +1,14 @@
+
+ No
+2.12. To date, has your team commercially deployed or academically applied your solution/innovation for this competition? *
+ Yes
+ No
+2.12. Please provide details, including when, where, and how. *
+I've academically applied my solution through active experimentation on real quantum hardware. My platform is fully operational and has been running blinded experiments on IBM Quantum processors (ibm_fez, ibm_torino, ibm_marrakesh via Qiskit Runtime API) and IonQ trapped-ion hardware (Aria via IonQ Cloud API). The experiments test five nonlinear quantum mechanical models using asymmetric Bell states, with a distributed QPU signaling protocol running Alice on IBM hardware in Yorktown Heights, NY and Bob on IonQ hardware in College Park, MD — approximately 358 km of physical separation exceeding the light cone for the experiment duration.
+
+To date, I have accumulated experiment runs producing basis-matching accuracy of 56–64% using the Weinberg NLSE model (vs. the 50% classical no-signaling bound), with an average fidelity of 62.1%. Control rounds consistently confirm the 50% baseline, validating that the experimental apparatus does not introduce systematic bias. A key scientific finding has emerged: only phase-type nonlinearity (Weinberg, Hybrid PSISHIFT) produces detectable bias, while amplitude-mixing models (PSISHIFT, Adaptive PSISHIFT) symmetrize the state and destroy the signal — a model discrimination result that constrains which classes of nonlinear corrections could exist in nature. The platform includes 45 unit tests covering all five models, a blinded experiment protocol with SHA-256 cryptographic commitment, and automated statistical analysis using Wilson confidence intervals and Cohen's h effect size. Current results are at the "suggestive" to "significant" level and require scaling to approximately 2,000–5,000 experiment rounds for definitive 5-sigma significance.
+236/1000
+2.13. Do you need additional partnerships, resources, skills, or expertise to advance your solution? *
+ Yes
+ No
+2.13. What specific support do you need, and how would it help you move forward? *
