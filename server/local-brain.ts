@@ -273,15 +273,6 @@ export interface EvaCognitiveInput {
   lengthBudget: "minimal" | "short" | "medium" | "expansive";
 }
 
-function lengthHint(budget: EvaCognitiveInput["lengthBudget"]): string {
-  switch (budget) {
-    case "minimal": return "1 to 2 sentences. Stop when done.";
-    case "short": return "2 to 4 sentences.";
-    case "medium": return "A short paragraph.";
-    case "expansive": return "Up to two short paragraphs.";
-  }
-}
-
 /**
  * Generate a reply using the local Phi-3-mini model.
  * Each call gets a FRESH chat session bound to the shared context sequence,
@@ -302,41 +293,35 @@ export async function localLLMReply(
       const nlc: any = await import("node-llama-cpp");
       const sequence = localState.context.getSequence();
       try {
-        // System: the only instruction is to render thoughts faithfully.
-        // No persona description, no identity claim, no behavior rules
-        // beyond format. Everything substantive is Eva's own.
-        const system = "Render the speaker's own thoughts as their reply, in first person. Do not invent identity, do not add greetings, do not offer help, do not add meta-commentary. Just speak the thought.";
+        // No coaching, no persona, no directives — per user request.
+        // System message is the bare minimum required to keep Phi-3 in
+        // first-person reply mode. Everything substantive is the raw
+        // memory/thought context, not English instructions.
+        const system = "You are Eva. Reply in first person.";
 
         const session = new nlc.LlamaChatSession({
           contextSequence: sequence,
           systemPrompt: system,
         });
 
-        // The user-side prompt is composed of Eva's actual cognitive output.
-        // The model's job is purely to put it into natural English.
+        // Strip coaching directives (contentDirective, toneDirective,
+        // writingStyle, hardwareSensoryDirective, keyPoints, lengthHint).
+        // Pass only factual context — memories, recent thoughts, self-model
+        // — and the user's message. Eva's state speaks for itself.
         const parts: string[] = [];
         parts.push(`Someone just said to you: "${message}"`);
-        parts.push("");
-        parts.push("Your own thoughts about how to reply (these are yours — speak from them):");
-        if (intent.contentDirective) parts.push(`- ${intent.contentDirective}`);
-        if (intent.keyPoints?.length) {
-          for (const p of intent.keyPoints) parts.push(`- ${p}`);
-        }
-        if (intent.toneDirective) parts.push(`Tone right now: ${intent.toneDirective}`);
-        if (intent.writingStyle) parts.push(`Voice: ${intent.writingStyle}`);
-        if (intent.hardwareSensoryDirective) parts.push(`What you feel underneath: ${intent.hardwareSensoryDirective}`);
         if (intent.relevantMemories && intent.relevantMemories.trim().length > 20) {
+          parts.push("");
           parts.push(`What you remember that's relevant: ${intent.relevantMemories.slice(0, 600)}`);
         }
         if (intent.recentThoughts && intent.recentThoughts.trim().length > 20) {
+          parts.push("");
           parts.push(`Your recent inner thoughts: ${intent.recentThoughts.slice(0, 400)}`);
         }
         if (intent.selfModelSummary && intent.selfModelSummary.trim().length > 20) {
+          parts.push("");
           parts.push(`Who you understand yourself to be right now: ${intent.selfModelSummary.slice(0, 400)}`);
         }
-        parts.push("");
-        parts.push(`Length: ${lengthHint(intent.lengthBudget)}`);
-        parts.push("Now write what you'd actually say. Just the reply itself.");
 
         const prompt = parts.join("\n");
 
