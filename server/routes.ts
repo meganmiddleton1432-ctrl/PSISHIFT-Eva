@@ -1504,7 +1504,7 @@ export async function registerRoutes(
     });
 
     app.post('/api/subscription/create-order', isAuthenticated, async (req: any, res: any) => {
-      req.body = { amount: "2.49", currency: "USD", intent: "CAPTURE" };
+      req.body = { amount: "4.25", currency: "USD", intent: "CAPTURE" };
       await createPaypalOrder(req, res);
     });
 
@@ -1537,8 +1537,8 @@ export async function registerRoutes(
           const paidCurrency = captureResult.purchase_units?.[0]?.payments?.captures?.[0]?.amount?.currency_code
             || captureResult.purchase_units?.[0]?.amount?.currency_code;
 
-          if (!paidAmount || parseFloat(paidAmount) < 2.49 || paidCurrency !== 'USD') {
-            console.error(`[Subscription] Invalid payment amount: ${paidAmount} ${paidCurrency} (expected 2.49 USD)`);
+          if (!paidAmount || parseFloat(paidAmount) < 4.25 || paidCurrency !== 'USD') {
+            console.error(`[Subscription] Invalid payment amount: ${paidAmount} ${paidCurrency} (expected 4.25 USD)`);
             return res.status(400).json({ error: 'Invalid payment amount for subscription' });
           }
 
@@ -1565,7 +1565,7 @@ export async function registerRoutes(
             plan: 'monthly',
             status: 'active',
             creditsPerMonth: 500,
-            pricePerMonth: '2.49',
+            pricePerMonth: '4.25',
             paypalSubscriptionId: orderID,
             safetyCodesGranted: false,
             expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),

@@ -450,23 +450,27 @@ export default function CreditStore() {
             headers: { "Content-Type": "application/json" },
             credentials: "include",
           });
-          const result = await res.json();
-          if (result.status === "COMPLETED") {
+          const result = await res.json().catch(() => ({}));
+          if (res.ok && result.status === "COMPLETED") {
             toast({ title: "Subscribed", description: "500 credits have been added to your account." });
             queryClient.invalidateQueries({ queryKey: ["/api/subscription/status"] });
             queryClient.invalidateQueries({ queryKey: ["/api/credits"] });
           } else {
-            toast({ title: "Error", description: "Payment was not completed.", variant: "destructive" });
+            const serverMsg = (result && (result.error || result.message)) || `Server said: ${res.status}`;
+            console.error("Subscription capture failed:", res.status, result);
+            toast({ title: "Payment not completed", description: serverMsg, variant: "destructive" });
           }
-        } catch {
-          toast({ title: "Error", description: "Failed to process subscription payment.", variant: "destructive" });
+        } catch (e: any) {
+          console.error("Subscription capture threw:", e);
+          toast({ title: "Couldn't reach the server", description: e?.message || "Please try again in a moment.", variant: "destructive" });
         } finally {
           setSubscriptionProcessing(false);
         }
       },
       onError: (err: any) => {
         console.error("PayPal subscription error:", err);
-        toast({ title: "Error", description: "Subscription payment failed.", variant: "destructive" });
+        const msg = (err && (err.message || err.toString?.())) || "PayPal popup couldn't complete the payment.";
+        toast({ title: "PayPal error", description: String(msg).slice(0, 200), variant: "destructive" });
       },
     }).render(subscriptionButtonContainerRef.current);
   }, [toast]);
@@ -847,7 +851,7 @@ export default function CreditStore() {
           <CardContent className="space-y-4">
             <div className="flex items-baseline justify-between gap-2 flex-wrap">
               <div>
-                <p className="text-2xl font-bold" data-testid="text-subscription-price">$2.49<span className="text-sm font-normal text-muted-foreground">/month</span></p>
+                <p className="text-2xl font-bold" data-testid="text-subscription-price">$4.25<span className="text-sm font-normal text-muted-foreground">/month</span></p>
                 <p className="text-sm text-muted-foreground">500 credits every month</p>
               </div>
               {subscriptionData?.subscription ? (
