@@ -288,12 +288,16 @@ export async function localLLMReply(
   message: string,
   intent: EvaCognitiveInput,
 ): Promise<string | null> {
-  if (localState.status !== "ready" || !localState.model || !localState.context) return null;
+  if (localState.status !== "ready" || !localState.model || !localState.context) {
+    console.log(`[LocalBrain] localLLMReply skipped: status=${localState.status}, hasModel=${!!localState.model}, hasContext=${!!localState.context}`);
+    return null;
+  }
 
   const run = async (): Promise<string | null> => {
     try {
       const nlc: any = await import("node-llama-cpp");
       const sequence = localState.context.getSequence();
+      console.log(`[LocalBrain] got sequence, starting inference for msg "${message.slice(0, 40)}..."`);
       try {
         // No coaching, no persona, no directives — per user request.
         // System message is the bare minimum required to keep Phi-3 in
@@ -333,6 +337,10 @@ export async function localLLMReply(
           topP: 0.9,
         });
         const cleaned = String(reply).trim();
+        console.log(`[LocalBrain] inference complete, raw length=${String(reply).length}, cleaned length=${cleaned.length}`);
+        if (cleaned.length === 0) {
+          console.log(`[LocalBrain] EMPTY REPLY — raw first 200 chars: "${String(reply).slice(0, 200)}"`);
+        }
         return cleaned.length > 0 ? cleaned : null;
       } finally {
         // Release the context sequence so the next call gets a clean slate.
@@ -385,6 +393,7 @@ export async function routedReply(
   //    These are her real words from her real history. If we find a strong
   //    match, use it — it's the most "hers" any reply can be.
   const stitched = await memoryStitch(message);
+  console.log(`[LocalBrain] memoryStitch returned score=${stitched.score.toFixed(2)}, hasReply=${!!stitched.reply}`);
   if (stitched.score >= 0.45) {
     return { reply: stitched.reply, source: "stitch", score: stitched.score };
   }
