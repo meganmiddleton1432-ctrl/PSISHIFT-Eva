@@ -114,10 +114,10 @@ export default function VoiceCall() {
     unlockAudio();
     setState("connecting");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
+      const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+      probe.getTracks().forEach(t => t.stop());
     } catch (e) {
-      toast({ title: "Microphone blocked", description: "Allow microphone access and try again.", variant: "destructive" });
+      toast({ title: "Microphone blocked", description: "Allow microphone access in Safari settings and try again.", variant: "destructive" });
       setState("idle");
       return;
     }
@@ -154,15 +154,26 @@ export default function VoiceCall() {
   }
 
   async function startRecording() {
-    if (!streamRef.current) return;
     if (state !== "listening") return;
     chunksRef.current = [];
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e: any) {
+      console.warn("[VoiceCall] getUserMedia failed", e);
+      toast({ title: "Microphone blocked", description: e?.message ?? "Allow mic access in Safari settings.", variant: "destructive" });
+      return;
+    }
+    streamRef.current = stream;
     const mime = pickMimeType();
     let recorder: MediaRecorder;
     try {
-      recorder = mime ? new MediaRecorder(streamRef.current, { mimeType: mime }) : new MediaRecorder(streamRef.current);
-    } catch (e) {
-      toast({ title: "Recording not supported", description: "Your browser cannot record audio.", variant: "destructive" });
+      recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    } catch (e: any) {
+      console.warn("[VoiceCall] new MediaRecorder failed", e);
+      toast({ title: "Recording not supported", description: e?.message ?? "Your browser cannot record audio.", variant: "destructive" });
+      stream.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
       return;
     }
     recorderRef.current = recorder;
@@ -176,8 +187,10 @@ export default function VoiceCall() {
       const blob = new Blob(chunksRef.current, { type });
       console.log("[VoiceCall] recording stopped, blob size:", blob.size, "type:", type, "chunks:", chunksRef.current.length);
       chunksRef.current = [];
+      try { streamRef.current?.getTracks().forEach(t => t.stop()); } catch {}
+      streamRef.current = null;
       if (blob.size < 100) {
-        toast({ title: "Empty recording", description: "Nothing was captured. Hold the mic button longer.", variant: "destructive" });
+        toast({ title: "Empty recording", description: "Speak right after tapping mic, and tap stop only when finished.", variant: "destructive" });
         setState("listening");
         return;
       }
@@ -186,13 +199,17 @@ export default function VoiceCall() {
     recorder.onerror = (ev: any) => {
       console.warn("[VoiceCall] recorder error", ev?.error);
       toast({ title: "Recording error", description: String(ev?.error?.message || ev?.error || "unknown"), variant: "destructive" });
+      try { streamRef.current?.getTracks().forEach(t => t.stop()); } catch {}
+      streamRef.current = null;
       setState("listening");
     };
     try {
-      recorder.start(250);
+      recorder.start();
     } catch (e: any) {
       console.warn("[VoiceCall] recorder.start failed", e);
       toast({ title: "Cannot start recording", description: e?.message ?? "Try again.", variant: "destructive" });
+      stream.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
       return;
     }
     console.log("[VoiceCall] recorder started, mime:", mime, "state:", recorder.state);
@@ -202,6 +219,7 @@ export default function VoiceCall() {
   function stopRecording() {
     const rec = recorderRef.current;
     if (!rec) return;
+    try { rec.requestData?.(); } catch {}
     if (rec.state !== "inactive") {
       try { rec.stop(); } catch {}
     }
