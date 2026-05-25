@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "mTkPtmMVmbxMRsYnwx7DC"
+uri = "file://EVA_STUDY_GUIDE.md"
+type = "text"
+title = "Eva: A Complete Study Guide"
