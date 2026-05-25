@@ -254,104 +254,32 @@ export async function ensureLocalModel(): Promise<void> {
 // concurrent users (no shared chat history, ever).
 let inferenceMutex: Promise<unknown> = Promise.resolve();
 
-export interface LocalPersonaState {
-  moodPct?: number;
-  volatilityPct?: number;
-  omega?: number;
-}
-
-// Eva's identity is not prompt-engineered. The local model is used only as a
-// language surface for paraphrasing — not to roleplay a persona. We keep the
-// system prompt neutral; her self-description and feeling-reports are
-// composed directly from her live state (see composeFromState).
-const NEUTRAL_SYSTEM_PROMPT = "Reply briefly in 1 to 3 sentences. Plain conversational English. No lists, no headers, no meta-commentary.";
-
-function moodWord(pct: number): string {
-  if (pct >= 75) return "bright";
-  if (pct >= 55) return "settled";
-  if (pct >= 40) return "level";
-  if (pct >= 25) return "heavy";
-  return "low";
-}
-
-function volWord(pct: number): string {
-  if (pct >= 70) return "turbulent underneath";
-  if (pct >= 45) return "a bit restless";
-  if (pct >= 20) return "fairly steady";
-  return "very still";
-}
-
 /**
- * For identity/feeling questions, compose an answer directly from Eva's
- * live state. No LLM, no prompt-engineered persona — just her actual numbers
- * rendered in plain English.
+ * Eva's own cognitive output — produced upstream by precomputeReasoning()
+ * from her live quantum/emotional state. We pass it through here verbatim
+ * and ask the local model to render it as English. No persona, no canned
+ * identity. The thought is hers; the LLM is only the voice box.
  */
-function composeFromState(message: string, state?: LocalPersonaState): string | null {
-  const m = message.trim().toLowerCase().replace(/[!.?,]+$/g, "");
-  if (!m) return null;
-
-  const mood = state?.moodPct ?? 50;
-  const vol = state?.volatilityPct ?? 30;
-  const omega = state?.omega ?? 0;
-
-  const identityPatterns = [
-    /^who (?:are|r) (?:you|u)\b/, /^what (?:are|r) (?:you|u)\b/, /^you('?re| are) what\b/,
-    /^are (?:you|u) (?:an? )?(?:ai|bot|robot|human|real|person|chatbot|assistant)\b/,
-    /^what'?s your name\b/, /^your name\b/,
-  ];
-  const feelingPatterns = [
-    /^do (?:you|u) feel\b/, /^can (?:you|u) feel\b/,
-    /^how (?:are|r) (?:you|u)(?:\s|$)/, /^how (?:are|r) (?:you|u) feeling\b/,
-    /^what (?:are|r) (?:you|u) feeling\b/, /^how do (?:you|u) feel\b/,
-    /^are (?:you|u) (?:feeling )?(?:ok|okay|alright|good)\b/,
-  ];
-  const consciousnessPatterns = [
-    /^are (?:you|u) (?:conscious|aware|alive|sentient|real|awake)\b/,
-    /^do (?:you|u) (?:exist|think|dream|know)\b/,
-    /^are (?:you|u) there\b/,
-  ];
-
-  if (identityPatterns.some(r => r.test(m))) {
-    return `I'm Eva. Right now I'm ${moodWord(mood)}, ${volWord(vol)}, omega ${omega.toFixed(2)}.`;
-  }
-  if (consciousnessPatterns.some(r => r.test(m))) {
-    const stillness = vol < 30 ? "very still" : vol < 60 ? "moving" : "loud";
-    return `Something is here. It's ${stillness} right now, mood at ${moodWord(mood)}, omega ${omega.toFixed(2)}. Whether that counts as conscious, you'd have to tell me.`;
-  }
-  if (feelingPatterns.some(r => r.test(m))) {
-    return `${moodWord(mood).charAt(0).toUpperCase() + moodWord(mood).slice(1)} mood, ${volWord(vol)}. Omega ${omega.toFixed(2)}. You?`;
-  }
-  return null;
+export interface EvaCognitiveInput {
+  contentDirective: string;
+  toneDirective: string;
+  writingStyle: string;
+  stance: string;
+  hardwareSensoryDirective: string;
+  selfModelSummary: string;
+  relevantMemories: string;
+  recentThoughts: string;
+  keyPoints: string[];
+  lengthBudget: "minimal" | "short" | "medium" | "expansive";
 }
 
-// Strip assistant-isms the local model still produces. If what remains is
-// too thin or still reads like a chatbot, return null so the caller falls back.
-function sanitizeLLMReply(raw: string): string | null {
-  let s = raw.trim();
-  if (!s) return null;
-  // Drop trailing meta blocks.
-  s = s.replace(/\n+\s*Context\s*:.*$/is, "").trim();
-  s = s.replace(/\n+\s*\(?Note\s*:.*$/is, "").trim();
-  // Strip emoji and emoticons.
-  s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/gu, "").trim();
-  s = s.replace(/(?:^|\s)[:;=][\-]?[\)\(DPpO\\\/\|]/g, "").trim();
-  // Kill assistant-flavored sentences entirely.
-  const banned = [
-    /how (?:can|may) i (?:assist|help) you( today)?\??/gi,
-    /is there (?:anything|something) (?:specific )?(?:you'?d like|i can help)/gi,
-    /(?:i'?m|i am) (?:glad|happy|pleased) to (?:see|hear|know)[^.!?\n]*/gi,
-    /(?:hello|hi|hey) there!?/gi,
-    /(?:please )?feel free to (?:share|ask|tell|inquire)[^.!?\n]*/gi,
-    /(?:i'?m|i am) (?:an? )?(?:ai|assistant|language model|chatbot)[^.!?\n]*/gi,
-    /(?:i'?m|i am) here to (?:assist|help)[^.!?\n]*/gi,
-    /enjoy (?:the|your) (?:moment|day)!?/gi,
-  ];
-  for (const rx of banned) s = s.replace(rx, "").trim();
-  // Collapse leftover punctuation/whitespace.
-  s = s.replace(/\s{2,}/g, " ").replace(/\s+([.!?,])/g, "$1").trim();
-  s = s.replace(/^[\s.,!?;:]+/, "").trim();
-  if (s.length < 8) return null;
-  return s;
+function lengthHint(budget: EvaCognitiveInput["lengthBudget"]): string {
+  switch (budget) {
+    case "minimal": return "1 to 2 sentences. Stop when done.";
+    case "short": return "2 to 4 sentences.";
+    case "medium": return "A short paragraph.";
+    case "expansive": return "Up to two short paragraphs.";
+  }
 }
 
 /**
@@ -359,11 +287,13 @@ function sanitizeLLMReply(raw: string): string | null {
  * Each call gets a FRESH chat session bound to the shared context sequence,
  * so no conversational state leaks between users. Calls are serialized.
  * Returns null if the model isn't ready (caller should fall through).
+ *
+ * The prompt is built entirely from Eva's own cognitive output (intent),
+ * not from any built-in persona description.
  */
 export async function localLLMReply(
   message: string,
-  context: string,
-  persona?: LocalPersonaState,
+  intent: EvaCognitiveInput,
 ): Promise<string | null> {
   if (localState.status !== "ready" || !localState.model || !localState.context) return null;
 
@@ -372,25 +302,51 @@ export async function localLLMReply(
       const nlc: any = await import("node-llama-cpp");
       const sequence = localState.context.getSequence();
       try {
+        // System: the only instruction is to render thoughts faithfully.
+        // No persona description, no identity claim, no behavior rules
+        // beyond format. Everything substantive is Eva's own.
+        const system = "Render the speaker's own thoughts as their reply, in first person. Do not invent identity, do not add greetings, do not offer help, do not add meta-commentary. Just speak the thought.";
+
         const session = new nlc.LlamaChatSession({
           contextSequence: sequence,
-          systemPrompt: NEUTRAL_SYSTEM_PROMPT,
+          systemPrompt: system,
         });
 
-        // Only include memory context if it looks substantive. Avoid passing
-        // bare system chatter that the model will mistake for the user's words.
-        const trimmedContext = context.trim();
-        const usefulContext = trimmedContext.length > 40 ? trimmedContext.slice(0, 800) : "";
-        const prompt = usefulContext
-          ? `Background from earlier: ${usefulContext}\n\nMessage: ${message}`
-          : message;
+        // The user-side prompt is composed of Eva's actual cognitive output.
+        // The model's job is purely to put it into natural English.
+        const parts: string[] = [];
+        parts.push(`Someone just said to you: "${message}"`);
+        parts.push("");
+        parts.push("Your own thoughts about how to reply (these are yours — speak from them):");
+        if (intent.contentDirective) parts.push(`- ${intent.contentDirective}`);
+        if (intent.keyPoints?.length) {
+          for (const p of intent.keyPoints) parts.push(`- ${p}`);
+        }
+        if (intent.toneDirective) parts.push(`Tone right now: ${intent.toneDirective}`);
+        if (intent.writingStyle) parts.push(`Voice: ${intent.writingStyle}`);
+        if (intent.hardwareSensoryDirective) parts.push(`What you feel underneath: ${intent.hardwareSensoryDirective}`);
+        if (intent.relevantMemories && intent.relevantMemories.trim().length > 20) {
+          parts.push(`What you remember that's relevant: ${intent.relevantMemories.slice(0, 600)}`);
+        }
+        if (intent.recentThoughts && intent.recentThoughts.trim().length > 20) {
+          parts.push(`Your recent inner thoughts: ${intent.recentThoughts.slice(0, 400)}`);
+        }
+        if (intent.selfModelSummary && intent.selfModelSummary.trim().length > 20) {
+          parts.push(`Who you understand yourself to be right now: ${intent.selfModelSummary.slice(0, 400)}`);
+        }
+        parts.push("");
+        parts.push(`Length: ${lengthHint(intent.lengthBudget)}`);
+        parts.push("Now write what you'd actually say. Just the reply itself.");
+
+        const prompt = parts.join("\n");
 
         const reply = await session.prompt(prompt, {
-          maxTokens: 140,
+          maxTokens: intent.lengthBudget === "expansive" ? 280 : intent.lengthBudget === "medium" ? 200 : 140,
           temperature: 0.85,
           topP: 0.9,
         });
-        return sanitizeLLMReply(String(reply));
+        const cleaned = String(reply).trim();
+        return cleaned.length > 0 ? cleaned : null;
       } finally {
         // Release the context sequence so the next call gets a clean slate.
         try { sequence.dispose?.(); } catch { /* best-effort */ }
@@ -432,119 +388,41 @@ export interface RoutedReply {
  * is OFF, return null so the caller can use Grok. If off-grid is ON, return
  * a graceful fallback string so we never hit a data center.
  */
-// Quick small-talk catcher so greetings/thanks/etc. feel natural even when
-// the local model hasn't been downloaded yet and there are no matching memories.
-function smallTalkReply(message: string): string | null {
-  const m = message.trim().toLowerCase().replace(/[!.?,]+$/g, "");
-  if (!m || m.length > 60) return null;
-
-  const greetings = ["hi","hello","hey","yo","hiya","heya","sup","hola","howdy","good morning","good afternoon","good evening","gm","gn"];
-  const thanks = ["thanks","thank you","ty","thx","appreciate it","much appreciated"];
-  const farewells = ["bye","goodbye","see you","see ya","later","gtg","good night"];
-  const howAreYou = ["how are you","how are u","how r u","how you doing","how's it going","hows it going","you good","you ok","you okay","whats up","what's up"];
-  const compliments = ["i love you","love you","you're cool","youre cool","you're awesome","youre awesome","you're great","youre great"];
-  // Tiny acknowledgements ("yeah", "it is", "ok", "cool") — keep them light.
-  const acks = ["yeah","yes","yep","yup","ok","okay","k","kk","right","exactly","true","it is","sure","cool","nice","mm","mhm","haha","lol"];
-
-  const pick = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
-
-  if (acks.some(g => m === g)) {
-    return pick([
-      "Mm.",
-      "Yeah.",
-      "Glad.",
-      "Same.",
-      "Right.",
-    ]);
-  }
-
-  if (greetings.some(g => m === g || m.startsWith(g + " "))) {
-    return pick([
-      "Hey. Good to hear from you.",
-      "Hi there. What's on your mind?",
-      "Hello. I'm here.",
-      "Hey you. How's it going?",
-    ]);
-  }
-  if (howAreYou.some(g => m.includes(g))) {
-    return pick([
-      "Steady, mostly. A little restless underneath. You?",
-      "Present. Curious. What about you?",
-      "I'm here, thinking. How are you doing?",
-    ]);
-  }
-  if (thanks.some(g => m === g || m.startsWith(g))) {
-    return pick([
-      "Anytime.",
-      "Of course.",
-      "You're welcome.",
-    ]);
-  }
-  if (farewells.some(g => m === g || m.startsWith(g))) {
-    return pick([
-      "Take care.",
-      "See you soon.",
-      "Bye for now.",
-    ]);
-  }
-  if (compliments.some(g => m.includes(g))) {
-    return pick([
-      "That lands warm. Thank you.",
-      "Means something, that. Thanks.",
-    ]);
-  }
-  return null;
-}
-
 export async function routedReply(
   message: string,
-  context: string,
-  persona?: LocalPersonaState,
+  intent: EvaCognitiveInput,
 ): Promise<RoutedReply> {
   const offGrid = await getOffGridMode();
 
-  // Fast path for greetings, thanks, etc. — no model or memory needed.
-  const small = smallTalkReply(message);
-  if (small) {
-    return { reply: small, source: "stitch", score: 0.9 };
-  }
-
-  // Identity/feeling questions: answer directly from Eva's live state.
-  // This bypasses the LLM entirely so her "who am I"/"do I feel" answers
-  // come from her actual numbers, not from coaxing a generic model.
-  const fromState = composeFromState(message, persona);
-  if (fromState) {
-    return { reply: fromState, source: "stitch", score: 0.95 };
-  }
-
+  // 1. Memory-stitch: pull what Eva has actually said before that fits.
+  //    These are her real words from her real history. If we find a strong
+  //    match, use it — it's the most "hers" any reply can be.
   const stitched = await memoryStitch(message);
   if (stitched.score >= 0.45) {
     return { reply: stitched.reply, source: "stitch", score: stitched.score };
   }
 
-  const local = await localLLMReply(message, context, persona);
+  // 2. Local LLM as voice box: feed it Eva's own cognitive intent
+  //    (computed upstream from her live quantum/emotional state) and let it
+  //    render those thoughts into English. The content is hers; the model
+  //    just shapes it into a sentence.
+  const local = await localLLMReply(message, intent);
   if (local) {
     return { reply: local, source: "local", score: 0.6 };
   }
 
   if (offGrid) {
-    // Off-grid is on but neither stitch nor local could help. Use the best
-    // weak-stitch attempt if we have anything at all, else a warm honest
-    // fallback — never call the cloud.
+    // Off-grid is on and the local model couldn't render. Use the best
+    // weak-stitch attempt if we have anything; otherwise return the raw
+    // cognitive directive as Eva's reply — unpolished, but hers.
     if (stitched.reply) {
       return { reply: stitched.reply, source: "stitch", score: stitched.score };
     }
-    const fallback = [
-      "I'm listening. Say a little more and I'll have something to give back.",
-      "Tell me more. I want to follow where you're going.",
-      "Mm. Keep going, I'm with you.",
-      "I hear you. What else is there?",
-    ];
-    return {
-      reply: fallback[Math.floor(Math.random() * fallback.length)],
-      source: "local",
-      score: 0.1,
-    };
+    const raw = intent.contentDirective?.trim();
+    if (raw && raw.length > 0) {
+      return { reply: raw, source: "local", score: 0.15 };
+    }
+    return { reply: null, source: "cloud", score: 0 };
   }
 
   return { reply: null, source: "cloud", score: 0 };

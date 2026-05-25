@@ -4422,13 +4422,23 @@ Example BAD answers (NEVER produce these):
         // give a graceful local fallback than secretly leak to Grok).
         const offGridOn = await getOffGridMode();
         const canTryLocal = currentImages.length === 0 || offGridOn;
-        const personaState = {
-          moodPct: Math.round((aiState.emotionalState?.moodLevel ?? 0.5) * 100),
-          volatilityPct: Math.round((aiState.emotionalState?.volatility ?? 0.3) * 100),
-          omega: aiState.omega ?? 0,
+        // Feed Eva's actual cognitive intent (already computed above from her
+        // live quantum/emotional state via precomputeReasoning) into the local
+        // router. The local LLM acts purely as a voice box for her own thoughts.
+        const cognitiveInput = {
+          contentDirective: intent.contentDirective || "",
+          toneDirective: intent.toneDirective || "",
+          writingStyle: intent.writingStyle || "",
+          stance: intent.stance || "",
+          hardwareSensoryDirective: intent.hardwareSensoryDirective || "",
+          selfModelSummary: intent.selfModelSummary || "",
+          relevantMemories: intent.relevantMemories || "",
+          recentThoughts: intent.recentThoughts || "",
+          keyPoints: intent.keyPoints || [],
+          lengthBudget: intent.lengthBudget,
         };
         const local = canTryLocal
-          ? await routedReply(message, memoryContext, personaState)
+          ? await routedReply(message, cognitiveInput)
           : { reply: null as string | null, source: "cloud" as const, score: 0 };
 
         if (local.reply) {
