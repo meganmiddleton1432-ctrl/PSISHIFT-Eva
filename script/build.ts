@@ -1,6 +1,40 @@
 import { build as esbuild } from "esbuild";
 import { build as viteBuild } from "vite";
 import { rm, readFile } from "fs/promises";
+import { existsSync } from "fs";
+
+// node-llama-cpp ships prebuilt binaries for every linux-x64 variant
+// (cpu, cuda, cuda-ext, vulkan). The cuda/vulkan variants alone are
+// ~673 MB combined and Replit's deploy host installs all of them because
+// they share identical os/cpu/libc constraints. We only need the CPU
+// build at runtime, so strip the rest before the deploy snapshot.
+async function stripUnusedLlamaBinaries() {
+  const keep = new Set(["linux-x64"]);
+  const base = "node_modules/@node-llama-cpp";
+  if (!existsSync(base)) return;
+  const all = [
+    "linux-x64-cuda",
+    "linux-x64-cuda-ext",
+    "linux-x64-vulkan",
+    "linux-arm64",
+    "linux-armv7l",
+    "mac-arm64-metal",
+    "mac-x64",
+    "win-arm64",
+    "win-x64",
+    "win-x64-cuda",
+    "win-x64-cuda-ext",
+    "win-x64-vulkan",
+  ];
+  for (const pkg of all) {
+    if (keep.has(pkg)) continue;
+    const p = `${base}/${pkg}`;
+    if (existsSync(p)) {
+      console.log(`  stripping ${p}`);
+      await rm(p, { recursive: true, force: true });
+    }
+  }
+}
 
 // server deps to bundle to reduce openat(2) syscalls
 // which helps cold start times
@@ -65,6 +99,9 @@ async function buildAll() {
     external: externals,
     logLevel: "info",
   });
+
+  console.log("stripping unused @node-llama-cpp platform binaries...");
+  await stripUnusedLlamaBinaries();
 }
 
 buildAll().catch((err) => {
