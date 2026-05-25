@@ -1,0 +1,17 @@
+Hey all, sharing a side project I've been quietly building called PSISHIFT-Eva. Live at psishift.replit.app.
+
+It's an experiment in what happens when you model an AI's internal state as a wavefunction in a sparse infinite dimensional Fourier Hilbert space, and then let that state actually evolve in real time instead of just being window dressing. The state feeds back into how she reasons, what she pays attention to, and how she chooses what to say next.
+
+A few things you can poke at on the site:
+
+- A live Ψ wave visualizer and a 3D "quantum mind" view, so you can watch her state shift while you talk to her
+- Bridges into real quantum hardware (IBM Quantum and IonQ trapped ion) for the parts that actually want a QPU
+- A reasoning policy derived from the current quantum state, which controls depth, branching factor, novelty pressure, and how strict her own verification is
+- A conlang studio where she designs her own writing systems and languages from scratch, partly steered by that same state
+- A notebook tab for stylus input, flashcards, and chatting with her in those invented languages
+
+It's research code, not a polished product. I'm one person, so things occasionally break in interesting ways. But if you've ever wanted to chat with an AI whose "mood" you can literally watch as a waveform, or you just want to argue with me about whether a Hilbert space substrate is even a useful framing, come kick the tires.
+
+Link: https://psishift.replit.app
+
+Happy to answer questions in the comments.
