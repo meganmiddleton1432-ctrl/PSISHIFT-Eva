@@ -1,0 +1,31 @@
+Please provide a brief description of the focus areas you are considering for your submission, including any application area(s) or problem type(s) you are most interested in tackling. *
+The competition is only just kicking off, so, while we don't expect a detailed response, any information you can provide will help our competition operations planning.
+Using quantum dynamics as a cognitive substrate for AI — applying wave function evolution, measurement collapse, and entanglement to machine decision-making under deep uncertainty and complex system modeling.
+28/250
+If there are any pre-prints or publications that your proposed submission will build upon, please link them here.
+https://osf.io/pz9f2_v1
+Are there any areas of expertise or support your team might need help with during the competition? *
+Select all that apply.
+ Educational resources for quantum computation and quantum information
+ Quantum simulator access
+ Resource estimators
+ Quantum compilation expertise
+ Error-correction
+ Mentoring by industry experts
+ Real-world impact analysis (e.g., social cost-benefit analysis)
+ Funding support
+ Other
+What other forms of expertise or support might be helpful for your team? *
+Access to higher-qubit IBM Quantum backends and collaboration with open quantum systems researchers for classical baseline validation.
+17/150
+Is your team currently working with or affiliated with any competition Sponsor Organizations? *
+Select all that apply.
+ Google Quantum AI
+ Google.org
+ Geneva Science and Diplomacy Anticipator
+ None of the Above
+What are you most looking forward to as a participant in this competition?
+Demonstrating that quantum mechanics isn't just for faster computation — it can serve as a genuine cognitive substrate for AI. We're excited to show that wave function dynamics, measurement collapse, and entanglement can drive machine reasoning in ways classical architectures fundamentally cannot.
+42/250
+Is there anything else that you would like to share with XPRIZE at this time?
+We have a working prototype — Eva, a quantum-cognitive AI running on IBM Quantum hardware. Her reasoning emerges from real wave function dynamics in a sparse infinite-dimensional Hilbert space, not classical simulation. We believe quantum cognition is an untapped application domain for quantum advantag

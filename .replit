@@ -10,18 +10,6 @@ packages = ["chromium", "coq", "ffmpeg-full"]
 localPort = 5000
 externalPort = 80
 
-[[ports]]
-localPort = 5050
-externalPort = 3000
-
-[[ports]]
-localPort = 5051
-externalPort = 3001
-
-[[ports]]
-localPort = 5052
-externalPort = 3002
-
 [env]
 PORT = "5000"
 

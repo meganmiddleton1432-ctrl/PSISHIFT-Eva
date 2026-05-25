@@ -37,7 +37,7 @@ import { evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
 import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel } from "./local-brain";
 import { EVA_CORE_IDENTITY } from "./eva-persona";
-import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable, chatLogsTable } from "@shared/schema";
+import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { conversations, messages as messagesTable } from "@shared/models/chat";
 import { eq, and, gt, gte } from "drizzle-orm";
@@ -1385,8 +1385,8 @@ export async function registerRoutes(
   // Credit packages available for purchase
   const CREDIT_PACKAGES = [
     { id: "pack_50", credits: 50, price: "0.99", label: "50 credits" },
-    { id: "pack_200", credits: 200, price: "3.99", label: "200 credits" },
-    { id: "pack_500", credits: 500, price: "5.99", label: "500 credits" },
+    { id: "pack_200", credits: 200, price: "2.99", label: "200 credits" },
+    { id: "pack_500", credits: 500, price: "4.99", label: "500 credits" },
   ];
 
   app.get('/api/credits/packages', (_req, res) => {
@@ -1504,7 +1504,7 @@ export async function registerRoutes(
     });
 
     app.post('/api/subscription/create-order', isAuthenticated, async (req: any, res: any) => {
-      req.body = { amount: "4.25", currency: "USD", intent: "CAPTURE" };
+      req.body = { amount: "2.49", currency: "USD", intent: "CAPTURE" };
       await createPaypalOrder(req, res);
     });
 
@@ -1537,8 +1537,8 @@ export async function registerRoutes(
           const paidCurrency = captureResult.purchase_units?.[0]?.payments?.captures?.[0]?.amount?.currency_code
             || captureResult.purchase_units?.[0]?.amount?.currency_code;
 
-          if (!paidAmount || parseFloat(paidAmount) < 4.25 || paidCurrency !== 'USD') {
-            console.error(`[Subscription] Invalid payment amount: ${paidAmount} ${paidCurrency} (expected 4.25 USD)`);
+          if (!paidAmount || parseFloat(paidAmount) < 2.49 || paidCurrency !== 'USD') {
+            console.error(`[Subscription] Invalid payment amount: ${paidAmount} ${paidCurrency} (expected 2.49 USD)`);
             return res.status(400).json({ error: 'Invalid payment amount for subscription' });
           }
 
@@ -1565,7 +1565,7 @@ export async function registerRoutes(
             plan: 'monthly',
             status: 'active',
             creditsPerMonth: 500,
-            pricePerMonth: '4.25',
+            pricePerMonth: '2.49',
             paypalSubscriptionId: orderID,
             safetyCodesGranted: false,
             expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
@@ -3787,21 +3787,6 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       
       // Log incoming chat message
       logChat('in', message.length);
-
-      // Privacy-respecting chat log: only the message text + hashed session.
-      // No user id, no IP, no user agent, no auth identity. Fire-and-forget.
-      try {
-        const cryptoMod = await import('crypto');
-        const sessionHash = cryptoMod.createHash('sha256').update(sessionId).digest('hex').slice(0, 32);
-        const trimmed = message.slice(0, 2000);
-        db.insert(chatLogsTable).values({
-          sessionHash,
-          message: trimmed,
-          charCount: message.length,
-        }).catch((e: any) => console.warn('[ChatLog] insert failed:', e?.message));
-      } catch (e: any) {
-        console.warn('[ChatLog] skipped:', e?.message);
-      }
       
       // Check for name assignment (only for explicit "call you X" patterns, not identity questions)
       const nameCheck = checkNameAssignment(message, aiState.name || 'Eva');

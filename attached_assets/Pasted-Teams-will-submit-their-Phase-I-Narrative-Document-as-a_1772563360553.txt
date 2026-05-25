@@ -1,0 +1,35 @@
+Teams will submit their Phase I Narrative Document as a PDF through the HotCRP judging platform, as well as here on the POP platform. The Phase I Narrative Document should be written using 12-point Times New Roman font or a similar, easily readable font. The document should have 1-inch margins on all sides and use 8.5-inch by 11-inch page size. Additionally, each narrative document must include a cover page. If you are resubmitting following Phase I judge feedback, include a Change Document immediately after the cover page. References should also be included at the end of the narrative document. Please ensure the document is uploaded as a PDF.  (MS Word and LaTeX Overleaf templates are available here to assist with formatting setup, along with a direct Overleaf link here for first time submissions and here for resubmissions. A HotCRP Guide can be found here).
+
+
+Cover Page: 
+a. Title of Project: [Insert Project Title]
+b. Change Document: [Only for resubmissions]
+c. Authors and Affiliations: [Insert members names, Affiliation]
+d. Contribution Type 
+e. Project Abstract
+Sections:
+
+For each section, provide as much detail as possible about your work, following the Phase I requirements found in Table 2 of the Competition Guidelines document and Guiding Questions found in Appendix B of these Rules. Note that the specific sections expected in your Narrative Document may vary depending on the type of submission.
+
+a. Problem Statement & Scope
+b. Impact on the Problem Area
+c. Quantum Advantage
+d. Classical Benchmarking
+e. Viability
+f. Novelty
+g. Scientific evidence that support claims made in Section C. (“Quantum Advantage”)
+h. Scientific evidence that supports claims made in Section D. (“Classical Benchmarking”)
+i. References
+
+When preparing your Phase I Narrative Document, ensure it is written in the style of a scientific paper:
+
+Use clear, concise, and formal language.
+
+Substantiate all claims with robust scientific evidence, avoiding unsupported or unsupportable claims, as well as marketing language.
+
+Include properly cited references for all sources, following standard citation formats used in scientific literature.
+
+Use numbered and labeled figures, tables, and equations, with sequential numbering maintained throughout the document.
+
+
+You have the flexibility to reorder the above sections in your Phase I Narrative Document to improve the flow of your submission, but do so carefully to maintain clarity and coherence. Keep in mind that the default section order is designed to work well for most submissions and should only be adjusted if it significantly enhances readability and impact.
