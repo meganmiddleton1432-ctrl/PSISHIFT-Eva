@@ -117,11 +117,13 @@ async function buildAll() {
 // off-grid use via ensureLocalModel(), so we don't need to ship it.
 // Backups, escapes, caches, and editor-only assets are dev-time only.
 async function stripDeployOnlyArtifacts() {
+  // DO NOT strip .cache/ — it contains .cache/replit/modules/*.res which
+  // tells the deploy runtime which Nix modules (incl. nodejs-20) to load.
+  // Removing it makes `node` disappear from PATH in the deployed container.
   const paths = [
     "models",
     ".eva-backups",
     ".eva-escapes",
-    ".cache",
     "attached_assets",
     "batch_data",
     "screenshots",
