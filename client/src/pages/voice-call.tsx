@@ -50,6 +50,8 @@ export default function VoiceCall() {
   const [voiceId, setVoiceId] = useState<string>("21m00Tcm4TlvDq8ikWAM");
   const [state, setState] = useState<CallState>("idle");
   const [transcript, setTranscript] = useState<string>("");
+  const [evaCaption, setEvaCaption] = useState<string>("");
+  const [heardSomething, setHeardSomething] = useState(false);
   const [history, setHistory] = useState<Turn[]>([]);
   const [muted, setMuted] = useState(false);
 
@@ -148,6 +150,7 @@ export default function VoiceCall() {
         if (r.isFinal) finalChunk += r[0].transcript;
         else interim += r[0].transcript;
       }
+      if (finalChunk || interim) setHeardSomething(true);
       if (finalChunk) {
         finalBufferRef.current += " " + finalChunk;
         setTranscript(finalBufferRef.current.trim());
@@ -157,19 +160,25 @@ export default function VoiceCall() {
         scheduleEndOfTurn();
       }
     };
+    rec.onaudiostart = () => { console.log("[VoiceCall] mic audio started"); };
+    rec.onspeechstart = () => { console.log("[VoiceCall] speech detected"); setHeardSomething(true); };
     rec.onerror = (e: any) => {
       if (e?.error === "no-speech" || e?.error === "aborted") return;
       console.warn("[VoiceCall] recognition error", e?.error);
+      if (e?.error === "not-allowed" || e?.error === "service-not-allowed") {
+        toast({ title: "Microphone blocked", description: "Allow mic access in your browser settings.", variant: "destructive" });
+      } else if (e?.error === "language-not-supported") {
+        toast({ title: "Language not supported by mic", description: "Your browser cannot recognize that language. Try English or Spanish.", variant: "destructive" });
+      }
     };
     rec.onend = () => {
       if (stateRef.current === "listening" && !mutedRef.current) {
-        safeStartRec();
+        setTimeout(() => safeStartRec(), 150);
       }
     };
     recRef.current = rec;
-    setState("listening");
-    safeStartRec();
-    speakEva(language === "auto"
+    setState("speaking");
+    await speakEva(language === "auto"
       ? "Hi! I'm Eva. What would you like to practice today?"
       : selectedLang.code === "es" ? "¡Hola! Soy Eva, tu tutora. ¿De qué te gustaría hablar hoy?"
       : selectedLang.code === "fr" ? "Salut ! Je suis Eva, ta tutrice. De quoi veux-tu parler aujourd'hui ?"
@@ -183,6 +192,8 @@ export default function VoiceCall() {
       : selectedLang.code === "hi" ? "नमस्ते! मैं इवा हूँ। आज आप किस बारे में बात करना चाहेंगे?"
       : selectedLang.code === "ru" ? "Привет! Я Ева. О чём поговорим сегодня?"
       : "Hi! I'm Eva. What would you like to talk about today?");
+    setState("listening");
+    setTimeout(() => safeStartRec(), 100);
   }
 
   function scheduleEndOfTurn() {
@@ -231,6 +242,7 @@ export default function VoiceCall() {
 
   async function speakEva(text: string) {
     setState("speaking");
+    setEvaCaption(text);
     safeStopRec();
     revokeAudio();
     try {
@@ -240,7 +252,18 @@ export default function VoiceCall() {
         credentials: "include",
         body: JSON.stringify({ text, voiceId, modelId: "eleven_multilingual_v2" }),
       });
-      if (!r.ok) throw new Error("TTS failed");
+      if (!r.ok) {
+        const errText = await r.text().catch(() => "");
+        const isQuota = errText.includes("quota_exceeded") || r.status === 401;
+        if (isQuota) {
+          toast({
+            title: "ElevenLabs out of credits",
+            description: "Eva can still chat in the box below, but cannot speak until credits refresh.",
+            variant: "destructive",
+          });
+        }
+        throw new Error("TTS failed");
+      }
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
       audioUrlRef.current = url;
@@ -259,7 +282,7 @@ export default function VoiceCall() {
       audioRef.current = null;
       if (stateRef.current !== "idle") {
         setState("listening");
-        safeStartRec();
+        setTimeout(() => safeStartRec(), 150);
       }
     }
   }
@@ -275,6 +298,8 @@ export default function VoiceCall() {
     revokeAudio();
     finalBufferRef.current = "";
     setTranscript("");
+    setEvaCaption("");
+    setHeardSomething(false);
   }
 
   const inCall = state !== "idle";
@@ -370,10 +395,27 @@ export default function VoiceCall() {
             </div>
           )}
 
-          {inCall && transcript && (
-            <div className="bg-white/5 rounded-md p-3 mb-3 text-sm text-violet-100 min-h-[3rem]" data-testid="text-transcript">
-              <span className="text-violet-300/60 text-xs mr-2">you:</span>
-              {transcript}
+          {inCall && (state === "speaking" || evaCaption) && (
+            <div className="bg-violet-500/15 border border-violet-400/30 rounded-md p-3 mb-3 text-sm text-violet-50 min-h-[3rem]" data-testid="text-eva-caption">
+              <span className="text-violet-300 text-xs font-medium mr-2">Eva:</span>
+              {evaCaption || "..."}
+            </div>
+          )}
+
+          {inCall && state === "listening" && (
+            <div className="bg-sky-500/10 border border-sky-400/30 rounded-md p-3 mb-3 text-sm text-sky-50 min-h-[3rem]" data-testid="text-transcript">
+              <span className="text-sky-300 text-xs font-medium mr-2">you:</span>
+              {transcript || (
+                <span className="text-sky-200/60 italic">
+                  {heardSomething ? "..." : "Listening, speak now"}
+                </span>
+              )}
+            </div>
+          )}
+
+          {inCall && state === "thinking" && (
+            <div className="bg-amber-500/10 border border-amber-400/30 rounded-md p-3 mb-3 text-sm text-amber-100 min-h-[3rem]" data-testid="text-thinking">
+              <span className="text-amber-300 text-xs font-medium mr-2">Eva is thinking...</span>
             </div>
           )}
 
