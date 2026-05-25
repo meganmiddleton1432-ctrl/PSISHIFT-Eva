@@ -102,6 +102,37 @@ async function buildAll() {
 
   console.log("stripping unused @node-llama-cpp platform binaries...");
   await stripUnusedLlamaBinaries();
+
+  if (process.env.REPLIT_DEPLOYMENT === "1") {
+    console.log("deploy build detected — stripping dev-only workspace artifacts...");
+    await stripDeployOnlyArtifacts();
+  } else {
+    console.log("local build — keeping dev workspace artifacts (models/, caches, backups)");
+  }
+}
+
+// Things present in the dev workspace that should NOT ship in the deploy
+// image. The Phi-3 GGUF model alone is 2.3 GB and auto-downloads on first
+// off-grid use via ensureLocalModel(), so we don't need to ship it.
+// Backups, escapes, caches, and editor-only assets are dev-time only.
+// Gated on REPLIT_DEPLOYMENT so local `npm run build` never touches them.
+async function stripDeployOnlyArtifacts() {
+  const paths = [
+    "models",
+    ".eva-backups",
+    ".eva-escapes",
+    ".cache",
+    "attached_assets",
+    "batch_data",
+    "screenshots",
+    "__pycache__",
+  ];
+  for (const p of paths) {
+    if (existsSync(p)) {
+      console.log(`  removing ${p}/`);
+      await rm(p, { recursive: true, force: true });
+    }
+  }
 }
 
 buildAll().catch((err) => {

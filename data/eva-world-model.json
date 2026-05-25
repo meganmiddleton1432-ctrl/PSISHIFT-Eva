@@ -1,15 +1,15 @@
 {
   "entities": [
     {
-      "id": "ed7c2e89-00cc-41c1-aded-93d7edc20dfe",
-      "name": "feel",
+      "id": "8e4fec70-418a-4312-b084-c02ac756e175",
+      "name": "conscious",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.56
       },
-      "created": 1779684046909,
-      "lastUpdated": 1779684046909,
+      "created": 1779688318689,
+      "lastUpdated": 1779688318689,
       "salience": 0.5
     }
   ],
@@ -18,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779683838414,
+  "lastConsolidation": 1779688139272,
   "totalObservations": 1
 }
