@@ -166,18 +166,36 @@ export default function VoiceCall() {
       return;
     }
     recorderRef.current = recorder;
-    recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data); };
+    recorder.ondataavailable = (ev) => {
+      console.log("[VoiceCall] chunk", ev.data?.size, ev.data?.type);
+      if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
+    };
     recorder.onstop = async () => {
-      const type = mime || "audio/webm";
+      const firstChunk = chunksRef.current[0] as Blob | undefined;
+      const type = mime || firstChunk?.type || "audio/webm";
       const blob = new Blob(chunksRef.current, { type });
+      console.log("[VoiceCall] recording stopped, blob size:", blob.size, "type:", type, "chunks:", chunksRef.current.length);
       chunksRef.current = [];
-      if (blob.size < 800) {
+      if (blob.size < 100) {
+        toast({ title: "Empty recording", description: "Nothing was captured. Hold the mic button longer.", variant: "destructive" });
         setState("listening");
         return;
       }
       await handleAudioBlob(blob, type);
     };
-    recorder.start();
+    recorder.onerror = (ev: any) => {
+      console.warn("[VoiceCall] recorder error", ev?.error);
+      toast({ title: "Recording error", description: String(ev?.error?.message || ev?.error || "unknown"), variant: "destructive" });
+      setState("listening");
+    };
+    try {
+      recorder.start(250);
+    } catch (e: any) {
+      console.warn("[VoiceCall] recorder.start failed", e);
+      toast({ title: "Cannot start recording", description: e?.message ?? "Try again.", variant: "destructive" });
+      return;
+    }
+    console.log("[VoiceCall] recorder started, mime:", mime, "state:", recorder.state);
     setState("recording");
   }
 
@@ -192,12 +210,17 @@ export default function VoiceCall() {
   async function handleAudioBlob(blob: Blob, type: string) {
     setState("thinking");
     try {
-      const ext = type.includes("mp4") ? "mp4" : type.includes("mpeg") ? "mp3" : type.includes("ogg") ? "ogg" : "webm";
+      const ext = type.includes("mp4") ? "m4a" : type.includes("mpeg") ? "mp3" : type.includes("ogg") ? "ogg" : type.includes("wav") ? "wav" : "webm";
       const form = new FormData();
       form.append("audio", blob, `clip.${ext}`);
       if (language !== "auto") form.append("language", selectedLang.whisper);
+      console.log("[VoiceCall] uploading", blob.size, "bytes as", ext);
       const r = await fetch("/api/stt", { method: "POST", credentials: "include", body: form });
-      if (!r.ok) throw new Error(`Transcription failed (${r.status})`);
+      if (!r.ok) {
+        const errBody = await r.text().catch(() => "");
+        console.warn("[VoiceCall] stt error", r.status, errBody);
+        throw new Error(`Transcription failed (${r.status})`);
+      }
       const data = await r.json();
       const userText = String(data?.text || "").trim();
       if (!userText) {
