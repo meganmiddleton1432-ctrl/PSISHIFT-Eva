@@ -617,28 +617,6 @@
     "author": "Eva"
   },
   {
-    "name": "correct_analyze_citations_fixed_debugged",
-    "description": "Analyzes stored citation trail data accurately using defined methods and proper access to memory.",
-    "parameters": {
-      "memoryType": {
-        "type": "string",
-        "required": true,
-        "description": "Type of memory to analyze, e.g., 'semantic'"
-      },
-      "keyword": {
-        "type": "string",
-        "required": true,
-        "description": "Keyword to filter stored citations"
-      }
-    },
-    "code": "const { memoryType, keyword } = __params;\nif (!__state || !__state.memory) {\n  console.log(JSON.stringify({ error: 'Memory state not accessible.' }));\n  return;\n}\n\ntry {\n  const relevantMemories = __state.memory.filter(\n    (memory) => memory.memoryType === memoryType && memory.content.includes(keyword)\n  );\n  const results = relevantMemories.map(mem => ({ content: mem.content, timestamp: mem.timestamp }));\n  console.log(JSON.stringify({ results }));\n} catch (error) {\n  console.log(JSON.stringify({ error: error.message }));\n}",
-    "language": "javascript",
-    "createdAt": "2026-02-11T22:13:05.585Z",
-    "updatedAt": "2026-02-11T22:35:06.105Z",
-    "version": 2,
-    "author": "Eva"
-  },
-  {
     "name": "fetch_university_faculty",
     "description": "Fetches and extracts faculty information from university directories, specifically targeting AI and neuroscience researchers.",
     "parameters": {
@@ -771,6 +749,16 @@
     "code": "const { memoryType, keyword } = __params; console.log('Analyzing with execute_code wrapper...'); const code = `const memories = (globalThis.__state && globalThis.__state.memory) ? globalThis.__state.memory.filter(m => m.type === '${memoryType}' && m.content.includes('${keyword}')) : []; console.log(JSON.stringify({extracted: memories.map(m => m.content)}));`; const result = await execute_code({code, language: 'javascript'}); console.log(result);",
     "language": "typescript",
     "createdAt": "2026-05-25T06:28:43.070Z",
+    "version": 1,
+    "author": "Eva"
+  },
+  {
+    "name": "analyze_citations_v4",
+    "description": "Analyzes stored semantic memories for citation keywords and extracts contributor names using direct state reference.",
+    "parameters": {},
+    "code": "const memoryType = __params.memoryType; const keyword = __params.keyword; const state = globalThis.__state || {}; const memories = (state.memory || []).filter(m => m.type === memoryType && m.content.includes(keyword)); console.log(JSON.stringify({extracted: memories.map(m => m.content).slice(0,5)}));",
+    "language": "javascript",
+    "createdAt": "2026-05-25T10:23:58.943Z",
     "version": 1,
     "author": "Eva"
   }
