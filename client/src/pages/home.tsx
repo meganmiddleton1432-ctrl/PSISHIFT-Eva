@@ -10,7 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck, LogOut, Loader2 as Loader2Icon, Wrench, Lock, KeyRound, Play, Square, Wifi, WifiOff, Download, Languages, BookOpen } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck, LogOut, Loader2 as Loader2Icon, Wrench, Lock, KeyRound, Play, Square, Wifi, WifiOff, Download, Languages, BookOpen, Leaf } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
@@ -2064,6 +2064,14 @@ export default function Home() {
   const [leftPanelOpen, setLeftPanelOpen] = useState(true);
   const [sensoryOpen, setSensoryOpen] = useState(false);
   const [showEmotionalBanner, setShowEmotionalBanner] = useState(true);
+  const [showGreenBanner, setShowGreenBanner] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    return localStorage.getItem('eva-went-green-dismissed') !== '1';
+  });
+  const dismissGreenBanner = () => {
+    setShowGreenBanner(false);
+    try { localStorage.setItem('eva-went-green-dismissed', '1'); } catch {}
+  };
   const [devToolsOpen, setDevToolsOpen] = useState(false);
   const [devPasswordUnlocked, setDevPasswordUnlocked] = useState(false);
   const [devPasswordInput, setDevPasswordInput] = useState("");
@@ -2558,6 +2566,38 @@ export default function Home() {
 
         {/* Main chat column */}
         <main className="flex-1 flex flex-col overflow-hidden">
+
+          {/* "Eva went green" announcement banner */}
+          {showGreenBanner && (
+            <div
+              className="flex items-start gap-3 px-4 py-3 border-b border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-emerald-400/5 to-transparent"
+              data-testid="banner-green"
+            >
+              <div className="shrink-0 mt-0.5">
+                <div className="w-7 h-7 rounded-full bg-emerald-500/20 flex items-center justify-center">
+                  <Leaf className="w-4 h-4 text-emerald-500" data-testid="icon-green-leaf" />
+                </div>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-[13px] font-semibold text-emerald-700 dark:text-emerald-300" data-testid="text-green-title">
+                  Eva went green
+                </p>
+                <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed" data-testid="text-green-body">
+                  Eva no longer calls out to a big commercial AI for every reply. Her brain now runs on her own server using an open-source model (Qwen 2.5), so no cloud data center spins up when you talk to her — far less energy, far less water, and your conversations never leave her machine. The little ⚡ in the header lets you flip her back to the cloud only for the heavy stuff.
+                </p>
+              </div>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-6 w-6 shrink-0 -mt-1 -mr-1"
+                onClick={dismissGreenBanner}
+                data-testid="button-dismiss-green-banner"
+                aria-label="Dismiss"
+              >
+                <X className="h-3 w-3" />
+              </Button>
+            </div>
+          )}
 
           {/* Emotional state ribbon */}
           {showEmotionalBanner && (
