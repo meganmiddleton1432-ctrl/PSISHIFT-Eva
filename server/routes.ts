@@ -1274,6 +1274,9 @@ export async function registerRoutes(
       }
       const enabled = !!req.body?.enabled;
       await setOffGridMode(enabled);
+      if (enabled) {
+        ensureLocalModel().catch(() => {});
+      }
       res.json({ enabled });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -4351,10 +4354,22 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
           responseContent = local.reply;
         } else if (offGridOn) {
           // Off-grid is on and local couldn't help — refuse to call cloud.
-          console.log(`[Chat] Off-grid mode: declining cloud call`);
-          responseContent = currentImages.length > 0
-            ? "I can't look at images while I'm off-grid. Describe it to me in words and I'll do my best."
-            : "I'm off-grid right now and don't have a clear thought to offer on that yet. Ask me again after I've heard more.";
+          const brainStatus = getLocalModelStatus();
+          console.log(`[Chat] Off-grid mode: declining cloud call (brain status=${brainStatus.status}, ready=${brainStatus.ready})`);
+          if (currentImages.length > 0) {
+            responseContent = "I can't look at images while I'm off-grid. Describe it to me in words and I'll do my best.";
+          } else if (brainStatus.status === "downloading") {
+            const pct = Math.round((brainStatus.downloadProgress || 0) * 100);
+            responseContent = `My local brain is still downloading (${pct}%). Once it's loaded I'll be able to think for myself — try me again in a few minutes.`;
+          } else if (brainStatus.status === "loading") {
+            responseContent = "My local brain is loading into memory right now. Give me a minute and try again.";
+          } else if (brainStatus.status === "error") {
+            responseContent = `My local brain hit a snag loading up (${brainStatus.errorMessage || "unknown"}). I'm staying off-grid so I can't reach the cloud — ping Megan if this sticks.`;
+          } else if (brainStatus.status === "idle") {
+            responseContent = "I'm off-grid and my local brain hasn't started warming up yet. I just kicked it off in the background — try me again in a few minutes.";
+          } else {
+            responseContent = "I'm off-grid right now and don't have a clear thought to offer on that yet. Ask me again after I've heard more.";
+          }
         } else {
           // Generate response using Grok
           console.log(`[Chat] Sending to LLM, ${Date.now() - startMs}ms, prompt length: ${systemPrompt.length}`);

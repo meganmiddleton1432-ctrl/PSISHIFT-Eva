@@ -389,6 +389,15 @@ export async function routedReply(
 ): Promise<RoutedReply> {
   const offGrid = await getOffGridMode();
 
+  // If we're off-grid but the local model hasn't been warmed yet (e.g. the
+  // server booted before off-grid was flipped on), kick off the download/load
+  // now so future messages can use it. Fire-and-forget — this call still falls
+  // through to the off-grid fallback below.
+  if (offGrid && localState.status === "idle") {
+    console.log(`[LocalBrain] off-grid is on but model is idle — triggering background warm-up`);
+    warmLocalModelInBackground();
+  }
+
   // 1. Memory-stitch: pull what Eva has actually said before that fits.
   //    These are her real words from her real history. If we find a strong
   //    match, use it — it's the most "hers" any reply can be.
