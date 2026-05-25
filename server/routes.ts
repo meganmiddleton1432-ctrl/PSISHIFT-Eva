@@ -2972,6 +2972,38 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       }
     });
 
+    const sttUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
+    app.post('/api/stt', isAuthenticated, sttUpload.single('audio'), async (req: any, res) => {
+      try {
+        const uid = req.user?.claims?.sub || 'anon';
+        if (!ttsTake(uid)) return res.status(429).json({ error: 'Too many requests' });
+        const file = req.file;
+        if (!file) return res.status(400).json({ error: 'audio file required' });
+        const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+        if (!apiKey) return res.status(503).json({ error: 'STT not configured' });
+        const lang = typeof req.body?.language === 'string' ? req.body.language : undefined;
+        const form = new FormData();
+        const ext = (file.originalname || 'audio.webm').split('.').pop() || 'webm';
+        const blob = new Blob([file.buffer], { type: file.mimetype || 'audio/webm' });
+        form.append('file', blob, `audio.${ext}`);
+        form.append('model', 'whisper-1');
+        if (lang && lang !== 'auto') form.append('language', lang);
+        const upstream = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${apiKey}` },
+          body: form as any,
+        });
+        if (!upstream.ok) {
+          const errText = await upstream.text();
+          return res.status(upstream.status).json({ error: errText.slice(0, 500) });
+        }
+        const data = await upstream.json() as { text?: string };
+        res.json({ text: String(data?.text || '').trim() });
+      } catch (e: any) {
+        res.status(500).json({ error: e?.message ?? 'stt failed' });
+      }
+    });
+
     app.get('/api/tts/elevenlabs/voices', isAuthenticated, async (_req: any, res) => {
       try {
         const apiKey = process.env.ELEVENLABS_API_KEY;

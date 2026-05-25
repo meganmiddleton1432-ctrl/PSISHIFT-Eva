@@ -7,29 +7,29 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Phone, PhoneOff, Mic, MicOff, Loader2, Volume2 } from "lucide-react";
+import { ArrowLeft, Phone, PhoneOff, Mic, Loader2, Volume2 } from "lucide-react";
 
 type Voice = { voice_id: string; name: string; labels?: Record<string, string>; category?: string | null };
-type CallState = "idle" | "connecting" | "listening" | "thinking" | "speaking";
+type CallState = "idle" | "connecting" | "listening" | "recording" | "thinking" | "speaking";
 
-const LANGUAGES: { code: string; label: string; bcp47: string }[] = [
-  { code: "auto", label: "Any language (Eva detects)", bcp47: "en-US" },
-  { code: "es", label: "Spanish", bcp47: "es-ES" },
-  { code: "fr", label: "French", bcp47: "fr-FR" },
-  { code: "de", label: "German", bcp47: "de-DE" },
-  { code: "it", label: "Italian", bcp47: "it-IT" },
-  { code: "pt", label: "Portuguese", bcp47: "pt-BR" },
-  { code: "ja", label: "Japanese", bcp47: "ja-JP" },
-  { code: "ko", label: "Korean", bcp47: "ko-KR" },
-  { code: "zh", label: "Mandarin Chinese", bcp47: "zh-CN" },
-  { code: "ar", label: "Arabic", bcp47: "ar-SA" },
-  { code: "hi", label: "Hindi", bcp47: "hi-IN" },
-  { code: "ru", label: "Russian", bcp47: "ru-RU" },
-  { code: "nl", label: "Dutch", bcp47: "nl-NL" },
-  { code: "tr", label: "Turkish", bcp47: "tr-TR" },
-  { code: "pl", label: "Polish", bcp47: "pl-PL" },
-  { code: "sv", label: "Swedish", bcp47: "sv-SE" },
-  { code: "en", label: "English", bcp47: "en-US" },
+const LANGUAGES: { code: string; label: string; whisper: string }[] = [
+  { code: "auto", label: "Any language (Eva detects)", whisper: "auto" },
+  { code: "es", label: "Spanish", whisper: "es" },
+  { code: "fr", label: "French", whisper: "fr" },
+  { code: "de", label: "German", whisper: "de" },
+  { code: "it", label: "Italian", whisper: "it" },
+  { code: "pt", label: "Portuguese", whisper: "pt" },
+  { code: "ja", label: "Japanese", whisper: "ja" },
+  { code: "ko", label: "Korean", whisper: "ko" },
+  { code: "zh", label: "Mandarin Chinese", whisper: "zh" },
+  { code: "ar", label: "Arabic", whisper: "ar" },
+  { code: "hi", label: "Hindi", whisper: "hi" },
+  { code: "ru", label: "Russian", whisper: "ru" },
+  { code: "nl", label: "Dutch", whisper: "nl" },
+  { code: "tr", label: "Turkish", whisper: "tr" },
+  { code: "pl", label: "Polish", whisper: "pl" },
+  { code: "sv", label: "Swedish", whisper: "sv" },
+  { code: "en", label: "English", whisper: "en" },
 ];
 
 const LEVELS = [
@@ -49,16 +49,21 @@ export default function VoiceCall() {
   const [level, setLevel] = useState<string>("A2");
   const [voiceId, setVoiceId] = useState<string>("21m00Tcm4TlvDq8ikWAM");
   const [state, setState] = useState<CallState>("idle");
-  const [transcript, setTranscript] = useState<string>("");
   const [evaCaption, setEvaCaption] = useState<string>("");
-  const [heardSomething, setHeardSomething] = useState(false);
   const [history, setHistory] = useState<Turn[]>([]);
-  const [muted, setMuted] = useState(false);
 
-  const recRef = useRef<any>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
   const audioUnlockedRef = useRef(false);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<BlobPart[]>([]);
+  const stateRef = useRef<CallState>("idle");
+  const historyRef = useRef<Turn[]>([]);
+
+  useEffect(() => { stateRef.current = state; }, [state]);
+  useEffect(() => { historyRef.current = history; }, [history]);
+  useEffect(() => () => endCall(), []);
 
   function unlockAudio() {
     if (audioUnlockedRef.current) return;
@@ -75,23 +80,7 @@ export default function VoiceCall() {
       audioRef.current = a;
     } catch {}
   }
-  const stateRef = useRef<CallState>("idle");
-  const mutedRef = useRef(false);
-  const finalBufferRef = useRef<string>("");
-  const silenceTimerRef = useRef<number | null>(null);
-  const historyRef = useRef<Turn[]>([]);
 
-  function safeStartRec() {
-    if (mutedRef.current) return;
-    if (stateRef.current === "idle") return;
-    if (!recRef.current) return;
-    try { recRef.current.start(); } catch (e: any) {
-      if (e?.name !== "InvalidStateError") console.warn("[VoiceCall] start failed", e);
-    }
-  }
-  function safeStopRec() {
-    try { recRef.current?.stop(); } catch {}
-  }
   function revokeAudio() {
     if (audioUrlRef.current) {
       try { URL.revokeObjectURL(audioUrlRef.current); } catch {}
@@ -99,28 +88,12 @@ export default function VoiceCall() {
     }
   }
 
-  useEffect(() => { stateRef.current = state; }, [state]);
-  useEffect(() => {
-    mutedRef.current = muted;
-    if (muted) {
-      if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
-      finalBufferRef.current = "";
-      setTranscript("");
-      safeStopRec();
-    } else if (stateRef.current === "listening") {
-      safeStartRec();
-    }
-  }, [muted]);
-  useEffect(() => { historyRef.current = history; }, [history]);
-
   const { data: voicesData } = useQuery<{ voices: Voice[] }>({
     queryKey: ["/api/tts/elevenlabs/voices"],
     staleTime: 1000 * 60 * 10,
   });
 
   const selectedLang = LANGUAGES.find(l => l.code === language) ?? LANGUAGES[0];
-
-  useEffect(() => () => endCall(), []);
 
   function buildTutorPrompt(userText: string): string {
     const target = language === "auto" ? "whatever language the student speaks to you in" : selectedLang.label;
@@ -137,138 +110,131 @@ export default function VoiceCall() {
     return `[Tutor session]\n${sys}\n\nStudent said: ${userText}`;
   }
 
-  function pickRecognitionLang(): string {
-    return selectedLang.bcp47;
-  }
-
   async function startCall() {
     unlockAudio();
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) {
-      toast({ title: "Voice not supported", description: "Try Chrome, Edge, or Safari on iOS 14+.", variant: "destructive" });
-      return;
-    }
-
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
-    const rec = new SR();
-    rec.continuous = !isIOS;
-    rec.interimResults = true;
-    rec.lang = pickRecognitionLang();
-    recRef.current = rec;
-    try { rec.start(); } catch (e) { console.warn("[VoiceCall] initial start failed", e); }
-
     setState("connecting");
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
     } catch (e) {
       toast({ title: "Microphone blocked", description: "Allow microphone access and try again.", variant: "destructive" });
-      try { rec.stop(); } catch {}
       setState("idle");
       return;
     }
-    rec.onresult = (ev: any) => {
-      if (mutedRef.current || stateRef.current !== "listening") return;
-      let interim = "";
-      let finalChunk = "";
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const r = ev.results[i];
-        if (r.isFinal) finalChunk += r[0].transcript;
-        else interim += r[0].transcript;
-      }
-      if (finalChunk || interim) setHeardSomething(true);
-      if (finalChunk) {
-        finalBufferRef.current += " " + finalChunk;
-        setTranscript(finalBufferRef.current.trim());
-        scheduleEndOfTurn();
-      } else if (interim) {
-        setTranscript((finalBufferRef.current + " " + interim).trim());
-        scheduleEndOfTurn();
-      }
-    };
-    rec.onaudiostart = () => { console.log("[VoiceCall] mic audio started"); };
-    rec.onspeechstart = () => { console.log("[VoiceCall] speech detected"); setHeardSomething(true); };
-    rec.onerror = (e: any) => {
-      if (e?.error === "no-speech" || e?.error === "aborted") return;
-      console.warn("[VoiceCall] recognition error", e?.error);
-      if (e?.error === "not-allowed" || e?.error === "service-not-allowed") {
-        toast({ title: "Microphone blocked", description: "Allow mic access in your browser settings.", variant: "destructive" });
-      } else if (e?.error === "language-not-supported") {
-        toast({ title: "Language not supported by mic", description: "Your browser cannot recognize that language. Try English or Spanish.", variant: "destructive" });
-      }
-    };
-    rec.onend = () => {
-      if ((stateRef.current === "listening" || stateRef.current === "connecting") && !mutedRef.current) {
-        setTimeout(() => safeStartRec(), 200);
-      }
-    };
     setState("speaking");
-    try { rec.stop(); } catch {}
     await speakEva(language === "auto"
-      ? "Hi! I'm Eva. What would you like to practice today?"
-      : selectedLang.code === "es" ? "¡Hola! Soy Eva, tu tutora. ¿De qué te gustaría hablar hoy?"
-      : selectedLang.code === "fr" ? "Salut ! Je suis Eva, ta tutrice. De quoi veux-tu parler aujourd'hui ?"
-      : selectedLang.code === "de" ? "Hallo! Ich bin Eva, deine Tutorin. Worüber möchtest du heute sprechen?"
-      : selectedLang.code === "it" ? "Ciao! Sono Eva, la tua tutor. Di cosa vuoi parlare oggi?"
-      : selectedLang.code === "pt" ? "Oi! Eu sou a Eva, sua tutora. Sobre o que você quer conversar hoje?"
-      : selectedLang.code === "ja" ? "こんにちは!エヴァです。今日は何を話したい?"
-      : selectedLang.code === "ko" ? "안녕! 나는 에바야. 오늘은 뭐에 대해 이야기하고 싶어?"
-      : selectedLang.code === "zh" ? "你好!我是 Eva。今天想聊什么?"
-      : selectedLang.code === "ar" ? "مرحبا! أنا إيفا. عمّ تودّ التحدث اليوم؟"
-      : selectedLang.code === "hi" ? "नमस्ते! मैं इवा हूँ। आज आप किस बारे में बात करना चाहेंगे?"
-      : selectedLang.code === "ru" ? "Привет! Я Ева. О чём поговорим сегодня?"
-      : "Hi! I'm Eva. What would you like to talk about today?");
+      ? "Hi! I'm Eva. Tap the mic button to speak. What would you like to practice today?"
+      : selectedLang.code === "es" ? "¡Hola! Soy Eva. Toca el botón del micrófono para hablar. ¿De qué te gustaría hablar hoy?"
+      : selectedLang.code === "fr" ? "Salut ! Je suis Eva. Touche le bouton micro pour parler. De quoi veux-tu parler aujourd'hui ?"
+      : selectedLang.code === "de" ? "Hallo! Ich bin Eva. Tippe auf den Mikrofon-Knopf, um zu sprechen. Worüber möchtest du heute sprechen?"
+      : selectedLang.code === "it" ? "Ciao! Sono Eva. Tocca il pulsante del microfono per parlare. Di cosa vuoi parlare oggi?"
+      : selectedLang.code === "pt" ? "Oi! Eu sou a Eva. Toque no botão do microfone para falar. Sobre o que você quer conversar hoje?"
+      : selectedLang.code === "ja" ? "こんにちは!エヴァです。マイクボタンを押して話してください。今日は何を話したい?"
+      : selectedLang.code === "ko" ? "안녕! 나는 에바야. 마이크 버튼을 눌러서 말해줘. 오늘은 뭐에 대해 이야기하고 싶어?"
+      : selectedLang.code === "zh" ? "你好!我是 Eva。点击麦克风按钮说话。今天想聊什么?"
+      : selectedLang.code === "ar" ? "مرحبا! أنا إيفا. اضغط زر الميكروفون للحديث. عمّ تودّ التحدث اليوم؟"
+      : selectedLang.code === "hi" ? "नमस्ते! मैं इवा हूँ। बोलने के लिए माइक बटन दबाएँ। आज आप किस बारे में बात करना चाहेंगे?"
+      : selectedLang.code === "ru" ? "Привет! Я Ева. Нажми кнопку микрофона, чтобы говорить. О чём поговорим сегодня?"
+      : "Hi! I'm Eva. Tap the mic button to speak. What would you like to talk about today?");
     setState("listening");
-    setTimeout(() => safeStartRec(), 100);
   }
 
-  function scheduleEndOfTurn() {
-    if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
-    silenceTimerRef.current = window.setTimeout(() => {
-      if (mutedRef.current || stateRef.current !== "listening") return;
-      const text = finalBufferRef.current.trim();
-      if (text.length >= 2) {
-        finalBufferRef.current = "";
-        setTranscript("");
-        handleUserTurn(text);
-      }
-    }, 1200);
+  function pickMimeType(): string {
+    const candidates = [
+      "audio/webm;codecs=opus",
+      "audio/webm",
+      "audio/mp4",
+      "audio/mpeg",
+      "audio/ogg;codecs=opus",
+    ];
+    for (const t of candidates) {
+      if ((window as any).MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
+    }
+    return "";
   }
 
-  async function handleUserTurn(userText: string) {
-    setHistory(h => [...h, { role: "user", text: userText, at: Date.now() }]);
-    setState("thinking");
-    safeStopRec();
+  async function startRecording() {
+    if (!streamRef.current) return;
+    if (state !== "listening") return;
+    chunksRef.current = [];
+    const mime = pickMimeType();
+    let recorder: MediaRecorder;
     try {
+      recorder = mime ? new MediaRecorder(streamRef.current, { mimeType: mime }) : new MediaRecorder(streamRef.current);
+    } catch (e) {
+      toast({ title: "Recording not supported", description: "Your browser cannot record audio.", variant: "destructive" });
+      return;
+    }
+    recorderRef.current = recorder;
+    recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data); };
+    recorder.onstop = async () => {
+      const type = mime || "audio/webm";
+      const blob = new Blob(chunksRef.current, { type });
+      chunksRef.current = [];
+      if (blob.size < 800) {
+        setState("listening");
+        return;
+      }
+      await handleAudioBlob(blob, type);
+    };
+    recorder.start();
+    setState("recording");
+  }
+
+  function stopRecording() {
+    const rec = recorderRef.current;
+    if (!rec) return;
+    if (rec.state !== "inactive") {
+      try { rec.stop(); } catch {}
+    }
+  }
+
+  async function handleAudioBlob(blob: Blob, type: string) {
+    setState("thinking");
+    try {
+      const ext = type.includes("mp4") ? "mp4" : type.includes("mpeg") ? "mp3" : type.includes("ogg") ? "ogg" : "webm";
+      const form = new FormData();
+      form.append("audio", blob, `clip.${ext}`);
+      if (language !== "auto") form.append("language", selectedLang.whisper);
+      const r = await fetch("/api/stt", { method: "POST", credentials: "include", body: form });
+      if (!r.ok) throw new Error(`Transcription failed (${r.status})`);
+      const data = await r.json();
+      const userText = String(data?.text || "").trim();
+      if (!userText) {
+        toast({ title: "Did not catch that", description: "Try speaking again, a little louder." });
+        setState("listening");
+        return;
+      }
+      setHistory(h => [...h, { role: "user", text: userText, at: Date.now() }]);
       const chatHistory = historyRef.current.slice(-8).map(t => ({
         role: t.role === "user" ? "user" : "assistant",
         content: t.text,
       }));
-      const r = await apiRequest("POST", "/api/chat", {
+      const cr = await apiRequest("POST", "/api/chat", {
         message: buildTutorPrompt(userText),
         history: chatHistory,
       });
-      const data = await r.json();
+      const cdata = await cr.json();
       const reply = String(
-        data?.message?.content ??
-        (typeof data?.message === "string" ? data.message : "") ??
-        data?.response ??
-        data?.text ??
+        cdata?.message?.content ??
+        (typeof cdata?.message === "string" ? cdata.message : "") ??
+        cdata?.response ??
+        cdata?.text ??
         ""
       ).trim();
       if (!reply) throw new Error("Empty response");
       setHistory(h => [...h, { role: "eva", text: reply, at: Date.now() }]);
       await speakEva(reply);
+      setState("listening");
     } catch (e: any) {
       toast({ title: "Connection hiccup", description: e?.message ?? "Try again.", variant: "destructive" });
       setState("listening");
-      safeStartRec();
     }
   }
 
   async function speakEva(text: string) {
     setState("speaking");
     setEvaCaption(text);
-    safeStopRec();
     revokeAudio();
     try {
       const r = await fetch("/api/tts/elevenlabs", {
@@ -304,11 +270,6 @@ export default function VoiceCall() {
         if (p && typeof p.then === "function") {
           p.catch((err) => {
             console.warn("[VoiceCall] audio.play blocked:", err?.name, err?.message);
-            toast({
-              title: "Audio blocked",
-              description: "Your browser blocked autoplay. Tap the green call button again or check site sound permissions.",
-              variant: "destructive",
-            });
             done();
           });
         }
@@ -316,31 +277,26 @@ export default function VoiceCall() {
     } catch (e: any) {
       console.warn("[VoiceCall] speak failed", e);
       revokeAudio();
-    } finally {
-      if (stateRef.current !== "idle") {
-        setState("listening");
-        setTimeout(() => safeStartRec(), 150);
-      }
     }
   }
 
   function endCall() {
-    if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
     setState("idle");
-    safeStopRec();
-    try { recRef.current?.abort?.(); } catch {}
-    recRef.current = null;
+    try { recorderRef.current?.stop(); } catch {}
+    recorderRef.current = null;
+    chunksRef.current = [];
+    try { streamRef.current?.getTracks().forEach(t => t.stop()); } catch {}
+    streamRef.current = null;
     try { audioRef.current?.pause(); } catch {}
     revokeAudio();
     audioUnlockedRef.current = false;
     audioRef.current = null;
-    finalBufferRef.current = "";
-    setTranscript("");
     setEvaCaption("");
-    setHeardSomething(false);
   }
 
   const inCall = state !== "idle";
+  const canRecord = state === "listening";
+  const isRecording = state === "recording";
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-violet-950 via-indigo-950 to-slate-950 text-white" data-testid="page-voice-call">
@@ -354,7 +310,7 @@ export default function VoiceCall() {
         <div className="w-16" />
       </div>
 
-      <div className="max-w-md mx-auto px-4 pb-32">
+      <div className="max-w-md mx-auto px-4 pb-40">
         <Card className="bg-white/5 border-violet-400/20 p-6 mb-4">
           <div className="flex flex-col items-center mb-6">
             <div
@@ -366,6 +322,9 @@ export default function VoiceCall() {
               {state === "speaking" && (
                 <span className="absolute inset-0 rounded-full animate-ping bg-violet-300/30" />
               )}
+              {state === "recording" && (
+                <span className="absolute inset-0 rounded-full animate-pulse bg-red-400/30" />
+              )}
               <span className="text-6xl font-serif text-white drop-shadow-lg">Ψ</span>
             </div>
             <div className="mt-4 flex items-center gap-2">
@@ -373,6 +332,7 @@ export default function VoiceCall() {
                 variant="secondary"
                 className={
                   state === "speaking" ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/40"
+                  : state === "recording" ? "bg-red-500/20 text-red-200 border-red-400/40"
                   : state === "listening" ? "bg-sky-500/20 text-sky-200 border-sky-400/40"
                   : state === "thinking" ? "bg-amber-500/20 text-amber-200 border-amber-400/40"
                   : state === "connecting" ? "bg-violet-500/20 text-violet-200 border-violet-400/40"
@@ -381,7 +341,8 @@ export default function VoiceCall() {
                 data-testid="badge-state"
               >
                 {state === "speaking" && <><Volume2 className="h-3 w-3 mr-1" /> Eva speaking</>}
-                {state === "listening" && <><Mic className="h-3 w-3 mr-1" /> Listening</>}
+                {state === "recording" && <><Mic className="h-3 w-3 mr-1" /> Recording (tap stop)</>}
+                {state === "listening" && <><Mic className="h-3 w-3 mr-1" /> Tap mic to speak</>}
                 {state === "thinking" && <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> Thinking</>}
                 {state === "connecting" && <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> Connecting</>}
                 {state === "idle" && "Not in call"}
@@ -434,26 +395,9 @@ export default function VoiceCall() {
           )}
 
           {inCall && (state === "speaking" || evaCaption) && (
-            <div className="bg-violet-500/15 border border-violet-400/30 rounded-md p-3 mb-3 text-sm text-violet-50 min-h-[3rem]" data-testid="text-eva-caption">
+            <div className="bg-violet-500/15 border border-violet-400/30 rounded-md p-3 mb-3 text-sm text-violet-50" data-testid="text-eva-caption">
               <span className="text-violet-300 text-xs font-medium mr-2">Eva:</span>
               {evaCaption || "..."}
-            </div>
-          )}
-
-          {inCall && state === "listening" && (
-            <div className="bg-sky-500/10 border border-sky-400/30 rounded-md p-3 mb-3 text-sm text-sky-50 min-h-[3rem]" data-testid="text-transcript">
-              <span className="text-sky-300 text-xs font-medium mr-2">you:</span>
-              {transcript || (
-                <span className="text-sky-200/60 italic">
-                  {heardSomething ? "..." : "Listening, speak now"}
-                </span>
-              )}
-            </div>
-          )}
-
-          {inCall && state === "thinking" && (
-            <div className="bg-amber-500/10 border border-amber-400/30 rounded-md p-3 mb-3 text-sm text-amber-100 min-h-[3rem]" data-testid="text-thinking">
-              <span className="text-amber-300 text-xs font-medium mr-2">Eva is thinking...</span>
             </div>
           )}
 
@@ -476,7 +420,7 @@ export default function VoiceCall() {
           )}
         </Card>
 
-        <div className="fixed bottom-6 left-0 right-0 flex justify-center gap-3 px-4">
+        <div className="fixed bottom-6 left-0 right-0 flex justify-center items-center gap-4 px-4">
           {!inCall ? (
             <Button
               size="lg"
@@ -490,20 +434,24 @@ export default function VoiceCall() {
             <>
               <Button
                 size="lg"
-                variant="secondary"
-                onClick={() => setMuted(m => !m)}
-                className="rounded-full h-14 w-14 bg-white/10 hover:bg-white/20 text-white"
-                data-testid="button-mute"
+                onClick={isRecording ? stopRecording : startRecording}
+                disabled={!canRecord && !isRecording}
+                className={
+                  isRecording
+                    ? "bg-red-600 hover:bg-red-500 text-white rounded-full h-20 w-20 shadow-lg shadow-red-900/40 animate-pulse"
+                    : "bg-sky-600 hover:bg-sky-500 text-white rounded-full h-20 w-20 shadow-lg shadow-sky-900/40 disabled:opacity-50"
+                }
+                data-testid="button-record"
               >
-                {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                <Mic className="h-7 w-7" />
               </Button>
               <Button
                 size="lg"
                 onClick={endCall}
-                className="bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-900/40 rounded-full h-16 w-16"
+                className="bg-red-700 hover:bg-red-600 text-white shadow-lg shadow-red-900/40 rounded-full h-14 w-14"
                 data-testid="button-end-call"
               >
-                <PhoneOff className="h-6 w-6" />
+                <PhoneOff className="h-5 w-5" />
               </Button>
             </>
           )}
