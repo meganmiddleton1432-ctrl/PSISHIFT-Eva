@@ -32,6 +32,7 @@ import ConlangRooms from "@/pages/conlang-rooms";
 import Glyph from "@/pages/glyph";
 import Notebook from "@/pages/notebook";
 import DopamineQuest from "@/pages/dopamine-quest";
+import VoiceCall from "@/pages/voice-call";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
 import { Zap, LogOut, Loader2, Languages, Sparkles } from "lucide-react";
@@ -56,6 +57,7 @@ function Router() {
       <Route path="/experiments" component={Experiments} />
       <Route path="/poc" component={PoC} />
       <Route path="/conlang" component={ConlangPage} />
+      <Route path="/voice-call" component={VoiceCall} />
       {/* /conlang-studio, /conlang-keyboard, /conlang-voice, /notebook are
           handled by PublicRouter so they render WITHOUT the PSISHIFT login
           wall — see PUBLIC_PATHS above. They are intentionally not listed

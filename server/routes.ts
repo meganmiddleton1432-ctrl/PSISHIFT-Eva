@@ -2928,6 +2928,75 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       }
     });
 
+    app.post('/api/tts/elevenlabs', isAuthenticated, async (req: any, res) => {
+      try {
+        const uid = req.user?.claims?.sub || 'anon';
+        if (!ttsTake(uid)) {
+          return res.status(429).json({ error: 'Too many TTS requests, slow down a moment.' });
+        }
+        const text = String(req.body?.text ?? '').trim();
+        if (!text) return res.status(400).json({ error: 'text required' });
+        if (text.length > 4000) return res.status(400).json({ error: 'text too long (max 4000 chars)' });
+        const apiKey = process.env.ELEVENLABS_API_KEY;
+        if (!apiKey) return res.status(503).json({ error: 'ElevenLabs not configured' });
+        const voiceId = String(req.body?.voiceId ?? '21m00Tcm4TlvDq8ikWAM');
+        const modelId = String(req.body?.modelId ?? 'eleven_multilingual_v2');
+        const upstream = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?optimize_streaming_latency=2&output_format=mp3_44100_128`, {
+          method: 'POST',
+          headers: {
+            'xi-api-key': apiKey,
+            'Content-Type': 'application/json',
+            'Accept': 'audio/mpeg',
+          },
+          body: JSON.stringify({
+            text,
+            model_id: modelId,
+            voice_settings: {
+              stability: 0.45,
+              similarity_boost: 0.75,
+              style: 0.35,
+              use_speaker_boost: true,
+            },
+          }),
+        });
+        if (!upstream.ok) {
+          const errText = await upstream.text();
+          return res.status(upstream.status).json({ error: errText.slice(0, 500) });
+        }
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('Cache-Control', 'no-store');
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        res.send(buf);
+      } catch (e: any) {
+        res.status(500).json({ error: e?.message ?? 'tts failed' });
+      }
+    });
+
+    app.get('/api/tts/elevenlabs/voices', isAuthenticated, async (_req: any, res) => {
+      try {
+        const apiKey = process.env.ELEVENLABS_API_KEY;
+        if (!apiKey) return res.status(503).json({ error: 'ElevenLabs not configured' });
+        const upstream = await fetch('https://api.elevenlabs.io/v1/voices', {
+          headers: { 'xi-api-key': apiKey },
+        });
+        if (!upstream.ok) {
+          const errText = await upstream.text();
+          return res.status(upstream.status).json({ error: errText.slice(0, 500) });
+        }
+        const data = await upstream.json();
+        const voices = (data?.voices ?? []).map((v: any) => ({
+          voice_id: v.voice_id,
+          name: v.name,
+          labels: v.labels ?? {},
+          preview_url: v.preview_url ?? null,
+          category: v.category ?? null,
+        }));
+        res.json({ voices });
+      } catch (e: any) {
+        res.status(500).json({ error: e?.message ?? 'voices fetch failed' });
+      }
+    });
+
     app.post('/api/studio/conlang/reset', (_req, res) => {
       try { res.json(resetStudio()); }
       catch (e: any) { res.status(500).json({ error: e.message }); }
