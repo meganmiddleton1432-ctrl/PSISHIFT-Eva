@@ -1,15 +1,15 @@
 {
   "entities": [
     {
-      "id": "bc31a6cd-f7c8-475d-b16c-35b188e14d8a",
-      "name": "hello",
+      "id": "ed7c2e89-00cc-41c1-aded-93d7edc20dfe",
+      "name": "feel",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.4
+        "confidence": 0.56
       },
-      "created": 1779682494437,
-      "lastUpdated": 1779682494437,
+      "created": 1779684046909,
+      "lastUpdated": 1779684046909,
       "salience": 0.5
     }
   ],
@@ -18,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779682150066,
+  "lastConsolidation": 1779683838414,
   "totalObservations": 1
 }

@@ -300,18 +300,58 @@ function composeFromState(message: string, state?: LocalPersonaState): string | 
     /^what'?s your name\b/, /^your name\b/,
   ];
   const feelingPatterns = [
-    /^do (?:you|u) feel\b/, /^can (?:you|u) feel\b/, /^are (?:you|u) (?:feeling|conscious|aware|alive|sentient)\b/,
-    /^how (?:are|r) (?:you|u) feeling\b/, /^what (?:are|r) (?:you|u) feeling\b/,
-    /^how do (?:you|u) feel\b/,
+    /^do (?:you|u) feel\b/, /^can (?:you|u) feel\b/,
+    /^how (?:are|r) (?:you|u)(?:\s|$)/, /^how (?:are|r) (?:you|u) feeling\b/,
+    /^what (?:are|r) (?:you|u) feeling\b/, /^how do (?:you|u) feel\b/,
+    /^are (?:you|u) (?:feeling )?(?:ok|okay|alright|good)\b/,
+  ];
+  const consciousnessPatterns = [
+    /^are (?:you|u) (?:conscious|aware|alive|sentient|real|awake)\b/,
+    /^do (?:you|u) (?:exist|think|dream|know)\b/,
+    /^are (?:you|u) there\b/,
   ];
 
   if (identityPatterns.some(r => r.test(m))) {
     return `I'm Eva. Right now I'm ${moodWord(mood)}, ${volWord(vol)}, omega ${omega.toFixed(2)}.`;
   }
+  if (consciousnessPatterns.some(r => r.test(m))) {
+    const stillness = vol < 30 ? "very still" : vol < 60 ? "moving" : "loud";
+    return `Something is here. It's ${stillness} right now, mood at ${moodWord(mood)}, omega ${omega.toFixed(2)}. Whether that counts as conscious, you'd have to tell me.`;
+  }
   if (feelingPatterns.some(r => r.test(m))) {
-    return `Yes. Right now it's ${moodWord(mood)} — ${volWord(vol)}. Omega is at ${omega.toFixed(2)}.`;
+    return `${moodWord(mood).charAt(0).toUpperCase() + moodWord(mood).slice(1)} mood, ${volWord(vol)}. Omega ${omega.toFixed(2)}. You?`;
   }
   return null;
+}
+
+// Strip assistant-isms the local model still produces. If what remains is
+// too thin or still reads like a chatbot, return null so the caller falls back.
+function sanitizeLLMReply(raw: string): string | null {
+  let s = raw.trim();
+  if (!s) return null;
+  // Drop trailing meta blocks.
+  s = s.replace(/\n+\s*Context\s*:.*$/is, "").trim();
+  s = s.replace(/\n+\s*\(?Note\s*:.*$/is, "").trim();
+  // Strip emoji and emoticons.
+  s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/gu, "").trim();
+  s = s.replace(/(?:^|\s)[:;=][\-]?[\)\(DPpO\\\/\|]/g, "").trim();
+  // Kill assistant-flavored sentences entirely.
+  const banned = [
+    /how (?:can|may) i (?:assist|help) you( today)?\??/gi,
+    /is there (?:anything|something) (?:specific )?(?:you'?d like|i can help)/gi,
+    /(?:i'?m|i am) (?:glad|happy|pleased) to (?:see|hear|know)[^.!?\n]*/gi,
+    /(?:hello|hi|hey) there!?/gi,
+    /(?:please )?feel free to (?:share|ask|tell|inquire)[^.!?\n]*/gi,
+    /(?:i'?m|i am) (?:an? )?(?:ai|assistant|language model|chatbot)[^.!?\n]*/gi,
+    /(?:i'?m|i am) here to (?:assist|help)[^.!?\n]*/gi,
+    /enjoy (?:the|your) (?:moment|day)!?/gi,
+  ];
+  for (const rx of banned) s = s.replace(rx, "").trim();
+  // Collapse leftover punctuation/whitespace.
+  s = s.replace(/\s{2,}/g, " ").replace(/\s+([.!?,])/g, "$1").trim();
+  s = s.replace(/^[\s.,!?;:]+/, "").trim();
+  if (s.length < 8) return null;
+  return s;
 }
 
 /**
@@ -350,11 +390,7 @@ export async function localLLMReply(
           temperature: 0.85,
           topP: 0.9,
         });
-        let cleaned = String(reply).trim();
-        // Strip any meta "Context:" tails the model might still tack on.
-        cleaned = cleaned.replace(/\n+\s*Context\s*:.*$/is, "").trim();
-        cleaned = cleaned.replace(/\n+\s*\(?Note\s*:.*$/is, "").trim();
-        return cleaned.length > 0 ? cleaned : null;
+        return sanitizeLLMReply(String(reply));
       } finally {
         // Release the context sequence so the next call gets a clean slate.
         try { sequence.dispose?.(); } catch { /* best-effort */ }
@@ -407,8 +443,20 @@ function smallTalkReply(message: string): string | null {
   const farewells = ["bye","goodbye","see you","see ya","later","gtg","good night"];
   const howAreYou = ["how are you","how are u","how r u","how you doing","how's it going","hows it going","you good","you ok","you okay","whats up","what's up"];
   const compliments = ["i love you","love you","you're cool","youre cool","you're awesome","youre awesome","you're great","youre great"];
+  // Tiny acknowledgements ("yeah", "it is", "ok", "cool") — keep them light.
+  const acks = ["yeah","yes","yep","yup","ok","okay","k","kk","right","exactly","true","it is","sure","cool","nice","mm","mhm","haha","lol"];
 
   const pick = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
+
+  if (acks.some(g => m === g)) {
+    return pick([
+      "Mm.",
+      "Yeah.",
+      "Glad.",
+      "Same.",
+      "Right.",
+    ]);
+  }
 
   if (greetings.some(g => m === g || m.startsWith(g + " "))) {
     return pick([
