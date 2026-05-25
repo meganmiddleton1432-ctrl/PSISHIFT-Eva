@@ -58,6 +58,23 @@ export default function VoiceCall() {
   const recRef = useRef<any>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
+  const audioUnlockedRef = useRef(false);
+
+  function unlockAudio() {
+    if (audioUnlockedRef.current) return;
+    try {
+      const a = new Audio();
+      a.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+      a.volume = 0;
+      const p = a.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => { audioUnlockedRef.current = true; a.pause(); }).catch(() => {});
+      } else {
+        audioUnlockedRef.current = true;
+      }
+      audioRef.current = a;
+    } catch {}
+  }
   const stateRef = useRef<CallState>("idle");
   const mutedRef = useRef(false);
   const finalBufferRef = useRef<string>("");
@@ -123,6 +140,7 @@ export default function VoiceCall() {
   }
 
   async function startCall() {
+    unlockAudio();
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) {
       toast({ title: "Voice not supported", description: "Try Chrome, Edge, or Safari on iOS 14+.", variant: "destructive" });
@@ -267,19 +285,31 @@ export default function VoiceCall() {
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
       audioUrlRef.current = url;
-      const audio = new Audio(url);
+      const audio = audioRef.current ?? new Audio();
       audioRef.current = audio;
+      audio.src = url;
+      audio.volume = 1;
       await new Promise<void>((resolve) => {
         const done = () => { revokeAudio(); resolve(); };
         audio.onended = done;
         audio.onerror = done;
-        audio.play().catch(() => done());
+        const p = audio.play();
+        if (p && typeof p.then === "function") {
+          p.catch((err) => {
+            console.warn("[VoiceCall] audio.play blocked:", err?.name, err?.message);
+            toast({
+              title: "Audio blocked",
+              description: "Your browser blocked autoplay. Tap the green call button again or check site sound permissions.",
+              variant: "destructive",
+            });
+            done();
+          });
+        }
       });
     } catch (e: any) {
       console.warn("[VoiceCall] speak failed", e);
       revokeAudio();
     } finally {
-      audioRef.current = null;
       if (stateRef.current !== "idle") {
         setState("listening");
         setTimeout(() => safeStartRec(), 150);
@@ -294,8 +324,9 @@ export default function VoiceCall() {
     try { recRef.current?.abort?.(); } catch {}
     recRef.current = null;
     try { audioRef.current?.pause(); } catch {}
-    audioRef.current = null;
     revokeAudio();
+    audioUnlockedRef.current = false;
+    audioRef.current = null;
     finalBufferRef.current = "";
     setTranscript("");
     setEvaCaption("");
