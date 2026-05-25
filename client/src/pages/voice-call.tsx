@@ -85,7 +85,9 @@ export default function VoiceCall() {
     if (mutedRef.current) return;
     if (stateRef.current === "idle") return;
     if (!recRef.current) return;
-    try { recRef.current.start(); } catch {}
+    try { recRef.current.start(); } catch (e: any) {
+      if (e?.name !== "InvalidStateError") console.warn("[VoiceCall] start failed", e);
+    }
   }
   function safeStopRec() {
     try { recRef.current?.stop(); } catch {}
@@ -146,19 +148,24 @@ export default function VoiceCall() {
       toast({ title: "Voice not supported", description: "Try Chrome, Edge, or Safari on iOS 14+.", variant: "destructive" });
       return;
     }
+
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+    const rec = new SR();
+    rec.continuous = !isIOS;
+    rec.interimResults = true;
+    rec.lang = pickRecognitionLang();
+    recRef.current = rec;
+    try { rec.start(); } catch (e) { console.warn("[VoiceCall] initial start failed", e); }
+
     setState("connecting");
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
       toast({ title: "Microphone blocked", description: "Allow microphone access and try again.", variant: "destructive" });
+      try { rec.stop(); } catch {}
       setState("idle");
       return;
     }
-
-    const rec = new SR();
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.lang = pickRecognitionLang();
     rec.onresult = (ev: any) => {
       if (mutedRef.current || stateRef.current !== "listening") return;
       let interim = "";
@@ -190,12 +197,12 @@ export default function VoiceCall() {
       }
     };
     rec.onend = () => {
-      if (stateRef.current === "listening" && !mutedRef.current) {
-        setTimeout(() => safeStartRec(), 150);
+      if ((stateRef.current === "listening" || stateRef.current === "connecting") && !mutedRef.current) {
+        setTimeout(() => safeStartRec(), 200);
       }
     };
-    recRef.current = rec;
     setState("speaking");
+    try { rec.stop(); } catch {}
     await speakEva(language === "auto"
       ? "Hi! I'm Eva. What would you like to practice today?"
       : selectedLang.code === "es" ? "¡Hola! Soy Eva, tu tutora. ¿De qué te gustaría hablar hoy?"
