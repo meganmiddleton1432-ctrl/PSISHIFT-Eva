@@ -1,3 +1,15 @@
+// Write to stderr immediately so we know the process at least started,
+// even if Replit's log shipper hasn't attached yet.
+process.stderr.write(`[Boot] server/index.ts top of file reached, NODE_ENV=${process.env.NODE_ENV}, PORT=${process.env.PORT}, hasDB=${!!process.env.DATABASE_URL}\n`);
+
+// Surface anything that would otherwise crash the container silently.
+process.on('uncaughtException', (err) => {
+  process.stderr.write(`[Boot] uncaughtException: ${err?.stack || err}\n`);
+});
+process.on('unhandledRejection', (reason) => {
+  process.stderr.write(`[Boot] unhandledRejection: ${(reason as any)?.stack || reason}\n`);
+});
+
 import express, { type Request, Response, NextFunction } from "express";
 import cookieParser from "cookie-parser";
 import { registerRoutes } from "./routes";
@@ -79,6 +91,7 @@ app.get('/health', (_req, res) => {
 });
 
 (async () => {
+  try {
   initQuantumWorkerPool().then(pool => {
     if (pool) log('Quantum worker pool initialized');
     else log('Quantum worker pool unavailable, using main-thread fallback');
@@ -152,5 +165,9 @@ app.get('/health', (_req, res) => {
         log(`serving on port ${port}`);
       },
     );
+  }
+  } catch (e: any) {
+    process.stderr.write(`[Boot] Fatal startup error: ${e?.stack || e}\n`);
+    throw e;
   }
 })();

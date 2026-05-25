@@ -2,12 +2,16 @@ import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "@shared/schema";
 
+// Don't throw at module load — that crashes the process before any log is
+// written, which made deploy failures impossible to diagnose. Log loudly
+// instead and let the server still boot so the health probe can pass and
+// we can see what's wrong.
 if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL must be set");
+  process.stderr.write("[DB] FATAL: DATABASE_URL is not set in the environment. The server will start but every database query will fail.\n");
 }
 
 export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: process.env.DATABASE_URL || "postgres://invalid:invalid@127.0.0.1:1/invalid",
   connectionTimeoutMillis: 10000,
   idleTimeoutMillis: 30000,
   max: 20,
