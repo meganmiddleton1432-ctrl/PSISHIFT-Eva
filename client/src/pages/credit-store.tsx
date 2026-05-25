@@ -8,6 +8,7 @@ import { Zap, ArrowLeft, Check, Loader2, ShieldCheck, Share2, Gift, Mail, KeyRou
 import { Link } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { InstallAppButton } from "@/components/InstallAppButton";
 
 interface CreditPackage {
   id: string;
@@ -565,13 +566,14 @@ export default function CreditStore() {
   return (
     <div className="min-h-screen bg-background" data-testid="credit-store-page">
       <div className="max-w-2xl mx-auto p-6 md:p-10">
-        <div className="mb-8">
+        <div className="mb-8 flex items-center justify-between gap-2">
           <Link href="/">
             <Button variant="ghost" size="sm" data-testid="button-back">
               <ArrowLeft className="h-4 w-4 mr-1.5" />
               Back
             </Button>
           </Link>
+          <InstallAppButton variant="outline" size="sm" />
         </div>
 
         <div className="text-center mb-10">

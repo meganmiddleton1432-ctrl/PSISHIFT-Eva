@@ -1325,35 +1325,13 @@ export async function registerRoutes(
     }
   });
 
-  app.post('/api/credits/purchase', isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const { amount } = req.body;
-      if (!amount || typeof amount !== 'number' || amount <= 0) {
-        return res.status(400).json({ error: 'Invalid amount' });
-      }
-      const [existing] = await db.select().from(userCreditsTable).where(eq(userCreditsTable.userId, userId));
-      if (!existing) {
-        const [created] = await db.insert(userCreditsTable).values({
-          userId,
-          credits: 50 + amount,
-          totalEarned: 50 + amount,
-          totalSpent: 0,
-        }).returning();
-        return res.json(created);
-      }
-      const [updated] = await db.update(userCreditsTable)
-        .set({
-          credits: existing.credits + amount,
-          totalEarned: existing.totalEarned + amount,
-        })
-        .where(eq(userCreditsTable.userId, userId))
-        .returning();
-      res.json(updated);
-    } catch (error: any) {
-      console.error('[Credits] Error purchasing credits:', error.message);
-      res.status(500).json({ error: 'Failed to purchase credits' });
-    }
+  // SECURITY: The legacy /api/credits/purchase endpoint was removed because it
+  // accepted an arbitrary `amount` from the request body and granted credits
+  // without verifying any PayPal payment. All real credit purchases go through
+  // POST /paypal/order/:orderID/capture which calls PayPal to verify the order
+  // is COMPLETED and the amount matches a known package before granting credits.
+  app.post('/api/credits/purchase', isAuthenticated, async (_req: any, res) => {
+    return res.status(410).json({ error: 'This endpoint has been removed. Use the PayPal checkout flow.' });
   });
 
   app.post('/api/credits/redeem-free', isAuthenticated, async (req: any, res) => {
@@ -1561,6 +1539,17 @@ export async function registerRoutes(
           if (!paidAmount || parseFloat(paidAmount) < 2.49 || paidCurrency !== 'USD') {
             console.error(`[Subscription] Invalid payment amount: ${paidAmount} ${paidCurrency} (expected 2.49 USD)`);
             return res.status(400).json({ error: 'Invalid payment amount for subscription' });
+          }
+
+          // Replay protection: refuse if this PayPal orderID has ever been used
+          // to create a subscription (for any user). PayPal also rejects double
+          // captures, but this is defense-in-depth in case of retries / weird states.
+          const [usedOrder] = await db.select().from(subscriptionsTable).where(
+            eq(subscriptionsTable.paypalSubscriptionId, orderID)
+          );
+          if (usedOrder) {
+            console.error(`[Subscription] Replay attempt: order ${orderID} already used by user ${usedOrder.userId}`);
+            return res.status(409).json({ error: 'This PayPal order has already been processed.' });
           }
 
           const [existingSub] = await db.select().from(subscriptionsTable).where(

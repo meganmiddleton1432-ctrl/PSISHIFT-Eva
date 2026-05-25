@@ -17,6 +17,7 @@ import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { SensoryPanel } from "@/components/sensory-panel";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { InstallAppButton } from "@/components/InstallAppButton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import type { Message, AIState, StateHistoryPoint, ChatResponseWithMemory, MemoryStats } from "@shared/schema";
@@ -2506,6 +2507,8 @@ export default function Home() {
                 <div className="border-t border-border my-1" />
                 <Link href="/about" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-about"><Info className="h-4 w-4 text-muted-foreground" />About Eva</Link>
                 <a href="https://gofund.me/e861bace4" target="_blank" rel="noopener noreferrer" className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover-elevate" data-testid="link-gofundme"><Heart className="h-4 w-4 text-rose-400" />Support Eva</a>
+                <div className="border-t border-border my-1" />
+                <div className="px-3 py-2"><InstallAppButton variant="outline" size="sm" className="w-full" /></div>
               </div>
             </PopoverContent>
           </Popover>
