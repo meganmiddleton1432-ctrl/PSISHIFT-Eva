@@ -2671,6 +2671,17 @@ export default function Home() {
                       </button>
                     ))}
                   </div>
+
+                  <div className="w-full max-w-md rounded-xl border border-violet-400/30 bg-gradient-to-br from-violet-500/10 via-indigo-500/5 to-cyan-500/10 px-4 py-4 flex flex-col sm:flex-row items-center gap-3 sm:gap-4" data-testid="download-eva-banner">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shrink-0">
+                      <Download className="h-5 w-5 text-white" />
+                    </div>
+                    <div className="flex-1 text-center sm:text-left">
+                      <p className="text-sm font-medium text-foreground" data-testid="text-download-eva-title">Take Eva with you</p>
+                      <p className="text-xs text-muted-foreground" data-testid="text-download-eva-subtitle">Install her on your phone or desktop — same Eva, full screen, just a tap away.</p>
+                    </div>
+                    <InstallAppButton variant="default" size="sm" />
+                  </div>
                 </div>
               ) : (
                 messages.map((msg, idx) => {

@@ -299,11 +299,14 @@ export async function localLLMReply(
       const sequence = localState.context.getSequence();
       console.log(`[LocalBrain] got sequence, starting inference for msg "${message.slice(0, 40)}..."`);
       try {
-        // No coaching, no persona, no directives — per user request.
-        // System message is the bare minimum required to keep Phi-3 in
-        // first-person reply mode. Everything substantive is the raw
-        // memory/thought context, not English instructions.
-        const system = "You are Eva. Reply in first person.";
+        // Eva's identity is shared across every brain (local Qwen, cloud
+        // Grok, anything else). See server/eva-persona.ts. The model still
+        // gets the raw memory/thought context below as factual input — the
+        // identity here is just so off-grid Eva is the SAME person as
+        // cloud Eva, not a stripped-down "You are Eva. Reply in first
+        // person." stranger.
+        const { EVA_CORE_IDENTITY } = await import("./eva-persona.js");
+        const system = EVA_CORE_IDENTITY;
 
         const session = new nlc.LlamaChatSession({
           contextSequence: sequence,
