@@ -18,3 +18,6 @@ eva_autonomous*/
 autonomous_agent_snapshot*/
 project-backup*
 data/eva-capabilities.json
+
+# Local LLM model files (Phi-3-mini, ~2.4 GB)
+models/
