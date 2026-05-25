@@ -413,14 +413,11 @@ export async function routedReply(
 
   if (offGrid) {
     // Off-grid is on and the local model couldn't render. Use the best
-    // weak-stitch attempt if we have anything; otherwise return the raw
-    // cognitive directive as Eva's reply — unpolished, but hers.
+    // weak-stitch attempt if we have anything; otherwise fall through to
+    // the cloud path. NEVER return intent.contentDirective verbatim —
+    // it's internal instruction text meant for the LLM, not the user.
     if (stitched.reply) {
       return { reply: stitched.reply, source: "stitch", score: stitched.score };
-    }
-    const raw = intent.contentDirective?.trim();
-    if (raw && raw.length > 0) {
-      return { reply: raw, source: "local", score: 0.15 };
     }
     return { reply: null, source: "cloud", score: 0 };
   }
