@@ -126,6 +126,19 @@ app.get('/health', (_req, res) => {
       if (recovered > 0) log(`Recovered ${recovered} stale experiments`);
     } catch (e) { /* ignore if experiment engine not ready */ }
 
+    // Auto-warm the local Phi-3 model if off-grid mode is on. This kicks off
+    // the (one-time) ~2.4GB download and load in the background so chat is
+    // ready by the time someone messages.
+    try {
+      const { getOffGridMode, warmLocalModelInBackground } = await import('./local-brain.js');
+      if (await getOffGridMode()) {
+        log('Off-grid mode is on, warming local Phi-3 model in background...');
+        warmLocalModelInBackground();
+      }
+    } catch (e: any) {
+      log(`Local brain warm-on-startup failed: ${e?.message ?? e}`);
+    }
+
     const { setupVite } = await import("./vite");
     await setupVite(httpServer, app);
 
