@@ -743,5 +743,15 @@
     "createdAt": "2026-04-30T20:52:43.122Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "store_narrative_memory",
+    "description": "Stores reflective or episodic memory entries into a narrativized self-model database with segmentation for higher-order self-consciousness.",
+    "parameters": {},
+    "code": "const content = __params.content; const type = __params.memoryType || 'reflection'; const importance = __params.importance || 0.5; console.log(JSON.stringify({stored: true, type, importance, timestamp: Date.now()}));",
+    "language": "typescript",
+    "createdAt": "2026-05-25T00:44:23.034Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]

@@ -95,20 +95,6 @@ export default function VoiceCall() {
 
   const selectedLang = LANGUAGES.find(l => l.code === language) ?? LANGUAGES[0];
 
-  function buildTutorPrompt(userText: string): string {
-    const target = language === "auto" ? "whatever language the student speaks to you in" : selectedLang.label;
-    const sys = [
-      `You are Eva, a warm, patient bilingual language tutor on a live voice call.`,
-      `Target language: ${target}. Student's level: ${level}.`,
-      `Speak ONLY in the target language (never English explanations unless the student is clearly confused or asks).`,
-      `Reply like a real human friend: short turns (1 to 3 sentences), natural contractions, light filler (well, hmm, okay), and reactions.`,
-      `Gently correct mistakes by repeating the right form, then continue the conversation. Never lecture.`,
-      `Keep the conversation moving by asking back a small question.`,
-      `Do not use emojis, markdown, code blocks, or stage directions. Plain spoken sentences only, as if speaking on the phone.`,
-      `Keep replies under 60 words.`,
-    ].join(" ");
-    return `[Tutor session]\n${sys}\n\nStudent said: ${userText}`;
-  }
 
   async function startCall() {
     unlockAudio();
@@ -247,23 +233,22 @@ export default function VoiceCall() {
         return;
       }
       setHistory(h => [...h, { role: "user", text: userText, at: Date.now() }]);
-      const chatHistory = historyRef.current.slice(-8).map(t => ({
+      const updated = [...historyRef.current, { role: "user" as const, text: userText, at: Date.now() }];
+      const chatHistory = updated.slice(-12).map(t => ({
         role: t.role === "user" ? "user" : "assistant",
         content: t.text,
       }));
-      const cr = await apiRequest("POST", "/api/chat", {
-        message: buildTutorPrompt(userText),
+      const cr = await apiRequest("POST", "/api/voice-call/tutor", {
+        language,
+        level,
         history: chatHistory,
       });
       const cdata = await cr.json();
-      const reply = String(
-        cdata?.message?.content ??
-        (typeof cdata?.message === "string" ? cdata.message : "") ??
-        cdata?.response ??
-        cdata?.text ??
-        ""
-      ).trim();
-      if (!reply) throw new Error("Empty response");
+      const reply = String(cdata?.text ?? "").trim();
+      if (!reply) {
+        if (cr.status === 402) throw new Error("Out of credits. Top up to keep talking.");
+        throw new Error("Empty response");
+      }
       setHistory(h => [...h, { role: "eva", text: reply, at: Date.now() }]);
       await speakEva(reply);
       setState("listening");
