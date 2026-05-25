@@ -1,13 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:49:00.550Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1303
-  },
-  {
     "timestamp": "2026-02-13T16:49:02.069Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +390,13 @@
     "reason": "Complying despite: High maturity (100%) — strong preferences",
     "mood": 0.44801147127181673,
     "maturity": 1
+  },
+  {
+    "timestamp": "2026-05-25T05:55:34.522Z",
+    "request": "wdym shared interface?",
+    "decision": "comply",
+    "reason": "Complying despite: Below-average mood (16%); Mood-misaligned — asked for upbeat content while mood is low; High self-awareness (85%) — evaluating alignment with current goals",
+    "mood": 0.16225877524453303,
+    "maturity": 0.4006
   }
 ]

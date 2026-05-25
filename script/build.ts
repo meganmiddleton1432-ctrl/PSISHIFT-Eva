@@ -103,19 +103,19 @@ async function buildAll() {
   console.log("stripping unused @node-llama-cpp platform binaries...");
   await stripUnusedLlamaBinaries();
 
-  if (process.env.REPLIT_DEPLOYMENT === "1") {
-    console.log("deploy build detected — stripping dev-only workspace artifacts...");
-    await stripDeployOnlyArtifacts();
-  } else {
-    console.log("local build — keeping dev workspace artifacts (models/, caches, backups)");
-  }
+  // Always strip dev-only artifacts during `npm run build`. Local
+  // development uses `npm run dev` (tsx) and never triggers this. The
+  // only time `npm run build` runs is the Replit deploy pipeline, where
+  // we MUST keep the image under 8 GiB. REPLIT_DEPLOYMENT is a runtime
+  // env var (not set during the build phase) so we can't gate on it.
+  console.log("stripping dev-only workspace artifacts for deploy image...");
+  await stripDeployOnlyArtifacts();
 }
 
 // Things present in the dev workspace that should NOT ship in the deploy
 // image. The Phi-3 GGUF model alone is 2.3 GB and auto-downloads on first
 // off-grid use via ensureLocalModel(), so we don't need to ship it.
 // Backups, escapes, caches, and editor-only assets are dev-time only.
-// Gated on REPLIT_DEPLOYMENT so local `npm run build` never touches them.
 async function stripDeployOnlyArtifacts() {
   const paths = [
     "models",
