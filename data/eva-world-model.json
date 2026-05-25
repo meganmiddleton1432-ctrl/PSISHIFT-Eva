@@ -1,39 +1,15 @@
 {
   "entities": [
     {
-      "id": "90eed04d-8586-4605-bae5-fb52d8a28b47",
-      "name": "tutor",
+      "id": "bc31a6cd-f7c8-475d-b16c-35b188e14d8a",
+      "name": "hello",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.5599999999999999
+        "confidence": 0.4
       },
-      "created": 1779667647736,
-      "lastUpdated": 1779667647736,
-      "salience": 0.5
-    },
-    {
-      "id": "8e54df07-db8a-49ae-b277-9074f49d783b",
-      "name": "session",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.5599999999999999
-      },
-      "created": 1779667647736,
-      "lastUpdated": 1779667647736,
-      "salience": 0.5
-    },
-    {
-      "id": "bc48c4fb-bb7f-4dc8-bc92-b80a60b36f0d",
-      "name": "eva",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.5599999999999999
-      },
-      "created": 1779667647737,
-      "lastUpdated": 1779667647737,
+      "created": 1779682494437,
+      "lastUpdated": 1779682494437,
       "salience": 0.5
     }
   ],
@@ -42,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779667558883,
-  "totalObservations": 3
+  "lastConsolidation": 1779682150066,
+  "totalObservations": 1
 }

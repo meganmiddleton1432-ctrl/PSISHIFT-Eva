@@ -22,16 +22,19 @@ const OFF_GRID_KEY = "off_grid_mode";
 
 let cachedOffGrid: boolean | null = null;
 
+// Eva no longer relies on Grok. Off-grid is the default; the DB row only
+// matters if an admin explicitly turns it OFF.
 export async function getOffGridMode(): Promise<boolean> {
   if (cachedOffGrid !== null) return cachedOffGrid;
   try {
     const [row] = await db.select().from(systemConfigTable)
       .where(eq(systemConfigTable.key, OFF_GRID_KEY));
-    cachedOffGrid = row?.value === true;
+    // If no row yet, default ON. If a row exists, honor it.
+    cachedOffGrid = row ? row.value === true : true;
     return cachedOffGrid;
   } catch {
-    cachedOffGrid = false;
-    return false;
+    cachedOffGrid = true;
+    return true;
   }
 }
 
