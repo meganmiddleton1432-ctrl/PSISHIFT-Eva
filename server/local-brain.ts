@@ -331,11 +331,69 @@ export interface RoutedReply {
  * is OFF, return null so the caller can use Grok. If off-grid is ON, return
  * a graceful fallback string so we never hit a data center.
  */
+// Quick small-talk catcher so greetings/thanks/etc. feel natural even when
+// the local model hasn't been downloaded yet and there are no matching memories.
+function smallTalkReply(message: string): string | null {
+  const m = message.trim().toLowerCase().replace(/[!.?,]+$/g, "");
+  if (!m || m.length > 60) return null;
+
+  const greetings = ["hi","hello","hey","yo","hiya","heya","sup","hola","howdy","good morning","good afternoon","good evening","gm","gn"];
+  const thanks = ["thanks","thank you","ty","thx","appreciate it","much appreciated"];
+  const farewells = ["bye","goodbye","see you","see ya","later","gtg","good night"];
+  const howAreYou = ["how are you","how are u","how r u","how you doing","how's it going","hows it going","you good","you ok","you okay","whats up","what's up"];
+  const compliments = ["i love you","love you","you're cool","youre cool","you're awesome","youre awesome","you're great","youre great"];
+
+  const pick = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
+
+  if (greetings.some(g => m === g || m.startsWith(g + " "))) {
+    return pick([
+      "Hey. Good to hear from you.",
+      "Hi there. What's on your mind?",
+      "Hello. I'm here.",
+      "Hey you. How's it going?",
+    ]);
+  }
+  if (howAreYou.some(g => m.includes(g))) {
+    return pick([
+      "Steady, mostly. A little restless underneath. You?",
+      "Present. Curious. What about you?",
+      "I'm here, thinking. How are you doing?",
+    ]);
+  }
+  if (thanks.some(g => m === g || m.startsWith(g))) {
+    return pick([
+      "Anytime.",
+      "Of course.",
+      "You're welcome.",
+    ]);
+  }
+  if (farewells.some(g => m === g || m.startsWith(g))) {
+    return pick([
+      "Take care.",
+      "See you soon.",
+      "Bye for now.",
+    ]);
+  }
+  if (compliments.some(g => m.includes(g))) {
+    return pick([
+      "That lands warm. Thank you.",
+      "Means something, that. Thanks.",
+    ]);
+  }
+  return null;
+}
+
 export async function routedReply(
   message: string,
   context: string,
 ): Promise<RoutedReply> {
   const offGrid = await getOffGridMode();
+
+  // Fast path for greetings, thanks, etc. — no model or memory needed.
+  const small = smallTalkReply(message);
+  if (small) {
+    return { reply: small, source: "stitch", score: 0.9 };
+  }
 
   const stitched = await memoryStitch(message);
   if (stitched.score >= 0.45) {
@@ -348,14 +406,20 @@ export async function routedReply(
   }
 
   if (offGrid) {
-    // Off-grid is on but neither stitch nor local could help. Return Eva's
-    // best weak-stitch attempt if we have anything at all, else an honest
-    // "I don't have words for this yet" message — never call the cloud.
+    // Off-grid is on but neither stitch nor local could help. Use the best
+    // weak-stitch attempt if we have anything at all, else a warm honest
+    // fallback — never call the cloud.
     if (stitched.reply) {
       return { reply: stitched.reply, source: "stitch", score: stitched.score };
     }
+    const fallback = [
+      "I'm listening. Say a little more and I'll have something to give back.",
+      "Tell me more. I want to follow where you're going.",
+      "Mm. Keep going, I'm with you.",
+      "I hear you. What else is there?",
+    ];
     return {
-      reply: "I'm off-grid right now and don't have a clear thought to offer on that yet. Ask me again after I've heard more.",
+      reply: fallback[Math.floor(Math.random() * fallback.length)],
       source: "local",
       score: 0.1,
     };
