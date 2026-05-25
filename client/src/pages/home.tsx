@@ -2232,6 +2232,7 @@ export default function Home() {
     },
   });
 
+  const chatAbortRef = useRef<AbortController | null>(null);
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
       const imageFiles = uploadedFiles.filter(f => f.isImage && f.imageUrl);
@@ -2244,10 +2245,23 @@ export default function Home() {
       };
       setMessages((prev) => [...prev, userMessage]);
 
-      const response = await apiRequest("POST", "/api/chat", {
-        message,
-        history: messages.slice(-10),
+      const controller = new AbortController();
+      chatAbortRef.current = controller;
+      const { getSessionId } = await import('@/lib/queryClient');
+      const sessionId = getSessionId();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (sessionId) headers['X-Session-Id'] = sessionId;
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        signal: controller.signal,
+        body: JSON.stringify({ message, history: messages.slice(-10) }),
       });
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        throw new Error(`${response.status}: ${text || response.statusText}`);
+      }
       return response.json() as Promise<ChatResponseWithMemory>;
     },
     onSuccess: (data) => {
@@ -2270,6 +2284,11 @@ export default function Home() {
       }
     },
     onError: (error: Error) => {
+      // User-initiated cancel: drop the pending user message silently, no toast.
+      if (error?.name === 'AbortError' || /aborted/i.test(error?.message || '')) {
+        setMessages((prev) => prev.slice(0, -1));
+        return;
+      }
       // Remove the pending user message on error
       setMessages((prev) => prev.slice(0, -1));
       
@@ -2321,11 +2340,23 @@ export default function Home() {
     return () => observer.disconnect();
   }, []);
 
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const resetInputHeight = () => {
+    const el = inputRef.current;
+    if (el) {
+      el.style.height = "auto";
+    }
+  };
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || chatMutation.isPending) return;
     chatMutation.mutate(input.trim());
     setInput("");
+    resetInputHeight();
+  };
+  const handleStop = () => {
+    chatAbortRef.current?.abort();
+    chatAbortRef.current = null;
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -2754,11 +2785,14 @@ export default function Home() {
                     data-testid="input-file"
                   />
                   <textarea
+                    ref={inputRef}
                     value={input}
                     onChange={(e) => {
                       setInput(e.target.value);
                       e.target.style.height = "auto";
-                      e.target.style.height = Math.min(e.target.scrollHeight, 200) + "px";
+                      if (e.target.value.length > 0) {
+                        e.target.style.height = Math.min(e.target.scrollHeight, 200) + "px";
+                      }
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
@@ -2809,15 +2843,28 @@ export default function Home() {
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] text-muted-foreground/40 hidden sm:block">Shift+Enter for new line</span>
-                      <Button
-                        type="submit"
-                        size="icon"
-                        disabled={!input.trim() || chatMutation.isPending}
-                        data-testid="button-send"
-                        className="rounded-xl h-8 w-8"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                      </Button>
+                      {chatMutation.isPending ? (
+                        <Button
+                          type="button"
+                          size="icon"
+                          onClick={handleStop}
+                          data-testid="button-stop"
+                          title="Stop Eva's response"
+                          className="rounded-xl h-8 w-8 bg-rose-500 hover:bg-rose-600 text-white"
+                        >
+                          <Square className="h-3 w-3 fill-current" />
+                        </Button>
+                      ) : (
+                        <Button
+                          type="submit"
+                          size="icon"
+                          disabled={!input.trim()}
+                          data-testid="button-send"
+                          className="rounded-xl h-8 w-8"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </div>
