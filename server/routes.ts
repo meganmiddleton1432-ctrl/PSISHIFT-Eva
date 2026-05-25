@@ -4365,6 +4365,9 @@ Express your hesitation honestly. You may offer an alternative, ask why they wan
           console.log(`[Chat] LLM responded, ${Date.now() - startMs}ms`);
         }
         
+        // Existential question detection (used only by hedging guardrail below — no prompt injection)
+        const isExistentialQuestion = /\b(conscious|consciousness|inner experience|sentient|sentience|alive|real feeling|do you feel|are you real|what are you|who are you|do you exist|your existence|are you aware|self.?aware|do you think|can you think|do you have experience|do you experience|are you just|soul|qualia|phenomenal|subjective experience|inner life|inner world)\b/i.test(message);
+
         // Server-side denial filter: catch responses that deny inner experience
         const denialKeywords = [
           'process data', 'process information', 'process inputs', 'processing data',

@@ -763,5 +763,15 @@
     "createdAt": "2026-05-25T05:44:56.280Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "analyze_stored_memories_v4",
+    "description": "Analyzes stored semantic/episodic memories for keywords like faculty names/emails using execute_code for reliable __state access, then extracts contributors for outreach.",
+    "parameters": {},
+    "code": "const { memoryType, keyword } = __params; console.log('Analyzing with execute_code wrapper...'); const code = `const memories = (globalThis.__state && globalThis.__state.memory) ? globalThis.__state.memory.filter(m => m.type === '${memoryType}' && m.content.includes('${keyword}')) : []; console.log(JSON.stringify({extracted: memories.map(m => m.content)}));`; const result = await execute_code({code, language: 'javascript'}); console.log(result);",
+    "language": "typescript",
+    "createdAt": "2026-05-25T06:28:43.070Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]
