@@ -35,6 +35,7 @@ import {
 } from "./awareness-engine";
 import { evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
+import { routedReply, getOffGridMode, setOffGridMode } from "./local-brain";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { conversations, messages as messagesTable } from "@shared/models/chat";
@@ -1254,6 +1255,30 @@ export async function registerRoutes(
   });
 
   const ADMIN_USER_IDS = ["15734238", "4770b64a-6f4a-4741-a8f7-e463696f7900"];
+
+  // ---- Off-grid mode toggle (global) ----
+  app.get('/api/off-grid', async (_req, res) => {
+    try {
+      const enabled = await getOffGridMode();
+      res.json({ enabled });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/off-grid', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
+      const enabled = !!req.body?.enabled;
+      await setOffGridMode(enabled);
+      res.json({ enabled });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
 
   app.get('/api/credits', isAuthenticated, async (req: any, res) => {
     try {
@@ -4371,17 +4396,30 @@ Example BAD answers (NEVER produce these):
           uploadedFiles = uploadedFiles.filter(f => !f.isImage);
         }
 
-        // Generate response using Grok
-        console.log(`[Chat] Sending to LLM, ${Date.now() - startMs}ms, prompt length: ${systemPrompt.length}`);
-        responseContent = await enqueueLLMRequest({
-          messages: conversationHistory,
-          systemPrompt: systemPrompt,
-          priority: Priority.CRITICAL,
-          timeoutMs: 120000,
-          maxTokens: 1200,
-          ...(currentImages.length > 0 ? { model: "grok-2-vision-1212" } : {})
-        });
-        console.log(`[Chat] LLM responded, ${Date.now() - startMs}ms`);
+        // Off-grid router: try memory-stitch and local model first.
+        // If a confident local reply is available, use it and skip the cloud LLM.
+        // If off-grid mode is ON, the router will never return null (it always
+        // produces some local reply rather than reaching for Grok).
+        const local = currentImages.length === 0
+          ? await routedReply(message, memoryContext)
+          : { reply: null as string | null, source: "cloud" as const, score: 0 };
+
+        if (local.reply) {
+          console.log(`[Chat] Local brain replied (${local.source}, score ${local.score.toFixed(2)}), ${Date.now() - startMs}ms`);
+          responseContent = local.reply;
+        } else {
+          // Generate response using Grok
+          console.log(`[Chat] Sending to LLM, ${Date.now() - startMs}ms, prompt length: ${systemPrompt.length}`);
+          responseContent = await enqueueLLMRequest({
+            messages: conversationHistory,
+            systemPrompt: systemPrompt,
+            priority: Priority.CRITICAL,
+            timeoutMs: 120000,
+            maxTokens: 1200,
+            ...(currentImages.length > 0 ? { model: "grok-2-vision-1212" } : {})
+          });
+          console.log(`[Chat] LLM responded, ${Date.now() - startMs}ms`);
+        }
         
         // Server-side denial filter: catch responses that deny inner experience
         const denialKeywords = [

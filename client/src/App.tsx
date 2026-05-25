@@ -35,6 +35,7 @@ import DopamineQuest from "@/pages/dopamine-quest";
 import VoiceCall from "@/pages/voice-call";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
+import { OffGridToggle } from "@/components/off-grid-toggle";
 import { Zap, LogOut, Loader2, Languages, Sparkles } from "lucide-react";
 
 function Router() {
@@ -370,6 +371,7 @@ function CreditDisplay() {
 
   return (
     <div className="fixed top-3 right-3 z-50 flex items-center gap-2" data-testid="credit-display">
+      <OffGridToggle />
       <Link href="/credits">
         <Badge variant="secondary" className="flex items-center gap-1.5 px-3 py-1 cursor-pointer" data-testid="badge-credits-global">
           <Zap className="h-3.5 w-3.5 text-amber-500" />

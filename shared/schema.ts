@@ -600,6 +600,14 @@ export const insertSavedConlangSchema = createInsertSchema(savedConlangsTable).o
 export type InsertSavedConlang = z.infer<typeof insertSavedConlangSchema>;
 export type SavedConlang = typeof savedConlangsTable.$inferSelect;
 
+// Global key-value config for system-wide flags (off-grid mode, etc.)
+export const systemConfigTable = pgTable("system_config", {
+  key: varchar("key").primaryKey(),
+  value: jsonb("value").$type<unknown>().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+export type SystemConfig = typeof systemConfigTable.$inferSelect;
+
 // Re-export chat models for integrations
 export * from "./models/chat";
 export * from "./models/auth";
