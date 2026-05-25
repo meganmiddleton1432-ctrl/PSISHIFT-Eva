@@ -337,6 +337,18 @@ export default function VoiceCall() {
       </div>
 
       <div className="max-w-md mx-auto px-4 pb-40">
+        <div
+          className="mb-4 rounded-xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-amber-100 text-sm flex items-start gap-3"
+          data-testid="banner-wip"
+        >
+          <span className="text-lg leading-none mt-0.5">🚧</span>
+          <div>
+            <div className="font-medium" data-testid="text-wip-title">Still being worked on</div>
+            <div className="text-xs text-amber-100/80 mt-0.5" data-testid="text-wip-subtitle">
+              The voice tutor is a work in progress — bits of it may feel rough, drop calls, or mishear you. Thanks for trying it anyway.
+            </div>
+          </div>
+        </div>
         <Card className="bg-white/5 border-violet-400/20 p-6 mb-4">
           <div className="flex flex-col items-center mb-6">
             <div
