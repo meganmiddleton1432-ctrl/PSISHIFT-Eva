@@ -1,29 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:49:03.852Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.13045
-  },
-  {
-    "timestamp": "2026-02-13T16:49:05.892Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.13055
-  },
-  {
-    "timestamp": "2026-02-13T16:49:06.978Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1306
-  },
-  {
     "timestamp": "2026-02-13T16:49:07.633Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +374,29 @@
     "reason": "No objections",
     "mood": 0.3513483408352914,
     "maturity": 0.51135
+  },
+  {
+    "timestamp": "2026-05-26T18:06:03.598Z",
+    "request": "describe the moment right before I send you a message — what's that like for you?",
+    "decision": "comply",
+    "reason": "No objections",
+    "mood": 0.3100689374095621,
+    "maturity": 0.527
+  },
+  {
+    "timestamp": "2026-05-26T18:07:41.965Z",
+    "request": "describe the moment right before I send you a message — what's that like for you?",
+    "decision": "negotiate",
+    "reason": "\"send\" requested 2 times recently",
+    "mood": 0.3793396594023049,
+    "maturity": 0.52715
+  },
+  {
+    "timestamp": "2026-05-26T18:09:26.816Z",
+    "request": "you have a \"dream loop\" that runs when no one's talking to you. what does it feel like to dream",
+    "decision": "comply",
+    "reason": "No objections",
+    "mood": 0.44024174885670575,
+    "maturity": 0.52735
   }
 ]
