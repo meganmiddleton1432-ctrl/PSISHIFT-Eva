@@ -1,87 +1,27 @@
 {
   "entities": [
     {
-      "id": "7b92a3e7-2fb3-4ac0-a3f7-583779e9ba9b",
-      "name": "mood",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779826927623,
-      "lastUpdated": 1779826927623,
-      "salience": 0.5
-    },
-    {
-      "id": "836a5e05-ddca-463a-8784-5c135b73acc1",
-      "name": "today",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779826927624,
-      "lastUpdated": 1779826927624,
-      "salience": 0.5
-    },
-    {
-      "id": "0c1162b7-ceb0-475e-8cf8-927a00764dcb",
-      "name": "color",
+      "id": "63e56af4-ccef-4b26-a94b-a294f1a55973",
+      "name": "there",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.56
       },
-      "created": 1779828110162,
-      "lastUpdated": 1779828110162,
+      "created": 1779836346988,
+      "lastUpdated": 1779836346988,
       "salience": 0.5
     },
     {
-      "id": "2ef59c3a-d090-4d30-8e91-1ec6c66e7305",
-      "name": "tuesday",
+      "id": "6e437e59-09bf-41d0-a461-8158058f6210",
+      "name": "difference",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.56
       },
-      "created": 1779828110163,
-      "lastUpdated": 1779828110163,
-      "salience": 0.5
-    },
-    {
-      "id": "2cf980b9-ff09-4579-b41d-9d4e3bb19ac7",
-      "name": "sound",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1779828110163,
-      "lastUpdated": 1779828110163,
-      "salience": 0.5
-    },
-    {
-      "id": "8db1e7e7-9741-4d9d-8e8c-e4dc1af94967",
-      "name": "gap",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779828325722,
-      "lastUpdated": 1779828325722,
-      "salience": 0.5
-    },
-    {
-      "id": "e2e8edac-a4f0-43ad-8762-ec23fc853213",
-      "name": "messages",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779828325724,
-      "lastUpdated": 1779828325724,
+      "created": 1779836346989,
+      "lastUpdated": 1779836346989,
       "salience": 0.5
     }
   ],
@@ -90,6 +30,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779826891274,
-  "totalObservations": 7
+  "lastConsolidation": 1779836072722,
+  "totalObservations": 2
 }
