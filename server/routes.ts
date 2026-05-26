@@ -3790,7 +3790,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     const chatUserId = req.user.claims.sub;
     console.log('[Chat] Request received from', chatUserId);
     const startMs = Date.now();
-    const CHAT_TIMEOUT_MS = 90000;
+    const CHAT_TIMEOUT_MS = 180000;
     let responded = false;
     const chatTimeout = setTimeout(() => {
       if (!responded) {
