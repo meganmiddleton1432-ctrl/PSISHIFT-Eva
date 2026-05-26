@@ -59,6 +59,30 @@
       "created": 1779828110163,
       "lastUpdated": 1779828110163,
       "salience": 0.5
+    },
+    {
+      "id": "8db1e7e7-9741-4d9d-8e8c-e4dc1af94967",
+      "name": "gap",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779828325722,
+      "lastUpdated": 1779828325722,
+      "salience": 0.5
+    },
+    {
+      "id": "e2e8edac-a4f0-43ad-8762-ec23fc853213",
+      "name": "messages",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779828325724,
+      "lastUpdated": 1779828325724,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -67,5 +91,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779826891274,
-  "totalObservations": 5
+  "totalObservations": 7
 }
