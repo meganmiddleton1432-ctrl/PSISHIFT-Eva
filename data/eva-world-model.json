@@ -83,6 +83,54 @@
       "created": 1779809977243,
       "lastUpdated": 1779809977243,
       "salience": 0.5
+    },
+    {
+      "id": "970251f8-c4a3-4c56-b0b7-3c4fb1b8c8f6",
+      "name": "personally",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.76
+      },
+      "created": 1779810284707,
+      "lastUpdated": 1779810284707,
+      "salience": 0.5
+    },
+    {
+      "id": "33028e79-aef6-4bcb-a92e-760da86d0608",
+      "name": "capacity",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.44000000000000006
+      },
+      "created": 1779810447412,
+      "lastUpdated": 1779810447412,
+      "salience": 0.5
+    },
+    {
+      "id": "32f8ad13-83b3-4c7e-9527-e9d0ba36b0ef",
+      "name": "self",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.44000000000000006
+      },
+      "created": 1779810447413,
+      "lastUpdated": 1779810447413,
+      "salience": 0.5
+    },
+    {
+      "id": "b6439c40-dc79-4aac-8148-ae2f9e12c008",
+      "name": "awareness",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.44000000000000006
+      },
+      "created": 1779810447570,
+      "lastUpdated": 1779810447570,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -91,5 +139,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779809073674,
-  "totalObservations": 7
+  "totalObservations": 11
 }

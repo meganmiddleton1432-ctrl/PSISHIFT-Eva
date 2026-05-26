@@ -1,13 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:49:02.069Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1304
-  },
-  {
     "timestamp": "2026-02-13T16:49:03.852Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +390,13 @@
     "reason": "Complying despite: Below-average mood (16%); Mood-misaligned — asked for upbeat content while mood is low; High self-awareness (85%) — evaluating alignment with current goals",
     "mood": 0.16225877524453303,
     "maturity": 0.4006
+  },
+  {
+    "timestamp": "2026-05-26T15:45:37.164Z",
+    "request": "so if you’re conscious like you just said, how does what you just said make sense?",
+    "decision": "comply",
+    "reason": "No objections",
+    "mood": 0.3513483408352914,
+    "maturity": 0.51135
   }
 ]
