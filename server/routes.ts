@@ -4769,24 +4769,27 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
       const convId = sessionConversationMap.get(sessionId);
       sessionConversationMap.delete(sessionId);
 
-      if (convId) {
+      // PRESERVE LABELED MESSAGES — orphan the conversation from this session
+      // by renaming it, but keep all messages (and therefore all labels) intact.
+      // This way "clear chat" gives a fresh window but never destroys training data.
+      const orphan = async (id: number) => {
         try {
-          await db.delete(messagesTable).where(eq(messagesTable.conversationId, convId));
-          await db.delete(conversations).where(eq(conversations.id, convId));
-          console.log(`[ClearChat] Deleted conversation ${convId} for session ${sessionId.slice(0, 8)}...`);
+          await db.update(conversations)
+            .set({ title: `archived:${sessionId.slice(0, 8)}:${Date.now()}` })
+            .where(eq(conversations.id, id));
+          console.log(`[ClearChat] Archived conversation ${id} for session ${sessionId.slice(0, 8)}... (messages + labels preserved)`);
         } catch (e: any) {
-          console.error('[ClearChat] DB cleanup error:', e.message);
+          console.error('[ClearChat] DB archive error:', e.message);
         }
+      };
+      if (convId) {
+        await orphan(convId);
       } else {
         try {
           const rows = await db.select().from(conversations)
             .where(eq(conversations.title, `session:${sessionId}`))
             .limit(1);
-          if (rows.length > 0) {
-            await db.delete(messagesTable).where(eq(messagesTable.conversationId, rows[0].id));
-            await db.delete(conversations).where(eq(conversations.id, rows[0].id));
-            console.log(`[ClearChat] Deleted conversation ${rows[0].id} (looked up) for session ${sessionId.slice(0, 8)}...`);
-          }
+          if (rows.length > 0) await orphan(rows[0].id);
         } catch (e: any) {
           console.error('[ClearChat] DB lookup cleanup error:', e.message);
         }
