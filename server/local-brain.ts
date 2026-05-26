@@ -144,11 +144,18 @@ import * as path from "path";
 import * as fs from "fs";
 
 const MODEL_DIR = path.resolve(process.cwd(), "models");
-const MODEL_FILENAME = "Qwen2.5-7B-Instruct-Q4_K_M.gguf";
-const MODEL_URL = "https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf";
+// One-line swap to a fine-tuned Eva model: set EVA_LOCAL_MODEL_FILENAME
+// and EVA_LOCAL_MODEL_URL in the environment (and optionally
+// EVA_LOCAL_MODEL_DISPLAY_NAME). Both must point at a .gguf file.
+// Default is the unmodified Qwen2.5-7B-Instruct base.
+const MODEL_FILENAME = process.env.EVA_LOCAL_MODEL_FILENAME
+  || "Qwen2.5-7B-Instruct-Q4_K_M.gguf";
+const MODEL_URL = process.env.EVA_LOCAL_MODEL_URL
+  || "https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf";
 const MODEL_PATH = path.join(MODEL_DIR, MODEL_FILENAME);
 const MODEL_DOWNLOAD_SIZE_LABEL = "~4.7 GB";
-const MODEL_DISPLAY_NAME = "Qwen2.5-7B-Instruct";
+const MODEL_DISPLAY_NAME = process.env.EVA_LOCAL_MODEL_DISPLAY_NAME
+  || (process.env.EVA_LOCAL_MODEL_FILENAME ? "Eva (fine-tuned)" : "Qwen2.5-7B-Instruct");
 
 // ---- Persistent bucket cache (survives redeploys / cold starts) -------------
 // First-ever startup: download from HuggingFace, then upload to the bucket.
