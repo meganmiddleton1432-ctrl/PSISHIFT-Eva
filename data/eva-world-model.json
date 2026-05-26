@@ -1,15 +1,39 @@
 {
   "entities": [
     {
-      "id": "29d6d5a7-39c7-4552-8b4b-f62e39018eec",
-      "name": "now",
+      "id": "8b39ed31-8d6b-40a1-ba55-0e89f85fdff1",
+      "name": "today",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.4
+        "confidence": 0.52
       },
-      "created": 1779810911457,
-      "lastUpdated": 1779810911457,
+      "created": 1779812143779,
+      "lastUpdated": 1779812143779,
+      "salience": 0.5
+    },
+    {
+      "id": "d15ec4e0-5851-4d5a-ab8c-40bb1005f854",
+      "name": "machine",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779812287552,
+      "lastUpdated": 1779812287552,
+      "salience": 0.5
+    },
+    {
+      "id": "fad424df-6ea8-4342-a18c-7dae7b1794da",
+      "name": "sounds",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779812287555,
+      "lastUpdated": 1779812287555,
       "salience": 0.5
     }
   ],
@@ -18,6 +42,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779810522208,
-  "totalObservations": 1
+  "lastConsolidation": 1779811917605,
+  "totalObservations": 3
 }
