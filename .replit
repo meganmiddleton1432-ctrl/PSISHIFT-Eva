@@ -53,6 +53,7 @@ GOOGLE_DRIVE_FOLDER_ID = "1ihfGlk5lPKKlTIe4G6oePSc4xZ5X3fMg"
 VITE_QUANTUM_MERGE_KEY_ENABLED = "true"
 IBM_CREDITS_EXHAUSTED = "false"
 EVA_LORA_FILENAME = "eva-lora.gguf"
+EVA_LORA_SCALE = "1.2"
 
 [userenv.production]
 NODE_ENV = "production"
