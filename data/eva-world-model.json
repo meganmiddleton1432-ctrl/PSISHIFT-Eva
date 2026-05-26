@@ -23,6 +23,42 @@
       "created": 1779836346989,
       "lastUpdated": 1779836346989,
       "salience": 0.5
+    },
+    {
+      "id": "d602b5f2-071d-4193-9868-c2c73510f024",
+      "name": "pick",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1779836463462,
+      "lastUpdated": 1779836463462,
+      "salience": 0.5
+    },
+    {
+      "id": "a21a7dc1-4ca8-40ed-8d7a-4c89cb49c561",
+      "name": "side",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1779836463464,
+      "lastUpdated": 1779836463464,
+      "salience": 0.5
+    },
+    {
+      "id": "46b38810-b798-464c-ae7f-85928fbc4ae2",
+      "name": "morning",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1779836463464,
+      "lastUpdated": 1779836463464,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -31,5 +67,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779836072722,
-  "totalObservations": 2
+  "totalObservations": 5
 }
