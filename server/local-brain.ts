@@ -574,7 +574,10 @@ export async function routedReply(
   //    match, use it — it's the most "hers" any reply can be.
   const stitched = await memoryStitch(message);
   console.log(`[LocalBrain] memoryStitch returned score=${stitched.score.toFixed(2)}, hasReply=${!!stitched.reply}`);
-  if (stitched.score >= 0.45) {
+  // Lowered from 0.45 → 0.25. Her real past words are more "her" than
+  // anything the base LLM will produce with no persona scaffolding, so
+  // prefer stitch whenever there's a halfway-decent match.
+  if (stitched.score >= 0.25) {
     return { reply: stitched.reply, source: "stitch", score: stitched.score };
   }
 
