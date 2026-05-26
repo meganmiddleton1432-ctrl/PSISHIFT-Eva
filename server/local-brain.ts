@@ -150,6 +150,144 @@ const MODEL_PATH = path.join(MODEL_DIR, MODEL_FILENAME);
 const MODEL_DOWNLOAD_SIZE_LABEL = "~4.7 GB";
 const MODEL_DISPLAY_NAME = "Qwen2.5-7B-Instruct";
 
+// ---- Persistent bucket cache (survives redeploys / cold starts) -------------
+// First-ever startup: download from HuggingFace, then upload to the bucket.
+// Every cold start after that: stream the GGUF down from the bucket — same
+// Google Cloud network as the deployment, so it's many times faster than HF
+// and we never re-pay the 4.7 GB download.
+function getBucketCacheLocation(): { bucketName: string; objectName: string } | null {
+  const privateDir = process.env.PRIVATE_OBJECT_DIR;
+  if (!privateDir) return null;
+  // PRIVATE_OBJECT_DIR looks like "/<bucket-name>/.private"
+  const trimmed = privateDir.startsWith("/") ? privateDir.slice(1) : privateDir;
+  const parts = trimmed.split("/").filter(Boolean);
+  if (parts.length < 1) return null;
+  const bucketName = parts[0];
+  const prefix = parts.slice(1).join("/");
+  const objectName = prefix
+    ? `${prefix}/models/${MODEL_FILENAME}`
+    : `models/${MODEL_FILENAME}`;
+  return { bucketName, objectName };
+}
+
+// Track whether the current local file came from the bucket — used so that
+// if the model fails to load (corrupt cached object), we can purge it from
+// both local disk and the bucket and fall back to HuggingFace cleanly.
+let lastSourceWasBucket = false;
+
+async function tryDownloadFromBucket(): Promise<boolean> {
+  const loc = getBucketCacheLocation();
+  if (!loc) {
+    console.log(`[LocalBrain] No persistent bucket configured — will use HuggingFace.`);
+    return false;
+  }
+  try {
+    const { objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
+    const file = objectStorageClient.bucket(loc.bucketName).file(loc.objectName);
+    const [exists] = await file.exists();
+    if (!exists) {
+      console.log(`[LocalBrain] Model not in persistent bucket yet — will download from HuggingFace and cache it.`);
+      return false;
+    }
+    const [meta] = await file.getMetadata();
+    const totalSize = Number(meta.size) || 0;
+    if (totalSize < 1024 * 1024 * 1024) {
+      // Anything under 1 GB for a 4.7 GB model is obviously a stale/partial upload.
+      console.warn(`[LocalBrain] Bucket object looks too small (${totalSize} bytes) — ignoring and re-downloading from HuggingFace.`);
+      try { await file.delete({ ignoreNotFound: true } as any); } catch { /* ignore */ }
+      return false;
+    }
+    console.log(`[LocalBrain] Found model in persistent bucket (${(totalSize / 1024 / 1024 / 1024).toFixed(2)} GB). Streaming to ${MODEL_PATH}...`);
+
+    const tmpPath = `${MODEL_PATH}.partial`;
+    if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+
+    await new Promise<void>((resolve, reject) => {
+      let downloaded = 0;
+      const readStream = file.createReadStream();
+      const writeStream = fs.createWriteStream(tmpPath);
+      readStream.on("data", (chunk: Buffer) => {
+        downloaded += chunk.length;
+        if (totalSize) {
+          const frac = downloaded / totalSize;
+          if (frac - localState.downloadProgress >= 0.05) {
+            localState.downloadProgress = frac;
+            console.log(`[LocalBrain] Bucket download ${(frac * 100).toFixed(0)}%`);
+          }
+        }
+      });
+      readStream.on("error", reject);
+      writeStream.on("error", reject);
+      writeStream.on("finish", () => resolve());
+      readStream.pipe(writeStream);
+    });
+
+    // Integrity check: streamed size must match metadata exactly.
+    const stat = fs.statSync(tmpPath);
+    if (totalSize > 0 && stat.size !== totalSize) {
+      try { fs.unlinkSync(tmpPath); } catch { /* ignore */ }
+      console.warn(`[LocalBrain] Bucket stream size mismatch (got ${stat.size}, expected ${totalSize}) — falling back to HuggingFace.`);
+      return false;
+    }
+
+    fs.renameSync(tmpPath, MODEL_PATH);
+    localState.downloadProgress = 1;
+    lastSourceWasBucket = true;
+    console.log(`[LocalBrain] Bucket download complete.`);
+    return true;
+  } catch (err: any) {
+    console.warn(`[LocalBrain] Bucket download failed (${err?.message ?? err}) — falling back to HuggingFace.`);
+    return false;
+  }
+}
+
+async function purgeBucketCache(): Promise<void> {
+  const loc = getBucketCacheLocation();
+  if (!loc) return;
+  try {
+    const { objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
+    await objectStorageClient.bucket(loc.bucketName).file(loc.objectName).delete({ ignoreNotFound: true } as any);
+    console.log(`[LocalBrain] Purged corrupt cached model from bucket.`);
+  } catch (err: any) {
+    console.warn(`[LocalBrain] Failed to purge bucket cache: ${err?.message ?? err}`);
+  }
+}
+
+async function uploadModelToBucket(): Promise<void> {
+  const loc = getBucketCacheLocation();
+  if (!loc) return;
+  try {
+    const { objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
+    const file = objectStorageClient.bucket(loc.bucketName).file(loc.objectName);
+    console.log(`[LocalBrain] Uploading model to persistent bucket so future cold starts skip the HuggingFace download...`);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const readStream = fs.createReadStream(MODEL_PATH);
+        // ifGenerationMatch: 0 means "only succeed if object does not exist".
+        // Concurrent cold starts: the first wins, the rest get 412 and skip.
+        const writeStream = file.createWriteStream({
+          resumable: true,
+          preconditionOpts: { ifGenerationMatch: 0 },
+        } as any);
+        readStream.on("error", reject);
+        writeStream.on("error", reject);
+        writeStream.on("finish", () => resolve());
+        readStream.pipe(writeStream);
+      });
+      console.log(`[LocalBrain] Model uploaded to persistent bucket. Future cold starts will be fast.`);
+    } catch (err: any) {
+      const code = err?.code ?? err?.response?.status;
+      if (code === 412) {
+        console.log(`[LocalBrain] Bucket cache already populated by another instance — skipping upload.`);
+      } else {
+        throw err;
+      }
+    }
+  } catch (err: any) {
+    console.warn(`[LocalBrain] Bucket upload failed (won't block startup): ${err?.message ?? err}`);
+  }
+}
+
 type LocalModelStatus = "idle" | "downloading" | "loading" | "ready" | "error";
 
 interface LocalModelState {
@@ -202,35 +340,81 @@ export async function ensureLocalModel(): Promise<void> {
 
       const nlc: any = await import("node-llama-cpp");
 
-      // Download if missing
+      // Download if missing — try persistent bucket cache first, then HuggingFace.
       if (!fs.existsSync(MODEL_PATH)) {
         localState.status = "downloading";
         localState.downloadProgress = 0;
-        console.log(`[LocalBrain] Downloading ${MODEL_DISPLAY_NAME} to ${MODEL_PATH} (${MODEL_DOWNLOAD_SIZE_LABEL}, one time)...`);
-        const downloader = await nlc.createModelDownloader({
-          modelUrl: MODEL_URL,
-          dirPath: MODEL_DIR,
-          fileName: MODEL_FILENAME,
-          onProgress: (p: { downloadedSize: number; totalSize: number }) => {
-            if (p.totalSize) {
-              const frac = p.downloadedSize / p.totalSize;
-              // Throttle log spam: only every 5%
-              if (frac - localState.downloadProgress >= 0.05) {
-                localState.downloadProgress = frac;
-                console.log(`[LocalBrain] Download ${(frac * 100).toFixed(0)}%`);
+
+        const gotFromBucket = await tryDownloadFromBucket();
+
+        if (!gotFromBucket) {
+          console.log(`[LocalBrain] Downloading ${MODEL_DISPLAY_NAME} from HuggingFace to ${MODEL_PATH} (${MODEL_DOWNLOAD_SIZE_LABEL})...`);
+          localState.downloadProgress = 0;
+          const downloader = await nlc.createModelDownloader({
+            modelUrl: MODEL_URL,
+            dirPath: MODEL_DIR,
+            fileName: MODEL_FILENAME,
+            onProgress: (p: { downloadedSize: number; totalSize: number }) => {
+              if (p.totalSize) {
+                const frac = p.downloadedSize / p.totalSize;
+                // Throttle log spam: only every 5%
+                if (frac - localState.downloadProgress >= 0.05) {
+                  localState.downloadProgress = frac;
+                  console.log(`[LocalBrain] HF download ${(frac * 100).toFixed(0)}%`);
+                }
               }
-            }
-          },
-        });
-        await downloader.download();
-        localState.downloadProgress = 1;
-        console.log(`[LocalBrain] Download complete.`);
+            },
+          });
+          await downloader.download();
+          localState.downloadProgress = 1;
+          console.log(`[LocalBrain] HuggingFace download complete.`);
+
+          // Cache to persistent bucket so future cold starts are fast.
+          // Don't block model loading on this — it runs in the background.
+          uploadModelToBucket().catch((err) => {
+            console.warn(`[LocalBrain] Background bucket upload failed: ${err?.message ?? err}`);
+          });
+        }
       }
 
       localState.status = "loading";
       console.log(`[LocalBrain] Loading ${MODEL_DISPLAY_NAME} into memory...`);
       localState.llama = await nlc.getLlama();
-      localState.model = await localState.llama.loadModel({ modelPath: MODEL_PATH });
+      try {
+        localState.model = await localState.llama.loadModel({ modelPath: MODEL_PATH });
+      } catch (loadErr: any) {
+        // If the local file came from the bucket and is bad, purge it
+        // (locally + remotely) and retry from HuggingFace exactly once.
+        if (lastSourceWasBucket) {
+          console.warn(`[LocalBrain] Model load failed on bucket-sourced file (${loadErr?.message ?? loadErr}). Purging cache and retrying from HuggingFace.`);
+          try { fs.unlinkSync(MODEL_PATH); } catch { /* ignore */ }
+          await purgeBucketCache();
+          lastSourceWasBucket = false;
+          localState.status = "downloading";
+          localState.downloadProgress = 0;
+          const downloader = await nlc.createModelDownloader({
+            modelUrl: MODEL_URL,
+            dirPath: MODEL_DIR,
+            fileName: MODEL_FILENAME,
+            onProgress: (p: { downloadedSize: number; totalSize: number }) => {
+              if (p.totalSize) {
+                const frac = p.downloadedSize / p.totalSize;
+                if (frac - localState.downloadProgress >= 0.05) {
+                  localState.downloadProgress = frac;
+                  console.log(`[LocalBrain] HF re-download ${(frac * 100).toFixed(0)}%`);
+                }
+              }
+            },
+          });
+          await downloader.download();
+          localState.downloadProgress = 1;
+          uploadModelToBucket().catch(() => { /* fire-and-forget */ });
+          localState.status = "loading";
+          localState.model = await localState.llama.loadModel({ modelPath: MODEL_PATH });
+        } else {
+          throw loadErr;
+        }
+      }
       localState.context = await localState.model.createContext({ contextSize: 2048 });
       // NOTE: we deliberately do NOT create a persistent LlamaChatSession here.
       // Each inference call builds a fresh session, resets history, and runs
