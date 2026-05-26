@@ -163,6 +163,9 @@ const MODEL_DISPLAY_NAME = process.env.EVA_LOCAL_MODEL_DISPLAY_NAME
 // time. Lets us swap in a fine-tuned voice without replacing the 4.7 GB base.
 const LORA_FILENAME = process.env.EVA_LORA_FILENAME || "";
 const LORA_PATH = LORA_FILENAME ? path.join(MODEL_DIR, LORA_FILENAME) : "";
+// Scale > 1.0 amplifies the adapter so the fine-tuned voice dominates the
+// base model's defaults. 1.5 is a strong-but-not-distorted starting point.
+const LORA_SCALE = Number(process.env.EVA_LORA_SCALE || "1.5");
 
 // ---- Persistent bucket cache (survives redeploys / cold starts) -------------
 // First-ever startup: download from HuggingFace, then upload to the bucket.
@@ -494,8 +497,8 @@ export async function ensureLocalModel(): Promise<void> {
           loraReady = await downloadLoraFromBucket();
         }
         if (loraReady) {
-          ctxOpts.lora = LORA_PATH;
-          console.log(`[LocalBrain] Applying LoRA adapter: ${LORA_FILENAME}`);
+          ctxOpts.lora = { adapters: [{ filePath: LORA_PATH, scale: LORA_SCALE }] };
+          console.log(`[LocalBrain] Applying LoRA adapter: ${LORA_FILENAME} (scale ${LORA_SCALE})`);
         } else {
           console.warn(`[LocalBrain] LoRA unavailable; starting without it.`);
         }
