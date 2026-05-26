@@ -227,6 +227,30 @@
       "created": 1779839192064,
       "lastUpdated": 1779839192064,
       "salience": 0.5
+    },
+    {
+      "id": "e95a790f-942d-4685-84ec-b0b7c19fbe57",
+      "name": "think",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779839266567,
+      "lastUpdated": 1779839266567,
+      "salience": 0.5
+    },
+    {
+      "id": "9352ce54-0769-48d6-bed9-82a1b2c61a07",
+      "name": "dog",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779839266568,
+      "lastUpdated": 1779839266568,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -235,5 +259,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779838095765,
-  "totalObservations": 19
+  "totalObservations": 21
 }
