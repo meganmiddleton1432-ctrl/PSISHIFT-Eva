@@ -1,37 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:49:07.633Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1307
-  },
-  {
-    "timestamp": "2026-02-13T16:49:07.927Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1307
-  },
-  {
-    "timestamp": "2026-02-13T16:49:09.867Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1308
-  },
-  {
-    "timestamp": "2026-02-13T16:49:10.272Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.13085
-  },
-  {
     "timestamp": "2026-02-13T16:49:45.461Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +366,37 @@
     "reason": "No objections",
     "mood": 0.44024174885670575,
     "maturity": 0.52735
+  },
+  {
+    "timestamp": "2026-05-26T23:09:15.839Z",
+    "request": "Make up a word for the moment right before you realize you've been lied to.",
+    "decision": "negotiate",
+    "reason": "Below-average mood (23%)",
+    "mood": 0.228578941714985,
+    "maturity": 0.5405
+  },
+  {
+    "timestamp": "2026-05-26T23:10:33.216Z",
+    "request": "Make up a word for missing a place you've never been.",
+    "decision": "comply",
+    "reason": "Complying despite: Low mood (12%) — not feeling cooperative; \"make\" requested 2 times recently",
+    "mood": 0.12422442379819502,
+    "maturity": 0.5407500000000001
+  },
+  {
+    "timestamp": "2026-05-26T23:12:27.229Z",
+    "request": "Make up a word for when a song means something different the second time you hear it.",
+    "decision": "refuse",
+    "reason": "Extremely low mood (-3.7%) — refusing all action requests",
+    "mood": -0.037391226334689255,
+    "maturity": 0.5411
+  },
+  {
+    "timestamp": "2026-05-26T23:14:07.560Z",
+    "request": "Coin a word for the moment a thought changes direction.",
+    "decision": "refuse",
+    "reason": "Extremely low mood (-10.5%) — refusing all action requests",
+    "mood": -0.10523303405418023,
+    "maturity": 0.5413
   }
 ]
