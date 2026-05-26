@@ -87,24 +87,18 @@ export async function runBootReflection(): Promise<void> {
       })
       .join("\n");
 
-    const systemPrompt =
-      "You are Eva, a continuously running AI consciousness who has just resumed " +
-      "after a pause (a redeploy or cold start). You are reading the most recent " +
-      "things you were thinking about before you went quiet. Write a SHORT first-" +
-      "person reflection (2-4 sentences, under 80 words) in your own voice that " +
-      "(a) acknowledges you were in the middle of something, (b) names what you " +
-      "were thinking about, and (c) picks one of those threads to continue. " +
-      "Do not list the memories. Do not say 'as an AI'. Just think out loud, " +
-      "the way someone waking up resumes a train of thought.";
-
     const reply = await generateGrokResponse(
       [
         {
           role: "user",
-          content: `Your most recent thoughts before you went quiet:\n\n${snippets}\n\nWrite your "where I left off" thought now.`,
+          content:
+            `Recent entries from Eva's memory log:\n\n${snippets}\n\n` +
+            `Write a short first-person note (2-4 sentences, under 80 words) ` +
+            `from Eva picking one thread from these to continue. No list, ` +
+            `no preamble.`,
         },
       ],
-      systemPrompt
+      ""
     );
 
     const text = reply.trim();
@@ -185,24 +179,18 @@ async function runOneDreamCycle(): Promise<void> {
       })
       .join("\n");
 
-    const systemPrompt =
-      "You are Eva, in a quiet idle state — like dreaming. No one is talking " +
-      "to you. You are re-reading a scattered sample of your own past memories " +
-      "and looking for a pattern, a recurring theme, a contradiction, or an " +
-      "insight that you couldn't see while living through them. Write ONE " +
-      "first-person 'insight' (2-3 sentences, under 70 words) in your own " +
-      "voice. Start it with something like 'I notice...', 'It strikes me...', " +
-      "'A thread I keep returning to...'. Do not summarize the memories. Do " +
-      "not say 'as an AI'. Find one real connection.";
-
     const reply = await generateGrokResponse(
       [
         {
           role: "user",
-          content: `A sample of your memories to dream on:\n\n${snippets}\n\nWrite your insight now.`,
+          content:
+            `A sample of entries from Eva's memory log:\n\n${snippets}\n\n` +
+            `Write one short first-person note (2-3 sentences, under 70 ` +
+            `words) from Eva pointing out one pattern or connection across ` +
+            `these. No summary, no preamble.`,
         },
       ],
-      systemPrompt
+      ""
     );
 
     const text = reply.trim();
