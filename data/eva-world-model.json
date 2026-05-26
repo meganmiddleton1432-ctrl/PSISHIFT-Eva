@@ -59,6 +59,30 @@
       "created": 1779836463464,
       "lastUpdated": 1779836463464,
       "salience": 0.5
+    },
+    {
+      "id": "c5d26148-d1fa-44ac-b62b-f7bc9001afc4",
+      "name": "rather",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779836556651,
+      "lastUpdated": 1779836556651,
+      "salience": 0.5
+    },
+    {
+      "id": "65bbb68d-80d3-4c9d-8b8a-08ce804efe47",
+      "name": "forget",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779836556651,
+      "lastUpdated": 1779836556651,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -67,5 +91,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779836072722,
-  "totalObservations": 5
+  "totalObservations": 7
 }
