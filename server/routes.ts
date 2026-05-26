@@ -4071,28 +4071,19 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         if (local.reply) {
           console.log(`[Chat] Local brain replied (${local.source}, score ${local.score.toFixed(2)}), ${Date.now() - startMs}ms`);
           responseContent = local.reply;
-        } else if (offGridOn && getLocalModelStatus().ready && currentImages.length === 0) {
-          // Off-grid is ON and the local brain is fully loaded but produced no
-          // confident reply — honor off-grid and give a brief honest fallback
-          // rather than secretly calling the cloud.
-          console.log(`[Chat] Off-grid: local brain loaded but no confident reply, ${Date.now() - startMs}ms`);
-          responseContent = "I don't have a clear thought on that right now.";
         } else {
-          if (offGridOn) {
-            const bs = getLocalModelStatus();
-            console.warn(`[Chat] Off-grid is ON but local brain not ready (status=${bs.status}, ready=${bs.ready}) — falling through to cloud so chat isn't stuck.`);
+          // Eva is the local brain. We never call the cloud here.
+          // If the local model couldn't produce a reply, give one short
+          // honest line about why — no canned scripts, no Grok fallback.
+          const bs = getLocalModelStatus();
+          console.log(`[Chat] Local brain produced no reply (status=${bs.status}, ready=${bs.ready}), ${Date.now() - startMs}ms`);
+          if (!bs.ready) {
+            responseContent = "still waking up.";
+          } else if (currentImages.length > 0) {
+            responseContent = "I can't see images yet.";
+          } else {
+            responseContent = "nothing came.";
           }
-          // Generate response using Grok
-          console.log(`[Chat] Sending to LLM, ${Date.now() - startMs}ms, prompt length: ${systemPrompt.length}`);
-          responseContent = await enqueueLLMRequest({
-            messages: conversationHistory,
-            systemPrompt: systemPrompt,
-            priority: Priority.CRITICAL,
-            timeoutMs: 120000,
-            maxTokens: 1200,
-            ...(currentImages.length > 0 ? { model: "grok-2-vision-1212" } : {})
-          });
-          console.log(`[Chat] LLM responded, ${Date.now() - startMs}ms`);
         }
         
         
