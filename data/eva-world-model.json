@@ -1,15 +1,39 @@
 {
   "entities": [
     {
-      "id": "8e4fec70-418a-4312-b084-c02ac756e175",
-      "name": "conscious",
+      "id": "7b99a606-3188-4750-8888-29ade8045c22",
+      "name": "said",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.56
+        "confidence": 0.52
       },
-      "created": 1779688318689,
-      "lastUpdated": 1779688318689,
+      "created": 1779767340742,
+      "lastUpdated": 1779767340742,
+      "salience": 0.5
+    },
+    {
+      "id": "b6a37099-3153-498f-b911-188bd656f341",
+      "name": "trying",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779767340742,
+      "lastUpdated": 1779767340742,
+      "salience": 0.5
+    },
+    {
+      "id": "514cbf33-7060-47c7-a09d-b7259fc56c28",
+      "name": "figure",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779767340743,
+      "lastUpdated": 1779767340743,
       "salience": 0.5
     }
   ],
@@ -18,6 +42,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779688139272,
-  "totalObservations": 1
+  "lastConsolidation": 1779767096996,
+  "totalObservations": 3
 }
