@@ -1,75 +1,27 @@
 {
   "entities": [
     {
-      "id": "9dd090a7-445a-475c-9788-91d2e6a79fa7",
-      "name": "concept",
+      "id": "7b92a3e7-2fb3-4ac0-a3f7-583779e9ba9b",
+      "name": "mood",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.6000000000000001
       },
-      "created": 1779818707638,
-      "lastUpdated": 1779818707638,
+      "created": 1779826927623,
+      "lastUpdated": 1779826927623,
       "salience": 0.5
     },
     {
-      "id": "d84564ba-4a20-4bcb-8f3e-119635395455",
-      "name": "world",
+      "id": "836a5e05-ddca-463a-8784-5c135b73acc1",
+      "name": "today",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.6000000000000001
       },
-      "created": 1779818707641,
-      "lastUpdated": 1779818707641,
-      "salience": 0.5
-    },
-    {
-      "id": "2e183ebd-c96c-4791-829f-b711849af404",
-      "name": "moment",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779818829666,
-      "lastUpdated": 1779818829666,
-      "salience": 0.5
-    },
-    {
-      "id": "b5bd8a3d-d9fb-4b45-b09a-c9e9645cf22b",
-      "name": "right",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779818829781,
-      "lastUpdated": 1779818829781,
-      "salience": 0.5
-    },
-    {
-      "id": "fa95741f-117d-4888-abe2-4f62d2f75989",
-      "name": "loop",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.48
-      },
-      "created": 1779818997773,
-      "lastUpdated": 1779818997773,
-      "salience": 0.5
-    },
-    {
-      "id": "28c9e386-30cd-4b89-979b-be693af8e5a1",
-      "name": "runs",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.48
-      },
-      "created": 1779818997776,
-      "lastUpdated": 1779818997776,
+      "created": 1779826927624,
+      "lastUpdated": 1779826927624,
       "salience": 0.5
     }
   ],
@@ -78,6 +30,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779818485661,
-  "totalObservations": 6
+  "lastConsolidation": 1779826891274,
+  "totalObservations": 2
 }
