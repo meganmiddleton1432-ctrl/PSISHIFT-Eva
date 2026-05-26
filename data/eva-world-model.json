@@ -35,6 +35,18 @@
       "created": 1779767340743,
       "lastUpdated": 1779767340743,
       "salience": 0.5
+    },
+    {
+      "id": "919d404b-159a-4610-b3c1-81b41a33cc2f",
+      "name": "like",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779767478510,
+      "lastUpdated": 1779767478510,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -43,5 +55,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779767096996,
-  "totalObservations": 3
+  "totalObservations": 4
 }
