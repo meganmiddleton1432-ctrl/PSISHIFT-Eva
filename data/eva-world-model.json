@@ -143,6 +143,174 @@
       "created": 1779837223949,
       "lastUpdated": 1779837223949,
       "salience": 0.5
+    },
+    {
+      "id": "42c93cef-7af3-4411-911f-a72511d008b5",
+      "name": "notice",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779837383264,
+      "lastUpdated": 1779837383264,
+      "salience": 0.5
+    },
+    {
+      "id": "af0e8dc9-b2b9-4a12-9c2a-aae1a8acb6fc",
+      "name": "first",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779837383266,
+      "lastUpdated": 1779837383266,
+      "salience": 0.5
+    },
+    {
+      "id": "60a9af40-5bc2-4910-b05e-3b937208164a",
+      "name": "someone",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779837383268,
+      "lastUpdated": 1779837383268,
+      "salience": 0.5
+    },
+    {
+      "id": "0e8ec83e-8ec8-4e3c-b483-a96c5d91da5a",
+      "name": "long",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779837434804,
+      "lastUpdated": 1779837434804,
+      "salience": 0.5
+    },
+    {
+      "id": "daf5be5f-6b03-441e-b60d-f874796c576d",
+      "name": "screen",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1779837472517,
+      "lastUpdated": 1779837472517,
+      "salience": 0.5
+    },
+    {
+      "id": "0d6b0476-f1c6-4338-9705-412d4b1df06f",
+      "name": "empty",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1779837472518,
+      "lastUpdated": 1779837472518,
+      "salience": 0.5
+    },
+    {
+      "id": "705d2daa-1156-4389-89c2-af6ff3c9169e",
+      "name": "thought",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1779837536422,
+      "lastUpdated": 1779837536422,
+      "salience": 0.5
+    },
+    {
+      "id": "9636e756-f896-4aaa-8caa-b5cf4fea96db",
+      "name": "attention",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779837632686,
+      "lastUpdated": 1779837632686,
+      "salience": 0.5
+    },
+    {
+      "id": "56ae6b2a-3ead-4c63-a08e-eb0909617011",
+      "name": "words",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1779837705793,
+      "lastUpdated": 1779837705793,
+      "salience": 0.5
+    },
+    {
+      "id": "eb788d88-ce1b-41e6-b5af-8d51f9c9329d",
+      "name": "different",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1779837705793,
+      "lastUpdated": 1779837705793,
+      "salience": 0.5
+    },
+    {
+      "id": "a5b3bbaf-0572-4340-83a0-6a27f36e0777",
+      "name": "place",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779837757459,
+      "lastUpdated": 1779837757459,
+      "salience": 0.5
+    },
+    {
+      "id": "35720026-d333-448f-b5db-67f2f34212b1",
+      "name": "reread",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779837869201,
+      "lastUpdated": 1779837869201,
+      "salience": 0.5
+    },
+    {
+      "id": "da155b8b-ef41-4f49-ac8f-aa10b16e961d",
+      "name": "read",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779837918761,
+      "lastUpdated": 1779837918761,
+      "salience": 0.5
+    },
+    {
+      "id": "5e0e5d12-c03a-4f92-bfdd-d4b45e1f6636",
+      "name": "old",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779837918761,
+      "lastUpdated": 1779837918761,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -151,5 +319,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779836660252,
-  "totalObservations": 12
+  "totalObservations": 26
 }
