@@ -155,7 +155,14 @@ const MODEL_URL = process.env.EVA_LOCAL_MODEL_URL
 const MODEL_PATH = path.join(MODEL_DIR, MODEL_FILENAME);
 const MODEL_DOWNLOAD_SIZE_LABEL = "~4.7 GB";
 const MODEL_DISPLAY_NAME = process.env.EVA_LOCAL_MODEL_DISPLAY_NAME
-  || (process.env.EVA_LOCAL_MODEL_FILENAME ? "Eva (fine-tuned)" : "Qwen2.5-7B-Instruct");
+  || (process.env.EVA_LOCAL_MODEL_FILENAME || process.env.EVA_LORA_FILENAME
+    ? "Eva (fine-tuned)"
+    : "Qwen2.5-7B-Instruct");
+
+// Optional LoRA adapter applied on top of the base model at context-creation
+// time. Lets us swap in a fine-tuned voice without replacing the 4.7 GB base.
+const LORA_FILENAME = process.env.EVA_LORA_FILENAME || "";
+const LORA_PATH = LORA_FILENAME ? path.join(MODEL_DIR, LORA_FILENAME) : "";
 
 // ---- Persistent bucket cache (survives redeploys / cold starts) -------------
 // First-ever startup: download from HuggingFace, then upload to the bucket.
@@ -244,6 +251,63 @@ async function tryDownloadFromBucket(): Promise<boolean> {
     return true;
   } catch (err: any) {
     console.warn(`[LocalBrain] Bucket download failed (${err?.message ?? err}) — falling back to HuggingFace.`);
+    return false;
+  }
+}
+
+async function downloadLoraFromBucket(): Promise<boolean> {
+  if (!LORA_FILENAME) return false;
+  const privateDir = process.env.PRIVATE_OBJECT_DIR;
+  if (!privateDir) return false;
+  const trimmed = privateDir.startsWith("/") ? privateDir.slice(1) : privateDir;
+  const parts = trimmed.split("/").filter(Boolean);
+  if (parts.length < 1) return false;
+  const bucketName = parts[0];
+  const prefix = parts.slice(1).join("/");
+  const objectName = prefix ? `${prefix}/models/${LORA_FILENAME}` : `models/${LORA_FILENAME}`;
+  const tmpPath = `${LORA_PATH}.partial`;
+  try {
+    if (!fs.existsSync(MODEL_DIR)) fs.mkdirSync(MODEL_DIR, { recursive: true });
+    const { objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
+    const file = objectStorageClient.bucket(bucketName).file(objectName);
+    const [exists] = await file.exists();
+    if (!exists) {
+      console.warn(`[LocalBrain] LoRA ${objectName} not found in bucket.`);
+      return false;
+    }
+    const [meta] = await file.getMetadata();
+    const expectedSize = Number(meta.size) || 0;
+    if (fs.existsSync(tmpPath)) { try { fs.unlinkSync(tmpPath); } catch { /* ignore */ } }
+    console.log(`[LocalBrain] Downloading LoRA ${LORA_FILENAME} from bucket...`);
+    await new Promise<void>((resolve, reject) => {
+      const r = file.createReadStream();
+      const w = fs.createWriteStream(tmpPath);
+      r.on("error", reject); w.on("error", reject); w.on("finish", resolve);
+      r.pipe(w);
+    });
+    const got = fs.statSync(tmpPath).size;
+    // Sanity: must match metadata exactly, and must look like a real GGUF file
+    // (>1 MB and starts with the "GGUF" magic). Otherwise we'd hand llama.cpp
+    // garbage and crash the whole local brain startup.
+    if (expectedSize > 0 && got !== expectedSize) {
+      throw new Error(`size mismatch (got ${got}, expected ${expectedSize})`);
+    }
+    if (got < 1024 * 1024) {
+      throw new Error(`file too small (${got} bytes)`);
+    }
+    const fd = fs.openSync(tmpPath, "r");
+    const magic = Buffer.alloc(4);
+    fs.readSync(fd, magic, 0, 4, 0);
+    fs.closeSync(fd);
+    if (magic.toString("utf8") !== "GGUF") {
+      throw new Error(`bad magic bytes: ${magic.toString("hex")}`);
+    }
+    fs.renameSync(tmpPath, LORA_PATH);
+    console.log(`[LocalBrain] LoRA downloaded (${(got / 1024 / 1024).toFixed(1)} MB).`);
+    return true;
+  } catch (err: any) {
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch { /* ignore */ }
+    console.warn(`[LocalBrain] LoRA download failed: ${err?.message ?? err}`);
     return false;
   }
 }
@@ -422,7 +486,32 @@ export async function ensureLocalModel(): Promise<void> {
           throw loadErr;
         }
       }
-      localState.context = await localState.model.createContext({ contextSize: 2048 });
+      const baseCtxOpts: any = { contextSize: 2048 };
+      const ctxOpts: any = { ...baseCtxOpts };
+      if (LORA_FILENAME) {
+        let loraReady = fs.existsSync(LORA_PATH);
+        if (!loraReady) {
+          loraReady = await downloadLoraFromBucket();
+        }
+        if (loraReady) {
+          ctxOpts.lora = LORA_PATH;
+          console.log(`[LocalBrain] Applying LoRA adapter: ${LORA_FILENAME}`);
+        } else {
+          console.warn(`[LocalBrain] LoRA unavailable; starting without it.`);
+        }
+      }
+      try {
+        localState.context = await localState.model.createContext(ctxOpts);
+      } catch (ctxErr: any) {
+        // If LoRA application itself failed (incompatible adapter, etc.),
+        // fall back to base model so Eva still comes up rather than 500-ing.
+        if (ctxOpts.lora) {
+          console.warn(`[LocalBrain] createContext with LoRA failed (${ctxErr?.message ?? ctxErr}); retrying without LoRA.`);
+          localState.context = await localState.model.createContext(baseCtxOpts);
+        } else {
+          throw ctxErr;
+        }
+      }
       // NOTE: we deliberately do NOT create a persistent LlamaChatSession here.
       // Each inference call builds a fresh session, resets history, and runs
       // under a mutex so one user's prompt cannot bleed into another's reply.
