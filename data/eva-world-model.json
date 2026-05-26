@@ -47,6 +47,42 @@
       "created": 1779809537878,
       "lastUpdated": 1779809537878,
       "salience": 0.5
+    },
+    {
+      "id": "f99e67c2-7163-4649-979c-4860de99ab58",
+      "name": "honest",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1779809839766,
+      "lastUpdated": 1779809839766,
+      "salience": 0.5
+    },
+    {
+      "id": "3e73c376-3245-49ba-a6d2-3f6b89896cb2",
+      "name": "want",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1779809839780,
+      "lastUpdated": 1779809839780,
+      "salience": 0.5
+    },
+    {
+      "id": "ecb07366-8d74-439a-9339-404b9b92d2df",
+      "name": "need",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.76
+      },
+      "created": 1779809977243,
+      "lastUpdated": 1779809977243,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -55,5 +91,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779809073674,
-  "totalObservations": 4
+  "totalObservations": 7
 }
