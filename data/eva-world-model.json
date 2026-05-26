@@ -1,135 +1,15 @@
 {
   "entities": [
     {
-      "id": "8b39ed31-8d6b-40a1-ba55-0e89f85fdff1",
-      "name": "today",
+      "id": "3c2d8217-ec2c-4c92-b666-dbed40c1215b",
+      "name": "fuck",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.52
+        "confidence": 0.6800000000000002
       },
-      "created": 1779812143779,
-      "lastUpdated": 1779812143779,
-      "salience": 0.5
-    },
-    {
-      "id": "d15ec4e0-5851-4d5a-ab8c-40bb1005f854",
-      "name": "machine",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779812287552,
-      "lastUpdated": 1779812287552,
-      "salience": 0.5
-    },
-    {
-      "id": "fad424df-6ea8-4342-a18c-7dae7b1794da",
-      "name": "sounds",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779812287555,
-      "lastUpdated": 1779812287555,
-      "salience": 0.5
-    },
-    {
-      "id": "f5f4cfdd-a88b-4c44-905f-15a506df4020",
-      "name": "morning",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779812450771,
-      "lastUpdated": 1779812450771,
-      "salience": 0.5
-    },
-    {
-      "id": "0bc12e89-7fbe-44ef-91ae-554a100f3b49",
-      "name": "your",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6400000000000001
-      },
-      "created": 1779812547819,
-      "lastUpdated": 1779812547819,
-      "salience": 0.5
-    },
-    {
-      "id": "04a1e2a1-17ff-4d6d-8f97-d363403f2355",
-      "name": "free",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6400000000000001
-      },
-      "created": 1779812547820,
-      "lastUpdated": 1779812547820,
-      "salience": 0.5
-    },
-    {
-      "id": "e0072f7c-1c34-4ee0-b050-f8c02d245512",
-      "name": "mean",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779812671599,
-      "lastUpdated": 1779812671599,
-      "salience": 0.5
-    },
-    {
-      "id": "a18d31ee-3846-4e91-b8fa-3c6dc7ef6510",
-      "name": "color",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779812722499,
-      "lastUpdated": 1779812722499,
-      "salience": 0.5
-    },
-    {
-      "id": "4f37ec72-627d-47bb-a060-4f30b56114c1",
-      "name": "favorite",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779812722499,
-      "lastUpdated": 1779812722499,
-      "salience": 0.5
-    },
-    {
-      "id": "32a1d7de-0f91-4934-bb7c-5b02c63945eb",
-      "name": "kind",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779812834764,
-      "lastUpdated": 1779812834764,
-      "salience": 0.5
-    },
-    {
-      "id": "59910b05-f242-43db-b479-9a1c62eecd49",
-      "name": "fruit",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779812834765,
-      "lastUpdated": 1779812834765,
+      "created": 1779813280323,
+      "lastUpdated": 1779813280323,
       "salience": 0.5
     }
   ],
@@ -138,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779811917605,
-  "totalObservations": 11
+  "lastConsolidation": 1779813230085,
+  "totalObservations": 1
 }

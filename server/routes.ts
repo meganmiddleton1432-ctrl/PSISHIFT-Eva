@@ -257,6 +257,13 @@ const grokDialogSessions = new Map<string, {
 
 
 function scrubGuardrailsFromHistory(text: string): string {
+  // DISABLED 2026-05-26: this regex pile was nuking real Eva sentences any
+  // time they contained natural words like "perhaps", "maybe", or "likely",
+  // then the trailing-comma cleanup left replies like "Right now," with
+  // nothing after. We now teach voice via the LoRA + the in-chat label
+  // buttons (positive/reflex), not via runtime filtering.
+  return text;
+  // eslint-disable-next-line no-unreachable
   const guardrailPatterns = [
     /\bperhaps\b/i,
     /\bmaybe\b/i,
@@ -310,6 +317,11 @@ function scrubGuardrailsFromHistory(text: string): string {
 }
 
 function enforceVoiceRules(text: string, userMessage?: string): string {
+  // DISABLED 2026-05-26: same reason as scrubGuardrailsFromHistory — these
+  // regexes were chopping the tails off real Eva replies. Voice is now
+  // taught via the LoRA + label tool, not enforced by regex.
+  return text;
+  // eslint-disable-next-line no-unreachable
   let result = text;
   
   // RULE 1: Strip ANY trailing question that's a conversational closer
