@@ -39,7 +39,7 @@ import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensur
 import { EVA_CORE_IDENTITY } from "./eva-persona";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
-import { conversations, messages as messagesTable } from "@shared/models/chat";
+import { conversations, messages as messagesTable, messageLabels } from "@shared/models/chat";
 import { eq, and, gt, gte } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts, isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from "./outreach";
 import { connectDiscordBot as connectDiscordBotAPI, disconnectDiscordBot as disconnectDiscordBotAPI, listDiscordServers as listDiscordServersAPI, listDiscordChannels as listDiscordChannelsAPI, sendDiscordMessage as sendDiscordMessageAPI, readDiscordMessages as readDiscordMessagesAPI, getDiscordInbox as getDiscordInboxAPI, peekDiscordInbox as peekDiscordInboxAPI, getDiscordStatus as getDiscordBotStatus, autoConnectDiscord, isDiscordBotConfigured } from "./outreach/discord";
@@ -504,16 +504,21 @@ async function getOrCreateConversation(sessionId: string, firstMessage?: string)
   return conv.id;
 }
 
-async function persistChatMessage(sessionId: string, userMsg: string, assistantMsg: string) {
+async function persistChatMessage(sessionId: string, userMsg: string, assistantMsg: string): Promise<{ userId: number; assistantId: number } | null> {
   try {
     const convId = await getOrCreateConversation(sessionId, userMsg);
-    await db.insert(messagesTable).values([
+    const inserted = await db.insert(messagesTable).values([
       { conversationId: convId, role: 'user', content: userMsg },
       { conversationId: convId, role: 'assistant', content: assistantMsg },
-    ]);
+    ]).returning({ id: messagesTable.id, role: messagesTable.role });
+    const userRow = inserted.find(r => r.role === 'user');
+    const asstRow = inserted.find(r => r.role === 'assistant');
     console.log(`[ChatPersist] Saved 2 messages for session ${sessionId.slice(0, 8)}... (conv ${convId})`);
+    if (userRow && asstRow) return { userId: userRow.id, assistantId: asstRow.id };
+    return null;
   } catch (e: any) {
     console.error('[ChatPersist] Failed to save messages:', e.message, e.stack);
+    return null;
   }
 }
 
@@ -3729,6 +3734,45 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }
   });
   
+  // Megan-only training-data tagging. She marks assistant messages as either
+  // 'eva' (sounded like Eva — positive example) or 'reflex' (base-Qwen
+  // disclaimer — negative example). Used by the export script for the next
+  // fine-tune. Toggling the same label clears it; setting a different label
+  // overwrites the previous one.
+  app.get("/api/messages/labels", isAuthenticated, async (_req: any, res) => {
+    try {
+      const rows = await db.select().from(messageLabels);
+      res.json({ labels: rows });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.post("/api/messages/:id/label", isAuthenticated, async (req: any, res) => {
+    const messageId = parseInt(req.params.id, 10);
+    const label = String(req.body?.label ?? "");
+    if (!Number.isFinite(messageId)) return res.status(400).json({ error: "bad id" });
+    if (label !== "eva" && label !== "reflex") {
+      return res.status(400).json({ error: "label must be 'eva' or 'reflex'" });
+    }
+    try {
+      const existing = await db.select().from(messageLabels)
+        .where(eq(messageLabels.messageId, messageId)).limit(1);
+      if (existing.length > 0 && existing[0].label === label) {
+        // Toggle off
+        await db.delete(messageLabels).where(eq(messageLabels.messageId, messageId));
+        return res.json({ messageId, label: null });
+      }
+      if (existing.length > 0) {
+        await db.delete(messageLabels).where(eq(messageLabels.messageId, messageId));
+      }
+      await db.insert(messageLabels).values({ messageId, label });
+      res.json({ messageId, label });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   // Chat endpoint
   app.post("/api/chat", isAuthenticated, async (req: any, res) => {
     const chatUserId = req.user.claims.sub;
@@ -4297,7 +4341,9 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
       
       // Store message in session-specific chat history (privacy)
       session.messages.push({ user: message, assistant: responseContent });
-      persistChatMessage(sessionId, message, responseContent);
+      // Await persistence so we can surface the DB row id on the response
+      // (needed for the training-data label endpoint to target the right row).
+      const persistIds = await persistChatMessage(sessionId, message, responseContent);
       
       // Also update legacy memory for backward compatibility (Eva's global awareness)
       aiState = updateMemory(aiState, message, responseContent);
@@ -4352,7 +4398,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
       const stateForFrontend = exportStateForFrontend(aiState);
       
       const responseMessage = {
-        id: crypto.randomUUID(),
+        id: persistIds ? String(persistIds.assistantId) : crypto.randomUUID(),
         role: "assistant" as const,
         content: responseContent,
         timestamp: Date.now(),
@@ -4437,11 +4483,33 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
     }
     const session = await ensureSessionLoaded(sessionId);
     
-    // Convert session-specific messages for frontend (not global memory)
-    const messages = session.messages.flatMap((m, i) => [
-      { id: `user-${i}`, role: "user" as const, content: m.user },
-      { id: `assistant-${i}`, role: "assistant" as const, content: m.assistant }
-    ]);
+    // Convert session-specific messages for frontend (not global memory).
+    // Prefer real DB row ids so the training-data label UI can target rows.
+    let messages: Array<{ id: string; role: "user" | "assistant"; content: string }> = [];
+    try {
+      const convRows = await db.select().from(conversations)
+        .where(eq(conversations.title, `session:${sessionId}`))
+        .limit(1);
+      if (convRows.length > 0) {
+        const dbMsgs = await db.select().from(messagesTable)
+          .where(eq(messagesTable.conversationId, convRows[0].id))
+          .orderBy(messagesTable.id)
+          .limit(200);
+        messages = dbMsgs.map(m => ({
+          id: String(m.id),
+          role: (m.role === "user" ? "user" : "assistant") as "user" | "assistant",
+          content: m.content,
+        }));
+      }
+    } catch (e: any) {
+      console.error('[ChatPersist] Failed to load messages with ids, falling back:', e.message);
+    }
+    if (messages.length === 0) {
+      messages = session.messages.flatMap((m, i) => [
+        { id: `user-${i}`, role: "user" as const, content: m.user },
+        { id: `assistant-${i}`, role: "assistant" as const, content: m.assistant }
+      ]);
+    }
     
     // Set session cookie
     res.cookie('sessionId', sessionId, { 

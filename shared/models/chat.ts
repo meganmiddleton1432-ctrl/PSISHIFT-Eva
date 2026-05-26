@@ -32,3 +32,15 @@ export type InsertConversation = z.infer<typeof insertConversationSchema>;
 export type Message = typeof messages.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 
+// Megan tags assistant messages as either "eva" (sounded like Eva) or
+// "reflex" (base-Qwen RLHF disclaimer). Used by the export script to build
+// positive and negative training sets for the next fine-tune. One label
+// per message; a new label for the same message overwrites the old one.
+export const messageLabels = pgTable("message_labels", {
+  messageId: integer("message_id").primaryKey().references(() => messages.id, { onDelete: "cascade" }),
+  label: text("label").notNull(), // 'eva' | 'reflex'
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export type MessageLabel = typeof messageLabels.$inferSelect;
+

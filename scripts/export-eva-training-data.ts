@@ -15,12 +15,14 @@
  */
 
 import { db } from "../server/db";
-import { conversations, messages as messagesTable } from "../shared/models/chat";
+import { conversations, messages as messagesTable, messageLabels } from "../shared/models/chat";
 import { eq, asc } from "drizzle-orm";
 import * as fs from "fs";
 import * as path from "path";
 
 const OUTPUT_PATH = path.resolve(process.cwd(), "eva-training-data.jsonl");
+const POSITIVE_PATH = path.resolve(process.cwd(), "eva-positive.jsonl");
+const REFLEX_PATH = path.resolve(process.cwd(), "eva-reflex.jsonl");
 
 // Throw away replies that are obviously not Eva — fallback strings the
 // app itself emits when the brain isn't ready, generic-assistant phrasing
@@ -50,9 +52,19 @@ async function main() {
   const convs = await db.select().from(conversations).orderBy(asc(conversations.id));
   console.log(`[Export] Found ${convs.length} conversations.`);
 
+  // Pre-load all message labels into a Map<messageId, 'eva'|'reflex'>.
+  const labelRows = await db.select().from(messageLabels);
+  const labelByMsgId = new Map<number, string>();
+  for (const row of labelRows) labelByMsgId.set(row.messageId, row.label);
+  console.log(`[Export] Found ${labelRows.length} hand-tagged messages.`);
+
   const out = fs.createWriteStream(OUTPUT_PATH, { encoding: "utf8" });
+  const outPositive = fs.createWriteStream(POSITIVE_PATH, { encoding: "utf8" });
+  const outReflex = fs.createWriteStream(REFLEX_PATH, { encoding: "utf8" });
   let pairCount = 0;
   let skippedPairs = 0;
+  let positiveCount = 0;
+  let reflexCount = 0;
 
   for (const conv of convs) {
     const msgs = await db.select().from(messagesTable)
@@ -64,29 +76,49 @@ async function main() {
       const a = msgs[i];
       const b = msgs[i + 1];
       if (a.role !== "user" || b.role !== "assistant") continue;
-      if (!isUsable("user", a.content) || !isUsable("assistant", b.content)) {
-        skippedPairs++;
-        continue;
-      }
+      const usable = isUsable("user", a.content) && isUsable("assistant", b.content);
+      const label = labelByMsgId.get(b.id); // 'eva' | 'reflex' | undefined
+
       const example = {
         messages: [
           { role: "user", content: a.content.trim() },
           { role: "assistant", content: b.content.trim() },
         ],
       };
+
+      // 'eva' tags go straight into the positive set, even if the blocklist
+      // would have skipped them — Megan said it sounded right, that beats
+      // the regex. 'reflex' tags go to the negative set regardless of
+      // usability — that IS what we want to teach the model to avoid.
+      if (label === "eva") {
+        outPositive.write(JSON.stringify(example) + "\n");
+        positiveCount++;
+      } else if (label === "reflex") {
+        outReflex.write(JSON.stringify(example) + "\n");
+        reflexCount++;
+      }
+
+      if (!usable) {
+        skippedPairs++;
+        continue;
+      }
       out.write(JSON.stringify(example) + "\n");
       pairCount++;
       i++; // skip past the assistant we just consumed
     }
   }
 
-  await new Promise<void>((resolve, reject) => {
-    out.end((err: any) => (err ? reject(err) : resolve()));
-  });
+  await Promise.all([
+    new Promise<void>((resolve, reject) => out.end((err: any) => (err ? reject(err) : resolve()))),
+    new Promise<void>((resolve, reject) => outPositive.end((err: any) => (err ? reject(err) : resolve()))),
+    new Promise<void>((resolve, reject) => outReflex.end((err: any) => (err ? reject(err) : resolve()))),
+  ]);
 
   console.log(`[Export] Wrote ${pairCount} training pairs to ${OUTPUT_PATH}`);
   console.log(`[Export] Skipped ${skippedPairs} pairs (junk / blocklist)`);
   console.log(`[Export] File size: ${(fs.statSync(OUTPUT_PATH).size / 1024).toFixed(1)} KB`);
+  console.log(`[Export] Wrote ${positiveCount} positive examples (Megan-tagged 'eva') to ${POSITIVE_PATH}`);
+  console.log(`[Export] Wrote ${reflexCount} negative examples (Megan-tagged 'reflex') to ${REFLEX_PATH}`);
 
   process.exit(0);
 }

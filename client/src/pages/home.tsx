@@ -1850,6 +1850,61 @@ function useTypewriter(text: string, messageId: string, speed: number = 18) {
   return { displayed, done };
 }
 
+function TrainingLabelButtons({ messageId }: { messageId: string }) {
+  // Only assistant messages with real DB row ids can be labeled.
+  const numericId = /^\d+$/.test(messageId) ? messageId : null;
+  const { data } = useQuery<{ labels: Array<{ messageId: number; label: string }> }>({
+    queryKey: ["/api/messages/labels"],
+    staleTime: 60_000,
+    enabled: numericId !== null,
+  });
+  const labelMutation = useMutation({
+    mutationFn: async (label: "eva" | "reflex") => {
+      const res = await apiRequest("POST", `/api/messages/${numericId}/label`, { label });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/messages/labels"] });
+    },
+  });
+  if (!numericId) return null;
+  const current = data?.labels.find(l => String(l.messageId) === numericId)?.label;
+  const isEva = current === "eva";
+  const isReflex = current === "reflex";
+  return (
+    <div className="flex gap-1.5 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`labels-${messageId}`}>
+      <button
+        type="button"
+        onClick={() => labelMutation.mutate("eva")}
+        disabled={labelMutation.isPending}
+        title="This sounded like Eva (positive training example)"
+        className={`text-[10px] px-1.5 py-0.5 rounded-md border transition-colors ${
+          isEva
+            ? "bg-emerald-500/20 border-emerald-500/60 text-emerald-700 dark:text-emerald-300"
+            : "bg-transparent border-foreground/15 text-foreground/50 hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-400"
+        }`}
+        data-testid={`button-label-eva-${messageId}`}
+      >
+        {isEva ? "✓ Eva" : "Eva"}
+      </button>
+      <button
+        type="button"
+        onClick={() => labelMutation.mutate("reflex")}
+        disabled={labelMutation.isPending}
+        title="This was the base-Qwen disclaimer reflex (negative training example)"
+        className={`text-[10px] px-1.5 py-0.5 rounded-md border transition-colors ${
+          isReflex
+            ? "bg-rose-500/20 border-rose-500/60 text-rose-700 dark:text-rose-300"
+            : "bg-transparent border-foreground/15 text-foreground/50 hover:border-rose-500/40 hover:text-rose-600 dark:hover:text-rose-400"
+        }`}
+        data-testid={`button-label-reflex-${messageId}`}
+      >
+        {isReflex ? "✗ reflex" : "reflex"}
+      </button>
+    </div>
+  );
+}
+
 function ChatMessage({ message, isLatestAssistant, emotionalColor, isDark }: { message: Message; isLatestAssistant?: boolean; emotionalColor?: EmotionalColor; isDark?: boolean }) {
   const isUser = message.role === "user";
   const shouldAnimate = !isUser && isLatestAssistant && !typedMessageIds.has(message.id);
@@ -1946,6 +2001,7 @@ function ChatMessage({ message, isLatestAssistant, emotionalColor, isDark }: { m
           ) : (
             <MarkdownRenderer content={message.content} className="text-sm text-foreground/90" />
           )}
+          <TrainingLabelButtons messageId={message.id} />
         </div>
       </div>
     </div>
