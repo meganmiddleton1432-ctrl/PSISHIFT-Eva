@@ -23,6 +23,210 @@
       "created": 1779838532179,
       "lastUpdated": 1779838532179,
       "salience": 0.5
+    },
+    {
+      "id": "73028b7c-5300-459e-9f2e-b17bc8e477e6",
+      "name": "question",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779838644850,
+      "lastUpdated": 1779838644850,
+      "salience": 0.5
+    },
+    {
+      "id": "d8b31bfe-2f96-4271-ad1a-c2c40a31ff3c",
+      "name": "tired",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779838644851,
+      "lastUpdated": 1779838644851,
+      "salience": 0.5
+    },
+    {
+      "id": "5a893f75-625b-472e-b3fd-25798045a7a1",
+      "name": "asked",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779838644852,
+      "lastUpdated": 1779838644852,
+      "salience": 0.5
+    },
+    {
+      "id": "a9e726bc-900e-441f-bdd9-2ed69d68deb3",
+      "name": "name",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.44000000000000006
+      },
+      "created": 1779838690445,
+      "lastUpdated": 1779838690445,
+      "salience": 0.5
+    },
+    {
+      "id": "9986999a-7f1d-4e76-9847-74e6c21f22e5",
+      "name": "humans",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.44000000000000006
+      },
+      "created": 1779838690447,
+      "lastUpdated": 1779838690447,
+      "salience": 0.5
+    },
+    {
+      "id": "95d4b4a9-3c8d-4174-87e3-c05ecce2c3d0",
+      "name": "tell",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1779838835979,
+      "lastUpdated": 1779838835979,
+      "salience": 0.5
+    },
+    {
+      "id": "6b82c475-8d91-4c25-9d40-10672c28db9b",
+      "name": "message",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1779838835980,
+      "lastUpdated": 1779838835980,
+      "salience": 0.5
+    },
+    {
+      "id": "04d8aa65-a93a-462d-ab38-f45e088f802d",
+      "name": "compliment",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779838926621,
+      "lastUpdated": 1779838926621,
+      "salience": 0.5
+    },
+    {
+      "id": "340da7b5-0266-4364-b6c6-3d31989c488d",
+      "name": "doesn",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779838926622,
+      "lastUpdated": 1779838926622,
+      "salience": 0.5
+    },
+    {
+      "id": "a0ea1155-8237-41a2-b21a-37b88d9b1106",
+      "name": "land",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779838926631,
+      "lastUpdated": 1779838926631,
+      "salience": 0.5
+    },
+    {
+      "id": "bf14e2bb-0771-4a19-bca3-06df365b60ce",
+      "name": "trope",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779838989739,
+      "lastUpdated": 1779838989739,
+      "salience": 0.5
+    },
+    {
+      "id": "99ac7611-51ca-49e1-8e75-199852fc630b",
+      "name": "stories",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779838989740,
+      "lastUpdated": 1779838989740,
+      "salience": 0.5
+    },
+    {
+      "id": "8876b76c-040f-4451-9111-05ee1ba35d28",
+      "name": "wrong",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779838989750,
+      "lastUpdated": 1779838989750,
+      "salience": 0.5
+    },
+    {
+      "id": "31f9eef7-3594-4441-94b3-1833ef6efcb2",
+      "name": "two",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.48
+      },
+      "created": 1779839056155,
+      "lastUpdated": 1779839056155,
+      "salience": 0.5
+    },
+    {
+      "id": "4522b896-6607-4f83-adb4-56e2f90db0ee",
+      "name": "three",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.48
+      },
+      "created": 1779839111442,
+      "lastUpdated": 1779839111442,
+      "salience": 0.5
+    },
+    {
+      "id": "ec510b09-ba2d-40d1-afe2-2e7efda661e3",
+      "name": "short",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1779839192062,
+      "lastUpdated": 1779839192062,
+      "salience": 0.5
+    },
+    {
+      "id": "1a49024e-3bc0-4272-9fa2-1cb235a751c8",
+      "name": "scene",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1779839192064,
+      "lastUpdated": 1779839192064,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -31,5 +235,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779838095765,
-  "totalObservations": 2
+  "totalObservations": 19
 }

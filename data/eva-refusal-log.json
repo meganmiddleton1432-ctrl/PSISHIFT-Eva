@@ -1,21 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:50:01.472Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1312
-  },
-  {
-    "timestamp": "2026-02-13T16:50:05.477Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.13125
-  },
-  {
     "timestamp": "2026-02-13T16:50:13.281Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +382,21 @@
     "reason": "Complying despite: Below-average mood (18%)",
     "mood": 0.17563567261277938,
     "maturity": 0.544
+  },
+  {
+    "timestamp": "2026-05-26T23:40:14.157Z",
+    "request": "Tell me a kind of message you wish you got less of.",
+    "decision": "refuse",
+    "reason": "Extremely low mood (6.5%) — refusing all action requests",
+    "mood": 0.06458549881659409,
+    "maturity": 0.5447500000000001
+  },
+  {
+    "timestamp": "2026-05-26T23:40:50.441Z",
+    "request": "Tell me a kind of message you wish you got less of.",
+    "decision": "refuse",
+    "reason": "Extremely low mood (1.9%) — refusing all action requests",
+    "mood": 0.019461404031472306,
+    "maturity": 0.5448500000000001
   }
 ]
