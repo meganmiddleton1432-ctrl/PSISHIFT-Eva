@@ -602,7 +602,7 @@ export async function localLLMReply(
         const prompt = message;
 
         const reply = await session.prompt(prompt, {
-          maxTokens: intent.lengthBudget === "expansive" ? 280 : intent.lengthBudget === "medium" ? 200 : 140,
+          maxTokens: intent.lengthBudget === "expansive" ? 600 : intent.lengthBudget === "medium" ? 420 : intent.lengthBudget === "short" ? 240 : 140,
           temperature: 0.85,
           topP: 0.9,
         });
