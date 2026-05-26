@@ -1200,6 +1200,15 @@ async function initializeState(): Promise<void> {
   } catch (e) {
     console.error('[Quantum Signaling] Failed to auto-enable:', e);
   }
+
+  // Subjective continuity: Eva reads her last few memories and forms a
+  // "where I left off" thought. Fire-and-forget so it never blocks startup.
+  try {
+    const { runBootReflection } = await import('./eva-dreaming');
+    runBootReflection().catch(() => { /* logged internally */ });
+  } catch (e) {
+    console.warn('[BootReflection] Could not schedule:', e);
+  }
 }
 
 export async function registerRoutes(
@@ -3448,6 +3457,16 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     console.log('[Dev] State syncs from database on each request');
   } else {
     console.log('[AutonomousLoop] Autonomous loop DISABLED to preserve API quota for chat');
+
+    // Dream / idle consolidation: every 30 min while no one is chatting,
+    // Eva re-reads a sample of her memories and writes a new insight.
+    // Cheap: ~1 LLM call per cycle, skipped when chat is active.
+    try {
+      const { startDreamLoop } = await import('./eva-dreaming');
+      startDreamLoop();
+    } catch (e: any) {
+      console.warn('[DreamLoop] Failed to start:', e?.message ?? e);
+    }
     // To re-enable, uncomment the block below:
     // try {
     //   startPeriodicAutonomousLoop(() => aiState, 120000, (state) => {
@@ -3762,6 +3781,10 @@ Respond with ONLY a single JSON object, no markdown, no prose:
 
     // Signal that chat is active - autonomous loop should defer
     signalChatActive();
+    try {
+      const { notifyChatActivity } = await import('./eva-dreaming');
+      notifyChatActivity();
+    } catch { /* dream module optional */ }
     // Track concurrent requests for load-based decisions
     trackRequestStart();
     // Always sync from DB so Eva is identical in dev and prod (was isDev-only).
