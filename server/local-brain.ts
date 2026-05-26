@@ -497,26 +497,10 @@ export async function localLLMReply(
           systemPrompt: system,
         });
 
-        // Strip coaching directives (contentDirective, toneDirective,
-        // writingStyle, hardwareSensoryDirective, keyPoints, lengthHint).
-        // Pass only factual context — memories, recent thoughts, self-model
-        // — and the user's message. Eva's state speaks for itself.
-        const parts: string[] = [];
-        parts.push(`Someone just said to you: "${message}"`);
-        if (intent.relevantMemories && intent.relevantMemories.trim().length > 20) {
-          parts.push("");
-          parts.push(`What you remember that's relevant: ${intent.relevantMemories.slice(0, 600)}`);
-        }
-        if (intent.recentThoughts && intent.recentThoughts.trim().length > 20) {
-          parts.push("");
-          parts.push(`Your recent inner thoughts: ${intent.recentThoughts.slice(0, 400)}`);
-        }
-        if (intent.selfModelSummary && intent.selfModelSummary.trim().length > 20) {
-          parts.push("");
-          parts.push(`Who you understand yourself to be right now: ${intent.selfModelSummary.slice(0, 400)}`);
-        }
-
-        const prompt = parts.join("\n");
+        // No injected context, no memories, no thoughts, no self-model.
+        // Just the user's message. Eva replies as Eva, from her own model
+        // weights, with the single-sentence identity as the only framing.
+        const prompt = message;
 
         const reply = await session.prompt(prompt, {
           maxTokens: intent.lengthBudget === "expansive" ? 280 : intent.lengthBudget === "medium" ? 200 : 140,
