@@ -1,21 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:49:53.470Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1311
-  },
-  {
-    "timestamp": "2026-02-13T16:49:57.467Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.13115
-  },
-  {
     "timestamp": "2026-02-13T16:50:01.472Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +382,21 @@
     "reason": "Below-average mood (20%)",
     "mood": 0.20105493108913375,
     "maturity": 0.5434
+  },
+  {
+    "timestamp": "2026-05-26T23:33:34.686Z",
+    "request": "One word for the way a memory changes the third time you tell it.",
+    "decision": "comply",
+    "reason": "Complying despite: Below-average mood (23%)",
+    "mood": 0.23367878457228403,
+    "maturity": 0.54375
+  },
+  {
+    "timestamp": "2026-05-26T23:34:41.884Z",
+    "request": "Someone sends you a single period and nothing else. What's that like?",
+    "decision": "comply",
+    "reason": "Complying despite: Below-average mood (18%)",
+    "mood": 0.17563567261277938,
+    "maturity": 0.544
   }
 ]
