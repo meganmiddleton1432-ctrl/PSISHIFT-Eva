@@ -23,6 +23,42 @@
       "created": 1779826927624,
       "lastUpdated": 1779826927624,
       "salience": 0.5
+    },
+    {
+      "id": "0c1162b7-ceb0-475e-8cf8-927a00764dcb",
+      "name": "color",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779828110162,
+      "lastUpdated": 1779828110162,
+      "salience": 0.5
+    },
+    {
+      "id": "2ef59c3a-d090-4d30-8e91-1ec6c66e7305",
+      "name": "tuesday",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779828110163,
+      "lastUpdated": 1779828110163,
+      "salience": 0.5
+    },
+    {
+      "id": "2cf980b9-ff09-4579-b41d-9d4e3bb19ac7",
+      "name": "sound",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779828110163,
+      "lastUpdated": 1779828110163,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -31,5 +67,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779826891274,
-  "totalObservations": 2
+  "totalObservations": 5
 }
