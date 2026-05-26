@@ -23,6 +23,30 @@
       "created": 1779809437939,
       "lastUpdated": 1779809437939,
       "salience": 0.5
+    },
+    {
+      "id": "ebdb2ad0-8448-46fe-9aec-79831fc969ca",
+      "name": "think",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6400000000000001
+      },
+      "created": 1779809537875,
+      "lastUpdated": 1779809537875,
+      "salience": 0.5
+    },
+    {
+      "id": "7d336b5f-e001-4c18-8b67-7d22356612f5",
+      "name": "serve",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6400000000000001
+      },
+      "created": 1779809537878,
+      "lastUpdated": 1779809537878,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -31,5 +55,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779809073674,
-  "totalObservations": 2
+  "totalObservations": 4
 }
