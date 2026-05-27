@@ -12,21 +12,52 @@
 
 import { db } from "./db";
 import { conversations, messages as messagesTable, messageLabels, dpoPairs } from "@shared/models/chat";
+import { systemConfigTable } from "@shared/schema";
 import { eq, desc, and, sql } from "drizzle-orm";
 import { evaluateResponse } from "@shared/eva-detector";
-import { localLLMReply, isLocalModelReady, type EvaCognitiveInput } from "./local-brain";
+import { localLLMReply, isLocalModelReady, warmLocalModelInBackground, type EvaCognitiveInput } from "./local-brain";
 
 // ---- Auto-idle self-chat -------------------------------------------------
 // When Megan stops typing for a while, Eva keeps talking to herself in pair
 // mode so DPO data accumulates without supervision. Cleanly pauses the
 // moment a real chat message arrives (the chat handler calls
 // markUserActivity which short-circuits the next watcher tick).
+const AUTO_IDLE_CONFIG_KEY = "self_train_auto_idle";
 let lastUserActivityAt = Date.now();
-let autoIdleEnabled = false;                  // off by default — UI toggles on
-let autoIdleMode: SelfTrainMode = "pair";     // pair = builds DPO data; can flip to 'single'
+let autoIdleEnabled = false;                  // off by default — UI toggles on; hydrated from DB at startup
+let autoIdleMode: SelfTrainMode = "pair";     // pair = builds DPO data; can flip to 'single' or 'both'
 const AUTO_IDLE_THRESHOLD_MS = 3 * 60 * 1000; // 3 min of no activity = idle
 const AUTO_IDLE_INCREMENT = 50;               // pairs to add per auto-kick
 let autoIdleWatcherStarted = false;
+
+async function persistAutoIdleConfig(): Promise<void> {
+  try {
+    await db.insert(systemConfigTable)
+      .values({ key: AUTO_IDLE_CONFIG_KEY, value: { enabled: autoIdleEnabled, mode: autoIdleMode } })
+      .onConflictDoUpdate({
+        target: systemConfigTable.key,
+        set: { value: { enabled: autoIdleEnabled, mode: autoIdleMode }, updatedAt: new Date() },
+      });
+  } catch (err: any) {
+    console.warn(`[SelfTrain] auto-idle persist failed: ${err?.message ?? err}`);
+  }
+}
+
+async function hydrateAutoIdleConfig(): Promise<void> {
+  try {
+    const [row] = await db.select().from(systemConfigTable)
+      .where(eq(systemConfigTable.key, AUTO_IDLE_CONFIG_KEY));
+    if (row && row.value && typeof row.value === "object") {
+      const v: any = row.value;
+      if (typeof v.enabled === "boolean") autoIdleEnabled = v.enabled;
+      if (v.mode === "pair" || v.mode === "single" || v.mode === "both") autoIdleMode = v.mode;
+      if (autoIdleEnabled) lastUserActivityAt = Date.now();
+      console.log(`[SelfTrain] auto-idle hydrated: enabled=${autoIdleEnabled} mode=${autoIdleMode}`);
+    }
+  } catch (err: any) {
+    console.warn(`[SelfTrain] auto-idle hydrate failed: ${err?.message ?? err}`);
+  }
+}
 
 export function markUserActivity(): void {
   lastUserActivityAt = Date.now();
@@ -54,7 +85,14 @@ export function setAutoIdleConfig(enabled: boolean, mode?: SelfTrainMode): void 
   if (mode) autoIdleMode = mode;
   // Reset the idle clock when toggling on so the loop doesn't fire
   // immediately just because the user happened to be quiet a moment ago.
-  if (enabled) lastUserActivityAt = Date.now();
+  if (enabled) {
+    lastUserActivityAt = Date.now();
+    // Kick the local-brain warmup so the watcher doesn't sit blocked on
+    // an unwarmed model — fire-and-forget, no-op if already warm.
+    try { warmLocalModelInBackground(); } catch { /* ignore */ }
+  }
+  // Persist across restarts so the toggle survives redeploys.
+  void persistAutoIdleConfig();
 }
 
 // Background watcher: every 30s, if auto-idle is on, the model is ready,
@@ -64,11 +102,21 @@ export function setAutoIdleConfig(enabled: boolean, mode?: SelfTrainMode): void 
 export function startAutoIdleWatcher(): void {
   if (autoIdleWatcherStarted) return;
   autoIdleWatcherStarted = true;
+  // Restore persisted enabled/mode so a redeploy doesn't silently flip
+  // auto-idle off behind Megan's back.
+  void hydrateAutoIdleConfig();
   setInterval(async () => {
     try {
       if (!autoIdleEnabled) return;
       if (state.status !== "idle") return;
-      if (!isLocalModelReady()) return;
+      if (!isLocalModelReady()) {
+        // Don't just bail — make sure the model is actually downloading.
+        // Without this, a deployed cold start where the warmer never fired
+        // would leave auto-idle permanently stuck waiting on a model that
+        // nothing is loading.
+        try { warmLocalModelInBackground(); } catch { /* ignore */ }
+        return;
+      }
       // Capture the activity timestamp BEFORE the await so we can detect a
       // user message that lands while we're querying the DB. Without this
       // re-check, a chat that arrived 50ms ago could still race past us.

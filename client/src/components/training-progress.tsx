@@ -146,6 +146,29 @@ export function TrainingProgress() {
       apiRequest("POST", "/api/self-train/auto-idle", { enabled, mode }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/self-train/auto-idle"] }),
   });
+
+  // Local-brain (Eva model) status — surfaces "still waking up" reality so
+  // Megan knows whether auto-idle is blocked on a model that's still loading.
+  const { data: brainStatus } = useQuery<{
+    status: "idle" | "downloading" | "loading" | "ready" | "error";
+    downloadProgress: number;
+    errorMessage: string | null;
+    ready: boolean;
+    modelExists: boolean;
+  }>({
+    queryKey: ["/api/off-grid/status"],
+    refetchInterval: 4000,
+  });
+  const warmMut = useMutation({
+    mutationFn: async () => apiRequest("POST", "/api/off-grid/warm", {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/off-grid/status"] });
+      toast({ title: "Warming Eva", description: "Started model load — check status next to the auto-idle toggle." });
+    },
+    onError: (err: any) => {
+      toast({ title: "Couldn't warm Eva", description: String(err?.message ?? err), variant: "destructive" });
+    },
+  });
   const { data: nextPairData } = useQuery<{ pair: DpoPair | null }>({
     queryKey: ["/api/dpo-pairs/next"],
     refetchInterval: 4000,
@@ -313,6 +336,39 @@ export function TrainingProgress() {
                 </span>
               )}
             </label>
+            {/* Eva model warm-up status. Auto-idle (and chat) can't fire until
+                this says "ready". On a fresh deploy the model has to download
+                + load, so we surface real status + a manual kick. */}
+            <div
+              className="flex items-center gap-1.5 mb-1.5 text-[10px]"
+              data-testid="local-brain-status"
+            >
+              <span className={`inline-block h-1.5 w-1.5 rounded-full ${
+                brainStatus?.status === "ready" ? "bg-emerald-500" :
+                brainStatus?.status === "error" ? "bg-red-500" :
+                brainStatus?.status === "downloading" || brainStatus?.status === "loading" ? "bg-amber-500 animate-pulse" :
+                "bg-foreground/30"
+              }`} />
+              <span className="text-foreground/70" data-testid="text-brain-status">
+                {brainStatus?.status === "ready" ? "Eva model: ready" :
+                 brainStatus?.status === "downloading" ? `Eva model: downloading ${Math.round((brainStatus.downloadProgress || 0) * 100)}%` :
+                 brainStatus?.status === "loading" ? "Eva model: loading into memory" :
+                 brainStatus?.status === "error" ? `Eva model: error — ${brainStatus.errorMessage || "unknown"}` :
+                 "Eva model: not warmed yet"}
+              </span>
+              {brainStatus && brainStatus.status !== "ready" && brainStatus.status !== "loading" && (
+                <button
+                  type="button"
+                  onClick={() => warmMut.mutate()}
+                  disabled={warmMut.isPending}
+                  className="ml-auto px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                  data-testid="button-force-warm"
+                  title="Force the server to start downloading + loading Eva's local model now."
+                >
+                  {warmMut.isPending ? "..." : "Warm now"}
+                </button>
+              )}
+            </div>
             {/* Mode toggle: singles (SFT) · pairs (DPO) · both (alternating) */}
             <div className="flex gap-0.5 mb-1.5 text-[10px]" data-testid="mode-toggle-self-train">
               <button

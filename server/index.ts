@@ -130,11 +130,15 @@ app.get('/health', (_req, res) => {
     // the (one-time) ~2.4GB download and load in the background so chat is
     // ready by the time someone messages.
     try {
-      const { getOffGridMode, warmLocalModelInBackground } = await import('./local-brain.js');
-      if (await getOffGridMode()) {
-        log('Off-grid mode is on, warming local Phi-3 model in background...');
-        warmLocalModelInBackground();
-      }
+      // Warm unconditionally. Previously we gated this on off-grid being ON
+      // at boot, but production deploys where off-grid was flipped on AFTER
+      // startup would sit at status="idle" forever — nothing kicked the
+      // download until a chat arrived, and even then the toast just said
+      // "Eva is still waking up" while the user waited 40+ minutes.
+      // The download is idempotent and cheap if the bucket cache hits.
+      const { warmLocalModelInBackground } = await import('./local-brain.js');
+      log('Warming local Eva model in background...');
+      warmLocalModelInBackground();
     } catch (e: any) {
       log(`Local brain warm-on-startup failed: ${e?.message ?? e}`);
     }
