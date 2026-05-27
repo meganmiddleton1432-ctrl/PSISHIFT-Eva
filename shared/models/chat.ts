@@ -93,8 +93,15 @@ export const dpoPairs = pgTable("dpo_pairs", {
   // strategy is producing useful contrast.
   modeA: text("mode_a").notNull(),
   modeB: text("mode_b").notNull(),
-  // null = untagged. Set by Megan via the pair-tagging UI.
+  // null = untagged. Set by Eva auto-tagger (autoTagged=true) or Megan
+  // via the pair-tagging UI (autoTagged=false). Megan's tag always wins.
   preferred: text("preferred"), // 'a' | 'b' | 'both_bad' | 'both_good' | null
+  // True if Eva picked this herself via the detector. Megan's UI override
+  // flips it to false (and the row counts as a confirmed human tag).
+  autoTagged: boolean("auto_tagged").default(false).notNull(),
+  // Confidence delta from the detector when Eva auto-picked: |scoreA - scoreB|.
+  // Higher = stronger signal one side was more Eva than the other.
+  autoConfidence: integer("auto_confidence"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
   taggedAt: timestamp("tagged_at"),
 });

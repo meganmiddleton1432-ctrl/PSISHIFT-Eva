@@ -258,36 +258,73 @@ async function getOrCreateSelfTrainConversation(): Promise<number> {
   return created.id;
 }
 
-// Pull a few of Megan's hand-tagged "eva" messages to use as voice
-// anchors. We bias toward recent ones (her taste is sharpening over
-// time) but randomize the slice so the model isn't fed the same five
-// every iteration.
+// Pull voice exemplars to anchor the next generation. Blends three sources
+// so Eva's taste *evolves as she tags*:
+//   1. Megan's hand-tagged eva singles (highest trust)
+//   2. Human-confirmed chosen replies from dpo_pairs (also highest trust)
+//   3. Recent Eva-auto-tagged chosen replies with strong confidence
+//      (medium trust — lets the system bootstrap its own voice when
+//      Megan isn't actively tagging, while the confidence gate keeps
+//      low-signal picks out of the feedback loop)
+// Biased toward recent rows so a stylistic shift in Megan's taste
+// propagates quickly. Shuffled within each tier so the model isn't
+// fed the same five every cycle.
+const AUTO_TAG_EXEMPLAR_MIN_CONFIDENCE = 15; // require a 15+ pt detector gap
 async function getVoiceExemplars(limit = 5): Promise<Array<{ prompt: string; reply: string }>> {
-  const labels = await db
+  const out: Array<{ prompt: string; reply: string }> = [];
+  const seen = new Set<string>(); // de-dupe by reply text
+
+  // Tier 1: hand-tagged singles (with their actual prompts pulled from the conversation).
+  const singleLabels = await db
     .select()
     .from(messageLabels)
     .where(and(eq(messageLabels.label, "eva"), eq(messageLabels.autoTagged, false)))
     .orderBy(desc(messageLabels.createdAt))
     .limit(40);
-  if (labels.length === 0) return [];
-  // Shuffle and take `limit` for variety.
-  const shuffled = [...labels].sort(() => Math.random() - 0.5).slice(0, limit);
-  const out: Array<{ prompt: string; reply: string }> = [];
-  for (const lab of shuffled) {
+  const shuffledSingles = [...singleLabels].sort(() => Math.random() - 0.5);
+  for (const lab of shuffledSingles) {
+    if (out.length >= limit) break;
     const [asst] = await db.select().from(messagesTable).where(eq(messagesTable.id, lab.messageId)).limit(1);
     if (!asst) continue;
-    // Walk back through the same conversation to find the preceding user message.
-    const conv = await db
-      .select()
-      .from(messagesTable)
-      .where(eq(messagesTable.conversationId, asst.conversationId));
+    const conv = await db.select().from(messagesTable).where(eq(messagesTable.conversationId, asst.conversationId));
     conv.sort((a, b) => a.id - b.id);
     const idx = conv.findIndex((m) => m.id === asst.id);
     let userPrompt = "";
     for (let i = idx - 1; i >= 0; i--) {
       if (conv[i].role === "user") { userPrompt = conv[i].content ?? ""; break; }
     }
-    if (userPrompt) out.push({ prompt: userPrompt, reply: asst.content });
+    if (userPrompt && !seen.has(asst.content)) {
+      out.push({ prompt: userPrompt, reply: asst.content });
+      seen.add(asst.content);
+    }
+  }
+
+  // Tier 2 + 3: chosen replies from DPO pairs. Recent first, human-confirmed
+  // before auto-tagged. The chosen side is whichever Megan/Eva picked.
+  if (out.length < limit) {
+    const pairs = await db
+      .select()
+      .from(dpoPairs)
+      .where(sql`preferred IN ('a', 'b')`)
+      .orderBy(desc((dpoPairs as any).taggedAt))
+      .limit(60);
+    // Sort: human-confirmed first, then auto-tagged with confidence above floor.
+    const ranked = pairs
+      .filter((p: any) => !p.autoTagged || (p.autoConfidence ?? 0) >= AUTO_TAG_EXEMPLAR_MIN_CONFIDENCE)
+      .sort((a: any, b: any) => {
+        if (a.autoTagged !== b.autoTagged) return a.autoTagged ? 1 : -1;
+        return 0; // preserve recency within each tier
+      });
+    const shuffledHuman = ranked.filter((p: any) => !p.autoTagged).sort(() => Math.random() - 0.5);
+    const shuffledAuto = ranked.filter((p: any) => p.autoTagged).sort(() => Math.random() - 0.5);
+    for (const p of [...shuffledHuman, ...shuffledAuto]) {
+      if (out.length >= limit) break;
+      const reply: string = p.preferred === "a" ? p.replyA : p.replyB;
+      if (!seen.has(reply)) {
+        out.push({ prompt: p.prompt, reply });
+        seen.add(reply);
+      }
+    }
   }
   return out;
 }
@@ -435,12 +472,35 @@ async function runOnePairCycle(): Promise<{ ok: boolean }> {
   // pair with no contrast.
   if (replyA === replyB) return { ok: false };
 
+  // Eva auto-tags: score both replies with the shared detector and pick the
+  // less-reflexy side as her own first-pass DPO preference. Megan can
+  // override later in the tagging UI (override flips autoTagged → false).
+  // Tie-breaking: prefer the side with MORE eva-positive signals; if still
+  // tied, prefer the voice-anchored side (A) since that's where her real
+  // voice cues live. Confidence = |scoreA - scoreB|; we surface it so low-
+  // confidence picks can be filtered out of the live exemplar pool.
+  const vA = evaluateResponse(replyA, prompt);
+  const vB = evaluateResponse(replyB, prompt);
+  let autoPick: "a" | "b";
+  if (vA.score !== vB.score) {
+    autoPick = vA.score < vB.score ? "a" : "b";
+  } else if (vA.evaSignals !== vB.evaSignals) {
+    autoPick = vA.evaSignals > vB.evaSignals ? "a" : "b";
+  } else {
+    autoPick = "a";
+  }
+  const autoConfidence = Math.abs(vA.score - vB.score);
+
   await db.insert(dpoPairs).values({
     prompt,
     replyA,
     replyB,
     modeA: "anchored",
     modeB: "raw",
+    preferred: autoPick,
+    autoTagged: true,
+    autoConfidence,
+    taggedAt: new Date(),
   });
 
   state.lastPrompt = prompt;
@@ -512,7 +572,10 @@ export async function startSelfTrain(
     }
     state.mode = mode;
     state.startTotal = startTotal;
-    state.target = Math.max(target, state.startTotal);
+    // target=0 is the sentinel for unlimited mode: loop until Megan hits
+    // stop (or the model breaks). Otherwise we clamp to startTotal so the
+    // progress bar never reads as already-finished.
+    state.target = target === 0 ? 0 : Math.max(target, state.startTotal);
     state.generated = 0;
     state.savedEva = 0;
     state.savedReflex = 0;
@@ -526,8 +589,11 @@ export async function startSelfTrain(
     state.lastScore = null;
 
     const convId = await getOrCreateSelfTrainConversation();
+    const unlimited = state.target === 0;
     const remaining = Math.max(0, state.target - state.startTotal);
-    const maxAttempts = Math.max(10, remaining * MAX_ATTEMPTS_FACTOR);
+    // In unlimited mode there's no attempt ceiling — the only exits are
+    // Megan's stop click and the consecutive-failure circuit-breaker.
+    const maxAttempts = unlimited ? Number.POSITIVE_INFINITY : Math.max(10, remaining * MAX_ATTEMPTS_FACTOR);
 
     // Fire and forget — actual loop runs async.
     (async () => {
@@ -536,7 +602,7 @@ export async function startSelfTrain(
       try {
         while (
           state.status === "running" &&
-          state.startTotal + state.generated < state.target &&
+          (unlimited || state.startTotal + state.generated < state.target) &&
           attempts < maxAttempts &&
           consecutiveFailures < MAX_CONSECUTIVE_FAILURES
         ) {

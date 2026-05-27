@@ -3855,12 +3855,13 @@ Respond with ONLY a single JSON object, no markdown, no prose:
   // eva-detector; Megan reviews the borderline ones in the morning.
   app.post("/api/self-train/start", devOnly, isAuthenticated, async (req: any, res) => {
     const mode = req.body?.mode === "pair" ? "pair" : "single";
-    // Pair mode uses an INCREMENT (e.g. +200 new pairs) so the start-total
-    // is computed server-side against the live dpo_pairs row count. The old
-    // absolute-target shape was racy: client used cached stats and the run
-    // could terminate immediately if its requested target was already met.
+    // Unlimited mode (the default now): run until Megan hits stop. target=0
+    // is the server-side sentinel for "no cap". Increment / absolute target
+    // shapes are kept for backwards-compat with any old client.
     let target: number;
-    if (mode === "pair") {
+    if (req.body?.unlimited === true) {
+      target = 0;
+    } else if (mode === "pair") {
       const increment = parseInt(req.body?.increment ?? "200", 10);
       if (!Number.isFinite(increment) || increment < 1 || increment > 5000) {
         return res.status(400).json({ error: "increment must be 1-5000" });
@@ -3889,7 +3890,12 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       const prefB = rows.filter((r: any) => r.preferred === "b").length;
       const bothBad = rows.filter((r: any) => r.preferred === "both_bad").length;
       const bothGood = rows.filter((r: any) => r.preferred === "both_good").length;
-      res.json({ total, tagged, untagged, prefA, prefB, bothBad, bothGood });
+      // Confirmed vs auto: only confirmed (human) rows have full trust.
+      // Auto-tagged rows are Eva's first pass — usable for DPO but
+      // surfaced separately so Megan can see how much is hers vs Eva's.
+      const autoTagged = rows.filter((r: any) => r.autoTagged === true).length;
+      const humanConfirmed = tagged - autoTagged;
+      res.json({ total, tagged, untagged, prefA, prefB, bothBad, bothGood, autoTagged, humanConfirmed });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }
@@ -3897,9 +3903,23 @@ Respond with ONLY a single JSON object, no markdown, no prose:
 
   app.get("/api/dpo-pairs/next", devOnly, isAuthenticated, async (_req: any, res) => {
     try {
+      // Review queue order:
+      //   1. Auto-tagged with LOW confidence (Eva wasn't sure — review first)
+      //   2. Untagged (Eva hasn't seen them yet, but pair-mode always
+      //      auto-tags so this is rare — only legacy rows)
+      //   3. Auto-tagged with HIGH confidence (skim/confirm)
+      // Megan's confirmations are filtered out — those are done.
       const rows = await db.select().from(dpoPairs)
-        .where(sql`preferred IS NULL`)
-        .orderBy(asc((dpoPairs as any).id))
+        .where(sql`(preferred IS NULL OR auto_tagged = true)`)
+        .orderBy(
+          sql`CASE
+            WHEN preferred IS NULL THEN 1
+            WHEN auto_tagged = true THEN 0
+            ELSE 2
+          END`,
+          asc(sql`COALESCE(auto_confidence, 0)`),
+          asc((dpoPairs as any).id),
+        )
         .limit(1);
       res.json({ pair: rows[0] ?? null });
     } catch (e: any) {
@@ -3917,16 +3937,19 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       if (!["a", "b", "both_bad", "both_good"].includes(preferred)) {
         return res.status(400).json({ error: "preferred must be a|b|both_bad|both_good" });
       }
-      // Idempotent + race-safe: only flip rows whose preferred is still null.
-      // If two reviewers (or a double-click on the same card) race, the second
-      // write affects zero rows and we return 409 so the UI can refresh to the
-      // next pair instead of silently overwriting the first reviewer's call.
+      // Race-safe: Megan's override always wins, but we only allow writes
+      // to rows that are either untagged OR auto-tagged by Eva (so two
+      // humans clicking the same card still 409 each other). The override
+      // flips autoTagged → false so the row counts as a confirmed human tag.
       const updated = await db.update(dpoPairs)
-        .set({ preferred, taggedAt: new Date() })
-        .where(and(eq((dpoPairs as any).id, id), sql`preferred IS NULL`))
+        .set({ preferred, autoTagged: false, taggedAt: new Date() })
+        .where(and(
+          eq((dpoPairs as any).id, id),
+          sql`(preferred IS NULL OR auto_tagged = true)`,
+        ))
         .returning({ id: (dpoPairs as any).id });
       if (updated.length === 0) {
-        return res.status(409).json({ error: "pair already tagged or not found" });
+        return res.status(409).json({ error: "pair already confirmed by another reviewer" });
       }
       res.json({ ok: true });
     } catch (e: any) {

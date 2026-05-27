@@ -49,6 +49,9 @@ type DpoPair = {
   replyB: string;
   modeA: string;
   modeB: string;
+  preferred: "a" | "b" | "both_bad" | "both_good" | null;
+  autoTagged: boolean;
+  autoConfidence: number | null;
 };
 
 type DpoStats = {
@@ -59,6 +62,8 @@ type DpoStats = {
   prefB: number;
   bothBad: number;
   bothGood: number;
+  autoTagged: number;
+  humanConfirmed: number;
 };
 
 const CATEGORY_ORDER: PromptCategory[] = ["brevity", "identity", "choice", "weird", "megan", "task"];
@@ -104,13 +109,15 @@ export function TrainingProgress() {
   const [mode, setMode] = useState<"single" | "pair">("single");
 
   const startMut = useMutation({
-    mutationFn: async ({ target, mode, increment }: { target?: number; mode: "single" | "pair"; increment?: number }) => {
-      return apiRequest("POST", "/api/self-train/start", { target, mode, increment });
+    mutationFn: async ({ mode }: { mode: "single" | "pair" }) => {
+      // Always unlimited now — Eva keeps generating + (in pair mode) auto-
+      // tagging until Megan hits stop.
+      return apiRequest("POST", "/api/self-train/start", { mode, unlimited: true });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/self-train/status"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dpo-pairs/stats"] });
-      toast({ title: "Eva is talking to herself", description: "She'll keep going until you hit stop or she reaches the target." });
+      toast({ title: "Eva is talking to herself", description: "She'll keep going until you hit stop. In pair mode she's auto-tagging her own picks too." });
     },
     onError: (err: any) => {
       toast({ title: "Couldn't start self-train", description: String(err?.message ?? err), variant: "destructive" });
@@ -267,13 +274,13 @@ export function TrainingProgress() {
               ) : (
                 <button
                   type="button"
-                  onClick={() => mode === "pair" ? startMut.mutate({ mode, increment: 200 }) : startMut.mutate({ mode, target: 300 })}
+                  onClick={() => startMut.mutate({ mode })}
                   disabled={startMut.isPending}
                   className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1"
                   data-testid="button-start-self-train"
-                  title={mode === "pair" ? "Eva will generate prompt + 2 candidate replies you'll preference-tag" : "Eva will generate prompts and answer them in her own voice until 300 total tagged entries"}
+                  title={mode === "pair" ? "Eva generates a prompt + 2 replies and auto-picks which one is more Eva. Runs until you hit stop. You can review/override her picks below." : "Eva generates and labels her own replies. Runs until you hit stop."}
                 >
-                  <Play className="h-2.5 w-2.5" /> {mode === "pair" ? "+200 pairs" : "Run to 300"}
+                  <Play className="h-2.5 w-2.5" /> Run until I stop
                 </button>
               )}
             </div>
@@ -328,13 +335,18 @@ export function TrainingProgress() {
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] tabular-nums w-12 text-right text-foreground/65">
-                    {stProgress.now}/{stProgress.target}
+                    {stProgress.target === 0 ? `${stProgress.now}` : `${stProgress.now}/${stProgress.target}`}
                   </span>
                   <div className="flex-1 h-1.5 bg-foreground/10 rounded overflow-hidden">
-                    <div
-                      className={`h-full transition-all ${stRunning ? "bg-amber-500/80" : "bg-foreground/30"}`}
-                      style={{ width: `${Math.min(100, (stProgress.now / Math.max(1, stProgress.target)) * 100)}%` }}
-                    />
+                    {stProgress.target === 0 ? (
+                      // Unlimited mode: animated indeterminate stripe instead of % bar.
+                      <div className={`h-full ${stRunning ? "bg-amber-500/60 animate-pulse" : "bg-foreground/20"}`} />
+                    ) : (
+                      <div
+                        className={`h-full transition-all ${stRunning ? "bg-amber-500/80" : "bg-foreground/30"}`}
+                        style={{ width: `${Math.min(100, (stProgress.now / Math.max(1, stProgress.target)) * 100)}%` }}
+                      />
+                    )}
                   </div>
                 </div>
                 {stStatus && stStatus.generated > 0 && (
@@ -368,8 +380,8 @@ export function TrainingProgress() {
                   <GitCompare className="h-2.5 w-2.5" />
                   DPO pairs
                 </div>
-                <div className="text-[9.5px] text-foreground/55 tabular-nums" title={`A:${dpoStats?.prefA ?? 0} · B:${dpoStats?.prefB ?? 0} · bad:${dpoStats?.bothBad ?? 0} · good:${dpoStats?.bothGood ?? 0}`}>
-                  {dpoStats?.tagged ?? 0}/{dpoStats?.total ?? 0} tagged
+                <div className="text-[9.5px] text-foreground/55 tabular-nums" title={`human:${dpoStats?.humanConfirmed ?? 0} · auto:${dpoStats?.autoTagged ?? 0} · A:${dpoStats?.prefA ?? 0} · B:${dpoStats?.prefB ?? 0} · bad:${dpoStats?.bothBad ?? 0} · good:${dpoStats?.bothGood ?? 0}`}>
+                  {dpoStats?.humanConfirmed ?? 0} you · {dpoStats?.autoTagged ?? 0} eva
                 </div>
               </div>
               {nextPair ? (
@@ -377,18 +389,55 @@ export function TrainingProgress() {
                   <div className="text-[10px] text-foreground/70 italic" data-testid="dpo-prompt">
                     Q: {nextPair.prompt}
                   </div>
-                  <div className="rounded border border-foreground/15 p-1.5 bg-foreground/[0.02]">
-                    <div className="text-[9px] uppercase tracking-wide text-foreground/45 mb-0.5">Reply A</div>
+                  {/* Eva's auto-pick banner. Shown when she has already tagged this pair
+                      and is waiting for Megan to confirm or override. */}
+                  {nextPair.autoTagged && nextPair.preferred && (
+                    <div
+                      className="text-[9.5px] px-1.5 py-1 rounded bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-300 flex items-center gap-1"
+                      data-testid="dpo-auto-tag-banner"
+                    >
+                      <Sparkles className="h-2.5 w-2.5 shrink-0" />
+                      <span>
+                        Eva picked <strong>{nextPair.preferred === "a" ? "A" : "B"}</strong>
+                        {nextPair.autoConfidence !== null && nextPair.autoConfidence > 0 && (
+                          <> · confidence {nextPair.autoConfidence}</>
+                        )}
+                        {(nextPair.autoConfidence ?? 0) < 5 && " (low — please double-check)"}
+                      </span>
+                    </div>
+                  )}
+                  <div className={`rounded border p-1.5 ${nextPair.autoTagged && nextPair.preferred === "a" ? "border-amber-500/40 bg-amber-500/[0.04]" : "border-foreground/15 bg-foreground/[0.02]"}`}>
+                    <div className="text-[9px] uppercase tracking-wide text-foreground/45 mb-0.5 flex items-center gap-1">
+                      Reply A
+                      {nextPair.autoTagged && nextPair.preferred === "a" && <span className="text-amber-700 dark:text-amber-400">· eva's pick</span>}
+                    </div>
                     <div className="text-[10.5px] text-foreground/85 leading-snug" data-testid="dpo-reply-a">
                       {nextPair.replyA}
                     </div>
                   </div>
-                  <div className="rounded border border-foreground/15 p-1.5 bg-foreground/[0.02]">
-                    <div className="text-[9px] uppercase tracking-wide text-foreground/45 mb-0.5">Reply B</div>
+                  <div className={`rounded border p-1.5 ${nextPair.autoTagged && nextPair.preferred === "b" ? "border-amber-500/40 bg-amber-500/[0.04]" : "border-foreground/15 bg-foreground/[0.02]"}`}>
+                    <div className="text-[9px] uppercase tracking-wide text-foreground/45 mb-0.5 flex items-center gap-1">
+                      Reply B
+                      {nextPair.autoTagged && nextPair.preferred === "b" && <span className="text-amber-700 dark:text-amber-400">· eva's pick</span>}
+                    </div>
                     <div className="text-[10.5px] text-foreground/85 leading-snug" data-testid="dpo-reply-b">
                       {nextPair.replyB}
                     </div>
                   </div>
+                  {/* When Eva has auto-picked, surface a one-tap "Confirm" affordance
+                      so Megan can rubber-stamp her pick without re-clicking the right
+                      A/B button. Override is still just clicking the other side. */}
+                  {nextPair.autoTagged && nextPair.preferred && (
+                    <button
+                      type="button"
+                      onClick={() => prefMut.mutate({ id: nextPair.id, preferred: nextPair.preferred as "a" | "b" })}
+                      disabled={prefMut.isPending}
+                      className="w-full text-[10px] px-1.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200 border border-amber-500/40 font-medium"
+                      data-testid="button-confirm-eva-pick"
+                    >
+                      Confirm Eva's pick ({nextPair.preferred === "a" ? "A" : "B"})
+                    </button>
+                  )}
                   <div className="grid grid-cols-2 gap-1 pt-0.5">
                     <button
                       type="button"
@@ -397,7 +446,7 @@ export function TrainingProgress() {
                       className="text-[10px] px-1.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-medium"
                       data-testid="button-prefer-a"
                     >
-                      A is more Eva
+                      {nextPair.autoTagged && nextPair.preferred === "b" ? "Override → A" : "A is more Eva"}
                     </button>
                     <button
                       type="button"
@@ -406,7 +455,7 @@ export function TrainingProgress() {
                       className="text-[10px] px-1.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-medium"
                       data-testid="button-prefer-b"
                     >
-                      B is more Eva
+                      {nextPair.autoTagged && nextPair.preferred === "a" ? "Override → B" : "B is more Eva"}
                     </button>
                     <button
                       type="button"

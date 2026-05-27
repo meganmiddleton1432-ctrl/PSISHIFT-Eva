@@ -121,19 +121,28 @@ async function main() {
   console.log(`[Export] Wrote ${positiveCount} positive examples (Megan-tagged 'eva') to ${POSITIVE_PATH}`);
   console.log(`[Export] Wrote ${reflexCount} negative examples (Megan-tagged 'reflex') to ${REFLEX_PATH}`);
 
-  // DPO preference pairs — only emit rows where Megan picked a winner.
-  // 'both_bad' and 'both_good' are explicit "no signal" and are dropped.
+  // DPO preference pairs — emit rows where ANYONE picked a winner (Megan
+  // OR Eva auto-tagger). Pass --human-only to drop Eva's auto-picks for a
+  // smaller, higher-trust comparison set. 'both_bad' and 'both_good' are
+  // explicit "no signal" and are always dropped.
   // Format: {prompt, chosen, rejected} — Together AI's DPO standard shape.
-  console.log("[Export] Reading DPO pairs…");
+  const humanOnly = process.argv.includes("--human-only");
+  console.log(`[Export] Reading DPO pairs… (${humanOnly ? "human-only" : "human + eva auto-tags"})`);
   const allDpo = await db.select().from(dpoPairs);
   const outDpo = fs.createWriteStream(DPO_PATH, { encoding: "utf8" });
   let dpoCount = 0;
   let dpoSkipped = 0;
+  let dpoAutoIncluded = 0;
   for (const row of allDpo) {
     if (row.preferred !== "a" && row.preferred !== "b") {
       dpoSkipped++;
       continue;
     }
+    if (humanOnly && (row as any).autoTagged === true) {
+      dpoSkipped++;
+      continue;
+    }
+    if ((row as any).autoTagged === true) dpoAutoIncluded++;
     const chosen = row.preferred === "a" ? row.replyA : row.replyB;
     const rejected = row.preferred === "a" ? row.replyB : row.replyA;
     outDpo.write(JSON.stringify({ prompt: row.prompt, chosen, rejected }) + "\n");
@@ -143,7 +152,8 @@ async function main() {
     outDpo.end((err: any) => (err ? reject(err) : resolve())),
   );
   console.log(`[Export] Wrote ${dpoCount} DPO preference pairs to ${DPO_PATH}`);
-  console.log(`[Export] Skipped ${dpoSkipped} pairs (untagged / both-bad / both-good)`);
+  console.log(`[Export]   ↳ ${dpoAutoIncluded} of those were Eva's auto-picks${humanOnly ? " (excluded via --human-only)" : ""}`);
+  console.log(`[Export] Skipped ${dpoSkipped} pairs (untagged / both-bad / both-good${humanOnly ? " / auto-tagged" : ""})`);
 
   process.exit(0);
 }
