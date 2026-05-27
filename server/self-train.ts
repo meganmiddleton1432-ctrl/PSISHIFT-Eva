@@ -16,6 +16,90 @@ import { eq, desc, and } from "drizzle-orm";
 import { evaluateResponse } from "@shared/eva-detector";
 import { localLLMReply, isLocalModelReady, type EvaCognitiveInput } from "./local-brain";
 
+// ---- Auto-idle self-chat -------------------------------------------------
+// When Megan stops typing for a while, Eva keeps talking to herself in pair
+// mode so DPO data accumulates without supervision. Cleanly pauses the
+// moment a real chat message arrives (the chat handler calls
+// markUserActivity which short-circuits the next watcher tick).
+let lastUserActivityAt = Date.now();
+let autoIdleEnabled = false;                  // off by default — UI toggles on
+let autoIdleMode: SelfTrainMode = "pair";     // pair = builds DPO data; can flip to 'single'
+const AUTO_IDLE_THRESHOLD_MS = 3 * 60 * 1000; // 3 min of no activity = idle
+const AUTO_IDLE_INCREMENT = 50;               // pairs to add per auto-kick
+let autoIdleWatcherStarted = false;
+
+export function markUserActivity(): void {
+  lastUserActivityAt = Date.now();
+  // If the auto-loop is running, ask it to stop so the chat handler can
+  // grab the inference mutex without contention. stopSelfTrain is a no-op
+  // when idle, so it's safe to call unconditionally.
+  if (state.status === "running") stopSelfTrain();
+}
+
+export function getAutoIdleConfig() {
+  const idleMs = Date.now() - lastUserActivityAt;
+  return {
+    enabled: autoIdleEnabled,
+    mode: autoIdleMode,
+    thresholdMs: AUTO_IDLE_THRESHOLD_MS,
+    idleMs,
+    willStartIn: autoIdleEnabled
+      ? Math.max(0, AUTO_IDLE_THRESHOLD_MS - idleMs)
+      : null,
+  };
+}
+
+export function setAutoIdleConfig(enabled: boolean, mode?: SelfTrainMode): void {
+  autoIdleEnabled = enabled;
+  if (mode) autoIdleMode = mode;
+  // Reset the idle clock when toggling on so the loop doesn't fire
+  // immediately just because the user happened to be quiet a moment ago.
+  if (enabled) lastUserActivityAt = Date.now();
+}
+
+// Background watcher: every 30s, if auto-idle is on, the model is ready,
+// and the user has been quiet long enough, kick off a pair-mode run.
+// Idempotent — runOnePairCycle's mutex + startSelfTrain's claim-slot guard
+// prevent overlapping starts.
+export function startAutoIdleWatcher(): void {
+  if (autoIdleWatcherStarted) return;
+  autoIdleWatcherStarted = true;
+  setInterval(async () => {
+    try {
+      if (!autoIdleEnabled) return;
+      if (state.status !== "idle") return;
+      if (!isLocalModelReady()) return;
+      // Capture the activity timestamp BEFORE the await so we can detect a
+      // user message that lands while we're querying the DB. Without this
+      // re-check, a chat that arrived 50ms ago could still race past us.
+      const startSnapshot = lastUserActivityAt;
+      const idleMs = Date.now() - startSnapshot;
+      if (idleMs < AUTO_IDLE_THRESHOLD_MS) return;
+
+      // Compute the new target server-side from the live row count so a
+      // stale snapshot can't cause an instant-exit run.
+      const baseRows = autoIdleMode === "pair"
+        ? await db.select().from(dpoPairs)
+        : await db.select().from(messageLabels);
+      const target = baseRows.length + AUTO_IDLE_INCREMENT;
+
+      // Re-validate everything after the await — user may have messaged,
+      // toggle may have flipped, or a manual run may have started.
+      if (!autoIdleEnabled) return;
+      if (state.status !== "idle") return;
+      if (lastUserActivityAt !== startSnapshot) {
+        console.log(`[SelfTrain] auto-idle: activity arrived mid-check, skipping`);
+        return;
+      }
+
+      console.log(`[SelfTrain] auto-idle: ${(idleMs / 60000).toFixed(1)}min idle → starting ${autoIdleMode} run (+${AUTO_IDLE_INCREMENT})`);
+      await startSelfTrain(target, autoIdleMode);
+    } catch (err: any) {
+      console.error("[SelfTrain] auto-idle watcher error:", err?.message ?? err);
+    }
+  }, 30_000).unref();
+}
+
 const SELF_TRAIN_CONV_TITLE = "Self-Training (Eva talking to herself)";
 
 // Eva-generated meta-prompts she uses to invent her own questions. We

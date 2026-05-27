@@ -139,6 +139,15 @@ app.get('/health', (_req, res) => {
       log(`Local brain warm-on-startup failed: ${e?.message ?? e}`);
     }
 
+    // Start the auto-idle self-chat watcher (no-op until UI flips it on).
+    // It re-checks every 30s whether to auto-resume the pair-mode loop.
+    try {
+      const { startAutoIdleWatcher } = await import('./self-train.js');
+      startAutoIdleWatcher();
+    } catch (e: any) {
+      log(`Auto-idle watcher start failed: ${e?.message ?? e}`);
+    }
+
     const { setupVite } = await import("./vite");
     await setupVite(httpServer, app);
 

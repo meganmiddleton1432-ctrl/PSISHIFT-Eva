@@ -40,7 +40,7 @@ import { EVA_CORE_IDENTITY } from "./eva-persona";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { conversations, messages as messagesTable, messageLabels, trainingPairs, insertTrainingPairSchema, dpoPairs } from "@shared/models/chat";
-import { startSelfTrain, stopSelfTrain, getSelfTrainStatus } from "./self-train";
+import { startSelfTrain, stopSelfTrain, getSelfTrainStatus, markUserActivity, getAutoIdleConfig, setAutoIdleConfig } from "./self-train";
 import { eq, and, gt, gte, inArray, sql, asc } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts, isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from "./outreach";
 import { connectDiscordBot as connectDiscordBotAPI, disconnectDiscordBot as disconnectDiscordBotAPI, listDiscordServers as listDiscordServersAPI, listDiscordChannels as listDiscordChannelsAPI, sendDiscordMessage as sendDiscordMessageAPI, readDiscordMessages as readDiscordMessagesAPI, getDiscordInbox as getDiscordInboxAPI, peekDiscordInbox as peekDiscordInboxAPI, getDiscordStatus as getDiscordBotStatus, autoConnectDiscord, isDiscordBotConfigured } from "./outreach/discord";
@@ -3939,6 +3939,19 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     res.json({ ok: true, status: getSelfTrainStatus() });
   });
 
+  // Auto-idle self-chat: when on, the loop auto-runs in pair mode after
+  // a few minutes of no user activity. Pauses cleanly the moment a real
+  // chat message arrives (chat handler calls markUserActivity).
+  app.get("/api/self-train/auto-idle", devOnly, isAuthenticated, async (_req: any, res) => {
+    res.json(getAutoIdleConfig());
+  });
+  app.post("/api/self-train/auto-idle", devOnly, isAuthenticated, async (req: any, res) => {
+    const enabled = !!req.body?.enabled;
+    const mode = req.body?.mode === "single" ? "single" : "pair";
+    setAutoIdleConfig(enabled, mode);
+    res.json(getAutoIdleConfig());
+  });
+
   app.get("/api/self-train/status", devOnly, isAuthenticated, async (_req: any, res) => {
     res.json(getSelfTrainStatus());
   });
@@ -3995,6 +4008,10 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     const chatUserId = req.user.claims.sub;
     console.log('[Chat] Request received from', chatUserId);
     const startMs = Date.now();
+    // Tell the auto-idle self-chat loop a real user just messaged — bumps
+    // the idle clock and pauses any in-progress self-train run so the
+    // inference mutex is free for this request.
+    markUserActivity();
 
     // FAST-PATH: if off-grid is on and the local model isn't ready yet,
     // bail out IMMEDIATELY with a 503 + diagnostic payload. Skips the
@@ -4015,6 +4032,18 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       if (offGridOnEarly) {
         const ms = getLocalModelStatus();
         if (!ms.ready) {
+          // If the model is still 'idle' (warmup never fired or fired and
+          // bailed silently), kick it now so the user-visible status
+          // actually transitions to 'downloading'/'loading' instead of
+          // staying stuck. Idempotent — no-op if a load is already in
+          // flight. Prod was sitting at idle/0% for >1hr because the
+          // startup warmer ran before off-grid was on and nothing
+          // re-triggered it after.
+          if (ms.status === "idle") {
+            console.log(`[Chat] Fast-path: model idle, kicking warmLocalModelInBackground`);
+            const { warmLocalModelInBackground } = await import("./local-brain.js");
+            warmLocalModelInBackground();
+          }
           const pct = Math.round((ms.downloadProgress || 0) * 100);
           let msg = "Eva is still waking up.";
           if (ms.status === "downloading") msg = `Eva is downloading her weights — ${pct}%.`;

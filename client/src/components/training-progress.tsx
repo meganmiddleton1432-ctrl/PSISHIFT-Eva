@@ -122,6 +122,23 @@ export function TrainingProgress() {
     queryKey: ["/api/dpo-pairs/stats"],
     refetchInterval: 5000,
   });
+
+  // Auto-idle: lets Eva keep generating pairs when Megan steps away.
+  const { data: autoIdle } = useQuery<{
+    enabled: boolean;
+    mode: "pair" | "single";
+    thresholdMs: number;
+    idleMs: number;
+    willStartIn: number | null;
+  }>({
+    queryKey: ["/api/self-train/auto-idle"],
+    refetchInterval: 5000,
+  });
+  const autoIdleMut = useMutation({
+    mutationFn: async ({ enabled, mode }: { enabled: boolean; mode?: "pair" | "single" }) =>
+      apiRequest("POST", "/api/self-train/auto-idle", { enabled, mode }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/self-train/auto-idle"] }),
+  });
   const { data: nextPairData } = useQuery<{ pair: DpoPair | null }>({
     queryKey: ["/api/dpo-pairs/next"],
     refetchInterval: 4000,
@@ -260,6 +277,31 @@ export function TrainingProgress() {
                 </button>
               )}
             </div>
+            {/* Auto-idle: lets Eva keep running pair mode while Megan is away.
+                Pauses the second a chat message arrives. */}
+            <label
+              className="flex items-center gap-1.5 mb-1.5 text-[10px] cursor-pointer select-none"
+              data-testid="toggle-auto-idle"
+              title="When on, Eva auto-resumes pair-mode generation after 3 minutes of no chat activity. Pauses the moment you message her."
+            >
+              <input
+                type="checkbox"
+                checked={!!autoIdle?.enabled}
+                onChange={(e) => autoIdleMut.mutate({ enabled: e.target.checked, mode: "pair" })}
+                className="h-3 w-3 accent-emerald-500"
+                data-testid="checkbox-auto-idle"
+              />
+              <span className="text-foreground/70">
+                Auto-run pairs when I'm idle
+              </span>
+              {autoIdle?.enabled && autoIdle.willStartIn !== null && (
+                <span className="text-[9.5px] text-foreground/50 tabular-nums ml-auto">
+                  {autoIdle.willStartIn > 0
+                    ? `in ${Math.ceil(autoIdle.willStartIn / 1000)}s`
+                    : "ready"}
+                </span>
+              )}
+            </label>
             {/* Mode toggle: singles (eva/reflex labels) vs pairs (DPO preference data) */}
             <div className="flex gap-0.5 mb-1.5 text-[10px]" data-testid="mode-toggle-self-train">
               <button
