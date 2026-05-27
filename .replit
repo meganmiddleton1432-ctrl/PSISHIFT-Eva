@@ -4,7 +4,7 @@ hidden = [".config", ".git", "generated-icon.png", "node_modules", "dist"]
 
 [nix]
 channel = "stable-24_05"
-packages = ["chromium", "coq", "ffmpeg-full"]
+packages = ["cargo", "chromium", "coq", "ffmpeg-full", "libiconv", "pkg-config", "rustc"]
 
 [[ports]]
 localPort = 5000
@@ -53,7 +53,7 @@ GOOGLE_DRIVE_FOLDER_ID = "1ihfGlk5lPKKlTIe4G6oePSc4xZ5X3fMg"
 VITE_QUANTUM_MERGE_KEY_ENABLED = "true"
 IBM_CREDITS_EXHAUSTED = "false"
 EVA_LORA_FILENAME = "eva-lora.gguf"
-EVA_LORA_SCALE = "1.2"
+EVA_LORA_SCALE = "1.5"
 
 [userenv.production]
 NODE_ENV = "production"
