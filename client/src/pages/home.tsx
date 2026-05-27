@@ -1851,6 +1851,11 @@ function useTypewriter(text: string, messageId: string, speed: number = 18) {
 }
 
 function TrainingLabelButtons({ messageId }: { messageId: string }) {
+  // Training tags are only visible on the dev server. The deployed/published
+  // build is for collecting fresh chats from real users — Megan tags those
+  // later from the dev workspace. import.meta.env.DEV is true under `vite`
+  // (dev workflow) and false in the production build served by Replit Deploy.
+  if (!import.meta.env.DEV) return null;
   // Only assistant messages with real DB row ids can be labeled.
   const numericId = /^\d+$/.test(messageId) ? messageId : null;
   const { data } = useQuery<{ labels: Array<{ messageId: number; label: string }> }>({
