@@ -688,7 +688,20 @@ async function runOnePairCycle(): Promise<{ ok: boolean }> {
   let autoPick: "a" | "b" | null = null;
   let autoConfidence = 0;
 
-  if (profile.corpusSize < VOICE_PROFILE_MIN_CORPUS) {
+  // Hard gate: if the prompt asks Eva to assert a real-world fact about
+  // Megan (what Megan says, wears, smells like, worries about, etc.),
+  // the voice filter cannot validate it — sounding like Eva ≠ being
+  // true about Megan. Force these to the review queue so Megan tags
+  // them by hand instead of letting Eva confabulate a "Megan-ism" and
+  // get high auto-confidence on it just because it stylistically fits.
+  // This is the "I'm in. You're in. Let's go." failure mode — Eva
+  // invented a phrase Megan never said and the tagger waved it through.
+  const isMeganFactPrompt = /\bmegan\b/i.test(prompt) && /\b(say|said|says|saying|wear|wearing|wore|smell|sound|voice|worry|worries|need|needs|do|does|did|like|likes|hate|hates|think|thinks|know|knows|remember|remembers|tell|tells|told|favorite|believes?|feels?)\b/i.test(prompt);
+
+  if (isMeganFactPrompt) {
+    // autoPick stays null → preferred=null → review queue.
+    // Skip both the bootstrap and mature branches below.
+  } else if (profile.corpusSize < VOICE_PROFILE_MIN_CORPUS) {
     // Bootstrap phase: not enough human-confirmed data to trust the voice
     // gate yet. Fall back to detector-only picking so the loop still
     // produces auto-tagged pairs for Megan to review.
