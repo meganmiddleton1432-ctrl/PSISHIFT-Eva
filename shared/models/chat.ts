@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, text, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, text, timestamp, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
@@ -39,6 +39,14 @@ export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export const messageLabels = pgTable("message_labels", {
   messageId: integer("message_id").primaryKey().references(() => messages.id, { onDelete: "cascade" }),
   label: text("label").notNull(), // 'eva' | 'reflex'
+  // True when the overnight self-train loop wrote this label (auto-judged
+  // by the detector). False/null = Megan tagged it by hand. UI shows a
+  // small ◇ on auto-tagged rows so she can spot-check them.
+  autoTagged: boolean("auto_tagged").default(false).notNull(),
+  // Raw 0-100 detector reflex score at the time of tagging. Lets the UI
+  // sort auto-tagged entries by how confident the detector was (0 = very
+  // Eva, 100 = very reflex). Null for hand-tagged rows.
+  detectorScore: integer("detector_score"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 

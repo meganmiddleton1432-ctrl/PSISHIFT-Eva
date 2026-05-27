@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, BarChart3 } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { ChevronRight, BarChart3, Play, Square, Sparkles } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import {
   classifyUserPrompt,
   CATEGORY_LABELS,
@@ -9,8 +11,34 @@ import {
   type PromptCategory,
 } from "@/lib/training-prompts";
 
-type ProgressItem = { messageId: number; label: string; userPrompt: string };
-type ProgressResponse = { items: ProgressItem[]; totals: { eva: number; reflex: number } };
+type ProgressItem = {
+  messageId: number;
+  label: string;
+  userPrompt: string;
+  autoTagged?: boolean;
+  detectorScore?: number | null;
+};
+type ProgressResponse = {
+  items: ProgressItem[];
+  totals: { eva: number; reflex: number };
+  autoTaggedCount?: number;
+};
+
+type SelfTrainStatus = {
+  status: "idle" | "running" | "stopping";
+  target: number;
+  startTotal: number;
+  generated: number;
+  savedEva: number;
+  savedReflex: number;
+  failed: number;
+  lastError: string | null;
+  startedAt: number | null;
+  finishedAt: number | null;
+  lastPrompt: string | null;
+  lastReply: string | null;
+  lastScore: number | null;
+};
 
 const CATEGORY_ORDER: PromptCategory[] = ["brevity", "identity", "choice", "weird", "megan", "task"];
 
@@ -34,10 +62,42 @@ function Bar({ count, target, color }: { count: number; target: number; color: "
 
 export function TrainingProgress() {
   const [collapsed, setCollapsed] = useState(false);
+  const { toast } = useToast();
   const { data, isLoading } = useQuery<ProgressResponse>({
     queryKey: ["/api/training-progress"],
     refetchInterval: 5000,
     staleTime: 2000,
+  });
+
+  // Poll self-train status more aggressively while a run is active so the
+  // counters tick in something close to real time.
+  const { data: stStatus } = useQuery<SelfTrainStatus>({
+    queryKey: ["/api/self-train/status"],
+    refetchInterval: (q) => {
+      const s = q.state.data as SelfTrainStatus | undefined;
+      return s && s.status !== "idle" ? 2000 : 10000;
+    },
+    staleTime: 1000,
+  });
+
+  const startMut = useMutation({
+    mutationFn: async (target: number) => {
+      return apiRequest("POST", "/api/self-train/start", { target });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/self-train/status"] });
+      toast({ title: "Eva is talking to herself", description: "She'll keep going until you hit stop or she reaches the target." });
+    },
+    onError: (err: any) => {
+      toast({ title: "Couldn't start self-train", description: String(err?.message ?? err), variant: "destructive" });
+    },
+  });
+
+  const stopMut = useMutation({
+    mutationFn: async () => apiRequest("POST", "/api/self-train/stop", {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/self-train/status"] });
+    },
   });
 
   if (collapsed) {
@@ -54,8 +114,6 @@ export function TrainingProgress() {
     );
   }
 
-  // Build per-category counts. Items whose userPrompt doesn't match the
-  // curated deck go into "other" so the totals still match the table count.
   const perCat: Record<PromptCategory, { eva: number; reflex: number }> = {
     brevity: { eva: 0, reflex: 0 },
     identity: { eva: 0, reflex: 0 },
@@ -73,10 +131,17 @@ export function TrainingProgress() {
   }
 
   const totals = data?.totals ?? { eva: 0, reflex: 0 };
+  const autoCount = data?.autoTaggedCount ?? 0;
+  const grandTotal = totals.eva + totals.reflex;
+
+  const stRunning = stStatus?.status === "running" || stStatus?.status === "stopping";
+  const stProgress = stStatus
+    ? { now: stStatus.startTotal + stStatus.generated, target: stStatus.target }
+    : null;
 
   return (
     <div
-      className="fixed left-2 top-1/2 -translate-y-1/2 z-40 w-56 bg-background/95 backdrop-blur border border-foreground/15 rounded-md shadow-lg p-2.5"
+      className="fixed left-2 top-1/2 -translate-y-1/2 z-40 w-60 bg-background/95 backdrop-blur border border-foreground/15 rounded-md shadow-lg p-2.5 max-h-[90vh] overflow-y-auto"
       data-testid="training-progress-panel"
     >
       <div className="flex items-center justify-between mb-2">
@@ -110,6 +175,74 @@ export function TrainingProgress() {
               <span className="text-[10px] w-12 text-rose-600 dark:text-rose-400 font-medium">reflex</span>
               <Bar count={totals.reflex} target={TOTAL_TARGETS.reflex} color="reflex" />
             </div>
+            {autoCount > 0 && (
+              <div className="text-[9.5px] text-foreground/50 pt-0.5" title="Auto-tagged by the overnight self-train loop. Click any tagged message in chat to override.">
+                ◇ {autoCount} of {grandTotal} auto-tagged
+              </div>
+            )}
+          </div>
+
+          {/* Self-train control */}
+          <div className="mb-2.5 pb-2.5 border-b border-foreground/10">
+            <div className="flex items-center justify-between mb-1.5">
+              <div className="text-[10px] uppercase tracking-wide text-foreground/45 flex items-center gap-1">
+                <Sparkles className="h-2.5 w-2.5" />
+                Self-train
+              </div>
+              {stRunning ? (
+                <button
+                  type="button"
+                  onClick={() => stopMut.mutate()}
+                  disabled={stopMut.isPending}
+                  className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-500/30 flex items-center gap-1"
+                  data-testid="button-stop-self-train"
+                >
+                  <Square className="h-2.5 w-2.5" /> Stop
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => startMut.mutate(300)}
+                  disabled={startMut.isPending}
+                  className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1"
+                  data-testid="button-start-self-train"
+                  title="Eva will generate prompts and answer them in her own voice until 300 total tagged entries"
+                >
+                  <Play className="h-2.5 w-2.5" /> Run to 300
+                </button>
+              )}
+            </div>
+            {stProgress && (
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] tabular-nums w-12 text-right text-foreground/65">
+                    {stProgress.now}/{stProgress.target}
+                  </span>
+                  <div className="flex-1 h-1.5 bg-foreground/10 rounded overflow-hidden">
+                    <div
+                      className={`h-full transition-all ${stRunning ? "bg-amber-500/80" : "bg-foreground/30"}`}
+                      style={{ width: `${Math.min(100, (stProgress.now / Math.max(1, stProgress.target)) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+                {stStatus && stStatus.generated > 0 && (
+                  <div className="text-[9.5px] text-foreground/50 tabular-nums">
+                    this run: +{stStatus.savedEva} eva · +{stStatus.savedReflex} reflex
+                    {stStatus.failed > 0 ? ` · ${stStatus.failed} skipped` : ""}
+                  </div>
+                )}
+                {stRunning && stStatus?.lastReply && (
+                  <div className="text-[9.5px] text-foreground/55 italic truncate" title={stStatus.lastReply}>
+                    "{stStatus.lastReply.slice(0, 48)}{stStatus.lastReply.length > 48 ? "…" : ""}"
+                  </div>
+                )}
+                {stStatus?.lastError && (
+                  <div className="text-[9.5px] text-rose-500 truncate" title={stStatus.lastError}>
+                    err: {stStatus.lastError.slice(0, 40)}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Per-category */}
@@ -129,7 +262,7 @@ export function TrainingProgress() {
 
             {(other.eva > 0 || other.reflex > 0) && (
               <div className="pt-1.5 mt-1.5 border-t border-foreground/10" data-testid="progress-cat-other">
-                <div className="text-[10px] text-foreground/45 mb-0.5" title="Tagged messages whose prompt didn't come from the curated deck">
+                <div className="text-[10px] text-foreground/45 mb-0.5" title="Tagged messages whose prompt didn't come from the curated deck (includes self-train Eva-invented prompts)">
                   Other (off-deck)
                 </div>
                 <div className="text-[10px] tabular-nums text-foreground/55">

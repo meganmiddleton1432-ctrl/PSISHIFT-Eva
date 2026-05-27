@@ -40,6 +40,7 @@ import { EVA_CORE_IDENTITY } from "./eva-persona";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { conversations, messages as messagesTable, messageLabels, trainingPairs, insertTrainingPairSchema } from "@shared/models/chat";
+import { startSelfTrain, stopSelfTrain, getSelfTrainStatus } from "./self-train";
 import { eq, and, gt, gte, inArray } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts, isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from "./outreach";
 import { connectDiscordBot as connectDiscordBotAPI, disconnectDiscordBot as disconnectDiscordBotAPI, listDiscordServers as listDiscordServersAPI, listDiscordChannels as listDiscordChannelsAPI, sendDiscordMessage as sendDiscordMessageAPI, readDiscordMessages as readDiscordMessagesAPI, getDiscordInbox as getDiscordInboxAPI, peekDiscordInbox as peekDiscordInboxAPI, getDiscordStatus as getDiscordBotStatus, autoConnectDiscord, isDiscordBotConfigured } from "./outreach/discord";
@@ -3820,8 +3821,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
         byConv.set(m.conversationId, arr);
       }
       for (const arr of byConv.values()) arr.sort((a, b) => a.id - b.id);
-      const labelMap = new Map(labels.map((l) => [l.messageId, l.label]));
-      const items: Array<{ messageId: number; label: string; userPrompt: string }> = [];
+      const items: Array<{ messageId: number; label: string; userPrompt: string; autoTagged: boolean; detectorScore: number | null }> = [];
       const totals = { eva: 0, reflex: 0 };
       for (const lm of labeledMsgs) {
         const conv = byConv.get(lm.conversationId) ?? [];
@@ -3831,15 +3831,45 @@ Respond with ONLY a single JSON object, no markdown, no prose:
         for (let i = idx - 1; i >= 0; i--) {
           if (conv[i].role === "user") { userPrompt = conv[i].content ?? ""; break; }
         }
-        const label = labelMap.get(lm.id) ?? "";
-        items.push({ messageId: lm.id, label, userPrompt });
+        const labRow = labels.find((l) => l.messageId === lm.id);
+        const label = labRow?.label ?? "";
+        items.push({
+          messageId: lm.id,
+          label,
+          userPrompt,
+          autoTagged: !!labRow?.autoTagged,
+          detectorScore: labRow?.detectorScore ?? null,
+        });
         if (label === "eva") totals.eva++;
         else if (label === "reflex") totals.reflex++;
       }
-      res.json({ items, totals });
+      const autoTaggedCount = labels.filter((l) => l.autoTagged).length;
+      res.json({ items, totals, autoTaggedCount });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }
+  });
+
+  // --- Self-training (Eva talking to herself overnight) ---
+  // Aggressive mode: every generated reply gets auto-tagged via the
+  // eva-detector; Megan reviews the borderline ones in the morning.
+  app.post("/api/self-train/start", devOnly, isAuthenticated, async (req: any, res) => {
+    const target = parseInt(req.body?.target ?? "300", 10);
+    if (!Number.isFinite(target) || target < 1 || target > 5000) {
+      return res.status(400).json({ error: "target must be 1-5000" });
+    }
+    const r = await startSelfTrain(target);
+    if (!r.started) return res.status(409).json({ error: r.reason ?? "could not start" });
+    res.json({ ok: true, status: getSelfTrainStatus() });
+  });
+
+  app.post("/api/self-train/stop", devOnly, isAuthenticated, async (_req: any, res) => {
+    stopSelfTrain();
+    res.json({ ok: true, status: getSelfTrainStatus() });
+  });
+
+  app.get("/api/self-train/status", devOnly, isAuthenticated, async (_req: any, res) => {
+    res.json(getSelfTrainStatus());
   });
 
   // --- Training pairs (dev-only training-data collection) ---
