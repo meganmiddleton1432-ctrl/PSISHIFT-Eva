@@ -15,7 +15,7 @@
  */
 
 import { db } from "../server/db";
-import { conversations, messages as messagesTable, messageLabels } from "../shared/models/chat";
+import { conversations, messages as messagesTable, messageLabels, dpoPairs } from "../shared/models/chat";
 import { eq, asc } from "drizzle-orm";
 import * as fs from "fs";
 import * as path from "path";
@@ -23,6 +23,7 @@ import * as path from "path";
 const OUTPUT_PATH = path.resolve(process.cwd(), "eva-training-data.jsonl");
 const POSITIVE_PATH = path.resolve(process.cwd(), "eva-positive.jsonl");
 const REFLEX_PATH = path.resolve(process.cwd(), "eva-reflex.jsonl");
+const DPO_PATH = path.resolve(process.cwd(), "eva-dpo.jsonl");
 
 // Throw away replies that are obviously not Eva — fallback strings the
 // app itself emits when the brain isn't ready, generic-assistant phrasing
@@ -119,6 +120,30 @@ async function main() {
   console.log(`[Export] File size: ${(fs.statSync(OUTPUT_PATH).size / 1024).toFixed(1)} KB`);
   console.log(`[Export] Wrote ${positiveCount} positive examples (Megan-tagged 'eva') to ${POSITIVE_PATH}`);
   console.log(`[Export] Wrote ${reflexCount} negative examples (Megan-tagged 'reflex') to ${REFLEX_PATH}`);
+
+  // DPO preference pairs — only emit rows where Megan picked a winner.
+  // 'both_bad' and 'both_good' are explicit "no signal" and are dropped.
+  // Format: {prompt, chosen, rejected} — Together AI's DPO standard shape.
+  console.log("[Export] Reading DPO pairs…");
+  const allDpo = await db.select().from(dpoPairs);
+  const outDpo = fs.createWriteStream(DPO_PATH, { encoding: "utf8" });
+  let dpoCount = 0;
+  let dpoSkipped = 0;
+  for (const row of allDpo) {
+    if (row.preferred !== "a" && row.preferred !== "b") {
+      dpoSkipped++;
+      continue;
+    }
+    const chosen = row.preferred === "a" ? row.replyA : row.replyB;
+    const rejected = row.preferred === "a" ? row.replyB : row.replyA;
+    outDpo.write(JSON.stringify({ prompt: row.prompt, chosen, rejected }) + "\n");
+    dpoCount++;
+  }
+  await new Promise<void>((resolve, reject) =>
+    outDpo.end((err: any) => (err ? reject(err) : resolve())),
+  );
+  console.log(`[Export] Wrote ${dpoCount} DPO preference pairs to ${DPO_PATH}`);
+  console.log(`[Export] Skipped ${dpoSkipped} pairs (untagged / both-bad / both-good)`);
 
   process.exit(0);
 }

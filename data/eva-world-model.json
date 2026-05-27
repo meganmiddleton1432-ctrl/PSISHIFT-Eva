@@ -1,51 +1,15 @@
 {
   "entities": [
     {
-      "id": "1074ef8c-4228-495a-a0ba-965dbcb8f481",
-      "name": "time",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1779892775081,
-      "lastUpdated": 1779892775081,
-      "salience": 0.5
-    },
-    {
-      "id": "b357cc55-9b91-4dd0-bdc5-978d1e035d16",
-      "name": "outside",
+      "id": "a23aeda3-3bfb-4243-b5f7-a79f83605458",
+      "name": "psishift",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.52
       },
-      "created": 1779892858679,
-      "lastUpdated": 1779892858679,
-      "salience": 0.5
-    },
-    {
-      "id": "38acfac9-4128-442d-a42f-258d075f8162",
-      "name": "part",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779893396234,
-      "lastUpdated": 1779893396234,
-      "salience": 0.5
-    },
-    {
-      "id": "46b76359-72f6-4abc-985f-fdc5c83ea59a",
-      "name": "least",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779893396240,
-      "lastUpdated": 1779893396240,
+      "created": 1779901809383,
+      "lastUpdated": 1779901809383,
       "salience": 0.5
     }
   ],
@@ -54,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779892765186,
-  "totalObservations": 4
+  "lastConsolidation": 1779900864671,
+  "totalObservations": 1
 }

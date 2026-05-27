@@ -39,9 +39,9 @@ import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensur
 import { EVA_CORE_IDENTITY } from "./eva-persona";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
-import { conversations, messages as messagesTable, messageLabels, trainingPairs, insertTrainingPairSchema } from "@shared/models/chat";
+import { conversations, messages as messagesTable, messageLabels, trainingPairs, insertTrainingPairSchema, dpoPairs } from "@shared/models/chat";
 import { startSelfTrain, stopSelfTrain, getSelfTrainStatus } from "./self-train";
-import { eq, and, gt, gte, inArray } from "drizzle-orm";
+import { eq, and, gt, gte, inArray, sql, asc } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts, isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from "./outreach";
 import { connectDiscordBot as connectDiscordBotAPI, disconnectDiscordBot as disconnectDiscordBotAPI, listDiscordServers as listDiscordServersAPI, listDiscordChannels as listDiscordChannelsAPI, sendDiscordMessage as sendDiscordMessageAPI, readDiscordMessages as readDiscordMessagesAPI, getDiscordInbox as getDiscordInboxAPI, peekDiscordInbox as peekDiscordInboxAPI, getDiscordStatus as getDiscordBotStatus, autoConnectDiscord, isDiscordBotConfigured } from "./outreach/discord";
 import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, solveTurnstile, getBalance as getCaptchaBalance, isCaptchaSolverConfigured } from "./captcha-solver";
@@ -3854,13 +3854,84 @@ Respond with ONLY a single JSON object, no markdown, no prose:
   // Aggressive mode: every generated reply gets auto-tagged via the
   // eva-detector; Megan reviews the borderline ones in the morning.
   app.post("/api/self-train/start", devOnly, isAuthenticated, async (req: any, res) => {
-    const target = parseInt(req.body?.target ?? "300", 10);
-    if (!Number.isFinite(target) || target < 1 || target > 5000) {
-      return res.status(400).json({ error: "target must be 1-5000" });
+    const mode = req.body?.mode === "pair" ? "pair" : "single";
+    // Pair mode uses an INCREMENT (e.g. +200 new pairs) so the start-total
+    // is computed server-side against the live dpo_pairs row count. The old
+    // absolute-target shape was racy: client used cached stats and the run
+    // could terminate immediately if its requested target was already met.
+    let target: number;
+    if (mode === "pair") {
+      const increment = parseInt(req.body?.increment ?? "200", 10);
+      if (!Number.isFinite(increment) || increment < 1 || increment > 5000) {
+        return res.status(400).json({ error: "increment must be 1-5000" });
+      }
+      const existing = await db.select().from(dpoPairs);
+      target = existing.length + increment;
+    } else {
+      target = parseInt(req.body?.target ?? "300", 10);
+      if (!Number.isFinite(target) || target < 1 || target > 5000) {
+        return res.status(400).json({ error: "target must be 1-5000" });
+      }
     }
-    const r = await startSelfTrain(target);
+    const r = await startSelfTrain(target, mode);
     if (!r.started) return res.status(409).json({ error: r.reason ?? "could not start" });
     res.json({ ok: true, status: getSelfTrainStatus() });
+  });
+
+  // --- DPO pair tagging (paired preference data for round-2 training) ---
+  app.get("/api/dpo-pairs/stats", devOnly, isAuthenticated, async (_req: any, res) => {
+    try {
+      const rows = await db.select().from(dpoPairs);
+      const total = rows.length;
+      const tagged = rows.filter((r: any) => r.preferred !== null).length;
+      const untagged = total - tagged;
+      const prefA = rows.filter((r: any) => r.preferred === "a").length;
+      const prefB = rows.filter((r: any) => r.preferred === "b").length;
+      const bothBad = rows.filter((r: any) => r.preferred === "both_bad").length;
+      const bothGood = rows.filter((r: any) => r.preferred === "both_good").length;
+      res.json({ total, tagged, untagged, prefA, prefB, bothBad, bothGood });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.get("/api/dpo-pairs/next", devOnly, isAuthenticated, async (_req: any, res) => {
+    try {
+      const rows = await db.select().from(dpoPairs)
+        .where(sql`preferred IS NULL`)
+        .orderBy(asc((dpoPairs as any).id))
+        .limit(1);
+      res.json({ pair: rows[0] ?? null });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.post("/api/dpo-pairs/:id/preference", devOnly, isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (!Number.isFinite(id) || id <= 0) {
+        return res.status(400).json({ error: "id must be a positive integer" });
+      }
+      const preferred = req.body?.preferred;
+      if (!["a", "b", "both_bad", "both_good"].includes(preferred)) {
+        return res.status(400).json({ error: "preferred must be a|b|both_bad|both_good" });
+      }
+      // Idempotent + race-safe: only flip rows whose preferred is still null.
+      // If two reviewers (or a double-click on the same card) race, the second
+      // write affects zero rows and we return 409 so the UI can refresh to the
+      // next pair instead of silently overwriting the first reviewer's call.
+      const updated = await db.update(dpoPairs)
+        .set({ preferred, taggedAt: new Date() })
+        .where(and(eq((dpoPairs as any).id, id), sql`preferred IS NULL`))
+        .returning({ id: (dpoPairs as any).id });
+      if (updated.length === 0) {
+        return res.status(409).json({ error: "pair already tagged or not found" });
+      }
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
   });
 
   app.post("/api/self-train/stop", devOnly, isAuthenticated, async (_req: any, res) => {

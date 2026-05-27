@@ -11,7 +11,7 @@
 // Dev-only — gated by routes.ts so this never starts in production.
 
 import { db } from "./db";
-import { conversations, messages as messagesTable, messageLabels } from "@shared/models/chat";
+import { conversations, messages as messagesTable, messageLabels, dpoPairs } from "@shared/models/chat";
 import { eq, desc, and } from "drizzle-orm";
 import { evaluateResponse } from "@shared/eva-detector";
 import { localLLMReply, isLocalModelReady, type EvaCognitiveInput } from "./local-brain";
@@ -110,13 +110,17 @@ const SERVER_PROMPT_POOL: string[] = [
   "In one sentence, who do you sound like?",
 ];
 
+type SelfTrainMode = "single" | "pair";
+
 type SelfTrainStatus = {
   status: "idle" | "running" | "stopping";
+  mode: SelfTrainMode;     // 'single' = label-mode (eva/reflex tags), 'pair' = DPO pairs
   target: number;          // total tagged entries Megan asked for (e.g. 300)
-  startTotal: number;      // total tagged at loop start
+  startTotal: number;      // total tagged at loop start (single-mode) OR pairs at loop start (pair-mode)
   generated: number;       // new entries created this run
-  savedEva: number;        // of `generated`, how many got the 'eva' label
-  savedReflex: number;     // of `generated`, how many got 'reflex'
+  savedEva: number;        // single-mode: 'eva' tags
+  savedReflex: number;     // single-mode: 'reflex' tags
+  savedPairs: number;      // pair-mode: pairs successfully saved
   failed: number;          // generations that produced no text
   lastError: string | null;
   startedAt: number | null;
@@ -128,11 +132,13 @@ type SelfTrainStatus = {
 
 const state: SelfTrainStatus = {
   status: "idle",
+  mode: "single",
   target: 0,
   startTotal: 0,
   generated: 0,
   savedEva: 0,
   savedReflex: 0,
+  savedPairs: 0,
   failed: 0,
   lastError: null,
   startedAt: null,
@@ -311,6 +317,54 @@ async function runOneCycle(convId: number): Promise<{ ok: boolean; label?: "eva"
   return { ok: true, label, score: verdict.score };
 }
 
+// Pair-mode cycle: pick prompt → generate TWO replies (one voice-anchored
+// with exemplars = "Eva mode", one raw with no exemplars = "raw model").
+// Saves both into dpo_pairs with preferred=null. Megan picks the winner
+// later in the pair-tagging UI. Same-prompt pairs are the shape DPO
+// training requires — base-Qwen-vs-LoRA contrast gives a meaningful
+// signal because both sides come from the same model with the only
+// difference being whether voice anchoring was applied.
+async function runOnePairCycle(): Promise<{ ok: boolean }> {
+  let prompt: string | null = null;
+  if (Math.random() < 0.5) {
+    prompt = await generateMetaPrompt();
+  }
+  if (!prompt) {
+    prompt = SERVER_PROMPT_POOL[Math.floor(Math.random() * SERVER_PROMPT_POOL.length)];
+  }
+
+  const exemplars = await getVoiceExemplars(5);
+  const anchored = buildVoiceAnchoredPrompt(prompt, exemplars);
+
+  // A = voice-anchored (biased toward Eva voice). B = raw prompt only
+  // (no exemplars, no instructions). Run sequentially so they share the
+  // inference mutex cleanly with interactive chat.
+  const replyARaw = await localLLMReply(anchored, STUB_INTENT);
+  const replyBRaw = await localLLMReply(prompt, STUB_INTENT);
+  if (!replyARaw?.trim() || !replyBRaw?.trim()) return { ok: false };
+
+  const replyA = replyARaw.replace(/^A:\s*/i, "").trim();
+  const replyB = replyBRaw.replace(/^A:\s*/i, "").trim();
+
+  // Reject degenerate pairs where both sides are byte-identical (rare but
+  // does happen on extremely terse questions). Nothing to learn from a
+  // pair with no contrast.
+  if (replyA === replyB) return { ok: false };
+
+  await db.insert(dpoPairs).values({
+    prompt,
+    replyA,
+    replyB,
+    modeA: "anchored",
+    modeB: "raw",
+  });
+
+  state.lastPrompt = prompt;
+  state.lastReply = `A: ${replyA.slice(0, 40)} | B: ${replyB.slice(0, 40)}`;
+  state.lastScore = null;
+  return { ok: true };
+}
+
 // Hard caps to keep a runaway loop bounded even if everything fails.
 // - MAX_ATTEMPTS: total cycles attempted (ok or not), independent of
 //   `generated`. Prevents an infinite spin when every reply is empty.
@@ -342,7 +396,10 @@ function tryClaimRunSlot(): boolean {
 // Kick off the background loop. Returns immediately; progress is visible
 // via getSelfTrainStatus(). Idempotent — calling again while already
 // running returns started:false with reason "already running".
-export async function startSelfTrain(target: number): Promise<{ started: boolean; reason?: string }> {
+export async function startSelfTrain(
+  target: number,
+  mode: SelfTrainMode = "single",
+): Promise<{ started: boolean; reason?: string }> {
   // Claim atomically up front so a second concurrent start can't sneak
   // past the guard while we're awaiting the model probe.
   if (!tryClaimRunSlot()) {
@@ -359,13 +416,23 @@ export async function startSelfTrain(target: number): Promise<{ started: boolean
       return { started: false, reason: "local model not ready" };
     }
 
-    // Compute current total so progress reports honest start vs current.
-    const currentLabels = await db.select().from(messageLabels);
-    state.startTotal = currentLabels.length;
+    // Start-total is mode-dependent: single counts labeled messages, pair
+    // counts existing dpo_pairs rows, so the progress bar reads honestly.
+    let startTotal = 0;
+    if (mode === "single") {
+      const rows = await db.select().from(messageLabels);
+      startTotal = rows.length;
+    } else {
+      const rows = await db.select().from(dpoPairs);
+      startTotal = rows.length;
+    }
+    state.mode = mode;
+    state.startTotal = startTotal;
     state.target = Math.max(target, state.startTotal);
     state.generated = 0;
     state.savedEva = 0;
     state.savedReflex = 0;
+    state.savedPairs = 0;
     state.failed = 0;
     state.lastError = null;
     state.startedAt = Date.now();
@@ -391,11 +458,17 @@ export async function startSelfTrain(target: number): Promise<{ started: boolean
         ) {
           attempts++;
           try {
-            const r = await runOneCycle(convId);
-            if (r.ok && r.label === "eva") { state.savedEva++; consecutiveFailures = 0; }
-            else if (r.ok && r.label === "reflex") { state.savedReflex++; consecutiveFailures = 0; }
-            else { state.failed++; consecutiveFailures++; }
-            if (r.ok) state.generated++;
+            if (mode === "pair") {
+              const r = await runOnePairCycle();
+              if (r.ok) { state.savedPairs++; state.generated++; consecutiveFailures = 0; }
+              else { state.failed++; consecutiveFailures++; }
+            } else {
+              const r = await runOneCycle(convId);
+              if (r.ok && r.label === "eva") { state.savedEva++; consecutiveFailures = 0; }
+              else if (r.ok && r.label === "reflex") { state.savedReflex++; consecutiveFailures = 0; }
+              else { state.failed++; consecutiveFailures++; }
+              if (r.ok) state.generated++;
+            }
           } catch (err: any) {
             console.error("[SelfTrain] cycle error:", err?.message ?? err);
             state.lastError = String(err?.message ?? err);
@@ -415,7 +488,7 @@ export async function startSelfTrain(target: number): Promise<{ started: boolean
           "target reached";
         state.status = "idle";
         state.finishedAt = Date.now();
-        console.log(`[SelfTrain] loop ended (${reason}): attempts=${attempts} generated=${state.generated} eva=${state.savedEva} reflex=${state.savedReflex} failed=${state.failed}`);
+        console.log(`[SelfTrain] loop ended (${reason}): mode=${mode} attempts=${attempts} generated=${state.generated} eva=${state.savedEva} reflex=${state.savedReflex} pairs=${state.savedPairs} failed=${state.failed}`);
       }
     })();
 

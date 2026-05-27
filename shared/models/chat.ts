@@ -74,3 +74,29 @@ export const insertTrainingPairSchema = createInsertSchema(trainingPairs).omit({
 
 export type TrainingPair = typeof trainingPairs.$inferSelect;
 export type InsertTrainingPair = z.infer<typeof insertTrainingPairSchema>;
+
+// DPO preference pairs. The self-train loop in "pair" mode generates TWO
+// replies for the same prompt (one voice-anchored with exemplars, one raw)
+// so Megan can pick which is more Eva. Same-prompt pairs are the only
+// shape DPO training accepts. preferred is null until tagged.
+//   - preferred='a' → replyA is chosen, replyB is rejected
+//   - preferred='b' → replyB is chosen, replyA is rejected
+//   - preferred='both_bad'  → drop the pair, neither is Eva
+//   - preferred='both_good' → drop the pair, both work (no preference signal)
+export const dpoPairs = pgTable("dpo_pairs", {
+  id: serial("id").primaryKey(),
+  prompt: text("prompt").notNull(),
+  replyA: text("reply_a").notNull(),
+  replyB: text("reply_b").notNull(),
+  // Generation mode used for each side, e.g. 'anchored' (with exemplars) or
+  // 'raw' (no exemplars). Stored so we can audit later whether A-vs-B
+  // strategy is producing useful contrast.
+  modeA: text("mode_a").notNull(),
+  modeB: text("mode_b").notNull(),
+  // null = untagged. Set by Megan via the pair-tagging UI.
+  preferred: text("preferred"), // 'a' | 'b' | 'both_bad' | 'both_good' | null
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  taggedAt: timestamp("tagged_at"),
+});
+
+export type DpoPair = typeof dpoPairs.$inferSelect;
