@@ -2524,6 +2524,17 @@ export default function Home() {
       });
       if (!response.ok) {
         const text = await response.text().catch(() => '');
+        // 503 + MODEL_LOADING is the server's fast-path "model not ready"
+        // signal — surface the diagnostic message verbatim so the toast
+        // shows "Eva is downloading her weights — 12%." instead of a
+        // generic timeout error.
+        if (response.status === 503) {
+          let parsed: any = null;
+          try { parsed = JSON.parse(text); } catch { /* not json */ }
+          if (parsed?.code === 'MODEL_LOADING') {
+            throw new Error(`MODEL_LOADING: ${parsed.error || 'Eva is still waking up.'}`);
+          }
+        }
         throw new Error(`${response.status}: ${text || response.statusText}`);
       }
       return response.json() as Promise<ChatResponseWithMemory>;
@@ -2560,7 +2571,18 @@ export default function Home() {
       const errorMsg = error.message || '';
       let title = "Connection Error";
       let description = "Eva is having trouble responding. Please try again.";
-      
+      let variant: "default" | "destructive" = "destructive";
+
+      // Server fast-path: model not ready yet. Show diagnostic, not a scary
+      // "Request Timed Out" — Eva is just warming up, not broken.
+      if (errorMsg.startsWith('MODEL_LOADING:')) {
+        title = "Eva is waking up";
+        description = errorMsg.replace(/^MODEL_LOADING:\s*/, '');
+        variant = "default";
+        toast({ title, description, variant });
+        return;
+      }
+
       if (errorMsg.includes('credit') || errorMsg.includes('402')) {
         title = "API Credits Depleted";
         description = "The XAI API needs credits to continue. Please add credits to your XAI account.";

@@ -3894,6 +3894,46 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     const chatUserId = req.user.claims.sub;
     console.log('[Chat] Request received from', chatUserId);
     const startMs = Date.now();
+
+    // FAST-PATH: if off-grid is on and the local model isn't ready yet,
+    // bail out IMMEDIATELY with a 503 + diagnostic payload. Skips the
+    // credit check, session load, cognitive engine, and DB writes — all
+    // of which can hang for minutes on an overloaded prod box and were
+    // the real cause of the "Request Timed Out" toasts. The client
+    // recognizes 503 + code:"MODEL_LOADING" and shows a clean status
+    // toast instead of a generic timeout error.
+    try {
+      // 1.5s ceiling: if DB is hanging (the very condition we're guarding
+      // against), don't wait — fall through to the normal handler. The
+      // off-grid value is cached in-memory after first read so this only
+      // matters on cold boot.
+      const offGridOnEarly = await Promise.race([
+        getOffGridMode(),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1500)),
+      ]);
+      if (offGridOnEarly) {
+        const ms = getLocalModelStatus();
+        if (!ms.ready) {
+          const pct = Math.round((ms.downloadProgress || 0) * 100);
+          let msg = "Eva is still waking up.";
+          if (ms.status === "downloading") msg = `Eva is downloading her weights — ${pct}%.`;
+          else if (ms.status === "loading") msg = "Eva is loading into memory — about a minute.";
+          else if (ms.status === "error") msg = `Eva couldn't load: ${ms.errorMessage || "unknown error"}.`;
+          console.log(`[Chat] Fast-path: model not ready (status=${ms.status}, ${pct}%), ${Date.now() - startMs}ms`);
+          return res.status(503).json({
+            code: "MODEL_LOADING",
+            error: msg,
+            status: ms.status,
+            downloadProgress: ms.downloadProgress || 0,
+            errorMessage: ms.errorMessage || null,
+          });
+        }
+      }
+    } catch (e: any) {
+      console.error('[Chat] Fast-path check failed:', e?.message);
+      // fall through to normal handler
+    }
+
     const CHAT_TIMEOUT_MS = 180000;
     let responded = false;
     const chatTimeout = setTimeout(() => {

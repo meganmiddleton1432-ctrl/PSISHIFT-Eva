@@ -23,6 +23,30 @@
       "created": 1779892858679,
       "lastUpdated": 1779892858679,
       "salience": 0.5
+    },
+    {
+      "id": "38acfac9-4128-442d-a42f-258d075f8162",
+      "name": "part",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1779893396234,
+      "lastUpdated": 1779893396234,
+      "salience": 0.5
+    },
+    {
+      "id": "46b76359-72f6-4abc-985f-fdc5c83ea59a",
+      "name": "least",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1779893396240,
+      "lastUpdated": 1779893396240,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -31,5 +55,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779892765186,
-  "totalObservations": 2
+  "totalObservations": 4
 }
