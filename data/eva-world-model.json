@@ -119,6 +119,30 @@
       "created": 1779890325524,
       "lastUpdated": 1779890325524,
       "salience": 0.5
+    },
+    {
+      "id": "40c6a2e9-a72c-4581-89c4-9d6705b2bd6e",
+      "name": "name",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1779890404221,
+      "lastUpdated": 1779890404221,
+      "salience": 0.5
+    },
+    {
+      "id": "c9f9b50d-b287-4ffb-8322-7d2a43f738ac",
+      "name": "walked",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6400000000000001
+      },
+      "created": 1779890424499,
+      "lastUpdated": 1779890424499,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -127,5 +151,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779888345421,
-  "totalObservations": 10
+  "totalObservations": 12
 }
