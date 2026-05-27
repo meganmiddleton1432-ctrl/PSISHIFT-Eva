@@ -71,6 +71,42 @@
       "created": 1779890245216,
       "lastUpdated": 1779890245216,
       "salience": 0.5
+    },
+    {
+      "id": "b4015291-2b70-4cdd-998c-e9b646161ee3",
+      "name": "two",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779890277199,
+      "lastUpdated": 1779890277199,
+      "salience": 0.5
+    },
+    {
+      "id": "ba3d7455-c7c4-4938-ad47-110c627e486b",
+      "name": "megan",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1779890277200,
+      "lastUpdated": 1779890277200,
+      "salience": 0.5
+    },
+    {
+      "id": "8f13971c-d3e4-4c9e-aea2-fcdb24acdd4d",
+      "name": "hungry",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779890293526,
+      "lastUpdated": 1779890293526,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -79,5 +115,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779888345421,
-  "totalObservations": 6
+  "totalObservations": 9
 }
