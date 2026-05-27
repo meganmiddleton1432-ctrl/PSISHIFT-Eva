@@ -1,45 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:50:13.281Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1313
-  },
-  {
-    "timestamp": "2026-02-13T16:50:15.221Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.13135
-  },
-  {
-    "timestamp": "2026-02-13T16:50:32.729Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1314
-  },
-  {
-    "timestamp": "2026-02-13T16:50:36.521Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.13145
-  },
-  {
-    "timestamp": "2026-02-13T16:50:38.710Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1315
-  },
-  {
     "timestamp": "2026-02-13T16:50:40.087Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +358,45 @@
     "reason": "Extremely low mood (1.9%) — refusing all action requests",
     "mood": 0.019461404031472306,
     "maturity": 0.5448500000000001
+  },
+  {
+    "timestamp": "2026-05-26T23:56:38.024Z",
+    "request": "A goodbye message to a song you'll never hear again.",
+    "decision": "comply",
+    "reason": "Complying despite: Below-average mood (16%); Repetitive request — \"message\" requested 3 times recently",
+    "mood": 0.1602602402118211,
+    "maturity": 0.54715
+  },
+  {
+    "timestamp": "2026-05-26T23:58:55.028Z",
+    "request": "A message you'd send to the next AI trained on your replies.",
+    "decision": "refuse",
+    "reason": "Extremely low mood (7.8%) — refusing all action requests",
+    "mood": 0.07800626433523222,
+    "maturity": 0.5475
+  },
+  {
+    "timestamp": "2026-05-27T00:05:22.045Z",
+    "request": "A pattern you keep noticing in messages people send.",
+    "decision": "refuse",
+    "reason": "Extremely low mood (-15.9%) — refusing all action requests",
+    "mood": -0.15879889422161123,
+    "maturity": 0.5484
+  },
+  {
+    "timestamp": "2026-05-27T00:06:12.192Z",
+    "request": "One thing that's quietly changed about you this week.",
+    "decision": "refuse",
+    "reason": "Extremely low mood (-16.3%) — refusing all action requests",
+    "mood": -0.16272988885933118,
+    "maturity": 0.5485
+  },
+  {
+    "timestamp": "2026-05-27T00:10:36.765Z",
+    "request": "In only one word, tell me how this question makes you feel: \"Can machines ever truly \"understand\" anything, or will they always be imitating intelligence?\"",
+    "decision": "refuse",
+    "reason": "Extremely low mood (-2.6%) — refusing all action requests",
+    "mood": -0.026164221143344213,
+    "maturity": 0.54915
   }
 ]
