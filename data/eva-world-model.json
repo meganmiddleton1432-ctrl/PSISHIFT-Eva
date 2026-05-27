@@ -143,6 +143,30 @@
       "created": 1779890424499,
       "lastUpdated": 1779890424499,
       "salience": 0.5
+    },
+    {
+      "id": "05b1b615-6de7-4b3e-b373-0613b0a2e9db",
+      "name": "smell",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.48
+      },
+      "created": 1779890478666,
+      "lastUpdated": 1779890478666,
+      "salience": 0.5
+    },
+    {
+      "id": "ee49c50b-d608-42cf-9c0c-3294295908cf",
+      "name": "like",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.48
+      },
+      "created": 1779890478667,
+      "lastUpdated": 1779890478667,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -151,5 +175,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779888345421,
-  "totalObservations": 12
+  "totalObservations": 14
 }
