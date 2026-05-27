@@ -3751,7 +3751,15 @@ Respond with ONLY a single JSON object, no markdown, no prose:
   // disclaimer — negative example). Used by the export script for the next
   // fine-tune. Toggling the same label clears it; setting a different label
   // overwrites the previous one.
-  app.get("/api/messages/labels", isAuthenticated, async (_req: any, res) => {
+  // Training-data collection endpoints are dev-only. On the deployed app
+  // (psishift.replit.app) they 404 — no UI in the bundle calls them anyway,
+  // but this is defense-in-depth so the public can't probe them either.
+  const devOnly = (_req: any, res: any, next: any) => {
+    if (process.env.NODE_ENV === "production") return res.status(404).end();
+    next();
+  };
+
+  app.get("/api/messages/labels", devOnly, isAuthenticated, async (_req: any, res) => {
     try {
       const rows = await db.select().from(messageLabels);
       res.json({ labels: rows });
@@ -3760,7 +3768,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }
   });
 
-  app.post("/api/messages/:id/label", isAuthenticated, async (req: any, res) => {
+  app.post("/api/messages/:id/label", devOnly, isAuthenticated, async (req: any, res) => {
     const messageId = parseInt(req.params.id, 10);
     const label = String(req.body?.label ?? "");
     if (!Number.isFinite(messageId)) return res.status(400).json({ error: "bad id" });
@@ -3789,7 +3797,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
   // and the user prompt that came RIGHT before it (the prompt that elicited
   // the tagged response). The client then maps each prompt back to its
   // category via classifyUserPrompt() to build the per-category progress bars.
-  app.get("/api/training-progress", isAuthenticated, async (_req: any, res) => {
+  app.get("/api/training-progress", devOnly, isAuthenticated, async (_req: any, res) => {
     try {
       const labels = await db.select().from(messageLabels);
       if (labels.length === 0) {
@@ -3836,7 +3844,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
 
   // --- Training pairs (dev-only training-data collection) ---
   // List all paired examples (used by the export script for next LoRA round).
-  app.get("/api/training-pairs", isAuthenticated, async (_req: any, res) => {
+  app.get("/api/training-pairs", devOnly, isAuthenticated, async (_req: any, res) => {
     try {
       const rows = await db.select().from(trainingPairs);
       res.json({ pairs: rows, count: rows.length });
@@ -3848,7 +3856,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
   // Save a new paired example: user prompt + reflex response Eva gave +
   // Megan's Eva-voice rewrite. Worth ~2x a single positive example because
   // the model learns the contrast directly.
-  app.post("/api/training-pairs", isAuthenticated, async (req: any, res) => {
+  app.post("/api/training-pairs", devOnly, isAuthenticated, async (req: any, res) => {
     try {
       const parsed = insertTrainingPairSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -3864,7 +3872,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
   // Generate a draft Eva-voice rewrite of a reflex response, using the
   // local Qwen+LoRA with a strict no-greetings/no-questions/no-disclaimer
   // system prompt. Megan edits the draft and saves it as a pair.
-  app.post("/api/training-pairs/suggest", isAuthenticated, async (req: any, res) => {
+  app.post("/api/training-pairs/suggest", devOnly, isAuthenticated, async (req: any, res) => {
     const userPrompt = String(req.body?.userPrompt ?? "").trim();
     const badResponse = String(req.body?.badResponse ?? "").trim();
     if (!userPrompt || !badResponse) {
@@ -4230,7 +4238,20 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           const bs = getLocalModelStatus();
           console.log(`[Chat] Local brain produced no reply (status=${bs.status}, ready=${bs.ready}), ${Date.now() - startMs}ms`);
           if (!bs.ready) {
-            responseContent = "still waking up.";
+            // Diagnostic message so it's clear WHY she's not replying yet.
+            // Without this you get a generic "still waking up." for minutes
+            // and can't tell whether the model is downloading, loading, or
+            // wedged in an error state.
+            if (bs.status === "downloading") {
+              const pct = Math.round((bs.downloadProgress || 0) * 100);
+              responseContent = `still downloading my weights — ${pct}%.`;
+            } else if (bs.status === "loading") {
+              responseContent = "loading into memory. give me a minute.";
+            } else if (bs.status === "error") {
+              responseContent = `failed to load: ${bs.errorMessage || "unknown error"}.`;
+            } else {
+              responseContent = "still waking up.";
+            }
           } else if (currentImages.length > 0) {
             responseContent = "I can't see images yet.";
           } else {

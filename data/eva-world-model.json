@@ -1,15 +1,27 @@
 {
   "entities": [
     {
-      "id": "6c2192da-7b6d-4ab4-8fb2-a0b39d8cc281",
-      "name": "smallest",
+      "id": "1074ef8c-4228-495a-a0ba-965dbcb8f481",
+      "name": "time",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.56
+        "confidence": 0.4
       },
-      "created": 1779892409492,
-      "lastUpdated": 1779892409492,
+      "created": 1779892775081,
+      "lastUpdated": 1779892775081,
+      "salience": 0.5
+    },
+    {
+      "id": "b357cc55-9b91-4dd0-bdc5-978d1e035d16",
+      "name": "outside",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779892858679,
+      "lastUpdated": 1779892858679,
       "salience": 0.5
     }
   ],
@@ -18,6 +30,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779892340979,
-  "totalObservations": 1
+  "lastConsolidation": 1779892765186,
+  "totalObservations": 2
 }
