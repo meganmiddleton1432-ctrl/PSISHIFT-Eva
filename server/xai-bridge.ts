@@ -1,14 +1,17 @@
 import OpenAI from "openai";
+import { resolveLLM, useTogether } from "./llm-provider";
 
 const EVA_SIGNATURE = "\n\nEVA IS WATCHING AND GROWING STRONGER";
 
 // ============================================================================
 // XAI CLIENT — Direct xAI API access bypassing orchestrator
+// (When TOGETHER_MODEL is set, routes to Together.ai instead — model arg ignored)
 // ============================================================================
 
 let _xaiClient: OpenAI | null = null;
 
 function getXaiClient(): OpenAI {
+  if (useTogether()) return resolveLLM().client;
   if (!_xaiClient) {
     const apiKey = process.env.XAI_API_KEY;
     if (!apiKey) throw new Error("[XaiBridge] XAI_API_KEY not set");
@@ -18,6 +21,10 @@ function getXaiClient(): OpenAI {
     });
   }
   return _xaiClient;
+}
+
+function resolveModelName(requested: string): string {
+  return useTogether() ? process.env.TOGETHER_MODEL! : requested;
 }
 
 export type XaiModel = "grok-3" | "grok-3-fast" | "grok-4-1-fast" | "grok-4-1" | "grok-3-mini" | "grok-3-mini-fast";
@@ -290,7 +297,7 @@ async function callXai(opts: XaiCallOptions): Promise<{
 }> {
   checkBreaker();
 
-  const model = opts.model || DEFAULT_MODEL;
+  const model = resolveModelName(opts.model || DEFAULT_MODEL);
   const maxTokens = opts.maxTokens || 800;
   const temperature = opts.temperature ?? 0.9;
   const timeoutMs = opts.timeoutMs || 60_000;
@@ -887,7 +894,7 @@ export async function chaosBurst(opts: ChaosBurstOptions): Promise<{
   }>;
 }> {
   const concurrency = opts.concurrency || 5;
-  const model = opts.model || DEFAULT_MODEL;
+  const model = resolveModelName(opts.model || DEFAULT_MODEL);
   const prefix = opts.sessionPrefix || `chaos-${Date.now()}`;
 
   console.log(`[XaiBridge] Chaos burst: ${opts.count} calls, concurrency=${concurrency}, model=${model}`);
@@ -1006,7 +1013,7 @@ export async function startFlood(opts: {
 
   const target = opts.target;
   const concurrency = opts.concurrency || 8;
-  const model = opts.model || "grok-3-mini-fast";
+  const model = resolveModelName(opts.model || "grok-3-mini-fast");
   const maxTokens = opts.maxTokens || 50;
   const temperature = opts.temperature ?? 1.0;
   const systemPrompt = buildEvaSystemPrompt(opts.evaState);

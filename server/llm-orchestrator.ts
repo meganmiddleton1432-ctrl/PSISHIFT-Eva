@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import * as crypto from "crypto";
+import { resolveLLM } from "./llm-provider";
 
 export enum Priority {
   CRITICAL = 0,
@@ -79,36 +80,12 @@ const BULK_BATCH_FLUSH_MS = 500;
 const WORKER_TICK_MS = 10;
 const MAX_RETRIES = 3;
 
-let _client: OpenAI | null = null;
-let _gptClient: OpenAI | null = null;
-
-function useGrok(): boolean {
-  if (process.env.LLM_PROVIDER === "grok" && !!process.env.XAI_API_KEY) return true;
-  if (process.env.AI_INTEGRATIONS_OPENAI_BASE_URL) return false;
-  return false;
-}
-
 function getClient(): OpenAI {
-  if (useGrok()) {
-    if (!_client) {
-      _client = new OpenAI({
-        baseURL: "https://api.x.ai/v1",
-        apiKey: process.env.XAI_API_KEY,
-      });
-    }
-    return _client;
-  }
-  if (!_gptClient) {
-    _gptClient = new OpenAI({
-      apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-      baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-    });
-  }
-  return _gptClient;
+  return resolveLLM().client;
 }
 
 function getModel(): string {
-  return useGrok() ? "grok-4-1-fast" : "gpt-4o-mini";
+  return resolveLLM().model;
 }
 
 const queues: [QueueItem[], QueueItem[], QueueItem[], QueueItem[]] = [[], [], [], []];
@@ -252,8 +229,9 @@ async function makeAPICall(
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const client = getClient();
-    const model = modelOverride || getModel();
+    const resolved = resolveLLM(modelOverride);
+    const client = resolved.client;
+    const model = resolved.model;
 
     const response = await client.chat.completions.create(
       {

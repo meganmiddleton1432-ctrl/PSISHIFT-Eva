@@ -55,6 +55,7 @@ IBM_CREDITS_EXHAUSTED = "false"
 EVA_LORA_FILENAME = "eva-lora.gguf"
 EVA_LORA_SCALE = "1.5"
 TOGETHER_API_KEY = "asdfgmovie33_d0d0/Qwen2.5-7B-Instruct-eva-dpo-v1-a9087e01"
+TOGETHER_MODEL = "asdfgmovie33_d0d0/Qwen2.5-7B-Instruct-eva-dpo-v1-a9087e01"
 
 [userenv.production]
 NODE_ENV = "production"

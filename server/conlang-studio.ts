@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import OpenAI from 'openai';
+import { resolveLLM } from './llm-provider';
 import { compileSvgPath, applyScriptModifier, type ConlangStroke } from './conlang-engine';
 import { getHskWordlist, type HskWord } from './hsk-wordlist';
 import { getLangBank } from './conlang-phonemes-by-language';
@@ -5208,17 +5209,10 @@ function applyScriptComplexity(strokes: ConlangStroke[], scriptStyle: string): C
 
 // ── Grok client for structured generation ──────────────────────────────────
 
-function getStudioClient(): OpenAI {
-  return new OpenAI({
-    baseURL: 'https://api.x.ai/v1',
-    apiKey: process.env.XAI_API_KEY,
-  });
-}
-
 async function askGrokJSON<T>(prompt: string, maxTokens = 4000): Promise<T> {
-  const client = getStudioClient();
+  const { client, model } = resolveLLM('grok-4-1-fast');
   const response = await client.chat.completions.create({
-    model: 'grok-4-1-fast',
+    model,
     messages: [
       {
         role: 'system',

@@ -1,42 +1,18 @@
 import OpenAI from "openai";
+import { resolveLLM, useTogether } from "./llm-provider";
 
-console.log(`[LLM-Init] LLM_PROVIDER=${process.env.LLM_PROVIDER}, XAI_API_KEY=${process.env.XAI_API_KEY ? 'SET' : 'MISSING'}`);
+console.log(`[LLM-Init] LLM_PROVIDER=${process.env.LLM_PROVIDER}, XAI_API_KEY=${process.env.XAI_API_KEY ? 'SET' : 'MISSING'}, TOGETHER=${useTogether() ? 'ON ('+process.env.TOGETHER_MODEL+')' : 'OFF'}`);
 
-let _grokClient: OpenAI | null = null;
-let _gptClient: OpenAI | null = null;
-
-function getGrokClient(): OpenAI {
-  if (!_grokClient) {
-    _grokClient = new OpenAI({ 
-      baseURL: "https://api.x.ai/v1", 
-      apiKey: process.env.XAI_API_KEY 
-    });
-  }
-  return _grokClient;
+function getClient(): OpenAI {
+  return resolveLLM().client;
 }
 
-function getGptClient(): OpenAI {
-  if (!_gptClient) {
-    _gptClient = new OpenAI({
-      apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-      baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-    });
-  }
-  return _gptClient;
+function getModel(): string {
+  return resolveLLM().model;
 }
 
 function useGrok(): boolean {
-  if (process.env.LLM_PROVIDER === 'grok' && !!process.env.XAI_API_KEY) return true;
-  if (process.env.AI_INTEGRATIONS_OPENAI_BASE_URL) return false;
-  return false;
-}
-
-function getClient() {
-  return useGrok() ? getGrokClient() : getGptClient();
-}
-
-function getModel() {
-  return useGrok() ? "grok-4-1-fast" : "gpt-4o-mini";
+  return resolveLLM().provider === "grok";
 }
 
 export interface ChatMessage {
