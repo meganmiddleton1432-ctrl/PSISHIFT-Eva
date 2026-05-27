@@ -14,7 +14,7 @@ import { db } from "./db";
 import { conversations, messages as messagesTable, messageLabels } from "@shared/models/chat";
 import { eq, desc, and } from "drizzle-orm";
 import { evaluateResponse } from "@shared/eva-detector";
-import { localLLMReply, type EvaCognitiveInput } from "./local-brain";
+import { localLLMReply, isLocalModelReady, type EvaCognitiveInput } from "./local-brain";
 
 const SELF_TRAIN_CONV_TITLE = "Self-Training (Eva talking to herself)";
 
@@ -322,6 +322,14 @@ const FAILURE_BACKOFF_MS = 1500;      // longer pause after a failure
 // near-simultaneous /start calls can't both pass the guard. The status
 // is reset/finalized inside the async loop below.
 function tryClaimRunSlot(): boolean {
+  // Zombie recovery: if a previous start claimed the slot but hung before
+  // setting startedAt (e.g. probe await never resolved), the state will be
+  // "running" with startedAt === null. That run can never make progress, so
+  // reclaim the slot here.
+  if (state.status === "running" && state.startedAt === null) {
+    console.warn("[SelfTrain] reclaiming zombie run slot (status=running, startedAt=null)");
+    state.status = "idle";
+  }
   if (state.status !== "idle") return false;
   state.status = "running";
   return true;
@@ -338,10 +346,11 @@ export async function startSelfTrain(target: number): Promise<{ started: boolean
   }
 
   try {
-    // Confirm the local model is loaded — otherwise every cycle would
-    // no-op and we'd just spin.
-    const probe = await localLLMReply("test", STUB_INTENT);
-    if (probe === null) {
+    // Confirm the local model is loaded — synchronous status check only.
+    // Running a real inference here would hang the start endpoint (and
+    // contend the inference mutex), so we trust the model-state flag and
+    // let the first loop cycle surface any real inference failure.
+    if (!isLocalModelReady()) {
       state.status = "idle";
       return { started: false, reason: "local model not ready" };
     }
