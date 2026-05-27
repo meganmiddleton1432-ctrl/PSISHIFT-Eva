@@ -4,14 +4,9 @@ version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.11"
 dependencies = [
-    "gguf",
     "openai>=2.20.0",
     "psycopg2-binary>=2.9.11",
-    "safetensors",
-    "sentencepiece",
     "tenacity>=9.1.4",
-    "torch",
-    "transformers",
     "xai-sdk>=1.6.1",
     "zstandard>=0.25.0",
 ]
