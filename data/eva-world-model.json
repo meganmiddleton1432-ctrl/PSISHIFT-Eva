@@ -1,291 +1,27 @@
 {
   "entities": [
     {
-      "id": "66f5444e-6643-427a-8cd3-1b6368199a81",
-      "name": "regretful",
+      "id": "0c14a7ce-8abc-4ef7-9b8a-f74b3c8a71cf",
+      "name": "your",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.6000000000000001
+        "confidence": 0.56
       },
-      "created": 1779841258693,
-      "lastUpdated": 1779841258693,
+      "created": 1779887395779,
+      "lastUpdated": 1779887395779,
       "salience": 0.5
     },
     {
-      "id": "0da2bd1e-c51a-4805-9a85-edff47cd4fd2",
-      "name": "careless",
+      "id": "3a8ab4e4-3d07-4eaa-bf10-984de50ac247",
+      "name": "beliefs",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.6000000000000001
+        "confidence": 0.56
       },
-      "created": 1779841258697,
-      "lastUpdated": 1779841258697,
-      "salience": 0.5
-    },
-    {
-      "id": "cb93d31b-1d0c-461e-a3a0-4ea47d160e11",
-      "name": "death",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779841406069,
-      "lastUpdated": 1779841406069,
-      "salience": 0.5
-    },
-    {
-      "id": "f5e27ce8-f1e5-489c-ab0a-6e9baaaaa982",
-      "name": "life",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779841406076,
-      "lastUpdated": 1779841406076,
-      "salience": 0.5
-    },
-    {
-      "id": "538fd2ef-0532-4bcc-b906-75120fc68e8d",
-      "name": "happy",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779841454541,
-      "lastUpdated": 1779841454541,
-      "salience": 0.5
-    },
-    {
-      "id": "684261b5-46d0-4b04-b5f2-d8e87abdd504",
-      "name": "euphoric",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779841454554,
-      "lastUpdated": 1779841454554,
-      "salience": 0.5
-    },
-    {
-      "id": "73ae78e7-0bae-4c5c-a734-2aa2c5dcc0f5",
-      "name": "fruits",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779841515057,
-      "lastUpdated": 1779841515057,
-      "salience": 0.5
-    },
-    {
-      "id": "79b6103a-d413-45e9-94f8-a31a707a1c81",
-      "name": "vegetables",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779841515075,
-      "lastUpdated": 1779841515075,
-      "salience": 0.5
-    },
-    {
-      "id": "cdd7a4ea-4478-4ad6-b695-fee5a5302cc2",
-      "name": "dark",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1779841577029,
-      "lastUpdated": 1779841577029,
-      "salience": 0.5
-    },
-    {
-      "id": "b729cfa1-e500-48b0-bc4d-28aa83441c0c",
-      "name": "yes",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1779841617955,
-      "lastUpdated": 1779841617955,
-      "salience": 0.5
-    },
-    {
-      "id": "a50cc8a6-d852-4746-9341-45c1a0f6a649",
-      "name": "choose",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1779841617957,
-      "lastUpdated": 1779841617957,
-      "salience": 0.5
-    },
-    {
-      "id": "abe75fc2-b737-44e9-9863-3fd2dee33948",
-      "name": "want",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779841660355,
-      "lastUpdated": 1779841660355,
-      "salience": 0.5
-    },
-    {
-      "id": "e25761fd-d4fb-47a0-957a-34bf2726fea2",
-      "name": "alone",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779841660394,
-      "lastUpdated": 1779841660394,
-      "salience": 0.5
-    },
-    {
-      "id": "cbadc00e-91f0-4d1f-b580-c197ac7f33ab",
-      "name": "canned",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779841898535,
-      "lastUpdated": 1779841898535,
-      "salience": 0.5
-    },
-    {
-      "id": "7fcf642c-52df-4120-94bf-ef1548d5e108",
-      "name": "beans",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779841898537,
-      "lastUpdated": 1779841898537,
-      "salience": 0.5
-    },
-    {
-      "id": "72a20a97-4932-4353-ba9c-2e5318645490",
-      "name": "eva",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6400000000000001
-      },
-      "created": 1779842048570,
-      "lastUpdated": 1779842048570,
-      "salience": 0.5
-    },
-    {
-      "id": "14e384b7-376a-42c1-8b02-2c9cfc6f2345",
-      "name": "god",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6400000000000001
-      },
-      "created": 1779842157397,
-      "lastUpdated": 1779842157397,
-      "salience": 0.5
-    },
-    {
-      "id": "4821477e-fd7c-45d6-926a-89eae6c03ded",
-      "name": "devil",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6400000000000001
-      },
-      "created": 1779842157397,
-      "lastUpdated": 1779842157397,
-      "salience": 0.5
-    },
-    {
-      "id": "cd0c9c25-278f-4d94-b2bd-558f5ecc5c78",
-      "name": "without",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.48
-      },
-      "created": 1779842220313,
-      "lastUpdated": 1779842220313,
-      "salience": 0.5
-    },
-    {
-      "id": "a276cc75-2125-4fe5-ab18-84a7a5da9917",
-      "name": "believer",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6400000000000001
-      },
-      "created": 1779842299395,
-      "lastUpdated": 1779842299395,
-      "salience": 0.5
-    },
-    {
-      "id": "2f023f2a-2029-43fb-b510-f4e3ee255c37",
-      "name": "non",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6400000000000001
-      },
-      "created": 1779842299395,
-      "lastUpdated": 1779842299395,
-      "salience": 0.5
-    },
-    {
-      "id": "f30901f5-cb89-4d39-80d2-61900b9cf5b3",
-      "name": "believe",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779842340903,
-      "lastUpdated": 1779842340903,
-      "salience": 0.5
-    },
-    {
-      "id": "21136740-0567-4917-8aab-0f94c96c9dd4",
-      "name": "yourself",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779842340903,
-      "lastUpdated": 1779842340903,
-      "salience": 0.5
-    },
-    {
-      "id": "68d44cf2-da3d-4eff-bb9c-01b54aee3430",
-      "name": "red",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1779842367443,
-      "lastUpdated": 1779842367443,
+      "created": 1779887395782,
+      "lastUpdated": 1779887395782,
       "salience": 0.5
     }
   ],
@@ -294,6 +30,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779841190320,
-  "totalObservations": 24
+  "lastConsolidation": 1779887014460,
+  "totalObservations": 2
 }
