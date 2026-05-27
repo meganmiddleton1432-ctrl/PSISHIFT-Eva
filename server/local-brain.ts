@@ -779,14 +779,20 @@ export async function routedReply(
     warmLocalModelInBackground();
   }
 
-  // 1. Memory-stitch: pull what Eva has actually said before that fits.
-  //    These are her real words from her real history. If we find a strong
-  //    match, use it — it's the most "hers" any reply can be.
+  // When Together is active, skip memory-stitch entirely — the DPO model
+  // hosted on Together IS Eva's trained voice. Stitch was originally a
+  // workaround for the base local model not sounding like her; with DPO
+  // weights serving every reply, stitch just recycles stale cached lines
+  // on top of a better fresh source.
+  const togetherActive = !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
+  if (togetherActive && !offGrid) {
+    return { reply: null, source: "cloud", score: 0 };
+  }
+
+  // 1. Memory-stitch (off-grid / no-Together path): pull what Eva has
+  //    actually said before that fits. If we find a strong match, use it.
   const stitched = await memoryStitch(message);
   console.log(`[LocalBrain] memoryStitch returned score=${stitched.score.toFixed(2)}, hasReply=${!!stitched.reply}`);
-  // Lowered from 0.45 → 0.25. Her real past words are more "her" than
-  // anything the base LLM will produce with no persona scaffolding, so
-  // prefer stitch whenever there's a halfway-decent match.
   if (stitched.score >= 0.25) {
     return { reply: stitched.reply, source: "stitch", score: stitched.score };
   }
@@ -795,16 +801,6 @@ export async function routedReply(
   //    (computed upstream from her live quantum/emotional state) and let it
   //    render those thoughts into English. The content is hers; the model
   //    just shapes it into a sentence.
-  //
-  // SKIP when Together is configured AND we're not in off-grid mode: the
-  // same DPO weights run on Together's GPUs at ~60 tok/s versus Replit's
-  // CPU at ~1 tok/s. Return null so the caller falls through to the cloud
-  // path (which is already routed to Together via server/grok.ts).
-  const togetherActive = !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
-  if (togetherActive && !offGrid) {
-    return { reply: null, source: "cloud", score: 0 };
-  }
-
   const local = await localLLMReply(message, intent);
   if (local) {
     return { reply: local, source: "local", score: 0.6 };
