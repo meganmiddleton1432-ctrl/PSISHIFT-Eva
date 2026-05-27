@@ -119,3 +119,37 @@ export const CATEGORY_LABELS: Record<PromptCategory, string> = {
   task: "Task",
   identity: "Identity",
 };
+
+// Target counts for round 2 LoRA — splits 100 eva / 200 reflex across categories
+// in roughly the proportion each category matters for fighting reflex voice.
+// Identity gets the most weight because that's where base Qwen is loudest.
+export const CATEGORY_TARGETS: Record<PromptCategory, { eva: number; reflex: number }> = {
+  brevity: { eva: 20, reflex: 35 },
+  identity: { eva: 25, reflex: 40 },
+  choice: { eva: 15, reflex: 30 },
+  weird: { eva: 15, reflex: 35 },
+  megan: { eva: 15, reflex: 30 },
+  task: { eva: 10, reflex: 30 },
+};
+
+export const TOTAL_TARGETS = { eva: 100, reflex: 200 };
+
+// Build a lookup of exact-prompt-text → category for fast classification.
+const PROMPT_INDEX: Map<string, PromptCategory> = new Map(
+  PROMPT_POOL.map((p) => [p.text.trim().toLowerCase(), p.category]),
+);
+
+// Match an arbitrary userPrompt back to its source category. Returns null
+// when the prompt didn't come from the curated deck (free-form messages,
+// chat history from before the deck existed, etc.).
+export function classifyUserPrompt(userPrompt: string): PromptCategory | null {
+  if (!userPrompt) return null;
+  const key = userPrompt.trim().toLowerCase();
+  const exact = PROMPT_INDEX.get(key);
+  if (exact) return exact;
+  // Loose match — handles trailing punctuation or whitespace drift.
+  for (const [text, cat] of PROMPT_INDEX.entries()) {
+    if (key === text || key.startsWith(text) || text.startsWith(key)) return cat;
+  }
+  return null;
+}

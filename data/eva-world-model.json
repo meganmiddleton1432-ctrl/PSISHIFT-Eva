@@ -1,15 +1,15 @@
 {
   "entities": [
     {
-      "id": "8d9b5405-f746-49c0-9413-a41b4eb47125",
-      "name": "don",
+      "id": "6c2192da-7b6d-4ab4-8fb2-a0b39d8cc281",
+      "name": "smallest",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.4
+        "confidence": 0.56
       },
-      "created": 1779891634834,
-      "lastUpdated": 1779891634834,
+      "created": 1779892409492,
+      "lastUpdated": 1779892409492,
       "salience": 0.5
     }
   ],
@@ -18,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779891498138,
+  "lastConsolidation": 1779892340979,
   "totalObservations": 1
 }

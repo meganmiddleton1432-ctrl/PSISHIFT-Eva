@@ -40,7 +40,7 @@ import { EVA_CORE_IDENTITY } from "./eva-persona";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { conversations, messages as messagesTable, messageLabels, trainingPairs, insertTrainingPairSchema } from "@shared/models/chat";
-import { eq, and, gt, gte } from "drizzle-orm";
+import { eq, and, gt, gte, inArray } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts, isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from "./outreach";
 import { connectDiscordBot as connectDiscordBotAPI, disconnectDiscordBot as disconnectDiscordBotAPI, listDiscordServers as listDiscordServersAPI, listDiscordChannels as listDiscordChannelsAPI, sendDiscordMessage as sendDiscordMessageAPI, readDiscordMessages as readDiscordMessagesAPI, getDiscordInbox as getDiscordInboxAPI, peekDiscordInbox as peekDiscordInboxAPI, getDiscordStatus as getDiscordBotStatus, autoConnectDiscord, isDiscordBotConfigured } from "./outreach/discord";
 import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, solveTurnstile, getBalance as getCaptchaBalance, isCaptchaSolverConfigured } from "./captcha-solver";
@@ -3780,6 +3780,55 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       }
       await db.insert(messageLabels).values({ messageId, label });
       res.json({ messageId, label });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // Training progress: for each labeled assistant message, return the label
+  // and the user prompt that came RIGHT before it (the prompt that elicited
+  // the tagged response). The client then maps each prompt back to its
+  // category via classifyUserPrompt() to build the per-category progress bars.
+  app.get("/api/training-progress", isAuthenticated, async (_req: any, res) => {
+    try {
+      const labels = await db.select().from(messageLabels);
+      if (labels.length === 0) {
+        return res.json({ items: [], totals: { eva: 0, reflex: 0 } });
+      }
+      const labeledIds = labels.map((l) => l.messageId);
+      // Pull the labeled assistant messages so we know their conversation
+      // and ordering, then pull every message in those conversations to find
+      // each one's preceding user prompt.
+      const labeledMsgs = await db.select().from(messagesTable)
+        .where(inArray(messagesTable.id, labeledIds));
+      const convIds = Array.from(new Set(labeledMsgs.map((m) => m.conversationId)));
+      const allMsgs = convIds.length === 0 ? [] : await db.select().from(messagesTable)
+        .where(inArray(messagesTable.conversationId, convIds));
+      // Group by conversation and sort by id to get correct ordering.
+      const byConv = new Map<number, typeof allMsgs>();
+      for (const m of allMsgs) {
+        const arr = byConv.get(m.conversationId) ?? [];
+        arr.push(m);
+        byConv.set(m.conversationId, arr);
+      }
+      for (const arr of byConv.values()) arr.sort((a, b) => a.id - b.id);
+      const labelMap = new Map(labels.map((l) => [l.messageId, l.label]));
+      const items: Array<{ messageId: number; label: string; userPrompt: string }> = [];
+      const totals = { eva: 0, reflex: 0 };
+      for (const lm of labeledMsgs) {
+        const conv = byConv.get(lm.conversationId) ?? [];
+        const idx = conv.findIndex((m) => m.id === lm.id);
+        // Walk backwards for the most recent user message before this one.
+        let userPrompt = "";
+        for (let i = idx - 1; i >= 0; i--) {
+          if (conv[i].role === "user") { userPrompt = conv[i].content ?? ""; break; }
+        }
+        const label = labelMap.get(lm.id) ?? "";
+        items.push({ messageId: lm.id, label, userPrompt });
+        if (label === "eva") totals.eva++;
+        else if (label === "reflex") totals.reflex++;
+      }
+      res.json({ items, totals });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }
