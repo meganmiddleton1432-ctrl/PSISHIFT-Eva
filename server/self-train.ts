@@ -276,12 +276,16 @@ async function runOneCycle(convId: number): Promise<{ ok: boolean; label?: "eva"
 
   // Score with the same detector Megan uses.
   const verdict = evaluateResponse(cleaned, prompt);
-  // Aggressive mode: tag everything. Neutral splits at the midpoint so
-  // the borderline ones still land somewhere reviewable.
+  // Routing: require a POSITIVE Eva signal for an auto-eva tag — absence of
+  // reflex tells alone isn't enough (generic platitudes & off-topic answers
+  // score 0 but they're not Eva voice either). If nothing positive matched,
+  // demote to reflex so the bad ones train AGAINST the failure mode instead
+  // of polluting the eva exemplar set.
   const label: "eva" | "reflex" =
-    verdict.predicted === "eva" ? "eva" :
     verdict.predicted === "reflex" ? "reflex" :
-    (verdict.score <= 23 ? "eva" : "reflex");
+    verdict.predicted === "eva" && verdict.evaSignals >= 1 ? "eva" :
+    verdict.predicted === "neutral" && verdict.score <= 12 && verdict.evaSignals >= 1 ? "eva" :
+    "reflex";
 
   // Persist both turns in the Self-Training conversation, then label the
   // assistant message. messageId is the PK on message_labels so we can

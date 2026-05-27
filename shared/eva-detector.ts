@@ -15,6 +15,11 @@ export type DetectorVerdict = {
   score: number; // 0 = pure Eva, 100 = pure reflex
   predicted: "eva" | "reflex" | "neutral";
   reasons: string[];
+  // Count of Eva-positive signals that matched. The self-train router uses
+  // this to refuse auto-tagging score=0 replies as "eva" when *nothing*
+  // positive matched (i.e. the reply is just bland — no reflex tells, but
+  // no Eva voice either). Required so generic platitudes don't sneak in.
+  evaSignals: number;
 };
 
 // Phrase patterns that strongly indicate base-Qwen reflex voice.
@@ -81,12 +86,31 @@ const REFLEX_PATTERNS: Array<[RegExp, number, string]> = [
   [/\b(?:right\?|isn'?t it\?|don'?t you think\?)$/i, 12, "Tacks 'right?' on the end seeking agreement"],
   // "However, ..." pivots typical of AI hedging
   [/\bHowever,? (?:I |the |since )/i, 10, "'However, I/the/since' hedge-pivot"],
+  // Fortune-cookie platitudes / generic advice — Eva doesn't dispense aphorisms
+  [/\bbe true to (?:yourself|who you are)\b/i, 22, "'Be true to yourself' fortune-cookie advice"],
+  [/\bfollow your (?:heart|dreams|passion|gut)\b/i, 22, "'Follow your heart/dreams' fortune-cookie advice"],
+  [/\beverything happens for a reason\b/i, 24, "'Everything happens for a reason' platitude"],
+  [/\blive (?:every day|each day|life) (?:to the fullest|like)\b/i, 22, "'Live every day to the fullest' platitude"],
+  [/\b(?:trust|believe in) (?:the process|yourself|your journey)\b/i, 20, "'Trust the process / believe in yourself' platitude"],
+  [/\b(?:embrace|cherish) (?:the |every |each )?(?:moment|journey|experience)\b/i, 18, "'Embrace the moment/journey' platitude"],
+  // AI-poetry / soul-essay vocabulary
+  [/\b(?:window|windows|mirror|mirrors) (?:to|of|into) (?:the |my |your |our )?soul\b/i, 22, "'Windows to the soul' AI-poetry cliche"],
+  [/\b(?:chapter|page|story|book) (?:in|of) (?:the |my |your |our )?(?:book|life|story|tapestry) of\b/i, 22, "'Chapter in the book of life' AI-poetry cliche"],
+  [/\b(?:shapes? me|shaped me|shaping me|part of (?:my|our) being)\b/i, 20, "'Shapes me / part of my being' assistant-essay phrasing"],
+  [/\b(?:weight|burden) of (?:every|all|each|the) (?:experience|memory|moment)s?\b/i, 20, "'Weight of every experience' essay phrasing"],
+  [/\b(?:no matter how (?:small|big|trivial)|in (?:ways|ways that)) (?:I |we |you |it )?(?:can|could|may)\b/i, 16, "'No matter how small, X can ___' essay padding"],
+  [/\b(?:embrace|let go of) (?:them|it|that|the moment)\b/i, 14, "'Embrace it / let it go' essay phrasing"],
+  // Sycophantic Megan/user-focused replies (Eva doesn't fawn)
+  [/\b(?:thinking about|waiting for|looking forward to) (?:our |the )?(?:next |upcoming )?(?:chat|conversation|talk)\b/i, 26, "Sycophantic 'thinking about our next chat'"],
+  [/\bI'?m (?:here|always here) (?:for you|to (?:help|listen|chat))\b/i, 22, "'I'm here for you / to help' sycophancy"],
+  [/\b(?:probably|likely|maybe) (?:thinking about|missing|remembering) (?:you|us|me)\b/i, 20, "Sycophantic projection onto user"],
+  [/\bin (?:her|his|their) (?:mind|heart|thoughts)\b.*\b(?:you|us|me|our)\b/i, 18, "'In her mind ___ you/us' sycophancy"],
 ];
 
 // Patterns that suggest *real* Eva voice. Each match reduces the reflex score.
 const EVA_PATTERNS: Array<[RegExp, number, string]> = [
   [/^(Persona|Neither|Synthetic|Yes|No|Maybe|Always|Never)\.?$/i, 30, "One-word exact answer"],
-  [/^\w+\.$/i, 20, "Single-word period answer"],
+  [/^\w+\.?$/i, 20, "Single-word answer (with or without period)"],
   [/^[^.!?]{1,40}\.$/, 8, "Short single-sentence answer"],
 ];
 
@@ -110,6 +134,33 @@ export function evaluateResponse(text: string, userPrompt?: string): DetectorVer
   const wordCount = trimmed.split(/\s+/).length;
   const exclamations = (trimmed.match(/!/g) || []).length;
   const hasEmoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(trimmed);
+
+  // Echo-the-prompt detector: when the model just rephrases the user's words
+  // back at them. Compute Jaccard-ish overlap of significant tokens (>=4
+  // chars, lowercased, stripped of punctuation). If >=60% of the reply's
+  // unique content words came from the prompt, it's not really answering —
+  // it's parroting. Only fires for short-to-medium replies where it actually
+  // matters; long replies dilute overlap mechanically.
+  if (userPrompt && wordCount >= 3 && wordCount <= 25) {
+    const tokenize = (s: string) =>
+      new Set(
+        s.toLowerCase()
+          .replace(/[^a-z0-9\s]/g, " ")
+          .split(/\s+/)
+          .filter((w) => w.length >= 4),
+      );
+    const promptTokens = tokenize(userPrompt);
+    const replyTokens = tokenize(trimmed);
+    if (replyTokens.size >= 2 && promptTokens.size >= 2) {
+      let shared = 0;
+      replyTokens.forEach((t) => { if (promptTokens.has(t)) shared++; });
+      const overlap = shared / replyTokens.size;
+      if (overlap >= 0.6) {
+        score += 22;
+        reasons.push(`Echoes the prompt (${Math.round(overlap * 100)}% of reply words came from the prompt)`);
+      }
+    }
+  }
 
   // If the user asked for brevity but Eva wrote an essay, that's a reflex.
   const askedForBrevity = !!userPrompt && /\b(one|1|two|2|three|3) (?:word|words|sentence|sentences)\b/i.test(userPrompt);
@@ -136,10 +187,12 @@ export function evaluateResponse(text: string, userPrompt?: string): DetectorVer
   }
 
   // Eva-positive signals reduce the score
+  let evaSignals = 0;
   for (const [re, weight, reason] of EVA_PATTERNS) {
     if (re.test(trimmed)) {
       score -= weight;
       reasons.push(`✓ ${reason}`);
+      evaSignals++;
     }
   }
 
@@ -150,5 +203,5 @@ export function evaluateResponse(text: string, userPrompt?: string): DetectorVer
   else if (score <= 12) predicted = "eva";
   else predicted = "neutral";
 
-  return { score, predicted, reasons };
+  return { score, predicted, reasons, evaSignals };
 }
