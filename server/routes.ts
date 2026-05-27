@@ -36,7 +36,8 @@ import {
 import { evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
 import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel, localLLMRewrite } from "./local-brain";
-import { isMeganFactPrompt, getMeganGroundingContext, formatGroundingForPrompt, invalidateMeganGroundingCache } from "./megan-grounding";
+import { isUserFactPrompt, getUserGroundingContext, formatGroundingForPrompt, invalidateUserGroundingCache } from "./user-fact-grounding";
+import { users as usersTable } from "@shared/models/auth";
 import { EVA_CORE_IDENTITY } from "./eva-persona";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
@@ -498,7 +499,7 @@ setInterval(cleanupOldSessions, 60 * 60 * 1000);
 
 const sessionConversationMap: Map<string, number> = new Map();
 
-async function getOrCreateConversation(sessionId: string, firstMessage?: string): Promise<number> {
+async function getOrCreateConversation(sessionId: string, firstMessage?: string, ownerUserId?: string | null): Promise<number> {
   const existing = sessionConversationMap.get(sessionId);
   if (existing) return existing;
 
@@ -507,29 +508,36 @@ async function getOrCreateConversation(sessionId: string, firstMessage?: string)
       .where(eq(conversations.title, `session:${sessionId}`))
       .limit(1);
     if (rows.length > 0) {
+      // Backfill userId on legacy rows that pre-date the column so they
+      // start showing up in this user's grounding lookups.
+      if (ownerUserId && !rows[0].userId) {
+        try {
+          await db.update(conversations).set({ userId: ownerUserId }).where(eq(conversations.id, rows[0].id));
+        } catch {}
+      }
       sessionConversationMap.set(sessionId, rows[0].id);
       return rows[0].id;
     }
   } catch {}
 
   const title = `session:${sessionId}`;
-  const [conv] = await db.insert(conversations).values({ title }).returning();
+  const [conv] = await db.insert(conversations).values({ title, userId: ownerUserId ?? null }).returning();
   sessionConversationMap.set(sessionId, conv.id);
   return conv.id;
 }
 
-async function persistChatMessage(sessionId: string, userMsg: string, assistantMsg: string): Promise<{ userId: number; assistantId: number } | null> {
+async function persistChatMessage(sessionId: string, userMsg: string, assistantMsg: string, ownerUserId?: string | null): Promise<{ userId: number; assistantId: number } | null> {
   try {
-    const convId = await getOrCreateConversation(sessionId, userMsg);
+    const convId = await getOrCreateConversation(sessionId, userMsg, ownerUserId);
     const inserted = await db.insert(messagesTable).values([
       { conversationId: convId, role: 'user', content: userMsg },
       { conversationId: convId, role: 'assistant', content: assistantMsg },
     ]).returning({ id: messagesTable.id, role: messagesTable.role });
     const userRow = inserted.find(r => r.role === 'user');
     const asstRow = inserted.find(r => r.role === 'assistant');
-    // Drop the Megan-fact grounding cache so the next fact-prompt sees
-    // this newly-saved user message as evidence right away.
-    invalidateMeganGroundingCache();
+    // Drop the user's grounding cache so the next fact-prompt sees
+    // this newly-saved message as evidence right away.
+    invalidateUserGroundingCache(ownerUserId ?? null);
     console.log(`[ChatPersist] Saved 2 messages for session ${sessionId.slice(0, 8)}... (conv ${convId})`);
     if (userRow && asstRow) return { userId: userRow.id, assistantId: asstRow.id };
     return null;
@@ -4433,26 +4441,36 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           keyPoints: intent.keyPoints || [],
           lengthBudget: intent.lengthBudget,
         };
-        // Megan-fact guard: if she's asking what she said / does / wears /
-        // worries about / etc, ground the answer in her ACTUAL stored
+        // User-fact guard: if they're asking what they said / does / wears
+        // / worries about / etc, ground the answer in THEIR ACTUAL stored
         // messages before Eva replies. If no real evidence exists, force
         // an honest "I don't remember you saying that" and skip the model
-        // entirely — no chance for it to confabulate.
+        // entirely — no chance for it to confabulate. Works for any
+        // signed-up user: the helper pulls their first name from the
+        // users table and scopes the lookup to their own conversations.
         let groundingOverride: string | null = null;
-        if (isMeganFactPrompt(message)) {
-          const g = await getMeganGroundingContext(message);
+        let chatUserFirstName: string | null = null;
+        try {
+          const [u] = await db.select({ firstName: usersTable.firstName, email: usersTable.email })
+            .from(usersTable).where(eq(usersTable.id, chatUserId)).limit(1);
+          if (u?.firstName) chatUserFirstName = u.firstName;
+          else if (u?.email) chatUserFirstName = u.email.split("@")[0].replace(/[._-]+/g, " ").trim();
+        } catch {}
+
+        if (isUserFactPrompt(message, chatUserFirstName)) {
+          const g = await getUserGroundingContext(message, chatUserId, chatUserFirstName);
           if (!g.grounded) {
             groundingOverride = "I don't actually remember you saying anything like that. I'm not going to make one up.";
-            console.log(`[MeganGuard] No evidence found for fact-prompt → honest refusal.`);
+            console.log(`[UserGuard] No evidence for fact-prompt (user=${chatUserId.slice(0,8)}) → honest refusal.`);
           } else {
             const guard = formatGroundingForPrompt(g);
             cognitiveInput.relevantMemories = guard + (cognitiveInput.relevantMemories || "");
-            console.log(`[MeganGuard] Injected ${g.evidence.length} real quotes as grounding.`);
+            console.log(`[UserGuard] Injected ${g.evidence.length} real quotes (user=${chatUserId.slice(0,8)}).`);
           }
         }
 
         const local = groundingOverride
-          ? { reply: groundingOverride, source: "megan-guard" as const, score: 1 }
+          ? { reply: groundingOverride, source: "user-guard" as const, score: 1 }
           : canTryLocal
             ? await routedReply(message, cognitiveInput)
             : { reply: null as string | null, source: "cloud" as const, score: 0 };
@@ -4701,7 +4719,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
       session.messages.push({ user: message, assistant: responseContent });
       // Await persistence so we can surface the DB row id on the response
       // (needed for the training-data label endpoint to target the right row).
-      const persistIds = await persistChatMessage(sessionId, message, responseContent);
+      const persistIds = await persistChatMessage(sessionId, message, responseContent, chatUserId);
       
       // Also update legacy memory for backward compatibility (Eva's global awareness)
       aiState = updateMemory(aiState, message, responseContent);

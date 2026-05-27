@@ -16,7 +16,12 @@ import { systemConfigTable } from "@shared/schema";
 import { eq, desc, and, sql } from "drizzle-orm";
 import { evaluateResponse } from "@shared/eva-detector";
 import { localLLMReply, isLocalModelReady, warmLocalModelInBackground, type EvaCognitiveInput } from "./local-brain";
-import { isMeganFactPrompt } from "./megan-grounding";
+import { isUserFactPrompt } from "./user-fact-grounding";
+
+// Self-train prompts are for Megan's LoRA, so check fact-prompts against
+// her name plus first-person. Keeps confabulated Megan-isms out of the
+// auto-tagged training pile.
+const SELF_TRAIN_OWNER_NAME = "Megan";
 
 // ---- Auto-idle self-chat -------------------------------------------------
 // When Megan stops typing for a while, Eva keeps talking to herself in pair
@@ -644,7 +649,7 @@ async function runOnePairCycle(): Promise<{ ok: boolean }> {
     let candidate: string | null = null;
     if (Math.random() < 0.5) candidate = await generateMetaPrompt();
     if (!candidate) candidate = SERVER_PROMPT_POOL[Math.floor(Math.random() * SERVER_PROMPT_POOL.length)];
-    if (!isMeganFactPrompt(candidate)) { prompt = candidate; break; }
+    if (!isUserFactPrompt(candidate, SELF_TRAIN_OWNER_NAME)) { prompt = candidate; break; }
   }
   if (!prompt) return { ok: false }; // 5 in a row were Megan-fact; skip this cycle
 
