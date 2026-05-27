@@ -1,27 +1,15 @@
 {
   "entities": [
     {
-      "id": "0c14a7ce-8abc-4ef7-9b8a-f74b3c8a71cf",
-      "name": "your",
+      "id": "549a8df3-816b-4f91-a2a2-067834a80626",
+      "name": "think",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.56
       },
-      "created": 1779887395779,
-      "lastUpdated": 1779887395779,
-      "salience": 0.5
-    },
-    {
-      "id": "3a8ab4e4-3d07-4eaa-bf10-984de50ac247",
-      "name": "beliefs",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1779887395782,
-      "lastUpdated": 1779887395782,
+      "created": 1779889066366,
+      "lastUpdated": 1779889066366,
       "salience": 0.5
     }
   ],
@@ -30,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779887014460,
-  "totalObservations": 2
+  "lastConsolidation": 1779888345421,
+  "totalObservations": 1
 }
