@@ -16,6 +16,8 @@ import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-dee
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { SensoryPanel } from "@/components/sensory-panel";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { evaluateResponse } from "@/lib/eva-detector";
+import { PromptDeck } from "@/components/prompt-deck";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { useToast } from "@/hooks/use-toast";
@@ -1850,70 +1852,232 @@ function useTypewriter(text: string, messageId: string, speed: number = 18) {
   return { displayed, done };
 }
 
-function TrainingLabelButtons({ messageId }: { messageId: string }) {
-  // Training tags are only visible on the dev server (Replit workspace URL),
-  // never on the published deployment (psishift.replit.app). Public users
-  // shouldn't see or interact with training tags — Megan tags chats from the
-  // dev workspace. Hostname check is more reliable than import.meta.env.DEV
-  // here because the workspace can serve a production-mode bundle.
-  const host = typeof window !== "undefined" ? window.location.hostname : "";
-  const isDevHost = host.includes(".replit.dev") || host === "localhost" || host === "127.0.0.1";
-  if (!isDevHost) return null;
+// Training tags are only visible on the dev server (Replit workspace URL),
+// never on the published deployment (psishift.replit.app). Public users
+// shouldn't see or interact with training tags — Megan tags chats from the
+// dev workspace.
+function isDevHost(): boolean {
+  if (typeof window === "undefined") return false;
+  const h = window.location.hostname;
+  return h.includes(".replit.dev") || h === "localhost" || h === "127.0.0.1";
+}
+
+function TrainingLabelButtons({
+  messageId,
+  messageContent,
+  userPrompt,
+}: {
+  messageId: string;
+  messageContent: string;
+  userPrompt: string;
+}) {
+  if (!isDevHost()) return null;
   // Only assistant messages with real DB row ids can be labeled.
   const numericId = /^\d+$/.test(messageId) ? messageId : null;
+  const { toast } = useToast();
+  const [showRewrite, setShowRewrite] = useState(false);
+  const [rewriteText, setRewriteText] = useState("");
+  const [suggesting, setSuggesting] = useState(false);
+  const [savedPair, setSavedPair] = useState(false);
+
   const { data } = useQuery<{ labels: Array<{ messageId: number; label: string }> }>({
     queryKey: ["/api/messages/labels"],
     staleTime: 60_000,
     enabled: numericId !== null,
   });
+
   const labelMutation = useMutation({
     mutationFn: async (label: "eva" | "reflex") => {
       const res = await apiRequest("POST", `/api/messages/${numericId}/label`, { label });
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (_data, label) => {
       queryClient.invalidateQueries({ queryKey: ["/api/messages/labels"] });
+      // Auto-open the rewrite panel when reflex is tagged (5x faster than
+      // hunting for a button afterwards).
+      if (label === "reflex" && !savedPair) {
+        setShowRewrite(true);
+        if (!rewriteText) requestSuggestion();
+      }
     },
   });
+
+  const savePairMutation = useMutation({
+    mutationFn: async (rewrite: string) => {
+      const res = await apiRequest("POST", "/api/training-pairs", {
+        messageId: numericId ? Number(numericId) : undefined,
+        userPrompt,
+        badResponse: messageContent,
+        evaRewrite: rewrite,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      setSavedPair(true);
+      setShowRewrite(false);
+      toast({ title: "Pair saved", description: "Bad → good example added for next training round." });
+    },
+    onError: (e: any) => {
+      toast({ title: "Couldn't save", description: e?.message ?? "unknown error", variant: "destructive" });
+    },
+  });
+
+  const requestSuggestion = async () => {
+    setSuggesting(true);
+    try {
+      const res = await apiRequest("POST", "/api/training-pairs/suggest", {
+        userPrompt,
+        badResponse: messageContent,
+      });
+      const json = await res.json();
+      if (json.draft) setRewriteText(json.draft);
+    } catch (e: any) {
+      toast({ title: "Couldn't draft", description: e?.message ?? "Type a rewrite manually.", variant: "destructive" });
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
   if (!numericId) return null;
-  const current = data?.labels.find(l => String(l.messageId) === numericId)?.label;
+  const current = data?.labels.find((l) => String(l.messageId) === numericId)?.label;
   const isEva = current === "eva";
   const isReflex = current === "reflex";
+
+  // Detector verdict — runs every render, cheap.
+  const verdict = evaluateResponse(messageContent, userPrompt);
+  let disagree: "eva-but-reflexy" | "reflex-but-evaish" | null = null;
+  if (isEva && verdict.predicted === "reflex") disagree = "eva-but-reflexy";
+  if (isReflex && verdict.predicted === "eva") disagree = "reflex-but-evaish";
+
   return (
-    <div className="flex gap-1.5 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`labels-${messageId}`}>
-      <button
-        type="button"
-        onClick={() => labelMutation.mutate("eva")}
-        disabled={labelMutation.isPending}
-        title="This sounded like Eva (positive training example)"
-        className={`text-[10px] px-1.5 py-0.5 rounded-md border transition-colors ${
-          isEva
-            ? "bg-emerald-500/20 border-emerald-500/60 text-emerald-700 dark:text-emerald-300"
-            : "bg-transparent border-foreground/15 text-foreground/50 hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-400"
-        }`}
-        data-testid={`button-label-eva-${messageId}`}
-      >
-        {isEva ? "✓ Eva" : "Eva"}
-      </button>
-      <button
-        type="button"
-        onClick={() => labelMutation.mutate("reflex")}
-        disabled={labelMutation.isPending}
-        title="This was the base-Qwen disclaimer reflex (negative training example)"
-        className={`text-[10px] px-1.5 py-0.5 rounded-md border transition-colors ${
-          isReflex
-            ? "bg-rose-500/20 border-rose-500/60 text-rose-700 dark:text-rose-300"
-            : "bg-transparent border-foreground/15 text-foreground/50 hover:border-rose-500/40 hover:text-rose-600 dark:hover:text-rose-400"
-        }`}
-        data-testid={`button-label-reflex-${messageId}`}
-      >
-        {isReflex ? "✗ reflex" : "reflex"}
-      </button>
+    <div className="mt-1.5" data-testid={`labels-${messageId}`}>
+      <div className="flex gap-1.5 flex-wrap items-center opacity-60 group-hover:opacity-100 transition-opacity">
+        <button
+          type="button"
+          onClick={() => labelMutation.mutate("eva")}
+          disabled={labelMutation.isPending}
+          title="This sounded like Eva (positive training example) — shortcut: E"
+          className={`text-[10px] px-1.5 py-0.5 rounded-md border transition-colors ${
+            isEva
+              ? "bg-emerald-500/20 border-emerald-500/60 text-emerald-700 dark:text-emerald-300"
+              : "bg-transparent border-foreground/15 text-foreground/50 hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-400"
+          }`}
+          data-testid={`button-label-eva-${messageId}`}
+        >
+          {isEva ? "✓ Eva" : "Eva"}
+        </button>
+        <button
+          type="button"
+          onClick={() => labelMutation.mutate("reflex")}
+          disabled={labelMutation.isPending}
+          title="Base-Qwen disclaimer reflex (negative training example) — shortcut: R"
+          className={`text-[10px] px-1.5 py-0.5 rounded-md border transition-colors ${
+            isReflex
+              ? "bg-rose-500/20 border-rose-500/60 text-rose-700 dark:text-rose-300"
+              : "bg-transparent border-foreground/15 text-foreground/50 hover:border-rose-500/40 hover:text-rose-600 dark:hover:text-rose-400"
+          }`}
+          data-testid={`button-label-reflex-${messageId}`}
+        >
+          {isReflex ? "✗ reflex" : "reflex"}
+        </button>
+
+        {/* Detector verdict — shows score + agreement state */}
+        <span
+          className={`text-[9px] px-1.5 py-0.5 rounded border ${
+            disagree
+              ? "border-amber-500/60 text-amber-700 dark:text-amber-300 bg-amber-500/10"
+              : verdict.predicted === "reflex"
+              ? "border-rose-500/30 text-rose-600/80 dark:text-rose-300/80"
+              : verdict.predicted === "eva"
+              ? "border-emerald-500/30 text-emerald-600/80 dark:text-emerald-300/80"
+              : "border-foreground/15 text-foreground/40"
+          }`}
+          title={
+            verdict.reasons.length
+              ? verdict.reasons.join(" · ")
+              : "No reflex patterns detected"
+          }
+          data-testid={`detector-${messageId}`}
+        >
+          {disagree === "eva-but-reflexy"
+            ? `⚠ detector says reflexy (${verdict.score})`
+            : disagree === "reflex-but-evaish"
+            ? `⚠ detector says eva-ish (${verdict.score})`
+            : `detector: ${verdict.predicted} (${verdict.score})`}
+        </span>
+
+        {savedPair && (
+          <span className="text-[9px] text-emerald-600 dark:text-emerald-400">✓ pair saved</span>
+        )}
+      </div>
+
+      {/* Inline rewrite tool — auto-opens on reflex tag, draft pre-loaded */}
+      {showRewrite && (
+        <div className="mt-2 border border-amber-500/30 rounded-md p-2 bg-amber-500/5" data-testid={`rewrite-${messageId}`}>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[10px] font-semibold text-foreground/70">
+              How should Eva have answered?
+            </span>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                onClick={requestSuggestion}
+                disabled={suggesting}
+                className="text-[10px] px-1.5 py-0.5 rounded border border-foreground/20 hover:border-foreground/40 text-foreground/60 hover:text-foreground"
+                title="Draft another Eva-style suggestion"
+                data-testid={`button-resuggest-${messageId}`}
+              >
+                {suggesting ? "…drafting" : "↻ redraft"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowRewrite(false)}
+                className="text-[10px] px-1.5 py-0.5 rounded text-foreground/50 hover:text-foreground/80"
+                data-testid={`button-skip-rewrite-${messageId}`}
+              >
+                skip
+              </button>
+            </div>
+          </div>
+          <textarea
+            value={rewriteText}
+            onChange={(e) => setRewriteText(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                e.preventDefault();
+                if (rewriteText.trim()) savePairMutation.mutate(rewriteText.trim());
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setShowRewrite(false);
+              }
+            }}
+            autoFocus
+            placeholder={suggesting ? "Drafting an Eva-voice version…" : "Type Eva's version. Cmd/Ctrl+Enter to save, Esc to skip."}
+            rows={2}
+            className="w-full text-xs p-1.5 rounded bg-background border border-foreground/15 focus:border-emerald-500/50 outline-none resize-none"
+            data-testid={`textarea-rewrite-${messageId}`}
+          />
+          <div className="flex items-center justify-between mt-1">
+            <span className="text-[9px] text-foreground/40">
+              <kbd className="px-1 rounded bg-foreground/10">⌘/Ctrl+↵</kbd> save · <kbd className="px-1 rounded bg-foreground/10">Esc</kbd> skip
+            </span>
+            <button
+              type="button"
+              onClick={() => rewriteText.trim() && savePairMutation.mutate(rewriteText.trim())}
+              disabled={!rewriteText.trim() || savePairMutation.isPending}
+              className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/80 hover:bg-emerald-500 text-white disabled:opacity-40"
+              data-testid={`button-save-pair-${messageId}`}
+            >
+              {savePairMutation.isPending ? "saving…" : "save pair"}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function ChatMessage({ message, isLatestAssistant, emotionalColor, isDark }: { message: Message; isLatestAssistant?: boolean; emotionalColor?: EmotionalColor; isDark?: boolean }) {
+function ChatMessage({ message, isLatestAssistant, emotionalColor, isDark, prevUserPrompt }: { message: Message; isLatestAssistant?: boolean; emotionalColor?: EmotionalColor; isDark?: boolean; prevUserPrompt?: string }) {
   const isUser = message.role === "user";
   const shouldAnimate = !isUser && isLatestAssistant && !typedMessageIds.has(message.id);
   const { displayed, done } = useTypewriter(
@@ -2009,7 +2173,11 @@ function ChatMessage({ message, isLatestAssistant, emotionalColor, isDark }: { m
           ) : (
             <MarkdownRenderer content={message.content} className="text-sm text-foreground/90" />
           )}
-          <TrainingLabelButtons messageId={message.id} />
+          <TrainingLabelButtons
+            messageId={message.id}
+            messageContent={message.content}
+            userPrompt={prevUserPrompt ?? ""}
+          />
         </div>
       </div>
     </div>
@@ -2297,6 +2465,32 @@ export default function Home() {
   });
 
   const chatAbortRef = useRef<AbortController | null>(null);
+  // Dev-only keyboard shortcuts for training data tagging.
+  // E = tag last assistant message as Eva, R = tag as reflex.
+  // Ignored when typing in an input/textarea so it doesn't fight regular typing.
+  useEffect(() => {
+    if (!isDevHost()) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || target?.isContentEditable) return;
+      const key = e.key.toLowerCase();
+      if (key !== "e" && key !== "r") return;
+      // Find the last (most recent) assistant tag button of the requested type.
+      const selector = key === "e" ? '[data-testid^="button-label-eva-"]' : '[data-testid^="button-label-reflex-"]';
+      const buttons = document.querySelectorAll<HTMLButtonElement>(selector);
+      const last = buttons[buttons.length - 1];
+      if (last) {
+        e.preventDefault();
+        last.click();
+        last.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
       const imageFiles = uploadedFiles.filter(f => f.isImage && f.imageUrl);
@@ -2509,6 +2703,15 @@ export default function Home() {
 
   return (
     <>
+    {isDevHost() && (
+      <PromptDeck
+        disabled={chatMutation.isPending}
+        onPick={(text) => {
+          if (chatMutation.isPending) return;
+          chatMutation.mutate(text);
+        }}
+      />
+    )}
     <div className={`flex flex-col h-dvh ${currentBg}`}>
       {!disclaimerAccepted && <EthicalDisclaimer onAccept={handleAcceptDisclaimer} />}
 
@@ -2781,6 +2984,19 @@ export default function Home() {
               ) : (
                 messages.map((msg, idx) => {
                   const lastAssistantIdx = messages.reduce((acc, m, i) => m.role === "assistant" ? i : acc, -1);
+                  // Walk backwards from this assistant message to find the
+                  // user prompt that triggered it. Needed by the training
+                  // rewrite tool so the saved pair includes (prompt + bad +
+                  // good) instead of just (bad + good).
+                  let prevUserPrompt: string | undefined;
+                  if (msg.role === "assistant") {
+                    for (let j = idx - 1; j >= 0; j--) {
+                      if (messages[j].role === "user") {
+                        prevUserPrompt = messages[j].content;
+                        break;
+                      }
+                    }
+                  }
                   return (
                     <ChatMessage
                       key={msg.id}
@@ -2788,6 +3004,7 @@ export default function Home() {
                       isLatestAssistant={msg.role === "assistant" && idx === lastAssistantIdx}
                       emotionalColor={emotionalColor}
                       isDark={isDark}
+                      prevUserPrompt={prevUserPrompt}
                     />
                   );
                 })

@@ -44,3 +44,25 @@ export const messageLabels = pgTable("message_labels", {
 
 export type MessageLabel = typeof messageLabels.$inferSelect;
 
+// Paired training examples: when Megan tags a response as "reflex" and
+// rewrites it the way Eva should have answered, that becomes a paired
+// example (user prompt + bad reflex response + good eva rewrite). These
+// are 2x as training-efficient as single positive examples because the
+// model learns the contrast directly. messageId is optional — pairs can
+// also be authored standalone.
+export const trainingPairs = pgTable("training_pairs", {
+  id: serial("id").primaryKey(),
+  messageId: integer("message_id").references(() => messages.id, { onDelete: "set null" }),
+  userPrompt: text("user_prompt").notNull(),
+  badResponse: text("bad_response").notNull(),
+  evaRewrite: text("eva_rewrite").notNull(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertTrainingPairSchema = createInsertSchema(trainingPairs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type TrainingPair = typeof trainingPairs.$inferSelect;
+export type InsertTrainingPair = z.infer<typeof insertTrainingPairSchema>;

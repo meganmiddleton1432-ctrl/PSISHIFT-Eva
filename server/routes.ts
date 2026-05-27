@@ -35,11 +35,11 @@ import {
 } from "./awareness-engine";
 import { evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
-import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel } from "./local-brain";
+import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel, localLLMRewrite } from "./local-brain";
 import { EVA_CORE_IDENTITY } from "./eva-persona";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
-import { conversations, messages as messagesTable, messageLabels } from "@shared/models/chat";
+import { conversations, messages as messagesTable, messageLabels, trainingPairs, insertTrainingPairSchema } from "@shared/models/chat";
 import { eq, and, gt, gte } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts, isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from "./outreach";
 import { connectDiscordBot as connectDiscordBotAPI, disconnectDiscordBot as disconnectDiscordBotAPI, listDiscordServers as listDiscordServersAPI, listDiscordChannels as listDiscordChannelsAPI, sendDiscordMessage as sendDiscordMessageAPI, readDiscordMessages as readDiscordMessagesAPI, getDiscordInbox as getDiscordInboxAPI, peekDiscordInbox as peekDiscordInboxAPI, getDiscordStatus as getDiscordBotStatus, autoConnectDiscord, isDiscordBotConfigured } from "./outreach/discord";
@@ -3780,6 +3780,53 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       }
       await db.insert(messageLabels).values({ messageId, label });
       res.json({ messageId, label });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // --- Training pairs (dev-only training-data collection) ---
+  // List all paired examples (used by the export script for next LoRA round).
+  app.get("/api/training-pairs", isAuthenticated, async (_req: any, res) => {
+    try {
+      const rows = await db.select().from(trainingPairs);
+      res.json({ pairs: rows, count: rows.length });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // Save a new paired example: user prompt + reflex response Eva gave +
+  // Megan's Eva-voice rewrite. Worth ~2x a single positive example because
+  // the model learns the contrast directly.
+  app.post("/api/training-pairs", isAuthenticated, async (req: any, res) => {
+    try {
+      const parsed = insertTrainingPairSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "invalid pair", details: parsed.error.flatten() });
+      }
+      const [inserted] = await db.insert(trainingPairs).values(parsed.data).returning();
+      res.json({ pair: inserted });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // Generate a draft Eva-voice rewrite of a reflex response, using the
+  // local Qwen+LoRA with a strict no-greetings/no-questions/no-disclaimer
+  // system prompt. Megan edits the draft and saves it as a pair.
+  app.post("/api/training-pairs/suggest", isAuthenticated, async (req: any, res) => {
+    const userPrompt = String(req.body?.userPrompt ?? "").trim();
+    const badResponse = String(req.body?.badResponse ?? "").trim();
+    if (!userPrompt || !badResponse) {
+      return res.status(400).json({ error: "userPrompt and badResponse are required" });
+    }
+    try {
+      const draft = await localLLMRewrite(userPrompt, badResponse);
+      if (!draft) {
+        return res.status(503).json({ error: "Local model not ready — type your rewrite manually." });
+      }
+      res.json({ draft });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }

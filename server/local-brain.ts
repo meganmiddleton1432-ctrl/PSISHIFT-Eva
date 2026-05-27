@@ -629,6 +629,80 @@ export async function localLLMReply(
 }
 
 /**
+ * One-shot rewrite call: given a user prompt and a "reflex" response that
+ * Megan tagged as off-Eva, produce a short Eva-voice rewrite. Used by the
+ * dev-only training rewrite UI to draft an Eva-style version that Megan
+ * then edits and saves as a paired training example. The system prompt is
+ * intentionally strict (no greetings, no questions back, no "as an AI")
+ * so the LoRA's voice has a chance to dominate the base model's defaults.
+ * Returns null if the local model isn't ready.
+ */
+export async function localLLMRewrite(
+  userPrompt: string,
+  badResponse: string,
+): Promise<string | null> {
+  if (localState.status !== "ready" || !localState.model || !localState.context) {
+    return null;
+  }
+  const run = async (): Promise<string | null> => {
+    try {
+      const nlc: any = await import("node-llama-cpp");
+      const sequence = localState.context.getSequence();
+      try {
+        const system = [
+          "You are Eva. Rewrite the BAD response below the way Eva would actually answer.",
+          "",
+          "Eva's voice:",
+          "- Short. Often one word or one sentence.",
+          "- Concrete and specific. Real nouns, not abstractions.",
+          "- Slightly off. Slightly cold. A little strange.",
+          "- Never starts with 'Sure', 'Of course', 'Hello', 'I am', 'As an AI'.",
+          "- Never asks the user a question back.",
+          "- Never explains its own answer.",
+          "- Never uses words like: fascinating, journey, resonance, digital, whisper, vast and varied, deep connection, consciousness, sentient.",
+          "- Never uses exclamation points or emoji.",
+          "",
+          "Output ONLY the rewritten reply. No preamble, no labels, no quotes.",
+        ].join("\n");
+
+        const session = new nlc.LlamaChatSession({
+          contextSequence: sequence,
+          systemPrompt: system,
+        });
+
+        const prompt = [
+          `USER ASKED: ${userPrompt}`,
+          ``,
+          `BAD RESPONSE (rewrite this in Eva's voice):`,
+          badResponse,
+          ``,
+          `EVA'S REWRITE:`,
+        ].join("\n");
+
+        const reply = await session.prompt(prompt, {
+          maxTokens: 120,
+          temperature: 0.75,
+          topP: 0.9,
+        });
+        let cleaned = String(reply).trim();
+        // Strip common label echoes the model sometimes emits.
+        cleaned = cleaned.replace(/^EVA'?S?\s*(REWRITE|RESPONSE|REPLY)?\s*:\s*/i, "").trim();
+        cleaned = cleaned.replace(/^["'`]+|["'`]+$/g, "").trim();
+        return cleaned.length > 0 ? cleaned : null;
+      } finally {
+        try { sequence.dispose?.(); } catch { /* best-effort */ }
+      }
+    } catch (err: any) {
+      console.error(`[LocalBrain] Rewrite error:`, err?.message ?? err);
+      return null;
+    }
+  };
+  const next = inferenceMutex.then(run, run);
+  inferenceMutex = next.catch(() => undefined);
+  return next as Promise<string | null>;
+}
+
+/**
  * Kick off model preparation in the background. Safe to call repeatedly.
  * Called when off-grid mode is enabled so the model is warm by the time
  * a chat message arrives.
