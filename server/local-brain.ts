@@ -758,6 +758,16 @@ export async function routedReply(
   //    (computed upstream from her live quantum/emotional state) and let it
   //    render those thoughts into English. The content is hers; the model
   //    just shapes it into a sentence.
+  //
+  // SKIP when Together is configured AND we're not in off-grid mode: the
+  // same DPO weights run on Together's GPUs at ~60 tok/s versus Replit's
+  // CPU at ~1 tok/s. Return null so the caller falls through to the cloud
+  // path (which is already routed to Together via server/grok.ts).
+  const togetherActive = !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
+  if (togetherActive && !offGrid) {
+    return { reply: null, source: "cloud", score: 0 };
+  }
+
   const local = await localLLMReply(message, intent);
   if (local) {
     return { reply: local, source: "local", score: 0.6 };
