@@ -35,7 +35,7 @@ import {
 } from "./awareness-engine";
 import { evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
-import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel, localLLMRewrite } from "./local-brain";
+import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel, localLLMRewrite, cloudReply } from "./local-brain";
 import { isUserFactPrompt, getUserGroundingContext, formatGroundingForPrompt, invalidateUserGroundingCache } from "./user-fact-grounding";
 import { users as usersTable } from "@shared/models/auth";
 import { EVA_CORE_IDENTITY } from "./eva-persona";
@@ -4479,30 +4479,32 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           console.log(`[Chat] Local brain replied (${local.source}, score ${local.score.toFixed(2)}), ${Date.now() - startMs}ms`);
           responseContent = local.reply;
         } else {
-          // Eva is the local brain. We never call the cloud here.
-          // If the local model couldn't produce a reply, give one short
-          // honest line about why — no canned scripts, no Grok fallback.
-          const bs = getLocalModelStatus();
-          console.log(`[Chat] Local brain produced no reply (status=${bs.status}, ready=${bs.ready}), ${Date.now() - startMs}ms`);
-          if (!bs.ready) {
-            // Diagnostic message so it's clear WHY she's not replying yet.
-            // Without this you get a generic "still waking up." for minutes
-            // and can't tell whether the model is downloading, loading, or
-            // wedged in an error state.
-            if (bs.status === "downloading") {
-              const pct = Math.round((bs.downloadProgress || 0) * 100);
-              responseContent = `still downloading my weights — ${pct}%.`;
-            } else if (bs.status === "loading") {
-              responseContent = "loading into memory. give me a minute.";
-            } else if (bs.status === "error") {
-              responseContent = `failed to load: ${bs.errorMessage || "unknown error"}.`;
-            } else {
-              responseContent = "still waking up.";
-            }
-          } else if (currentImages.length > 0) {
-            responseContent = "I can't see images yet.";
+          // Local brain has nothing (either Together-active short-circuit,
+          // or local model couldn't render). Call the cloud provider, which
+          // is routed to Together's hosted DPO model when configured.
+          const cloud = await cloudReply(message, cognitiveInput);
+          if (cloud) {
+            console.log(`[Chat] Cloud reply used, ${Date.now() - startMs}ms`);
+            responseContent = cloud;
           } else {
-            responseContent = "nothing came.";
+            const bs = getLocalModelStatus();
+            console.log(`[Chat] No reply from cloud OR local (status=${bs.status}, ready=${bs.ready}), ${Date.now() - startMs}ms`);
+            if (!bs.ready) {
+              if (bs.status === "downloading") {
+                const pct = Math.round((bs.downloadProgress || 0) * 100);
+                responseContent = `still downloading my weights — ${pct}%.`;
+              } else if (bs.status === "loading") {
+                responseContent = "loading into memory. give me a minute.";
+              } else if (bs.status === "error") {
+                responseContent = `failed to load: ${bs.errorMessage || "unknown error"}.`;
+              } else {
+                responseContent = "still waking up.";
+              }
+            } else if (currentImages.length > 0) {
+              responseContent = "I can't see images yet.";
+            } else {
+              responseContent = "nothing came.";
+            }
           }
         }
         

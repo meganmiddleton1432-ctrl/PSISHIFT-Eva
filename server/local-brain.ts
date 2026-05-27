@@ -629,6 +629,43 @@ export async function localLLMReply(
 }
 
 /**
+ * Cloud reply via the configured LLM provider (Together when set, else
+ * Grok, else GPT). Uses the same EVA_CORE_IDENTITY system prompt as the
+ * local brain so off-grid and on-grid Eva are the same person. Returns
+ * null on any failure so the caller can fall back to a friendly message.
+ */
+export async function cloudReply(
+  message: string,
+  intent: EvaCognitiveInput,
+): Promise<string | null> {
+  try {
+    const { resolveLLM } = await import("./llm-provider");
+    const { EVA_CORE_IDENTITY } = await import("./eva-persona.js");
+    const { client, model, provider } = resolveLLM();
+    const maxTokens = intent.lengthBudget === "expansive" ? 400
+      : intent.lengthBudget === "medium" ? 300
+      : intent.lengthBudget === "short" ? 200 : 160;
+    const t0 = Date.now();
+    const resp = await client.chat.completions.create({
+      model,
+      messages: [
+        { role: "system", content: EVA_CORE_IDENTITY },
+        { role: "user", content: message },
+      ],
+      max_tokens: maxTokens,
+      temperature: 0.85,
+      top_p: 0.9,
+    });
+    const text = resp.choices?.[0]?.message?.content?.trim() || "";
+    console.log(`[CloudReply] ${provider}/${model} returned ${text.length} chars in ${Date.now() - t0}ms`);
+    return text.length > 0 ? text : null;
+  } catch (err: any) {
+    console.error(`[CloudReply] failed:`, err?.message ?? err);
+    return null;
+  }
+}
+
+/**
  * One-shot rewrite call: given a user prompt and a "reflex" response that
  * Megan tagged as off-Eva, produce a short Eva-voice rewrite. Used by the
  * dev-only training rewrite UI to draft an Eva-style version that Megan
