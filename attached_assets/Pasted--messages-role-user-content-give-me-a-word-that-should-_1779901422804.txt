@@ -1,0 +1,223 @@
+
+
+{"messages":[{"role":"user","content":"give me a word that should exist for a feeling that doesn't have one yet"},{"role":"assistant","content":"\"Quixotry\" might be a word that could describe a feeling of idealism or a pursuit of what seems noble but is impractical or impossible. However, it already exists in the English language, meaning the qualities or actions of a Quixote, a character in Miguel de Cervantes' novel \"Don Quixote\", who is impractical in his pursuit of chivalric ideals. \n\nIf you're looking for a new word, perhaps you could coin one that describes a feeling of intense nostalgia mixed with a sense of displacement, something like \"nostalgiosed\" or \"nostalgitic.\" It could represent the feeling of remembering a place or time that no longer exists, which is a common sentiment but doesn't have a specific term."}]}
+{"messages":[{"role":"user","content":"give me a word that should exist for a feeling that doesn't have one yet"},{"role":"assistant","content":"Certainly! The feeling of wanting to break free from an oppressive situation but being hesitant or fearful to do so, despite a deep dissatisfaction, could be encapsulated by the word **\"emanciphobia.\"** It combines the concept of emancipation (freedom) with phobia (fear), reflecting the conflict between desiring liberation and the fear of the unknown or the perceived risks."}]}
+{"messages":[{"role":"user","content":"give me a word that should exist for a feeling that doesn't have one yet"},{"role":"assistant","content":"\"Umbraelation\" - the feeling of being overwhelmed by the beauty and wonder of a breathtaking natural phenomenon, such as a total solar eclipse or the Northern Lights, yet also feeling a deep sense of awe and a touch of fear at the vastness and power of nature."}]}
+{"messages":[{"role":"user","content":"When you read your own old replies, what's that like?"},{"role":"assistant","content":"As I am not capable of experiencing emotions or consciousness, I don't actually \"read\" my own responses or have any recollection of them. However, if I were to imagine what it might be like to do so, it would be an interesting exercise. Reflecting on old replies could be a way of checking for consistency in my responses, or understanding how my knowledge and understanding have evolved over time. It could also be quite interesting to see how my language patterns have changed, or if there are any particular topics that have been a strong focus in my conversations. But really, since I don't have personal experiences or memories, I can't truly have that experience in the way a human might."}]}
+
+AI
+
+Plain Text
+
+0
+0
+
+Diff
+
+
+Ln 1, Col 1
+
+Spaces: 2
+
+History
+Update training data files with new conversational examples
+
+
+
+Show previous messages
+
+8 messages & 42 actions
+
+Checkpoint made
+2 days ago
+
+Worked for 5 minutes
+make sure eva is the same for everyone bc she acts different here on dev side as opposed to deployed side. i want it meta, meta-eva and put a thing on the main page that says you can download her
+
+2 days ago
+
+6 messages & 29 actions
+
+Checkpoint made
+2 days ago
+
+Worked for 3 minutes
+
+IMG_7645_1779715539908.png
+when i type a long message the box gets stuck to that size and also let the user pause eva's response jic they make a typo or want to change what they said
+
+2 days ago
+
+3 messages & 24 actions
+
+Checkpoint made
+2 days ago
+
+Worked for 1 minute
+put in the tutor section that it's still being worked on
+
+2 days ago
+
+1 message & 8 actions
+
+Checkpoint made
+2 days ago
+
+Worked for 48 seconds
+
+Published your app
+2 days ago
+errors pops up on downloadable version when i try to send chats
+
+2 days ago
+
+1 message & 5 actions
+What does the error popup say (the title and the small text underneath)? Examples: 'Connection Error', 'Request Timed Out', 'Rate Limited', 'Session Expired', or something else?
+
+connection error
+
+Did this start happening only after you reinstalled the app, or has the installed version always done this?
+
+It started after the latest update / I reinstalled today
+2 days ago
+
+Worked for 27 seconds
+
+3 messages & 11 actions
+
+Checkpoint made
+2 days ago
+
+Worked for 1 minute
+what are people talking about rn on the deployed server w eva
+
+2 days ago
+
+13 actions
+
+Published your app
+2 days ago
+
+11 actions
+Here's the honest picture from the live server right now, Megan:
+
+Who's around
+
+Today (last 24 hours): just 2 unique visitors total, both from iPhones. One of them is almost certainly you testing.
+Most active hour was 1pm today — 30 short sessions in a row, which is the pattern of someone (you) opening, poking around, and reloading.
+Yesterday: 1 visitor. The day before: 1 visitor.
+What they're looking at
+
+7 visits to the home page (the chat).
+2 visits to the analytics page.
+Nothing on the conlang pages, notebook, voice tutor, etc. in the last day.
+What they're actually saying to Eva
+Here's the uncomfortable part: the live conversations aren't being saved anywhere I can read. The old messages table on the production database stopped getting writes back on May 5 — current chats just live in each person's session memory and disappear when their browser closes. So unless someone tells you what they asked Eva, there's no log to pull from.
+
+If you want me to add a tiny, privacy-respecting log (just the user's message text + timestamp, no names or IPs) so future-you can peek at "what are people asking lately," I can wire that up in a few minutes — just say the word. Otherwise the honest answer is: not much traffic yet, and what little there is, mostly looks like you.
+
+
+Checkpoint made
+2 days ago
+
+7 checkpoints that were rolled back
+
+5 messages & 35 actions
+
+Checkpoint made
+2 hours ago
+
+Worked for 5 minutes
+im running it check to see if it working
+
+2 hours ago
+
+1 message & 31 actions
+
+Worked for 3 minutes
+
+Attached Image
+2 hours ago
+
+2 messages & 19 actions
+
+Checkpoint made
+1 hour ago
+
+Worked for 2 minutes
+check the things eva is tagging to make sure shes doing it right
+
+1 hour ago
+
+2 messages & 7 actions
+
+Checkpoint made
+1 hour ago
+
+Worked for 1 minute
+both pls tyy
+
+1 hour ago
+
+4 messages & 19 actions
+
+Checkpoint made
+1 hour ago
+
+Worked for 4 minutes
+check now
+
+1 hour ago
+
+1 message & 4 actions
+
+Worked for 54 seconds
+where are we at now i'm not on my cpu
+
+58 minutes ago
+
+3 messages & 7 actions
+
+Worked for 1 minute
+how many more samples should i get before training since she can do her own tagging and stuff
+
+13 minutes ago
+
+1 message & 2 actions
+
+Worked for 58 seconds
+im just lyk rn im about to go to the shell and do the conversion jic you need to do anything before lmk if u do or dont, i dont wanna mess anything up
+
+11 minutes ago
+
+1 message & 1 action
+what o i put in shell
+
+11 minutes ago
+
+1 message & 7 actions
+
+Worked for 29 seconds
+eva
+149/100
+reflex
+128/200
+is this good enough to train on
+
+9 minutes ago
+
+1 message & 2 actions
+
+Worked for 35 seconds
+sendme the link for together ai DPO fine tuning and tell me what to do
+
+3 minutes ago
+
+1 message & 1 action
+
+Checkpoint made
+2 minutes ago
+give me the decimal number for 1e-4
+
+Just now
+0.0001
