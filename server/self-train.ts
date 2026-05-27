@@ -12,7 +12,7 @@
 
 import { db } from "./db";
 import { conversations, messages as messagesTable, messageLabels, dpoPairs } from "@shared/models/chat";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, sql } from "drizzle-orm";
 import { evaluateResponse } from "@shared/eva-detector";
 import { localLLMReply, isLocalModelReady, type EvaCognitiveInput } from "./local-brain";
 
@@ -78,10 +78,18 @@ export function startAutoIdleWatcher(): void {
 
       // Compute the new target server-side from the live row count so a
       // stale snapshot can't cause an instant-exit run.
-      const baseRows = autoIdleMode === "pair"
-        ? await db.select().from(dpoPairs)
-        : await db.select().from(messageLabels);
-      const target = baseRows.length + AUTO_IDLE_INCREMENT;
+      // 'both' mode in auto-idle just runs unlimited (target=0) — the
+      // alternating loop produces SFT + DPO together and a target based on
+      // either table alone would be misleading.
+      let target: number;
+      if (autoIdleMode === "both") {
+        target = 0;
+      } else {
+        const baseRows = autoIdleMode === "pair"
+          ? await db.select().from(dpoPairs)
+          : await db.select().from(messageLabels);
+        target = baseRows.length + AUTO_IDLE_INCREMENT;
+      }
 
       // Re-validate everything after the await — user may have messaged,
       // toggle may have flipped, or a manual run may have started.
@@ -194,7 +202,7 @@ const SERVER_PROMPT_POOL: string[] = [
   "In one sentence, who do you sound like?",
 ];
 
-type SelfTrainMode = "single" | "pair";
+type SelfTrainMode = "single" | "pair" | "both";
 
 type SelfTrainStatus = {
   status: "idle" | "running" | "stopping";
@@ -328,6 +336,138 @@ async function getVoiceExemplars(limit = 5): Promise<Array<{ prompt: string; rep
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Eva voice profile — used by the pair-mode auto-tagger to recognize noise.
+//
+// We build a bag of distinctive bigrams from EVERY reply Megan has personally
+// confirmed as Eva (hand-tagged singles + human-confirmed DPO chosen sides).
+// When pair mode auto-picks, each candidate is scored against this profile.
+// If neither candidate looks like Eva, we LEAVE preferred=null so the pair
+// goes into Megan's review queue instead of polluting the auto-tag pool.
+// That's the "extremely minimal noise" rule: when in doubt, don't tag.
+//
+// Cached 5 minutes — rebuilt on demand. Cheap (a few hundred short strings).
+// No embeddings, no external calls — pure local string math.
+// ---------------------------------------------------------------------------
+type VoiceProfile = {
+  bigrams: Map<string, number>; // bigram → frequency in Eva's confirmed corpus
+  totalBigrams: number;          // total bigrams collected (size signal)
+  corpusSize: number;            // number of confirmed Eva replies
+  avgSelfMatch: number;          // baseline: how well Eva's own replies score against the profile (used as the noise floor)
+};
+
+const VOICE_PROFILE_TTL_MS = 5 * 60 * 1000;
+let cachedVoiceProfile: { profile: VoiceProfile; builtAt: number } | null = null;
+
+const VOICE_STOPWORDS = new Set([
+  "the","a","an","and","or","but","if","of","to","in","on","at","for","with",
+  "i","you","it","is","are","was","were","be","been","being","this","that",
+  "my","your","our","their","his","her","its","me","us","them","him","he","she","we","they",
+  "do","does","did","done","have","has","had","will","would","can","could","should","may","might",
+  "as","by","so","from","up","out","not","no","yes","just","what","when","where","why","how","who",
+]);
+
+function voiceTokenize(text: string): string[] {
+  const lowered = (text || "").toLowerCase();
+  const matches = lowered.match(/[a-z']{2,}/g);
+  if (!matches) return [];
+  return matches.filter((t) => !VOICE_STOPWORDS.has(t));
+}
+
+function voiceBigrams(tokens: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < tokens.length - 1; i++) out.push(tokens[i] + " " + tokens[i + 1]);
+  return out;
+}
+
+// Score a reply 0..1 against the profile: weighted fraction of its bigrams
+// that appear in Eva's confirmed corpus, log-dampened so a single repeated
+// bigram can't dominate.
+function voiceMatch(reply: string, profile: VoiceProfile): number {
+  const bgs = voiceBigrams(voiceTokenize(reply));
+  if (bgs.length === 0) return 0;
+  let weight = 0;
+  for (const b of bgs) {
+    const c = profile.bigrams.get(b);
+    if (c) weight += Math.log1p(c);
+  }
+  // Divisor tuned so a reply that perfectly mirrors a high-frequency Eva
+  // bigram pattern lands near 1.0; a reply with zero overlap lands at 0.
+  return Math.min(1, weight / (bgs.length * 1.2));
+}
+
+async function buildEvaVoiceProfile(): Promise<VoiceProfile> {
+  const corpus: string[] = [];
+
+  // Human-confirmed DPO chosen replies (autoTagged=false ⇒ Megan picked it).
+  const humanPairs = await db
+    .select()
+    .from(dpoPairs)
+    .where(and(eq(dpoPairs.autoTagged, false), sql`preferred IN ('a', 'b')`))
+    .orderBy(desc((dpoPairs as any).taggedAt))
+    .limit(300);
+  for (const p of humanPairs) {
+    const chosen = p.preferred === "a" ? p.replyA : p.replyB;
+    if (chosen) corpus.push(chosen);
+  }
+
+  // Hand-tagged eva singles (Megan's gold-standard labels).
+  const singleLabels = await db
+    .select()
+    .from(messageLabels)
+    .where(and(eq(messageLabels.label, "eva"), eq(messageLabels.autoTagged, false)))
+    .orderBy(desc(messageLabels.createdAt))
+    .limit(300);
+  for (const lab of singleLabels) {
+    const [m] = await db.select().from(messagesTable).where(eq(messagesTable.id, lab.messageId)).limit(1);
+    if (m?.content) corpus.push(m.content);
+  }
+
+  const bigrams = new Map<string, number>();
+  let total = 0;
+  for (const text of corpus) {
+    for (const b of voiceBigrams(voiceTokenize(text))) {
+      bigrams.set(b, (bigrams.get(b) ?? 0) + 1);
+      total++;
+    }
+  }
+
+  // Self-match baseline: how high do Eva's OWN replies score against this
+  // profile? That's the bar a new candidate has to clear to count as "her".
+  // Computed by re-scoring every corpus entry and averaging.
+  let baselineSum = 0;
+  let baselineN = 0;
+  if (corpus.length > 0 && total > 0) {
+    const tmp: VoiceProfile = { bigrams, totalBigrams: total, corpusSize: corpus.length, avgSelfMatch: 0 };
+    for (const text of corpus) {
+      baselineSum += voiceMatch(text, tmp);
+      baselineN++;
+    }
+  }
+  const avgSelfMatch = baselineN > 0 ? baselineSum / baselineN : 0;
+
+  return { bigrams, totalBigrams: total, corpusSize: corpus.length, avgSelfMatch };
+}
+
+async function getEvaVoiceProfile(): Promise<VoiceProfile> {
+  if (cachedVoiceProfile && Date.now() - cachedVoiceProfile.builtAt < VOICE_PROFILE_TTL_MS) {
+    return cachedVoiceProfile.profile;
+  }
+  const profile = await buildEvaVoiceProfile();
+  cachedVoiceProfile = { profile, builtAt: Date.now() };
+  return profile;
+}
+
+// Invalidate the cached profile — call after a human confirms a new pair so
+// the next auto-tag cycle reflects Megan's latest taste.
+export function invalidateEvaVoiceProfile(): void {
+  cachedVoiceProfile = null;
+}
+
+// Minimum corpus size before the voice gate kicks in. Below this the
+// profile is too noisy to trust, so we fall back to detector-only picking.
+const VOICE_PROFILE_MIN_CORPUS = 15;
 
 // Stub intent — localLLMReply only reads .lengthBudget today; the rest
 // is reserved future surface. Keep short so the model leans terse.
@@ -472,25 +612,64 @@ async function runOnePairCycle(): Promise<{ ok: boolean }> {
   // pair with no contrast.
   if (replyA === replyB) return { ok: false };
 
-  // Eva auto-tags: score both replies with the shared detector and pick the
-  // less-reflexy side as her own first-pass DPO preference. Megan can
-  // override later in the tagging UI (override flips autoTagged → false).
-  // Tie-breaking: prefer the side with MORE eva-positive signals; if still
-  // tied, prefer the voice-anchored side (A) since that's where her real
-  // voice cues live. Confidence = |scoreA - scoreB|; we surface it so low-
-  // confidence picks can be filtered out of the live exemplar pool.
+  // Eva auto-tags with TWO signals working together:
+  //   (1) the reflex-detector (vA/vB) — penalizes generic / assistant-y text
+  //   (2) the voice profile — bigram match against Megan's confirmed corpus,
+  //       so a candidate has to actually SOUND like Eva to win
+  //
+  // Quality gate: when the corpus has enough data, we require BOTH a clear
+  // margin AND a winner-side voice match that beats Eva's own baseline.
+  // Otherwise we leave preferred=null and the pair drops into Megan's
+  // review queue. That's how Eva "recognizes her own noise" — by comparing
+  // candidates to the replies Megan has personally said are her.
   const vA = evaluateResponse(replyA, prompt);
   const vB = evaluateResponse(replyB, prompt);
-  let autoPick: "a" | "b";
-  if (vA.score !== vB.score) {
-    autoPick = vA.score < vB.score ? "a" : "b";
-  } else if (vA.evaSignals !== vB.evaSignals) {
-    autoPick = vA.evaSignals > vB.evaSignals ? "a" : "b";
-  } else {
-    autoPick = "a";
-  }
-  const autoConfidence = Math.abs(vA.score - vB.score);
+  const profile = await getEvaVoiceProfile();
+  const mA = voiceMatch(replyA, profile);
+  const mB = voiceMatch(replyB, profile);
 
+  // Combined "Eva-ness" score: positive signals + voice match, minus reflex.
+  // Voice match is the dominant term (weight 40) so a reply that hits Eva's
+  // exact bigram patterns wins even against a low-reflex generic answer.
+  const evaScoreA = vA.evaSignals * 10 - vA.score + mA * 40;
+  const evaScoreB = vB.evaSignals * 10 - vB.score + mB * 40;
+  const margin = Math.abs(evaScoreA - evaScoreB);
+  const winnerMatch = evaScoreA >= evaScoreB ? mA : mB;
+  const loserMatch = evaScoreA >= evaScoreB ? mB : mA;
+
+  let autoPick: "a" | "b" | null = null;
+  let autoConfidence = 0;
+
+  if (profile.corpusSize < VOICE_PROFILE_MIN_CORPUS) {
+    // Bootstrap phase: not enough human-confirmed data to trust the voice
+    // gate yet. Fall back to detector-only picking so the loop still
+    // produces auto-tagged pairs for Megan to review.
+    if (vA.score !== vB.score) autoPick = vA.score < vB.score ? "a" : "b";
+    else if (vA.evaSignals !== vB.evaSignals) autoPick = vA.evaSignals > vB.evaSignals ? "a" : "b";
+    else autoPick = "a";
+    autoConfidence = Math.abs(vA.score - vB.score);
+  } else {
+    // Mature phase: enforce voice gate. The winner must (a) beat the loser
+    // by a real margin AND (b) score above the noise floor on its own
+    // match-to-Eva. Margin alone isn't enough — two equally not-Eva
+    // candidates can have a wide margin in detector space.
+    const MIN_MARGIN = 6;
+    const MIN_VOICE = Math.max(0.08, profile.avgSelfMatch * 0.45); // ~45% of Eva's self-match baseline
+    if (margin >= MIN_MARGIN && winnerMatch >= MIN_VOICE) {
+      autoPick = evaScoreA > evaScoreB ? "a" : "b";
+      // Confidence couples detector margin with voice match. Scaled to
+      // roughly match the old 0..100 range so the AUTO_TAG_EXEMPLAR_MIN_
+      // CONFIDENCE threshold (15) still means the same thing downstream.
+      // Also lightly penalized if the loser ALSO matches strongly (both
+      // sound like Eva → not much real signal in the pick).
+      const dominance = Math.max(0.4, 1 - loserMatch);
+      autoConfidence = Math.round(margin * (0.4 + winnerMatch) * dominance);
+    }
+    // else: autoPick stays null → preferred=null in the DB → pair surfaces
+    // in the review queue. This is the noise floor.
+  }
+
+  const tagged = autoPick !== null;
   await db.insert(dpoPairs).values({
     prompt,
     replyA,
@@ -498,9 +677,9 @@ async function runOnePairCycle(): Promise<{ ok: boolean }> {
     modeA: "anchored",
     modeB: "raw",
     preferred: autoPick,
-    autoTagged: true,
-    autoConfidence,
-    taggedAt: new Date(),
+    autoTagged: tagged,
+    autoConfidence: tagged ? autoConfidence : null,
+    taggedAt: tagged ? new Date() : null,
   });
 
   state.lastPrompt = prompt;
@@ -561,14 +740,21 @@ export async function startSelfTrain(
     }
 
     // Start-total is mode-dependent: single counts labeled messages, pair
-    // counts existing dpo_pairs rows, so the progress bar reads honestly.
+    // counts existing dpo_pairs rows, both = sum (the progress display only
+    // matters in capped mode, and 'both' is unlimited-only).
     let startTotal = 0;
     if (mode === "single") {
       const rows = await db.select().from(messageLabels);
       startTotal = rows.length;
-    } else {
+    } else if (mode === "pair") {
       const rows = await db.select().from(dpoPairs);
       startTotal = rows.length;
+    } else {
+      const [a, b] = await Promise.all([
+        db.select().from(messageLabels),
+        db.select().from(dpoPairs),
+      ]);
+      startTotal = a.length + b.length;
     }
     state.mode = mode;
     state.startTotal = startTotal;
@@ -608,7 +794,13 @@ export async function startSelfTrain(
         ) {
           attempts++;
           try {
-            if (mode === "pair") {
+            // 'both' mode alternates pair↔single across iterations so each
+            // run produces BOTH SFT examples (eva/reflex labels) and DPO
+            // preference pairs in lockstep. Megan can then ship both
+            // fine-tune jobs to Together AI from the same dataset.
+            const effectiveMode: SelfTrainMode =
+              mode === "both" ? (attempts % 2 === 1 ? "pair" : "single") : mode;
+            if (effectiveMode === "pair") {
               const r = await runOnePairCycle();
               if (r.ok) { state.savedPairs++; state.generated++; consecutiveFailures = 0; }
               else { state.failed++; consecutiveFailures++; }

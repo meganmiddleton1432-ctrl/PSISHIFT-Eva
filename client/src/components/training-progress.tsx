@@ -26,7 +26,7 @@ type ProgressResponse = {
 
 type SelfTrainStatus = {
   status: "idle" | "running" | "stopping";
-  mode: "single" | "pair";
+  mode: "single" | "pair" | "both";
   target: number;
   startTotal: number;
   generated: number;
@@ -106,18 +106,18 @@ export function TrainingProgress() {
     staleTime: 1000,
   });
 
-  const [mode, setMode] = useState<"single" | "pair">("single");
+  const [mode, setMode] = useState<"single" | "pair" | "both">("both");
 
   const startMut = useMutation({
-    mutationFn: async ({ mode }: { mode: "single" | "pair" }) => {
-      // Always unlimited now — Eva keeps generating + (in pair mode) auto-
+    mutationFn: async ({ mode }: { mode: "single" | "pair" | "both" }) => {
+      // Always unlimited now — Eva keeps generating + (in pair/both mode) auto-
       // tagging until Megan hits stop.
       return apiRequest("POST", "/api/self-train/start", { mode, unlimited: true });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/self-train/status"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dpo-pairs/stats"] });
-      toast({ title: "Eva is talking to herself", description: "She'll keep going until you hit stop. In pair mode she's auto-tagging her own picks too." });
+      toast({ title: "Eva is talking to herself", description: mode === "both" ? "Building SFT singles and DPO pairs at the same time. Only high-confidence auto-picks get tagged — the rest go to your review queue." : "She'll keep going until you hit stop. In pair mode she's auto-tagging her own picks too." });
     },
     onError: (err: any) => {
       toast({ title: "Couldn't start self-train", description: String(err?.message ?? err), variant: "destructive" });
@@ -133,7 +133,7 @@ export function TrainingProgress() {
   // Auto-idle: lets Eva keep generating pairs when Megan steps away.
   const { data: autoIdle } = useQuery<{
     enabled: boolean;
-    mode: "pair" | "single";
+    mode: "pair" | "single" | "both";
     thresholdMs: number;
     idleMs: number;
     willStartIn: number | null;
@@ -142,7 +142,7 @@ export function TrainingProgress() {
     refetchInterval: 5000,
   });
   const autoIdleMut = useMutation({
-    mutationFn: async ({ enabled, mode }: { enabled: boolean; mode?: "pair" | "single" }) =>
+    mutationFn: async ({ enabled, mode }: { enabled: boolean; mode?: "pair" | "single" | "both" }) =>
       apiRequest("POST", "/api/self-train/auto-idle", { enabled, mode }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/self-train/auto-idle"] }),
   });
@@ -313,7 +313,7 @@ export function TrainingProgress() {
                 </span>
               )}
             </label>
-            {/* Mode toggle: singles (eva/reflex labels) vs pairs (DPO preference data) */}
+            {/* Mode toggle: singles (SFT) · pairs (DPO) · both (alternating) */}
             <div className="flex gap-0.5 mb-1.5 text-[10px]" data-testid="mode-toggle-self-train">
               <button
                 type="button"
@@ -322,17 +322,27 @@ export function TrainingProgress() {
                 className={`flex-1 px-1 py-0.5 rounded-l border ${mode === "single" ? "bg-foreground/10 border-foreground/30 font-medium" : "bg-transparent border-foreground/15 text-foreground/55"} ${stRunning ? "opacity-50 cursor-not-allowed" : ""}`}
                 data-testid="button-mode-single"
               >
-                Singles (SFT)
+                SFT
               </button>
               <button
                 type="button"
                 onClick={() => setMode("pair")}
                 disabled={stRunning}
-                className={`flex-1 px-1 py-0.5 rounded-r border ${mode === "pair" ? "bg-foreground/10 border-foreground/30 font-medium" : "bg-transparent border-foreground/15 text-foreground/55"} ${stRunning ? "opacity-50 cursor-not-allowed" : ""}`}
+                className={`flex-1 px-1 py-0.5 border-y ${mode === "pair" ? "bg-foreground/10 border-foreground/30 font-medium" : "bg-transparent border-foreground/15 text-foreground/55"} ${stRunning ? "opacity-50 cursor-not-allowed" : ""}`}
                 data-testid="button-mode-pair"
-                title="Generate two replies per prompt — you pick the better one. Same-prompt pairs are the only shape DPO training accepts."
+                title="Generate two replies per prompt — Eva auto-picks the more Eva-sounding one (only when confident). Same-prompt pairs are the shape DPO needs."
               >
-                Pairs (DPO)
+                DPO
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("both")}
+                disabled={stRunning}
+                className={`flex-1 px-1 py-0.5 rounded-r border ${mode === "both" ? "bg-foreground/10 border-foreground/30 font-medium" : "bg-transparent border-foreground/15 text-foreground/55"} ${stRunning ? "opacity-50 cursor-not-allowed" : ""}`}
+                data-testid="button-mode-both"
+                title="Alternates SFT cycles and DPO cycles in lockstep so you can ship both fine-tunes to Together AI from the same run."
+              >
+                Both
               </button>
             </div>
             {stProgress && (
@@ -357,6 +367,8 @@ export function TrainingProgress() {
                   <div className="text-[9.5px] text-foreground/50 tabular-nums">
                     {stStatus.mode === "pair"
                       ? <>this run: +{stStatus.savedPairs} pairs{stStatus.failed > 0 ? ` · ${stStatus.failed} skipped` : ""}</>
+                      : stStatus.mode === "both"
+                      ? <>this run: +{stStatus.savedEva}/{stStatus.savedReflex} sft · +{stStatus.savedPairs} dpo{stStatus.failed > 0 ? ` · ${stStatus.failed} skipped` : ""}</>
                       : <>this run: +{stStatus.savedEva} eva · +{stStatus.savedReflex} reflex{stStatus.failed > 0 ? ` · ${stStatus.failed} skipped` : ""}</>
                     }
                   </div>

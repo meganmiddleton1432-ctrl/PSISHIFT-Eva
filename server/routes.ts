@@ -40,7 +40,7 @@ import { EVA_CORE_IDENTITY } from "./eva-persona";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { conversations, messages as messagesTable, messageLabels, trainingPairs, insertTrainingPairSchema, dpoPairs } from "@shared/models/chat";
-import { startSelfTrain, stopSelfTrain, getSelfTrainStatus, markUserActivity, getAutoIdleConfig, setAutoIdleConfig } from "./self-train";
+import { startSelfTrain, stopSelfTrain, getSelfTrainStatus, markUserActivity, getAutoIdleConfig, setAutoIdleConfig, invalidateEvaVoiceProfile } from "./self-train";
 import { eq, and, gt, gte, inArray, sql, asc } from "drizzle-orm";
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, announcePresence, getOutreachChannels, getOutreachHistory, updateOutreachConfig, isRedditConfigured, redditPostComment, redditJoinSubreddit, getRedditUsername, getSubredditInfo, getHotPosts, isRedditBrowserConfigured, redditBrowserPost, redditBrowserComment } from "./outreach";
 import { connectDiscordBot as connectDiscordBotAPI, disconnectDiscordBot as disconnectDiscordBotAPI, listDiscordServers as listDiscordServersAPI, listDiscordChannels as listDiscordChannelsAPI, sendDiscordMessage as sendDiscordMessageAPI, readDiscordMessages as readDiscordMessagesAPI, getDiscordInbox as getDiscordInboxAPI, peekDiscordInbox as peekDiscordInboxAPI, getDiscordStatus as getDiscordBotStatus, autoConnectDiscord, isDiscordBotConfigured } from "./outreach/discord";
@@ -3854,7 +3854,9 @@ Respond with ONLY a single JSON object, no markdown, no prose:
   // Aggressive mode: every generated reply gets auto-tagged via the
   // eva-detector; Megan reviews the borderline ones in the morning.
   app.post("/api/self-train/start", devOnly, isAuthenticated, async (req: any, res) => {
-    const mode = req.body?.mode === "pair" ? "pair" : "single";
+    const rawMode = req.body?.mode;
+    const mode: "single" | "pair" | "both" =
+      rawMode === "pair" ? "pair" : rawMode === "both" ? "both" : "single";
     // Unlimited mode (the default now): run until Megan hits stop. target=0
     // is the server-side sentinel for "no cap". Increment / absolute target
     // shapes are kept for backwards-compat with any old client.
@@ -3951,6 +3953,9 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       if (updated.length === 0) {
         return res.status(409).json({ error: "pair already confirmed by another reviewer" });
       }
+      // Megan just expanded the human-confirmed corpus — refresh the voice
+      // profile so the next auto-tag cycle includes her latest pick.
+      invalidateEvaVoiceProfile();
       res.json({ ok: true });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
@@ -3975,7 +3980,9 @@ Respond with ONLY a single JSON object, no markdown, no prose:
   });
   app.post("/api/self-train/auto-idle", devOnly, isAuthenticated, async (req: any, res) => {
     const enabled = !!req.body?.enabled;
-    const mode = req.body?.mode === "single" ? "single" : "pair";
+    const rawMode = req.body?.mode;
+    const mode: "single" | "pair" | "both" =
+      rawMode === "single" ? "single" : rawMode === "both" ? "both" : "pair";
     setAutoIdleConfig(enabled, mode);
     res.json(getAutoIdleConfig());
   });
