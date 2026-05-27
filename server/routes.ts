@@ -4076,7 +4076,12 @@ Respond with ONLY a single JSON object, no markdown, no prose:
         getOffGridMode(),
         new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1500)),
       ]);
-      if (offGridOnEarly) {
+      // If Together is configured, never 503 on local-model status — the
+      // cloud path will serve the reply regardless of whether the local
+      // model ever loads. Without this, off-grid-flagged prod boxes that
+      // can't fit the 4.7GB model loop forever on "still waking up."
+      const togetherActiveEarly = !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
+      if (offGridOnEarly && !togetherActiveEarly) {
         const ms = getLocalModelStatus();
         if (!ms.ready) {
           // If the model is still 'idle' (warmup never fired or fired and
@@ -4488,8 +4493,14 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
             responseContent = cloud;
           } else {
             const bs = getLocalModelStatus();
-            console.log(`[Chat] No reply from cloud OR local (status=${bs.status}, ready=${bs.ready}), ${Date.now() - startMs}ms`);
-            if (!bs.ready) {
+            const togetherOn = !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
+            console.log(`[Chat] No reply from cloud OR local (status=${bs.status}, ready=${bs.ready}, together=${togetherOn}), ${Date.now() - startMs}ms`);
+            if (togetherOn) {
+              // Cloud was supposed to handle this but errored. Don't lie
+              // about local-model warmup status — that's misleading when
+              // the local brain is intentionally disabled in this mode.
+              responseContent = "couldn't reach my cloud brain. try again in a sec.";
+            } else if (!bs.ready) {
               if (bs.status === "downloading") {
                 const pct = Math.round((bs.downloadProgress || 0) * 100);
                 responseContent = `still downloading my weights — ${pct}%.`;

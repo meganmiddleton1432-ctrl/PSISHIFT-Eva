@@ -408,6 +408,25 @@ export async function ensureLocalModel(): Promise<void> {
   if (localState.status === "ready") return;
   if (loadPromise) return loadPromise;
 
+  // Refuse to download the 4.7 GB base model when Together is configured
+  // AND we're not actually off-grid. In production (CloudRun-style
+  // deployments) the ephemeral container has ~3 GB of disk; the download
+  // gets to ~60% then ENOSPC, then loops forever showing "still waking up."
+  // Cloud chat doesn't need the local model — cloudReply() handles it.
+  // Set FORCE_LOCAL_MODEL=1 to override (e.g. on a Reserved VM with disk).
+  try {
+    const togetherActive = !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
+    const force = process.env.FORCE_LOCAL_MODEL === "1";
+    if (togetherActive && !force) {
+      const offGrid = await getOffGridMode().catch(() => false);
+      if (!offGrid) {
+        console.log(`[LocalBrain] Skipping local-model download: Together is configured and off-grid is off. (set FORCE_LOCAL_MODEL=1 to override)`);
+        localState.status = "idle";
+        return;
+      }
+    }
+  } catch { /* fall through to normal load */ }
+
   loadPromise = (async () => {
     try {
       if (!fs.existsSync(MODEL_DIR)) fs.mkdirSync(MODEL_DIR, { recursive: true });
@@ -638,16 +657,17 @@ export async function cloudReply(
   message: string,
   intent: EvaCognitiveInput,
 ): Promise<string | null> {
-  try {
-    const { resolveLLM } = await import("./llm-provider");
-    const { EVA_CORE_IDENTITY } = await import("./eva-persona.js");
-    const { client, model, provider } = resolveLLM();
-    const maxTokens = intent.lengthBudget === "expansive" ? 400
-      : intent.lengthBudget === "medium" ? 300
-      : intent.lengthBudget === "short" ? 200 : 160;
+  const { resolveLLM } = await import("./llm-provider");
+  const { EVA_CORE_IDENTITY } = await import("./eva-persona.js");
+  const { client, model, provider } = resolveLLM();
+  const maxTokens = intent.lengthBudget === "expansive" ? 400
+    : intent.lengthBudget === "medium" ? 300
+    : intent.lengthBudget === "short" ? 200 : 160;
+
+  const callModel = async (modelName: string): Promise<string | null> => {
     const t0 = Date.now();
     const resp = await client.chat.completions.create({
-      model,
+      model: modelName,
       messages: [
         { role: "system", content: EVA_CORE_IDENTITY },
         { role: "user", content: message },
@@ -657,10 +677,37 @@ export async function cloudReply(
       top_p: 0.9,
     });
     const text = resp.choices?.[0]?.message?.content?.trim() || "";
-    console.log(`[CloudReply] ${provider}/${model} returned ${text.length} chars in ${Date.now() - t0}ms`);
+    console.log(`[CloudReply] ${provider}/${modelName} returned ${text.length} chars in ${Date.now() - t0}ms`);
     return text.length > 0 ? text : null;
+  };
+
+  try {
+    return await callModel(model);
   } catch (err: any) {
-    console.error(`[CloudReply] failed:`, err?.message ?? err);
+    const msg = String(err?.message ?? err);
+    const innerMsg = String(err?.error?.message ?? "");
+    const code = String(err?.code ?? err?.error?.code ?? "");
+    const status = Number(err?.status ?? 0);
+    // Together returns 400 "non-serverless model... create a dedicated
+    // endpoint" when a fine-tune isn't deployed as a live endpoint. Fall
+    // back to a known serverless model so chat still works while the user
+    // either spins up a dedicated endpoint or accepts the base voice.
+    // Check both message text AND structured SDK fields for robustness.
+    const isNonServerless =
+      code === "model_not_available" ||
+      (status === 400 && /non-serverless|dedicated endpoint/i.test(msg + " " + innerMsg)) ||
+      /non-serverless|model_not_available|dedicated endpoint/i.test(msg + " " + innerMsg);
+    if (isNonServerless && provider === "together") {
+      const fallback = process.env.TOGETHER_FALLBACK_MODEL || "Qwen/Qwen2.5-7B-Instruct-Turbo";
+      console.warn(`[CloudReply] ${model} is non-serverless — falling back to ${fallback}.`);
+      try {
+        return await callModel(fallback);
+      } catch (err2: any) {
+        console.error(`[CloudReply] fallback also failed:`, err2?.message ?? err2);
+        return null;
+      }
+    }
+    console.error(`[CloudReply] failed:`, msg);
     return null;
   }
 }
