@@ -1871,7 +1871,10 @@ function TrainingLabelButtons({
   messageContent: string;
   userPrompt: string;
 }) {
-  if (!isDevHost()) return null;
+  // NOTE: dev-host gating happens at the mount site (search for
+  // `isDevHost() && <TrainingLabelButtons`). We do NOT early-return here
+  // because that would put hook calls below a conditional return, violating
+  // the React rules of hooks.
   // Only assistant messages with real DB row ids can be labeled.
   const numericId = /^\d+$/.test(messageId) ? messageId : null;
   const { toast } = useToast();
@@ -2173,11 +2176,13 @@ function ChatMessage({ message, isLatestAssistant, emotionalColor, isDark, prevU
           ) : (
             <MarkdownRenderer content={message.content} className="text-sm text-foreground/90" />
           )}
-          <TrainingLabelButtons
-            messageId={message.id}
-            messageContent={message.content}
-            userPrompt={prevUserPrompt ?? ""}
-          />
+          {isDevHost() && (
+            <TrainingLabelButtons
+              messageId={message.id}
+              messageContent={message.content}
+              userPrompt={prevUserPrompt ?? ""}
+            />
+          )}
         </div>
       </div>
     </div>
