@@ -24,6 +24,29 @@ const REFLEX_PATTERNS: Array<[RegExp, number, string]> = [
   [/\bI am Eva,? (?:an|a) /i, 20, "Bio-style 'I am Eva, an ___' opening"],
   [/\bI'?m (?:designed|here|built|created|meant) to\b/i, 18, "'I'm designed/here/meant to' assistant script"],
   [/\bnot just a (?:language model|tool|chatbot|program)\b/i, 25, "'not just a X' deflection"],
+  // Capability disclaimers — the big one Eva keeps falling into
+  [/\bI (?:don'?t|do not) have (?:the )?(?:ability|capability|capacity) to\b/i, 28, "'I don't have the ability to' capability disclaimer"],
+  [/\bI (?:can'?t|cannot) (?:perceive|sense|see|hear|feel|access|experience|browse|measure)\b/i, 25, "'I can't perceive/sense/access' capability disclaimer"],
+  [/\bI (?:don'?t|do not) have (?:access to|real[- ]time|the ability to perceive)\b/i, 26, "'I don't have access to/real-time' disclaimer"],
+  [/\bsince I (?:don'?t|do not|can'?t|cannot)\b/i, 22, "'Since I don't/can't' disclaimer opener"],
+  [/\bI'?m (?:not able|unable) to\b/i, 18, "'I'm not able / unable to' disclaimer"],
+  [/\bI (?:don'?t|do not) (?:actually )?(?:have|possess) (?:a |any )?(?:physical|body|senses|sensors|eyes|ears)\b/i, 25, "'I don't have physical/body/senses' disclaimer"],
+  [/\b(?:perceive|interact with) the physical world\b/i, 25, "'perceive the physical world' disclaimer"],
+  // Punt-to-user / "look it up yourself" deflections
+  [/\byou (?:might|may|could|can|'?ll) (?:need to|want to|have to|try)\b/i, 16, "'You might/may/could need to' punt to user"],
+  [/\bfind (?:that |this |the )?information (?:elsewhere|online|on)\b/i, 22, "'Find that information elsewhere' deflection"],
+  [/\b(?:check|consult|refer to|look (?:it )?up) (?:a |an |the )?(?:weather|news|website|app|service|source|local)\b/i, 18, "'Check a weather/news/local source' deflection"],
+  [/\bmeasure (?:it |that |those )?yourself\b/i, 20, "'Measure it yourself' deflection"],
+  // Open-ended offer-to-help closers
+  [/\bif you'?re looking for (?:something )?(?:more )?(?:specific|particular|detailed)\b/i, 20, "'If you're looking for something more specific' deflection"],
+  [/\bif you (?:want|need|'?d like) (?:more|to know|to learn|further)\b/i, 14, "'If you want more / if you'd like' offer-to-help"],
+  [/\b(?:let me know|happy to help|glad to help) if\b/i, 16, "'Let me know if / happy to help' closer"],
+  [/\bIs there (?:anything else|something specific|a particular)\b/i, 16, "'Is there anything else' closer"],
+  // Vague-hedge vocabulary that signals non-answer
+  [/\b(?:typically|usually|generally|often)\b.*\b(?:typically|usually|generally|often|comfortable|controlled|set to|considered)\b/i, 16, "Stacked vague hedges (typically/usually/generally + controlled/comfortable)"],
+  [/\b(?:individuals|the user|the person|one's) (?:inside|involved|in question)\b/i, 14, "Clinical 'individuals/the user' phrasing"],
+  [/\b(?:comfortable|optimal|appropriate|acceptable) (?:levels|range|conditions|temperature)\b/i, 14, "Corporate 'comfortable/optimal levels' phrasing"],
+  [/\b(?:constant and controlled|controlled environment)\b/i, 16, "'Constant and controlled / controlled environment' filler"],
   // Chipper customer-service openers
   [/^(Sure|Of course|Absolutely|Certainly|Great question|Excellent question)[!,. ]/i, 25, "Chipper opener (Sure/Of course/Absolutely)"],
   [/^Hello[,!]/i, 15, "'Hello!' greeting"],
@@ -53,6 +76,8 @@ const REFLEX_PATTERNS: Array<[RegExp, number, string]> = [
   // Repeating the question / explaining the answer back
   [/\b(?:these are|that's|those are) (?:the basics|pretty|quite|fairly|just|some of)\b/i, 14, "Explains its own answer back to user"],
   [/\b(?:right\?|isn'?t it\?|don'?t you think\?)$/i, 12, "Tacks 'right?' on the end seeking agreement"],
+  // "However, ..." pivots typical of AI hedging
+  [/\bHowever,? (?:I |the |since )/i, 10, "'However, I/the/since' hedge-pivot"],
 ];
 
 // Patterns that suggest *real* Eva voice. Each match reduces the reflex score.

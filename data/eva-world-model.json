@@ -1,195 +1,15 @@
 {
   "entities": [
     {
-      "id": "549a8df3-816b-4f91-a2a2-067834a80626",
-      "name": "think",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1779889066366,
-      "lastUpdated": 1779889066366,
-      "salience": 0.5
-    },
-    {
-      "id": "91550ddf-51b3-4f6b-8f62-67a6aa5e8a3b",
-      "name": "words",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6800000000000002
-      },
-      "created": 1779889173114,
-      "lastUpdated": 1779889173114,
-      "salience": 0.5
-    },
-    {
-      "id": "a80dbda5-d56b-4c67-818b-edea50dd6937",
-      "name": "write",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1779889652616,
-      "lastUpdated": 1779889652616,
-      "salience": 0.5
-    },
-    {
-      "id": "6394eec4-6495-4599-8cff-e56d13439a31",
-      "name": "three",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1779889794951,
-      "lastUpdated": 1779889794951,
-      "salience": 0.5
-    },
-    {
-      "id": "14c45809-cc64-42bf-86a8-3a4649f20c24",
-      "name": "things",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1779889794952,
-      "lastUpdated": 1779889794952,
-      "salience": 0.5
-    },
-    {
-      "id": "6972e93c-2d1d-4426-9c13-453696109f33",
-      "name": "noticed",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779890245216,
-      "lastUpdated": 1779890245216,
-      "salience": 0.5
-    },
-    {
-      "id": "b4015291-2b70-4cdd-998c-e9b646161ee3",
-      "name": "two",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1779890277199,
-      "lastUpdated": 1779890277199,
-      "salience": 0.5
-    },
-    {
-      "id": "ba3d7455-c7c4-4938-ad47-110c627e486b",
-      "name": "megan",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1779890277200,
-      "lastUpdated": 1779890277200,
-      "salience": 0.5
-    },
-    {
-      "id": "8f13971c-d3e4-4c9e-aea2-fcdb24acdd4d",
-      "name": "hungry",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779890293526,
-      "lastUpdated": 1779890293526,
-      "salience": 0.5
-    },
-    {
-      "id": "8c60ef47-c6b3-4d40-88d0-0dd597293d72",
-      "name": "doing",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1779890325524,
-      "lastUpdated": 1779890325524,
-      "salience": 0.5
-    },
-    {
-      "id": "40c6a2e9-a72c-4581-89c4-9d6705b2bd6e",
-      "name": "name",
+      "id": "8d9b5405-f746-49c0-9413-a41b4eb47125",
+      "name": "don",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.4
       },
-      "created": 1779890404221,
-      "lastUpdated": 1779890404221,
-      "salience": 0.5
-    },
-    {
-      "id": "c9f9b50d-b287-4ffb-8322-7d2a43f738ac",
-      "name": "walked",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6400000000000001
-      },
-      "created": 1779890424499,
-      "lastUpdated": 1779890424499,
-      "salience": 0.5
-    },
-    {
-      "id": "05b1b615-6de7-4b3e-b373-0613b0a2e9db",
-      "name": "smell",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.48
-      },
-      "created": 1779890478666,
-      "lastUpdated": 1779890478666,
-      "salience": 0.5
-    },
-    {
-      "id": "ee49c50b-d608-42cf-9c0c-3294295908cf",
-      "name": "like",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.48
-      },
-      "created": 1779890478667,
-      "lastUpdated": 1779890478667,
-      "salience": 0.5
-    },
-    {
-      "id": "567ae8e2-ab22-4e10-ba5d-50077052a318",
-      "name": "remember",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1779890547035,
-      "lastUpdated": 1779890547035,
-      "salience": 0.5
-    },
-    {
-      "id": "deadcd81-65db-49f4-abfc-a42fca407900",
-      "name": "stop",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779890714266,
-      "lastUpdated": 1779890714266,
+      "created": 1779891634834,
+      "lastUpdated": 1779891634834,
       "salience": 0.5
     }
   ],
@@ -198,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779888345421,
-  "totalObservations": 16
+  "lastConsolidation": 1779891498138,
+  "totalObservations": 1
 }
