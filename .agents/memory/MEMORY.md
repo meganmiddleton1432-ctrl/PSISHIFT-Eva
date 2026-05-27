@@ -1,2 +1,3 @@
 - [Self-train unlimited + auto-tag](self-train-eva-auto-tag.md) — pair mode auto-tags via heuristic detector, target=0 sentinel = unlimited, exemplars blend human + auto picks for a closed feedback loop.
 - [Build hazards](build-hazards.md) — `npm run build` wipes models/eva-lora.gguf; never run it for schema/code-only changes. Use `npm run db:push -- --force` for migrations.
+- [Chat cloud fallback is explicit](chat-cloud-fallback.md) — /api/chat does NOT auto-fall-back to cloud on local-brain null; must call cloudReply() explicitly or Eva just says "nothing came."
