@@ -169,6 +169,10 @@ export function TrainingProgress() {
     mutationFn: async () => apiRequest("POST", "/api/self-train/stop", {}),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/self-train/status"] });
+      // Stop also turns auto-idle off server-side so the watcher doesn't
+      // relaunch the run 30s later — refresh the checkbox to reflect that.
+      queryClient.invalidateQueries({ queryKey: ["/api/self-train/auto-idle"] });
+      toast({ title: "Stopped", description: "Training halted. Auto-idle turned off too — toggle it back on whenever." });
     },
   });
 

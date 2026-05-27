@@ -3958,8 +3958,13 @@ Respond with ONLY a single JSON object, no markdown, no prose:
   });
 
   app.post("/api/self-train/stop", devOnly, isAuthenticated, async (_req: any, res) => {
+    // An explicit stop click also turns auto-idle OFF. Otherwise the 30s
+    // watcher would just relaunch the run a few seconds later and Megan
+    // would think the stop button is broken. She can flip auto-idle back
+    // on whenever she's ready to walk away again.
     stopSelfTrain();
-    res.json({ ok: true, status: getSelfTrainStatus() });
+    setAutoIdleConfig(false);
+    res.json({ ok: true, status: getSelfTrainStatus(), autoIdle: getAutoIdleConfig() });
   });
 
   // Auto-idle self-chat: when on, the loop auto-runs in pair mode after
