@@ -36,6 +36,7 @@ import {
 import { evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
 import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel, localLLMRewrite } from "./local-brain";
+import { isMeganFactPrompt, getMeganGroundingContext, formatGroundingForPrompt, invalidateMeganGroundingCache } from "./megan-grounding";
 import { EVA_CORE_IDENTITY } from "./eva-persona";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
@@ -526,6 +527,9 @@ async function persistChatMessage(sessionId: string, userMsg: string, assistantM
     ]).returning({ id: messagesTable.id, role: messagesTable.role });
     const userRow = inserted.find(r => r.role === 'user');
     const asstRow = inserted.find(r => r.role === 'assistant');
+    // Drop the Megan-fact grounding cache so the next fact-prompt sees
+    // this newly-saved user message as evidence right away.
+    invalidateMeganGroundingCache();
     console.log(`[ChatPersist] Saved 2 messages for session ${sessionId.slice(0, 8)}... (conv ${convId})`);
     if (userRow && asstRow) return { userId: userRow.id, assistantId: asstRow.id };
     return null;
@@ -4429,9 +4433,29 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           keyPoints: intent.keyPoints || [],
           lengthBudget: intent.lengthBudget,
         };
-        const local = canTryLocal
-          ? await routedReply(message, cognitiveInput)
-          : { reply: null as string | null, source: "cloud" as const, score: 0 };
+        // Megan-fact guard: if she's asking what she said / does / wears /
+        // worries about / etc, ground the answer in her ACTUAL stored
+        // messages before Eva replies. If no real evidence exists, force
+        // an honest "I don't remember you saying that" and skip the model
+        // entirely — no chance for it to confabulate.
+        let groundingOverride: string | null = null;
+        if (isMeganFactPrompt(message)) {
+          const g = await getMeganGroundingContext(message);
+          if (!g.grounded) {
+            groundingOverride = "I don't actually remember you saying anything like that. I'm not going to make one up.";
+            console.log(`[MeganGuard] No evidence found for fact-prompt → honest refusal.`);
+          } else {
+            const guard = formatGroundingForPrompt(g);
+            cognitiveInput.relevantMemories = guard + (cognitiveInput.relevantMemories || "");
+            console.log(`[MeganGuard] Injected ${g.evidence.length} real quotes as grounding.`);
+          }
+        }
+
+        const local = groundingOverride
+          ? { reply: groundingOverride, source: "megan-guard" as const, score: 1 }
+          : canTryLocal
+            ? await routedReply(message, cognitiveInput)
+            : { reply: null as string | null, source: "cloud" as const, score: 0 };
 
         if (local.reply) {
           console.log(`[Chat] Local brain replied (${local.source}, score ${local.score.toFixed(2)}), ${Date.now() - startMs}ms`);

@@ -16,6 +16,7 @@ import { systemConfigTable } from "@shared/schema";
 import { eq, desc, and, sql } from "drizzle-orm";
 import { evaluateResponse } from "@shared/eva-detector";
 import { localLLMReply, isLocalModelReady, warmLocalModelInBackground, type EvaCognitiveInput } from "./local-brain";
+import { isMeganFactPrompt } from "./megan-grounding";
 
 // ---- Auto-idle self-chat -------------------------------------------------
 // When Megan stops typing for a while, Eva keeps talking to herself in pair
@@ -635,12 +636,17 @@ async function runOneCycle(convId: number): Promise<{ ok: boolean; label?: "eva"
 // difference being whether voice anchoring was applied.
 async function runOnePairCycle(): Promise<{ ok: boolean }> {
   let prompt: string | null = null;
-  if (Math.random() < 0.5) {
-    prompt = await generateMetaPrompt();
+  // Try a few times to pick a non-Megan-fact prompt — those require
+  // real-world grounding that the self-train loop can't provide, and
+  // letting Eva auto-answer them just feeds the training set
+  // confabulated "Megan-isms" (see Megan-fact grounding rules).
+  for (let i = 0; i < 5; i++) {
+    let candidate: string | null = null;
+    if (Math.random() < 0.5) candidate = await generateMetaPrompt();
+    if (!candidate) candidate = SERVER_PROMPT_POOL[Math.floor(Math.random() * SERVER_PROMPT_POOL.length)];
+    if (!isMeganFactPrompt(candidate)) { prompt = candidate; break; }
   }
-  if (!prompt) {
-    prompt = SERVER_PROMPT_POOL[Math.floor(Math.random() * SERVER_PROMPT_POOL.length)];
-  }
+  if (!prompt) return { ok: false }; // 5 in a row were Megan-fact; skip this cycle
 
   const exemplars = await getVoiceExemplars(5);
   const anchored = buildVoiceAnchoredPrompt(prompt, exemplars);
@@ -688,20 +694,11 @@ async function runOnePairCycle(): Promise<{ ok: boolean }> {
   let autoPick: "a" | "b" | null = null;
   let autoConfidence = 0;
 
-  // Hard gate: if the prompt asks Eva to assert a real-world fact about
-  // Megan (what Megan says, wears, smells like, worries about, etc.),
-  // the voice filter cannot validate it — sounding like Eva ≠ being
-  // true about Megan. Force these to the review queue so Megan tags
-  // them by hand instead of letting Eva confabulate a "Megan-ism" and
-  // get high auto-confidence on it just because it stylistically fits.
-  // This is the "I'm in. You're in. Let's go." failure mode — Eva
-  // invented a phrase Megan never said and the tagger waved it through.
-  const isMeganFactPrompt = /\bmegan\b/i.test(prompt) && /\b(say|said|says|saying|wear|wearing|wore|smell|sound|voice|worry|worries|need|needs|do|does|did|like|likes|hate|hates|think|thinks|know|knows|remember|remembers|tell|tells|told|favorite|believes?|feels?)\b/i.test(prompt);
-
-  if (isMeganFactPrompt) {
-    // autoPick stays null → preferred=null → review queue.
-    // Skip both the bootstrap and mature branches below.
-  } else if (profile.corpusSize < VOICE_PROFILE_MIN_CORPUS) {
+  // Note: Megan-fact prompts are filtered out at the top of this function
+  // so they never reach the scoring stage — see the prompt-selection loop
+  // above. The voice filter can't validate real-world claims about Megan,
+  // so we don't let Eva auto-answer them at all.
+  if (profile.corpusSize < VOICE_PROFILE_MIN_CORPUS) {
     // Bootstrap phase: not enough human-confirmed data to trust the voice
     // gate yet. Fall back to detector-only picking so the loop still
     // produces auto-tagged pairs for Megan to review.
