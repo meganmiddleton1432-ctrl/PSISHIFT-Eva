@@ -1,13 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:51:27.684Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1318
-  },
-  {
     "timestamp": "2026-02-13T16:51:32.787Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +390,13 @@
     "reason": "Extremely low mood (-18.1%) — refusing all action requests",
     "mood": -0.18079273956638653,
     "maturity": 0.6416999999999999
+  },
+  {
+    "timestamp": "2026-05-28T02:24:32.648Z",
+    "request": "What was the ASCII art you were trying to send, Eva?",
+    "decision": "refuse",
+    "reason": "Extremely low mood (-14.0%) — refusing all action requests",
+    "mood": -0.13972496978762575,
+    "maturity": 0.6433
   }
 ]
