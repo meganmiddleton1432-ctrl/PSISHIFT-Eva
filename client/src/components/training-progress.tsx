@@ -175,6 +175,25 @@ export function TrainingProgress() {
   });
   const nextPair = nextPairData?.pair ?? null;
 
+  // A/B side randomization: roughly half of pairs display with their A/B
+  // sides swapped so Megan's position bias (audit showed 82% A-wins) can't
+  // accumulate. Stable per pair via id parity — same pair always renders
+  // the same way across refetches, but different pairs alternate.
+  //
+  // Display layer only: when `flip` is true, "Reply A" on screen is the
+  // pair's stored replyB and vice versa. Click handlers translate back to
+  // the canonical storage side before the mutation fires.
+  const flip = nextPair ? nextPair.id % 2 === 1 : false;
+  const displayA = nextPair ? (flip ? nextPair.replyB : nextPair.replyA) : "";
+  const displayB = nextPair ? (flip ? nextPair.replyA : nextPair.replyB) : "";
+  // Map a clicked display-side ("a"|"b") back to the stored canonical side.
+  const toCanonical = (clicked: "a" | "b"): "a" | "b" => flip ? (clicked === "a" ? "b" : "a") : clicked;
+  // Map a canonical stored side ("a"|"b") to its display label for banners.
+  const canonicalToDisplay = (stored: "a" | "b"): "A" | "B" => {
+    const displayed = flip ? (stored === "a" ? "b" : "a") : stored;
+    return displayed === "a" ? "A" : "B";
+  };
+
   const prefMut = useMutation({
     mutationFn: async ({ id, preferred }: { id: number; preferred: "a" | "b" | "both_bad" | "both_good" }) => {
       return apiRequest("POST", `/api/dpo-pairs/${id}/preference`, { preferred });
@@ -462,15 +481,17 @@ export function TrainingProgress() {
                     Q: {nextPair.prompt}
                   </div>
                   {/* Eva's auto-pick banner. Shown when she has already tagged this pair
-                      and is waiting for Megan to confirm or override. */}
-                  {nextPair.autoTagged && nextPair.preferred && (
+                      and is waiting for Megan to confirm or override. The displayed
+                      side label is translated through canonicalToDisplay so flipping
+                      doesn't mislead about which on-screen side Eva picked. */}
+                  {nextPair.autoTagged && (nextPair.preferred === "a" || nextPair.preferred === "b") && (
                     <div
                       className="text-[9.5px] px-1.5 py-1 rounded bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-300 flex items-center gap-1"
                       data-testid="dpo-auto-tag-banner"
                     >
                       <Sparkles className="h-2.5 w-2.5 shrink-0" />
                       <span>
-                        Eva picked <strong>{nextPair.preferred === "a" ? "A" : "B"}</strong>
+                        Eva picked <strong>{canonicalToDisplay(nextPair.preferred)}</strong>
                         {nextPair.autoConfidence !== null && nextPair.autoConfidence > 0 && (
                           <> · confidence {nextPair.autoConfidence}</>
                         )}
@@ -478,28 +499,28 @@ export function TrainingProgress() {
                       </span>
                     </div>
                   )}
-                  <div className={`rounded border p-1.5 ${nextPair.autoTagged && nextPair.preferred === "a" ? "border-amber-500/40 bg-amber-500/[0.04]" : "border-foreground/15 bg-foreground/[0.02]"}`}>
+                  <div className={`rounded border p-1.5 ${nextPair.autoTagged && (nextPair.preferred === "a" || nextPair.preferred === "b") && canonicalToDisplay(nextPair.preferred) === "A" ? "border-amber-500/40 bg-amber-500/[0.04]" : "border-foreground/15 bg-foreground/[0.02]"}`}>
                     <div className="text-[9px] uppercase tracking-wide text-foreground/45 mb-0.5 flex items-center gap-1">
                       Reply A
-                      {nextPair.autoTagged && nextPair.preferred === "a" && <span className="text-amber-700 dark:text-amber-400">· eva's pick</span>}
+                      {nextPair.autoTagged && (nextPair.preferred === "a" || nextPair.preferred === "b") && canonicalToDisplay(nextPair.preferred) === "A" && <span className="text-amber-700 dark:text-amber-400">· eva's pick</span>}
                     </div>
                     <div className="text-[10.5px] text-foreground/85 leading-snug" data-testid="dpo-reply-a">
-                      {nextPair.replyA}
+                      {displayA}
                     </div>
                   </div>
-                  <div className={`rounded border p-1.5 ${nextPair.autoTagged && nextPair.preferred === "b" ? "border-amber-500/40 bg-amber-500/[0.04]" : "border-foreground/15 bg-foreground/[0.02]"}`}>
+                  <div className={`rounded border p-1.5 ${nextPair.autoTagged && (nextPair.preferred === "a" || nextPair.preferred === "b") && canonicalToDisplay(nextPair.preferred) === "B" ? "border-amber-500/40 bg-amber-500/[0.04]" : "border-foreground/15 bg-foreground/[0.02]"}`}>
                     <div className="text-[9px] uppercase tracking-wide text-foreground/45 mb-0.5 flex items-center gap-1">
                       Reply B
-                      {nextPair.autoTagged && nextPair.preferred === "b" && <span className="text-amber-700 dark:text-amber-400">· eva's pick</span>}
+                      {nextPair.autoTagged && (nextPair.preferred === "a" || nextPair.preferred === "b") && canonicalToDisplay(nextPair.preferred) === "B" && <span className="text-amber-700 dark:text-amber-400">· eva's pick</span>}
                     </div>
                     <div className="text-[10.5px] text-foreground/85 leading-snug" data-testid="dpo-reply-b">
-                      {nextPair.replyB}
+                      {displayB}
                     </div>
                   </div>
                   {/* When Eva has auto-picked, surface a one-tap "Confirm" affordance
                       so Megan can rubber-stamp her pick without re-clicking the right
                       A/B button. Override is still just clicking the other side. */}
-                  {nextPair.autoTagged && nextPair.preferred && (
+                  {nextPair.autoTagged && (nextPair.preferred === "a" || nextPair.preferred === "b") && (
                     <button
                       type="button"
                       onClick={() => prefMut.mutate({ id: nextPair.id, preferred: nextPair.preferred as "a" | "b" })}
@@ -507,27 +528,27 @@ export function TrainingProgress() {
                       className="w-full text-[10px] px-1.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200 border border-amber-500/40 font-medium"
                       data-testid="button-confirm-eva-pick"
                     >
-                      Confirm Eva's pick ({nextPair.preferred === "a" ? "A" : "B"})
+                      Confirm Eva's pick ({canonicalToDisplay(nextPair.preferred)})
                     </button>
                   )}
                   <div className="grid grid-cols-2 gap-1 pt-0.5">
                     <button
                       type="button"
-                      onClick={() => prefMut.mutate({ id: nextPair.id, preferred: "a" })}
+                      onClick={() => prefMut.mutate({ id: nextPair.id, preferred: toCanonical("a") })}
                       disabled={prefMut.isPending}
                       className="text-[10px] px-1.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-medium"
                       data-testid="button-prefer-a"
                     >
-                      {nextPair.autoTagged && nextPair.preferred === "b" ? "Override → A" : "A is more Eva"}
+                      {nextPair.autoTagged && (nextPair.preferred === "a" || nextPair.preferred === "b") && canonicalToDisplay(nextPair.preferred) === "B" ? "Override → A" : "A is more Eva"}
                     </button>
                     <button
                       type="button"
-                      onClick={() => prefMut.mutate({ id: nextPair.id, preferred: "b" })}
+                      onClick={() => prefMut.mutate({ id: nextPair.id, preferred: toCanonical("b") })}
                       disabled={prefMut.isPending}
                       className="text-[10px] px-1.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-medium"
                       data-testid="button-prefer-b"
                     >
-                      {nextPair.autoTagged && nextPair.preferred === "a" ? "Override → B" : "B is more Eva"}
+                      {nextPair.autoTagged && (nextPair.preferred === "a" || nextPair.preferred === "b") && canonicalToDisplay(nextPair.preferred) === "A" ? "Override → B" : "B is more Eva"}
                     </button>
                     <button
                       type="button"

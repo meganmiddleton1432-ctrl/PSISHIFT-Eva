@@ -59,3 +59,51 @@ export function resolveModel(requestedModel?: string): string {
   if (useTogether()) return process.env.TOGETHER_MODEL!;
   return requestedModel || (useGrok() ? "grok-4-1-fast" : "gpt-4o-mini");
 }
+
+// Together returns 400 "non-serverless model... create a dedicated endpoint"
+// when a fine-tune isn't deployed live. Detect that and fall back to a known
+// serverless base model so chat / autonomous-agent loops keep working.
+// Shared by every code path that hits Together (cloudReply, grok.ts,
+// xai-bridge.ts), so no caller has to remember the fallback logic.
+function isNonServerlessError(err: any): boolean {
+  const msg = String(err?.message ?? err);
+  const innerMsg = String(err?.error?.message ?? "");
+  const code = String(err?.code ?? err?.error?.code ?? "");
+  const status = Number(err?.status ?? 0);
+  return (
+    code === "model_not_available" ||
+    (status === 400 && /non-serverless|dedicated endpoint/i.test(msg + " " + innerMsg)) ||
+    /non-serverless|model_not_available|dedicated endpoint/i.test(msg + " " + innerMsg)
+  );
+}
+
+export function getTogetherFallbackModel(): string {
+  return process.env.TOGETHER_FALLBACK_MODEL || "Qwen/Qwen2.5-7B-Instruct-Turbo";
+}
+
+/**
+ * Wrap a chat.completions.create call so that — when the configured Together
+ * model is a non-serverless fine-tune that isn't deployed as a dedicated
+ * endpoint — we automatically retry once against TOGETHER_FALLBACK_MODEL.
+ * Pass the same params you'd pass to client.chat.completions.create; the
+ * model field will be replaced with the fallback on retry.
+ *
+ * For non-Together providers (Grok, GPT) this is a no-op pass-through.
+ * Returns the OpenAI SDK ChatCompletion response object directly.
+ */
+export async function togetherSafeChat<T extends { model: string }>(
+  client: OpenAI,
+  params: T,
+  reqOpts?: { signal?: AbortSignal },
+): Promise<any> {
+  try {
+    return await client.chat.completions.create(params as any, reqOpts);
+  } catch (err: any) {
+    if (useTogether() && isNonServerlessError(err)) {
+      const fallback = getTogetherFallbackModel();
+      console.warn(`[Together] ${params.model} is non-serverless — falling back to ${fallback}.`);
+      return await client.chat.completions.create({ ...params, model: fallback } as any, reqOpts);
+    }
+    throw err;
+  }
+}

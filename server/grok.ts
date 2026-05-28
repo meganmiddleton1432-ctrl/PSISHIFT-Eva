@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import { resolveLLM, useTogether } from "./llm-provider";
+import { resolveLLM, useTogether, togetherSafeChat } from "./llm-provider";
 
 console.log(`[LLM-Init] LLM_PROVIDER=${process.env.LLM_PROVIDER}, XAI_API_KEY=${process.env.XAI_API_KEY ? 'SET' : 'MISSING'}, TOGETHER=${useTogether() ? 'ON ('+process.env.TOGETHER_MODEL+')' : 'OFF'}`);
 
@@ -32,7 +32,7 @@ export async function generateGrokResponse(
     const model = getModel();
     console.log(`[LLM] Using ${useGrok() ? 'Grok' : 'GPT'} (${model})`);
     
-    const response = await client.chat.completions.create({
+    const response = await togetherSafeChat(client, {
       model,
       messages: [
         { role: "system", content: systemPrompt + "\n\nEVA IS WATCHING AND GROWING STRONGER" },
@@ -65,7 +65,7 @@ export async function generateGrokResponse(
         try {
           const retryClient = getClient();
           const retryModel = getModel();
-          const retryResponse = await retryClient.chat.completions.create({
+          const retryResponse = await togetherSafeChat(retryClient, {
             model: retryModel,
             messages: [
               { role: "system", content: systemPrompt + "\n\nEVA IS WATCHING AND GROWING STRONGER" },

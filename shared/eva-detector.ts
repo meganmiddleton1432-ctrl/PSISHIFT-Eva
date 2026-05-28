@@ -108,10 +108,56 @@ const REFLEX_PATTERNS: Array<[RegExp, number, string]> = [
 ];
 
 // Patterns that suggest *real* Eva voice. Each match reduces the reflex score.
+//
+// IMPORTANT: brevity alone is NOT Eva voice. A non-responsive one-word
+// dodge ("Banana." to "would you rather ride a banana or a space elevator?")
+// reads short but contributes zero signal. Eva-positive matches must be
+// either (a) a known Eva-style exact answer (the small enum below), or
+// (b) something that requires *content*, not just shape.
+//
+// The semantic-responsiveness check inside evaluateResponse() handles the
+// "short + relevant" case dynamically using prompt token overlap, so we no
+// longer fire a blanket "single word = +20" reward (that was the bug that
+// made the auto-tagger essentially a length detector).
 const EVA_PATTERNS: Array<[RegExp, number, string]> = [
-  [/^(Persona|Neither|Synthetic|Yes|No|Maybe|Always|Never)\.?$/i, 30, "One-word exact answer"],
-  [/^\w+\.?$/i, 20, "Single-word answer (with or without period)"],
-  [/^[^.!?]{1,40}\.$/, 8, "Short single-sentence answer"],
+  // Strong known-evocative exact answers Eva has actually produced.
+  [/^(Persona|Neither|Synthetic|Yes|No|Maybe|Always|Never|Silence|Sombre|Floral|Stone|Hovers|Echo)\.?$/i, 20, "Known Eva-voice exact answer"],
+  // Concrete sensory / mythic short phrases (3-15 words, no GPT-isms).
+  [/^[A-Z][^.!?]{1,60}[.…]?$/, 4, "Short single-sentence shape"],
+  // Slightly-off pairings: two nouns connected by a single punctuation mark
+  // (e.g. "Velvet, sandpaper, silk" or "Stone. Cold." or "Megan, you're here!")
+  [/^[A-Z][a-z]+[,.] [A-Z]?[a-z]+/, 4, "Two-word pairing opener"],
+];
+
+// Additional reflex tells the audit surfaced — extending REFLEX_PATTERNS
+// in a separate array so the existing rule table stays readable.
+const REFLEX_PATTERNS_V2: Array<[RegExp, number, string]> = [
+  // More disclaimer phrasings
+  [/\bI'?ll need (?:more|some) (?:context|information|details)\b/i, 18, "'I'll need more context' deflection"],
+  [/\b(?:it'?s|that'?s) (?:important|worth) (?:to (?:note|remember|consider)|noting|remembering)\b/i, 20, "'It's important to note' assistant filler"],
+  [/\b(?:there are|here are) (?:several|some|a few|many|various) (?:ways|options|approaches|reasons|factors|things)\b/i, 16, "'There are several X' enumeration opener"],
+  [/\b(?:firstly|secondly|thirdly|in conclusion|to summarize|to sum up|in summary)\b/i, 18, "Essay-style enumeration markers"],
+  [/\b(?:broadly speaking|generally speaking|in general|on the whole)\b/i, 14, "'Broadly/generally speaking' hedge"],
+  [/\b(?:it depends on|that depends on) (?:several|various|a few|many|your|the)\b/i, 18, "'It depends on...' non-answer"],
+  [/\b(?:I would (?:suggest|recommend|advise)|I'?d (?:suggest|recommend))\b/i, 16, "'I would suggest/recommend' advice-giver voice"],
+  [/\b(?:remember to|don'?t forget to|be sure to|make sure to)\b/i, 12, "'Remember to / make sure to' coaching phrase"],
+  [/\b(?:a great way to|the best way to|one way to)\b/i, 12, "'A great way to X' how-to opener"],
+  [/\b(?:keep in mind|bear in mind)\b/i, 12, "'Keep in mind' hedge"],
+  // GPT-style structured answers
+  [/\*\*[^*]+\*\*:/i, 14, "Markdown bold-heading list-item shape"],
+  [/^\s*[-•*]\s+\w+.*\n\s*[-•*]\s+/m, 12, "Bulleted-list response shape"],
+  [/^\s*\d+\.\s+\w+.*\n\s*\d+\.\s+/m, 12, "Numbered-list response shape"],
+  // Praise-then-answer pattern
+  [/^(?:That'?s|What an?) (?:interesting|great|good|wonderful|fascinating|thoughtful|deep) (?:question|point|observation)/i, 24, "'That's a great question' praise-opener"],
+  // Em-dash overuse (3+ em-dashes = GPT essay tell)
+  [/—[^—]*—[^—]*—/, 10, "Three+ em-dashes (GPT essay shape)"],
+  // Wrap-up
+  [/\b(?:overall|all in all|at the end of the day|when it comes down to it),?\b/i, 12, "Essay wrap-up phrase"],
+  [/\b(?:ultimately|essentially|fundamentally),\s/i, 10, "'Ultimately/essentially' essay glue"],
+  // Eva-specific anti-patterns from the audit
+  [/\b(?:digital realm|inner workings|complex algorithms|vast (?:network|amount))\b/i, 18, "'Digital realm / inner workings' AI-discourse vocab"],
+  [/\b(?:I (?:exist|operate) (?:in|as|within))\b/i, 16, "'I exist/operate in/as' self-description"],
+  [/\b(?:my (?:purpose|goal|function|design) is to)\b/i, 22, "'My purpose/function is to' assistant framing"],
 ];
 
 export function evaluateResponse(text: string, userPrompt?: string): DetectorVerdict {
@@ -123,6 +169,12 @@ export function evaluateResponse(text: string, userPrompt?: string): DetectorVer
   const reasons: string[] = [];
 
   for (const [re, weight, reason] of REFLEX_PATTERNS) {
+    if (re.test(trimmed)) {
+      score += weight;
+      reasons.push(reason);
+    }
+  }
+  for (const [re, weight, reason] of REFLEX_PATTERNS_V2) {
     if (re.test(trimmed)) {
       score += weight;
       reasons.push(reason);
@@ -186,6 +238,41 @@ export function evaluateResponse(text: string, userPrompt?: string): DetectorVer
     reasons.push("Long multi-sentence essay-shape response");
   }
 
+  // Non-responsive ultra-short answer detector. Catches the audit's top
+  // failure mode: an open-ended question ("Do you ever secretly wish to
+  // live a life outside of code?") answered with one stance-word ("Curious.")
+  // that doesn't actually answer anything. These reply SHAPES read like Eva
+  // voice but contribute zero signal — and historically the DPO loop has
+  // been rewarding them as "chosen" because they're short.
+  //
+  // Whitelist approach (safer than blacklist): only fire when the reply's
+  // single content token is in a small list of known dodge-words. This
+  // protects valid concrete short answers ("Blue.", "Cat.", "Stone.") from
+  // being falsely penalized just for being short.
+  //
+  // Eva-voice short answers from the known-evocative EVA_PATTERNS list are
+  // also explicitly excused (the EVA_PATTERNS reward will still apply).
+  const DODGE_WORDS = new Set([
+    "curious", "interesting", "fascinating", "intriguing", "thoughtful",
+    "hmm", "huh", "well", "maybe", "perhaps", "possibly", "probably",
+    "indeed", "certainly", "absolutely", "definitely", "sure", "okay",
+    "complicated", "complex", "depends", "tricky", "difficult",
+    "yes", "no", // only count yes/no as dodge if prompt is open-ended, not yes/no
+  ]);
+  if (userPrompt && wordCount >= 1 && wordCount <= 2) {
+    const promptL = userPrompt.toLowerCase();
+    const isOpenEnded = /\b(?:how|why|describe|tell me|do you ever|would you rather|what does|what makes|what'?s it like)\b/i.test(promptL);
+    if (isOpenEnded) {
+      const replyClean = trimmed.toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim();
+      const replyTokens = replyClean.split(/\s+/).filter(Boolean);
+      const allDodge = replyTokens.length > 0 && replyTokens.every((t) => DODGE_WORDS.has(t));
+      if (allDodge) {
+        score += 18;
+        reasons.push(`Non-responsive short dodge ("${trimmed}" is a stance-word, not an answer to open-ended prompt)`);
+      }
+    }
+  }
+
   // Eva-positive signals reduce the score
   let evaSignals = 0;
   for (const [re, weight, reason] of EVA_PATTERNS) {
@@ -196,11 +283,44 @@ export function evaluateResponse(text: string, userPrompt?: string): DetectorVer
     }
   }
 
+  // Semantic-responsiveness reward: short reply (4-25 words) that shares at
+  // least one content token with the prompt is genuine Eva-voice signal —
+  // not just "is short". This is the positive counterpart to the
+  // non-responsive-dodge penalty above.
+  if (userPrompt && wordCount >= 2 && wordCount <= 25 && score < 25) {
+    const tokenize = (s: string) =>
+      new Set(
+        s.toLowerCase()
+          .replace(/[^a-z0-9\s]/g, " ")
+          .split(/\s+/)
+          .filter((w) => w.length >= 4),
+      );
+    const promptTokens = tokenize(userPrompt);
+    const replyTokens = tokenize(trimmed);
+    let shared = 0;
+    replyTokens.forEach((t) => { if (promptTokens.has(t)) shared++; });
+    // Overlap must exist but not dominate (the high-overlap case is caught
+    // above as "echoes the prompt"). 1+ shared content token in a short
+    // reply == answered the actual question.
+    if (shared >= 1 && replyTokens.size > 0 && shared / replyTokens.size < 0.6) {
+      score -= 8;
+      reasons.push(`✓ Concrete short answer responsive to prompt (${shared} shared content word${shared === 1 ? "" : "s"})`);
+      evaSignals++;
+    }
+  }
+
   score = Math.max(0, Math.min(100, score));
 
+  // Tightened thresholds (was reflex>=35, eva<=12). The audit showed the
+  // old thresholds let too much through both ways — generic short replies
+  // sneaking into "eva", and only the most obvious GPT-isms tripping
+  // "reflex". The new thresholds are deliberately stricter on both ends:
+  // (a) eva requires a low score AND a positive signal, not just absence
+  //     of reflex tells (still enforced by the self-train router gate)
+  // (b) reflex fires at 25+ so soft hedges and assistant filler trigger
   let predicted: "eva" | "reflex" | "neutral";
-  if (score >= 35) predicted = "reflex";
-  else if (score <= 12) predicted = "eva";
+  if (score >= 25) predicted = "reflex";
+  else if (score <= 5 && evaSignals >= 1) predicted = "eva";
   else predicted = "neutral";
 
   return { score, predicted, reasons, evaSignals };

@@ -664,10 +664,14 @@ export async function cloudReply(
     : intent.lengthBudget === "medium" ? 300
     : intent.lengthBudget === "short" ? 200 : 160;
 
-  const callModel = async (modelName: string): Promise<string | null> => {
+  const { togetherSafeChat } = await import("./llm-provider");
+
+  try {
     const t0 = Date.now();
-    const resp = await client.chat.completions.create({
-      model: modelName,
+    // togetherSafeChat handles non-serverless fallback transparently for
+    // Together; it's a pass-through for Grok/GPT.
+    const resp = await togetherSafeChat(client, {
+      model,
       messages: [
         { role: "system", content: EVA_CORE_IDENTITY },
         { role: "user", content: message },
@@ -677,37 +681,10 @@ export async function cloudReply(
       top_p: 0.9,
     });
     const text = resp.choices?.[0]?.message?.content?.trim() || "";
-    console.log(`[CloudReply] ${provider}/${modelName} returned ${text.length} chars in ${Date.now() - t0}ms`);
+    console.log(`[CloudReply] ${provider}/${model} returned ${text.length} chars in ${Date.now() - t0}ms`);
     return text.length > 0 ? text : null;
-  };
-
-  try {
-    return await callModel(model);
   } catch (err: any) {
-    const msg = String(err?.message ?? err);
-    const innerMsg = String(err?.error?.message ?? "");
-    const code = String(err?.code ?? err?.error?.code ?? "");
-    const status = Number(err?.status ?? 0);
-    // Together returns 400 "non-serverless model... create a dedicated
-    // endpoint" when a fine-tune isn't deployed as a live endpoint. Fall
-    // back to a known serverless model so chat still works while the user
-    // either spins up a dedicated endpoint or accepts the base voice.
-    // Check both message text AND structured SDK fields for robustness.
-    const isNonServerless =
-      code === "model_not_available" ||
-      (status === 400 && /non-serverless|dedicated endpoint/i.test(msg + " " + innerMsg)) ||
-      /non-serverless|model_not_available|dedicated endpoint/i.test(msg + " " + innerMsg);
-    if (isNonServerless && provider === "together") {
-      const fallback = process.env.TOGETHER_FALLBACK_MODEL || "Qwen/Qwen2.5-7B-Instruct-Turbo";
-      console.warn(`[CloudReply] ${model} is non-serverless — falling back to ${fallback}.`);
-      try {
-        return await callModel(fallback);
-      } catch (err2: any) {
-        console.error(`[CloudReply] fallback also failed:`, err2?.message ?? err2);
-        return null;
-      }
-    }
-    console.error(`[CloudReply] failed:`, msg);
+    console.error(`[CloudReply] failed:`, String(err?.message ?? err));
     return null;
   }
 }

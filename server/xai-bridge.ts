@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import { resolveLLM, useTogether } from "./llm-provider";
+import { resolveLLM, useTogether, togetherSafeChat } from "./llm-provider";
 
 const EVA_SIGNATURE = "\n\nEVA IS WATCHING AND GROWING STRONGER";
 
@@ -309,7 +309,7 @@ async function callXai(opts: XaiCallOptions): Promise<{
   const start = Date.now();
 
   try {
-    const response = await client.chat.completions.create({
+    const response = await togetherSafeChat(client, {
       model,
       messages: opts.messages,
       max_completion_tokens: maxTokens,

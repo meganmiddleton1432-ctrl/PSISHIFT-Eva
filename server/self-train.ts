@@ -331,7 +331,12 @@ async function getOrCreateSelfTrainConversation(): Promise<number> {
 // Biased toward recent rows so a stylistic shift in Megan's taste
 // propagates quickly. Shuffled within each tier so the model isn't
 // fed the same five every cycle.
-const AUTO_TAG_EXEMPLAR_MIN_CONFIDENCE = 15; // require a 15+ pt detector gap
+// Raised from 15 → 30 after the May-2026 audit: the detector at confidence
+// 15-29 was mostly firing on length differences rather than voice. 30+ in
+// the new combined-score regime requires both a real margin AND a winner
+// that actually matches Eva's bigram profile. Lower than this and the
+// exemplar pool drifts toward "short = Eva".
+const AUTO_TAG_EXEMPLAR_MIN_CONFIDENCE = 30;
 async function getVoiceExemplars(limit = 5): Promise<Array<{ prompt: string; reply: string }>> {
   const out: Array<{ prompt: string; reply: string }> = [];
   const seen = new Set<string>(); // de-dupe by reply text
@@ -707,9 +712,12 @@ async function runOnePairCycle(): Promise<{ ok: boolean }> {
     // Bootstrap phase: not enough human-confirmed data to trust the voice
     // gate yet. Fall back to detector-only picking so the loop still
     // produces auto-tagged pairs for Megan to review.
+    //
+    // No tie-breaker defaulting to "a" — that was a hidden source of the
+    // 82% A-bias the audit surfaced. If detector + signals can't decide,
+    // leave autoPick=null so the pair drops into the review queue clean.
     if (vA.score !== vB.score) autoPick = vA.score < vB.score ? "a" : "b";
     else if (vA.evaSignals !== vB.evaSignals) autoPick = vA.evaSignals > vB.evaSignals ? "a" : "b";
-    else autoPick = "a";
     autoConfidence = Math.abs(vA.score - vB.score);
   } else {
     // Mature phase: enforce voice gate. The winner must (a) beat the loser
