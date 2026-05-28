@@ -1,0 +1,12 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "episodic",
+    "content": "savefb-test-1779972748278-zqsis-memory",
+    "importance": 0.4,
+    "keywords": [],
+    "metadata": {}
+  },
+  "savedAt": "2026-05-28T12:52:28.307Z",
+  "reason": "simulated outage"
+}
