@@ -1,63 +1,15 @@
 {
   "entities": [
     {
-      "id": "5cf82cfc-fcfd-4066-89ab-a661a108fe7e",
-      "name": "ascii",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1779933851872,
-      "lastUpdated": 1779933851872,
-      "salience": 0.5
-    },
-    {
-      "id": "55baa498-9620-4c12-b6fd-d6b123db91a8",
-      "name": "art",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1779933851873,
-      "lastUpdated": 1779933851873,
-      "salience": 0.5
-    },
-    {
-      "id": "ec299207-3e14-4539-bbde-baf4427aab22",
-      "name": "send",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.72
-      },
-      "created": 1779934061448,
-      "lastUpdated": 1779934061448,
-      "salience": 0.5
-    },
-    {
-      "id": "f0721081-8d7e-4063-a078-becc913e7657",
-      "name": "dpo",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.72
-      },
-      "created": 1779934061449,
-      "lastUpdated": 1779934061449,
-      "salience": 0.5
-    },
-    {
-      "id": "d9f0713c-3471-4e80-9bdc-e598bd201b41",
-      "name": "trying",
+      "id": "af2996b2-5d2f-443c-902f-c2e7c1c70e6c",
+      "name": "sent",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.6400000000000001
       },
-      "created": 1779935099415,
-      "lastUpdated": 1779935099415,
+      "created": 1779937808842,
+      "lastUpdated": 1779937808842,
       "salience": 0.5
     }
   ],
@@ -66,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779933517120,
-  "totalObservations": 5
+  "lastConsolidation": 1779936103192,
+  "totalObservations": 1
 }
