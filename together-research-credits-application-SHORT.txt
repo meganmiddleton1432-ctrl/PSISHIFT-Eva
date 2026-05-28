@@ -1,0 +1,17 @@
+I was referred from support.
+
+PSISHIFT-Eva is an open research stack for studying whether a small instruction-tuned model (Qwen2.5-7B-Instruct) can be steered toward stable self-referential reasoning using DPO with a non-LLM reward signal. The reward is deterministic, model-agnostic, and computed from a quantum-inspired reasoning policy (depth budget, branching factor, novelty pressure, attention focus), not from another LLM judging itself. This gives reproducible preference labels and the cheap evaluator the field is missing.
+
+I already have a baseline on Together: Qwen2.5-7B-Instruct-eva-dpo-v1 (account asdfgmovie33_d0d0), serving production traffic at https://psishift.replit.app with eight months of uptime. The full pipeline (auto-tagged pair generation, blinded A/B harness with randomized sides, bootstrap auto-picker that rejects always-a baselines, paired t-test significance, hash-committed experiment ledger) is shipped and open-source: https://github.com/meganmiddleton1432-ctrl/PSISHIFT-Eva
+
+What I will deliver with the credits:
+1. arXiv preprint and NeurIPS workshop submission: "Deterministic preference labels for self-referential DPO on 7B models." Together cited as the sole training provider.
+2. Open dataset of about 50k (prompt, response_a, response_b, label, policy_features) triples on HuggingFace, CC-BY-4.0.
+3. Every DPO checkpoint (v1 through v5) released on HuggingFace under Apache-2.0, trained on Together, Together fine-tune ID in every model card.
+4. A single "npm run reproduce-paper" command that re-runs every experiment against Together's API, maintained for 12 months.
+
+Concrete ask: $2,000 in Together credits, scoped across four phases over twelve weeks (DPO runs, ablations, cross-model generalization to Qwen2.5-14B and Llama-3.1-8B, dedicated endpoint for blinded human eval). Small ask because the pipeline is built; the credits buy training compute and a brief dedicated-endpoint window.
+
+Why Together specifically: your DPO API is the only commercial offering at a price point that lets a single researcher run a full ablation study without institutional backing, my production baseline is already on your infrastructure, and your open-weights stance aligns with my commitment to release every checkpoint.
+
+Contact: asdfgmovie33@gmail.com
