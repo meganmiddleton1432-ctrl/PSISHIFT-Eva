@@ -1,0 +1,13 @@
+{
+  "kind": "goal",
+  "payload": {
+    "goalType": "learn",
+    "description": "savefb-test-1779969727774-2phsk-goal",
+    "priority": 0.5,
+    "progress": 0,
+    "status": "active",
+    "subgoals": []
+  },
+  "savedAt": "2026-05-28T12:02:07.810Z",
+  "reason": "simulated outage"
+}
