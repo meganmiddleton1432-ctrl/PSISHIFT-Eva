@@ -5,3 +5,4 @@
 - [Eva detector tuning](eva-detector-tuning.md) — brevity rewards must be conditioned on prompt-token overlap, or the DPO loop collapses to one-word non-responsive dodges. A/B renderer must randomize sides; bootstrap auto-picker must not default to "a" on ties.
 - [Don't download multi-GB models on ephemeral prod](local-model-prod-disk.md) — CloudRun deploys ENOSPC at ~60% on the 4.7GB Qwen download; gate ensureLocalModel + chat fast-path on cloud-provider availability.
 - [Eva system prompt assembly](eva-system-prompt-assembly.md) — system message is built inside local-brain (localLLMReply + cloudReply), NOT the chat route; new system context must thread through EvaCognitiveInput.
+- [Local-brain repetition collapse](local-brain-repetition.md) — LlamaChatSession.prompt MUST set repeatPenalty + topK or the DPO LoRA loops into "URAURAURA..."; also regex-reject 12x-fragment loops as a backstop.

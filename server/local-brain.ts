@@ -632,8 +632,28 @@ export async function localLLMReply(
           maxTokens: intent.lengthBudget === "expansive" ? 400 : intent.lengthBudget === "medium" ? 300 : intent.lengthBudget === "short" ? 200 : 120,
           temperature: 0.85,
           topP: 0.9,
+          topK: 40,
+          // Repetition guard: without this the DPO LoRA can collapse into
+          // single-token loops (e.g. "URAURAURA..." or one phrase repeated
+          // forever). penalty 1.18 over the last 256 tokens, plus mild
+          // frequency/presence, is enough to break loops without flattening
+          // her voice.
+          repeatPenalty: {
+            penalty: 1.18,
+            frequencyPenalty: 0.3,
+            presencePenalty: 0.1,
+            lastTokens: 256,
+          },
         });
-        const cleaned = String(reply).trim();
+        let cleaned = String(reply).trim();
+        // Belt-and-suspenders: if the model still produced a degenerate
+        // loop (one short fragment repeated >12 times in a row), drop the
+        // reply and let the caller fall back to cloud.
+        const loopMatch = cleaned.match(/(.{2,40}?)\1{12,}/);
+        if (loopMatch) {
+          console.warn(`[LocalBrain] degenerate repetition detected, fragment="${loopMatch[1]}" x${Math.floor(cleaned.length / loopMatch[1].length)}; rejecting reply`);
+          cleaned = "";
+        }
         console.log(`[LocalBrain] inference complete, raw length=${String(reply).length}, cleaned length=${cleaned.length}`);
         if (cleaned.length === 0) {
           console.log(`[LocalBrain] EMPTY REPLY — raw first 200 chars: "${String(reply).slice(0, 200)}"`);
