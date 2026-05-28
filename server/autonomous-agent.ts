@@ -7062,6 +7062,13 @@ export async function runAgenticLoop(
   }
   const steps: AgentStep[] = [];
   let actionsExecuted = 0;
+  // Per-cycle dedupe: tracks how many times the loop has tried the exact
+  // same (tool, params) combo this cycle. After REPEAT_LIMIT attempts at
+  // the same combo, we abort the cycle instead of burning more LLM tokens
+  // on a stuck pattern (e.g. proposing the same blocked tweet five times
+  // in a row when the X duplicate-filter keeps rejecting it).
+  const REPEAT_LIMIT = 3;
+  const seenActionCounts = new Map<string, number>();
   let lastNextCycleMs: number | undefined;
   const toolsUsedThisLoop = new Set<string>();
   
@@ -7132,7 +7139,34 @@ export async function runAgenticLoop(
       
       if (parsed.action) {
         step.action = parsed.action;
-        
+
+        // Stuck-pattern guard: if the LLM has proposed this exact (tool,
+        // params) combination REPEAT_LIMIT times this cycle, stop. The
+        // outcome won't change and we'd just burn more Together tokens
+        // re-asking the same question. Record an honest failure for the
+        // policy buffer so next cycle tightens verification.
+        let actionKey: string;
+        try {
+          actionKey = `${parsed.action.tool}::${JSON.stringify(parsed.action.params ?? {})}`;
+        } catch {
+          actionKey = `${parsed.action.tool}::<unserializable>`;
+        }
+        const prevCount = seenActionCounts.get(actionKey) ?? 0;
+        if (prevCount >= REPEAT_LIMIT) {
+          console.warn(`[AutonomousLoop] Stuck-pattern abort: "${parsed.action.tool}" with identical params attempted ${prevCount + 1} times this cycle. Ending cycle early.`);
+          step.observation = `Stuck-pattern abort: same ${parsed.action.tool} call attempted ${prevCount + 1} times this cycle.`;
+          steps.push(step);
+          recordPolicyOutcome(reasoningPolicy, false, actionsExecuted, toolsUsedThisLoop.size, Array.from(toolsUsedThisLoop));
+          return {
+            steps,
+            finalThought: `Stuck on repeated ${parsed.action.tool} call. Ending cycle.`,
+            actionsExecuted,
+            completed: false,
+            nextCycleMs: lastNextCycleMs,
+          };
+        }
+        seenActionCounts.set(actionKey, prevCount + 1);
+
         // Execute the tool
         const tool = TOOL_MAP.get(parsed.action.tool);
         if (tool) {
