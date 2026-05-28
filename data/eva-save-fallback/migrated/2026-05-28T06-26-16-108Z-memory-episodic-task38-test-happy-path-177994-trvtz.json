@@ -1,0 +1,14 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "episodic",
+    "content": "TASK38-TEST: happy path 1779949576108",
+    "importance": 0.5,
+    "keywords": [
+      "task38",
+      "happy"
+    ]
+  },
+  "savedAt": "2026-05-28T06:26:16.108Z",
+  "reason": "db-marked-unhealthy"
+}

@@ -8,3 +8,4 @@
 - [Eva system prompt assembly](eva-system-prompt-assembly.md) — system message is built inside local-brain (localLLMReply + cloudReply), NOT the chat route; new system context must thread through EvaCognitiveInput.
 - [Local-brain repetition collapse](local-brain-repetition.md) — LlamaChatSession.prompt MUST set repeatPenalty + topK or the DPO LoRA loops into "URAURAURA..."; also regex-reject 12x-fragment loops as a backstop.
 - [npm overrides gotchas](npm-overrides-gotchas.md) — `>=` overrides don't force-bump existing installs; overriding a direct dep's range throws EOVERRIDE; always wipe node_modules + lockfile after editing.
+- [Eva save-fallback](eva-save-fallback.md) — Eva persistence (memory/knowledge/action/chat) goes through saveWithFallback; on DB outage writes to data/eva-save-fallback/ + reconciler replays on reconnect. Never use raw db.insert for these kinds.

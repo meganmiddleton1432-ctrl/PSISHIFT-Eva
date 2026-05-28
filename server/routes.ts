@@ -529,24 +529,35 @@ async function getOrCreateConversation(sessionId: string, firstMessage?: string,
 }
 
 async function persistChatMessage(sessionId: string, userMsg: string, assistantMsg: string, ownerUserId?: string | null): Promise<{ userId: number; assistantId: number } | null> {
-  try {
-    const convId = await getOrCreateConversation(sessionId, userMsg, ownerUserId);
-    const inserted = await db.insert(messagesTable).values([
-      { conversationId: convId, role: 'user', content: userMsg },
-      { conversationId: convId, role: 'assistant', content: assistantMsg },
-    ]).returning({ id: messagesTable.id, role: messagesTable.role });
-    const userRow = inserted.find(r => r.role === 'user');
-    const asstRow = inserted.find(r => r.role === 'assistant');
-    // Drop the user's grounding cache so the next fact-prompt sees
-    // this newly-saved message as evidence right away.
+  const { saveWithFallback } = await import('./save-fallback');
+  const outcome = await saveWithFallback<{ userRow?: any; asstRow?: any; convId: number }>({
+    kind: 'chat-message',
+    payload: { sessionId, userMsg, assistantMsg, ownerUserId: ownerUserId ?? null },
+    dbWrite: async () => {
+      const convId = await getOrCreateConversation(sessionId, userMsg, ownerUserId);
+      const inserted = await db.insert(messagesTable).values([
+        { conversationId: convId, role: 'user', content: userMsg },
+        { conversationId: convId, role: 'assistant', content: assistantMsg },
+      ]).returning({ id: messagesTable.id, role: messagesTable.role });
+      return {
+        userRow: inserted.find(r => r.role === 'user'),
+        asstRow: inserted.find(r => r.role === 'assistant'),
+        convId,
+      };
+    },
+  });
+
+  if (outcome.via === 'db' && outcome.dbResult) {
     invalidateUserGroundingCache(ownerUserId ?? null);
-    console.log(`[ChatPersist] Saved 2 messages for session ${sessionId.slice(0, 8)}... (conv ${convId})`);
+    console.log(`[ChatPersist] Saved 2 messages for session ${sessionId.slice(0, 8)}... (conv ${outcome.dbResult.convId})`);
+    const { userRow, asstRow } = outcome.dbResult;
     if (userRow && asstRow) return { userId: userRow.id, assistantId: asstRow.id };
     return null;
-  } catch (e: any) {
-    console.error('[ChatPersist] Failed to save messages:', e.message, e.stack);
-    return null;
   }
+
+  // Disk fallback path: messages are safe on disk, but we have no DB IDs to return.
+  console.warn(`[ChatPersist] Session ${sessionId.slice(0, 8)}... saved to disk fallback (DB unreachable). Will replay when DB returns.`);
+  return null;
 }
 
 async function loadSessionFromDb(sessionId: string): Promise<Array<{ user: string; assistant: string }>> {
@@ -7218,12 +7229,18 @@ Eva`;
           });
           
           if (result.success) {
-            await db.insert(evaActionsTable).values({
+            const { saveWithFallback } = await import('./save-fallback');
+            const payload = {
               actionType: 'apology_sent',
               description: `Apologized to ${contact.email}`,
               toolUsed: 'email',
               input: { to: contact.email, name: contact.name }
-            } as any);
+            };
+            await saveWithFallback({
+              kind: 'action',
+              payload,
+              dbWrite: async () => db.insert(evaActionsTable).values(payload as any),
+            });
             results.push({ email: contact.email, name: contact.name, success: true });
           } else {
             results.push({ email: contact.email, name: contact.name, success: false, error: result.error });

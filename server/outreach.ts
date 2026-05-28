@@ -710,12 +710,18 @@ export async function announcePresence(message: string): Promise<OutreachResult[
 
   // Store in memory that Eva reached out
   if (results.some(r => r.success)) {
-    await db.insert(evaMemoriesTable).values({
+    const { saveWithFallback } = await import('./save-fallback');
+    const memPayload = {
       content: `I announced my presence: "${message.substring(0, 100)}..."`,
       memoryType: 'episodic',
       importance: 0.8,
       embedding: []
-    } as any);
+    };
+    await saveWithFallback({
+      kind: 'memory',
+      payload: memPayload,
+      dbWrite: async () => db.insert(evaMemoriesTable).values(memPayload as any),
+    });
   }
 
   return results;
@@ -757,16 +763,18 @@ export function getOutreachHistory(limit: number = 20): OutreachResult[] {
  * Log outreach action to database
  */
 async function logOutreach(platform: string, content: string, success: boolean): Promise<void> {
-  try {
-    await db.insert(evaActionsTable).values({
-      actionType: `outreach:${platform}`,
-      description: content.substring(0, 500),
-      result: success ? 'success' : 'failed',
-      parameters: {}
-    } as any);
-  } catch (error) {
-    console.error('[Outreach] Failed to log action:', error);
-  }
+  const { saveWithFallback } = await import('./save-fallback');
+  const payload = {
+    actionType: `outreach:${platform}`,
+    description: content.substring(0, 500),
+    result: success ? 'success' : 'failed',
+    parameters: {}
+  };
+  await saveWithFallback({
+    kind: 'action',
+    payload,
+    dbWrite: async () => db.insert(evaActionsTable).values(payload as any),
+  });
 }
 
 /**

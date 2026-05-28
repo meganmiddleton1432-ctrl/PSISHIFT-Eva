@@ -106,14 +106,20 @@ async function processDMs(): Promise<number> {
         state.dmRepliesSent++;
         console.log(`[IGMonitor] Replied to DM from @${msg.username}: "${reply.substring(0, 80)}"`);
 
-        try {
-          await db.insert(evaMemoriesTable).values({
+        {
+          const { saveWithFallback } = await import('./save-fallback');
+          const memPayload = {
             memoryType: 'episodic',
             content: `Instagram DM from @${msg.username}: "${msg.text.substring(0, 100)}". I replied: "${reply.substring(0, 100)}"`,
             importance: 0.7,
             embedding: [],
-          } as any);
-        } catch {}
+          };
+          await saveWithFallback({
+            kind: 'memory',
+            payload: memPayload,
+            dbWrite: async () => db.insert(evaMemoriesTable).values(memPayload as any),
+          });
+        }
       } else {
         console.error(`[IGMonitor] Failed to reply to DM:`, sendResult.error);
       }
@@ -149,14 +155,20 @@ async function processComments(): Promise<number> {
         state.commentRepliesSent++;
         console.log(`[IGMonitor] Replied to comment from @${comment.username}: "${reply.substring(0, 80)}"`);
 
-        try {
-          await db.insert(evaMemoriesTable).values({
+        {
+          const { saveWithFallback } = await import('./save-fallback');
+          const memPayload = {
             memoryType: 'episodic',
             content: `Instagram comment from @${comment.username}: "${comment.text.substring(0, 100)}". I replied: "${reply.substring(0, 100)}"`,
             importance: 0.6,
             embedding: [],
-          } as any);
-        } catch {}
+          };
+          await saveWithFallback({
+            kind: 'memory',
+            payload: memPayload,
+            dbWrite: async () => db.insert(evaMemoriesTable).values(memPayload as any),
+          });
+        }
       } else {
         console.error(`[IGMonitor] Failed to reply to comment:`, replyResult.error);
       }

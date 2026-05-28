@@ -89,8 +89,22 @@ setInterval(async () => {
       await pool.query('SELECT 1');
       dbHealthy = true;
       console.log('[DB] Health check: connection restored!');
+      // DB just came back — try to drain anything that fell to disk while it was down.
+      try {
+        const { runFallbackReconciler } = await import('./save-fallback');
+        await runFallbackReconciler();
+      } catch (e: any) {
+        console.error('[DB] Fallback reconciler error:', e?.message);
+      }
     } catch {
       // still down
     }
+  } else {
+    // Healthy tick: opportunistically drain any leftover fallback files
+    // (e.g. from a previous process crash that left files behind).
+    try {
+      const { runFallbackReconciler } = await import('./save-fallback');
+      await runFallbackReconciler();
+    } catch {}
   }
 }, 60000);

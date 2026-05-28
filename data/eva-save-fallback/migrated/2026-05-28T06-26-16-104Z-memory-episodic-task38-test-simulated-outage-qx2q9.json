@@ -1,0 +1,14 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "episodic",
+    "content": "TASK38-TEST: simulated outage save 1779949576103",
+    "importance": 0.5,
+    "keywords": [
+      "task38",
+      "test"
+    ]
+  },
+  "savedAt": "2026-05-28T06:26:16.105Z",
+  "reason": "db-marked-unhealthy"
+}

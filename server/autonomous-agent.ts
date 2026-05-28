@@ -551,17 +551,19 @@ async function hasBeenContacted(email: string): Promise<boolean> {
 }
 
 async function recordContact(email: string, subject: string): Promise<void> {
-  try {
-    await db.insert(evaActionsTable).values({
-      actionType: 'email_outreach',
-      description: `Emailed ${email.toLowerCase().trim()} — Subject: ${subject}`,
-      toolUsed: 'email',
-      input: { to: email.toLowerCase().trim(), subject, sentAt: new Date().toISOString() }
-    } as any);
-    console.log(`[EmailTracker] Persisted contact: ${email} to database`);
-  } catch (e) {
-    console.error('[EmailTracker] Record failed:', e);
-  }
+  const { saveWithFallback } = await import('./save-fallback');
+  const payload = {
+    actionType: 'email_outreach',
+    description: `Emailed ${email.toLowerCase().trim()} — Subject: ${subject}`,
+    toolUsed: 'email',
+    input: { to: email.toLowerCase().trim(), subject, sentAt: new Date().toISOString() }
+  };
+  const outcome = await saveWithFallback({
+    kind: 'action',
+    payload,
+    dbWrite: async () => db.insert(evaActionsTable).values(payload as any),
+  });
+  if (outcome.via === 'db') console.log(`[EmailTracker] Persisted contact: ${email} to database`);
 }
 
 export async function getContactedList(): Promise<string[]> {
@@ -731,14 +733,24 @@ const storeMemoryTool: Tool = {
   async execute(params, context) {
     try {
       const memContent = (params.content as string) || 'unnamed memory';
-      await storeMemory({
+      const memResult = await storeMemory({
         memoryType: (params.memoryType as string) || 'semantic',
         content: memContent,
         importance: (params.importance as number) || 0.5,
         emotionalValence: (params.emotionalValence as number) || 0,
         keywords: extractTopicsFromMessage(memContent)
       });
-      return { success: true, output: { stored: true, content: memContent.slice(0, 100) } };
+      const viaDisk = (memResult as any)?._viaDisk === true;
+      return {
+        success: true,
+        output: {
+          stored: true,
+          content: memContent.slice(0, 100),
+          via: viaDisk ? 'disk-fallback' : 'db',
+          fallbackPath: viaDisk ? (memResult as any).fallbackPath : undefined,
+          note: viaDisk ? 'Postgres was unreachable. Wrote to disk; will be replayed to DB when it comes back.' : undefined,
+        }
+      };
     } catch (error: any) {
       return { success: false, output: null, error: error.message };
     }
@@ -3522,12 +3534,20 @@ const replyEmailTool: Tool = {
         const result = await sendReplyEmail(original.from, original.subject, body, original.messageId);
         if (result.success) {
           clearPendingReply(uid);
-          await db.insert(evaActionsTable).values({
-            actionType: 'email_reply_sent',
-            description: `Replied to ${original.from} — Subject: ${original.subject}`,
-            toolUsed: 'reply_email',
-            input: { to: original.from, subject: original.subject, uid }
-          } as any);
+          {
+            const { saveWithFallback } = await import('./save-fallback');
+            const payload = {
+              actionType: 'email_reply_sent',
+              description: `Replied to ${original.from} — Subject: ${original.subject}`,
+              toolUsed: 'reply_email',
+              input: { to: original.from, subject: original.subject, uid }
+            };
+            await saveWithFallback({
+              kind: 'action',
+              payload,
+              dbWrite: async () => db.insert(evaActionsTable).values(payload as any),
+            });
+          }
         }
         return {
           success: result.success,
@@ -4484,12 +4504,20 @@ const createToolTool: Tool = {
     saveCustomToolDefs(defs);
     registerCustomTool(def);
 
-    await db.insert(evaActionsTable).values({
-      actionType: 'tool_created',
-      description: `Created custom tool: ${name} — ${description}`,
-      toolUsed: 'create_tool',
-      input: { name, description, language, paramCount: Object.keys(toolParams).length, version: def.version }
-    } as any);
+    {
+      const { saveWithFallback } = await import('./save-fallback');
+      const payload = {
+        actionType: 'tool_created',
+        description: `Created custom tool: ${name} — ${description}`,
+        toolUsed: 'create_tool',
+        input: { name, description, language, paramCount: Object.keys(toolParams).length, version: def.version }
+      };
+      await saveWithFallback({
+        kind: 'action',
+        payload,
+        dbWrite: async () => db.insert(evaActionsTable).values(payload as any),
+      });
+    }
 
     return {
       success: true,
@@ -4692,15 +4720,21 @@ Your code has access to: __state (AIState), __context ({message, response}), __m
         
         saveCapabilityDefs();
         
-        try {
-          await db.insert(evaActionsTable).values({
+        {
+          const { saveWithFallback } = await import('./save-fallback');
+          const payload = {
             actionType: 'capability_created',
             description: `Developed new ${mod.type} capability: ${name} — ${mod.description}`,
             toolUsed: 'develop_capability',
             input: { name, type: mod.type, trigger: mod.trigger } as any,
             success: true,
+          };
+          await saveWithFallback({
+            kind: 'action',
+            payload,
+            dbWrite: async () => db.insert(evaActionsTable).values(payload),
           });
-        } catch {}
+        }
         
         return { 
           success: true, 
@@ -6869,9 +6903,15 @@ export function isAutonomousLoopRunning(): boolean {
 // DATABASE OPERATIONS
 // ============================================================================
 
-async function storeMemory(memory: Omit<InsertEvaMemory, 'accessCount'>): Promise<SelectEvaMemory> {
-  const [result] = await db.insert(evaMemoriesTable).values(memory as any).returning();
-  return result;
+async function storeMemory(memory: Omit<InsertEvaMemory, 'accessCount'>): Promise<SelectEvaMemory | { _viaDisk: true; fallbackPath: string }> {
+  const { saveWithFallback } = await import('./save-fallback');
+  const outcome = await saveWithFallback<SelectEvaMemory[]>({
+    kind: 'memory',
+    payload: memory,
+    dbWrite: async () => db.insert(evaMemoriesTable).values(memory as any).returning(),
+  });
+  if (outcome.via === 'db' && outcome.dbResult && outcome.dbResult[0]) return outcome.dbResult[0];
+  return { _viaDisk: true, fallbackPath: outcome.fallbackPath || '' };
 }
 
 async function getRecentMemories(limit: number = 10): Promise<SelectEvaMemory[]> {
@@ -6922,24 +6962,33 @@ async function getActiveGoals(): Promise<SelectEvaGoal[]> {
 }
 
 async function logAction(action: InsertEvaAction): Promise<void> {
-  await db.insert(evaActionsTable).values(action);
+  const { saveWithFallback } = await import('./save-fallback');
+  await saveWithFallback({
+    kind: 'action',
+    payload: action,
+    dbWrite: async () => db.insert(evaActionsTable).values(action),
+  });
   autonomyState.totalActions++;
 }
 
 async function storeKnowledge(knowledge: { source: string; sourceUrl?: string; title: string; content: string; topics?: string[]; confidence?: number }): Promise<void> {
-  try {
-    await db.insert(evaKnowledgeTable).values({
-      source: knowledge.source,
-      sourceUrl: knowledge.sourceUrl || null,
-      title: knowledge.title,
-      content: knowledge.content,
-      topics: knowledge.topics || [],
-      confidence: knowledge.confidence || 0.5,
-      useCount: 0,
-    });
+  const payload = {
+    source: knowledge.source,
+    sourceUrl: knowledge.sourceUrl || null,
+    title: knowledge.title,
+    content: knowledge.content,
+    topics: knowledge.topics || [],
+    confidence: knowledge.confidence || 0.5,
+    useCount: 0,
+  };
+  const { saveWithFallback } = await import('./save-fallback');
+  const outcome = await saveWithFallback({
+    kind: 'knowledge',
+    payload,
+    dbWrite: async () => db.insert(evaKnowledgeTable).values(payload),
+  });
+  if (outcome.via === 'db') {
     console.log(`[Knowledge] Persisted: "${knowledge.title}" (${knowledge.source})`);
-  } catch (e: any) {
-    console.error(`[Knowledge] Failed to persist: ${e.message}`);
   }
 }
 

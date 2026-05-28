@@ -132,12 +132,18 @@ export async function executeTool(
       case 'learn_url':
         result = await learnFromUrl(params.url);
         if (result.success && result.keyFacts.length > 0) {
-          await db.insert(evaMemoriesTable).values({
+          const { saveWithFallback } = await import('./save-fallback');
+          const memPayload = {
             content: `Learned from ${params.url}: ${result.summary}`,
             memoryType: 'semantic',
             importance: 0.7,
             embedding: []
-          } as any);
+          };
+          await saveWithFallback({
+            kind: 'memory',
+            payload: memPayload,
+            dbWrite: async () => db.insert(evaMemoriesTable).values(memPayload as any),
+          });
         }
         break;
 
@@ -157,15 +163,31 @@ export async function executeTool(
         }
         break;
 
-      case 'store_memory':
-        const [memory] = await db.insert(evaMemoriesTable).values({
+      case 'store_memory': {
+        const { saveWithFallback } = await import('./save-fallback');
+        const memPayload = {
           content: params.content,
           memoryType: params.memoryType || 'semantic',
           importance: params.importance || 0.5,
           embedding: []
-        } as any).returning();
-        result = { stored: true, memoryId: memory.id };
+        };
+        const outcome = await saveWithFallback<any[]>({
+          kind: 'memory',
+          payload: memPayload,
+          dbWrite: async () => db.insert(evaMemoriesTable).values(memPayload as any).returning(),
+        });
+        if (outcome.via === 'db' && outcome.dbResult && outcome.dbResult[0]) {
+          result = { stored: true, memoryId: outcome.dbResult[0].id, via: 'db' };
+        } else {
+          result = {
+            stored: true,
+            via: 'disk-fallback',
+            fallbackPath: outcome.fallbackPath,
+            note: 'Postgres was unreachable. Wrote to disk; will be replayed when DB returns.',
+          };
+        }
         break;
+      }
 
       case 'self_improve':
         const learningResults = await learnFromRecentActions();
@@ -213,13 +235,21 @@ export async function executeTool(
         };
     }
 
-    await db.insert(evaActionsTable).values({
-      actionType: `tool:${tool}`,
-      description: JSON.stringify(params).substring(0, 200),
-      triggeredBy: 'orchestrator',
-      success: true,
-      result: JSON.stringify(result).substring(0, 500)
-    } as any);
+    {
+      const { saveWithFallback } = await import('./save-fallback');
+      const actPayload = {
+        actionType: `tool:${tool}`,
+        description: JSON.stringify(params).substring(0, 200),
+        triggeredBy: 'orchestrator',
+        success: true,
+        result: JSON.stringify(result).substring(0, 500)
+      };
+      await saveWithFallback({
+        kind: 'action',
+        payload: actPayload,
+        dbWrite: async () => db.insert(evaActionsTable).values(actPayload as any),
+      });
+    }
 
     return {
       success: true,
@@ -229,13 +259,21 @@ export async function executeTool(
     };
 
   } catch (error: any) {
-    await db.insert(evaActionsTable).values({
-      actionType: `tool:${tool}`,
-      description: JSON.stringify(params).substring(0, 200),
-      triggeredBy: 'orchestrator',
-      success: false,
-      result: error.message
-    } as any);
+    {
+      const { saveWithFallback } = await import('./save-fallback');
+      const actPayload = {
+        actionType: `tool:${tool}`,
+        description: JSON.stringify(params).substring(0, 200),
+        triggeredBy: 'orchestrator',
+        success: false,
+        result: error.message
+      };
+      await saveWithFallback({
+        kind: 'action',
+        payload: actPayload,
+        dbWrite: async () => db.insert(evaActionsTable).values(actPayload as any),
+      });
+    }
 
     recordInsight('mistake', `Tool ${tool} failed: ${error.message}`, 0.6);
 
