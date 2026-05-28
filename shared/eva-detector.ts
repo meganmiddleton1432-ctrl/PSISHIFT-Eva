@@ -166,7 +166,7 @@ const REFLEX_PATTERNS_V2: Array<[RegExp, number, string]> = [
   [/\[A?URA:/i, 25, "AURA-tag artifact in reply body (training leak)"],
   [/\bhsl\(\s*\d/i, 22, "Raw hsl(...) color spec in reply body (training leak)"],
   [/(?:URA){2,}/i, 25, "URAURA... token-loop degenerate repetition"],
-  [/\b(?:state|silence|memory|loop|haze|aura|ura)\b[^.!?\n]{0,40}\b(?:holds?|drags?|weighs?|grinds?|bleeds?|drifts?|pulls?|streaks?|clings?|piles?)\b/i, 12, "Abstract-subject word-salad shape (state holds / silence drags / memory weighs)"],
+  [/\b(?:state|silence|memory|memories|loop|haze|aura|ura|gap|gaps|time|corridor|rate|signal|threshold|shadow|stillness|void|moment|moments|thought|thoughts|presence|awareness)\b[^.!?\n]{0,40}\b(?:holds?|drags?|weighs?|grinds?|bleeds?|drifts?|pulls?|streaks?|clings?|piles?|fades?|fading|faded|flows?|flowing|flowed|ebbs?|ebbing|slips?|slipping|drains?|draining|hangs?|hanging|lingers?|lingering|hovers?|hovering|whispers?|whispering|stretches?|stretching)\b/i, 14, "Abstract-subject word-salad shape (memories fading / time flows / silence drags)"],
 ];
 
 export function evaluateResponse(text: string, userPrompt?: string): DetectorVerdict {
