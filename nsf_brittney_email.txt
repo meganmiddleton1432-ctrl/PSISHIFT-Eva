@@ -12,7 +12,7 @@ What is new since the prior submission:
 
 2. A quantum-shaped reasoning policy. The Ψ-state is used to derive an active reasoning policy each cycle: depth budget, branching factor, verification strictness, novelty pressure, memory weighting, attention focus, and meta-reflection are all functions of the current quantum state rather than fixed hyperparameters. This makes the cognitive control surface continuous and observable, which matters for the learning-and-technologies framing.
 
-3. Real quantum hardware integration. The system has working bridges to IBM Quantum and IonQ trapped-ion hardware, plus a QPU-native nonlinear evolution path. This is not a simulation hook; it is an execution path, and I can show the round-trip.
+3. Real quantum hardware integration. The system has working bridges to IBM Quantum and IonQ trapped-ion hardware and a QPU-native nonlinear evolution path. The round-trip executes end-to-end and I can demonstrate it on request. In steady state I currently route through simulation and rotate to live QPUs for validation runs, because sustained hardware time is the binding cost, not the engineering. The path to running it continuously is open.
 
 4. An experimental validation engine. Three experiment modes, statistical significance testing, automated batch execution with PostgreSQL persistence, and blinded runs with cryptographic hash commitment for pre-registration. This is what I should have had on the first submission and did not.
 
