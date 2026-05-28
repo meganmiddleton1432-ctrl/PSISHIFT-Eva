@@ -1,0 +1,25 @@
+Total request: approximately 1.5 billion tokens across twelve weeks, broken down by phase. Math is shown so the budget can be audited.
+
+Pair format: each preference triple is (prompt, response_a, response_b, label, policy_features). Average token counts measured on the existing 12k-pair production dataset: prompt 480 tokens, response_a 210 tokens, response_b 210 tokens, total 900 tokens per pair. DPO training touches both responses, so the effective training-token count per pair is 900.
+
+Phase 1, weeks 1 to 3, baseline DPO runs:
+4 runs on Qwen2.5-7B-Instruct, 50,000 pairs each, 3 epochs.
+4 x 50,000 x 900 x 3 = 540 million training tokens.
+
+Phase 2, weeks 4 to 6, ablations:
+4 runs at the same size, each removing one reward-signal component (brevity-overlap, novelty pressure, meta-reflection depth, attention focus) to isolate contribution.
+4 x 50,000 x 900 x 3 = 540 million training tokens.
+
+Phase 3, weeks 7 to 9, cross-model generalization:
+1 run on Qwen2.5-14B and 1 run on Llama-3.1-8B at the same dataset size and epoch count, to confirm the reward signal transfers and is not specific to Qwen-7B.
+2 x 50,000 x 900 x 3 = 270 million training tokens.
+
+Phase 4, weeks 10 to 12, blinded human evaluation:
+1,000 raters x 20 pair comparisons x 2 responses x 400 tokens average = 16 million inference tokens, plus a 50-million-token headroom buffer for endpoint warm-up, retries, and a small public demo window during the eval period.
+Subtotal: 66 million inference tokens.
+
+Sum across phases: 1,416 million tokens. I am requesting 1.5 billion tokens to give a 6 percent safety margin for retried failed runs, an additional small ablation if a reviewer requests one, and a brief eval-period demo.
+
+Why this is the right size: the pipeline is already built and the production dataset already exists, so credits buy only training compute and a short dedicated-endpoint window for human eval. The ablation phase is non-negotiable for a publishable result; without it the paper has no causal claim about which reward-signal component drives the effect. The cross-model phase is what turns a single-model curiosity into a transferable contribution and is the cheapest way to make the dataset useful to other researchers.
+
+Every checkpoint trained against this budget will be released on HuggingFace under Apache-2.0 with the Together fine-tune ID in the model card, and the full dataset will be released CC-BY-4.0, so the spend produces durable public artifacts rather than disappearing into a single private model.
