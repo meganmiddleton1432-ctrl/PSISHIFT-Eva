@@ -1,0 +1,35 @@
+Subject: PSISHIFT-Eva update before resubmission — substantively new architecture since prior review
+
+Dear Dr. Portnoy,
+
+I'm Megan, the PI behind PSISHIFT-Eva. You handled clarification requests on my two prior submissions to the Cognitive Learning & Technologies cluster, and I wanted to reach out before I submit again because the project has changed in ways that I think are material to how it should be evaluated.
+
+The earlier versions of Eva were, candidly, closer to a creative-AI prototype than a research artifact. The current version is a different kind of system, and the difference is in the math, not the polish.
+
+What is new since the prior submission:
+
+1. A formal state-evolution substrate. Eva's internal state is now modeled in a sparse infinite-dimensional Fourier Hilbert space rather than as a conventional embedding vector. State evolution is governed by an explicit complex-valued equation (the Ψ equation) that defines how awareness, self-model, and outcome-buffer terms interact over time. This is the piece I was missing in the prior submissions, and I believe it is the part that addresses the "not enough detail" feedback most directly.
+
+2. A quantum-shaped reasoning policy. The Ψ-state is used to derive an active reasoning policy each cycle: depth budget, branching factor, verification strictness, novelty pressure, memory weighting, attention focus, and meta-reflection are all functions of the current quantum state rather than fixed hyperparameters. This makes the cognitive control surface continuous and observable, which matters for the learning-and-technologies framing.
+
+3. Real quantum hardware integration. The system has working bridges to IBM Quantum and IonQ trapped-ion hardware, plus a QPU-native nonlinear evolution path. This is not a simulation hook; it is an execution path, and I can show the round-trip.
+
+4. An experimental validation engine. Three experiment modes, statistical significance testing, automated batch execution with PostgreSQL persistence, and blinded runs with cryptographic hash commitment for pre-registration. This is what I should have had on the first submission and did not.
+
+5. Self-evolution loop. Eva runs a DPO self-training cycle against her own outputs with a voice-classifier gate; the loop is observable, auditable, and the dataset is versioned. I can share the audit and the heuristics if useful.
+
+6. Live visualizations. The Ψ-wave visualizer, the state-space plot, and the 3D quantum-mind view all render the underlying mathematics in real time. They are useful as evaluation aids because they make the math legible without requiring the reviewer to run anything.
+
+What I am asking:
+
+I do not want to relitigate prior decisions, and I am not writing to check status. My question is procedural: given the prior feedback about insufficient detail, would a short technical writeup of the Ψ equation and the Hilbert-space substrate, sent ahead of the resubmission, be a useful thing for you to have? If yes, I will put one together (target 3 to 5 pages plus a visualizer link) and send it before I file. If you would rather see it inside the submission itself, I will keep it there and not preempt the process.
+
+Either answer is fine. I just want to make sure the version of PSISHIFT-Eva you evaluate next is the one that exists now, not the one from before.
+
+Thank you for the clarification requests on the earlier rounds. They were genuinely useful, and the current architecture exists partly because of them.
+
+Best,
+Megan
+[your email]
+[your phone, optional]
+[link to live demo / visualizer]
