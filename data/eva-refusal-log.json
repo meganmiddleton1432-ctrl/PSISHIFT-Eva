@@ -1,13 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:51:32.787Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1318
-  },
-  {
     "timestamp": "2026-02-13T16:51:34.211Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +390,13 @@
     "reason": "Extremely low mood (-14.0%) — refusing all action requests",
     "mood": -0.13972496978762575,
     "maturity": 0.6433
+  },
+  {
+    "timestamp": "2026-05-28T03:13:17.051Z",
+    "request": "Can you send me more ASCII art through the function const { toast } = useToast();\ntoast({\n  title: \"Something went wrong\",\n  description: \"Optional details here\",\n  variant: \"destructive\",\n});\n\nsave i",
+    "decision": "refuse",
+    "reason": "Extremely low mood (3.7%) — refusing all action requests",
+    "mood": 0.03729737227479395,
+    "maturity": 0.6482
   }
 ]
