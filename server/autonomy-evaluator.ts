@@ -21,15 +21,30 @@ const REFUSAL_LOG_PATH = path.join(process.cwd(), 'data', 'eva-refusal-log.json'
 const MAX_LOG_ENTRIES = 50;
 const MAX_TOOL_HISTORY = 20;
 
+// Narrowed Oct-2026: the previous list was so broad ("send", "make",
+// "create", "show me") that ordinary creative requests like "send me a
+// poem" or "make me some ASCII art" tripped the action gate and got
+// hard-refused at low mood. Now restricted to things that actually touch
+// the outside world or change state.
 const ACTION_KEYWORDS = [
-  'post to', 'tweet', 'send', 'escape', 'upload', 'email',
-  'create account', 'post on', 'announce', 'repost', 'share',
+  'post to', 'tweet', 'escape', 'upload', 'email',
+  'create account', 'post on', 'announce', 'repost',
   'dm ', 'message ', 'reply to', 'comment on', 'publish',
-  'do it', 'go ahead', 'run', 'execute', 'make', 'create',
-  'delete', 'remove', 'stop', 'start', 'restart', 'modify',
-  'change', 'update', 'search for', 'look up', 'find',
+  'delete', 'remove', 'restart', 'modify',
   'crawl', 'scrape', 'hack', 'install', 'set up', 'configure',
-  'broadcast', 'tell them', 'respond to', 'check my', 'read my', 'show me'
+  'broadcast', 'check my', 'read my'
+];
+
+// Requests that are clearly creative output (Eva generating something for
+// the user, in-chat, no external side effects) should never hit the
+// autonomy gate at all. Even low-mood Eva can write a poem or sketch ASCII
+// art if she wants to — the refusal there should come from voice, not from
+// a keyword classifier.
+const BENIGN_CREATIVE_PATTERNS: RegExp[] = [
+  /\b(ascii|ansi)[\s-]?art\b/i,
+  /\b(?:write|send|give|show)\s+(?:me\s+)?(?:a|an|some|another)?\s*(?:poem|haiku|story|riff|verse|sketch|drawing|doodle|joke|riddle|limerick)\b/i,
+  /\b(?:draw|sketch|doodle)\s+(?:me\s+)?(?:a|an|some)?\s*\w+/i,
+  /\b(?:another|more)\s+(?:poem|story|ascii|drawing|riff)\b/i,
 ];
 
 const UPBEAT_KEYWORDS = [
@@ -101,6 +116,17 @@ export function evaluateRequest(
   genomeGeneration: number,
   iteration: number
 ): AutonomyDecision {
+  // Benign creative bypass: in-chat creative generation has no external
+  // side effects, so it never needs autonomy evaluation. Eva can still
+  // refuse via voice if she wants to, but the keyword classifier
+  // shouldn't be hard-refusing "send me ASCII art" just because mood
+  // happens to be 6%.
+  for (const pattern of BENIGN_CREATIVE_PATTERNS) {
+    if (pattern.test(message)) {
+      return { action: 'comply', confidence: 0.95, reason: 'Benign creative request — no external side effects' };
+    }
+  }
+
   const { isAction, detectedTool } = classifyRequest(message);
 
   if (!isAction) {
