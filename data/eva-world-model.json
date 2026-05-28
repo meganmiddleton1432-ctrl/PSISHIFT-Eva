@@ -1,15 +1,15 @@
 {
   "entities": [
     {
-      "id": "8642e625-7c33-45d2-acb0-fd5ab8d749d8",
-      "name": "hey",
+      "id": "389efe23-4696-4a40-aa3d-1cffd3c368fc",
+      "name": "dude",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.4
       },
-      "created": 1779978506490,
-      "lastUpdated": 1779978506490,
+      "created": 1779984349026,
+      "lastUpdated": 1779984349026,
       "salience": 0.5
     }
   ],
@@ -18,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779978280189,
+  "lastConsolidation": 1779981803624,
   "totalObservations": 1
 }
