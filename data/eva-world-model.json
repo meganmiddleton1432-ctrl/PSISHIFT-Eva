@@ -23,6 +23,30 @@
       "created": 1779939999765,
       "lastUpdated": 1779939999765,
       "salience": 0.5
+    },
+    {
+      "id": "9bb03a94-17ef-48cd-a02e-43dcfb8fdc4a",
+      "name": "next",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.8
+      },
+      "created": 1779940354971,
+      "lastUpdated": 1779940354971,
+      "salience": 0.5
+    },
+    {
+      "id": "3263a676-b461-40bb-933e-af22a0704d27",
+      "name": "try",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.8
+      },
+      "created": 1779940354974,
+      "lastUpdated": 1779940354974,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -31,5 +55,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779939716261,
-  "totalObservations": 2
+  "totalObservations": 4
 }
