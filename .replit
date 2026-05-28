@@ -59,6 +59,7 @@ TOGETHER_API_KEY = "tgp_v1_uk3eqV-ZTH770VqHOf60gRb6FB4ieNCjdN9QLMXxBnk"
 
 [userenv.production]
 NODE_ENV = "production"
+FORCE_LOCAL_MODEL = "1"
 
 [postMerge]
 path = "scripts/post-merge.sh"
