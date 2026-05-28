@@ -2,6 +2,7 @@
 - [Build hazards](build-hazards.md) — `npm run build` wipes models/eva-lora.gguf; never run it for schema/code-only changes. Use `npm run db:push -- --force` for migrations.
 - [Chat cloud fallback is explicit](chat-cloud-fallback.md) — /api/chat does NOT auto-fall-back to cloud on local-brain null; must call cloudReply() explicitly or Eva just says "nothing came."
 - [Together fine-tunes are non-serverless](together-finetune-quirks.md) — calling a Together fine-tune by ID returns 400 unless a paid dedicated endpoint is running; always wrap with a serverless-base-model fallback. One shared `togetherSafeChat()` wrapper — never per-call-site try/catch.
+- [cloudReply must be strict on Together](cloud-reply-strict-mode.md) — chat path opts into strict mode so base Qwen never impersonates Eva when the DPO endpoint is asleep; show an honest "weights not awake" message instead.
 - [Eva detector tuning](eva-detector-tuning.md) — brevity rewards must be conditioned on prompt-token overlap, or the DPO loop collapses to one-word non-responsive dodges. A/B renderer must randomize sides; bootstrap auto-picker must not default to "a" on ties.
 - [Don't download multi-GB models on ephemeral prod](local-model-prod-disk.md) — CloudRun deploys ENOSPC at ~60% on the 4.7GB Qwen download; gate ensureLocalModel + chat fast-path on cloud-provider availability.
 - [Eva system prompt assembly](eva-system-prompt-assembly.md) — system message is built inside local-brain (localLLMReply + cloudReply), NOT the chat route; new system context must thread through EvaCognitiveInput.

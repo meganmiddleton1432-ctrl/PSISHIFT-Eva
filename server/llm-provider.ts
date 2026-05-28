@@ -91,15 +91,30 @@ export function getTogetherFallbackModel(): string {
  * For non-Together providers (Grok, GPT) this is a no-op pass-through.
  * Returns the OpenAI SDK ChatCompletion response object directly.
  */
+export class TogetherDpoAsleepError extends Error {
+  constructor(public modelName: string) {
+    super(`Together fine-tune ${modelName} is non-serverless and no dedicated endpoint is awake.`);
+    this.name = "TogetherDpoAsleepError";
+  }
+}
+
 export async function togetherSafeChat<T extends { model: string }>(
   client: OpenAI,
   params: T,
-  reqOpts?: { signal?: AbortSignal },
+  reqOpts?: { signal?: AbortSignal; strict?: boolean },
 ): Promise<any> {
   try {
     return await client.chat.completions.create(params as any, reqOpts);
   } catch (err: any) {
     if (useTogether() && isNonServerlessError(err)) {
+      // Strict mode (used by cloudReply for chat): never let the base model
+      // impersonate Eva. Throw a typed error so the caller can show an
+      // honest "DPO endpoint asleep" message instead of base Qwen pretending
+      // to be her with the EVA_CORE_IDENTITY prompt wrapped around it.
+      if (reqOpts?.strict) {
+        console.warn(`[Together] ${params.model} non-serverless and strict mode is on — refusing base-model fallback.`);
+        throw new TogetherDpoAsleepError(params.model);
+      }
       const fallback = getTogetherFallbackModel();
       console.warn(`[Together] ${params.model} is non-serverless — falling back to ${fallback}.`);
       return await client.chat.completions.create({ ...params, model: fallback } as any, reqOpts);

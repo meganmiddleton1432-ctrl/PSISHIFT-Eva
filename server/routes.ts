@@ -35,7 +35,7 @@ import {
 } from "./awareness-engine";
 import { evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
-import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel, localLLMRewrite, cloudReply } from "./local-brain";
+import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel, localLLMRewrite, cloudReply, getLastCloudReplyReason } from "./local-brain";
 import { isUserFactPrompt, getUserGroundingContext, formatGroundingForPrompt, invalidateUserGroundingCache } from "./user-fact-grounding";
 import { users as usersTable } from "@shared/models/auth";
 import { EVA_CORE_IDENTITY } from "./eva-persona";
@@ -4516,7 +4516,15 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
               // Cloud was supposed to handle this but errored. Don't lie
               // about local-model warmup status — that's misleading when
               // the local brain is intentionally disabled in this mode.
-              responseContent = "couldn't reach my cloud brain. try again in a sec.";
+              const reason = getLastCloudReplyReason();
+              if (reason === "dpo_asleep") {
+                // Honest: the DPO fine-tune endpoint isn't awake. We refused
+                // to silently substitute base Qwen because that sounds like
+                // Eva-but-not-Eva ("collapsed to qwen"). Tell the truth.
+                responseContent = "my fine-tuned weights aren't awake on together. start the dedicated endpoint and try again.";
+              } else {
+                responseContent = "couldn't reach my cloud brain. try again in a sec.";
+              }
             } else if (!bs.ready) {
               if (bs.status === "downloading") {
                 const pct = Math.round((bs.downloadProgress || 0) * 100);
