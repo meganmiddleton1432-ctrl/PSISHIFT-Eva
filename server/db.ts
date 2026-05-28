@@ -107,4 +107,8 @@ setInterval(async () => {
       await runFallbackReconciler();
     } catch {}
   }
+  try {
+    const { checkSaveFallbackAlert } = await import('./save-fallback');
+    checkSaveFallbackAlert();
+  } catch {}
 }, 60000);

@@ -5386,8 +5386,10 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
   // Public read-only: exposes only counts + timestamps, no payloads.
   app.get("/api/eva/save-fallback-status", async (_req, res) => {
     try {
-      const { getSaveFallbackStatus } = await import('./save-fallback');
-      res.json(getSaveFallbackStatus());
+      const { getSaveFallbackStatus, checkSaveFallbackAlert, getLastSaveFallbackAlert } = await import('./save-fallback');
+      const status = getSaveFallbackStatus();
+      const alert = checkSaveFallbackAlert() ?? getLastSaveFallbackAlert();
+      res.json({ ...status, alert });
     } catch (e: any) {
       res.status(500).json({ error: e?.message || 'failed' });
     }

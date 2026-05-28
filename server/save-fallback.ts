@@ -148,6 +148,64 @@ interface LastReconcile {
 }
 let lastReconcile: LastReconcile | null = null;
 
+const DEFAULT_ALERT_PENDING_THRESHOLD = 25;
+const DEFAULT_ALERT_AGE_MINUTES = 15;
+const ALERT_THROTTLE_MS = 5 * 60 * 1000;
+
+interface LastAlert {
+  at: string;
+  pendingCount: number;
+  oldestPendingAt: string | null;
+  ageMinutes: number | null;
+  reason: 'count' | 'age' | 'count+age';
+}
+let lastAlert: LastAlert | null = null;
+let lastAlertEmittedMs = 0;
+
+function getAlertConfig(): { pendingThreshold: number; ageMinutes: number } {
+  const t = Number(process.env.SAVE_FALLBACK_ALERT_PENDING_THRESHOLD);
+  const a = Number(process.env.SAVE_FALLBACK_ALERT_AGE_MINUTES);
+  return {
+    pendingThreshold: Number.isFinite(t) && t > 0 ? Math.floor(t) : DEFAULT_ALERT_PENDING_THRESHOLD,
+    ageMinutes: Number.isFinite(a) && a > 0 ? a : DEFAULT_ALERT_AGE_MINUTES,
+  };
+}
+
+export function checkSaveFallbackAlert(): LastAlert | null {
+  const { pendingThreshold, ageMinutes } = getAlertConfig();
+  const status = getSaveFallbackStatus();
+  const ageMin = status.oldestPendingAt
+    ? (Date.now() - new Date(status.oldestPendingAt).getTime()) / 60000
+    : null;
+  const overCount = status.pendingCount > pendingThreshold;
+  const overAge = ageMin !== null && ageMin > ageMinutes;
+  if (!overCount && !overAge) return null;
+  const reason: LastAlert['reason'] = overCount && overAge ? 'count+age' : overCount ? 'count' : 'age';
+  const alert: LastAlert = {
+    at: new Date().toISOString(),
+    pendingCount: status.pendingCount,
+    oldestPendingAt: status.oldestPendingAt,
+    ageMinutes: ageMin !== null ? Math.round(ageMin * 10) / 10 : null,
+    reason,
+  };
+  lastAlert = alert;
+  const now = Date.now();
+  if (now - lastAlertEmittedMs >= ALERT_THROTTLE_MS) {
+    lastAlertEmittedMs = now;
+    console.warn(
+      `[SaveFallback] ALERT reason=${reason} pending=${alert.pendingCount} ` +
+      `(threshold=${pendingThreshold}) oldest=${alert.oldestPendingAt ?? 'n/a'} ` +
+      `ageMin=${alert.ageMinutes ?? 'n/a'} (window=${ageMinutes}m) — ` +
+      `reconciler may be silently failing; inspect data/eva-save-fallback/.`
+    );
+  }
+  return alert;
+}
+
+export function getLastSaveFallbackAlert(): LastAlert | null {
+  return lastAlert;
+}
+
 export function getSaveFallbackStatus(): {
   pendingCount: number;
   oldestPendingAt: string | null;
