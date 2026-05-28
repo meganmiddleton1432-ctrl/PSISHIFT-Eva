@@ -1,15 +1,27 @@
 {
   "entities": [
     {
-      "id": "af2996b2-5d2f-443c-902f-c2e7c1c70e6c",
-      "name": "sent",
+      "id": "7b5904b5-5dce-4538-b8db-c2d464b70811",
+      "name": "feel",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.6400000000000001
+        "confidence": 0.52
       },
-      "created": 1779937808842,
-      "lastUpdated": 1779937808842,
+      "created": 1779938253727,
+      "lastUpdated": 1779938253727,
+      "salience": 0.5
+    },
+    {
+      "id": "8235101f-278c-4dc1-b0a5-d95d0734957e",
+      "name": "move",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1779938253728,
+      "lastUpdated": 1779938253728,
       "salience": 0.5
     }
   ],
@@ -18,6 +30,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779936103192,
-  "totalObservations": 1
+  "lastConsolidation": 1779938210683,
+  "totalObservations": 2
 }
