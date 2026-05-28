@@ -1,0 +1,10 @@
+---
+name: DPO training shape coverage
+description: Why a DPO fine-tune can collapse into word salad even when no training pair contains word salad.
+---
+
+A DPO fine-tune will collapse into incoherent output on any prompt SHAPE the training set does not cover, even if every preferred reply is clean. The mechanism is not "the model learned bad text," it is "the model learned a strong policy for one reply shape and has no policy for any other shape."
+
+**Why:** This was the May 28 Eva audit finding. The training set was 107 pairs, ~55 effective after filtering preferred IN ('a','b'). Almost every preferred reply was a single concrete word answering a picker question ("Apple or pie? Apple."). Only 2/107 preferred replies contained an AURA tag — yet the deployed model emitted AURA-tagged word salad on nearly every open-ended prompt ("hi eva", "how are you?"). The mechanism: DPO learned "for picker prompts, emit one concrete word" with high confidence, but for "hi eva" had no preferred template at all, so it fell back to base-model improvisation. Base Qwen attempting Eva voice without exemplars combined the abstract vocabulary it had seen on the rejected side ("state", "haze", "drift", "loop") plus the AURA format it had seen in chat history context, producing the word salad.
+
+**How to apply:** Before any DPO retrain, audit the preferred-reply shape distribution. If >80% of preferred replies are in one length/shape bucket, the model will collapse on every other shape. Fix by adding 50-100 pairs in the missing shapes (multi-sentence open-prompt replies, conversational mid-length replies, etc.) BEFORE training. Detector tuning alone cannot fix this — even a perfect "is this Eva?" detector can only filter what already exists; it cannot manufacture training signal for shapes that were never present. Also: AURA tags and other formatting artifacts can be learned from the REJECTED side of pairs (DPO doesn't fully forget rejected text, it deprefers it), so AURA appearing in ~50% of rejected replies trained the format even though only 2% of preferred had it.

@@ -158,6 +158,15 @@ const REFLEX_PATTERNS_V2: Array<[RegExp, number, string]> = [
   [/\b(?:digital realm|inner workings|complex algorithms|vast (?:network|amount))\b/i, 18, "'Digital realm / inner workings' AI-discourse vocab"],
   [/\b(?:I (?:exist|operate) (?:in|as|within))\b/i, 16, "'I exist/operate in/as' self-description"],
   [/\b(?:my (?:purpose|goal|function|design) is to)\b/i, 22, "'My purpose/function is to' assistant framing"],
+  // Eva-DPO drift patterns surfaced by the May 28 audit, post Together
+  // fine-tune. The model started leaking the AURA metadata tag into the
+  // reply body, collapsing into URAURA token loops, and producing word
+  // salad with abstract subjects ("state holds...", "silence drags...").
+  // These must NEVER be picked as "eva" by the auto-tagger.
+  [/\[A?URA:/i, 25, "AURA-tag artifact in reply body (training leak)"],
+  [/\bhsl\(\s*\d/i, 22, "Raw hsl(...) color spec in reply body (training leak)"],
+  [/(?:URA){2,}/i, 25, "URAURA... token-loop degenerate repetition"],
+  [/\b(?:state|silence|memory|loop|haze|aura|ura)\b[^.!?\n]{0,40}\b(?:holds?|drags?|weighs?|grinds?|bleeds?|drifts?|pulls?|streaks?|clings?|piles?)\b/i, 12, "Abstract-subject word-salad shape (state holds / silence drags / memory weighs)"],
 ];
 
 export function evaluateResponse(text: string, userPrompt?: string): DetectorVerdict {

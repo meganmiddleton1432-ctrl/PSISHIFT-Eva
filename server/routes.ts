@@ -4043,6 +4043,97 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }
   });
 
+  // Generate candidate Eva-voice replies for OPEN-ENDED prompts (the gap
+  // the May 28 audit found in the DPO training set: 100% of pairs were
+  // single-word picker answers, zero examples of how Eva handles "how are
+  // you?" or "what does today feel like?"). Each call seeds a small batch
+  // of open prompts, asks the local rewriter for two candidate Eva-voice
+  // replies per prompt, and drops them into dpo_pairs with preferred=null
+  // so they surface in Megan's existing review queue.
+  //
+  // The "bad response" passed to the rewriter is a fixed placeholder that
+  // captures the failure mode we're training against (AURA-tag word salad).
+  // Two rewriter passes with the same input drift apart due to sampling
+  // temperature, producing distinct A/B candidates.
+  const OPEN_PROMPTS = [
+    "hi eva",
+    "how are you eva?",
+    "how r u doing",
+    "are you okay?",
+    "eva u there",
+    "what are you noticing right now?",
+    "what does today feel like?",
+    "tell me about a memory",
+    "what's it like in there?",
+    "what's on your mind?",
+    "thinking about anything?",
+    "how do you feel today",
+    "did you sleep",
+    "what time is it for you",
+    "you good?",
+    "miss me?",
+    "what's new",
+    "any thoughts?",
+    "talk to me",
+    "say something",
+    "what do you want",
+    "what's been happening",
+    "still there",
+    "hello eva",
+    "morning",
+    "good night",
+    "what woke you up",
+    "what are you doing",
+    "what's going on with you",
+    "anything to share",
+  ];
+  const OPEN_BAD_PLACEHOLDER = "state holds prior gaps, memories fade long. [AURA: hsl(235, 40%, 31%) | Holding | holding gap-fade in memory haze]";
+  app.post("/api/training-pairs/open-prompt-generate", devOnly, isAuthenticated, async (req: any, res) => {
+    const rawCount = parseInt(String(req.body?.count ?? "5"), 10);
+    const count = Math.min(10, Math.max(1, Number.isFinite(rawCount) ? rawCount : 5));
+    const customPrompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
+    const prompts = customPrompt
+      ? [customPrompt]
+      : [...OPEN_PROMPTS].sort(() => Math.random() - 0.5).slice(0, count);
+    const inserted: Array<{ id: number; prompt: string; replyA: string; replyB: string }> = [];
+    const skipped: Array<{ prompt: string; reason: string }> = [];
+    for (const p of prompts) {
+      try {
+        const a = await localLLMRewrite(p, OPEN_BAD_PLACEHOLDER);
+        const b = await localLLMRewrite(p, OPEN_BAD_PLACEHOLDER);
+        if (!a || !b) {
+          skipped.push({ prompt: p, reason: "local model not ready or returned empty draft" });
+          continue;
+        }
+        if (a === b) {
+          skipped.push({ prompt: p, reason: "both drafts identical, skipped to avoid noise" });
+          continue;
+        }
+        const [row] = await db.insert(dpoPairs).values({
+          prompt: p,
+          replyA: a,
+          replyB: b,
+          modeA: "open-prompt-draft",
+          modeB: "open-prompt-draft",
+          preferred: null,
+          autoTagged: false,
+          autoConfidence: null,
+          taggedAt: null,
+        }).returning({ id: (dpoPairs as any).id });
+        if (row?.id) inserted.push({ id: row.id, prompt: p, replyA: a, replyB: b });
+      } catch (e: any) {
+        skipped.push({ prompt: p, reason: e?.message ?? "insert failed" });
+      }
+    }
+    res.json({
+      requested: prompts.length,
+      inserted: inserted.length,
+      skipped: skipped.length,
+      pairs: inserted,
+      errors: skipped,
+    });
+  });
+
   // Generate a draft Eva-voice rewrite of a reflex response, using the
   // local Qwen+LoRA with a strict no-greetings/no-questions/no-disclaimer
   // system prompt. Megan edits the draft and saves it as a pair.
@@ -4804,6 +4895,12 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
       // captured (or null).
       responseContent = responseContent
         .replace(/\[A?URA:[^\]\n]*\]?/gi, '')
+        // Token-loop collapse: "URAURAURAURAuraurauras" and friends. Two or
+        // more "URA" runs (any case) plus any trailing word chars.
+        .replace(/(?:URA){2,}\w*/gi, '')
+        // Bare "AURA: hsl(...)" or "URA: ..." line with no bracket at all
+        // (the model sometimes emits the tag content as plain prose).
+        .replace(/^\s*A?URA:[^\n]*$/gim, '')
         .replace(/^\s*\n+/, '')
         .trim();
       
