@@ -5,6 +5,8 @@ import {
   evaMemoriesTable,
   evaKnowledgeTable,
   evaActionsTable,
+  evaGoalsTable,
+  evaBackupManifestsTable,
 } from '../shared/schema';
 import { messages as messagesTable, conversations } from '../shared/models/chat';
 import { eq } from 'drizzle-orm';
@@ -13,7 +15,7 @@ export const FALLBACK_DIR = path.join(process.cwd(), 'data', 'eva-save-fallback'
 const MIGRATED_DIR = path.join(FALLBACK_DIR, 'migrated');
 const DEFAULT_TIMEOUT_MS = 6000;
 
-export type SaveKind = 'memory' | 'knowledge' | 'action' | 'chat-message';
+export type SaveKind = 'memory' | 'knowledge' | 'action' | 'chat-message' | 'goal' | 'backup-manifest';
 
 export interface SaveOutcome<T = unknown> {
   ok: boolean;
@@ -40,6 +42,8 @@ function payloadSlug(kind: SaveKind, payload: any): string {
   if (kind === 'knowledge') return slug(String(payload?.title || payload?.source || 'kn'));
   if (kind === 'action') return slug(String(payload?.actionType || payload?.toolUsed || 'act'));
   if (kind === 'chat-message') return slug(String(payload?.sessionId || 'msg').slice(0, 30));
+  if (kind === 'goal') return slug(String(payload?.description || payload?.goalType || 'goal'));
+  if (kind === 'backup-manifest') return slug(String(payload?.backupId || payload?.backupType || 'manifest'));
   return 'item';
 }
 
@@ -117,11 +121,20 @@ async function replayChatMessage(payload: any): Promise<void> {
   ]);
 }
 
+async function replayGoal(payload: any): Promise<void> {
+  await db.insert(evaGoalsTable).values(payload as any);
+}
+async function replayBackupManifest(payload: any): Promise<void> {
+  await db.insert(evaBackupManifestsTable).values(payload as any);
+}
+
 const REPLAY_BY_KIND: Record<SaveKind, (p: any) => Promise<void>> = {
   memory: replayMemory,
   knowledge: replayKnowledge,
   action: replayAction,
   'chat-message': replayChatMessage,
+  goal: replayGoal,
+  'backup-manifest': replayBackupManifest,
 };
 
 let reconcilerBusy = false;

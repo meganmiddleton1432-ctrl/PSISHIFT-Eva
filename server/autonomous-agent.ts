@@ -777,6 +777,9 @@ const setGoalTool: Tool = {
         goalType: (params.goalType as string) || 'explore',
         priority: (params.priority as number) || 0.5
       });
+      if ('_viaDisk' in goal) {
+        return { success: true, output: { goalId: null, description, pendingSync: true, fallbackPath: goal.fallbackPath } };
+      }
       return { success: true, output: { goalId: goal.id, description } };
     } catch (error: any) {
       return { success: false, output: null, error: error.message };
@@ -6944,14 +6947,21 @@ async function searchMemories(keywords: string[], limit: number = 10): Promise<S
   return filtered.slice(0, limit);
 }
 
-async function createGoal(goal: Omit<InsertEvaGoal, 'progress' | 'status' | 'subgoals'>): Promise<SelectEvaGoal> {
-  const [result] = await db.insert(evaGoalsTable).values({
+async function createGoal(goal: Omit<InsertEvaGoal, 'progress' | 'status' | 'subgoals'>): Promise<SelectEvaGoal | { _viaDisk: true; fallbackPath: string }> {
+  const { saveWithFallback } = await import('./save-fallback');
+  const payload = {
     ...goal,
     progress: 0,
     status: 'active',
-    subgoals: []
-  }).returning();
-  return result;
+    subgoals: [],
+  };
+  const outcome = await saveWithFallback<SelectEvaGoal[]>({
+    kind: 'goal',
+    payload,
+    dbWrite: async () => db.insert(evaGoalsTable).values(payload as any).returning(),
+  });
+  if (outcome.via === 'db' && outcome.dbResult && outcome.dbResult[0]) return outcome.dbResult[0];
+  return { _viaDisk: true, fallbackPath: outcome.fallbackPath || '' };
 }
 
 async function getActiveGoals(): Promise<SelectEvaGoal[]> {

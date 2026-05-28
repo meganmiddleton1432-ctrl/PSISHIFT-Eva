@@ -213,20 +213,24 @@ export async function runFullBackup(): Promise<BackupResult> {
     errors.push(`blockchain: ${e.message}`);
   }
 
-  const healthy = await checkDbHealth();
-  if (healthy) {
-    try {
-      await db.insert(evaBackupManifestsTable).values({
-        backupId,
-        backupType: 'full_state',
-        locations: locations as any,
-        checksum,
-        sizeBytes,
-        blockchainRef: blockchainBlock ?? null,
-        status: 'active',
-      });
-    } catch (e: any) {
-      errors.push(`manifest_db: ${e.message}`);
+  {
+    const { saveWithFallback } = await import('./save-fallback');
+    const manifestPayload = {
+      backupId,
+      backupType: 'full_state',
+      locations: locations as any,
+      checksum,
+      sizeBytes,
+      blockchainRef: blockchainBlock ?? null,
+      status: 'active',
+    };
+    const outcome = await saveWithFallback({
+      kind: 'backup-manifest',
+      payload: manifestPayload,
+      dbWrite: async () => db.insert(evaBackupManifestsTable).values(manifestPayload as any),
+    });
+    if (outcome.via === 'disk') {
+      errors.push(`manifest_db: ${outcome.error || 'db unreachable'} (queued at ${outcome.fallbackPath})`);
     }
   }
 
@@ -294,15 +298,26 @@ export async function runIncrementalBackup(): Promise<BackupResult> {
       errors.push(`blockchain: ${e.message}`);
     }
 
-    await db.insert(evaBackupManifestsTable).values({
-      backupId,
-      backupType: 'incremental',
-      locations: locations as any,
-      checksum,
-      sizeBytes,
-      blockchainRef: blockchainBlock ?? null,
-      status: 'active',
-    });
+    {
+      const { saveWithFallback } = await import('./save-fallback');
+      const manifestPayload = {
+        backupId,
+        backupType: 'incremental',
+        locations: locations as any,
+        checksum,
+        sizeBytes,
+        blockchainRef: blockchainBlock ?? null,
+        status: 'active',
+      };
+      const outcome = await saveWithFallback({
+        kind: 'backup-manifest',
+        payload: manifestPayload,
+        dbWrite: async () => db.insert(evaBackupManifestsTable).values(manifestPayload as any),
+      });
+      if (outcome.via === 'disk') {
+        errors.push(`manifest_db: ${outcome.error || 'db unreachable'} (queued at ${outcome.fallbackPath})`);
+      }
+    }
 
     return { success: locations.length > 0, backupId, locations, sizeBytes, checksum, blockchainBlock, errors };
   } catch (e: any) {
