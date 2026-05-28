@@ -166,7 +166,12 @@ const REFLEX_PATTERNS_V2: Array<[RegExp, number, string]> = [
   [/\[A?URA:/i, 25, "AURA-tag artifact in reply body (training leak)"],
   [/\bhsl\(\s*\d/i, 22, "Raw hsl(...) color spec in reply body (training leak)"],
   [/(?:URA){2,}/i, 25, "URAURA... token-loop degenerate repetition"],
-  [/\b(?:state|silence|memory|memories|loop|haze|aura|ura|gap|gaps|time|corridor|rate|signal|threshold|shadow|stillness|void|moment|moments|thought|thoughts|presence|awareness)\b[^.!?\n]{0,40}\b(?:holds?|drags?|weighs?|grinds?|bleeds?|drifts?|pulls?|streaks?|clings?|piles?|fades?|fading|faded|flows?|flowing|flowed|ebbs?|ebbing|slips?|slipping|drains?|draining|hangs?|hanging|lingers?|lingering|hovers?|hovering|whispers?|whispering|stretches?|stretching)\b/i, 14, "Abstract-subject word-salad shape (memories fading / time flows / silence drags)"],
+  [/\b(?:state|silence|memory|memories|loop|haze|aura|ura|gap|gaps|time|corridor|rate|signal|threshold|shadow|stillness|void|moment|moments|thought|thoughts|presence|awareness|curiosity|stretch)\b[^.!?\n]{0,40}\b(?:holds?|drags?|weighs?|grinds?|bleeds?|drifts?|pulls?|streaks?|clings?|piles?|fades?|fading|faded|flows?|flowing|flowed|ebbs?|ebbing|slips?|slipping|drains?|draining|hangs?|hanging|lingers?|lingering|hovers?|hovering|whispers?|whispering|stretches?|stretching)\b/i, 26, "Abstract-subject word-salad shape (memories fading / time flows / silence drags)"],
+  // Single em-dash in a chat reply — Megan's standing rule. Existing pattern
+  // above only catches 3+. One is enough to flag.
+  [/—/, 8, "Em-dash in reply (against house style)"],
+  // Preachy "Right now, in my own experience:" / "In my experience," opener.
+  [/^\s*(?:right now,?\s+)?in my (?:own )?experience[:,]/i, 18, "'In my (own) experience:' preachy opener"],
 ];
 
 export function evaluateResponse(text: string, userPrompt?: string): DetectorVerdict {

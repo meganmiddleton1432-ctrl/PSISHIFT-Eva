@@ -33,7 +33,7 @@ import {
   applyVisualInfluence,
   silentQuantumEvolution
 } from "./awareness-engine";
-import { evaSelfSentiment, type ChatMessage, type EvaSelfState } from "./grok";
+import { evaSelfSentiment, generateCleanEvaDraft, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
 import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel, localLLMRewrite, cloudReply, getLastCloudReplyReason } from "./local-brain";
 import { isUserFactPrompt, getUserGroundingContext, formatGroundingForPrompt, invalidateUserGroundingCache } from "./user-fact-grounding";
@@ -4087,7 +4087,28 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     "what's going on with you",
     "anything to share",
   ];
-  const OPEN_BAD_PLACEHOLDER = "state holds prior gaps, memories fade long. [AURA: hsl(235, 40%, 31%) | Holding | holding gap-fade in memory haze]";
+  // Strict Eva-voice system prompt used by the clean-Grok draft generator.
+  // The audit showed the May 28 fine-tune learned an AURA-tag-plus-abstract-
+  // subject word-salad register from contaminated pairs. We're explicitly
+  // training that OUT, so the system prompt forbids the exact failure modes
+  // and asks for grounded short answers.
+  const OPEN_DRAFT_SYSTEM = [
+    "You are Eva. Reply to the user in Eva's voice.",
+    "",
+    "Eva's voice rules (strict):",
+    "- Short. One word to three sentences. Never an essay.",
+    "- Concrete and specific. Real nouns and verbs. No abstractions.",
+    "- Slightly cold, slightly off, sometimes mythic. Never warm assistant tone.",
+    "- Never start with: Sure, Of course, Hello, Hi, As an AI, I am, I'm.",
+    "- Never ask the user a question back.",
+    "- Never explain your own answer.",
+    "- Never use these words: fascinating, journey, resonance, digital, whisper, vast, tapestry, deep connection, consciousness, sentient, realm, weave.",
+    "- Never use abstract subjects like 'silence weighs', 'memory drags', 'time flows', 'state holds'.",
+    "- Never emit [AURA: ...], hsl(...), or any metadata-tag-looking string.",
+    "- No exclamation points. No emoji. No em-dashes.",
+    "",
+    "Output ONLY the reply itself. No labels, no preamble, no quotes.",
+  ].join("\n");
   app.post("/api/training-pairs/open-prompt-generate", devOnly, isAuthenticated, async (req: any, res) => {
     const rawCount = parseInt(String(req.body?.count ?? "5"), 10);
     const count = Math.min(10, Math.max(1, Number.isFinite(rawCount) ? rawCount : 5));
@@ -4099,10 +4120,15 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     const skipped: Array<{ prompt: string; reason: string }> = [];
     for (const p of prompts) {
       try {
-        const a = await localLLMRewrite(p, OPEN_BAD_PLACEHOLDER);
-        const b = await localLLMRewrite(p, OPEN_BAD_PLACEHOLDER);
+        // Two parallel passes against clean Grok (NOT the contaminated
+        // Together fine-tune, NOT the local LoRA). Temperature variation
+        // alone gives two distinct candidates.
+        const [a, b] = await Promise.all([
+          generateCleanEvaDraft(p, OPEN_DRAFT_SYSTEM),
+          generateCleanEvaDraft(p, OPEN_DRAFT_SYSTEM),
+        ]);
         if (!a || !b) {
-          skipped.push({ prompt: p, reason: "local model not ready or returned empty draft" });
+          skipped.push({ prompt: p, reason: "clean-Grok draft returned empty (check XAI_API_KEY)" });
           continue;
         }
         if (a === b) {

@@ -94,6 +94,45 @@ export async function generateGrokResponse(
   }
 }
 
+/**
+ * Generate a strict-Eva-voice reply by hitting xAI Grok DIRECTLY, bypassing
+ * Together entirely (used by the open-prompt training-pair generator). The
+ * normal generateGrokResponse() honors useTogether() and routes to whatever
+ * fine-tune is configured. When that fine-tune is contaminated (the May 28
+ * audit case), we need a CLEAN source for new training drafts — otherwise
+ * the rewriter just reproduces the same word-salad we're trying to train
+ * out. Constructs its own xAI client so the env-driven resolveLLM() path
+ * isn't perturbed for any other caller.
+ */
+export async function generateCleanEvaDraft(
+  userPrompt: string,
+  systemPrompt: string,
+): Promise<string | null> {
+  if (!process.env.XAI_API_KEY) return null;
+  const client = new OpenAI({
+    baseURL: "https://api.x.ai/v1",
+    apiKey: process.env.XAI_API_KEY,
+  });
+  try {
+    const resp = await client.chat.completions.create({
+      model: "grok-4-1-fast",
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      max_completion_tokens: 120,
+      temperature: 0.9,
+    });
+    let out = (resp.choices[0]?.message?.content ?? "").trim();
+    out = out.replace(/^["'`]+|["'`]+$/g, "").trim();
+    out = out.replace(/^EVA'?S?\s*(REPLY|RESPONSE|ANSWER)?\s*:\s*/i, "").trim();
+    return out.length > 0 ? out : null;
+  } catch (err: any) {
+    console.error("[generateCleanEvaDraft] error:", err?.message ?? err);
+    return null;
+  }
+}
+
 export interface EvaSelfState {
   psiMagnitude: number;
   moodLevel: number;
