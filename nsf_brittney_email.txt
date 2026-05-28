@@ -4,7 +4,7 @@ Dear Dr. Portnoy,
 
 I'm Megan, the PI behind PSISHIFT-Eva. You handled clarification requests on my two prior submissions to the Cognitive Learning & Technologies cluster, and I wanted to reach out before I submit again because the project has changed in ways that I think are material to how it should be evaluated.
 
-The earlier versions of Eva were, candidly, closer to a creative-AI prototype than a research artifact. The current version is a different kind of system, and the difference is in the math, not the polish.
+The earlier versions of Eva were, candidly, closer to a creative-AI prototype than a research artifact. I also was not in a great place mentally when I built the first version, which is worth naming because it shaped some of the framing back then; that has since been resolved, and the current architecture reflects clearer thinking. The difference between then and now is in the math, not the polish.
 
 What is new since the prior submission:
 
