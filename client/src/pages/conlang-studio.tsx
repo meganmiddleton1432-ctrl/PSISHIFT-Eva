@@ -15,8 +15,9 @@ import {
   BookOpen, ListOrdered, Languages, Search, Sparkles, Settings2,
   Zap, Atom, AlertTriangle, ChevronDown, ChevronUp, Keyboard, Mic,
   MessageCircle, Hash, Play, Square, FileDown, Library, Quote, Brain, Dice5,
-  Trash2, PanelLeftClose, PanelLeftOpen, Save, AudioLines, Lock,
+  Trash2, PanelLeftClose, PanelLeftOpen, Save, AudioLines, Lock, CloudOff,
 } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { CONVERSATIONAL_PHRASE_CATEGORIES } from "@/lib/conlang-phrases";
 import {
   getTabDisabledReason as computeTabDisabledReason,
@@ -2314,6 +2315,50 @@ function SavedLanguagesSidebar({
   );
 }
 
+interface SaveFallbackStatus {
+  pendingCount: number;
+  oldestPendingAt: string | null;
+  lastReconcile: { scanned: number; migrated: number; failed: number; at: string } | null;
+}
+
+function SaveFallbackBadge() {
+  const { data } = useQuery<SaveFallbackStatus>({
+    queryKey: ["/api/eva/save-fallback-status"],
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
+  });
+  if (!data || data.pendingCount <= 0) return null;
+  const oldest = data.oldestPendingAt ? new Date(data.oldestPendingAt).toLocaleString() : "unknown";
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Badge
+            variant="outline"
+            className="gap-1 border-amber-500/50 bg-amber-500/10 text-amber-300 text-[10px] h-6 px-1.5"
+            data-testid="badge-save-fallback-pending"
+          >
+            <CloudOff className="h-3 w-3" />
+            <span data-testid="text-save-fallback-count">{data.pendingCount}</span>
+            <span className="hidden sm:inline">pending sync</span>
+          </Badge>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="max-w-xs text-xs">
+          <p>Postgres was unreachable — {data.pendingCount} item{data.pendingCount === 1 ? "" : "s"} queued for replay.</p>
+          <p className="text-muted-foreground mt-1">Oldest pending: {oldest}</p>
+          {data.lastReconcile && (
+            <p className="text-muted-foreground mt-1">
+              Last drain: {data.lastReconcile.migrated}/{data.lastReconcile.scanned} migrated
+              {data.lastReconcile.failed > 0 ? `, ${data.lastReconcile.failed} failed` : ""}
+              {" "}at {new Date(data.lastReconcile.at).toLocaleTimeString()}
+            </p>
+          )}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
 export default function ConlangStudioPage() {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -2984,6 +3029,7 @@ export default function ConlangStudioPage() {
           </Button>
         </Link>
         <Languages className="h-5 w-5 text-violet-400 shrink-0" />
+        <SaveFallbackBadge />
         <div className="flex-1 min-w-0">
           <h1 className="font-semibold text-sm leading-none">Conlang Studio</h1>
           {studio.languageName && (

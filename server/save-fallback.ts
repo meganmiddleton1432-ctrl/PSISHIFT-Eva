@@ -140,6 +140,40 @@ const REPLAY_BY_KIND: Record<SaveKind, (p: any) => Promise<void>> = {
 let reconcilerBusy = false;
 const MIGRATED_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
+interface LastReconcile {
+  scanned: number;
+  migrated: number;
+  failed: number;
+  at: string;
+}
+let lastReconcile: LastReconcile | null = null;
+
+export function getSaveFallbackStatus(): {
+  pendingCount: number;
+  oldestPendingAt: string | null;
+  lastReconcile: LastReconcile | null;
+} {
+  let pendingCount = 0;
+  let oldestMs: number | null = null;
+  try {
+    if (fs.existsSync(FALLBACK_DIR)) {
+      for (const f of fs.readdirSync(FALLBACK_DIR)) {
+        if (!f.endsWith('.json')) continue;
+        pendingCount++;
+        try {
+          const st = fs.statSync(path.join(FALLBACK_DIR, f));
+          if (oldestMs === null || st.mtimeMs < oldestMs) oldestMs = st.mtimeMs;
+        } catch {}
+      }
+    }
+  } catch {}
+  return {
+    pendingCount,
+    oldestPendingAt: oldestMs !== null ? new Date(oldestMs).toISOString() : null,
+    lastReconcile,
+  };
+}
+
 function pruneOldMigratedFiles(): void {
   try {
     if (!fs.existsSync(MIGRATED_DIR)) return;
@@ -186,6 +220,7 @@ export async function runFallbackReconciler(): Promise<{ scanned: number; migrat
       console.log(`[SaveFallback] Reconciler: scanned=${scanned} migrated=${migrated} failed=${failed}`);
     }
     pruneOldMigratedFiles();
+    lastReconcile = { scanned, migrated, failed, at: new Date().toISOString() };
   } finally {
     reconcilerBusy = false;
   }

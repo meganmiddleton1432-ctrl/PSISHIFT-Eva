@@ -5382,6 +5382,17 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
   // Direct conversation between Eva and Grok (AI-to-AI interface)
   // ============================================================================
 
+  // Disk-fallback queue status for the studio header badge.
+  // Public read-only: exposes only counts + timestamps, no payloads.
+  app.get("/api/eva/save-fallback-status", async (_req, res) => {
+    try {
+      const { getSaveFallbackStatus } = await import('./save-fallback');
+      res.json(getSaveFallbackStatus());
+    } catch (e: any) {
+      res.status(500).json({ error: e?.message || 'failed' });
+    }
+  });
+
   app.get("/api/eva/grok-dialog", async (req, res) => {
     const sessions = Array.from(grokDialogSessions.values()).map(s => ({
       id: s.id,
