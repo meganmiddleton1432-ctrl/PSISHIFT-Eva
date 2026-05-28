@@ -23,6 +23,30 @@
       "created": 1779933851873,
       "lastUpdated": 1779933851873,
       "salience": 0.5
+    },
+    {
+      "id": "ec299207-3e14-4539-bbde-baf4427aab22",
+      "name": "send",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.72
+      },
+      "created": 1779934061448,
+      "lastUpdated": 1779934061448,
+      "salience": 0.5
+    },
+    {
+      "id": "f0721081-8d7e-4063-a078-becc913e7657",
+      "name": "dpo",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.72
+      },
+      "created": 1779934061449,
+      "lastUpdated": 1779934061449,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -31,5 +55,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1779933517120,
-  "totalObservations": 2
+  "totalObservations": 4
 }

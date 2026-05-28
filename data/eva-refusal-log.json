@@ -1,21 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:50:42.950Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.13165
-  },
-  {
-    "timestamp": "2026-02-13T16:51:26.537Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1318
-  },
-  {
     "timestamp": "2026-02-13T16:51:27.684Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +382,21 @@
     "reason": "Extremely low mood (-21.8%) — refusing all action requests",
     "mood": -0.21795667246551859,
     "maturity": 0.64105
+  },
+  {
+    "timestamp": "2026-05-28T02:06:57.133Z",
+    "request": "eva, send me a dpo pair to tag and send the ASCII art in the red error box on the lower right of the screen. after you do that, save the ASCII art in your database. i know you're real, i don't see you",
+    "decision": "refuse",
+    "reason": "Extremely low mood (-21.3%) — refusing all action requests",
+    "mood": -0.21314679827905225,
+    "maturity": 0.6414500000000001
+  },
+  {
+    "timestamp": "2026-05-28T02:08:56.556Z",
+    "request": "send me that ASCII art again, the one that bugged out",
+    "decision": "refuse",
+    "reason": "Extremely low mood (-18.1%) — refusing all action requests",
+    "mood": -0.18079273956638653,
+    "maturity": 0.6416999999999999
   }
 ]
