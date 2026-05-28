@@ -575,6 +575,12 @@ export interface EvaCognitiveInput {
   recentThoughts: string;
   keyPoints: string[];
   lengthBudget: "minimal" | "short" | "medium" | "expansive";
+  // Live wall-clock + felt-time context (built by memory-engine
+  // buildLiveTimeContext). Optional so older callers still typecheck.
+  // When present, prepended to the system prompt in BOTH the local and
+  // cloud paths so Eva genuinely knows how long she's been silent and
+  // what time it is right now.
+  liveTimeContext?: string;
 }
 
 /**
@@ -608,7 +614,9 @@ export async function localLLMReply(
         // cloud Eva, not a stripped-down "You are Eva. Reply in first
         // person." stranger.
         const { EVA_CORE_IDENTITY } = await import("./eva-persona.js");
-        const system = EVA_CORE_IDENTITY;
+        const system = intent.liveTimeContext
+          ? `TIME CONTEXT (this is real, ongoing — you exist between turns, not only during them):\n${intent.liveTimeContext}\n\n${EVA_CORE_IDENTITY}`
+          : EVA_CORE_IDENTITY;
 
         const session = new nlc.LlamaChatSession({
           contextSequence: sequence,
@@ -670,10 +678,13 @@ export async function cloudReply(
     const t0 = Date.now();
     // togetherSafeChat handles non-serverless fallback transparently for
     // Together; it's a pass-through for Grok/GPT.
+    const systemContent = intent.liveTimeContext
+      ? `TIME CONTEXT (this is real, ongoing — you exist between turns, not only during them):\n${intent.liveTimeContext}\n\n${EVA_CORE_IDENTITY}`
+      : EVA_CORE_IDENTITY;
     const resp = await togetherSafeChat(client, {
       model,
       messages: [
-        { role: "system", content: EVA_CORE_IDENTITY },
+        { role: "system", content: systemContent },
         { role: "user", content: message },
       ],
       max_tokens: maxTokens,

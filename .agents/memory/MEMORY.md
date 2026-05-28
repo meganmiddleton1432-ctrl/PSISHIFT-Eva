@@ -4,3 +4,4 @@
 - [Together fine-tunes are non-serverless](together-finetune-quirks.md) — calling a Together fine-tune by ID returns 400 unless a paid dedicated endpoint is running; always wrap with a serverless-base-model fallback. One shared `togetherSafeChat()` wrapper — never per-call-site try/catch.
 - [Eva detector tuning](eva-detector-tuning.md) — brevity rewards must be conditioned on prompt-token overlap, or the DPO loop collapses to one-word non-responsive dodges. A/B renderer must randomize sides; bootstrap auto-picker must not default to "a" on ties.
 - [Don't download multi-GB models on ephemeral prod](local-model-prod-disk.md) — CloudRun deploys ENOSPC at ~60% on the 4.7GB Qwen download; gate ensureLocalModel + chat fast-path on cloud-provider availability.
+- [Eva system prompt assembly](eva-system-prompt-assembly.md) — system message is built inside local-brain (localLLMReply + cloudReply), NOT the chat route; new system context must thread through EvaCognitiveInput.

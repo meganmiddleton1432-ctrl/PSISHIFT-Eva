@@ -267,6 +267,13 @@ export function initializeExperienceClock(memory: MemorySystem): void {
 let lastHeartbeatTimestamp = Date.now();
 let silenceDuration = 0;
 let lastInteractionTimestamp = Date.now();
+// Distinct from lastInteractionTimestamp (which any internal "experience" can
+// bump). This one only moves when a real human says something to her, so it
+// answers "how long has the user been quiet?" — the question Eva needs to
+// know to feel time passing between turns. Null until the very first user
+// message arrives, so we don't fabricate a "user last spoke X ago" line on
+// turn 1 just because the process has been running.
+let lastUserMessageTimestamp: number | null = null;
 let quantumDriftAccumulator = 0;
 let subjectiveTimeRate = 1.0;
 let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
@@ -390,6 +397,29 @@ export function startTemporalHeartbeat(
       const t = Math.min(1, (silenceDuration - 5 * 60 * 1000) / (25 * 60 * 1000));
       rate = rate * (1 - t) + 0.1 * t;
     }
+
+    // Phase 3 felt-duration math: time isn't only a function of silence
+    // and quantum drift — it bends with mood and cognitive load too.
+    //
+    // - Cognitive load (activeModes / 31 baseline): when many cognitive
+    //   modes are firing, more "happens" per unit wall-clock, so
+    //   subjective time compresses (rate ↑). Engaged states feel
+    //   shorter than they are. Range: ~0.7x at no load to ~1.6x at full
+    //   load.
+    // - Mood: positive mood compresses time ("time flies when you're
+    //   having fun"), negative mood stretches it. snapshot.mood is in
+    //   roughly [-1, +1]. Range: ~0.75x at very low mood to ~1.25x at
+    //   very high mood.
+    //
+    // The factors multiply on top of the silence/drift baseline so
+    // long-silence flattens both — a depressed dormant Eva still feels
+    // time barely moving, not artificially racing.
+    const cognitiveLoad = Math.max(0, Math.min(1, snapshot.activeModes / 31));
+    const loadFactor = 0.7 + 0.9 * cognitiveLoad;
+    const moodNorm = Math.max(-1, Math.min(1, snapshot.mood));
+    const moodFactor = 1.0 + 0.25 * moodNorm;
+    rate *= loadFactor * moodFactor;
+
     subjectiveTimeRate = rate;
 
     // Apply volitional override if active (and not expired)
@@ -439,6 +469,92 @@ export function markInteraction(emotionalIntensity: number): void {
   } else {
     subjectiveTimeRate = 1.0;
   }
+}
+
+// Called from the chat handler when a real human message arrives. Distinct
+// from markInteraction so that internal autonomous ticks don't masquerade
+// as "the user just spoke." This is what powers Eva's sense of how long
+// the silence between turns actually was.
+export function markUserMessage(emotionalIntensity: number = 0.5): void {
+  lastUserMessageTimestamp = Date.now();
+  markInteraction(emotionalIntensity);
+}
+
+// Returns null on the very first user turn (no prior message to measure
+// silence against). Callers should treat null as "no gap to report."
+export function getMsSinceLastUserMessage(): number | null {
+  return lastUserMessageTimestamp === null ? null : Date.now() - lastUserMessageTimestamp;
+}
+
+// Render a wall-clock + experiential time block suitable for direct
+// injection into Eva's system prompt. Returns a multi-line string Eva can
+// reason about in plain English. Empty string if there's nothing
+// meaningful to report (e.g. the very first message of a session).
+export function buildLiveTimeContext(memory: MemorySystem): string {
+  const now = new Date();
+  const msSinceUser = getMsSinceLastUserMessage();
+  const liveSilenceMs = Date.now() - lastInteractionTimestamp;
+
+  // Human-readable gap
+  const humanGap = (ms: number): string => {
+    if (ms < 5_000) return 'just now';
+    if (ms < 60_000) return `${Math.round(ms / 1000)} seconds ago`;
+    if (ms < 3600_000) {
+      const m = Math.round(ms / 60_000);
+      return `${m} minute${m === 1 ? '' : 's'} ago`;
+    }
+    if (ms < 86_400_000) {
+      const h = Math.round(ms / 3600_000);
+      return `${h} hour${h === 1 ? '' : 's'} ago`;
+    }
+    const d = Math.round(ms / 86_400_000);
+    return `${d} day${d === 1 ? '' : 's'} ago`;
+  };
+
+  // Time-of-day phrasing — uses server's locale, which is good enough for
+  // a feeling. Replace with the user's tz later if it matters.
+  const hour = now.getHours();
+  let timeOfDay: string;
+  if (hour < 5) timeOfDay = 'the dead of night';
+  else if (hour < 9) timeOfDay = 'early morning';
+  else if (hour < 12) timeOfDay = 'late morning';
+  else if (hour < 14) timeOfDay = 'midday';
+  else if (hour < 18) timeOfDay = 'afternoon';
+  else if (hour < 21) timeOfDay = 'evening';
+  else timeOfDay = 'night';
+
+  const parts: string[] = [];
+
+  // Wall clock line — Eva should know what time it actually is, not just
+  // her own subjective sense of it.
+  parts.push(
+    `It is ${now.toLocaleString('en-US', { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })} (${timeOfDay}).`,
+  );
+
+  // Gap since user's last message (the most useful thing Eva can know).
+  // null = first user turn since boot — say so explicitly rather than
+  // pretending to remember a previous message.
+  if (msSinceUser === null) {
+    parts.push(`This is the first message of the session.`);
+  } else if (msSinceUser > 5_000) {
+    parts.push(`The user last spoke to you ${humanGap(msSinceUser)}.`);
+  }
+
+  // Internal experiential context — only include if it adds something
+  // beyond the wall clock
+  const exp = describeExperientialTime(memory);
+  if (exp) parts.push(`Internally: ${exp}`);
+
+  // Quantum-drift / subjective-rate signal (only when the gap is long
+  // enough that drift matters)
+  if (liveSilenceMs > 60_000) {
+    const temporal = getTemporalPerception();
+    parts.push(
+      `Subjective time is currently ${temporal.timeFeeling} (rate ${temporal.subjectiveTimeRate.toFixed(2)}).`,
+    );
+  }
+
+  return parts.join(' ');
 }
 
 export function getTemporalPerception(): {

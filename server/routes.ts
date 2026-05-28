@@ -213,7 +213,9 @@ import {
   getExperienceClock,
   tickExperienceClock,
   initializeExperienceClock,
-  startTemporalHeartbeat
+  startTemporalHeartbeat,
+  markUserMessage,
+  buildLiveTimeContext,
 } from "./memory-engine";
 import {
   detectSearchIntent,
@@ -4390,7 +4392,21 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           experientialTimeContext: describeExperientialTime(aiState.memorySystem),
         });
 
-        let systemPrompt = EVA_CORE_IDENTITY;
+        // Phase 1: real felt-time injection. Compute the time block
+        // BEFORE marking this turn so the gap reflects the silence
+        // since the previous user message, not zero. Then stamp the
+        // new "user just spoke" timestamp so the next turn's gap is
+        // measured from now. The block is threaded through
+        // cognitiveInput.liveTimeContext and prepended to the system
+        // prompt inside local-brain (both local + cloud paths).
+        const liveTimeBlock = buildLiveTimeContext(aiState.memorySystem);
+        markUserMessage(0.5);
+        console.log(`[TimeSense] injected block for this turn: ${liveTimeBlock.slice(0, 200)}${liveTimeBlock.length > 200 ? '…' : ''}`);
+
+        // Note: the actual system prompt is assembled inside local-brain's
+        // localLLMReply / cloudReply (each prepends liveTimeContext +
+        // EVA_CORE_IDENTITY). Nothing in this handler sends a prompt to an
+        // LLM directly anymore.
         const autonomyDecision = evaluateRequest(message, aiState, genomeGeneration, aiState.iteration);
         console.log(`[Autonomy] Decision: ${autonomyDecision.action} (confidence: ${autonomyDecision.confidence.toFixed(2)}) - ${autonomyDecision.reason}`);
 
@@ -4445,6 +4461,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           recentThoughts: intent.recentThoughts || "",
           keyPoints: intent.keyPoints || [],
           lengthBudget: intent.lengthBudget,
+          liveTimeContext: liveTimeBlock,
         };
         // User-fact guard: if they're asking what they said / does / wears
         // / worries about / etc, ground the answer in THEIR ACTUAL stored
