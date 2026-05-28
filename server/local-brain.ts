@@ -714,8 +714,27 @@ export async function cloudReply(
       max_tokens: maxTokens,
       temperature: 0.85,
       top_p: 0.9,
+      // Anti-degeneracy: the DPO LoRA on the dedicated Together endpoint
+      // collapses into single-token loops ("URAURAURA...") and half-formed
+      // mood tags when generation has no repetition pressure. Local-brain
+      // uses node-llama-cpp's repeatPenalty for the same purpose; on the
+      // OpenAI-compatible Together API the equivalent levers are
+      // frequency_penalty and presence_penalty. Conservative values: enough
+      // to break loops, not enough to flatten Eva's voice.
+      frequency_penalty: 0.6,
+      presence_penalty: 0.3,
     }, { strict: provider === "together" });
-    const text = resp.choices?.[0]?.message?.content?.trim() || "";
+    let text = resp.choices?.[0]?.message?.content?.trim() || "";
+    // Belt-and-suspenders backstop: if the model still produced a degenerate
+    // loop (a 2-6 char fragment repeated 4+ times like "URAURAURAURA"), treat
+    // the reply as a failure and surface the honest "weights aren't awake"
+    // path. Cheaper than serving schizo output to the user.
+    const shortLoop = text.match(/(.{2,6}?)\1{3,}/);
+    if (shortLoop) {
+      console.warn(`[CloudReply] degenerate repetition detected, fragment="${shortLoop[1]}"; rejecting reply`);
+      (cloudReply as any)._lastReason = "dpo_asleep";
+      text = "";
+    }
     console.log(`[CloudReply] ${provider}/${model} returned ${text.length} chars in ${Date.now() - t0}ms`);
     return text.length > 0 ? text : null;
   } catch (err: any) {

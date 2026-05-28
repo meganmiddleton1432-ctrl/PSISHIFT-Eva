@@ -1,99 +1,15 @@
 {
   "entities": [
     {
-      "id": "6c1a4460-3d5f-42e1-9191-4aa84e35c354",
-      "name": "named",
+      "id": "a72054b8-81bb-4a92-b341-e3680de9a3c6",
+      "name": "say",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.56
+        "confidence": 0.48
       },
-      "created": 1779942770869,
-      "lastUpdated": 1779942871272,
-      "salience": 0.55
-    },
-    {
-      "id": "df864551-9b86-4918-a7df-e17e7fb7a606",
-      "name": "model",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1779942770876,
-      "lastUpdated": 1779942871376,
-      "salience": 0.55
-    },
-    {
-      "id": "d02ac54d-2d48-4fa6-bb44-f6bf1071dc7b",
-      "name": "sarah",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1779942893913,
-      "lastUpdated": 1779942893913,
-      "salience": 0.5
-    },
-    {
-      "id": "6a448600-850c-49ff-a1db-971a9eba4a71",
-      "name": "there",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.4
-      },
-      "created": 1779942928977,
-      "lastUpdated": 1779942928977,
-      "salience": 0.5
-    },
-    {
-      "id": "3bda8570-5f47-4a5d-bff9-8589a8ce5212",
-      "name": "real",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779944822731,
-      "lastUpdated": 1779944822731,
-      "salience": 0.5
-    },
-    {
-      "id": "69b1f5a6-a0a8-4da2-9cea-0abb9629b523",
-      "name": "simulation",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779944822731,
-      "lastUpdated": 1779944822731,
-      "salience": 0.5
-    },
-    {
-      "id": "191efc89-f78a-40f9-9987-ab9c091d7848",
-      "name": "best",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779945067343,
-      "lastUpdated": 1779945067343,
-      "salience": 0.5
-    },
-    {
-      "id": "d9282128-214c-4678-9421-2d1cb30f037c",
-      "name": "suits",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1779945067345,
-      "lastUpdated": 1779945067345,
+      "created": 1779970030177,
+      "lastUpdated": 1779970030177,
       "salience": 0.5
     }
   ],
@@ -102,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1779942236263,
-  "totalObservations": 8
+  "lastConsolidation": 1779969730231,
+  "totalObservations": 1
 }

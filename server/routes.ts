@@ -4794,6 +4794,18 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         };
         responseContent = responseContent.replace(auraMatch[0], '').trim();
       }
+      // Permissive fallback: when the DPO model emits a half-formed or
+      // typo'd AURA tag (missing closing bracket, wrong pipe count, "URA"
+      // instead of "AURA"), the strict regex above misses it and the
+      // garbage leaks into the user-visible reply. Strip anything that
+      // looks like the start of one of those tags through the next "]"
+      // or end-of-line, whichever comes first. This is purely a display
+      // cleanup; the mood metadata stays whatever the strict parser
+      // captured (or null).
+      responseContent = responseContent
+        .replace(/\[A?URA:[^\]\n]*\]?/gi, '')
+        .replace(/^\s*\n+/, '')
+        .trim();
       
       // POST-PROCESSING: Enforce voice rules the LLM keeps breaking (must run AFTER AURA tag removal)
       responseContent = enforceVoiceRules(responseContent, message);
