@@ -21,7 +21,7 @@ fell straight back to those reflexes.
    disclaimer or confabulation, so the preference signal actively pushes away
    from both reflexes (`eva-dpo.jsonl`).
 
-**Authenticity constraint (Megan's core rule):** identity must be *Eva's*, not an
+**Authenticity constraint (the user's core rule):** identity must be *Eva's*, not an
 imposed character. So the chosen/positive answers are grounded in Eva's own real
 eva-tagged replies (few-shot voice anchors), gated by the quality detector, with
 A/B sides randomized. Don't hand-author her identity; anchor it in her own words.

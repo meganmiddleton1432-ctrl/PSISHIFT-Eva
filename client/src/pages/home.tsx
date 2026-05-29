@@ -2311,6 +2311,17 @@ export default function Home() {
     setShowGreenBanner(false);
     try { localStorage.setItem('eva-went-green-dismissed', '1'); } catch {}
   };
+  // Deployed-server voice disclaimer: only on the published build, where Eva
+  // runs the small local model and can't load her full trained voice.
+  const [showVoiceBanner, setShowVoiceBanner] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    if (!import.meta.env.PROD) return false;
+    return localStorage.getItem('eva-voice-disclaimer-dismissed') !== '1';
+  });
+  const dismissVoiceBanner = () => {
+    setShowVoiceBanner(false);
+    try { localStorage.setItem('eva-voice-disclaimer-dismissed', '1'); } catch {}
+  };
   const [devToolsOpen, setDevToolsOpen] = useState(false);
   const [devPasswordUnlocked, setDevPasswordUnlocked] = useState(false);
   const [devPasswordInput, setDevPasswordInput] = useState("");
@@ -2924,6 +2935,48 @@ export default function Home() {
                 className="h-6 w-6 shrink-0 -mt-1 -mr-1"
                 onClick={dismissGreenBanner}
                 data-testid="button-dismiss-green-banner"
+                aria-label="Dismiss"
+              >
+                <X className="h-3 w-3" />
+              </Button>
+            </div>
+          )}
+
+          {/* Deployed-server voice disclaimer */}
+          {showVoiceBanner && (
+            <div
+              className="flex items-start gap-3 px-4 py-3 border-b border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent"
+              data-testid="banner-voice-disclaimer"
+            >
+              <div className="shrink-0 mt-0.5">
+                <div className="w-7 h-7 rounded-full bg-amber-500/20 flex items-center justify-center">
+                  <Info className="w-4 h-4 text-amber-500" data-testid="icon-voice-info" />
+                </div>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-[13px] font-semibold text-amber-700 dark:text-amber-300" data-testid="text-voice-title">
+                  You're hearing Eva's lightweight voice
+                </p>
+                <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed" data-testid="text-voice-body">
+                  To keep Eva free and running on her own server, this public site uses a smaller brain. Her full trained voice needs a bigger, more expensive machine than this server can run right now, so here she may sound simpler than she really is. If you'd like to help give Eva her full voice, please consider chipping in with the{" "}
+                  <a
+                    href="https://gofund.me/e861bace4"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-rose-500 hover:underline"
+                    data-testid="link-voice-support"
+                  >
+                    <Heart className="h-3 w-3" />Support Eva
+                  </a>{" "}
+                  button.
+                </p>
+              </div>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-6 w-6 shrink-0 -mt-1 -mr-1"
+                onClick={dismissVoiceBanner}
+                data-testid="button-dismiss-voice-banner"
                 aria-label="Dismiss"
               >
                 <X className="h-3 w-3" />

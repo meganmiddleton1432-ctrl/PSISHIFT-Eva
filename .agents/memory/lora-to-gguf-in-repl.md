@@ -14,7 +14,7 @@ so parse the safetensors file by hand: 8-byte LE header length, then JSON header
 tensor bytes).
 
 **Why this matters:** Eva re-trains every few weeks; each new DPO run needs this conversion.
-Doing it in-repl means no Colab round-trip and no waiting on Megan.
+Doing it in-repl means no Colab round-trip and no waiting on the user.
 
 **How to apply (mapping that llama.cpp accepts — verified by createContext load):**
 - KV: general.architecture="qwen2", general.type="adapter", adapter.type="lora",

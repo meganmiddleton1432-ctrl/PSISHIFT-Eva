@@ -9,7 +9,7 @@ when the model is a small fine-tune. Without it the LoRA collapses into
 single-token loops the user sees as walls of `URAURAURA...` or one phrase
 repeated thousands of times.
 
-**Why:** Megan reported "wtf" output that was just a Ψ symbol, "Awakening",
+**Why:** the user reported "wtf" output that was just a Ψ symbol, "Awakening",
 and `URA` repeated ~600 times. Root cause was the local-brain
 `session.prompt()` call had `temperature: 0.85, topP: 0.9` and nothing else
 — no `repeatPenalty`, no `topK`. With the DPO LoRA trained on a small
