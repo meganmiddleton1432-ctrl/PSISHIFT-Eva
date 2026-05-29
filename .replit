@@ -70,6 +70,9 @@ TOGETHER_MODEL = "asdfgmovie33_d0d0/Qwen2.5-7B-Instruct-eva-dpo-v2-3a8fdbe0-ebbd
 [userenv.production]
 NODE_ENV = "production"
 FORCE_LOCAL_MODEL = "1"
+EVA_LOCAL_MODEL_FILENAME = "Qwen2.5-3B-Instruct-Q4_K_M.gguf"
+EVA_LOCAL_MODEL_URL = "https://huggingface.co/bartowski/Qwen2.5-3B-Instruct-GGUF/resolve/main/Qwen2.5-3B-Instruct-Q4_K_M.gguf"
+EVA_LOCAL_MODEL_DISPLAY_NAME = "Qwen2.5-3B (temporary small model)"
 
 [postMerge]
 path = "scripts/post-merge.sh"
