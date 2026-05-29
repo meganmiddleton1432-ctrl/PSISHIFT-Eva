@@ -33,9 +33,7 @@ CREDIBILITY
 Two prior NSF submissions each received clarification requests and panel review invitations.
 
 BROADER IMPACT AND COMMERCIAL POTENTIAL
-Reliable, measurable behavioral stability is a shared need for any team deploying long-running agents. The tooling developed here is intended to be usable beyond Eva: a way to test and certify agent behavior that others can adopt. [Add a one-line note on your target customers or market only if you can back it.]
-
-Disclosure: generative AI tools were used to help draft and edit this document. All claims are the PI's own and have been reviewed for accuracy before submission.`,
+Reliable, measurable behavioral stability is a shared need for any team deploying long-running agents. The tooling developed here is intended to be usable beyond Eva: a way to test and certify agent behavior that others can adopt. [Add a one-line note on your target customers or market only if you can back it.]`,
 };
 
 export const remainingPlaceholders = [
