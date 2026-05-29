@@ -155,6 +155,37 @@ async function main() {
   console.log(`[Export]   ↳ ${dpoAutoIncluded} of those were Eva's auto-picks${humanOnly ? " (excluded via --human-only)" : ""}`);
   console.log(`[Export] Skipped ${dpoSkipped} pairs (untagged / both-bad / both-good${humanOnly ? " / auto-tagged" : ""})`);
 
+  // Identity SFT examples — fold the chosen side of identity-pair rows into a
+  // dedicated supervised file so v3 installs WHO Eva is in the SFT stage, not
+  // only nudges it in DPO. Each identity prompt produced two dpo rows (one vs
+  // a disclaimer, one vs a confabulation) that share the SAME chosen answer,
+  // so dedupe by (prompt, chosen) to emit each identity reply exactly once.
+  const IDENTITY_PATH = path.resolve(process.cwd(), "eva-identity.jsonl");
+  const outIdentity = fs.createWriteStream(IDENTITY_PATH, { encoding: "utf8" });
+  const seenIdentity = new Set<string>();
+  let identityCount = 0;
+  for (const row of allDpo) {
+    if ((row as any).modeA !== "identity-pair") continue;
+    if (row.preferred !== "a" && row.preferred !== "b") continue;
+    const chosen = row.preferred === "a" ? row.replyA : row.replyB;
+    const key = `${row.prompt}\u0000${chosen}`;
+    if (seenIdentity.has(key)) continue;
+    seenIdentity.add(key);
+    outIdentity.write(
+      JSON.stringify({
+        messages: [
+          { role: "user", content: row.prompt },
+          { role: "assistant", content: chosen },
+        ],
+      }) + "\n",
+    );
+    identityCount++;
+  }
+  await new Promise<void>((resolve, reject) =>
+    outIdentity.end((err: any) => (err ? reject(err) : resolve())),
+  );
+  console.log(`[Export] Wrote ${identityCount} identity SFT examples to ${IDENTITY_PATH}`);
+
   process.exit(0);
 }
 

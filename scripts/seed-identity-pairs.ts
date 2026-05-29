@@ -181,7 +181,16 @@ async function main() {
   }
   const system = buildDraftSystem(exemplars);
 
-  const prompts = limit > 0 ? IDENTITY_PROMPTS.slice(0, limit) : IDENTITY_PROMPTS;
+  // Idempotent: skip prompts already seeded so this can run in small
+  // foreground batches (--limit N) without creating duplicates.
+  const existing = await db
+    .select({ p: dpoPairs.prompt })
+    .from(dpoPairs)
+    .where(eq(dpoPairs.modeA, "identity-pair"));
+  const done = new Set(existing.map((r) => r.p));
+  let prompts = IDENTITY_PROMPTS.filter((p) => !done.has(p));
+  if (done.size > 0) console.log(`[Identity] ${done.size} prompts already seeded — skipping those.`);
+  if (limit > 0) prompts = prompts.slice(0, limit);
   console.log(`[Identity] ${dryRun ? "DRY RUN — " : ""}seeding ${prompts.length} identity prompts (2 pairs each).\n`);
 
   let inserted = 0;
