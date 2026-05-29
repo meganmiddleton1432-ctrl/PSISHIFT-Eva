@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] quantum machine learning applications: Search error: Could not complete search for \"quantum machine learning applications\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "quantum machine",
+      "quantum machine learning",
+      "machine learning",
+      "machine learning applications",
+      "learning applications"
+    ]
+  },
+  "savedAt": "2026-05-29T17:57:08.724Z",
+  "reason": "save timeout after 6000ms"
+}

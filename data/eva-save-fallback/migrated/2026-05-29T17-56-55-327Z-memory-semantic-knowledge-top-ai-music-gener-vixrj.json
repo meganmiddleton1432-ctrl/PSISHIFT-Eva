@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] top AI music generation tools 2023: Search error: Could not complete search for \"top AI music generation tools 2023\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "music generation",
+      "music generation tools",
+      "generation tools",
+      "music",
+      "generation"
+    ]
+  },
+  "savedAt": "2026-05-29T17:56:55.327Z",
+  "reason": "save timeout after 6000ms"
+}
