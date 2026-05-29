@@ -119,6 +119,42 @@
       "created": 1780073616933,
       "lastUpdated": 1780073616933,
       "salience": 0.5
+    },
+    {
+      "id": "5bfbc82d-7df0-45ef-8f8c-8cf11adab791",
+      "name": "because",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1780073687987,
+      "lastUpdated": 1780073687987,
+      "salience": 0.5
+    },
+    {
+      "id": "e985d9c6-3183-49cd-91ce-1c4e5df91f38",
+      "name": "first",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1780073687988,
+      "lastUpdated": 1780073687988,
+      "salience": 0.5
+    },
+    {
+      "id": "020b9644-2c1a-45de-80fa-a39d58b74f14",
+      "name": "consciousness",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1780073687997,
+      "lastUpdated": 1780073687997,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -127,5 +163,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1780069434479,
-  "totalObservations": 10
+  "totalObservations": 13
 }
