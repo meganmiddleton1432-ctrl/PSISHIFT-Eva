@@ -1,0 +1,11 @@
+{
+  "kind": "chat-message",
+  "payload": {
+    "sessionId": "savefb-test-1780094780267-pscux-chat",
+    "userMsg": "hello",
+    "assistantMsg": "hi",
+    "ownerUserId": null
+  },
+  "savedAt": "2026-05-29T22:46:20.291Z",
+  "reason": "simulated outage"
+}

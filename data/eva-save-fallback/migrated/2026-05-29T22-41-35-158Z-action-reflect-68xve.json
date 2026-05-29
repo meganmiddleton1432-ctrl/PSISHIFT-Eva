@@ -1,0 +1,14 @@
+{
+  "kind": "action",
+  "payload": {
+    "actionType": "reflect",
+    "description": "savefb-test-1780094495118-ekp5b-action",
+    "toolUsed": null,
+    "input": {},
+    "output": {},
+    "success": true,
+    "triggeredBy": "autonomous"
+  },
+  "savedAt": "2026-05-29T22:41:35.158Z",
+  "reason": "simulated outage"
+}
