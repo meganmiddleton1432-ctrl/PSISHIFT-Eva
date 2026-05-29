@@ -143,6 +143,36 @@ export async function memoryStitch(message: string, limit = 30): Promise<StitchR
 import * as path from "path";
 import * as fs from "fs";
 
+// node-llama-cpp transitively imports `stdout-update` (an ESM-only package
+// that exposes its entry ONLY through its package.json "exports" map at
+// ./lib/index.js, with no root index.js and no "main" field). In the
+// production deploy image (`node dist/index.cjs`), the runtime resolver
+// falls back to the legacy root `index.js` for that package instead of
+// honoring the exports map, so the import fails with:
+//   Cannot find package '.../node_modules/stdout-update/index.js'
+// and the whole local model load aborts. Dev (tsx ESM) honors exports and
+// is unaffected. We can't change how the deploy resolves packages, so we
+// drop a tiny root `index.js` shim that simply re-exports ./lib/index.js.
+// A *relative* re-export bypasses the exports map entirely, so it resolves
+// the same in both environments. Idempotent and harmless in dev (where the
+// exports map already wins and this file is never consulted).
+function ensureStdoutUpdateShim(): void {
+  try {
+    const pkgDir = path.resolve(process.cwd(), "node_modules", "stdout-update");
+    if (!fs.existsSync(pkgDir)) return; // package not installed here; nothing to do
+    const libEntry = path.join(pkgDir, "lib", "index.js");
+    if (!fs.existsSync(libEntry)) return; // unexpected layout; don't guess
+    const shimPath = path.join(pkgDir, "index.js");
+    if (fs.existsSync(shimPath)) return; // already present (real file or prior shim)
+    fs.writeFileSync(shimPath, 'export { default } from "./lib/index.js";\n', "utf-8");
+    console.log("[LocalBrain] Wrote stdout-update root index.js shim for production module resolution.");
+  } catch (err: any) {
+    // Best-effort. If we can't write (read-only fs, etc.) the import may
+    // still fail, but we don't want to crash the caller here.
+    console.warn(`[LocalBrain] Could not write stdout-update shim: ${err?.message ?? err}`);
+  }
+}
+
 const MODEL_DIR = path.resolve(process.cwd(), "models");
 // One-line swap to a fine-tuned Eva model: set EVA_LOCAL_MODEL_FILENAME
 // and EVA_LOCAL_MODEL_URL in the environment (and optionally
@@ -430,6 +460,9 @@ export async function ensureLocalModel(): Promise<void> {
   loadPromise = (async () => {
     try {
       if (!fs.existsSync(MODEL_DIR)) fs.mkdirSync(MODEL_DIR, { recursive: true });
+
+      // Production module-resolution workaround — see ensureStdoutUpdateShim.
+      ensureStdoutUpdateShim();
 
       const nlc: any = await import("node-llama-cpp");
 

@@ -1,7 +1,29 @@
 import { build as esbuild } from "esbuild";
 import { build as viteBuild } from "vite";
-import { rm, readFile } from "fs/promises";
+import { rm, readFile, writeFile } from "fs/promises";
 import { existsSync } from "fs";
+import { join } from "path";
+
+// node-llama-cpp transitively imports the ESM-only package `stdout-update`,
+// which exposes its entry ONLY through its package.json "exports" map
+// (./lib/index.js) with no root index.js and no "main". In the production
+// deploy image (`node dist/index.cjs`) the resolver falls back to the legacy
+// root index.js for that package instead of honoring exports, so the import
+// fails with "Cannot find package '.../stdout-update/index.js'" and the local
+// model load aborts. We bake a tiny root index.js shim into the deploy image
+// that re-exports ./lib/index.js via a *relative* path (which bypasses the
+// exports map). server/local-brain.ts also writes this shim at runtime as a
+// fallback; doing it here means the image ships correct without depending on a
+// writable filesystem at runtime. Harmless in dev (exports already wins).
+async function ensureStdoutUpdateShim() {
+  const pkgDir = "node_modules/stdout-update";
+  if (!existsSync(pkgDir)) return;
+  if (!existsSync(join(pkgDir, "lib", "index.js"))) return;
+  const shimPath = join(pkgDir, "index.js");
+  if (existsSync(shimPath)) return;
+  console.log("  writing stdout-update root index.js shim");
+  await writeFile(shimPath, 'export { default } from "./lib/index.js";\n', "utf-8");
+}
 
 // node-llama-cpp ships prebuilt binaries for every linux-x64 variant
 // (cpu, cuda, cuda-ext, vulkan). The cuda/vulkan variants alone are
@@ -99,6 +121,9 @@ async function buildAll() {
     external: externals,
     logLevel: "info",
   });
+
+  console.log("ensuring stdout-update root index.js shim for deploy image...");
+  await ensureStdoutUpdateShim();
 
   console.log("stripping unused @node-llama-cpp platform binaries...");
   await stripUnusedLlamaBinaries();
