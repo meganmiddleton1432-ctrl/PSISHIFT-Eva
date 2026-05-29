@@ -4228,8 +4228,8 @@ Respond with ONLY a single JSON object, no markdown, no prose:
           }
           const pct = Math.round((ms.downloadProgress || 0) * 100);
           let msg = "Eva is still waking up.";
-          if (ms.status === "downloading") msg = `Eva is downloading her weights — ${pct}%.`;
-          else if (ms.status === "loading") msg = "Eva is loading into memory — about a minute.";
+          if (ms.status === "downloading") msg = `Eva is downloading her weights (${pct}%).`;
+          else if (ms.status === "loading") msg = "Eva is loading into memory, about a minute.";
           else if (ms.status === "error") msg = `Eva couldn't load: ${ms.errorMessage || "unknown error"}.`;
           console.log(`[Chat] Fast-path: model not ready (status=${ms.status}, ${pct}%), ${Date.now() - startMs}ms`);
           return res.status(503).json({
@@ -4646,17 +4646,26 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
               // the local brain is intentionally disabled in this mode.
               const reason = getLastCloudReplyReason();
               if (reason === "dpo_asleep") {
-                // Honest: the DPO fine-tune endpoint isn't awake. We refused
-                // to silently substitute base Qwen because that sounds like
-                // Eva-but-not-Eva ("collapsed to qwen"). Tell the truth.
-                responseContent = "my fine-tuned weights aren't awake on together. start the dedicated endpoint and try again.";
+                // The DPO fine-tune endpoint isn't awake. Instead of exposing
+                // the Together endpoint detail to users, show Eva's own
+                // download / warm-up status: the download percentage when she
+                // is actually pulling her weights, and a gentle waking-up line
+                // otherwise.
+                if (bs.status === "downloading") {
+                  const pct = Math.round((bs.downloadProgress || 0) * 100);
+                  responseContent = `still downloading my weights (${pct}%).`;
+                } else if (bs.status === "loading") {
+                  responseContent = "loading into memory. give me a minute.";
+                } else {
+                  responseContent = "still waking up. give me a moment and try again.";
+                }
               } else {
                 responseContent = "couldn't reach my cloud brain. try again in a sec.";
               }
             } else if (!bs.ready) {
               if (bs.status === "downloading") {
                 const pct = Math.round((bs.downloadProgress || 0) * 100);
-                responseContent = `still downloading my weights — ${pct}%.`;
+                responseContent = `still downloading my weights (${pct}%).`;
               } else if (bs.status === "loading") {
                 responseContent = "loading into memory. give me a minute.";
               } else if (bs.status === "error") {
