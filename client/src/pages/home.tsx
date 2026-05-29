@@ -24,11 +24,10 @@ import { InstallAppButton } from "@/components/InstallAppButton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import type { Message, AIState, StateHistoryPoint, ChatResponseWithMemory, MemoryStats } from "@shared/schema";
-import evaExample1 from "@assets/IMG_7743_1780085533012.jpeg";
 import evaExample2 from "@assets/IMG_7744_1780085533012.jpeg";
 import evaExample3 from "@assets/IMG_7745_1780085533012.jpeg";
 
-const EVA_DEV_EXAMPLES = [evaExample1, evaExample2, evaExample3];
+const EVA_DEV_EXAMPLES = [evaExample2, evaExample3];
 
 interface EmotionalColor {
   hue: number;
