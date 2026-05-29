@@ -38,6 +38,7 @@ function selectToolBasedOnContext(taskContext: string, availableTools: any[]) {
 // AGI CAPABILITIES: web crawling, code self-modification, goal decomposition, learning loops
 
 import { db } from './db';
+import { maybeAutoExportTrainingRun } from './self-weight-loop';
 import { isEnabled } from './feature-flags';
 import { 
   evaMemoriesTable, 
@@ -6835,6 +6836,16 @@ async function runAutonomousCycle(): Promise<void> {
       try { evolveSchemas(); } catch (e) {}
     }
     
+    if (autonomyState.totalLoops % 20 === 0) {
+      try {
+        const trainingNotice = await maybeAutoExportTrainingRun();
+        if (trainingNotice) {
+          console.log(`[AutonomousLoop] ${trainingNotice}`);
+          try { addNarrativeEntry(trainingNotice, aiState, [], 0.7); } catch (e) {}
+        }
+      } catch (e) {}
+    }
+
     if (autonomyState.totalLoops % 15 === 0) {
       try {
         const curriculumTask = generateCurriculumTaskForAutonomousLoop();
