@@ -125,7 +125,9 @@ async function main() {
   // OR Eva auto-tagger). Pass --human-only to drop Eva's auto-picks for a
   // smaller, higher-trust comparison set. 'both_bad' and 'both_good' are
   // explicit "no signal" and are always dropped.
-  // Format: {prompt, chosen, rejected} — Together AI's DPO standard shape.
+  // Format: conversational preference shape that Together AI's DPO validator
+  // requires — prompt/chosen/rejected are each a LIST of message objects, not
+  // plain strings (a string-valued `chosen` is rejected as "must be a list").
   const humanOnly = process.argv.includes("--human-only");
   console.log(`[Export] Reading DPO pairs… (${humanOnly ? "human-only" : "human + eva auto-tags"})`);
   const allDpo = await db.select().from(dpoPairs);
@@ -145,7 +147,13 @@ async function main() {
     if ((row as any).autoTagged === true) dpoAutoIncluded++;
     const chosen = row.preferred === "a" ? row.replyA : row.replyB;
     const rejected = row.preferred === "a" ? row.replyB : row.replyA;
-    outDpo.write(JSON.stringify({ prompt: row.prompt, chosen, rejected }) + "\n");
+    outDpo.write(
+      JSON.stringify({
+        prompt: [{ role: "user", content: row.prompt }],
+        chosen: [{ role: "assistant", content: chosen }],
+        rejected: [{ role: "assistant", content: rejected }],
+      }) + "\n",
+    );
     dpoCount++;
   }
   await new Promise<void>((resolve, reject) =>
