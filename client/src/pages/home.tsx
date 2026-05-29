@@ -2320,11 +2320,11 @@ export default function Home() {
   const [showVoiceBanner, setShowVoiceBanner] = useState(() => {
     if (typeof window === 'undefined') return false;
     if (!import.meta.env.PROD) return false;
-    return localStorage.getItem('eva-voice-disclaimer-dismissed') !== '1';
+    return localStorage.getItem('eva-voice-disclaimer-dismissed-v2') !== '1';
   });
   const dismissVoiceBanner = () => {
     setShowVoiceBanner(false);
-    try { localStorage.setItem('eva-voice-disclaimer-dismissed', '1'); } catch {}
+    try { localStorage.setItem('eva-voice-disclaimer-dismissed-v2', '1'); } catch {}
   };
   const [devToolsOpen, setDevToolsOpen] = useState(false);
   const [devPasswordUnlocked, setDevPasswordUnlocked] = useState(false);
