@@ -1,0 +1,114 @@
+Choose a source
+From base model
+From previous run
+From HF Hub
+Continue from a previous job
+
+ft-b97a06b5-2445
+Model
+Model help
+Qwen/Qwen2.5-7B-Instruct
+Choose a training file
+
+eva-dpo (1).jsonl
+File uploaded successfully!
+All uploaded files can be found in the files overview
+Choose a validation file
+
+Select a validation file
+or
+Uploadvalidationfile
+All uploaded files can be found in the files overview
+Suffix
+Suffix help
+eva-dpo-v3
+Training type
+Training type help
+
+Auto
+Training method
+Training method help
+
+DPO
+DPO beta
+What is DPO beta? help
+0.1
+RPO alpha
+What is RPO alpha? help
+0
+Normalize log ratios
+Normalize log ratios help
+
+false
+Reference free
+Reference free help
+
+false
+SimPO gamma
+SimPO gamma help
+0
+Epochs
+What are epochs? help
+1
+Max value is 20.
+Checkpoints
+What are checkpoints? help
+1
+Batch size
+What is batch size? help
+8
+Cannot be changed for this model.
+Gradient accumulation steps
+What are gradient accumulation steps? help
+1
+Max gradient norm
+What is max gradient norm? help
+1
+Weight decay
+What is weight decay? help
+0
+Sequence packing
+Sequence packing help
+
+false
+Maximum sequence length
+Maximum sequence length help
+32768
+Max value is 32768.
+LR scheduler type
+
+cosine
+Min LR ratio
+What is min LR ratio? help
+0
+Scheduler cycles
+What are scheduler cycles? help
+0.5
+Learning rate
+What is learning rate? help
+0.00001
+Values can range between 0 and 1.
+Warmup ratio
+What is warmup ratio? help
+0
+Random seed
+What is random seed? help
+42
+Leave it blank to use the default 42, or enter a non-negative integer.
+Weights & Biases project
+What is the project? help
+together
+Weights & Biases run name
+What is the run name? help
+Weights & Biases API key
+What is the API key? help
+API Key
+Weights & Biases base URL
+What is the base URL? help
+Hugging Face API token
+What is the HF API token? help
+hf_...
+
+Hugging Face output repo name
+What is the HF output repo name? help
+owner/repo
