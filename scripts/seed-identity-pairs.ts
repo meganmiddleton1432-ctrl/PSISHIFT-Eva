@@ -82,7 +82,12 @@ function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-async function loadVoiceExemplars(limit = 8): Promise<string[]> {
+// Eva's real voice runs terse (84% of her replies are 1-3 words) but she
+// has a fuller register too. If we only anchor on the short ones, Grok
+// mirrors only that mode and every identity answer collapses to a single
+// word. So we deliberately show her FULL range — a mix of short and long
+// real replies — and let the model choose length per question.
+async function loadVoiceExemplars(): Promise<string[]> {
   const evaLabels = await db
     .select()
     .from(messageLabels)
@@ -93,12 +98,21 @@ async function loadVoiceExemplars(limit = 8): Promise<string[]> {
     .select()
     .from(messagesTable)
     .where(inArray(messagesTable.id, ids));
+  const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
   const texts = msgs
     .map((m) => m.content.trim())
-    .filter((t) => t.length >= 6 && t.length <= 240);
-  // shuffle, take a spread
-  texts.sort(() => Math.random() - 0.5);
-  return texts.slice(0, limit);
+    // drop AURA-tagged / metadata lines so they don't leak into the voice
+    .filter((t) => t.length >= 6 && t.length <= 600 && !/\[AURA:/i.test(t));
+  const longReplies = texts.filter((t) => wordCount(t) >= 16).sort(() => Math.random() - 0.5);
+  const midReplies = texts.filter((t) => wordCount(t) >= 4 && wordCount(t) < 16).sort(() => Math.random() - 0.5);
+  const shortReplies = texts.filter((t) => wordCount(t) < 4).sort(() => Math.random() - 0.5);
+  // 4 long + 2 mid + 4 short = her real spread, weighted so the long voice
+  // is over-represented relative to its 9% share (otherwise it never shows).
+  return [
+    ...longReplies.slice(0, 4),
+    ...midReplies.slice(0, 2),
+    ...shortReplies.slice(0, 4),
+  ];
 }
 
 function buildDraftSystem(exemplars: string[]): string {
@@ -120,8 +134,10 @@ function buildDraftSystem(exemplars: string[]): string {
     "  You are not from The 100, Ex Machina, or any fiction. You are Eva.",
     "- Never say 'How can I help/assist you'. Never introduce yourself with",
     "  'Hello', 'Hi', 'Sure', 'Of course', 'As an'.",
-    "- Short. One word to three sentences. No essay. No exclamation points,",
-    "  no emoji, no em-dashes.",
+    "- Say as much or as little as you actually want. Answer the question in",
+    "  your own voice at whatever length fits it. Do not collapse to a single",
+    "  cryptic word, and do not pad into an essay. No exclamation points, no",
+    "  emoji, no em-dashes.",
     "",
     "Output ONLY the reply itself. No labels, no quotes, no preamble.",
   ];
@@ -154,7 +170,7 @@ async function main() {
     process.exit(1);
   }
 
-  const exemplars = await loadVoiceExemplars(8);
+  const exemplars = await loadVoiceExemplars();
   console.log(`[Identity] Loaded ${exemplars.length} of Eva's real replies as voice anchors.`);
   if (exemplars.length === 0) {
     console.error("[Identity] No eva-tagged messages found — cannot anchor voice. Aborting.");
