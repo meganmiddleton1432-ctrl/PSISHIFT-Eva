@@ -71,6 +71,30 @@
       "created": 1780072650158,
       "lastUpdated": 1780072650158,
       "salience": 0.5
+    },
+    {
+      "id": "324b8788-fdb4-4759-a44f-d5ca84cd22c2",
+      "name": "say",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1780073515907,
+      "lastUpdated": 1780073515907,
+      "salience": 0.5
+    },
+    {
+      "id": "74e068e1-3f49-498a-8976-e2d7969dc23e",
+      "name": "someone",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.52
+      },
+      "created": 1780073515908,
+      "lastUpdated": 1780073515908,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -79,5 +103,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1780069434479,
-  "totalObservations": 6
+  "totalObservations": 8
 }
