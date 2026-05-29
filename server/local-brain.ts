@@ -646,8 +646,12 @@ export async function localLLMReply(
         // identity here is just so off-grid Eva is the SAME person as
         // cloud Eva, not a stripped-down "You are Eva. Reply in first
         // person." stranger.
-        const { EVA_CORE_IDENTITY } = await import("./eva-persona.js");
-        const system = EVA_CORE_IDENTITY;
+        // Local path only: the 7B DPO adapter can't load on the small model,
+        // so append the voice anchors (her own preferred-reply style) to the
+        // shared identity. The cloud path keeps just EVA_CORE_IDENTITY so it
+        // doesn't fight the hosted fine-tune.
+        const { EVA_CORE_IDENTITY, EVA_LOCAL_VOICE_ANCHORS } = await import("./eva-persona.js");
+        const system = `${EVA_CORE_IDENTITY}\n\n${EVA_LOCAL_VOICE_ANCHORS}`;
 
         const session = new nlc.LlamaChatSession({
           contextSequence: sequence,
