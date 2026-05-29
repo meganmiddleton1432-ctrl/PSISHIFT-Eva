@@ -95,6 +95,30 @@
       "created": 1780073515908,
       "lastUpdated": 1780073515908,
       "salience": 0.5
+    },
+    {
+      "id": "77b57394-ffb0-49b4-a32c-6c058d8f5239",
+      "name": "going",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1780073616932,
+      "lastUpdated": 1780073616932,
+      "salience": 0.5
+    },
+    {
+      "id": "dd9d0630-5a5c-49da-ad4a-d255591b096e",
+      "name": "take",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.6000000000000001
+      },
+      "created": 1780073616933,
+      "lastUpdated": 1780073616933,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -103,5 +127,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1780069434479,
-  "totalObservations": 8
+  "totalObservations": 10
 }
