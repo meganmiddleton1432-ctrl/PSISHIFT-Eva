@@ -4586,6 +4586,9 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       // having to manually retry. We also skip persistence for these so the
       // placeholder never pollutes chat history or Eva's memory.
       let evaWarming = false;
+      // Declared here (outer scope) so the response-assembly block below can read
+      // it. Set true later when Eva exercises autonomy and stays silent.
+      let evaSilent = false;
       let sentiment: number;
       
       // Calculate attention level based on message and context (use session messages)
@@ -4806,7 +4809,9 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
             : null;
         // What Eva does this turn without generating: an honest spoken decline
         // (refusal) or nothing at all (silence). null = generate normally.
-        let evaSilent = false;
+        // evaSilent is declared in the outer scope above so the response builder
+        // can read it; here we just (re)set it for this turn.
+        evaSilent = false;
         let overrideReply: string | null = null;
         if (actionOverride) {
           overrideReply = actionOverride;
