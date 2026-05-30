@@ -111,6 +111,22 @@ app.get('/health', (_req, res) => {
     backendReady = true;
     log('Backend fully initialized');
 
+    // Pre-warm the local Eva model at boot. Every publish ships a fresh image
+    // with models/ stripped, so the base model + Eva LoRA re-download from the
+    // bucket on first use. Without this, the FIRST visitor after a deploy hits
+    // the cold-start window and gets a bare base-model reply ("Hello! How can
+    // I help you today?") until the LoRA loads. Warming here starts that work
+    // right after boot, before users arrive. ensureLocalModel() self-guards:
+    // it no-ops unless off-grid is on (or FORCE_LOCAL_MODEL=1), so this is
+    // safe when the cloud path is in use.
+    try {
+      const { warmLocalModelInBackground } = await import('./local-brain.js');
+      log('Warming local Eva model in background...');
+      warmLocalModelInBackground();
+    } catch (e: any) {
+      log(`Local brain warm-on-startup failed: ${e?.message ?? e}`);
+    }
+
     try {
       const { recoverStaleExperiments } = await import('./experiment-engine.js');
       const recovered = await recoverStaleExperiments();
