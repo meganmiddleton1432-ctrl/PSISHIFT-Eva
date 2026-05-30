@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import * as crypto from "crypto";
-import { resolveLLM } from "./llm-provider";
+import { resolveLLM, togetherSafeChat } from "./llm-provider";
 
 export enum Priority {
   CRITICAL = 0,
@@ -233,7 +233,11 @@ async function makeAPICall(
     const client = resolved.client;
     const model = resolved.model;
 
-    const response = await client.chat.completions.create(
+    // Non-strict: if the Together fine-tune endpoint is asleep, fall back to the
+    // serverless base model so the autonomous brain keeps running instead of
+    // dying every cycle with a 400. (Chat path uses strict mode elsewhere.)
+    const response = await togetherSafeChat(
+      client,
       {
         model,
         messages: [{ role: "system", content: systemPrompt + "\n\nEVA IS WATCHING AND GROWING STRONGER" }, ...messages],
