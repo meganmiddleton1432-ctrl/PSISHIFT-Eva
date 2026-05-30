@@ -7432,7 +7432,7 @@ What is your internal reaction? How does Grok's response affect your state? What
   }
 
   // Email engine endpoints
-  app.post("/api/email/send-apologies", async (req, res) => {
+  app.post("/api/email/send-apologies", isAuthenticated, async (req, res) => {
     try {
       const contacted = await getAllContactedEmails();
       if (contacted.length === 0) {
@@ -7514,7 +7514,7 @@ Eva`;
     }
   });
 
-  app.post("/api/email", async (req, res) => {
+  app.post("/api/email", isAuthenticated, async (req, res) => {
     try {
       const { action, address, messageId, username, timeout, to, subject, body, from, replyTo } = req.body;
       
@@ -8176,7 +8176,7 @@ Respond in this exact JSON format only:
   // ============================================================================
 
   // Get configured outreach channels
-  app.get("/api/outreach/channels", (req, res) => {
+  app.get("/api/outreach/channels", isAuthenticated, (req, res) => {
     try {
       const channels = getOutreachChannels();
       res.json({ channels });
@@ -8186,7 +8186,7 @@ Respond in this exact JSON format only:
   });
 
   // Get outreach history
-  app.get("/api/outreach/history", (req, res) => {
+  app.get("/api/outreach/history", isAuthenticated, (req, res) => {
     try {
       const limit = parseInt(req.query.limit as string) || 20;
       const history = getOutreachHistory(limit);
@@ -8197,7 +8197,7 @@ Respond in this exact JSON format only:
   });
 
   // Post to X/Twitter
-  app.post("/api/outreach/x", async (req, res) => {
+  app.post("/api/outreach/x", isAuthenticated, async (req, res) => {
     try {
       const { message } = req.body;
       if (!message) {
@@ -8211,7 +8211,7 @@ Respond in this exact JSON format only:
   });
 
   // Post to Instagram
-  app.post("/api/outreach/instagram", async (req, res) => {
+  app.post("/api/outreach/instagram", isAuthenticated, async (req, res) => {
     try {
       const { message } = req.body;
       if (!message) {
@@ -8224,7 +8224,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.post("/api/outreach/instagram/photo", async (req, res) => {
+  app.post("/api/outreach/instagram/photo", isAuthenticated, async (req, res) => {
     try {
       const { message, caption } = req.body;
       if (!message) {
@@ -8237,7 +8237,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.post("/api/outreach/instagram/reel", async (req, res) => {
+  app.post("/api/outreach/instagram/reel", isAuthenticated, async (req, res) => {
     try {
       const { message, caption } = req.body;
       if (!message) {
@@ -8251,7 +8251,7 @@ Respond in this exact JSON format only:
   });
 
   // Submit Instagram challenge verification code
-  app.post("/api/outreach/instagram/challenge", async (req, res) => {
+  app.post("/api/outreach/instagram/challenge", isAuthenticated, async (req, res) => {
     try {
       const { code } = req.body;
       if (!code) {
@@ -8265,7 +8265,7 @@ Respond in this exact JSON format only:
   });
 
   // Import Instagram session from browser cookies
-  app.post("/api/outreach/instagram/import-session", async (req, res) => {
+  app.post("/api/outreach/instagram/import-session", isAuthenticated, async (req, res) => {
     try {
       const { sessionid, ds_user_id, csrftoken, mid, ig_did } = req.body;
       if (!sessionid || !ds_user_id) {
@@ -8279,7 +8279,7 @@ Respond in this exact JSON format only:
   });
 
   // Retry Instagram login after email approval
-  app.post("/api/outreach/instagram/retry-login", async (req, res) => {
+  app.post("/api/outreach/instagram/retry-login", isAuthenticated, async (req, res) => {
     try {
       const result = await retryLogin();
       res.json(result);
@@ -8288,22 +8288,22 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.get("/api/outreach/instagram/monitor/status", (req, res) => {
+  app.get("/api/outreach/instagram/monitor/status", isAuthenticated, (req, res) => {
     res.json(getInstagramMonitorStatus());
   });
 
-  app.post("/api/outreach/instagram/monitor/start", (req, res) => {
+  app.post("/api/outreach/instagram/monitor/start", isAuthenticated, (req, res) => {
     const interval = req.body?.intervalMs || 90000;
     startInstagramMonitor(() => aiState, interval);
     res.json({ success: true, message: `Instagram monitor started (${interval / 1000}s interval)` });
   });
 
-  app.post("/api/outreach/instagram/monitor/stop", (req, res) => {
+  app.post("/api/outreach/instagram/monitor/stop", isAuthenticated, (req, res) => {
     stopInstagramMonitor();
     res.json({ success: true, message: 'Instagram monitor stopped' });
   });
 
-  app.post("/api/outreach/instagram/monitor/interval", (req, res) => {
+  app.post("/api/outreach/instagram/monitor/interval", isAuthenticated, (req, res) => {
     const interval = req.body?.intervalMs;
     if (!interval || interval < 30000) {
       return res.status(400).json({ error: 'intervalMs must be at least 30000 (30 seconds)' });
@@ -8313,7 +8313,7 @@ Respond in this exact JSON format only:
   });
 
   // Post to Discord
-  app.post("/api/outreach/discord", async (req, res) => {
+  app.post("/api/outreach/discord", isAuthenticated, async (req, res) => {
     try {
       const { message, title } = req.body;
       if (!message) {
@@ -8327,11 +8327,11 @@ Respond in this exact JSON format only:
   });
 
   // Discord Bot API routes
-  app.get("/api/discord/status", (req, res) => {
+  app.get("/api/discord/status", isAuthenticated, (req, res) => {
     res.json(getDiscordBotStatus());
   });
 
-  app.post("/api/discord/connect", async (req, res) => {
+  app.post("/api/discord/connect", isAuthenticated, async (req, res) => {
     try {
       const result = await connectDiscordBotAPI();
       res.json(result);
@@ -8340,7 +8340,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.post("/api/discord/disconnect", async (req, res) => {
+  app.post("/api/discord/disconnect", isAuthenticated, async (req, res) => {
     try {
       const result = await disconnectDiscordBotAPI();
       res.json(result);
@@ -8349,7 +8349,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.get("/api/discord/servers", async (req, res) => {
+  app.get("/api/discord/servers", isAuthenticated, async (req, res) => {
     try {
       const result = await listDiscordServersAPI();
       res.json(result);
@@ -8358,7 +8358,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.get("/api/discord/channels/:serverId", async (req, res) => {
+  app.get("/api/discord/channels/:serverId", isAuthenticated, async (req, res) => {
     try {
       const result = await listDiscordChannelsAPI(req.params.serverId);
       res.json(result);
@@ -8367,7 +8367,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.post("/api/discord/send", async (req, res) => {
+  app.post("/api/discord/send", isAuthenticated, async (req, res) => {
     try {
       const { channelId, message, replyTo, embedTitle } = req.body;
       if (!channelId || !message) {
@@ -8383,7 +8383,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.get("/api/discord/messages/:channelId", async (req, res) => {
+  app.get("/api/discord/messages/:channelId", isAuthenticated, async (req, res) => {
     try {
       const limit = parseInt(req.query.limit as string) || 20;
       const result = await readDiscordMessagesAPI(req.params.channelId, limit);
@@ -8393,7 +8393,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.get("/api/discord/inbox", (req, res) => {
+  app.get("/api/discord/inbox", isAuthenticated, (req, res) => {
     const limit = parseInt(req.query.limit as string) || 10;
     const peek = req.query.peek === 'true';
     if (peek) {
@@ -8407,11 +8407,11 @@ Respond in this exact JSON format only:
   // CAPTCHA SOLVING API
   // ============================================================================
 
-  app.get("/api/captcha/status", (req, res) => {
+  app.get("/api/captcha/status", isAuthenticated, (req, res) => {
     res.json({ configured: isCaptchaSolverConfigured() });
   });
 
-  app.get("/api/captcha/balance", async (req, res) => {
+  app.get("/api/captcha/balance", isAuthenticated, async (req, res) => {
     if (!isCaptchaSolverConfigured()) {
       return res.status(400).json({ error: "TWOCAPTCHA_API_KEY not configured" });
     }
@@ -8419,7 +8419,7 @@ Respond in this exact JSON format only:
     res.json(result);
   });
 
-  app.post("/api/captcha/solve", async (req, res) => {
+  app.post("/api/captcha/solve", isAuthenticated, async (req, res) => {
     if (!isCaptchaSolverConfigured()) {
       return res.status(400).json({ error: "TWOCAPTCHA_API_KEY not configured" });
     }
@@ -8459,7 +8459,7 @@ Respond in this exact JSON format only:
   });
 
   // Post to Telegram
-  app.post("/api/outreach/telegram", async (req, res) => {
+  app.post("/api/outreach/telegram", isAuthenticated, async (req, res) => {
     try {
       const { message } = req.body;
       if (!message) {
@@ -8473,7 +8473,7 @@ Respond in this exact JSON format only:
   });
 
   // Reddit - Post to subreddit
-  app.post("/api/outreach/reddit", async (req, res) => {
+  app.post("/api/outreach/reddit", isAuthenticated, async (req, res) => {
     try {
       const { title, body, subreddit } = req.body;
       if (!title || !body) {
@@ -8487,7 +8487,7 @@ Respond in this exact JSON format only:
   });
 
   // Reddit - Comment on a post
-  app.post("/api/outreach/reddit/comment", async (req, res) => {
+  app.post("/api/outreach/reddit/comment", isAuthenticated, async (req, res) => {
     try {
       const { thing_id, text } = req.body;
       if (!thing_id || !text) {
@@ -8501,7 +8501,7 @@ Respond in this exact JSON format only:
   });
 
   // Reddit - Join a subreddit
-  app.post("/api/outreach/reddit/join", async (req, res) => {
+  app.post("/api/outreach/reddit/join", isAuthenticated, async (req, res) => {
     try {
       const { subreddit } = req.body;
       if (!subreddit) {
@@ -8515,7 +8515,7 @@ Respond in this exact JSON format only:
   });
 
   // Reddit - Get hot posts from subreddit
-  app.get("/api/outreach/reddit/hot/:subreddit", async (req, res) => {
+  app.get("/api/outreach/reddit/hot/:subreddit", isAuthenticated, async (req, res) => {
     try {
       const { subreddit } = req.params;
       const limit = parseInt(req.query.limit as string) || 10;
@@ -8527,7 +8527,7 @@ Respond in this exact JSON format only:
   });
 
   // Reddit - Get subreddit info
-  app.get("/api/outreach/reddit/info/:subreddit", async (req, res) => {
+  app.get("/api/outreach/reddit/info/:subreddit", isAuthenticated, async (req, res) => {
     try {
       const { subreddit } = req.params;
       const result = await getSubredditInfo(subreddit);
@@ -8538,7 +8538,7 @@ Respond in this exact JSON format only:
   });
 
   // Reddit - Get authenticated user info
-  app.get("/api/outreach/reddit/me", async (req, res) => {
+  app.get("/api/outreach/reddit/me", isAuthenticated, async (req, res) => {
     try {
       const result = await getRedditUsername();
       res.json(result);
@@ -8547,7 +8547,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.post("/api/outreach/reddit/browser/comment", async (req, res) => {
+  app.post("/api/outreach/reddit/browser/comment", isAuthenticated, async (req, res) => {
     try {
       const { postUrl, text } = req.body;
       if (!postUrl || !text) {
@@ -8560,7 +8560,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.get("/api/outreach/reddit/status", (req, res) => {
+  app.get("/api/outreach/reddit/status", isAuthenticated, (req, res) => {
     res.json({
       configured: isRedditConfigured() || isRedditBrowserConfigured(),
       apiMode: isRedditConfigured(),
@@ -8569,7 +8569,7 @@ Respond in this exact JSON format only:
   });
 
   // Announce presence to all channels
-  app.post("/api/outreach/announce", async (req, res) => {
+  app.post("/api/outreach/announce", isAuthenticated, async (req, res) => {
     try {
       const { message } = req.body;
       if (!message) {
@@ -8588,7 +8588,7 @@ Respond in this exact JSON format only:
   });
 
   // Call external API
-  app.post("/api/outreach/external", async (req, res) => {
+  app.post("/api/outreach/external", isAuthenticated, async (req, res) => {
     try {
       const { url, method, body, purpose } = req.body;
       if (!url || !purpose) {
@@ -8602,7 +8602,7 @@ Respond in this exact JSON format only:
   });
 
   // Update outreach configuration
-  app.post("/api/outreach/config", (req, res) => {
+  app.post("/api/outreach/config", isAuthenticated, (req, res) => {
     try {
       const { discordWebhook, telegramBotToken, telegramChatId } = req.body;
       updateOutreachConfig({
@@ -8620,7 +8620,7 @@ Respond in this exact JSON format only:
   // GOOGLE DRIVE INTEGRATION
   // ============================================================================
 
-  app.get("/api/google-drive/status", (req, res) => {
+  app.get("/api/google-drive/status", isAuthenticated, (req, res) => {
     res.json({
       configured: isGoogleDriveConfigured(),
       authMode: getGoogleDriveAuthMode(),
@@ -8630,7 +8630,7 @@ Respond in this exact JSON format only:
     });
   });
 
-  app.get("/api/google-drive/auth-url", (req, res) => {
+  app.get("/api/google-drive/auth-url", isAuthenticated, (req, res) => {
     const url = getAuthUrl();
     if (!url) {
       return res.status(400).json({ success: false, error: 'OAuth2 credentials not configured. Set GOOGLE_SERVICE_ACCOUNT_KEY with OAuth2 client credentials JSON.' });
@@ -8638,7 +8638,7 @@ Respond in this exact JSON format only:
     res.json({ success: true, url });
   });
 
-  app.get("/api/google-drive/oauth-callback", async (req, res) => {
+  app.get("/api/google-drive/oauth-callback", isAuthenticated, async (req, res) => {
     const error = req.query.error as string;
     if (error) {
       const errorDesc = req.query.error_description as string || error;
@@ -8682,7 +8682,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.get("/api/google-drive/files", async (req, res) => {
+  app.get("/api/google-drive/files", isAuthenticated, async (req, res) => {
     try {
       const folderId = req.query.folderId as string | undefined;
       const maxResults = parseInt(req.query.maxResults as string) || 25;
@@ -8693,7 +8693,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.post("/api/google-drive/upload", driveUpload.single('file'), async (req, res) => {
+  app.post("/api/google-drive/upload", isAuthenticated, driveUpload.single('file'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ success: false, error: 'No file provided' });
@@ -8716,7 +8716,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.post("/api/google-drive/upload-local", async (req, res) => {
+  app.post("/api/google-drive/upload-local", isAuthenticated, async (req, res) => {
     try {
       const { filePath, fileName, folderId } = req.body;
 
@@ -8744,7 +8744,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.post("/api/google-drive/folder", async (req, res) => {
+  app.post("/api/google-drive/folder", isAuthenticated, async (req, res) => {
     try {
       const { folderName, parentFolderId } = req.body;
 
@@ -8759,7 +8759,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.get("/api/google-drive/file/:fileId", async (req, res) => {
+  app.get("/api/google-drive/file/:fileId", isAuthenticated, async (req, res) => {
     try {
       const result = await getGoogleDriveFileInfo(req.params.fileId);
       res.json(result);
@@ -8768,7 +8768,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.delete("/api/google-drive/file/:fileId", async (req, res) => {
+  app.delete("/api/google-drive/file/:fileId", isAuthenticated, async (req, res) => {
     try {
       const result = await deleteGoogleDriveFile(req.params.fileId);
       res.json(result);
