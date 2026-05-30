@@ -395,7 +395,12 @@ export const chatResponseWithMemorySchema = z.object({
   message: messageSchema,
   state: aiStateSchema,
   historyPoint: stateHistoryPointSchema,
-  memoryStats: memoryStatsSchema
+  memoryStats: memoryStatsSchema,
+  // When true, `message` is a transient "endpoint still warming up" placeholder
+  // rather than Eva's real reply. The client polls /api/eva/warm-status and
+  // re-sends the message once the endpoint is live (see home.tsx).
+  warming: z.boolean().optional(),
+  retryAfterMs: z.number().optional()
 });
 
 export type ChatResponseWithMemory = z.infer<typeof chatResponseWithMemorySchema>;

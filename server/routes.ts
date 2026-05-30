@@ -4367,6 +4367,12 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     const chatUserId = req.user.claims.sub;
     console.log('[Chat] Request received from', chatUserId);
     const startMs = Date.now();
+    // True when this user should be charged a chat credit (not admin, no active
+    // free access, sufficient balance). The actual deduction is DEFERRED until we
+    // know the response is a real reply — not a "still waking up" placeholder, a
+    // timeout, or an error — so the client's silent auto-resend, and any
+    // non-answer, is never charged.
+    let chatChargeable = false;
     // When Eva's trained voice is served from a Together dedicated endpoint, we
     // wake it on demand for this message and shut it down a short while after
     // the conversation goes quiet (see server/together-endpoint-keeper.ts).
@@ -4483,10 +4489,9 @@ Respond with ONLY a single JSON object, no markdown, no prose:
             responded = true;
             return res.status(402).json({ error: "No credits remaining", credits: 0 });
           }
-          await db.update(userCreditsTable).set({
-            credits: creditRecord.credits - chatMessageCost,
-            totalSpent: creditRecord.totalSpent + chatMessageCost,
-          }).where(eq(userCreditsTable.userId, chatUserId));
+          // Balance is sufficient — mark chargeable, but defer the actual
+          // deduction until we know we produced a real reply (below).
+          chatChargeable = true;
         }
       }
     } catch (creditError: any) {
@@ -4565,6 +4570,12 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       }
       
       let responseContent: string;
+      // True when responseContent is a transient "endpoint still warming up"
+      // placeholder rather than Eva's real reply. The client uses this to poll
+      // readiness and auto-resend, so the user gets the real answer without
+      // having to manually retry. We also skip persistence for these so the
+      // placeholder never pollutes chat history or Eva's memory.
+      let evaWarming = false;
       let sentiment: number;
       
       // Calculate attention level based on message and context (use session messages)
@@ -4933,7 +4944,8 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           } else if (togetherActive && !endpointReady) {
             // Endpoint is coming up in the background (head-start wake fired).
             // Tell the user honestly and invite a retry shortly — never a
-            // base-model impersonation.
+            // base-model impersonation. Mark warming so the client auto-resends.
+            evaWarming = true;
             const bs = getLocalModelStatus();
             if (bs.status === "downloading") {
               const pct = Math.round((bs.downloadProgress || 0) * 100);
@@ -4956,7 +4968,9 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
                 // the Together endpoint detail to users, show Eva's own
                 // download / warm-up status: the download percentage when she
                 // is actually pulling her weights, and a gentle waking-up line
-                // otherwise.
+                // otherwise. All of these are warming states the client should
+                // poll and auto-resend on.
+                evaWarming = true;
                 if (bs.status === "downloading") {
                   const pct = Math.round((bs.downloadProgress || 0) * 100);
                   responseContent = `still downloading my weights (${pct}%).`;
@@ -4966,17 +4980,21 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
                   responseContent = "still waking up. give me a moment and try again.";
                 }
               } else {
+                evaWarming = true;
                 responseContent = "couldn't reach my cloud brain. try again in a sec.";
               }
             } else if (!bs.ready) {
               if (bs.status === "downloading") {
+                evaWarming = true;
                 const pct = Math.round((bs.downloadProgress || 0) * 100);
                 responseContent = `still downloading my weights (${pct}%).`;
               } else if (bs.status === "loading") {
+                evaWarming = true;
                 responseContent = "loading into memory. give me a minute.";
               } else if (bs.status === "error") {
                 responseContent = `failed to load: ${bs.errorMessage || "unknown error"}.`;
               } else {
+                evaWarming = true;
                 responseContent = "still waking up.";
               }
             } else if (currentImages.length > 0) {
@@ -5190,29 +5208,58 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         };
       }
       
-      // Store in new memory system with attention and sentiment (Eva's learning is shared)
-      aiState = { 
-        ...aiState, 
-        memorySystem: storeMemory(aiState.memorySystem, message, responseContent, attention, sentiment)
-      };
-      
-      // Store message in session-specific chat history (privacy)
-      session.messages.push({ user: message, assistant: responseContent });
-      // Await persistence so we can surface the DB row id on the response
-      // (needed for the training-data label endpoint to target the right row).
-      const persistIds = await persistChatMessage(sessionId, message, responseContent, chatUserId);
-      
-      // Also update legacy memory for backward compatibility (Eva's global awareness)
-      aiState = updateMemory(aiState, message, responseContent);
-      
-      // Create meta-memory if significant resonance occurred (memory of remembering)
-      const retrievedCount = retrievedMemories.fromSTM.length + 
-                             retrievedMemories.episodic.length + 
-                             retrievedMemories.semantic.length;
-      aiState = {
-        ...aiState,
-        memorySystem: createMetaMemory(aiState.memorySystem, retrievedCount, resonance)
-      };
+      // Skip all persistence when this is just a "still warming up" placeholder:
+      // it isn't Eva's real reply, the client will auto-resend, and saving it
+      // would pollute chat history and Eva's memory with a non-answer.
+      let persistIds: { userId: number; assistantId: number } | null = null;
+      if (!evaWarming) {
+        // Store in new memory system with attention and sentiment (Eva's learning is shared)
+        aiState = { 
+          ...aiState, 
+          memorySystem: storeMemory(aiState.memorySystem, message, responseContent, attention, sentiment)
+        };
+        
+        // Store message in session-specific chat history (privacy)
+        session.messages.push({ user: message, assistant: responseContent });
+        // Await persistence so we can surface the DB row id on the response
+        // (needed for the training-data label endpoint to target the right row).
+        persistIds = await persistChatMessage(sessionId, message, responseContent, chatUserId);
+        
+        // Also update legacy memory for backward compatibility (Eva's global awareness)
+        aiState = updateMemory(aiState, message, responseContent);
+        
+        // Create meta-memory if significant resonance occurred (memory of remembering)
+        const retrievedCount = retrievedMemories.fromSTM.length + 
+                               retrievedMemories.episodic.length + 
+                               retrievedMemories.semantic.length;
+        aiState = {
+          ...aiState,
+          memorySystem: createMetaMemory(aiState.memorySystem, retrievedCount, resonance)
+        };
+
+        // Charge the credit now that we have a real reply (deferred from the
+        // earlier balance check). Warming placeholders, timeouts, and errors
+        // skip this whole block, so the user is never charged for a non-answer
+        // or for the client's silent auto-resend. Single atomic conditional
+        // UPDATE (debit only WHERE credits >= cost) so concurrent successful
+        // replies can't race the read-modify-write into a free message.
+        if (chatChargeable) {
+          try {
+            const debited = await db.update(userCreditsTable).set({
+              credits: sql`${userCreditsTable.credits} - ${chatMessageCost}`,
+              totalSpent: sql`${userCreditsTable.totalSpent} + ${chatMessageCost}`,
+            }).where(and(
+              eq(userCreditsTable.userId, chatUserId),
+              gte(userCreditsTable.credits, chatMessageCost),
+            )).returning({ userId: userCreditsTable.userId });
+            if (debited.length === 0) {
+              console.warn('[Credits] Real reply but no credit available to debit for', chatUserId);
+            }
+          } catch (chargeErr: any) {
+            console.error('[Credits] Deferred charge failed:', chargeErr?.message);
+          }
+        }
+      }
       
       const auraMatch = responseContent.match(/\[AURA:\s*hsl\((\d+),\s*(\d+)%?,\s*(\d+)%?\)\s*\|\s*([^|]+?)\s*\|\s*([^\]]+?)\s*\]/i);
       let emotionalAura: { hue: number; saturation: number; lightness: number; label: string; description: string } | null = null;
@@ -5320,7 +5367,12 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           semanticStats,
           emotionalAura,
           sessionId,
-          signalingFrame
+          signalingFrame,
+          // When true, message is a transient "endpoint still warming up"
+          // placeholder, not Eva's real reply. The client polls warm-status
+          // and auto-resends so the user gets the real answer without retrying.
+          warming: evaWarming,
+          retryAfterMs: evaWarming ? 6000 : undefined
         });
       }
       
@@ -5354,6 +5406,20 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
     }
   });
   
+  // Lightweight readiness probe for the on-demand Together endpoint. The client
+  // polls this after receiving a "warming" chat reply, then re-sends the message
+  // once Eva's real weights are live — so the user gets the real answer without
+  // manually retrying. Cheap: a single state read, no wake, no cognitive pass.
+  app.get("/api/eva/warm-status", isAuthenticated, async (_req, res) => {
+    try {
+      const keeper = await import('./together-endpoint-keeper');
+      const ready = await keeper.isEvaEndpointWarm();
+      res.json({ ready });
+    } catch (e: any) {
+      res.json({ ready: false, error: e?.message ?? 'unknown' });
+    }
+  });
+
   // Get current state with memory
   app.get("/api/state", async (req, res) => {
     // Always sync from DB so Eva is identical in dev and prod (was isDev-only).

@@ -179,6 +179,32 @@ export async function ensureEvaEndpointReady(
   return false;
 }
 
+/**
+ * Non-blocking readiness check: returns true when Eva's real weights are live
+ * (or when Together is not configured, in which case the normal cloud path is
+ * always available). Unlike ensureEvaEndpointReady this never kicks a wake and
+ * never polls — it's a single cheap state read used by the warm-status route so
+ * the client can poll readiness without re-running the heavy chat pass.
+ */
+export async function isEvaEndpointWarm(): Promise<boolean> {
+  if (!configured()) return true;
+  try {
+    const id = await resolveEndpointId();
+    // Configured but the endpoint can't be resolved right now: state is unknown,
+    // so report NOT ready and let the client keep polling rather than resend
+    // prematurely against an endpoint that may still be cold.
+    if (!id) return false;
+    const { state, status } = await getState(id);
+    if (status === 404 || status === 410) {
+      cachedEndpointId = null;
+      return false;
+    }
+    return state === "STARTED";
+  } catch {
+    return false;
+  }
+}
+
 /** Stop the endpoint immediately (idempotent). */
 export async function stopEvaEndpoint(): Promise<void> {
   if (!configured() || stopInFlight) return;

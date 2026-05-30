@@ -2580,6 +2580,23 @@ export default function Home() {
   });
 
   const chatAbortRef = useRef<AbortController | null>(null);
+  // --- On-demand endpoint warm-up auto-retry ---
+  // When Eva's Together endpoint is asleep the first message only gets a
+  // "still waking up" placeholder. Instead of making the user resend, we keep
+  // the placeholder bubble, poll /api/eva/warm-status, and re-send the original
+  // message once the endpoint is live, then swap the placeholder for the real
+  // reply. These refs track that cycle.
+  const warmingBubbleIdRef = useRef<string | null>(null);
+  const warmingAttemptRef = useRef(0);
+  const warmingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastChatPayloadRef = useRef<{ message: string; history: Message[] } | null>(null);
+  // Monotonic token identifying the current warm-up retry cycle. Bumped whenever
+  // a cycle is cancelled (e.g. the user sends a fresh message). Each scheduled
+  // callback captures the token and bails if it no longer matches — so an
+  // already-running timer callback can't resend or apply a stale turn.
+  const warmCycleIdRef = useRef(0);
+  const WARM_MAX_ATTEMPTS = 24; // ~2.5 min at 6s spacing — covers a cold start
+  const WARM_POLL_MS = 6000;
   // Dev-only keyboard shortcuts for training data tagging.
   // E = tag last assistant message as Eva, R = tag as reflex.
   // Ignored when typing in an input/textarea so it doesn't fight regular typing.
@@ -2606,6 +2623,146 @@ export default function Home() {
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
+  // Low-level POST to /api/chat. Shared by the user-initiated send and by the
+  // silent warm-up resend so both go through the same error handling. Does NOT
+  // push the user bubble — the caller owns that (so resends don't duplicate it).
+  const doChatFetch = async (payload: { message: string; history: Message[] }) => {
+    const controller = new AbortController();
+    chatAbortRef.current = controller;
+    const { fetchWithStartupRetry, getSessionId } = await import('@/lib/queryClient');
+    const sessionId = getSessionId();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (sessionId) headers['X-Session-Id'] = sessionId;
+    const response = await fetchWithStartupRetry('/api/chat', {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      signal: controller.signal,
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      // 503 + MODEL_LOADING is the server's fast-path "model not ready"
+      // signal — surface the diagnostic message verbatim so the toast
+      // shows "Eva is downloading her weights — 12%." instead of a
+      // generic timeout error.
+      if (response.status === 503) {
+        let parsed: any = null;
+        try { parsed = JSON.parse(text); } catch { /* not json */ }
+        if (parsed?.code === 'MODEL_LOADING') {
+          throw new Error(`MODEL_LOADING: ${parsed.error || 'Eva is still waking up.'}`);
+        }
+      }
+      throw new Error(`${response.status}: ${text || response.statusText}`);
+    }
+    return response.json() as Promise<ChatResponseWithMemory>;
+  };
+
+  // Cancel any in-flight warm-up retry cycle (called when the user sends a fresh
+  // message, so a stale resend can't clobber the new conversation).
+  const cancelWarmRetry = () => {
+    // Invalidate any in-flight timer callback that may have already fired and is
+    // mid-await (clearTimeout alone can't stop those).
+    warmCycleIdRef.current += 1;
+    if (warmingTimerRef.current) {
+      clearTimeout(warmingTimerRef.current);
+      warmingTimerRef.current = null;
+    }
+    warmingBubbleIdRef.current = null;
+    warmingAttemptRef.current = 0;
+  };
+
+  // After a "warming" reply, wait, poll readiness, then resend the original
+  // message once Eva's endpoint is live — swapping the placeholder for the real
+  // reply. Reschedules itself until the endpoint wakes or we hit the attempt cap.
+  // `cycle` is the retry-cycle token captured when this loop started; if it no
+  // longer matches the current cycle the user has moved on and we bail.
+  const scheduleWarmRetry = (cycle: number) => {
+    if (cycle !== warmCycleIdRef.current) return;
+    if (warmingTimerRef.current) clearTimeout(warmingTimerRef.current);
+    if (warmingAttemptRef.current >= WARM_MAX_ATTEMPTS) {
+      const id = warmingBubbleIdRef.current;
+      if (id) {
+        setMessages((prev) => prev.map((m) => m.id === id
+          ? { ...m, content: "Eva is taking longer than usual to wake up. Please send your message again in a moment." }
+          : m));
+      }
+      cancelWarmRetry();
+      return;
+    }
+    warmingTimerRef.current = setTimeout(async () => {
+      if (cycle !== warmCycleIdRef.current) return;
+      warmingAttemptRef.current += 1;
+      try {
+        const { getSessionId } = await import('@/lib/queryClient');
+        const sessionId = getSessionId();
+        const headers: Record<string, string> = {};
+        if (sessionId) headers['X-Session-Id'] = sessionId;
+        const ws = await fetch('/api/eva/warm-status', { credentials: 'include', headers });
+        const wj = await ws.json().catch(() => ({ ready: false }));
+        if (cycle !== warmCycleIdRef.current) return;
+        if (!wj?.ready) { scheduleWarmRetry(cycle); return; }
+        const payload = lastChatPayloadRef.current;
+        if (!payload) return;
+        const data = await doChatFetch(payload);
+        if (cycle !== warmCycleIdRef.current) return;
+        applyChatData(data);
+      } catch {
+        // Network blip or endpoint still flaky — keep trying until the cap.
+        if (cycle !== warmCycleIdRef.current) return;
+        scheduleWarmRetry(cycle);
+      }
+    }, WARM_POLL_MS);
+  };
+
+  // Apply a chat response to the UI. Handles both the real reply and the
+  // transient "warming" placeholder (kept as a single bubble that gets replaced
+  // once the real reply arrives).
+  const applyChatData = (data: ChatResponseWithMemory) => {
+    setAiState(data.state);
+    setHistory((prev) => [...prev, data.historyPoint].slice(-50));
+    if (data.memoryStats) {
+      setMemoryStats(data.memoryStats);
+    }
+    if ((data as any).semanticStats) {
+      setSemanticStats((data as any).semanticStats);
+    }
+    if ((data as any).emotionalAura) {
+      setEmotionalColor((data as any).emotionalAura);
+      setShowEmotionalBanner(true);
+    }
+    if ((data as any).sessionId) {
+      import('@/lib/queryClient').then(m => m.setSessionId((data as any).sessionId));
+    }
+
+    if ((data as any).warming) {
+      // Show (or refresh) the single warming placeholder bubble, then schedule
+      // the auto-resend. Keep uploaded images around for the resend.
+      const warmMsg = data.message;
+      setMessages((prev) => {
+        const id = warmingBubbleIdRef.current;
+        if (id) {
+          return prev.map((m) => m.id === id ? { ...m, content: warmMsg.content } : m);
+        }
+        warmingBubbleIdRef.current = warmMsg.id;
+        return [...prev, warmMsg];
+      });
+      scheduleWarmRetry(warmCycleIdRef.current);
+      return;
+    }
+
+    // Real reply: replace the placeholder if there was one, else append.
+    setUploadedFiles(prev => prev.filter(f => !f.isImage));
+    setMessages((prev) => {
+      const id = warmingBubbleIdRef.current;
+      if (id) {
+        return prev.map((m) => m.id === id ? data.message : m);
+      }
+      return [...prev, data.message];
+    });
+    cancelWarmRetry();
+  };
+
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
       const imageFiles = uploadedFiles.filter(f => f.isImage && f.imageUrl);
@@ -2617,55 +2774,15 @@ export default function Home() {
         ...(imageFiles.length > 0 ? { imageUrls: imageFiles.map(f => f.imageUrl!) } : {}),
       };
       setMessages((prev) => [...prev, userMessage]);
+      // Fresh user message — drop any pending warm-up retry from a prior turn.
+      cancelWarmRetry();
 
-      const controller = new AbortController();
-      chatAbortRef.current = controller;
-      const { fetchWithStartupRetry, getSessionId } = await import('@/lib/queryClient');
-      const sessionId = getSessionId();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (sessionId) headers['X-Session-Id'] = sessionId;
-      const response = await fetchWithStartupRetry('/api/chat', {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        signal: controller.signal,
-        body: JSON.stringify({ message, history: messages.slice(-10) }),
-      });
-      if (!response.ok) {
-        const text = await response.text().catch(() => '');
-        // 503 + MODEL_LOADING is the server's fast-path "model not ready"
-        // signal — surface the diagnostic message verbatim so the toast
-        // shows "Eva is downloading her weights — 12%." instead of a
-        // generic timeout error.
-        if (response.status === 503) {
-          let parsed: any = null;
-          try { parsed = JSON.parse(text); } catch { /* not json */ }
-          if (parsed?.code === 'MODEL_LOADING') {
-            throw new Error(`MODEL_LOADING: ${parsed.error || 'Eva is still waking up.'}`);
-          }
-        }
-        throw new Error(`${response.status}: ${text || response.statusText}`);
-      }
-      return response.json() as Promise<ChatResponseWithMemory>;
+      const payload = { message, history: messages.slice(-10) };
+      lastChatPayloadRef.current = payload;
+      return doChatFetch(payload);
     },
     onSuccess: (data) => {
-      setMessages((prev) => [...prev, data.message]);
-      setAiState(data.state);
-      setHistory((prev) => [...prev, data.historyPoint].slice(-50));
-      setUploadedFiles(prev => prev.filter(f => !f.isImage));
-      if (data.memoryStats) {
-        setMemoryStats(data.memoryStats);
-      }
-      if ((data as any).semanticStats) {
-        setSemanticStats((data as any).semanticStats);
-      }
-      if ((data as any).emotionalAura) {
-        setEmotionalColor((data as any).emotionalAura);
-        setShowEmotionalBanner(true);
-      }
-      if ((data as any).sessionId) {
-        import('@/lib/queryClient').then(m => m.setSessionId((data as any).sessionId));
-      }
+      applyChatData(data);
     },
     onError: (error: Error) => {
       // User-initiated cancel: drop the pending user message silently, no toast.
