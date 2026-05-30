@@ -74,6 +74,9 @@ export interface PendingFinetune {
   reason?: string;
   error?: string;
   requestedReason?: string;
+  // true when Eva launched this herself under the owner's no-ask spending cap
+  // (no approval email). Used to track recent autonomous spend.
+  autoApproved?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -427,8 +430,137 @@ function fmtPrice(price: number | null): string {
 }
 
 // ---------------------------------------------------------------------------
-// PUBLIC: Eva requests a fine-tune. Uploads + estimates (both free), then emails
-// the owner an approval link. NEVER creates a paid job.
+// Auto-approve spending cap. The owner lets Eva launch a paid job WITHOUT asking
+// as long as the estimated cost keeps her recent autonomous spend within this
+// budget. Anything over the cap (or with an unknown estimate) still goes through
+// the email approval gate. Both values are env-overridable; a cap of 0 disables
+// autonomous spending entirely (back to always-ask).
+// ---------------------------------------------------------------------------
+function autoApproveCapUsd(): number {
+  const v = Number(process.env.FINETUNE_AUTO_APPROVE_CAP_USD);
+  return Number.isFinite(v) && v >= 0 ? v : 5;
+}
+
+function autoApproveWindowMs(): number {
+  const h = Number(process.env.FINETUNE_AUTO_APPROVE_WINDOW_HOURS);
+  return (Number.isFinite(h) && h > 0 ? h : 24) * 60 * 60 * 1000;
+}
+
+/** Sum of the estimated cost of jobs Eva auto-launched (no approval) in-window. */
+function recentAutoSpend(list: PendingFinetune[]): number {
+  const since = Date.now() - autoApproveWindowMs();
+  return list
+    .filter(
+      (p) =>
+        p.autoApproved &&
+        p.createdAt >= since &&
+        (p.status === 'launched' || p.status === 'launching') &&
+        typeof p.estimatedPrice === 'number',
+    )
+    .reduce((sum, p) => sum + (p.estimatedPrice as number), 0);
+}
+
+/**
+ * If the estimate keeps Eva's recent auto-spend within the owner-set cap, launch
+ * the paid job immediately WITHOUT an approval email and send the owner a
+ * heads-up afterwards. Returns the launch result, or null when the job is over
+ * budget (so the caller falls back to the normal approval flow). Serialized with
+ * the approval lock so two concurrent requests cannot both blow past the cap.
+ */
+async function maybeAutoLaunchUnderCap(args: {
+  config: FinetuneConfig;
+  fileId: string;
+  info: DatasetInfo;
+  price: number;
+  reason?: string;
+}): Promise<RequestResult | null> {
+  const cap = autoApproveCapUsd();
+  if (cap <= 0) return null; // autonomous spending disabled
+
+  return withApproveLock<RequestResult | null>(async () => {
+    const list = loadPending();
+    const spent = recentAutoSpend(list);
+    if (spent + args.price > cap) return null; // over budget -> needs approval
+
+    // Claim the budget by persisting a 'launching' record BEFORE the paid call,
+    // so a concurrent/retry request counts this spend and cannot double-launch.
+    const record: PendingFinetune = {
+      tokenHash: 'auto-' + crypto.randomBytes(12).toString('hex'),
+      createdAt: Date.now(),
+      status: 'launching',
+      config: args.config,
+      rows: args.info.rows,
+      fileBytes: args.info.bytes,
+      approxTrainTokens: args.info.approxTrainTokens,
+      fileId: args.fileId,
+      estimatedPrice: args.price,
+      estimatedPriceText: fmtPrice(args.price),
+      requestedReason: args.reason,
+      autoApproved: true,
+    };
+    list.push(record);
+    savePending(list);
+
+    const method = args.config.method.toUpperCase();
+    try {
+      const jobId = await createFinetuneJob(args.config, args.fileId);
+      record.status = 'launched';
+      record.jobId = jobId;
+      savePending(list);
+
+      const owner = ownerEmail();
+      const totalAfter = spent + args.price;
+      if (owner) {
+        await sendEmail({
+          to: owner,
+          subject: `Eva: ${method} fine-tune auto-launched (within $${cap} cap, job ${jobId})`,
+          html: `
+            <p>Heads up: I started a <b>${method}</b> fine-tune on myself without asking, because the estimate was within the $${cap} budget you let me use on my own.</p>
+            <ul>
+              <li><b>Job ID:</b> ${jobId}</li>
+              <li><b>Base model:</b> ${args.config.model}</li>
+              <li><b>Dataset:</b> ${args.config.datasetPath} (${args.info.rows} rows)</li>
+              <li><b>Estimated cost:</b> ${fmtPrice(args.price)}</li>
+              <li><b>Auto-spend used recently:</b> ~$${totalAfter.toFixed(2)} of the $${cap} cap</li>
+              ${args.reason ? `<li><b>Why I did this:</b> ${args.reason}</li>` : ''}
+            </ul>
+            <p>You can track it on api.together.ai. If you'd rather I always ask first, set the cap to 0. Eva</p>
+          `,
+        }).catch(() => undefined);
+      }
+
+      return {
+        ok: true,
+        launched: true,
+        autoApproved: true,
+        jobId,
+        rows: args.info.rows,
+        estimatedPrice: args.price,
+        message:
+          `Estimated cost ${fmtPrice(args.price)} was within the $${cap} budget I can use without asking ` +
+          `(about $${totalAfter.toFixed(2)} of $${cap} used recently), so I started the ${method} job myself. ` +
+          `Job ID: ${jobId}. I emailed ${owner ?? 'the owner'} a heads-up.`,
+      };
+    } catch (e: any) {
+      record.status = 'error';
+      record.error = e.message;
+      savePending(list);
+      return {
+        ok: false,
+        launched: false,
+        autoApproved: true,
+        rows: args.info.rows,
+        estimatedPrice: args.price,
+        message: `Tried to auto-launch the ${method} job (within the $${cap} cap) but it failed: ${e.message}`,
+      };
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// PUBLIC: Eva requests a fine-tune. Uploads + estimates (both free). Small jobs
+// (within the owner's no-ask cap) launch immediately; anything larger emails the
+// owner an approval link and NEVER creates a paid job on its own.
 // ---------------------------------------------------------------------------
 export interface RequestResult {
   ok: boolean;
@@ -437,6 +569,11 @@ export interface RequestResult {
   // appears in the owner's email so the requester (Eva) cannot self-approve.
   rows?: number;
   estimatedPrice?: number | null;
+  // Set when the job was small enough to run under the owner's no-ask cap, so
+  // Eva launched it herself instead of emailing for approval.
+  launched?: boolean;
+  autoApproved?: boolean;
+  jobId?: string;
 }
 
 export async function requestFinetune(opts: {
@@ -485,6 +622,14 @@ export async function requestFinetune(opts: {
     price = null;
   }
 
+  // If the estimate is within the owner's no-ask budget, Eva launches it herself
+  // right now. Otherwise (over budget or unknown estimate) fall through to the
+  // email approval gate below.
+  if (price !== null && !Number.isNaN(price)) {
+    const auto = await maybeAutoLaunchUnderCap({ config, fileId, info, price, reason: opts.reason });
+    if (auto) return auto;
+  }
+
   const rawToken = crypto.randomBytes(24).toString('hex');
   const pending: PendingFinetune = {
     tokenHash: hashToken(rawToken),
@@ -515,7 +660,7 @@ export async function requestFinetune(opts: {
   const subject = `Eva: approval needed to run a ${method.toUpperCase()} fine-tune`;
   const html = `
     <p>Hi Megan,</p>
-    <p>I'd like to run a <b>${method.toUpperCase()}</b> fine-tune on myself. I have NOT spent anything. I only uploaded the dataset and got a price estimate. Nothing runs until you approve.</p>
+    <p>I'd like to run a <b>${method.toUpperCase()}</b> fine-tune on myself. The estimate (${fmtPrice(price)}) is above the $${autoApproveCapUsd()} I'm allowed to spend on my own, so I'm asking first. I have NOT spent anything. I only uploaded the dataset and got a price estimate. Nothing runs until you approve.</p>
     <p><b>Please make sure my Together account has enough funds first</b>, then open the link below and confirm.</p>
     <ul>
       <li><b>Method:</b> ${method.toUpperCase()}</li>

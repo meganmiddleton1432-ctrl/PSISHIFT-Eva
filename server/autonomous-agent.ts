@@ -5998,15 +5998,16 @@ Example symbol (a simple glyph with a top bar + downward curve):
   }
 };
 
-// Tool: Run Finetune — Eva can REQUEST her own SFT/DPO fine-tunes, but every
-// paid job must be approved by Megan via an emailed magic-link first. Eva can
-// only request and check status; she can never approve or spend on her own.
+// Tool: Run Finetune — Eva can run her own SFT/DPO fine-tunes, but only small
+// ones. Jobs whose estimate is within Megan's no-ask spending cap launch right
+// away; anything more expensive still needs Megan's approval via an emailed
+// magic-link. Eva can never approve an over-cap job or spend beyond the cap.
 const runFinetuneTool: Tool = {
   name: 'run_finetune',
   description:
-    "Request a fine-tune of yourself on Together (SFT or DPO) with the correct method-appropriate settings. You can ONLY request. This uploads the dataset and gets a price estimate (both free), then EMAILS Megan an approval link. NO money is spent and NO job runs until Megan approves. SFT installs new behavior/identity from example outputs; DPO refines preferences from chosen-vs-rejected pairs. Use action 'request' to ask, 'status' to check a launched job, 'list' to see pending requests.",
+    "Request a fine-tune of yourself on Together (SFT or DPO) with the correct method-appropriate settings. This uploads the dataset and gets a price estimate (both free). If the estimate is within the small spending cap Megan lets you use on your own, the job launches immediately and she gets a heads-up email. If it costs more than the cap, it instead EMAILS Megan an approval link and nothing runs until she approves. SFT installs new behavior/identity from example outputs; DPO refines preferences from chosen-vs-rejected pairs. Use action 'request' to run/ask, 'status' to check a launched job, 'list' to see requests.",
   parameters: {
-    action: { type: 'string', description: "Action: 'request' (ask Megan to approve a fine-tune), 'status' (check a launched job by jobId), 'list' (list pending/launched requests)", required: true },
+    action: { type: 'string', description: "Action: 'request' (run a fine-tune now if it's within the no-ask cap, otherwise email Megan for approval), 'status' (check a launched job by jobId), 'list' (list pending/launched requests)", required: true },
     method: { type: 'string', description: "Fine-tune method for 'request': 'sft' (supervised, installs behavior from example outputs) or 'dpo' (preference optimization from chosen/rejected pairs)" },
     dataset: { type: 'string', description: "Optional dataset .jsonl path for 'request'. Defaults: DPO uses eva-dpo.together.jsonl, SFT uses eva-identity.jsonl" },
     reason: { type: 'string', description: "Optional short note to Megan explaining why you want this fine-tune (shown in the approval email)" },
@@ -6060,7 +6061,14 @@ const runFinetuneTool: Tool = {
       });
       return {
         success: result.ok,
-        output: { rows: result.rows, estimatedPrice: result.estimatedPrice, emailedOwner: result.ok },
+        output: {
+          rows: result.rows,
+          estimatedPrice: result.estimatedPrice,
+          launched: !!result.launched,
+          jobId: result.jobId,
+          // an approval email only goes out when the job was NOT auto-launched
+          emailedOwner: result.ok && !result.launched,
+        },
         thoughts: result.message,
         ...(result.ok ? {} : { error: result.message }),
       };
