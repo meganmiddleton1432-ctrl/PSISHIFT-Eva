@@ -22,3 +22,5 @@
 - [Self-weight loop](self-weight-loop.md) — autonomy loop only auto-prepares ready-to-train datasets; GPU training + adapter swap stay user-gated (no local GPU = no in-box fine-tune).
 - [Eva conversation context](eva-conversation-context.md) — "she forgets context" has THREE causes: fresh single-msg session, memoryStitch short-circuit, user-fact guard false-positive; fix all three.
 - [Eva project state](eva-project-state.md) — standing user rules (no em-dashes, no consciousness framing, simple language), clean DPO pipeline shape (Grok seed → randomized base-Qwen judge → DPO from base never v1, LR 5e-7), voice register and banned words, federal grant strategic posture.
+- [CSRF guard prefix](csrf-guard-prefix.md) — same-origin CSRF guard is mounted per path-prefix (/api, /paypal); state-changing routes outside a guarded prefix silently bypass it.
+- [Autoscale baseline persistence](autoscale-baseline-persistence.md) — process-local "since last X" gates driving paid work re-fire on every cold start; persist + monotonically reload the baseline.

@@ -42,7 +42,7 @@ app.use(cookieParser());
 // therefore are not a CSRF vector; they are allowed through and remain subject
 // to per-route authentication. Opaque ("null") origins are rejected.
 const CSRF_SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-app.use("/api", (req, res, next) => {
+const csrfGuard: express.RequestHandler = (req, res, next) => {
   if (CSRF_SAFE_METHODS.has(req.method)) return next();
 
   const host = req.get("host");
@@ -75,7 +75,12 @@ app.use("/api", (req, res, next) => {
 
   // No Origin and no Referer: non-browser client, not a CSRF vector.
   return next();
-});
+};
+
+// Cover every cookie-backed, state-changing surface. Most live under `/api`,
+// but the PayPal order/capture routes are mounted at `/paypal`, so guard both.
+app.use("/api", csrfGuard);
+app.use("/paypal", csrfGuard);
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
