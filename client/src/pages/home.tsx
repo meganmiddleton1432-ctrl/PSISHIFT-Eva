@@ -2598,9 +2598,12 @@ export default function Home() {
         return;
       }
 
-      if (errorMsg.includes('credit') || errorMsg.includes('402')) {
-        title = "API Credits Depleted";
-        description = "The XAI API needs credits to continue. Please add credits to your XAI account.";
+      if (errorMsg.includes('No credits remaining') || errorMsg.includes('402')) {
+        title = "Out of chat credits";
+        description = "You've used all your chat credits. Tap the credits counter at the top to get more from the credit store.";
+      } else if (errorMsg.includes('credit') || errorMsg.includes('insufficient')) {
+        title = "Eva's AI is unavailable";
+        description = "Eva's AI service is temporarily unavailable. Please try again in a little while.";
       } else if (errorMsg.includes('timeout') || errorMsg.includes('thinking')) {
         title = "Request Timed Out";
         description = "Eva took too long to respond. Try a simpler question.";
