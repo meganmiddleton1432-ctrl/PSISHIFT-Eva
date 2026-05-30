@@ -8105,7 +8105,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.post("/api/self-model/reflect", async (req, res) => {
+  app.post("/api/self-model/reflect", isAuthenticated, async (req, res) => {
     try {
       const insights = await performSelfReflection(aiState);
       res.json({ insights, stats: getSelfModelStats() });
@@ -8153,7 +8153,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.post("/api/self-model/recursive/reflect", async (req, res) => {
+  app.post("/api/self-model/recursive/reflect", isAuthenticated, async (req, res) => {
     try {
       const result = await performRecursiveReflection(aiState);
       const rm = getRecursiveModel();

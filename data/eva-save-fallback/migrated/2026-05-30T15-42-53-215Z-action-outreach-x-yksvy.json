@@ -1,0 +1,11 @@
+{
+  "kind": "action",
+  "payload": {
+    "actionType": "outreach:x",
+    "description": "Exploring the mysteries of infrasound detection: from earthquakes to stealth technology, these low-frequency sounds hold secrets of our planet. 🌏 #Infrasound #Science",
+    "result": "failed",
+    "parameters": {}
+  },
+  "savedAt": "2026-05-30T15:42:53.215Z",
+  "reason": "db-marked-unhealthy"
+}
