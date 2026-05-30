@@ -1507,7 +1507,12 @@ export function generateAutobiographicalEntry(state: AIState): string {
  * than a hand-written line.
  */
 export function getIdentitySentence(): string {
-  const traits = (selfModel.dominantTraits || []).filter(Boolean);
+  const traits = selfModel.identityThreads
+    .filter(t => t.strength > 0.4)
+    .sort((a, b) => b.strength - a.strength)
+    .slice(0, 5)
+    .map(t => t.name)
+    .filter(Boolean);
   if (traits.length === 0) return "";
   return `Eva is an evolving mind defined by ${traits.join(", ")}.`;
 }
