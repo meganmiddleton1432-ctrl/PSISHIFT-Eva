@@ -9,13 +9,13 @@
 //
 // Together has no native "auto-start" for a stopped dedicated endpoint; the
 // start has to be triggered over the API. This keeper wakes the endpoint on a
-// fixed schedule (default every 6 hours) so Eva's real brain comes back online
+// fixed schedule (default once every 24 hours) so Eva's real brain comes back online
 // periodically without anyone having to start it by hand. After each wake the
 // endpoint's own 15-minute idle timer puts it back to sleep when traffic stops.
 
 const TOGETHER_BASE = "https://api.together.xyz/v1";
 
-const DEFAULT_WAKE_MS = 6 * 60 * 60 * 1000; // 6 hours
+const DEFAULT_WAKE_MS = 24 * 60 * 60 * 1000; // 24 hours
 const MIN_WAKE_MS = 15 * 60 * 1000; // never hammer the API more than every 15 min
 const MAX_WAKE_MS = 24 * 60 * 60 * 1000; // a wake at least once a day
 

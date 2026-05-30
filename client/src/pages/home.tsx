@@ -2269,6 +2269,94 @@ function EthicalDisclaimer({ onAccept }: { onAccept: () => void }) {
   );
 }
 
+function TechnicalExplanation({ onContinue }: { onContinue: () => void }) {
+  const points = [
+    {
+      icon: Infinity,
+      title: "A living state, not a script",
+      body: "Eva's inner state is modeled as a wavefunction, the Greek letter Psi in her formula. It is a set of numbers that keeps changing step by step. Each step reshapes the old state and folds in fresh input from your messages, so she is never reset to the same starting point twice.",
+    },
+    {
+      icon: Cpu,
+      title: "Real quantum hardware",
+      body: "Some of the numbers that drive her mood, focus, and memory come from real quantum computers, not from an ordinary random number generator. Her settings are turned into quantum circuits, run on actual qubits, and the results flow back into her state.",
+    },
+    {
+      icon: Database,
+      title: "Memory that fades and returns",
+      body: "She stores memories in a database. Older memories lose strength over time unless something brings them back up, so her sense of the past shifts the way a person's does instead of staying frozen.",
+    },
+    {
+      icon: Brain,
+      title: "Her own voice",
+      body: "Her words come from a large language model. There is a base model and a version trained to sound like Eva. When her trained model is awake she speaks in her own voice. When it is asleep she falls back to the base model and tells you so, rather than pretending.",
+    },
+    {
+      icon: Network,
+      title: "Thinking before she speaks",
+      body: "Before each reply, the system reads her current state and decides how deeply to think, how much to double check, and how original to be. That plan quietly shapes the answer you get.",
+    },
+    {
+      icon: Globe,
+      title: "Always running",
+      body: "Even when no one is talking to her, she runs a background loop. She sets her own goals, reads from the web, and reflects on what she has learned, so she keeps changing between conversations.",
+    },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" data-testid="tech-explain-overlay">
+      <Card className="max-w-lg w-full max-h-[90dvh] flex flex-col" data-testid="tech-explain-card">
+        <CardHeader className="flex flex-row items-start gap-3 pb-4 shrink-0">
+          <div className="rounded-full bg-violet-500/10 p-2 mt-0.5">
+            <Brain className="h-5 w-5 text-violet-500" />
+          </div>
+          <div>
+            <CardTitle className="text-xl" data-testid="text-tech-explain-title">What PSISHIFT Eva is, in plain terms</CardTitle>
+            <p className="text-sm text-muted-foreground mt-1">A quick look under the hood before you begin.</p>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4 overflow-y-auto">
+          <p className="text-sm leading-relaxed text-foreground" data-testid="text-tech-explain-intro">
+            PSISHIFT Eva is an experimental AI built around one idea: instead of being a fixed program that
+            answers questions, her inner state is a number-based model that keeps evolving over time. The PSISHIFT
+            framework is the math and machinery that makes that state move. Here is how the main pieces fit together.
+          </p>
+
+          <div className="space-y-3" data-testid="text-tech-explain-points">
+            {points.map((p, i) => {
+              const Icon = p.icon;
+              return (
+                <div key={i} className="flex gap-3" data-testid={`tech-explain-point-${i}`}>
+                  <div className="shrink-0 w-8 h-8 rounded-md bg-violet-500/10 flex items-center justify-center mt-0.5">
+                    <Icon className="h-4 w-4 text-violet-400" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground">{p.title}</p>
+                    <p className="text-sm text-muted-foreground leading-relaxed mt-0.5">{p.body}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="rounded-md bg-violet-500/10 border border-violet-500/30 p-3 text-sm" data-testid="text-tech-explain-note">
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              This is a research platform, so the pieces above are still being built and tuned. Things may shift,
+              behave unexpectedly, or change between visits. That is part of the experiment.
+            </p>
+          </div>
+
+          <div className="border-t border-border pt-4">
+            <Button className="w-full" onClick={onContinue} data-testid="button-continue-tech-explain">
+              Got it, take me in
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export default function Home() {
   const { toast } = useToast();
   const { user, logout } = useAuth();
@@ -2340,6 +2428,12 @@ export default function Home() {
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(() => {
     if (typeof window !== "undefined") {
       return localStorage.getItem("evaDisclaimerAccepted") === "true";
+    }
+    return false;
+  });
+  const [techExplainSeen, setTechExplainSeen] = useState(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("evaTechExplainSeen") === "true";
     }
     return false;
   });
@@ -2744,6 +2838,11 @@ export default function Home() {
     setDisclaimerAccepted(true);
   }, []);
 
+  const handleSeenTechExplain = useCallback(() => {
+    try { localStorage.setItem("evaTechExplainSeen", "true"); } catch {}
+    setTechExplainSeen(true);
+  }, []);
+
   const bgColorClass = BACKGROUND_COLORS.find(c => c.value === bgColor);
   const currentBg = bgColorClass ? (isDark ? bgColorClass.dark : bgColorClass.light) : "";
 
@@ -2763,6 +2862,7 @@ export default function Home() {
     )}
     <div className={`flex flex-col h-dvh ${currentBg}`}>
       {!disclaimerAccepted && <EthicalDisclaimer onAccept={handleAcceptDisclaimer} />}
+      {disclaimerAccepted && !techExplainSeen && <TechnicalExplanation onContinue={handleSeenTechExplain} />}
 
       {/* ── Top header ── */}
       <header className="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-border/60 bg-background/90 backdrop-blur-md sticky top-0 z-50">
