@@ -664,7 +664,7 @@ export async function localLLMReply(
         const prompt = message;
 
         const reply = await session.prompt(prompt, {
-          maxTokens: intent.lengthBudget === "expansive" ? 400 : intent.lengthBudget === "medium" ? 300 : intent.lengthBudget === "short" ? 200 : 120,
+          maxTokens: intent.lengthBudget === "expansive" ? 700 : intent.lengthBudget === "medium" ? 500 : intent.lengthBudget === "short" ? 350 : 200,
           temperature: 0.85,
           topP: 0.9,
           topK: 40,
