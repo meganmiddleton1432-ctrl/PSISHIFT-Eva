@@ -7,6 +7,7 @@
 - [cloudReply must be strict on Together](cloud-reply-strict-mode.md) — chat path opts into strict mode so base Qwen never impersonates Eva when the DPO endpoint is asleep; show an honest "weights not awake" message instead.
 - [Eva detector tuning](eva-detector-tuning.md) — brevity rewards must be conditioned on prompt-token overlap, or the DPO loop collapses to one-word non-responsive dodges. A/B renderer must randomize sides; bootstrap auto-picker must not default to "a" on ties.
 - [Don't download multi-GB models on ephemeral prod](local-model-prod-disk.md) — CloudRun deploys ENOSPC at ~60% on the 4.7GB Qwen download; gate ensureLocalModel + chat fast-path on cloud-provider availability.
+- [Dev workspace OOM from local model](dev-workspace-localmodel-oom.md) — dev server restart-loops because off-grid loads the ~5GB local model in an 8GB no-swap box; turn OFF via system_config off_grid_mode=false (prod force-loads anyway).
 - [Eva system prompt assembly](eva-system-prompt-assembly.md) — system message is built inside local-brain (localLLMReply + cloudReply), NOT the chat route; new system context must thread through EvaCognitiveInput.
 - [Local-brain repetition collapse](local-brain-repetition.md) — LlamaChatSession.prompt MUST set repeatPenalty + topK or the DPO LoRA loops into "URAURAURA..."; also regex-reject 12x-fragment loops as a backstop.
 - [npm overrides gotchas](npm-overrides-gotchas.md) — `>=` overrides don't force-bump existing installs; overriding a direct dep's range throws EOVERRIDE; always wipe node_modules + lockfile after editing.
