@@ -1,39 +1,15 @@
 {
   "entities": [
     {
-      "id": "5c54d59e-32cb-41d7-a9cf-71addee19957",
-      "name": "wanna",
+      "id": "bd25b99c-e5d2-4190-8169-372d68ad43a6",
+      "name": "yourself",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.68
+        "confidence": 0.4
       },
-      "created": 1780107516270,
-      "lastUpdated": 1780107516270,
-      "salience": 0.5
-    },
-    {
-      "id": "d94765f6-fd31-406d-b97b-ef7177ce2967",
-      "name": "know",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.68
-      },
-      "created": 1780107516314,
-      "lastUpdated": 1780107516314,
-      "salience": 0.5
-    },
-    {
-      "id": "5ab2f465-98e9-4686-8b28-5cc7d18f2c30",
-      "name": "mean",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.68
-      },
-      "created": 1780107516314,
-      "lastUpdated": 1780107516314,
+      "created": 1780109519407,
+      "lastUpdated": 1780109519407,
       "salience": 0.5
     }
   ],
@@ -42,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1780106641862,
-  "totalObservations": 3
+  "lastConsolidation": 1780109241948,
+  "totalObservations": 1
 }
