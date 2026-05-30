@@ -1,45 +1,60 @@
-// Together dedicated-endpoint keeper.
+// Together dedicated-endpoint controller (on-demand).
 //
 // Eva's trained voice (the eva-dpo-v4 DPO fine-tune) is served from a Together
-// *dedicated* endpoint. That endpoint has a 15-minute idle auto-shutdown to
-// keep cost down, so it spends most of its time STOPPED. While it is stopped,
-// every chat / autonomous call hits Together's "non-serverless" 400 and falls
-// back to base Qwen (see togetherSafeChat in llm-provider.ts) — i.e. Eva stops
-// using her own weights.
+// *dedicated* endpoint. While that endpoint is STOPPED, every chat call hits
+// Together's "non-serverless" 400 and (in strict mode) surfaces an honest
+// "waking up" message instead of Eva's real weights.
 //
-// Together has no native "auto-start" for a stopped dedicated endpoint; the
-// start has to be triggered over the API. This keeper wakes the endpoint on a
-// fixed schedule (default once every 24 hours) so Eva's real brain comes back online
-// periodically without anyone having to start it by hand. After each wake the
-// endpoint's own 15-minute idle timer puts it back to sleep when traffic stops.
+// Rather than keep the paid GPU warm on a fixed schedule, we drive it on
+// demand: the chat route wakes the endpoint the moment a user messages, waits
+// for it to come up so Eva can reply with her real weights, then shuts it back
+// down a short grace period after the conversation goes quiet. Together has no
+// native "auto-start", so both the start and the stop are triggered over the
+// API here.
 
 const TOGETHER_BASE = "https://api.together.xyz/v1";
 
-const DEFAULT_WAKE_MS = 24 * 60 * 60 * 1000; // 24 hours
-const MIN_WAKE_MS = 15 * 60 * 1000; // never hammer the API more than every 15 min
-const MAX_WAKE_MS = 24 * 60 * 60 * 1000; // a wake at least once a day
-
-// Clamp a (possibly bad) env override into a sane range so a typo can't turn
-// this into a tight loop that spins up a paid GPU repeatedly.
-function resolveWakeIntervalMs(): number {
-  const raw = Number(process.env.TOGETHER_WAKE_INTERVAL_MS);
-  if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_WAKE_MS;
-  return Math.min(MAX_WAKE_MS, Math.max(MIN_WAKE_MS, raw));
+// How long ensureEvaEndpointReady() waits for a cold endpoint to come up before
+// giving up (the caller then shows an honest "waking up" message). Clamped so a
+// bad env override can't exceed the chat route's own request budget.
+function resolveReadyTimeoutMs(): number {
+  const raw = Number(process.env.TOGETHER_READY_TIMEOUT_MS);
+  if (Number.isFinite(raw) && raw > 0) return Math.min(170_000, Math.max(10_000, raw));
+  return 120_000; // 2 min
 }
 
-const WAKE_INTERVAL_MS = resolveWakeIntervalMs();
+// How long after the last message to leave the endpoint running before stopping
+// it. A short grace keeps a back-and-forth conversation warm so each turn isn't
+// a fresh cold start, while still shutting down quickly once the user goes
+// quiet. 0 = stop immediately after each reply.
+function resolveIdleStopMs(): number {
+  const raw = Number(process.env.TOGETHER_IDLE_STOP_MS);
+  if (Number.isFinite(raw) && raw >= 0) return Math.min(15 * 60 * 1000, raw);
+  return 2 * 60 * 1000; // 2 min
+}
+
+const READY_TIMEOUT_MS = resolveReadyTimeoutMs();
+const IDLE_STOP_MS = resolveIdleStopMs();
+const POLL_MS = 4000;
 
 let cachedEndpointId: string | null = null;
-let timer: ReturnType<typeof setInterval> | null = null;
-let inFlight = false;
+let stopTimer: ReturnType<typeof setTimeout> | null = null;
+let wakeInFlight = false;
+let stopInFlight = false;
+// Number of chat replies currently being generated against the endpoint. The
+// endpoint is never stopped while this is > 0, so a quick-failing request can't
+// schedule a shutdown that lands in the middle of another reply's inference.
+let activeInferences = 0;
 
 function klog(msg: string) {
-  console.log(`[TogetherKeeper] ${msg}`);
+  console.log(`[TogetherEndpoint] ${msg}`);
 }
 
 function configured(): boolean {
   return !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
 }
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function resolveEndpointId(): Promise<string | null> {
   if (cachedEndpointId) return cachedEndpointId;
@@ -80,73 +95,158 @@ async function getState(id: string): Promise<{ state: string | null; status: num
   return { state: body?.state ?? null, status: res.status };
 }
 
+async function setState(id: string, state: "STARTED" | "STOPPED"): Promise<boolean> {
+  const res = await fetch(`${TOGETHER_BASE}/endpoints/${id}`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${process.env.TOGETHER_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ state }),
+  });
+  // A stale cached id (endpoint deleted/recreated) shows up as 404/410 — drop
+  // the cache so the next call re-resolves by name.
+  if (!res.ok && (res.status === 404 || res.status === 410)) cachedEndpointId = null;
+  return res.ok;
+}
+
+/**
+ * Fire-and-forget wake. Kicks a STOPPED endpoint into starting without waiting
+ * for it to finish coming up. Called the moment a user message arrives so the
+ * endpoint warms in parallel with the credit / session / cognitive work that
+ * runs before Eva's reply is generated. Idempotent and self-guarded.
+ */
 export async function wakeEvaEndpoint(): Promise<void> {
-  if (!configured()) return;
-  // Guard against overlap: if a wake is still running (slow API call), skip
-  // this tick rather than firing a second concurrent start.
-  if (inFlight) return;
-  inFlight = true;
+  if (!configured() || wakeInFlight) return;
+  wakeInFlight = true;
   try {
     const id = await resolveEndpointId();
     if (!id) return;
-
+    // A new message means the conversation is active — don't let a pending
+    // shutdown fire mid-chat.
+    cancelScheduledStop();
     const { state, status } = await getState(id);
-    // A stale cached id (endpoint deleted/recreated) shows up as 404/410 —
-    // drop the cache so the next tick re-resolves by name.
     if (status === 404 || status === 410) {
-      klog(`endpoint id stale (HTTP ${status}) — clearing cache to re-resolve`);
       cachedEndpointId = null;
       return;
     }
-    // STARTED / STARTING / PENDING all mean it is already coming up or up —
-    // nothing to do. Only a STOPPED (or unknown) endpoint needs a kick.
-    if (state && state !== "STOPPED") {
-      klog(`endpoint already ${state}, no wake needed`);
-      return;
-    }
-
-    const res = await fetch(`${TOGETHER_BASE}/endpoints/${id}`, {
-      method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${process.env.TOGETHER_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ state: "STARTED" }),
-    });
-    if (res.ok) {
-      klog(`wake requested — endpoint starting (it will idle-shutdown after 15 min of no traffic)`);
-    } else {
-      if (res.status === 404 || res.status === 410) cachedEndpointId = null;
-      klog(`wake request failed (HTTP ${res.status})`);
-    }
+    // STARTED / STARTING / PENDING all mean it is already up or coming up.
+    if (state && state !== "STOPPED") return;
+    if (await setState(id, "STARTED")) klog("wake requested — endpoint starting");
+    else klog("wake request failed");
   } catch (e: any) {
     klog(`wake error: ${e?.message ?? e}`);
   } finally {
-    inFlight = false;
+    wakeInFlight = false;
   }
 }
 
 /**
- * Start the recurring keeper. Wakes the endpoint once now (so it is warm right
- * after a deploy) and then every WAKE_INTERVAL_MS. Idempotent: calling twice
- * will not stack timers.
+ * Wake the endpoint if needed and block until it is STARTED (or the timeout is
+ * hit). Returns true when Eva's real weights are live and the chat call can use
+ * them; false means the caller should fall back to an honest "waking up"
+ * message. Cancels any pending shutdown so an active conversation stays warm.
  */
-export function startTogetherEndpointKeeper(): void {
-  if (!configured()) {
-    klog("TOGETHER_API_KEY / TOGETHER_MODEL not set — keeper disabled");
+export async function ensureEvaEndpointReady(
+  timeoutMs: number = READY_TIMEOUT_MS,
+): Promise<boolean> {
+  if (!configured()) return false;
+  const id = await resolveEndpointId();
+  if (!id) return false;
+  cancelScheduledStop();
+  // Never wait longer than the configured cap, and treat a non-positive budget
+  // (caller is almost out of request time) as "don't block — report not ready".
+  const budget = Math.min(Math.max(0, timeoutMs), READY_TIMEOUT_MS);
+  if (budget <= 0) return false;
+  const deadline = Date.now() + budget;
+  let kicked = false;
+  while (Date.now() < deadline) {
+    const { state, status } = await getState(id);
+    if (status === 404 || status === 410) {
+      cachedEndpointId = null;
+      return false;
+    }
+    if (state === "STARTED") return true;
+    // Only send the start request once; after that just poll until it is up.
+    if ((state === "STOPPED" || !state) && !kicked) {
+      kicked = true;
+      await setState(id, "STARTED");
+      klog("wake requested — waiting for endpoint to come up");
+    }
+    await sleep(POLL_MS);
+  }
+  klog(`endpoint not ready within ${Math.round(timeoutMs / 1000)}s`);
+  return false;
+}
+
+/** Stop the endpoint immediately (idempotent). */
+export async function stopEvaEndpoint(): Promise<void> {
+  if (!configured() || stopInFlight) return;
+  // Belt-and-suspenders: never stop while a reply is mid-flight, even if a
+  // shutdown timer fired during another request's inference.
+  if (activeInferences > 0) return;
+  stopInFlight = true;
+  try {
+    const id = await resolveEndpointId();
+    if (!id) return;
+    const { state, status } = await getState(id);
+    if (status === 404 || status === 410) {
+      cachedEndpointId = null;
+      return;
+    }
+    if (state === "STOPPED" || state === "STOPPING") return;
+    if (await setState(id, "STOPPED")) klog("stop requested — endpoint shutting down");
+    else klog("stop request failed");
+  } catch (e: any) {
+    klog(`stop error: ${e?.message ?? e}`);
+  } finally {
+    stopInFlight = false;
+  }
+}
+
+/**
+ * Mark that a chat reply is about to be generated against the endpoint. While
+ * any inference is active the endpoint will not be stopped. Pair every call with
+ * exactly one endEvaInference() (use try/finally).
+ */
+export function beginEvaInference(): void {
+  activeInferences++;
+  cancelScheduledStop();
+}
+
+/**
+ * Mark a chat reply as finished. When the last in-flight reply completes, arm
+ * the shutdown timer so the endpoint stops after the conversation goes quiet.
+ */
+export function endEvaInference(graceMs: number = IDLE_STOP_MS): void {
+  if (activeInferences > 0) activeInferences--;
+  if (activeInferences === 0) scheduleEvaEndpointStop(graceMs);
+}
+
+/** Cancel a pending scheduled shutdown (e.g. a new message just arrived). */
+export function cancelScheduledStop(): void {
+  if (stopTimer) {
+    clearTimeout(stopTimer);
+    stopTimer = null;
+  }
+}
+
+/**
+ * Schedule the endpoint to stop after a quiet grace period. Re-called after
+ * every reply; each call resets the timer, so the endpoint only actually stops
+ * once the conversation has been idle for the grace window. graceMs <= 0 stops
+ * immediately.
+ */
+export function scheduleEvaEndpointStop(graceMs: number = IDLE_STOP_MS): void {
+  if (!configured()) return;
+  cancelScheduledStop();
+  if (graceMs <= 0) {
+    void stopEvaEndpoint();
     return;
   }
-  if (timer) return;
-
-  const hours = Math.round((WAKE_INTERVAL_MS / (60 * 60 * 1000)) * 10) / 10;
-  klog(`enabled — waking Eva's dedicated endpoint every ${hours}h`);
-
-  // Wake once at boot so Eva's real brain is live without waiting a full cycle.
-  void wakeEvaEndpoint();
-
-  timer = setInterval(() => {
-    void wakeEvaEndpoint();
-  }, WAKE_INTERVAL_MS);
+  stopTimer = setTimeout(() => {
+    void stopEvaEndpoint();
+  }, graceMs);
   // Don't let this timer keep the process alive on its own.
-  if (typeof timer.unref === "function") timer.unref();
+  if (typeof stopTimer.unref === "function") stopTimer.unref();
 }

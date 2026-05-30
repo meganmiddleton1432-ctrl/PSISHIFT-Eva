@@ -189,16 +189,10 @@ app.get('/health', (_req, res) => {
       if (recovered > 0) log(`Recovered ${recovered} stale experiments`);
     } catch (e) { /* ignore if experiment engine not ready */ }
 
-    // Keep Eva's trained Together endpoint warm on a schedule. It auto-shuts
-    // down after 15 min idle to save cost, so we wake it every 6 hours (and
-    // once now) to bring her real weights back online. Production only — the
-    // dev server restarts too often to drive a paid GPU endpoint sanely.
-    try {
-      const { startTogetherEndpointKeeper } = await import('./together-endpoint-keeper.js');
-      startTogetherEndpointKeeper();
-    } catch (e: any) {
-      log(`Together endpoint keeper start failed: ${e?.message ?? e}`);
-    }
+    // Eva's trained Together endpoint is driven on demand, not on a schedule:
+    // the chat route wakes it when a user messages and stops it a short while
+    // after the conversation goes quiet (see server/together-endpoint-keeper.ts
+    // + the /api/chat handler). Nothing to start at boot.
   } else {
     await registerRoutes(httpServer, app);
     backendReady = true;

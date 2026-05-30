@@ -4347,6 +4347,10 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     const chatUserId = req.user.claims.sub;
     console.log('[Chat] Request received from', chatUserId);
     const startMs = Date.now();
+    // When Eva's trained voice is served from a Together dedicated endpoint, we
+    // wake it on demand for this message and shut it down a short while after
+    // the conversation goes quiet (see server/together-endpoint-keeper.ts).
+    const togetherActive = !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
     // Tell the auto-idle self-chat loop a real user just messaged — bumps
     // the idle clock and pauses any in-progress self-train run so the
     // inference mutex is free for this request.
@@ -4452,6 +4456,15 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       return res.status(500).json({ error: "Credit system error" });
     }
     console.log(`[Chat] Credit check passed, ${Date.now() - startMs}ms`);
+
+    // Head start: kick Eva's dedicated endpoint awake now (non-blocking) so it
+    // warms in parallel with the session / cognitive work below. We wait for it
+    // to be ready just before generating the reply.
+    if (togetherActive) {
+      import('./together-endpoint-keeper')
+        .then(({ wakeEvaEndpoint }) => wakeEvaEndpoint())
+        .catch(() => {});
+    }
 
     // Signal that chat is active - autonomous loop should defer
     signalChatActive();
@@ -4805,7 +4818,33 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           // Local brain has nothing (either Together-active short-circuit,
           // or local model couldn't render). Call the cloud provider, which
           // is routed to Together's hosted DPO model when configured.
-          const cloud = await cloudReply(message, cognitiveInput, historyTurns);
+          // First make sure Eva's dedicated endpoint is awake so she replies
+          // with her real weights instead of the honest "waking up" fallback.
+          // The inference lease keeps the endpoint from being shut down while
+          // this (or a concurrent) reply is still generating.
+          let endInference: (() => void) | null = null;
+          if (togetherActive) {
+            try {
+              const keeper = await import('./together-endpoint-keeper');
+              keeper.beginEvaInference();
+              endInference = () => keeper.endEvaInference();
+              // Don't wait longer than the request budget can afford — leave
+              // ~20s headroom for the actual generation under CHAT_TIMEOUT_MS.
+              const waitBudget = Math.max(0, CHAT_TIMEOUT_MS - (Date.now() - startMs) - 20000);
+              const ready = await keeper.ensureEvaEndpointReady(waitBudget);
+              console.log(`[Chat] Eva endpoint ready=${ready}, ${Date.now() - startMs}ms`);
+            } catch (e: any) {
+              console.warn(`[Chat] ensureEvaEndpointReady failed: ${e?.message ?? e}`);
+            }
+          }
+          let cloud: string | null;
+          try {
+            cloud = await cloudReply(message, cognitiveInput, historyTurns);
+          } finally {
+            // Reply is done (or failed) — release the lease, which arms the
+            // grace-period shutdown once no replies remain in flight.
+            if (endInference) endInference();
+          }
           if (cloud) {
             console.log(`[Chat] Cloud reply used, ${Date.now() - startMs}ms`);
             responseContent = cloud;
