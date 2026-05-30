@@ -1463,7 +1463,7 @@ export async function registerRoutes(
     res.json(getOrchestratorMetrics());
   });
 
-  const ADMIN_USER_IDS = ["15734238", "4770b64a-6f4a-4741-a8f7-e463696f7900"];
+  const ADMIN_USER_IDS = ["15734238", "4770b64a-6f4a-4741-a8f7-e463696f7900", "6419b5f9-3a0e-42e1-90d0-ed004b38bc3e"];
 
   // ---- Off-grid mode toggle (global) ----
   app.get('/api/off-grid', async (_req, res) => {
