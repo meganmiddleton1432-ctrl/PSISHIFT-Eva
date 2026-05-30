@@ -4911,18 +4911,23 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         }));
         if (skipGeneration) {
           // Eva declined out loud (refusal) or chose to stay silent. Either way
-          // she is NOT generating a reply, so don't lease/spend the endpoint —
-          // and let it shut down now ("auto-stop when she quits responding")
-          // instead of holding the GPU warm for a reply that isn't coming.
+          // she is NOT generating a reply, so don't lease/spend the endpoint.
+          // But a silent turn is still part of an ACTIVE conversation — the user
+          // is right there and will very likely send another message. Killing
+          // the warm endpoint now (scheduleEvaEndpointStop(0)) forced the next
+          // real message into a fresh 2-3 min cold start, so Eva looked like she
+          // "couldn't respond." Instead arm the normal idle-grace timer: the
+          // endpoint stays warm for the back-and-forth and only shuts down once
+          // the conversation has actually gone quiet.
           // overrideReply is the decline text; for silence it stays empty and
           // the response builder below emits zero bubbles.
           responseContent = overrideReply ?? '';
           if (togetherActive) {
             try {
               const keeper = await import('./together-endpoint-keeper');
-              keeper.scheduleEvaEndpointStop(0);
+              keeper.scheduleEvaEndpointStop();
             } catch (e: any) {
-              console.warn(`[Chat] immediate endpoint stop failed: ${e?.message ?? e}`);
+              console.warn(`[Chat] endpoint idle-stop scheduling failed: ${e?.message ?? e}`);
             }
           }
         } else {

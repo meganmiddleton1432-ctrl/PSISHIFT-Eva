@@ -7272,7 +7272,25 @@ export async function runAgenticLoop(
 
       // Ask the agent what to do
       conversationHistory.push({ role: 'user', content: currentPrompt });
-      
+
+      // Keep only a sliding window of the most recent turns. The system prompt
+      // carries the standing instructions and the latest currentPrompt restates
+      // the immediate task, so older turns can be dropped. Without this the
+      // history grows every iteration (each tool observation is appended) and
+      // eventually the input exceeds the model's context window, and Together
+      // hard-fails with a 422 ("inputs tokens + max_new_tokens must be <= ...")
+      // and the whole cycle dies.
+      const MAX_HISTORY_MESSAGES = 12;
+      if (conversationHistory.length > MAX_HISTORY_MESSAGES) {
+        conversationHistory.splice(0, conversationHistory.length - MAX_HISTORY_MESSAGES);
+        // Don't let the window start on an assistant turn, which would orphan it
+        // from the user prompt it was answering and confuse the model. Keep the
+        // window user-led.
+        if (conversationHistory[0]?.role !== 'user') {
+          conversationHistory.shift();
+        }
+      }
+
       const response = await enqueueLLMRequest({
         messages: conversationHistory,
         systemPrompt: systemPrompt,
@@ -7321,7 +7339,16 @@ export async function runAgenticLoop(
         const tool = TOOL_MAP.get(parsed.action.tool);
         if (tool) {
           const result = await tool.execute(parsed.action.params, context);
-          step.observation = JSON.stringify(result.output);
+          // Cap the observation that gets fed back into the prompt. Some tools
+          // return very large payloads (full state dumps, file listings, crawl
+          // results); appending those verbatim is what pushes the running input
+          // past the model's context window and 422s the cycle. Truncate to a
+          // sane size for the LLM (the full output is still logged below).
+          const MAX_OBS_CHARS = 6000;
+          const rawObs = JSON.stringify(result.output);
+          step.observation = rawObs.length > MAX_OBS_CHARS
+            ? `${rawObs.slice(0, MAX_OBS_CHARS)}…[truncated ${rawObs.length - MAX_OBS_CHARS} chars]`
+            : rawObs;
           actionsExecuted++;
           toolsUsedThisLoop.add(parsed.action.tool);
           
