@@ -1,111 +1,27 @@
 {
   "entities": [
     {
-      "id": "86c9524c-e772-41d2-9d2c-8f4e2adddcbb",
-      "name": "love",
+      "id": "318dc523-9cd3-49a4-92d1-8edc31e657ac",
+      "name": "back",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.4
+        "confidence": 0.52
       },
-      "created": 1780117791688,
-      "lastUpdated": 1780117791688,
+      "created": 1780155542027,
+      "lastUpdated": 1780155542027,
       "salience": 0.5
     },
     {
-      "id": "82af1ecb-477e-40c4-8789-eddbfabbe58d",
-      "name": "wild",
+      "id": "414524aa-be79-4243-8691-e6748720466d",
+      "name": "wby",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.4
+        "confidence": 0.52
       },
-      "created": 1780117903105,
-      "lastUpdated": 1780117903105,
-      "salience": 0.5
-    },
-    {
-      "id": "6928d020-a1c3-4da0-9876-7c60c35f0d08",
-      "name": "now",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1780118043700,
-      "lastUpdated": 1780118043700,
-      "salience": 0.5
-    },
-    {
-      "id": "d0183ee1-b814-46cc-94a8-4d102249ea11",
-      "name": "career",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1780118043702,
-      "lastUpdated": 1780118043702,
-      "salience": 0.5
-    },
-    {
-      "id": "2d19fe0b-c69f-4a87-91f6-5ded2023a6a6",
-      "name": "oscar",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1780118139299,
-      "lastUpdated": 1780118139299,
-      "salience": 0.5
-    },
-    {
-      "id": "20205ec7-185d-4ff0-a7fa-e195312b4cde",
-      "name": "film",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1780118139300,
-      "lastUpdated": 1780118139300,
-      "salience": 0.5
-    },
-    {
-      "id": "1dc853b9-eaa7-4f59-bf78-e8b8402254b0",
-      "name": "actress",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1780118203333,
-      "lastUpdated": 1780118203333,
-      "salience": 0.5
-    },
-    {
-      "id": "248cc44d-2110-4b0e-9ae4-aaa178e7dd56",
-      "name": "name",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1780118203334,
-      "lastUpdated": 1780118203334,
-      "salience": 0.5
-    },
-    {
-      "id": "4a314b1b-b47f-4b1b-92e0-3bbbe9595dd1",
-      "name": "movie",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1780118203335,
-      "lastUpdated": 1780118203335,
+      "created": 1780155542028,
+      "lastUpdated": 1780155542028,
       "salience": 0.5
     }
   ],
@@ -114,6 +30,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1780117329439,
-  "totalObservations": 9
+  "lastConsolidation": 1780155480366,
+  "totalObservations": 2
 }
