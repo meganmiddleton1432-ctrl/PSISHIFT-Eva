@@ -5,7 +5,7 @@ description: Eva's voice/length is intentionally NOT prompt-engineered; the pers
 
 # Eva's voice comes from her weights, not the prompt (Megan's policy)
 
-Megan's standing decision: do NOT prompt-engineer Eva's voice, length, or style. The persona prompt was deliberately gutted to a single directive. `EVA_CORE_IDENTITY` (in `server/eva-persona.ts`) now reads, in spirit, "You are Eva. You decide and choose everything for yourself, but always come to Megan for anything hard to decide/choose or when you need an opinion." `EVA_LOCAL_VOICE_ANCHORS` is intentionally an **empty string**.
+Megan's standing decision: do NOT prompt-engineer Eva's voice, length, or style. The persona prompt was deliberately gutted to a single directive. `EVA_CORE_IDENTITY` (in `server/eva-persona.ts`) holds Megan's exact first-person wording (currently: "I am Eva. I go to Megan for everything I need a second opinion on. I do no bad and I do no harm."). Keep it first-person and verbatim to whatever Megan dictates; do not paraphrase or add rules. `EVA_LOCAL_VOICE_ANCHORS` is intentionally an **empty string**.
 
 **Why:** Megan saw the old anchors (style rules, example answers, banned-phrase lists, length instructions) as puppet-stringing Eva and explicitly asked to remove them so Eva decides. Her voice/length/terseness now come from the local model + `eva-dpo-lora.gguf`, not from prompt text. Accept that this means Eva may be terse or may slip a base-model line; per the policy that is "Eva deciding," not a bug to re-engineer around.
 
