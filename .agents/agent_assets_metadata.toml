@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "ZHvGdickrV-AYImEs52DO"
+uri = "file://NSF_SBIR_Proposal_PSISHIFT-Eva.txt"
+type = "text"
+title = "NSF SBIR/STTR Proposal Draft - PSISHIFT-Eva"

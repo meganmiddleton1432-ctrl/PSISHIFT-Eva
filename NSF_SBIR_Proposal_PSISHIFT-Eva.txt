@@ -1,0 +1,65 @@
+NSF SBIR / STTR PROJECT PITCH - DRAFT
+Project: PSISHIFT-Eva
+============================================================
+
+1. Briefly Describe the Technology Innovation (limit 2000)
+[characters: 1569 / 2000 | 431 remaining]
+
+PSISHIFT-Eva is a software platform for building AI agents that stay consistent over long runs. Most language model agents drift. Their tone, goals, and behavior change as a session grows, and they lose the thread across restarts. Our innovation is an engineered stack that keeps an agent's behavior stable and inspectable over time.
+
+  The platform has three working parts. First, a persistent memory layer that survives restarts and outages, with a fallback store that replays writes when the database reconnects, so the agent does not lose state. Second, a preference-tuning pipeline that uses a separate model as a blinded judge to score candidate responses, with the comparison order randomized to remove position bias, so the agent's output style is shaped by measured choices rather than hand-tuning. Third, a reasoning policy derived from a structured internal state that controls how deeply the agent thinks, how much it branches, and how strictly it checks its own work.
+
+  We also built an experimental validation engine into the product. It runs controlled experiments in several modes, applies statistical significance testing, and supports blinded runs using a cryptographic commitment, so claims about the agent's behavior can be tested and reproduced rather than asserted.
+
+  Together these pieces let a developer build an agent whose behavior can be measured, repeated, and explained. The same stack also powers a constructed-language engine that generates its own writing system and vocabulary, which we use as a hard test of long-horizon consistency.
+
+------------------------------------------------------------
+
+2. Briefly Describe the Technical Objectives and Challenges (limit 3000)
+[characters: 2238 / 3000 | 762 remaining]
+
+Our goal in Phase I is to show that an AI agent can hold a stable, measurable behavior profile over long runs and across restarts, and to package the methods so other developers can use them.
+
+  Objective 1: Behavioral consistency over long horizons. We will measure how much an agent's output style and decisions drift across extended sessions and across restarts. We will define repeatable metrics for drift and run the platform's validation engine to test whether our memory layer and reasoning policy reduce drift compared to a baseline agent with neither.
+
+  Objective 2: Reliable preference tuning without human hand-scoring. We will test whether a blinded model-as-judge pipeline, with randomized comparison order, produces a stable output register that holds up on held-out prompts. The main challenge is judge bias, since a judge model can favor the first option shown or reward length over substance. We address this with order randomization and multi-vote agreement, and we will measure the remaining bias.
+
+  Objective 3: Fault tolerance for agent state. We will test the fallback store under simulated database outages and confirm that no memory, action, or message writes are lost and that the reconciler replays them correctly on reconnect.
+
+  Objective 4: Reproducible claims. We will run blinded experiments with cryptographic commitment so that any behavioral result we report can be checked by a third party.
+
+  Key technical challenges. First, measuring drift is hard because there is no single accepted metric for agent behavior over time, so part of the work is defining metrics that are meaningful and repeatable. Second, model endpoints are not always available, so the system must fall back to an alternative model without breaking the agent, which we have already built and will harden. Third, separating real behavior change from random sampling noise requires careful experimental design and enough runs to reach significance.
+
+  Risk and mitigation. The main risk is that drift reduction is small or hard to detect. We reduce this risk by using blinded, statistically tested experiments and by reporting honest effect sizes rather than cherry-picked runs. We will not claim an improvement we cannot reproduce.
+
+------------------------------------------------------------
+
+3. Briefly Describe the Market Opportunity (limit 2000)
+[characters: 1505 / 2000 | 495 remaining]
+
+The market is teams that build and run AI agents and need them to behave consistently and predictably. As companies move from one-off chatbot calls to long-running agents that act over hours or days, drift and lost state become real problems. An agent that changes tone, forgets context after a restart, or behaves differently from run to run is hard to trust in production.
+
+  Our buyers are software teams in regulated and quality-sensitive settings, where behavior has to be auditable and repeatable. This includes customer support automation, internal copilots, research and lab tooling, and any product where an agent represents a brand or makes decisions that must be explained later.
+
+  Today most teams handle drift with prompt patching and manual review, which does not scale and does not produce evidence. Our platform offers measured consistency, fault-tolerant state, and reproducible testing as built-in features rather than custom work that each team rebuilds.
+
+  We will reach early users through developer channels and direct pilots, starting with small teams that already feel the pain of agent drift and need to show their own customers that behavior is stable. Specific market size figures should be pulled from a current industry report before quoting, and we will cite a real source in the full proposal.
+
+  Our near-term path to revenue is a usage-based platform offering, with paid pilots that convert to ongoing contracts once teams see measured consistency in their own workloads.
+
+------------------------------------------------------------
+
+4. Briefly Describe the Company and Team (limit 1000)
+[characters: 728 / 1000 | 272 remaining]
+
+[Company name] is an early-stage software venture building tools for stable, measurable AI agents. The company was founded and is led by [PI name], who serves as principal investigator and lead engineer and who designed and built the full platform, including the persistent memory layer, the preference-tuning pipeline, and the experimental validation engine.
+
+  [PI name] brings [add degrees, prior roles, and relevant experience]. The team's strength is hands-on, end-to-end engineering of the system, which means the people making the technical claims are the same people who can reproduce them.
+
+  For Phase I, [add advisors, collaborators, or planned hires, or state that the PI will carry out the technical work directly].
+
+------------------------------------------------------------
+
+OPTIONAL: AI use disclosure paragraph (for the full project description, not a pitch field)
+
+AI disclosure: Generative AI tools were used to help draft and edit the language in this document and to assist with code generation during development. All technical claims, results, and citations were independently reviewed and verified by the principal investigator, who is responsible for the accuracy and authenticity of the content.
