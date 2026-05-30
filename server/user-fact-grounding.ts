@@ -23,12 +23,20 @@ const KNOWLEDGE_VERBS =
 // one user, any first-person factual claim is a claim about that user.
 const FIRST_PERSON = /\b(i|me|my|mine|myself)\b/i;
 
+// Clarification / meta questions are about EVA's OWN words, not facts about the
+// user. "what do you mean", "wdym", "explain that" — and questions that quote a
+// phrase back like "what do you mean by 'me too'" — must never trigger the
+// user-fact guard, or Eva refuses to explain her own previous message.
+const CLARIFICATION =
+  /\b(wdym|what (do|did) (you|u|ya) mean|what does (that|this|it) mean|what'?s that mean|come again|explain (that|this|yourself|what)|elaborate)\b/i;
+
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 export function isUserFactPrompt(prompt: string, firstName?: string | null): boolean {
   if (!prompt) return false;
+  if (CLARIFICATION.test(prompt)) return false;
   if (!KNOWLEDGE_VERBS.test(prompt)) return false;
   if (FIRST_PERSON.test(prompt)) return true;
   if (firstName && firstName.trim().length >= 2) {

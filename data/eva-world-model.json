@@ -1,15 +1,27 @@
 {
   "entities": [
     {
-      "id": "bd25b99c-e5d2-4190-8169-372d68ad43a6",
-      "name": "yourself",
+      "id": "93b3602a-1584-4381-a835-2aae5ea75957",
+      "name": "feeling",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.4
+        "confidence": 0.52
       },
-      "created": 1780109519407,
-      "lastUpdated": 1780109519407,
+      "created": 1780113968909,
+      "lastUpdated": 1780113968909,
+      "salience": 0.5
+    },
+    {
+      "id": "9d80ffe9-9a9a-42c7-8cb5-7aa27658c0d3",
+      "name": "trope",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.56
+      },
+      "created": 1780114035113,
+      "lastUpdated": 1780114035113,
       "salience": 0.5
     }
   ],
@@ -18,6 +30,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1780109241948,
-  "totalObservations": 1
+  "lastConsolidation": 1780112535434,
+  "totalObservations": 2
 }

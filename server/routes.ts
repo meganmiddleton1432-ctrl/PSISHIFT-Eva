@@ -4619,10 +4619,17 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           }
         }
 
+        // Recent completed turns (cleaned the same way they're shown to the
+        // user) so Eva can resolve context clues in this conversation instead
+        // of answering each message as if it were the first.
+        const historyTurns = recentMessages.map((m) => ({
+          user: m.user,
+          assistant: scrubGuardrailsFromHistory(enforceVoiceRules(m.assistant, m.user)),
+        }));
         const local = groundingOverride
           ? { reply: groundingOverride, source: "user-guard" as const, score: 1 }
           : canTryLocal
-            ? await routedReply(message, cognitiveInput)
+            ? await routedReply(message, cognitiveInput, historyTurns)
             : { reply: null as string | null, source: "cloud" as const, score: 0 };
 
         if (local.reply) {
@@ -4632,7 +4639,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           // Local brain has nothing (either Together-active short-circuit,
           // or local model couldn't render). Call the cloud provider, which
           // is routed to Together's hosted DPO model when configured.
-          const cloud = await cloudReply(message, cognitiveInput);
+          const cloud = await cloudReply(message, cognitiveInput, historyTurns);
           if (cloud) {
             console.log(`[Chat] Cloud reply used, ${Date.now() - startMs}ms`);
             responseContent = cloud;

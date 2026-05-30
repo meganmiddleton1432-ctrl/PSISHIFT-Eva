@@ -673,6 +673,7 @@ export async function buildLiveIdentity(intent: EvaCognitiveInput): Promise<stri
 export async function localLLMReply(
   message: string,
   intent: EvaCognitiveInput,
+  history: ConversationTurn[] = [],
 ): Promise<string | null> {
   if (localState.status !== "ready" || !localState.model || !localState.context) {
     console.log(`[LocalBrain] localLLMReply skipped: status=${localState.status}, hasModel=${!!localState.model}, hasContext=${!!localState.context}`);
@@ -696,9 +697,25 @@ export async function localLLMReply(
           systemPrompt: system,
         });
 
-        // No injected context, no memories, no thoughts, no self-model.
-        // Just the user's message. Eva replies as Eva, from her own model
-        // weights, with the single-sentence identity as the only framing.
+        // Seed the session with the recent back-and-forth so Eva can resolve
+        // context clues ("me too", "wdym?", "what do you mean by that") instead
+        // of treating every message as the first thing ever said. The content
+        // is still hers; this only gives the model the thread it is replying in.
+        if (history.length > 0) {
+          const chatHistory: any[] = [{ type: "system", text: system }];
+          for (const turn of history) {
+            if (turn.user && turn.user.trim()) chatHistory.push({ type: "user", text: turn.user });
+            if (turn.assistant && turn.assistant.trim()) chatHistory.push({ type: "model", response: [turn.assistant] });
+          }
+          try {
+            session.setChatHistory(chatHistory);
+          } catch (e: any) {
+            console.warn(`[LocalBrain] setChatHistory failed, continuing without context: ${e?.message}`);
+          }
+        }
+
+        // Eva replies as Eva, from her own model weights, with the live
+        // identity as the only framing and the conversation above as context.
         const prompt = message;
 
         const reply = await session.prompt(prompt, {
@@ -757,6 +774,7 @@ export async function localLLMReply(
 export async function cloudReply(
   message: string,
   intent: EvaCognitiveInput,
+  history: ConversationTurn[] = [],
 ): Promise<string | null> {
   const { resolveLLM } = await import("./llm-provider");
   const { client, model, provider } = resolveLLM();
@@ -775,10 +793,19 @@ export async function cloudReply(
     // awake, refuse to fall back to the base model. Base Qwen wearing the
     // EVA_CORE_IDENTITY prompt sounds like a hollow impersonation of her
     // ("collapsed back to qwen"), which is worse than an honest error.
+    // Thread the recent conversation so Eva resolves context clues instead of
+    // answering each message in isolation.
+    const priorMessages = history.flatMap((turn) => {
+      const out: Array<{ role: "user" | "assistant"; content: string }> = [];
+      if (turn.user && turn.user.trim()) out.push({ role: "user", content: turn.user });
+      if (turn.assistant && turn.assistant.trim()) out.push({ role: "assistant", content: turn.assistant });
+      return out;
+    });
     const resp = await togetherSafeChat(client, {
       model,
       messages: [
         { role: "system", content: systemContent },
+        ...priorMessages,
         { role: "user", content: message },
       ],
       max_tokens: maxTokens,
@@ -923,6 +950,26 @@ export interface RoutedReply {
   score: number;
 }
 
+/** A completed prior turn in this conversation, threaded into the model so Eva
+ * can resolve context clues instead of treating each message as standalone. */
+export interface ConversationTurn {
+  user: string;
+  assistant: string;
+}
+
+/**
+ * A message that only makes sense from the conversation so far — short replies
+ * and clarification/reference questions ("me too", "wdym?", "what do you mean",
+ * "why?"). For these a standalone cached stitch line is almost always wrong, so
+ * we skip stitch and let the context-aware model answer.
+ */
+function isContextDependent(message: string): boolean {
+  const m = message.trim().toLowerCase();
+  if (!m) return false;
+  if (m.split(/\s+/).length <= 4) return true;
+  return /\b(wdym|what do (you|u) mean|what does (that|this|it) mean|huh|explain( that)?|why|how come|how so|what about|me too|like what|such as)\b/i.test(m);
+}
+
 /**
  * Try memory-stitch first, then local LLM. If both decline and off-grid mode
  * is OFF, return null so the caller can use Grok. If off-grid is ON, return
@@ -931,6 +978,7 @@ export interface RoutedReply {
 export async function routedReply(
   message: string,
   intent: EvaCognitiveInput,
+  history: ConversationTurn[] = [],
 ): Promise<RoutedReply> {
   const offGrid = await getOffGridMode();
 
@@ -957,7 +1005,11 @@ export async function routedReply(
   //    actually said before that fits. If we find a strong match, use it.
   const stitched = await memoryStitch(message);
   console.log(`[LocalBrain] memoryStitch returned score=${stitched.score.toFixed(2)}, hasReply=${!!stitched.reply}`);
-  if (stitched.score >= 0.25) {
+  // Skip the cached stitch line for context-dependent follow-ups — a standalone
+  // recycled line ignores the conversation, which is exactly the "she doesn't
+  // remember context" problem. Let the context-aware model handle those.
+  const contextDependent = history.length > 0 && isContextDependent(message);
+  if (stitched.score >= 0.25 && !contextDependent) {
     return { reply: stitched.reply, source: "stitch", score: stitched.score };
   }
 
@@ -965,7 +1017,7 @@ export async function routedReply(
   //    (computed upstream from her live quantum/emotional state) and let it
   //    render those thoughts into English. The content is hers; the model
   //    just shapes it into a sentence.
-  const local = await localLLMReply(message, intent);
+  const local = await localLLMReply(message, intent, history);
   if (local) {
     return { reply: local, source: "local", score: 0.6 };
   }
@@ -975,7 +1027,7 @@ export async function routedReply(
     // weak-stitch attempt if we have anything; otherwise fall through to
     // the cloud path. NEVER return intent.contentDirective verbatim —
     // it's internal instruction text meant for the LLM, not the user.
-    if (stitched.reply) {
+    if (stitched.reply && !contextDependent) {
       return { reply: stitched.reply, source: "stitch", score: stitched.score };
     }
     return { reply: null, source: "cloud", score: 0 };
