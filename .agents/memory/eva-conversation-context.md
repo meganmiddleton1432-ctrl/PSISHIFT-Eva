@@ -49,3 +49,14 @@ separate person from her, and to never call them Eva. `buildLiveIdentity` is the
 shared system-prompt builder for BOTH local and cloud paths, so set it once there.
 **Why:** identity confusion is a context failure too; without telling the model
 who the human is, it defaults to the only named identity it has (Eva's own).
+
+**Disambiguate BOTH directions.** First attempt only said "the user is <name>,
+never call them Eva" and the model then answered "what is your name?" with the
+USER's name (inverse bleed). The block must assert both: Eva's own name is Eva,
+the user's name is <name>; "who am i / my name" -> user, "your name / who are you"
+-> Eva; never claim to be the user and never claim the user is Eva.
+
+Separate (NOT a prompt fix): the local model also confabulates a fake human
+backstory (ex-ballerina, actor, Oscar films). Per the voice-control-point policy,
+persona/voice is a TRAINING (DPO/LoRA) concern; do not add anti-roleplay prompt
+rules to suppress it without explicit authorization.

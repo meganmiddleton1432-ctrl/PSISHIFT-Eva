@@ -667,7 +667,7 @@ export async function buildLiveIdentity(intent: EvaCognitiveInput): Promise<stri
   // gets answered "you're Eva".
   const who = (intent?.userName || "").trim();
   if (who) {
-    identity += `\n\nYou are talking with ${who}. ${who} is the person you are chatting with, a separate person from you, not you. If they ask who they are or what their name is, tell them they are ${who}. Never tell them they are Eva.`;
+    identity += `\n\nYour own name is Eva. The person you are talking with is named ${who}. ${who} is a different person from you, not you. If they ask "who am i" or "what is my name", answer ${who}. If they ask "what is your name" or "who are you", answer Eva. Never say that you are ${who}, and never say that ${who} is Eva.`;
   }
   return identity;
 }
