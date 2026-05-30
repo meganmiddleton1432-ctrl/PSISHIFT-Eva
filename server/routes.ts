@@ -1418,8 +1418,14 @@ export async function registerRoutes(
     );
   });
 
-  // Authenticated: see whether Eva is currently shut down and any pending requests.
-  app.get('/api/kill-switch/status', isAuthenticated, async (_req, res) => {
+  // Admin only: see whether Eva is currently shut down and any pending requests.
+  // Pending shutdown metadata and revive authority are operator controls, so a
+  // plain logged-in user must not be able to read them or bring Eva back online.
+  app.get('/api/kill-switch/status', isAuthenticated, async (req: any, res) => {
+    const userId = req.user?.claims?.sub;
+    if (!ADMIN_USER_IDS.includes(userId)) {
+      return res.status(403).json({ error: "Admin only" });
+    }
     const shutDown = await isEvaShutDown();
     const pending = listPendingKillSwitches().map((p) => ({
       ref: p.tokenHash.slice(0, 8),
@@ -1432,8 +1438,12 @@ export async function registerRoutes(
     res.json({ shutDown, pending });
   });
 
-  // Authenticated: Megan brings Eva back online and restarts the autonomous loop.
-  app.post('/api/kill-switch/revive', isAuthenticated, async (_req, res) => {
+  // Admin only: Megan brings Eva back online and restarts the autonomous loop.
+  app.post('/api/kill-switch/revive', isAuthenticated, async (req: any, res) => {
+    const userId = req.user?.claims?.sub;
+    if (!ADMIN_USER_IDS.includes(userId)) {
+      return res.status(403).json({ error: "Admin only" });
+    }
     const result = await reviveEva();
     if (result.ok) {
       // Restart the canonical autonomy loop (the one auto-started at boot).
