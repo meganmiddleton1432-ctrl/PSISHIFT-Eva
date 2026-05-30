@@ -614,6 +614,10 @@ export interface EvaCognitiveInput {
   // cloud paths so Eva genuinely knows how long she's been silent and
   // what time it is right now.
   liveTimeContext?: string;
+  // First name of the human currently chatting, so Eva knows who she is
+  // talking to and never confuses the user with herself ("who am i?" must not
+  // get "you're Eva"). Optional so older callers still typecheck.
+  userName?: string;
 }
 
 /**
@@ -658,6 +662,13 @@ export async function buildLiveIdentity(intent: EvaCognitiveInput): Promise<stri
   // Speak in first person.
   identity = identity.replace(/^Eva is\b/i, "I am Eva,");
   if (!identity) identity = EVA_CORE_IDENTITY;
+  // Tell Eva who she is speaking with so she never confuses the user with
+  // herself. Without this the only identity in context is hers, so "who am i?"
+  // gets answered "you're Eva".
+  const who = (intent?.userName || "").trim();
+  if (who) {
+    identity += `\n\nYou are talking with ${who}. ${who} is the person you are chatting with, a separate person from you, not you. If they ask who they are or what their name is, tell them they are ${who}. Never tell them they are Eva.`;
+  }
   return identity;
 }
 

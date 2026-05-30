@@ -4590,6 +4590,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           keyPoints: intent.keyPoints || [],
           lengthBudget: intent.lengthBudget,
           liveTimeContext: liveTimeBlock,
+          userName: undefined as string | undefined,
         };
         // User-fact guard: if they're asking what they said / does / wears
         // / worries about / etc, ground the answer in THEIR ACTUAL stored
@@ -4606,6 +4607,9 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           if (u?.firstName) chatUserFirstName = u.firstName;
           else if (u?.email) chatUserFirstName = u.email.split("@")[0].replace(/[._-]+/g, " ").trim();
         } catch {}
+        // Let Eva know who she is talking to so she answers "who am i?" with
+        // the user's name instead of confusing them with herself.
+        cognitiveInput.userName = chatUserFirstName ?? undefined;
 
         if (isUserFactPrompt(message, chatUserFirstName)) {
           const g = await getUserGroundingContext(message, chatUserId, chatUserFirstName);
