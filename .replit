@@ -65,7 +65,7 @@ VITE_QUANTUM_MERGE_KEY_ENABLED = "true"
 IBM_CREDITS_EXHAUSTED = "false"
 EVA_LORA_FILENAME = "eva-dpo-lora.gguf"
 EVA_LORA_SCALE = "1.5"
-TOGETHER_MODEL = "asdfgmovie33_d0d0/Qwen2.5-7B-Instruct-eva-dpo-v2-3a8fdbe0-ebbd4fb4"
+TOGETHER_MODEL = "asdfgmovie33_d0d0/Qwen2.5-7B-Instruct-eva-dpo-v4-440c97b8-13690287"
 
 [userenv.production]
 NODE_ENV = "production"
