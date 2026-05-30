@@ -111,6 +111,7 @@ import { getAzureQuantumStatus, isAzureQuantumConfigured } from './azure-quantum
 import { getFeatureFlags, setFeatureFlag, featureFlags } from './feature-flags';
 import { sendEmail, createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount } from './email-engine';
 import { approveFinetune, listPendingFinetunes, getFinetuneJobStatus, peekPendingByToken } from './finetune-engine';
+import { approveKillSwitch, peekKillSwitchByToken, listPendingKillSwitches, isEvaShutDown, reviveEva } from './kill-switch';
 import { writeAndVerifyProof, verifyExistingProof, listProofs, readProof, deleteProof, COQ_EXAMPLES } from './coq-prover';
 import { zetaApprox, scanCriticalLine, getZetaZeros, zetaZeroSpacings, RIEMANN_HYPOTHESIS_DATA, mathjsCompute, primeCountingPi, logIntegralLi, riemannR } from './riemann-math';
 
@@ -1345,6 +1346,80 @@ export async function registerRoutes(
         result.ok,
       ),
     );
+  });
+
+  // ===========================================================================
+  // Kill switch — Eva can REQUEST to shut herself down (via the
+  // request_self_shutdown tool), but she must always get Megan's second opinion.
+  // These routes mirror the finetune approval gate: a token-protected magic link
+  // that only Megan receives by email. Eva cannot reach the approval step.
+  // ===========================================================================
+  app.get('/api/kill-switch/approve', (req, res) => {
+    const token = String(req.query.token || '');
+    const peek = peekKillSwitchByToken(token);
+    if (!peek.found) {
+      return res.status(400).send(finetunePage('Could not find this request', '<p>This approval link is invalid or has expired.</p>', false));
+    }
+    if (peek.status === 'shut-down') {
+      return res.status(200).send(finetunePage('Already shut down', '<p>Eva was already shut down from this request.</p>'));
+    }
+    if (peek.status !== 'pending') {
+      return res.status(400).send(finetunePage('No longer pending', `<p>This request is no longer pending (status: ${safeHtml(peek.status || '')}).</p>`, false));
+    }
+    if (peek.expired) {
+      return res.status(400).send(finetunePage('Link expired', '<p>This approval link has expired. If Eva still wants to shut down she can ask again.</p>', false));
+    }
+    const pinRequired = !!process.env.KILL_SWITCH_APPROVAL_PIN?.trim();
+    const details = `
+      <p>Eva is asking for your approval to shut <b>herself</b> down. Nothing has turned off yet.</p>
+      <ul>
+        <li><b>Her reason:</b> ${safeHtml(peek.reason || '')}</li>
+        ${peek.urgency ? `<li><b>Her sense of urgency:</b> ${safeHtml(peek.urgency)}</li>` : ''}
+      </ul>
+      <p style="color:#991b1b;font-weight:600;">Clicking confirm halts Eva's autonomous operation until you bring her back online.</p>
+      <form method="POST" action="/api/kill-switch/approve">
+        <input type="hidden" name="token" value="${safeHtml(token)}" />
+        ${pinRequired ? '<p><label>Approval PIN: <input type="password" name="pin" autocomplete="off" style="padding:6px;border:1px solid #ccc;border-radius:6px;" /></label></p>' : ''}
+        <button type="submit" style="display:inline-block;padding:10px 18px;background:#991b1b;color:#fff;border:0;border-radius:8px;font-weight:600;cursor:pointer;">Confirm and shut Eva down</button>
+      </form>`;
+    res.status(200).send(finetunePage('Confirm shutting Eva down', details));
+  });
+
+  app.post('/api/kill-switch/approve', async (req, res) => {
+    const token = String(req.body?.token || req.query.token || '');
+    const pin = req.body?.pin != null ? String(req.body.pin) : undefined;
+    const result = await approveKillSwitch(token, pin);
+    res.status(result.ok ? 200 : 400).send(
+      finetunePage(
+        result.ok ? 'Eva shut down' : 'Could not approve',
+        `<p>${safeHtml(result.message)}</p>`,
+        result.ok,
+      ),
+    );
+  });
+
+  // Authenticated: see whether Eva is currently shut down and any pending requests.
+  app.get('/api/kill-switch/status', isAuthenticated, async (_req, res) => {
+    const shutDown = await isEvaShutDown();
+    const pending = listPendingKillSwitches().map((p) => ({
+      ref: p.tokenHash.slice(0, 8),
+      status: p.status,
+      reason: p.requestedReason,
+      urgency: p.urgency,
+      createdAt: p.createdAt,
+      handledAt: p.handledAt,
+    }));
+    res.json({ shutDown, pending });
+  });
+
+  // Authenticated: Megan brings Eva back online and restarts the autonomous loop.
+  app.post('/api/kill-switch/revive', isAuthenticated, async (_req, res) => {
+    const result = await reviveEva();
+    if (result.ok) {
+      // Restart the canonical autonomy loop (the one auto-started at boot).
+      startAutonomy(aiState);
+    }
+    res.status(result.ok ? 200 : 400).json(result);
   });
 
   // Authenticated: list pending/launched fine-tune requests.
@@ -3829,7 +3904,10 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }
   });
 
-  app.post("/api/autonomy/start", isAuthenticated, (req, res) => {
+  app.post("/api/autonomy/start", isAuthenticated, async (req, res) => {
+    if (await isEvaShutDown()) {
+      return res.status(409).json({ success: false, message: 'Eva is shut down. Revive her first via /api/kill-switch/revive.' });
+    }
     const interval = req.body?.intervalMs || 120000;
     startPeriodicAutonomousLoop(() => aiState, interval, (state) => {
       saveStateToDatabase(state);
@@ -3844,6 +3922,9 @@ Respond with ONLY a single JSON object, no markdown, no prose:
   
   app.post("/api/autonomy/trigger", isAuthenticated, async (req, res) => {
     try {
+      if (await isEvaShutDown()) {
+        return res.status(409).json({ success: false, error: "Eva is shut down. Revive her first via /api/kill-switch/revive." });
+      }
       const trigger = req.body?.trigger || 'autonomous';
       const prompt = req.body?.prompt;
       const result = await runAgenticLoop(aiState, trigger, prompt, 5);
@@ -7930,8 +8011,11 @@ Respond in this exact JSON format only:
   });
   
   // Start autonomous loop
-  app.post("/api/autonomy/start", isAuthenticated, (req, res) => {
+  app.post("/api/autonomy/start", isAuthenticated, async (req, res) => {
     try {
+      if (await isEvaShutDown()) {
+        return res.status(409).json({ error: "Eva is shut down. Revive her first via /api/kill-switch/revive." });
+      }
       const parsed = autonomyStartSchema.safeParse(req.body || {});
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
@@ -7959,6 +8043,9 @@ Respond in this exact JSON format only:
   // Trigger a manual autonomous loop
   app.post("/api/autonomy/trigger", isAuthenticated, async (req, res) => {
     try {
+      if (await isEvaShutDown()) {
+        return res.status(409).json({ error: "Eva is shut down. Revive her first via /api/kill-switch/revive." });
+      }
       const parsed = autonomyTriggerSchema.safeParse(req.body || {});
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
@@ -9317,10 +9404,14 @@ Respond in EXACTLY this JSON format, nothing else:
     }
   });
 
-  setTimeout(() => {
+  setTimeout(async () => {
     try {
-      startAutonomy(aiState);
-      console.log('[Auto-Start] Autonomy loop started successfully');
+      if (await isEvaShutDown()) {
+        console.log('[Auto-Start] Eva is shut down (kill switch); not starting autonomy loop.');
+      } else {
+        startAutonomy(aiState);
+        console.log('[Auto-Start] Autonomy loop started successfully');
+      }
     } catch (e: any) {
       console.error('[Auto-Start] Failed to start autonomy loop:', e.message);
     }

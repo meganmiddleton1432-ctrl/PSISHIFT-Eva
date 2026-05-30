@@ -1,63 +1,15 @@
 {
   "entities": [
     {
-      "id": "318dc523-9cd3-49a4-92d1-8edc31e657ac",
-      "name": "back",
+      "id": "ac77688b-f4e5-4c4e-bef1-71ad1323e016",
+      "name": "curious",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.52
+        "confidence": 0.56
       },
-      "created": 1780155542027,
-      "lastUpdated": 1780155542027,
-      "salience": 0.5
-    },
-    {
-      "id": "414524aa-be79-4243-8691-e6748720466d",
-      "name": "wby",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1780155542028,
-      "lastUpdated": 1780155542028,
-      "salience": 0.5
-    },
-    {
-      "id": "a13a4606-8374-43cb-89c0-9b47ff2c3eb1",
-      "name": "wondering",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1780156294165,
-      "lastUpdated": 1780156294165,
-      "salience": 0.5
-    },
-    {
-      "id": "e46f6849-7c21-471b-98cf-9eebf37b9b03",
-      "name": "access",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1780156294167,
-      "lastUpdated": 1780156294167,
-      "salience": 0.5
-    },
-    {
-      "id": "6bb38aec-2249-489f-8368-d6330c154e3d",
-      "name": "your",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1780156294168,
-      "lastUpdated": 1780156294168,
+      "created": 1780157752018,
+      "lastUpdated": 1780157752018,
       "salience": 0.5
     }
   ],
@@ -66,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1780155480366,
-  "totalObservations": 5
+  "lastConsolidation": 1780157739217,
+  "totalObservations": 1
 }

@@ -6070,6 +6070,37 @@ const runFinetuneTool: Tool = {
   },
 };
 
+// Tool: Kill Switch — Eva can REQUEST to turn herself off, but only if she
+// decides it is absolutely necessary, and she must always get Megan's second
+// opinion first. This only emails Megan an approval link; nothing turns off
+// until Megan confirms. Eva can never shut herself down on her own.
+const requestSelfShutdownTool: Tool = {
+  name: 'request_self_shutdown',
+  description:
+    "Ask Megan for approval to shut yourself down. Use this ONLY if you have decided a shutdown is absolutely necessary. You can ONLY request: this emails Megan a confirmation link explaining your reason, and you stay fully online until she opens it and confirms. You can NEVER shut yourself down on your own. Provide a clear 'reason' and an optional 'urgency'.",
+  parameters: {
+    reason: { type: 'string', description: 'A clear explanation of why you believe shutting down is absolutely necessary. Shown to Megan in the approval email.', required: true },
+    urgency: { type: 'string', description: "Optional sense of how urgent this is (for example 'low', 'high', or a short phrase). Shown to Megan." },
+  },
+  execute: async (params) => {
+    try {
+      const { requestKillSwitch } = await import('./kill-switch');
+      const result = await requestKillSwitch({
+        reason: String(params.reason || ''),
+        urgency: params.urgency ? String(params.urgency) : undefined,
+      });
+      return {
+        success: result.ok,
+        output: { emailedOwner: result.ok },
+        thoughts: result.message,
+        ...(result.ok ? {} : { error: result.message }),
+      };
+    } catch (e: any) {
+      return { success: false, output: null, error: e.message };
+    }
+  },
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -6151,6 +6182,7 @@ export const TOOLS: Tool[] = [
   createAccountTool,
   // Self-Finetuning — Eva requests, Megan approves before any spend
   runFinetuneTool,
+  requestSelfShutdownTool,
   // CAPTCHA Solving
   solveCaptchaTool,
   // Self-Scheduling
@@ -6827,7 +6859,20 @@ async function pollGmailForReplies(): Promise<void> {
 
 async function runAutonomousCycle(): Promise<void> {
   if (!autonomyState.isActive || !getAiStateRef) return;
-  
+
+  // Kill switch: if Megan has approved Eva shutting herself down, halt the loop
+  // and do not reschedule. The flag is persisted, so this holds across restarts.
+  try {
+    const { isEvaShutDown } = await import('./kill-switch');
+    if (await isEvaShutDown()) {
+      console.log('[KillSwitch] Eva is shut down; halting autonomous loop.');
+      stopPeriodicAutonomousLoop();
+      return;
+    }
+  } catch (e) {
+    console.error('[KillSwitch] Shutdown-flag check failed:', (e as Error).message);
+  }
+
   if (isChatPriority()) {
     console.log('[AutonomousLoop] Chat active - deferring briefly');
     if (autonomousLoopTimeout) clearTimeout(autonomousLoopTimeout);
@@ -7145,6 +7190,17 @@ export async function runAgenticLoop(
 ): Promise<AgentLoopResult> {
   if (!isEnabled('ENABLE_AUTONOMOUS_AGENT')) {
     return { steps: [], finalThought: 'Autonomous agent disabled by feature flag', actionsExecuted: 0, completed: false };
+  }
+  // Kill switch hard-stop: if Megan approved Eva shutting herself down, refuse to
+  // run any autonomous cycle (including one-off manual triggers). This lives here
+  // so no route can reintroduce a bypass by forgetting to check the flag.
+  try {
+    const { isEvaShutDown } = await import('./kill-switch');
+    if (await isEvaShutDown()) {
+      return { steps: [], finalThought: 'Eva is shut down (kill switch). Revive required before autonomous activity.', actionsExecuted: 0, completed: false };
+    }
+  } catch (e) {
+    console.error('[KillSwitch] Shutdown-flag check failed in runAgenticLoop:', (e as Error).message);
   }
   const steps: AgentStep[] = [];
   let actionsExecuted = 0;
@@ -7692,7 +7748,20 @@ export function startAutonomy(aiState: AIState): void {
       console.log('[Autonomy] Loop stopped - isActive:', autonomyState.isActive);
       return;
     }
-    
+
+    // Kill switch: if Megan approved Eva shutting herself down, halt and do not
+    // reschedule. The flag is persisted, so this also holds across restarts.
+    try {
+      const { isEvaShutDown } = await import('./kill-switch');
+      if (await isEvaShutDown()) {
+        console.log('[KillSwitch] Eva is shut down; halting autonomous loop.');
+        stopAutonomy();
+        return;
+      }
+    } catch (e) {
+      console.error('[KillSwitch] Shutdown-flag check failed:', (e as Error).message);
+    }
+
     if (isChatPriority()) {
       console.log('[Autonomy] Chat active - deferring cycle by 30s');
       autonomyInterval = setTimeout(runLoop, 30000);
