@@ -3634,7 +3634,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
   }
   
   // Project backup download - generates fresh backup on each request
-  app.get("/api/download-backup", async (req, res) => {
+  app.get("/api/download-backup", isAuthenticated, async (req, res) => {
     try {
       const { execSync } = await import('child_process');
       const { createReadStream, existsSync } = await import('fs');
@@ -3655,7 +3655,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }
   });
 
-  app.get('/api/sandbox/violations', async (_req, res) => {
+  app.get('/api/sandbox/violations', isAuthenticated, async (_req, res) => {
     try {
       const violations = getViolations(100);
       res.json({ success: true, violations });
@@ -3664,7 +3664,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }
   });
 
-  app.get('/api/sandbox/stats', async (_req, res) => {
+  app.get('/api/sandbox/stats', isAuthenticated, async (_req, res) => {
     try {
       const stats = getViolationStats();
       const policy = getPolicy();
@@ -3675,7 +3675,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
   });
 
   // Autonomous loop control endpoints
-  app.get("/api/autonomy/status", async (req, res) => {
+  app.get("/api/autonomy/status", isAuthenticated, async (req, res) => {
     try {
       // Fetch all data the frontend expects
       const recentMemories = await db.select()
@@ -5599,7 +5599,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
   });
   
   // Get memory details
-  app.get("/api/memory", (req, res) => {
+  app.get("/api/memory", isAuthenticated, (req, res) => {
     res.json(exportMemoryStats(aiState.memorySystem));
   });
   
@@ -6241,7 +6241,7 @@ What is your internal reaction? How does Grok's response affect your state? What
   });
 
   // Infrastructure endpoints
-  app.get("/api/infrastructure/status", async (_req, res) => {
+  app.get("/api/infrastructure/status", isAuthenticated, async (_req, res) => {
     try {
       const [resources, services, openPorts, interfaces] = await Promise.all([
         infra.monitorResources(),
@@ -6260,7 +6260,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.get("/api/infrastructure/services", async (_req, res) => {
+  app.get("/api/infrastructure/services", isAuthenticated, async (_req, res) => {
     try {
       const result = infra.listServices();
       res.json(result.data);
@@ -6269,7 +6269,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.get("/api/infrastructure/resources", async (_req, res) => {
+  app.get("/api/infrastructure/resources", isAuthenticated, async (_req, res) => {
     try {
       const result = await infra.monitorResources();
       res.json(result.data);
@@ -7896,7 +7896,7 @@ Respond in this exact JSON format only:
   setAIStateRef(aiState);
   
   // Get autonomy status and stats
-  app.get("/api/autonomy/status", async (req, res) => {
+  app.get("/api/autonomy/status", isAuthenticated, async (req, res) => {
     try {
       const stats = await getAutonomyStats();
       res.json(stats);
@@ -8009,7 +8009,7 @@ Respond in this exact JSON format only:
   });
   
   // Get Eva's persistent memories
-  app.get("/api/autonomy/memories", async (req, res) => {
+  app.get("/api/autonomy/memories", isAuthenticated, async (req, res) => {
     try {
       const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
       const type = req.query.type as string;
@@ -8048,7 +8048,7 @@ Respond in this exact JSON format only:
   });
   
   // Get Eva's active goals
-  app.get("/api/autonomy/goals", async (req, res) => {
+  app.get("/api/autonomy/goals", isAuthenticated, async (req, res) => {
     try {
       const goals = await getActiveGoals();
       res.json({ goals });
@@ -8081,7 +8081,7 @@ Respond in this exact JSON format only:
   // ============================================================================
   
 
-  app.get("/api/self-model", (req, res) => {
+  app.get("/api/self-model", isAuthenticated, (req, res) => {
     try {
       res.json(exportSelfModelForFrontend());
     } catch (error: any) {
@@ -8089,7 +8089,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.get("/api/self-model/stats", (req, res) => {
+  app.get("/api/self-model/stats", isAuthenticated, (req, res) => {
     try {
       res.json(getSelfModelStats());
     } catch (error: any) {
@@ -8097,7 +8097,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.get("/api/self-model/prompt", (req, res) => {
+  app.get("/api/self-model/prompt", isAuthenticated, (req, res) => {
     try {
       res.json({ prompt: getSelfModelForPrompt() });
     } catch (error: any) {
@@ -8114,7 +8114,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.get("/api/self-model/recursive", (req, res) => {
+  app.get("/api/self-model/recursive", isAuthenticated, (req, res) => {
     try {
       const rm = getRecursiveModel();
       res.json({
