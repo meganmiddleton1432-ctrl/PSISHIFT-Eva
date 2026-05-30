@@ -201,10 +201,10 @@ app.get('/health', (_req, res) => {
       if (recovered > 0) log(`Recovered ${recovered} stale experiments`);
     } catch (e) { /* ignore if experiment engine not ready */ }
 
-    // Eva's trained Together endpoint runs in always-on mode (the owner opted
-    // in): the keeper wakes it at boot, disables Together's idle auto-stop, and
-    // re-wakes it if it ever drops, so the first message never waits on a cold
-    // start. Set TOGETHER_ALWAYS_ON=false to fall back to on-demand start/stop.
+    // Eva's trained Together endpoint runs on-demand by default: the chat route
+    // wakes it on a message and stops it after a short idle grace, so the GPU
+    // isn't billed 24/7. This keeper is a no-op unless TOGETHER_ALWAYS_ON is
+    // explicitly set to keep the endpoint warm around the clock.
     try {
       const { startAlwaysOnKeeper } = await import('./together-endpoint-keeper.js');
       startAlwaysOnKeeper();
@@ -247,9 +247,10 @@ app.get('/health', (_req, res) => {
       log(`Auto-idle watcher start failed: ${e?.message ?? e}`);
     }
 
-    // Always-on mode for Eva's trained Together endpoint (same as production).
-    // Keeps it warm 24/7 so chat never waits on a cold start. Honors
-    // TOGETHER_ALWAYS_ON (default on); no-op if Together isn't configured.
+    // Eva's trained Together endpoint runs on-demand by default (wake on chat,
+    // stop after a short idle grace) so the GPU isn't billed 24/7. This keeper
+    // is a no-op unless TOGETHER_ALWAYS_ON is explicitly enabled to keep it
+    // warm around the clock; no-op if Together isn't configured either.
     try {
       const { startAlwaysOnKeeper } = await import('./together-endpoint-keeper.js');
       startAlwaysOnKeeper();

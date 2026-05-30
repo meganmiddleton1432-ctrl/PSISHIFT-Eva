@@ -38,12 +38,13 @@ const IDLE_STOP_MS = resolveIdleStopMs();
 const POLL_MS = 4000;
 
 // Always-on mode: keep the dedicated endpoint running 24/7 instead of driving
-// it on demand. The owner opted into this so the first message after a quiet
-// period never waits on a ~4 min cold start. Defaults ON; set
-// TOGETHER_ALWAYS_ON=false to fall back to the on-demand start/stop behavior.
+// it on demand. Defaults OFF (on-demand) because a 24/7 dedicated GPU bills
+// per minute even while idle; the owner chose to save that cost and accept the
+// cold-start wait on the first message after a quiet period. Set
+// TOGETHER_ALWAYS_ON=true to opt back into keeping the endpoint warm 24/7.
 function alwaysOn(): boolean {
-  const raw = (process.env.TOGETHER_ALWAYS_ON ?? "true").toString().toLowerCase().trim();
-  return raw !== "false" && raw !== "0" && raw !== "off" && raw !== "no";
+  const raw = (process.env.TOGETHER_ALWAYS_ON ?? "false").toString().toLowerCase().trim();
+  return raw === "true" || raw === "1" || raw === "on" || raw === "yes";
 }
 // How often the always-on keeper re-checks the endpoint and re-wakes it if it
 // somehow dropped (e.g. Together-side maintenance). Just a cheap status read.
