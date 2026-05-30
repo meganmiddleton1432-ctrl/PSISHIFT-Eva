@@ -2598,7 +2598,7 @@ export default function Home() {
   // callback captures the token and bails if it no longer matches — so an
   // already-running timer callback can't resend or apply a stale turn.
   const warmCycleIdRef = useRef(0);
-  const WARM_MAX_ATTEMPTS = 24; // ~2.5 min at 6s spacing — covers a cold start
+  const WARM_MAX_ATTEMPTS = 50; // ~5 min at 6s spacing — covers a full cold start (e.g. right after a deploy/restart)
   const WARM_POLL_MS = 6000;
   // Dev-only keyboard shortcuts for training data tagging.
   // E = tag last assistant message as Eva, R = tag as reflex.

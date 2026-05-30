@@ -37,10 +37,24 @@ const READY_TIMEOUT_MS = resolveReadyTimeoutMs();
 const IDLE_STOP_MS = resolveIdleStopMs();
 const POLL_MS = 4000;
 
+// Always-on mode: keep the dedicated endpoint running 24/7 instead of driving
+// it on demand. The owner opted into this so the first message after a quiet
+// period never waits on a ~4 min cold start. Defaults ON; set
+// TOGETHER_ALWAYS_ON=false to fall back to the on-demand start/stop behavior.
+function alwaysOn(): boolean {
+  const raw = (process.env.TOGETHER_ALWAYS_ON ?? "true").toString().toLowerCase().trim();
+  return raw !== "false" && raw !== "0" && raw !== "off" && raw !== "no";
+}
+// How often the always-on keeper re-checks the endpoint and re-wakes it if it
+// somehow dropped (e.g. Together-side maintenance). Just a cheap status read.
+const KEEPALIVE_MS = 60_000;
+
 let cachedEndpointId: string | null = null;
 let stopTimer: ReturnType<typeof setTimeout> | null = null;
 let wakeInFlight = false;
 let stopInFlight = false;
+let alwaysOnTimer: ReturnType<typeof setInterval> | null = null;
+let autoStopDisabled = false;
 // Number of chat replies currently being generated against the endpoint. The
 // endpoint is never stopped while this is > 0, so a quick-failing request can't
 // schedule a shutdown that lands in the middle of another reply's inference.
@@ -56,7 +70,7 @@ function configured(): boolean {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function resolveEndpointId(): Promise<string | null> {
+async function resolveEndpointId(signal?: AbortSignal): Promise<string | null> {
   if (cachedEndpointId) return cachedEndpointId;
   const key = process.env.TOGETHER_API_KEY;
   const model = process.env.TOGETHER_MODEL;
@@ -64,6 +78,7 @@ async function resolveEndpointId(): Promise<string | null> {
 
   const res = await fetch(`${TOGETHER_BASE}/endpoints`, {
     headers: { Authorization: `Bearer ${key}` },
+    signal,
   });
   if (!res.ok) {
     klog(`could not list endpoints (HTTP ${res.status})`);
@@ -85,17 +100,18 @@ async function resolveEndpointId(): Promise<string | null> {
   return cachedEndpointId;
 }
 
-async function getState(id: string): Promise<{ state: string | null; status: number }> {
+async function getState(id: string, signal?: AbortSignal): Promise<{ state: string | null; status: number }> {
   const key = process.env.TOGETHER_API_KEY;
   const res = await fetch(`${TOGETHER_BASE}/endpoints/${id}`, {
     headers: { Authorization: `Bearer ${key}` },
+    signal,
   });
   if (!res.ok) return { state: null, status: res.status };
   const body: any = await res.json().catch(() => null);
   return { state: body?.state ?? null, status: res.status };
 }
 
-async function setState(id: string, state: "STARTED" | "STOPPED"): Promise<boolean> {
+async function setState(id: string, state: "STARTED" | "STOPPED", signal?: AbortSignal): Promise<boolean> {
   const res = await fetch(`${TOGETHER_BASE}/endpoints/${id}`, {
     method: "PATCH",
     headers: {
@@ -103,11 +119,38 @@ async function setState(id: string, state: "STARTED" | "STOPPED"): Promise<boole
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ state }),
+    signal,
   });
   // A stale cached id (endpoint deleted/recreated) shows up as 404/410 — drop
   // the cache so the next call re-resolves by name.
   if (!res.ok && (res.status === 404 || res.status === 410)) cachedEndpointId = null;
   return res.ok;
+}
+
+// Best-effort: turn off Together's own idle auto-stop so the endpoint stays up
+// in always-on mode. inactive_timeout is in minutes; 0 disables it. Together may
+// ignore or reject the field on some plans, so failure is non-fatal — the
+// keepalive re-wake loop below is the safety net.
+async function disableAutoStop(id: string, signal?: AbortSignal): Promise<void> {
+  try {
+    const res = await fetch(`${TOGETHER_BASE}/endpoints/${id}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${process.env.TOGETHER_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ inactive_timeout: 0 }),
+      signal,
+    });
+    if (res.ok) {
+      autoStopDisabled = true;
+      klog("auto-stop disabled (inactive_timeout=0)");
+    } else {
+      klog(`could not disable auto-stop (HTTP ${res.status})`);
+    }
+  } catch (e: any) {
+    klog(`disable auto-stop error: ${e?.message ?? e}`);
+  }
 }
 
 /**
@@ -208,6 +251,9 @@ export async function isEvaEndpointWarm(): Promise<boolean> {
 /** Stop the endpoint immediately (idempotent). */
 export async function stopEvaEndpoint(): Promise<void> {
   if (!configured() || stopInFlight) return;
+  // In always-on mode the endpoint must never be stopped — refuse here too so a
+  // stale/legacy stop timer or an accidental direct call can't take it down.
+  if (alwaysOn()) return;
   // Belt-and-suspenders: never stop while a reply is mid-flight, even if a
   // shutdown timer fired during another request's inference.
   if (activeInferences > 0) return;
@@ -265,6 +311,8 @@ export function cancelScheduledStop(): void {
  */
 export function scheduleEvaEndpointStop(graceMs: number = IDLE_STOP_MS): void {
   if (!configured()) return;
+  // In always-on mode the endpoint is deliberately never stopped.
+  if (alwaysOn()) return;
   cancelScheduledStop();
   if (graceMs <= 0) {
     void stopEvaEndpoint();
@@ -275,4 +323,48 @@ export function scheduleEvaEndpointStop(graceMs: number = IDLE_STOP_MS): void {
   }, graceMs);
   // Don't let this timer keep the process alive on its own.
   if (typeof stopTimer.unref === "function") stopTimer.unref();
+}
+
+/**
+ * Keep Eva's dedicated endpoint warm 24/7 (always-on mode). Wakes it at boot,
+ * disables Together's idle auto-stop, and periodically re-wakes it if it ever
+ * drops. No-op unless configured and TOGETHER_ALWAYS_ON is enabled (default on).
+ * Safe to call once at server startup; repeat calls are ignored.
+ */
+export function startAlwaysOnKeeper(): void {
+  if (!configured() || !alwaysOn() || alwaysOnTimer) return;
+  klog("always-on mode enabled — keeping Eva's endpoint warm 24/7");
+  // Cancel any stop timer a chat request armed during the brief boot window
+  // before this keeper started, so a stale timer can't stop the endpoint.
+  cancelScheduledStop();
+  // Guard against overlapping ticks if a Together call stalls: a single tick
+  // runs at a time, and each tick's network calls are bounded by a timeout.
+  let tickInFlight = false;
+  const tick = async () => {
+    if (tickInFlight) return;
+    tickInFlight = true;
+    const signal = AbortSignal.timeout(KEEPALIVE_MS - 5_000);
+    try {
+      const id = await resolveEndpointId(signal);
+      if (!id) return;
+      if (!autoStopDisabled) await disableAutoStop(id, signal);
+      const { state, status } = await getState(id, signal);
+      if (status === 404 || status === 410) {
+        cachedEndpointId = null;
+        return;
+      }
+      // Anything other than fully up / on its way up means we re-wake it.
+      if (state !== "STARTED" && state !== "STARTING" && state !== "PENDING") {
+        if (await setState(id, "STARTED", signal)) klog("always-on: re-waking endpoint");
+      }
+    } catch (e: any) {
+      klog(`always-on tick error: ${e?.message ?? e}`);
+    } finally {
+      tickInFlight = false;
+    }
+  };
+  void tick();
+  alwaysOnTimer = setInterval(() => void tick(), KEEPALIVE_MS);
+  // Don't let this timer keep the process alive on its own.
+  if (typeof alwaysOnTimer.unref === "function") alwaysOnTimer.unref();
 }

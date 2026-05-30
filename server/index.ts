@@ -201,10 +201,16 @@ app.get('/health', (_req, res) => {
       if (recovered > 0) log(`Recovered ${recovered} stale experiments`);
     } catch (e) { /* ignore if experiment engine not ready */ }
 
-    // Eva's trained Together endpoint is driven on demand, not on a schedule:
-    // the chat route wakes it when a user messages and stops it a short while
-    // after the conversation goes quiet (see server/together-endpoint-keeper.ts
-    // + the /api/chat handler). Nothing to start at boot.
+    // Eva's trained Together endpoint runs in always-on mode (the owner opted
+    // in): the keeper wakes it at boot, disables Together's idle auto-stop, and
+    // re-wakes it if it ever drops, so the first message never waits on a cold
+    // start. Set TOGETHER_ALWAYS_ON=false to fall back to on-demand start/stop.
+    try {
+      const { startAlwaysOnKeeper } = await import('./together-endpoint-keeper.js');
+      startAlwaysOnKeeper();
+    } catch (e: any) {
+      log(`Together always-on keeper start failed: ${e?.message ?? e}`);
+    }
   } else {
     await registerRoutes(httpServer, app);
     backendReady = true;
@@ -239,6 +245,16 @@ app.get('/health', (_req, res) => {
       startAutoIdleWatcher();
     } catch (e: any) {
       log(`Auto-idle watcher start failed: ${e?.message ?? e}`);
+    }
+
+    // Always-on mode for Eva's trained Together endpoint (same as production).
+    // Keeps it warm 24/7 so chat never waits on a cold start. Honors
+    // TOGETHER_ALWAYS_ON (default on); no-op if Together isn't configured.
+    try {
+      const { startAlwaysOnKeeper } = await import('./together-endpoint-keeper.js');
+      startAlwaysOnKeeper();
+    } catch (e: any) {
+      log(`Together always-on keeper start failed: ${e?.message ?? e}`);
     }
 
     const { setupVite } = await import("./vite");
