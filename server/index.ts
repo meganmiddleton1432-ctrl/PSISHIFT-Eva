@@ -8,6 +8,18 @@ import { initQuantumWorkerPool } from "./workers/worker-pool";
 const app = express();
 const httpServer = createServer(app);
 
+// Keep the server alive on stray async errors. This is a large app with many
+// fire-and-forget background loops (quantum jobs, autonomous agent, outreach,
+// endpoint keeper). By default Node tears down the whole process on an
+// unhandled rejection, which mid-conversation looks like the dev server
+// resetting. Log loudly and stay up instead.
+process.on('unhandledRejection', (reason: any) => {
+  console.error('[Process] Unhandled rejection:', reason?.stack || reason?.message || reason);
+});
+process.on('uncaughtException', (err: any) => {
+  console.error('[Process] Uncaught exception:', err?.stack || err?.message || err);
+});
+
 declare module "http" {
   interface IncomingMessage {
     rawBody: unknown;

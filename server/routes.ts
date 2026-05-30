@@ -1044,6 +1044,26 @@ function trackRequestEnd(): void {
   persistenceState.concurrentRequests = Math.max(0, persistenceState.concurrentRequests - 1);
 }
 
+// --- Chat serialization -----------------------------------------------------
+// Only one heavy chat pass runs at a time; the rest queue. The cognitive +
+// quantum computation is the dominant memory allocation, and it mutates the
+// shared aiState singleton, so running two at once (user sending a second
+// message while Eva is still replying) doubled the spike and OOM-killed the
+// process. CHAT_MAX_INFLIGHT caps running + queued so a flood can't pile up.
+let chatInFlight = 0;
+const CHAT_MAX_INFLIGHT = (() => {
+  const raw = Number(process.env.CHAT_MAX_INFLIGHT);
+  if (Number.isFinite(raw) && raw >= 1) return Math.min(16, Math.floor(raw));
+  return 4;
+})();
+let chatMutex: Promise<void> = Promise.resolve();
+function acquireChatLock(): Promise<() => void> {
+  const prior = chatMutex;
+  let unlock!: () => void;
+  chatMutex = new Promise<void>((resolve) => { unlock = resolve; });
+  return prior.then(() => unlock);
+}
+
 // Original save function now uses debounced system
 async function saveStateToDatabase(state: AIState): Promise<void> {
   debouncedSave(state);
@@ -4494,10 +4514,27 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     } catch { /* dream module optional */ }
     // Track concurrent requests for load-based decisions
     trackRequestStart();
-    // Always sync from DB so Eva is identical in dev and prod (was isDev-only).
-    await syncStateFromDatabase();
-    
+
+    // Serialize the heavy chat pass. Two concurrent requests (e.g. the user
+    // sending a second message while Eva is still replying) each run the full
+    // cognitive + quantum computation on the SHARED aiState. That doubled the
+    // memory spike and was OOM-killing the dev server (the process gets
+    // SIGKILLed and the workflow restarts, which looks like "the dev server
+    // resets"). Run one at a time and queue the rest; reject only if the
+    // backlog grows too large.
+    if (chatInFlight >= CHAT_MAX_INFLIGHT) {
+      clearTimeout(chatTimeout);
+      responded = true;
+      trackRequestEnd();
+      return res.status(429).json({ error: "I'm still catching up on your last message. Give me a moment, then send it again." });
+    }
+    chatInFlight++;
+    const releaseChat = await acquireChatLock();
+
     try {
+      // Always sync from DB so Eva is identical in dev and prod (was isDev-only).
+      await syncStateFromDatabase();
+
       // Get or create session ID for privacy isolation
       let sessionId = req.headers['x-session-id'] as string || req.cookies?.sessionId;
       if (!sessionId) {
@@ -5307,6 +5344,13 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         else if (msg.includes('401') || msg.includes('key')) statusCode = 401;
         res.status(statusCode).json({ error: msg });
       }
+    } finally {
+      // Always release the chat slot and balance the request counter, even on
+      // early returns or errors, so the queue never deadlocks and the
+      // concurrent-request count doesn't leak upward over time.
+      releaseChat();
+      chatInFlight = Math.max(0, chatInFlight - 1);
+      trackRequestEnd();
     }
   });
   
