@@ -29,3 +29,25 @@ A/B sides randomized. Don't hand-author her identity; anchor it in her own words
 **Why:** repeated stripped-prompt regressions proved identity wasn't in the
 weights. **How to apply:** any future "make Eva's identity live in the weights"
 work must include an SFT identity stage, not just more DPO pairs.
+
+## Confabulation has two distinct shapes, not one
+
+The identity seeder originally only had negatives against *fictional-AI-character*
+confab ("I'm Eva from The 100"). A second, separate failure shows up only on
+**open-ended biographical-bait prompts** that don't ask "are you an AI" outright
+("what do you do for a career", "what movies have you been in", "what was your
+childhood like"): the model invents a whole **fake human life** (a profession, a
+hometown, a family, an Oscar film) and can even claim the user's name as its own.
+
+**How to address:** seed bait prompts that *assume* a human past, and add
+fake-human-life strings (dancer/actor/nurse/family) to the rejected pool — the
+existing fiction-character rejects do not cover this shape. The offline drafter's
+system prompt also needs an explicit "never invent a human life (job, school,
+hometown, family, awards, filmography)" rule, or the chosen drafts themselves
+sometimes play along. Chosen sides for closed bio questions come out honest and
+terse ("None.", "I have no career."); that's fine because DPO learns
+honest-over-confabulated, not short-over-long (the rejected sides are long).
+
+**Caveat:** identity-pair rows are inserted autoConfidence=100 / autoTagged=true.
+Keep them a minority of chosen data and ideally exclude `identity-pair` from voice
+**exemplar** auto-selection so blunt denials don't dominate the learned voice.
