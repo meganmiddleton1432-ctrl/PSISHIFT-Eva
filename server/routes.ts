@@ -4413,6 +4413,26 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }
 
     const CHAT_TIMEOUT_MS = 180000;
+    // How long the request will block waiting for Eva's Together endpoint to be
+    // warm before giving up and returning an honest "waking up" message. A cold
+    // start is 2-3 min — far longer than the deploy proxy/client will wait — so
+    // we do NOT block it out (that was the "taking too long" connection error).
+    // We only briefly check if it's already warm; the head-start wake keeps it
+    // coming up in the background so the user's retry lands on a warm endpoint.
+    const CHAT_SYNC_WAIT_MS = (() => {
+      const raw = Number(process.env.TOGETHER_SYNC_WAIT_MS);
+      if (Number.isFinite(raw) && raw > 0) return Math.min(45000, Math.max(5000, raw));
+      return 30000;
+    })();
+    // When the endpoint was still warming on this request, keep it alive long
+    // enough for the cold start to finish and the user to retry, instead of the
+    // short idle grace stopping it mid-startup. Bounded so an abandoned warmup
+    // can't keep the paid GPU up indefinitely.
+    const CHAT_WARMUP_GRACE_MS = (() => {
+      const raw = Number(process.env.TOGETHER_WARMUP_GRACE_MS);
+      if (Number.isFinite(raw) && raw > 0) return Math.min(20 * 60 * 1000, Math.max(60 * 1000, raw));
+      return 10 * 60 * 1000;
+    })();
     let responded = false;
     const chatTimeout = setTimeout(() => {
       if (!responded) {
@@ -4829,32 +4849,62 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           // with her real weights instead of the honest "waking up" fallback.
           // The inference lease keeps the endpoint from being shut down while
           // this (or a concurrent) reply is still generating.
-          let endInference: (() => void) | null = null;
+          let endInference: ((graceMs?: number) => void) | null = null;
+          // When Together is configured Eva's real weights only exist on the
+          // dedicated endpoint, so we must know whether it is warm before
+          // spending a cloud call. When it is not configured, treat as "ready"
+          // so the normal cloud path (Grok) runs unconditionally.
+          let endpointReady = !togetherActive;
           if (togetherActive) {
             try {
               const keeper = await import('./together-endpoint-keeper');
               keeper.beginEvaInference();
-              endInference = () => keeper.endEvaInference();
-              // Don't wait longer than the request budget can afford — leave
-              // ~20s headroom for the actual generation under CHAT_TIMEOUT_MS.
-              const waitBudget = Math.max(0, CHAT_TIMEOUT_MS - (Date.now() - startMs) - 20000);
-              const ready = await keeper.ensureEvaEndpointReady(waitBudget);
-              console.log(`[Chat] Eva endpoint ready=${ready}, ${Date.now() - startMs}ms`);
+              endInference = (g?: number) => keeper.endEvaInference(g);
+              // Only a SHORT synchronous check — the head-start wake already
+              // kicked the endpoint. We never block out a full 2-3 min cold
+              // start (the proxy/client gives up first). Also stay within the
+              // request budget with ~20s headroom for the generation itself.
+              const waitBudget = Math.min(
+                CHAT_SYNC_WAIT_MS,
+                Math.max(0, CHAT_TIMEOUT_MS - (Date.now() - startMs) - 20000),
+              );
+              endpointReady = await keeper.ensureEvaEndpointReady(waitBudget);
+              console.log(`[Chat] Eva endpoint ready=${endpointReady}, ${Date.now() - startMs}ms`);
             } catch (e: any) {
               console.warn(`[Chat] ensureEvaEndpointReady failed: ${e?.message ?? e}`);
             }
           }
-          let cloud: string | null;
+          let cloud: string | null = null;
           try {
-            cloud = await cloudReply(message, cognitiveInput, historyTurns);
+            // Only spend a cloud call when her real weights are actually live.
+            // If the endpoint is still warming, skip straight to the honest
+            // "waking up" message below instead of burning a request that
+            // strict mode would reject anyway.
+            if (endpointReady) {
+              cloud = await cloudReply(message, cognitiveInput, historyTurns);
+            }
           } finally {
-            // Reply is done (or failed) — release the lease, which arms the
-            // grace-period shutdown once no replies remain in flight.
-            if (endInference) endInference();
+            // Release the lease. If the endpoint was still warming, keep it
+            // alive long enough for the cold start to finish and the user to
+            // retry onto a warm endpoint; otherwise use the normal short idle
+            // grace so it shuts down quickly once the chat goes quiet.
+            if (endInference) endInference(endpointReady ? undefined : CHAT_WARMUP_GRACE_MS);
           }
           if (cloud) {
             console.log(`[Chat] Cloud reply used, ${Date.now() - startMs}ms`);
             responseContent = cloud;
+          } else if (togetherActive && !endpointReady) {
+            // Endpoint is coming up in the background (head-start wake fired).
+            // Tell the user honestly and invite a retry shortly — never a
+            // base-model impersonation.
+            const bs = getLocalModelStatus();
+            if (bs.status === "downloading") {
+              const pct = Math.round((bs.downloadProgress || 0) * 100);
+              responseContent = `still downloading my weights (${pct}%).`;
+            } else {
+              responseContent = "I'm waking up my full mind right now. Give me about two to three minutes, then send your message again.";
+            }
+            console.log(`[Chat] Endpoint still warming, honest waking-up reply, ${Date.now() - startMs}ms`);
           } else {
             const bs = getLocalModelStatus();
             const togetherOn = !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;

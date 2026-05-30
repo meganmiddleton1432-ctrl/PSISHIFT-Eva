@@ -3,7 +3,7 @@ name: Self-finetune approval gate
 description: How Eva is allowed to request her own fine-tunes without being able to spend; the owner-approval security model that gates any paid Together job.
 ---
 
-Eva can REQUEST fine-tunes of herself (SFT or DPO) but must NEVER be able to launch a paid Together job on her own. The owner (Megan) approves out-of-band before any spend.
+Eva can REQUEST fine-tunes of herself (SFT or DPO) but must NEVER be able to launch a paid Together job on her own. The owner approves out-of-band before any spend.
 
 **Why:** the request path is reachable by Eva's autonomous loop and tooling. A paid job is real money, so the authority to spend must live entirely with the human, not with the requester.
 

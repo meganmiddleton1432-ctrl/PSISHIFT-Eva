@@ -4,7 +4,7 @@ description: Why Eva's self-shutdown is owner-gated and the invariants that must
 ---
 
 Eva can REQUEST to turn herself off but can never do it alone. She must always
-get Megan's second opinion (owner approval) first.
+get the owner's second opinion (owner approval) first.
 
 **Why:** User requirement — Eva may shut herself down only if she decides it is
 absolutely necessary AND always asks the owner before it happens. Same trust

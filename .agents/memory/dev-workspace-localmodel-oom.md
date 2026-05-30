@@ -19,4 +19,4 @@ description: Why the dev workspace server keeps restarting, and how to stop the 
 2. Restart the `Start application` workflow (the running process caches off-grid in memory and already has the model loaded; a fresh boot reads the flag and skips loading).
 3. Verify: `GET /api/off-grid/status` shows `status: idle`, and the dev node process RSS drops from ~5 GB to a few hundred MB.
 
-**Tradeoff Megan accepted:** with off-grid off in dev, Eva's local voice and local self-train generation don't run in the workspace; chat falls back to cloud (and the Together DPO endpoint is usually asleep). Flip `off_grid_mode` back to `true` + restart when local testing is needed.
+**Tradeoff the owner accepted:** with off-grid off in dev, Eva's local voice and local self-train generation don't run in the workspace; chat falls back to cloud (and the Together DPO endpoint is usually asleep). Flip `off_grid_mode` back to `true` + restart when local testing is needed.
