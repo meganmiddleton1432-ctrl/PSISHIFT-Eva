@@ -6686,7 +6686,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/quantum/poc/run", async (req, res) => {
+  app.post("/api/quantum/poc/run", isAuthenticated, async (req, res) => {
     try {
       const { runProofOfConcept } = await import('./poc-runner.js');
       const results = await runProofOfConcept();
@@ -6696,7 +6696,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/hardware-validation/start", async (req, res) => {
+  app.post("/api/hardware-validation/start", isAuthenticated, async (req, res) => {
     try {
       const config = req.body || {};
       const runId = startValidation(config);
@@ -6706,7 +6706,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/hardware-validation/stop/:runId", async (req, res) => {
+  app.post("/api/hardware-validation/stop/:runId", isAuthenticated, async (req, res) => {
     try {
       const stopped = stopValidation(req.params.runId);
       res.json({ stopped });
@@ -6855,7 +6855,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/experiments/reveal/:runId", async (req, res) => {
+  app.post("/api/experiments/reveal/:runId", isAuthenticated, async (req, res) => {
     try {
       const { revealBlinding } = await import('./experiment-engine.js');
       const result = await revealBlinding(req.params.runId);
