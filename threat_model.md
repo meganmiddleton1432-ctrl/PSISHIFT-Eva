@@ -36,6 +36,8 @@ For production scans, the important distinction is that the marketing/demo-style
 - Public backup and self-model/memory endpoints materially raise the impact of other bugs because they expose source, internal prompt material, and repo-stored secret/session files when present in the workspace.
 - Repo-stored credentials should be treated as production-relevant whenever any route can disclose workspace files; if source disclosure is fixed and the secrets are rotated out of the tree, future scans can downgrade time spent on standalone secret-file review.
 - Authenticated routes remain in scope for CSRF review because the main session cookie is intentionally cross-site (`SameSite=None`) and the application does not currently rely on explicit CSRF tokens or origin checks.
+- Public provider-backed routes now clearly extend beyond outreach: email relay, CAPTCHA solving, Google Drive administration, and quantum/experiment job submission all remain production-reachable unless explicitly protected.
+- Read-only telemetry routes are still worth checking when they expose sandbox policy, infrastructure layout, or other operator-only internals that can lower the cost of exploiting separate control-plane bugs.
 
 ## Threat Categories
 
