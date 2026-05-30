@@ -2433,6 +2433,9 @@ export default function Home() {
   });
   const [techExplainSeen, setTechExplainSeen] = useState(() => {
     if (typeof window !== "undefined") {
+      // On the dev host always re-show the technical explanation box so it can
+      // be reviewed; production keeps the "seen once" behavior via localStorage.
+      if (isDevHost()) return false;
       return localStorage.getItem("evaTechExplainSeen") === "true";
     }
     return false;
