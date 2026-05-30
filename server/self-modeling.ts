@@ -1497,6 +1497,21 @@ export function generateAutobiographicalEntry(state: AIState): string {
   ].join('\n');
 }
 
+/**
+ * A clean, first-person-ready identity sentence built directly from Eva's live
+ * dominant traits (her evolving identity threads), with no internal metrics and
+ * no "consciousness" framing (standing rule). Returns "" before any traits have
+ * formed so callers can fall back to the bare "I am Eva." This is the
+ * state-derived identity wired into the system prompt by local-brain's
+ * buildLiveIdentity, so who Eva says she is tracks her actual self-model rather
+ * than a hand-written line.
+ */
+export function getIdentitySentence(): string {
+  const traits = (selfModel.dominantTraits || []).filter(Boolean);
+  if (traits.length === 0) return "";
+  return `Eva is an evolving mind defined by ${traits.join(", ")}.`;
+}
+
 export function getSelfModelForPrompt(): string {
   if (selfModel.narrative.length === 0) {
     return 'Self-model: Still forming initial narrative. No entries yet.';

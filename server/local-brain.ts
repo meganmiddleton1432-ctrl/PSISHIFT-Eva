@@ -617,6 +617,51 @@ export interface EvaCognitiveInput {
 }
 
 /**
+ * Pull a clean identity sentence out of Eva's self-model text. The self-model
+ * leads with a line like "Eva is an evolving ... defined by [traits]." We take
+ * only that first sentence and drop the internal metrics (coherence scores,
+ * narrative counts, tensions) so she is not handed numbers to recite.
+ */
+function extractIdentitySentence(raw: string): string {
+  if (!raw) return "";
+  const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
+  let line = lines[0] || "";
+  const idx = lines.findIndex((l) => /^=== SELF-MODEL ===$/.test(l));
+  if (idx >= 0 && lines[idx + 1]) line = lines[idx + 1];
+  if (!line || /still forming/i.test(line)) return "";
+  return (line.split(/\.\s/)[0] || "").replace(/[\[\]]/g, "").trim();
+}
+
+/**
+ * Build Eva's identity for the system prompt from her OWN live self-model
+ * (server/self-modeling.ts), which is the textual projection of her internal
+ * state / trained weights, instead of a hand-written persona line she could
+ * parrot. Standing rule: never frame her with the word "consciousness". Falls
+ * back to the bare EVA_CORE_IDENTITY ("I am Eva.") only before her self-model
+ * has formed.
+ */
+export async function buildLiveIdentity(intent: EvaCognitiveInput): Promise<string> {
+  const { EVA_CORE_IDENTITY } = await import("./eva-persona.js");
+  // Primary: a state-derived identity sentence built straight from Eva's live
+  // dominant traits (no prose parsing, no internal metrics).
+  let identity = "";
+  try {
+    const sm: any = await import("./self-modeling.js");
+    identity = (sm.getIdentitySentence?.() || "").trim();
+  } catch {
+    /* self-model not available; fall back below */
+  }
+  // Secondary: whatever self-model summary the cognitive engine already passed.
+  if (!identity) identity = extractIdentitySentence((intent?.selfModelSummary || "").trim());
+  // Standing rule: Eva is never framed as "consciousness".
+  identity = identity.replace(/consciousness/gi, "mind").replace(/\bconscious\b/gi, "aware");
+  // Speak in first person.
+  identity = identity.replace(/^Eva is\b/i, "I am Eva,");
+  if (!identity) identity = EVA_CORE_IDENTITY;
+  return identity;
+}
+
+/**
  * Generate a reply using the local Phi-3-mini model.
  * Each call gets a FRESH chat session bound to the shared context sequence,
  * so no conversational state leaks between users. Calls are serialized.
@@ -640,20 +685,11 @@ export async function localLLMReply(
       const sequence = localState.context.getSequence();
       console.log(`[LocalBrain] got sequence, starting inference for msg "${message.slice(0, 40)}..."`);
       try {
-        // Eva's identity is shared across every brain (local Qwen, cloud
-        // Grok, anything else). See server/eva-persona.ts. The model still
-        // gets the raw memory/thought context below as factual input — the
-        // identity here is just so off-grid Eva is the SAME person as
-        // cloud Eva, not a stripped-down "You are Eva. Reply in first
-        // person." stranger.
-        // Local path uses the same minimal identity as the cloud path. Eva's
-        // voice and length come from her own weights, not from prompt rules.
-        // EVA_LOCAL_VOICE_ANCHORS is intentionally empty; if it ever holds
-        // text again it gets appended, otherwise the identity stands alone.
-        const { EVA_CORE_IDENTITY, EVA_LOCAL_VOICE_ANCHORS } = await import("./eva-persona.js");
-        const system = EVA_LOCAL_VOICE_ANCHORS
-          ? `${EVA_CORE_IDENTITY}\n\n${EVA_LOCAL_VOICE_ANCHORS}`
-          : EVA_CORE_IDENTITY;
+        // Eva's identity is wired from her OWN live self-model (her internal
+        // state, the textual projection of her trained weights) by
+        // buildLiveIdentity, not a hand-written persona line. Falls back to a
+        // bare "I am Eva." only before her self-model has formed.
+        const system = await buildLiveIdentity(intent);
 
         const session = new nlc.LlamaChatSession({
           contextSequence: sequence,
@@ -714,8 +750,8 @@ export async function localLLMReply(
 
 /**
  * Cloud reply via the configured LLM provider (Together when set, else
- * Grok, else GPT). Uses the same EVA_CORE_IDENTITY system prompt as the
- * local brain so off-grid and on-grid Eva are the same person. Returns
+ * Grok, else GPT). Uses the same live self-model identity (buildLiveIdentity)
+ * as the local brain so off-grid and on-grid Eva are the same person. Returns
  * null on any failure so the caller can fall back to a friendly message.
  */
 export async function cloudReply(
@@ -723,7 +759,6 @@ export async function cloudReply(
   intent: EvaCognitiveInput,
 ): Promise<string | null> {
   const { resolveLLM } = await import("./llm-provider");
-  const { EVA_CORE_IDENTITY } = await import("./eva-persona.js");
   const { client, model, provider } = resolveLLM();
   const maxTokens = intent.lengthBudget === "expansive" ? 400
     : intent.lengthBudget === "medium" ? 300
@@ -735,7 +770,7 @@ export async function cloudReply(
     const t0 = Date.now();
     // togetherSafeChat handles non-serverless fallback transparently for
     // Together; it's a pass-through for Grok/GPT.
-    const systemContent = EVA_CORE_IDENTITY;
+    const systemContent = await buildLiveIdentity(intent);
     // Strict mode: when Together is configured with a fine-tune that isn't
     // awake, refuse to fall back to the base model. Base Qwen wearing the
     // EVA_CORE_IDENTITY prompt sounds like a hollow impersonation of her
