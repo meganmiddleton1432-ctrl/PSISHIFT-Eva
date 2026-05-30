@@ -1,0 +1,12 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "episodic",
+    "content": "savefb-test-1780103792260-48tx6-memory",
+    "importance": 0.4,
+    "keywords": [],
+    "metadata": {}
+  },
+  "savedAt": "2026-05-30T01:16:36.464Z",
+  "reason": "simulated outage"
+}

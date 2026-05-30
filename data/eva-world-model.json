@@ -1,159 +1,39 @@
 {
   "entities": [
     {
-      "id": "f75eb4e3-7620-4476-be19-d197866f406c",
-      "name": "glad",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.7200000000000001
-      },
-      "created": 1780072317381,
-      "lastUpdated": 1780072317381,
-      "salience": 0.5
-    },
-    {
-      "id": "4533c7f3-3b05-4a90-8101-1df2f2fa118d",
-      "name": "decided",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.7200000000000001
-      },
-      "created": 1780072317385,
-      "lastUpdated": 1780072317385,
-      "salience": 0.5
-    },
-    {
-      "id": "1d79d44f-e557-4978-8ab3-3bd8ded8f211",
-      "name": "make",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.7200000000000001
-      },
-      "created": 1780072317385,
-      "lastUpdated": 1780072317385,
-      "salience": 0.5
-    },
-    {
-      "id": "e6679cc7-1b8f-4eac-bced-bf6798c20173",
-      "name": "hiii",
+      "id": "c3ca19bc-ba4b-4b14-a582-423c7ceb9a85",
+      "name": "like",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.4
       },
-      "created": 1780072433658,
-      "lastUpdated": 1780072433658,
+      "created": 1780103854899,
+      "lastUpdated": 1780103854899,
       "salience": 0.5
     },
     {
-      "id": "5f44a6ec-f9cf-4a38-b07f-0cd4d09c1660",
-      "name": "gtg",
+      "id": "534f547c-e157-463e-95fc-dcac99abc5e8",
+      "name": "explain",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.4
       },
-      "created": 1780072650142,
-      "lastUpdated": 1780072650142,
+      "created": 1780103854900,
+      "lastUpdated": 1780103854900,
       "salience": 0.5
     },
     {
-      "id": "e4230adb-a690-47ac-87ce-a4610d1c05f7",
-      "name": "bit",
+      "id": "70ec60e2-0aa8-42b8-993d-ee8dc22face9",
+      "name": "depth",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.4
       },
-      "created": 1780072650158,
-      "lastUpdated": 1780072650158,
-      "salience": 0.5
-    },
-    {
-      "id": "324b8788-fdb4-4759-a44f-d5ca84cd22c2",
-      "name": "say",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1780073515907,
-      "lastUpdated": 1780073515907,
-      "salience": 0.5
-    },
-    {
-      "id": "74e068e1-3f49-498a-8976-e2d7969dc23e",
-      "name": "someone",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1780073515908,
-      "lastUpdated": 1780073515908,
-      "salience": 0.5
-    },
-    {
-      "id": "77b57394-ffb0-49b4-a32c-6c058d8f5239",
-      "name": "going",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1780073616932,
-      "lastUpdated": 1780073616932,
-      "salience": 0.5
-    },
-    {
-      "id": "dd9d0630-5a5c-49da-ad4a-d255591b096e",
-      "name": "take",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1780073616933,
-      "lastUpdated": 1780073616933,
-      "salience": 0.5
-    },
-    {
-      "id": "5bfbc82d-7df0-45ef-8f8c-8cf11adab791",
-      "name": "because",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1780073687987,
-      "lastUpdated": 1780073687987,
-      "salience": 0.5
-    },
-    {
-      "id": "e985d9c6-3183-49cd-91ce-1c4e5df91f38",
-      "name": "first",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1780073687988,
-      "lastUpdated": 1780073687988,
-      "salience": 0.5
-    },
-    {
-      "id": "020b9644-2c1a-45de-80fa-a39d58b74f14",
-      "name": "consciousness",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.6000000000000001
-      },
-      "created": 1780073687997,
-      "lastUpdated": 1780073687997,
+      "created": 1780103854900,
+      "lastUpdated": 1780103854900,
       "salience": 0.5
     }
   ],
@@ -162,6 +42,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1780069434479,
-  "totalObservations": 13
+  "lastConsolidation": 1780103794108,
+  "totalObservations": 3
 }
