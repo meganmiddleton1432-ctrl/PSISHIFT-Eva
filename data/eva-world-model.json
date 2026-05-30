@@ -1,15 +1,15 @@
 {
   "entities": [
     {
-      "id": "ac77688b-f4e5-4c4e-bef1-71ad1323e016",
-      "name": "curious",
+      "id": "339a1528-4cc4-47f5-91dd-ebbcf5675fe7",
+      "name": "asked",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.56
+        "confidence": 0.52
       },
-      "created": 1780157752018,
-      "lastUpdated": 1780157752018,
+      "created": 1780158087010,
+      "lastUpdated": 1780158087010,
       "salience": 0.5
     }
   ],
@@ -18,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1780157739217,
+  "lastConsolidation": 1780157792462,
   "totalObservations": 1
 }
