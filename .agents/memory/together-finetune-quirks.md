@@ -18,10 +18,17 @@ The dedicated endpoint costs ~$1.50/hr+ and must be explicitly spun up. Until th
 - Use both structured SDK fields (`err.status`, `err.code`, `err.error?.code`) and the message regex — OpenAI SDK shapes vary by version.
 - Don't assume the fine-tune's voice will dominate; the fallback IS the base model with the system prompt only.
 
-## Uploading training files: use the SDK, not hand-rolled REST
+## Uploading training files via pure Node: the missing step is /preprocess
 
-Do NOT upload fine-tune files via manual curl/REST. The `POST /v1/files` endpoint 302-redirects to a presigned R2 PUT URL; you can PUT the bytes (R2 returns 200 + ETag) but the Together file record stays `processing_status=PENDING`, `bytes=0`, `Processed=false` forever and is unusable for a job. The JSON variant of the POST rejects every `purpose` value ("invalid purpose specified"). The size/validation registration only happens through the official client.
+Pure-Node (fetch) file upload to Together DOES work; no Python SDK needed. Earlier attempts left files at `bytes=0`, `Processed=false` because they stopped after the PUT. The actual sequence is FOUR steps, and the last one is the one everyone misses:
 
-**Why:** the manual path never registers the file size, so the server-side validation/processing pass never runs. Working uploads always show `bytes>0`; a `bytes=0` record is a dead file.
+1. `POST /v1/files` with `redirect: 'manual'` -> responds 302 with a `Location` (presigned R2/S3 PUT URL) AND an `X-Together-File-Id` header. Do NOT auto-follow the redirect or you lose both.
+2. `PUT` the raw JSONL bytes to the `Location` URL (R2 returns 200 + ETag).
+3. **`POST /v1/files/{id}/preprocess`** -> this is the step that registers byte size and kicks off server-side validation/processing. Without it the file stays PENDING/`bytes=0` forever and is unusable for a job.
+4. Poll `GET /v1/files/{id}` until `Processed === true`.
 
-**How to apply:** install the `together` Python SDK (lightweight, no torch) and call `Together(api_key=...).files.upload(file=path, purpose='fine-tune', check=True)`. It validates the JSONL line count, registers bytes, and returns `processed:true` immediately. Then create the job with `c.fine_tuning.create(..., lora=True, training_method='dpo', dpo_beta=0.1)`. Python deps are already tracked in this repl's pyproject.toml + uv.lock, so adding `together` is consistent.
+The checksum field on step 1 is OPTIONAL; sending it triggers dedup and a 409 if the same content was already uploaded.
+
+**Why:** the file record's size/validation is registered by the preprocess call, not by the PUT. A `bytes=0` record is a dead file. This unblocks doing the whole flow in-process with just `fetch`, no `together` Python SDK dependency.
+
+**How to apply:** see `server/finetune-engine.ts` `uploadTrainingFile`. Estimate-price needs a real `fileId`, so you must upload first (upload + estimate are both free; only `fine_tuning.create` spends).

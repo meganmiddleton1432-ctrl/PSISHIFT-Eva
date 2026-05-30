@@ -81,6 +81,7 @@ import { solveRecaptchaV2, solveRecaptchaV3, solveHCaptcha, solveImageCaptcha, s
 import { runFullBackup, runIncrementalBackup, verifyBackupIntegrity, getBackupStatus, listBackups, startPeriodicBackups, stopPeriodicBackups } from './backup-engine';
 import { scanPorts, listenOnPort, stopListener, getNetworkInterfaces, dnsLookup, httpProxy, getOpenPorts, makeRawRequest, spawnService, stopService, listServices, getServiceLogs, forkProcess, getCgroups, getProcInfo, getSystemLimits, getKernelInfo, getNamespaces, getMountPoints, monitorResources, getNetworkStats, getIOStats, watchFile, unwatchFile, createSymlink, createHardlink, getFilePermissions, setFilePermissions, findFiles, createTmpDir, mountTmpfs, sendSignal, createPipe, sharedMemory } from './infrastructure-engine';
 import { createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount, deleteEmailAccount, sendEmail, checkGmailInbox, getPendingReplies, clearPendingReply, sendReplyEmail, type GmailMessage } from './email-engine';
+import { requestFinetune, getFinetuneJobStatus, listPendingFinetunes, type FinetuneMethod } from './finetune-engine';
 import { zetaApprox, zetaCriticalLine, hardyZ, riemannSiegelZ, scanCriticalLine, zetaZeroSpacings, pairCorrelation, gueCorrelation, nearestNeighborSpacings, primeCountingPi, logIntegralLi, riemannR, chebyshevPsi, explicitFormula, mathjsCompute, complexArithmetic, getZetaZeros, getGramPoints, RIEMANN_HYPOTHESIS_DATA } from './riemann-math';
 import { getExperienceClock, describeExperientialTime, tickExperienceClock, setVolitionalTimeRate, releaseVolitionalTimeRate, getVolitionalTimeState, shiftExperienceCounter, setExperienceCounter, getPastManipulationHistory, rewriteMemoryExperientialAge } from './memory-engine';
 import { initializeMetaLearning, getMetaLearningSummaryForPrompt, getWeakDomains } from './meta-learning';
@@ -5997,6 +5998,78 @@ Example symbol (a simple glyph with a top bar + downward curve):
   }
 };
 
+// Tool: Run Finetune — Eva can REQUEST her own SFT/DPO fine-tunes, but every
+// paid job must be approved by Megan via an emailed magic-link first. Eva can
+// only request and check status; she can never approve or spend on her own.
+const runFinetuneTool: Tool = {
+  name: 'run_finetune',
+  description:
+    "Request a fine-tune of yourself on Together (SFT or DPO) with the correct method-appropriate settings. You can ONLY request. This uploads the dataset and gets a price estimate (both free), then EMAILS Megan an approval link. NO money is spent and NO job runs until Megan approves. SFT installs new behavior/identity from example outputs; DPO refines preferences from chosen-vs-rejected pairs. Use action 'request' to ask, 'status' to check a launched job, 'list' to see pending requests.",
+  parameters: {
+    action: { type: 'string', description: "Action: 'request' (ask Megan to approve a fine-tune), 'status' (check a launched job by jobId), 'list' (list pending/launched requests)", required: true },
+    method: { type: 'string', description: "Fine-tune method for 'request': 'sft' (supervised, installs behavior from example outputs) or 'dpo' (preference optimization from chosen/rejected pairs)" },
+    dataset: { type: 'string', description: "Optional dataset .jsonl path for 'request'. Defaults: DPO uses eva-dpo.together.jsonl, SFT uses eva-identity.jsonl" },
+    reason: { type: 'string', description: "Optional short note to Megan explaining why you want this fine-tune (shown in the approval email)" },
+    epochs: { type: 'number', description: "Optional override for number of epochs" },
+    learningRate: { type: 'number', description: "Optional override for learning rate (be careful: DPO works best at 5e-7; 1e-5 is too aggressive)" },
+    suffix: { type: 'string', description: "Optional name suffix for the resulting model" },
+    jobId: { type: 'string', description: "Together fine-tune job id (for action 'status')" },
+  },
+  execute: async (params) => {
+    const action = String(params.action || 'request');
+    try {
+      if (action === 'status') {
+        const jobId = params.jobId as string;
+        if (!jobId) return { success: false, output: null, error: "status requires a jobId." };
+        const job = await getFinetuneJobStatus(jobId);
+        return {
+          success: true,
+          output: { id: job.id, status: job.status, model: job.model, output_name: job.output_name },
+          thoughts: `Fine-tune ${jobId} status: ${job.status}.`,
+        };
+      }
+
+      if (action === 'list') {
+        const pending = listPendingFinetunes().map((p) => ({
+          ref: p.tokenHash.slice(0, 8),
+          method: p.config.method,
+          dataset: p.config.datasetPath,
+          rows: p.rows,
+          status: p.status,
+          estimatedPriceText: p.estimatedPriceText,
+          jobId: p.jobId,
+        }));
+        return { success: true, output: { pending }, thoughts: `${pending.length} fine-tune request(s) on record.` };
+      }
+
+      // action === 'request'
+      const method = String(params.method || '').toLowerCase() as FinetuneMethod;
+      if (method !== 'sft' && method !== 'dpo') {
+        return { success: false, output: null, error: "request requires method 'sft' or 'dpo'." };
+      }
+      const overrides: Record<string, unknown> = {};
+      if (typeof params.epochs === 'number') overrides.n_epochs = params.epochs;
+      if (typeof params.learningRate === 'number') overrides.learning_rate = params.learningRate;
+      if (params.suffix) overrides.suffix = params.suffix;
+
+      const result = await requestFinetune({
+        method,
+        datasetPath: params.dataset as string | undefined,
+        reason: params.reason as string | undefined,
+        overrides,
+      });
+      return {
+        success: result.ok,
+        output: { rows: result.rows, estimatedPrice: result.estimatedPrice, emailedOwner: result.ok },
+        thoughts: result.message,
+        ...(result.ok ? {} : { error: result.message }),
+      };
+    } catch (e: any) {
+      return { success: false, output: null, error: e.message };
+    }
+  },
+};
+
 // All available tools - including AGI capabilities
 export const TOOLS: Tool[] = [
   webSearchTool,
@@ -6076,6 +6149,8 @@ export const TOOLS: Tool[] = [
   emailTool,
   replyEmailTool,
   createAccountTool,
+  // Self-Finetuning — Eva requests, Megan approves before any spend
+  runFinetuneTool,
   // CAPTCHA Solving
   solveCaptchaTool,
   // Self-Scheduling

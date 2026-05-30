@@ -110,6 +110,7 @@ import { startDistributedRun, stopDistributedRun, getDistributedRunStatus, getDi
 import { getAzureQuantumStatus, isAzureQuantumConfigured } from './azure-quantum-bridge';
 import { getFeatureFlags, setFeatureFlag, featureFlags } from './feature-flags';
 import { sendEmail, createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount } from './email-engine';
+import { approveFinetune, listPendingFinetunes, getFinetuneJobStatus, peekPendingByToken } from './finetune-engine';
 import { writeAndVerifyProof, verifyExistingProof, listProofs, readProof, deleteProof, COQ_EXAMPLES } from './coq-prover';
 import { zetaApprox, scanCriticalLine, getZetaZeros, zetaZeroSpacings, RIEMANN_HYPOTHESIS_DATA, mathjsCompute, primeCountingPi, logIntegralLi, riemannR } from './riemann-math';
 
@@ -1289,6 +1290,86 @@ export async function registerRoutes(
 
   app.get('/api/feature-flags', isAuthenticated, (_req, res) => {
     res.json(getFeatureFlags());
+  });
+
+  // --- Self-finetuning approval (Eva requests, owner approves before spend) ---
+  // Owner-only magic link. The single-use token is the authorization: Eva mails
+  // it only to the owner. The GET only RENDERS a confirmation page (no side
+  // effects, so email link-prefetchers cannot launch a job); the launch happens
+  // on the POST below when the owner clicks confirm.
+  const safeHtml = (s: string) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c] as string));
+  const finetunePage = (title: string, bodyInner: string, ok = true) =>
+    `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Eva fine-tune approval</title></head><body style="font-family:system-ui,sans-serif;max-width:560px;margin:48px auto;padding:0 20px;color:#111;"><h2 style="color:${ok ? '#065f46' : '#991b1b'}">${safeHtml(title)}</h2>${bodyInner}<p style="color:#666;font-size:13px;">You can close this tab.</p></body></html>`;
+
+  app.get('/api/finetune/approve', (req, res) => {
+    const token = String(req.query.token || '');
+    const peek = peekPendingByToken(token);
+    if (!peek.found) {
+      return res.status(400).send(finetunePage('Could not find this request', '<p>This approval link is invalid or has expired.</p>', false));
+    }
+    if (peek.status === 'launched') {
+      return res.status(200).send(finetunePage('Already launched', `<p>This fine-tune was already launched.</p>${peek.jobId ? `<p><b>Job ID:</b> ${safeHtml(peek.jobId)}</p>` : ''}`));
+    }
+    if (peek.status !== 'pending') {
+      return res.status(400).send(finetunePage('No longer pending', `<p>This request is no longer pending (status: ${safeHtml(peek.status || '')}).</p>`, false));
+    }
+    if (peek.expired) {
+      return res.status(400).send(finetunePage('Link expired', '<p>This approval link has expired. Please ask Eva to request again.</p>', false));
+    }
+    const pinRequired = !!process.env.FINETUNE_APPROVAL_PIN?.trim();
+    const details = `
+      <ul>
+        <li><b>Method:</b> ${safeHtml((peek.method || '').toUpperCase())}</li>
+        <li><b>Base model:</b> ${safeHtml(peek.model || '')}</li>
+        <li><b>Dataset:</b> ${safeHtml(peek.dataset || '')} (${peek.rows ?? '?'} rows)</li>
+        <li><b>Estimated cost:</b> ${safeHtml(peek.estimatedPriceText || 'unknown')}</li>
+        ${peek.reason ? `<li><b>Why:</b> ${safeHtml(peek.reason)}</li>` : ''}
+      </ul>
+      <p style="color:#991b1b;font-weight:600;">Clicking confirm starts a PAID job on your Together account. Make sure it has funds first.</p>
+      <form method="POST" action="/api/finetune/approve">
+        <input type="hidden" name="token" value="${safeHtml(token)}" />
+        ${pinRequired ? '<p><label>Approval PIN: <input type="password" name="pin" autocomplete="off" style="padding:6px;border:1px solid #ccc;border-radius:6px;" /></label></p>' : ''}
+        <button type="submit" style="display:inline-block;padding:10px 18px;background:#10b981;color:#fff;border:0;border-radius:8px;font-weight:600;cursor:pointer;">Confirm and launch</button>
+      </form>`;
+    res.status(200).send(finetunePage('Confirm this fine-tune', details));
+  });
+
+  app.post('/api/finetune/approve', async (req, res) => {
+    const token = String(req.body?.token || req.query.token || '');
+    const pin = req.body?.pin != null ? String(req.body.pin) : undefined;
+    const result = await approveFinetune(token, pin);
+    res.status(result.ok ? 200 : 400).send(
+      finetunePage(
+        result.ok ? 'Fine-tune approved' : 'Could not approve',
+        `<p>${safeHtml(result.message)}</p>${result.jobId ? `<p><b>Job ID:</b> ${safeHtml(result.jobId)}</p>` : ''}`,
+        result.ok,
+      ),
+    );
+  });
+
+  // Authenticated: list pending/launched fine-tune requests.
+  app.get('/api/finetune/pending', isAuthenticated, (_req, res) => {
+    const list = listPendingFinetunes().map((p) => ({
+      ref: p.tokenHash.slice(0, 8),
+      method: p.config.method,
+      dataset: p.config.datasetPath,
+      rows: p.rows,
+      status: p.status,
+      estimatedPriceText: p.estimatedPriceText,
+      jobId: p.jobId,
+      createdAt: p.createdAt,
+    }));
+    res.json({ requests: list });
+  });
+
+  // Authenticated: check a launched job's status.
+  app.get('/api/finetune/status/:jobId', isAuthenticated, async (req, res) => {
+    try {
+      const job = await getFinetuneJobStatus(req.params.jobId);
+      res.json({ id: job.id, status: job.status, model: job.model, output_name: job.output_name });
+    } catch (e: any) {
+      res.status(502).json({ error: e.message });
+    }
   });
 
   app.post('/api/feature-flags', isAuthenticated, (req, res) => {
