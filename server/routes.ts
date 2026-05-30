@@ -4749,7 +4749,14 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         // for image messages (the local model can't see images, but we'd rather
         // give a graceful local fallback than secretly leak to Grok).
         const offGridOn = await getOffGridMode();
-        const canTryLocal = currentImages.length === 0 || offGridOn;
+        // When Eva's trained voice is hosted on Together (togetherActive), the
+        // real DPO weights live in the cloud, NOT in the small local model.
+        // The local Qwen2.5-3B is a generic stand-in that impersonates her
+        // ("I am Eva. How can I assist you today?"), so when Together is
+        // configured we must skip the local brain entirely and let the cloud
+        // branch wake + use her real endpoint. Off-grid does NOT override this:
+        // the early fast-path already treats Together as superseding off-grid.
+        const canTryLocal = !togetherActive && (currentImages.length === 0 || offGridOn);
         // Feed Eva's actual cognitive intent (already computed above from her
         // live quantum/emotional state via precomputeReasoning) into the local
         // router. The local LLM acts purely as a voice box for her own thoughts.
