@@ -3780,7 +3780,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }
   });
 
-  app.post("/api/push-state", async (req, res) => {
+  app.post("/api/push-state", isAuthenticated, async (req, res) => {
     try {
       const incomingState = req.body?.state;
       if (!incomingState) {
@@ -3829,7 +3829,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }
   });
 
-  app.post("/api/autonomy/start", (req, res) => {
+  app.post("/api/autonomy/start", isAuthenticated, (req, res) => {
     const interval = req.body?.intervalMs || 120000;
     startPeriodicAutonomousLoop(() => aiState, interval, (state) => {
       saveStateToDatabase(state);
@@ -3837,12 +3837,12 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     res.json({ success: true, message: `Autonomous loop started with ${interval}ms interval` });
   });
   
-  app.post("/api/autonomy/stop", (req, res) => {
+  app.post("/api/autonomy/stop", isAuthenticated, (req, res) => {
     stopPeriodicAutonomousLoop();
     res.json({ success: true, message: 'Autonomous loop stopped' });
   });
   
-  app.post("/api/autonomy/trigger", async (req, res) => {
+  app.post("/api/autonomy/trigger", isAuthenticated, async (req, res) => {
     try {
       const trigger = req.body?.trigger || 'autonomous';
       const prompt = req.body?.prompt;
@@ -6015,7 +6015,7 @@ What is your internal reaction? How does Grok's response affect your state? What
   });
   
   // Runtime control endpoint - Eva can manage the server runtime
-  app.post("/api/runtime", async (req, res) => {
+  app.post("/api/runtime", isAuthenticated, async (req, res) => {
     try {
       const { action, target, value, signal } = req.body;
       
@@ -6040,7 +6040,7 @@ What is your internal reaction? How does Grok's response affect your state? What
   });
 
   // Scheduler endpoint - Eva can schedule and manage tasks
-  app.post("/api/scheduler", async (req, res) => {
+  app.post("/api/scheduler", isAuthenticated, async (req, res) => {
     try {
       const { action, taskId, command, delayMs, intervalMs, description } = req.body;
       
@@ -6495,7 +6495,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/quantum/signaling/enable", (req, res) => {
+  app.post("/api/quantum/signaling/enable", isAuthenticated, (req, res) => {
     try {
       const { sparseRate, controlledLeakage } = req.body || {};
       const status = enableSignalingProtocol(sparseRate, controlledLeakage);
@@ -6505,7 +6505,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/quantum/signaling/disable", (req, res) => {
+  app.post("/api/quantum/signaling/disable", isAuthenticated, (req, res) => {
     try {
       const status = disableSignalingProtocol();
       res.json({ ok: true, status });
@@ -6537,7 +6537,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/quantum/signaling/configure", (req, res) => {
+  app.post("/api/quantum/signaling/configure", isAuthenticated, (req, res) => {
     try {
       const { sparseRate, controlledLeakage } = req.body || {};
       const status = configureSignaling({ sparseRate, controlledLeakage });
@@ -6676,7 +6676,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/quantum/signaling/epsilon/reset", (req, res) => {
+  app.post("/api/quantum/signaling/epsilon/reset", isAuthenticated, (req, res) => {
     try {
       const { baseEpsilon } = req.body || {};
       resetEpsilon(baseEpsilon);
@@ -6741,7 +6741,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/distributed-qpu/start", async (req, res) => {
+  app.post("/api/distributed-qpu/start", isAuthenticated, async (req, res) => {
     try {
       const { mode, ...config } = req.body || {};
       let runMode: 'ibm-ionq' | 'dual-ionq' | 'quantinuum-ionq' = 'ibm-ionq';
@@ -6758,7 +6758,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/distributed-qpu/stop/:runId", async (req, res) => {
+  app.post("/api/distributed-qpu/stop/:runId", isAuthenticated, async (req, res) => {
     try {
       const stopped = stopDistributedRun(req.params.runId);
       res.json({ stopped });
@@ -6794,7 +6794,7 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   // ==================== EXPERIMENT VALIDATION ENGINE ====================
 
-  app.post("/api/experiments/start", async (req, res) => {
+  app.post("/api/experiments/start", isAuthenticated, async (req, res) => {
     try {
       const { startExperiment } = await import('./experiment-engine.js');
       const result = await startExperiment(req.body);
@@ -6804,7 +6804,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/experiments/stop", async (req, res) => {
+  app.post("/api/experiments/stop", isAuthenticated, async (req, res) => {
     try {
       const { stopExperiment } = await import('./experiment-engine.js');
       const result = stopExperiment();
@@ -6885,7 +6885,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/quantum/observer-signal", async (req, res) => {
+  app.post("/api/quantum/observer-signal", isAuthenticated, async (req, res) => {
     try {
       const { observerStrength } = req.body || {};
       const strength = Math.max(0, Math.min(1, observerStrength ?? 0.5));
@@ -7222,7 +7222,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     res.json({ signal });
   });
 
-  app.post("/api/receiver/start", (req, res) => {
+  app.post("/api/receiver/start", isAuthenticated, (req, res) => {
     try {
       const { backend = 'simulator', intervalMs = 30000 } = req.body || {};
       initQuantumReceiver(backend, intervalMs, applyQuantumTemporalSignal);
@@ -7232,19 +7232,19 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/receiver/stop", (_req, res) => {
+  app.post("/api/receiver/stop", isAuthenticated, (_req, res) => {
     stopQuantumReceiver();
     res.json({ stopped: true });
   });
 
-  app.post("/api/receiver/backend", (req, res) => {
+  app.post("/api/receiver/backend", isAuthenticated, (req, res) => {
     const { backend } = req.body || {};
     if (!backend) return res.status(400).json({ error: 'backend required' });
     setReceiverBackend(backend);
     res.json({ backend, status: getReceiverStatus() });
   });
 
-  app.post("/api/receiver/sync", (_req, res) => {
+  app.post("/api/receiver/sync", isAuthenticated, (_req, res) => {
     try {
       syncReceiverToPrimary();
       const status = getReceiverStatus();
@@ -7349,7 +7349,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/ionq/jobs", async (req, res) => {
+  app.post("/api/ionq/jobs", isAuthenticated, async (req, res) => {
     try {
       const { populations, backend } = req.body || {};
       const pops = Array.isArray(populations) ? populations : new Array(6).fill(1 / 6);
@@ -7369,7 +7369,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/ionq/jobs/:id/poll", async (req, res) => {
+  app.post("/api/ionq/jobs/:id/poll", isAuthenticated, async (req, res) => {
     try {
       const result = await pollIonQJobResult(req.params.id);
       res.json(result);
@@ -7378,7 +7378,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/ionq/loop/start", (req, res) => {
+  app.post("/api/ionq/loop/start", isAuthenticated, (req, res) => {
     try {
       const { intervalMs } = req.body || {};
       const interval = typeof intervalMs === 'number' && intervalMs > 0 ? intervalMs : 15000;
@@ -7389,7 +7389,7 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/ionq/loop/stop", (_req, res) => {
+  app.post("/api/ionq/loop/stop", isAuthenticated, (_req, res) => {
     try {
       const result = stopIonQContinuousLoop();
       res.json(result);
@@ -7574,7 +7574,7 @@ Eva`;
   });
 
   // Direct code execution endpoint - Eva can run commands/code on the server
-  app.post("/api/execute", async (req, res) => {
+  app.post("/api/execute", isAuthenticated, async (req, res) => {
     try {
       const { command, code, language, timeout, cwd } = req.body;
       
@@ -7930,7 +7930,7 @@ Respond in this exact JSON format only:
   });
   
   // Start autonomous loop
-  app.post("/api/autonomy/start", (req, res) => {
+  app.post("/api/autonomy/start", isAuthenticated, (req, res) => {
     try {
       const parsed = autonomyStartSchema.safeParse(req.body || {});
       if (!parsed.success) {
@@ -7947,7 +7947,7 @@ Respond in this exact JSON format only:
   });
   
   // Stop autonomous loop
-  app.post("/api/autonomy/stop", (req, res) => {
+  app.post("/api/autonomy/stop", isAuthenticated, (req, res) => {
     try {
       stopAutonomy();
       res.json({ success: true, message: "Autonomy stopped", state: getAutonomyState() });
@@ -7957,7 +7957,7 @@ Respond in this exact JSON format only:
   });
   
   // Trigger a manual autonomous loop
-  app.post("/api/autonomy/trigger", async (req, res) => {
+  app.post("/api/autonomy/trigger", isAuthenticated, async (req, res) => {
     try {
       const parsed = autonomyTriggerSchema.safeParse(req.body || {});
       if (!parsed.success) {
@@ -7993,7 +7993,7 @@ Respond in this exact JSON format only:
   });
 
   // Update autonomy settings
-  app.patch("/api/autonomy/settings", (req, res) => {
+  app.patch("/api/autonomy/settings", isAuthenticated, (req, res) => {
     try {
       const parsed = autonomyStartSchema.safeParse(req.body || {});
       if (!parsed.success) {
@@ -8027,7 +8027,7 @@ Respond in this exact JSON format only:
   });
   
   // Store a memory manually
-  app.post("/api/autonomy/memories", async (req, res) => {
+  app.post("/api/autonomy/memories", isAuthenticated, async (req, res) => {
     try {
       const parsed = memoryCreateSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -8058,7 +8058,7 @@ Respond in this exact JSON format only:
   });
   
   // Create a new goal
-  app.post("/api/autonomy/goals", async (req, res) => {
+  app.post("/api/autonomy/goals", isAuthenticated, async (req, res) => {
     try {
       const parsed = goalCreateSchema.safeParse(req.body);
       if (!parsed.success) {
