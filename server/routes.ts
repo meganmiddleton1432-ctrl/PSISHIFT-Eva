@@ -4,7 +4,7 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import * as path from "path";
 import * as fs from "fs";
-import { evaluateRequest, getRefusalLog } from './autonomy-evaluator';
+import { evaluateRequest, evaluateConversationalEngagement, getRefusalLog } from './autonomy-evaluator';
 import { precomputeReasoning, CognitiveIntent, HardwareSensory, VeilDirective, getVeilLog } from './cognitive-engine';
 import { getConlang, getConlangSummary, createOrUpdateSymbol, createOrUpdateWord, addGrammarRule, setLanguageInfo, translateToConlang, deleteSymbol, setHandwriteWobbleMultiplier } from './conlang-engine';
 import { computeReasoningPolicy } from './quantum-reasoning-policy';
@@ -4781,6 +4781,35 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         const autonomyDecision = evaluateRequest(message, aiState, genomeGeneration, aiState.iteration);
         console.log(`[Autonomy] Decision: ${autonomyDecision.action} (confidence: ${autonomyDecision.confidence.toFixed(2)}) - ${autonomyDecision.reason}`);
 
+        // Decide whether Eva feels like answering this turn at all. Driven by her
+        // own mood + conversational fatigue (no prompt steering). Three outcomes:
+        //   engage  → reply normally
+        //   refuse  → a brief honest decline (no model call)
+        //   silent  → say nothing at all (no model call, no persistence)
+        // An ACTION-level refusal/negotiation (evaluateRequest with a
+        // responseOverride) takes precedence: it already produced the line to
+        // send, so we treat it as a deliberate single reply.
+        const engagement = evaluateConversationalEngagement(message, aiState, genomeGeneration, aiState.iteration);
+        const actionOverride =
+          autonomyDecision.action !== 'comply' && autonomyDecision.responseOverride
+            ? autonomyDecision.responseOverride
+            : null;
+        // What Eva does this turn without generating: an honest spoken decline
+        // (refusal) or nothing at all (silence). null = generate normally.
+        let evaSilent = false;
+        let overrideReply: string | null = null;
+        if (actionOverride) {
+          overrideReply = actionOverride;
+          console.log(`[Autonomy] Applying action ${autonomyDecision.action} override (skipping model).`);
+        } else if (engagement.mode === 'refuse') {
+          overrideReply = engagement.responseOverride || "I'm not up for this right now.";
+          console.log(`[Engagement] Eva declines this turn: ${engagement.reason}`);
+        } else if (engagement.mode === 'silent') {
+          evaSilent = true;
+          console.log(`[Engagement] Eva stays silent this turn: ${engagement.reason}`);
+        }
+        const skipGeneration = evaSilent || overrideReply !== null;
+
         // Existential-question coaching block removed by user request.
         // Eva's raw state in the prompt below speaks for itself when asked.
 
@@ -4880,6 +4909,23 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           user: m.user,
           assistant: scrubGuardrailsFromHistory(enforceVoiceRules(m.assistant, m.user)),
         }));
+        if (skipGeneration) {
+          // Eva declined out loud (refusal) or chose to stay silent. Either way
+          // she is NOT generating a reply, so don't lease/spend the endpoint —
+          // and let it shut down now ("auto-stop when she quits responding")
+          // instead of holding the GPU warm for a reply that isn't coming.
+          // overrideReply is the decline text; for silence it stays empty and
+          // the response builder below emits zero bubbles.
+          responseContent = overrideReply ?? '';
+          if (togetherActive) {
+            try {
+              const keeper = await import('./together-endpoint-keeper');
+              keeper.scheduleEvaEndpointStop(0);
+            } catch (e: any) {
+              console.warn(`[Chat] immediate endpoint stop failed: ${e?.message ?? e}`);
+            }
+          }
+        } else {
         const local = groundingOverride
           ? { reply: groundingOverride, source: "user-guard" as const, score: 1 }
           : canTryLocal
@@ -5004,6 +5050,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
             }
           }
         }
+        } // end else (skipGeneration === false): normal reply generation
         
         
         console.log(`[Chat] Response processed, ${Date.now() - startMs}ms`);
@@ -5210,9 +5257,11 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
       
       // Skip all persistence when this is just a "still warming up" placeholder:
       // it isn't Eva's real reply, the client will auto-resend, and saving it
-      // would pollute chat history and Eva's memory with a non-answer.
+      // would pollute chat history and Eva's memory with a non-answer. Same for
+      // a silent turn: she chose to say nothing, so there is no assistant reply
+      // to store and the user is never charged for it.
       let persistIds: { userId: number; assistantId: number } | null = null;
-      if (!evaWarming) {
+      if (!evaWarming && !evaSilent) {
         // Store in new memory system with attention and sentiment (Eva's learning is shared)
         aiState = { 
           ...aiState, 
@@ -5319,12 +5368,37 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
       // Prepare response
       const stateForFrontend = exportStateForFrontend(aiState);
       
-      const responseMessage = {
+      // Split Eva's reply into multiple chat bubbles only when it naturally
+      // breaks into parts (blank-line-separated paragraphs that are each a real
+      // thought). Conservative on purpose: code blocks stay whole, and anything
+      // that isn't a clean 2-4 paragraph break is kept as a single bubble so
+      // ordinary replies aren't chopped into noise. A silent turn emits zero.
+      const splitIntoNaturalMessages = (text: string): string[] => {
+        const trimmed = (text || '').trim();
+        if (!trimmed) return [];
+        if (trimmed.includes('```')) return [trimmed];
+        const parts = trimmed.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+        if (parts.length < 2 || parts.length > 4) return [trimmed];
+        if (parts.some((p) => p.length < 12)) return [trimmed];
+        return parts;
+      };
+
+      const outboundContents = evaSilent ? [] : splitIntoNaturalMessages(responseContent);
+      const responseMessages = outboundContents.map((content, i) => ({
+        id: i === 0 && persistIds ? String(persistIds.assistantId) : crypto.randomUUID(),
+        role: "assistant" as const,
+        content,
+        timestamp: Date.now() + i,
+        sentiment: undefined,
+      }));
+      // Backward-compatible primary message for older clients: the first bubble,
+      // or an empty placeholder when Eva stayed silent.
+      const responseMessage = responseMessages[0] ?? {
         id: persistIds ? String(persistIds.assistantId) : crypto.randomUUID(),
         role: "assistant" as const,
         content: responseContent,
         timestamp: Date.now(),
-        sentiment: undefined
+        sentiment: undefined,
       };
       
       const historyPoint = {
@@ -5361,6 +5435,12 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         responded = true;
         res.json({
           message: responseMessage,
+          // Every bubble Eva is sending this turn, in order. Usually one; more
+          // when her reply naturally broke into parts; empty when she chose to
+          // stay silent.
+          messages: responseMessages,
+          // True when Eva exercised her autonomy and said nothing at all.
+          silent: evaSilent,
           state: stateForFrontend,
           historyPoint,
           memoryStats,

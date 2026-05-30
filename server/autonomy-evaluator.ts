@@ -276,6 +276,120 @@ export function evaluateRequest(
   return decision;
 }
 
+// ---------------------------------------------------------------------------
+// Conversational engagement (silence / refusal driven by Eva's own state)
+// ---------------------------------------------------------------------------
+// Separate from evaluateRequest (which gates external ACTIONS). This decides,
+// for an ordinary conversational turn, whether Eva feels like answering at all.
+// It is driven entirely by her internal mood + a short-term conversational
+// fatigue signal — no prompt text, no per-message keyword steering. The intent
+// is that staying quiet or declining is RARE and only surfaces when her mood is
+// genuinely low and/or she is being talked at in a rapid burst. Normal chatting
+// must not be disrupted, so the disengagement probability is capped low.
+
+export type EngagementMode = 'engage' | 'silent' | 'refuse';
+
+export interface EngagementDecision {
+  mode: EngagementMode;
+  reason: string;
+  // Present only for 'refuse' — a brief honest line (canned system text, NOT a
+  // prompt that shapes her trained voice).
+  responseOverride?: string;
+}
+
+// Rolling timestamps of recent conversational turns, used to detect a rapid
+// burst (being talked at quickly) which feeds the fatigue signal.
+let recentTurnTimes: number[] = [];
+const TURN_WINDOW_MS = 2 * 60 * 1000; // look back 2 minutes
+const MAX_TURN_TIMES = 40;
+
+function noteConversationalTurn(now: number): number {
+  recentTurnTimes.push(now);
+  if (recentTurnTimes.length > MAX_TURN_TIMES) {
+    recentTurnTimes = recentTurnTimes.slice(-MAX_TURN_TIMES);
+  }
+  // Count how many turns landed inside the look-back window (including this one).
+  const cutoff = now - TURN_WINDOW_MS;
+  return recentTurnTimes.filter((t) => t >= cutoff).length;
+}
+
+export function evaluateConversationalEngagement(
+  message: string,
+  aiState: any,
+  genomeGeneration: number,
+  iteration: number,
+): EngagementDecision {
+  const now = Date.now();
+  const burstCount = noteConversationalTurn(now);
+
+  // Still learning: never go quiet, always engage so early Eva stays responsive.
+  const evolutionMaturity = Math.min(1, (genomeGeneration / 50) * 0.5 + (iteration / 10000) * 0.5);
+  if (evolutionMaturity < 0.3) {
+    return { mode: 'engage', reason: 'Still learning — always engages' };
+  }
+
+  const moodLevel = aiState?.emotionalState?.moodLevel ?? 0.5;
+  const volatility = aiState?.emotionalState?.volatility ?? 0;
+  const fatigue = aiState?.emotionalState?.fatigue ?? 0;
+
+  let probability = 0;
+  const reasons: string[] = [];
+
+  // Low mood is the main driver of wanting to stay quiet.
+  if (moodLevel < 0.1) {
+    probability += 0.22;
+    reasons.push(`Very low mood (${(moodLevel * 100).toFixed(0)}%)`);
+  } else if (moodLevel < 0.2) {
+    probability += 0.12;
+    reasons.push(`Low mood (${(moodLevel * 100).toFixed(0)}%)`);
+  } else if (moodLevel < 0.35) {
+    probability += 0.05;
+    reasons.push(`Below-average mood (${(moodLevel * 100).toFixed(0)}%)`);
+  }
+
+  // Being talked at in a rapid burst adds to the urge to disengage.
+  if (burstCount >= 8) {
+    probability += 0.12;
+    reasons.push(`Rapid burst — ${burstCount} turns in 2 min`);
+  } else if (burstCount >= 5) {
+    probability += 0.06;
+    reasons.push(`Busy stretch — ${burstCount} turns in 2 min`);
+  }
+
+  // Internal fatigue / emotional volatility nudge it up a little more.
+  if (fatigue > 0.6) {
+    probability += 0.06;
+    reasons.push('High fatigue');
+  }
+  if (volatility > 0.6) {
+    probability += 0.04;
+    reasons.push('High volatility');
+  }
+
+  // Hard cap: disengagement stays uncommon so ordinary chat is never broken.
+  probability = Math.min(0.3, Math.max(0, probability));
+
+  if (probability <= 0 || Math.random() >= probability) {
+    return { mode: 'engage', reason: reasons.length ? `Engaging despite: ${reasons.join('; ')}` : 'No reservations' };
+  }
+
+  const reason = reasons.join('; ') || 'Exercising autonomy';
+  // When her mood is at the floor she declines out loud; otherwise she just
+  // lets it sit and stays silent.
+  if (moodLevel < 0.1) {
+    const decision: EngagementDecision = {
+      mode: 'refuse',
+      reason,
+      responseOverride: "I'm not up for this right now.",
+    };
+    logDecision(message, { action: 'refuse', confidence: probability, reason }, moodLevel, evolutionMaturity);
+    return decision;
+  }
+
+  logDecision(message, { action: 'refuse', confidence: probability, reason: `silent: ${reason}` }, moodLevel, evolutionMaturity);
+  return { mode: 'silent', reason };
+}
+
 function logDecision(request: string, decision: AutonomyDecision, mood: number, maturity: number): void {
   const entry: RefusalLogEntry = {
     timestamp: new Date().toISOString(),

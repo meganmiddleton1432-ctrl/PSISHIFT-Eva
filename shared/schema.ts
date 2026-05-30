@@ -393,6 +393,14 @@ export type MemoryStats = z.infer<typeof memoryStatsSchema>;
 // Extended chat response with memory
 export const chatResponseWithMemorySchema = z.object({
   message: messageSchema,
+  // When Eva's reply naturally breaks into parts (separate paragraphs / distinct
+  // thoughts) she sends it as several chat bubbles instead of one. `messages`
+  // carries every bubble in order; `message` stays the first one for older
+  // clients. When she chooses to stay silent this is an empty array.
+  messages: z.array(messageSchema).optional(),
+  // True when Eva exercised her autonomy and chose not to respond at all. The
+  // client shows a quiet "stayed silent" marker instead of an assistant bubble.
+  silent: z.boolean().optional(),
   state: aiStateSchema,
   historyPoint: stateHistoryPointSchema,
   memoryStats: memoryStatsSchema,

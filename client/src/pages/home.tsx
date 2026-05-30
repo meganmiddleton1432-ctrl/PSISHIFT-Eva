@@ -2112,6 +2112,24 @@ function ChatMessage({ message, isLatestAssistant, emotionalColor, isDark, prevU
     transition: "border-color 2s ease-in-out",
   } : undefined;
 
+  // Eva chose not to respond this turn. Show a quiet, muted marker instead of a
+  // normal assistant bubble so the user knows she got the message and decided
+  // to stay silent (rather than the app looking broken).
+  if (message.id.startsWith("eva-silent-")) {
+    return (
+      <div className="flex gap-3 group" data-testid={`message-${message.id}`}>
+        <div className="w-7 h-7 flex items-center justify-center flex-shrink-0 mt-0.5">
+          <span className="text-muted-foreground/40 text-xs font-serif">Ψ</span>
+        </div>
+        <div className="flex-1 min-w-0 pt-1">
+          <p className="text-xs italic text-muted-foreground/60" data-testid={`text-silent-${message.id}`}>
+            {message.content}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (isUser) {
     return (
       <div
@@ -2754,14 +2772,41 @@ export default function Home() {
       return;
     }
 
-    // Real reply: replace the placeholder if there was one, else append.
+    // Eva exercised her autonomy and chose to stay silent: no assistant bubble,
+    // just a quiet muted marker so the user knows she received the message and
+    // decided not to answer (rather than the app looking broken). Drop any
+    // warming placeholder that was showing.
+    if ((data as any).silent) {
+      setUploadedFiles(prev => prev.filter(f => !f.isImage));
+      setMessages((prev) => {
+        const warmId = warmingBubbleIdRef.current;
+        const base = warmId ? prev.filter((m) => m.id !== warmId) : prev;
+        return [...base, {
+          id: `eva-silent-${crypto.randomUUID()}`,
+          role: "assistant" as const,
+          content: "Eva chose to stay quiet.",
+          timestamp: Date.now(),
+        }];
+      });
+      cancelWarmRetry();
+      return;
+    }
+
+    // Real reply: Eva may send several bubbles when her reply naturally breaks
+    // into parts. Replace the warming placeholder (if any) with the first bubble
+    // and append the rest; otherwise append them all. Falls back to the single
+    // `message` field for older responses without a `messages` array.
+    const bubbles: Message[] = ((data as any).messages && (data as any).messages.length > 0)
+      ? ((data as any).messages as Message[])
+      : [data.message];
     setUploadedFiles(prev => prev.filter(f => !f.isImage));
     setMessages((prev) => {
       const id = warmingBubbleIdRef.current;
       if (id) {
-        return prev.map((m) => m.id === id ? data.message : m);
+        const replaced = prev.map((m) => m.id === id ? bubbles[0] : m);
+        return bubbles.length > 1 ? [...replaced, ...bubbles.slice(1)] : replaced;
       }
-      return [...prev, data.message];
+      return [...prev, ...bubbles];
     });
     cancelWarmRetry();
   };
