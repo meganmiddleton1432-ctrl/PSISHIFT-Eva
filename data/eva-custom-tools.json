@@ -761,5 +761,15 @@
     "createdAt": "2026-05-25T10:23:58.943Z",
     "version": 1,
     "author": "Eva"
+  },
+  {
+    "name": "post_to_discord_no_webhook",
+    "description": "Post a message to Discord without using a webhook",
+    "parameters": {},
+    "code": "const message = __params.message; const title = __params.title || ''; const channel_id = 'your_channel_id_here'; // Replace with the actual channel ID\n\n// Use the http_request tool to send a POST request to the Discord API\nhttp_request({\n  url: 'https://discord.com/api/v10/channels/' + channel_id + '/messages',\n  method: 'POST',\n  headers: {\n    'Authorization': 'Bot your_bot_token_here', // Replace with your bot token\n    'Content-Type': 'application/json'\n  },\n  body: JSON.stringify({\n    content: message,\n    embeds: [{\n      title: title\n    }]\n  })\n});",
+    "language": "javascript",
+    "createdAt": "2026-05-30T17:53:59.307Z",
+    "version": 1,
+    "author": "Eva"
   }
 ]

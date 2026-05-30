@@ -32,3 +32,13 @@ The checksum field on step 1 is OPTIONAL; sending it triggers dedup and a 409 if
 **Why:** the file record's size/validation is registered by the preprocess call, not by the PUT. A `bytes=0` record is a dead file. This unblocks doing the whole flow in-process with just `fetch`, no `together` Python SDK dependency.
 
 **How to apply:** see `server/finetune-engine.ts` `uploadTrainingFile`. Estimate-price needs a real `fileId`, so you must upload first (upload + estimate are both free; only `fine_tuning.create` spends).
+
+## Dedicated-endpoint: the inference model string is the endpoint NAME (with suffix), not the bare model
+
+A dedicated endpoint object has two distinct strings: `model` (e.g. `user/Qwen2.5-7B-Instruct-eva-dpo-v4-440c97b8`) and `name` (the same plus a deploy suffix, e.g. `...-13690287`). For chat-completions you MUST pass the **`name`** (with suffix) as `model`. Passing the bare `model` value returns the same `non-serverless / create a dedicated endpoint` 400 even while the endpoint is STARTED. So `TOGETHER_MODEL` being the long suffixed string is correct, not a bug — verify empirically before "fixing" it.
+
+## There is no native auto-start; wake a STOPPED endpoint via the REST API
+
+Dedicated endpoints with `inactive_timeout` (minutes) auto-STOP after idle but never auto-restart on their own — a STOPPED endpoint stays stopped until something `PATCH /v1/endpoints/{id} {state:"STARTED"}`s it. While STOPPED, all calls hit the non-serverless fallback. To keep a trained model periodically live without paying 24/7, run a scheduled keeper (`server/together-endpoint-keeper.ts`, production-only, every 6h + once at boot) that resolves the endpoint id by matching `TOGETHER_MODEL` against the endpoints list `name`, checks state, and only PATCHes STARTED when STOPPED. Cost-safety: clamp any interval override, single-flight guard, and idempotent state check so it can't spin up the paid GPU in a loop.
+
+**Why:** waking on a schedule (user chose 6h) trades a bounded GPU spend for Eva using her real weights periodically; the endpoint's own 15-min idle timer handles shutdown. **How to apply:** start/stop is `PATCH state`; polling `GET /endpoints/{id}` shows `STARTING`→`STARTED` (cold start ~1-2 min).
