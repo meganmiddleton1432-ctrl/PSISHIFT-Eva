@@ -26,6 +26,57 @@ app.use(
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 
+// CSRF hardening. The session cookie is intentionally `SameSite=None` (it must
+// ride inside the Replit workspace preview iframe AND on the public
+// deployment), so the browser will attach it to cross-site requests. Without a
+// compensating request-integrity check, any malicious page could forge
+// state-changing, cookie-backed actions (logout, subscription cancel, code
+// redemption, admin toggles) and even login-CSRF. We verify that unsafe
+// (state-changing) requests originate from our own site by comparing the
+// Origin (or Referer) host against the request Host.
+//
+// Browsers always send an Origin header on cross-origin POST/PUT/PATCH/DELETE
+// and cannot suppress it from script, so browser-driven forgeries are caught.
+// Requests with no Origin AND no Referer are non-browser callers (e.g.
+// server-to-server webhooks) that cannot carry a victim's ambient cookie and
+// therefore are not a CSRF vector; they are allowed through and remain subject
+// to per-route authentication. Opaque ("null") origins are rejected.
+const CSRF_SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+app.use("/api", (req, res, next) => {
+  if (CSRF_SAFE_METHODS.has(req.method)) return next();
+
+  const host = req.get("host");
+  const origin = req.get("origin");
+
+  if (origin !== undefined) {
+    let originHost: string | null = null;
+    if (origin && origin !== "null") {
+      try {
+        originHost = new URL(origin).host;
+      } catch {
+        originHost = null;
+      }
+    }
+    if (originHost && host && originHost === host) return next();
+    return res.status(403).json({ message: "Cross-site request blocked" });
+  }
+
+  const referer = req.get("referer");
+  if (referer) {
+    let refererHost: string | null = null;
+    try {
+      refererHost = new URL(referer).host;
+    } catch {
+      refererHost = null;
+    }
+    if (refererHost && host && refererHost === host) return next();
+    return res.status(403).json({ message: "Cross-site request blocked" });
+  }
+
+  // No Origin and no Referer: non-browser client, not a CSRF vector.
+  return next();
+});
+
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
     hour: "numeric",
