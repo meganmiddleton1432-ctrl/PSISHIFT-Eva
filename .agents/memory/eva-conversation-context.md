@@ -38,3 +38,14 @@ node-llama-cpp v3 ChatHistoryItem shape: `{type:"system",text}`,
 `{type:"user",text}`, `{type:"model",response:[string]}`. The session is typed
 `any`, so `setChatHistory` is runtime-only — failures are caught and the call
 continues without context rather than throwing.
+
+**Fourth layer — Eva did not know who the USER is.** The system already derived
+the logged-in user's first name (used only by the user-fact grounding guard) but
+never put it in Eva's prompt. Eva's system prompt only contains HER identity, so
+"who am i?" was answered "you're Eva" (the only identity in context). Fix: thread
+the user's first name through `EvaCognitiveInput.userName` and have
+`buildLiveIdentity` append a line saying who Eva is talking with, that they are a
+separate person from her, and to never call them Eva. `buildLiveIdentity` is the
+shared system-prompt builder for BOTH local and cloud paths, so set it once there.
+**Why:** identity confusion is a context failure too; without telling the model
+who the human is, it defaults to the only named identity it has (Eva's own).
