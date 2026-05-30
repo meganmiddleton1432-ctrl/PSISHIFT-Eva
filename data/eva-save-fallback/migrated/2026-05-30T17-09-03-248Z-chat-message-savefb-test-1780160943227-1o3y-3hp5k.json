@@ -1,0 +1,11 @@
+{
+  "kind": "chat-message",
+  "payload": {
+    "sessionId": "savefb-test-1780160943227-1o3y6-chat",
+    "userMsg": "hello",
+    "assistantMsg": "hi",
+    "ownerUserId": null
+  },
+  "savedAt": "2026-05-30T17:09:03.248Z",
+  "reason": "simulated outage"
+}
