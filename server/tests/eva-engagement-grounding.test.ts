@@ -18,6 +18,10 @@ describe('isUserFactPrompt', () => {
     'what was I wearing',
     'what is my favorite color',
     'tell me what I said',
+    // Recall questions that happen to contain feeling words are still real
+    // memory questions and must stay grounded.
+    'did i say i love you yesterday',
+    'do you remember me saying i hate you',
   ];
   const notFactPrompts = [
     'why?? can u tell me why please?',
@@ -26,6 +30,16 @@ describe('isUserFactPrompt', () => {
     'can you tell me about yourself',
     'help me',
     'what do you mean',
+    // Emotional questions about the Eva-user bond must not be treated as
+    // questions about facts the user once stated.
+    'do u hate me??',
+    'no do u eva dislike me??',
+    'do u not like me',
+    'just tell me why i care about u ;(',
+    'do you like me',
+    'does eva care about me',
+    'i love you',
+    'are you mad at me',
   ];
 
   it('flags real questions about the user as fact prompts', () => {

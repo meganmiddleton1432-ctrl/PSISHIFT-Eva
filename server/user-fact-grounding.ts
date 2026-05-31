@@ -36,6 +36,41 @@ const EVA_DIRECTED_ME =
 const CLARIFICATION =
   /\b(wdym|what (do|did) (you|u|ya) mean|what does (that|this|it) mean|what'?s that mean|come again|explain (that|this|yourself|what)|elaborate)\b/i;
 
+// Emotional / relational verbs. They show up in questions about the bond between
+// Eva and the user ("do you hate me", "why i care about you"), which are NOT
+// questions about a fact the user once stated. Kept separate from
+// KNOWLEDGE_VERBS on purpose: "remember", "say", "tell", "know" stay memory
+// verbs so "do you know what i said" is still grounded.
+const FEELING =
+  "hate|hates|hating|hated|dislike|dislikes|disliking|disliked|like|likes|liking|liked|love|loves|loving|loved|care|cares|caring|cared|trust|trusts|trusted|miss|misses|missing|missed|enjoy|enjoys|enjoyed|respect|respects|respected|value|values|valued|appreciate|appreciates|appreciated|adore|adores|adored|resent|resents|resented|annoy|annoys|annoyed|mad|upset|angry|proud|ashamed|jealous|fond|scared|afraid";
+
+// Eva's feelings toward the user: "do you hate me", "u dislike me",
+// "does eva like me", "you mad at me". A you/eva subject, a feeling verb, then
+// "me". This is about Eva, never a stored fact about the user.
+const EVA_FEELS_ABOUT_USER = new RegExp(
+  `\\b(you|u|ya|eva)\\b[^.?!]{0,40}?\\b(${FEELING})\\b\\s+(about\\s+|for\\s+|with\\s+|at\\s+|of\\s+|toward\\s+|towards\\s+)?me\\b`,
+  "i",
+);
+// The user's feelings toward Eva: "i care about u", "i love you",
+// "why we love eva". An i/we subject, a feeling verb pointed at "you"/"eva".
+const USER_FEELS_ABOUT_EVA = new RegExp(
+  `\\b(i|we)\\b[^.?!]{0,40}?\\b(${FEELING})\\b\\s+(about\\s+|for\\s+|with\\s+|toward\\s+|towards\\s+)?(you|u|ya|eva)\\b`,
+  "i",
+);
+
+// Relationship / feeling questions involving Eva are emotional, not memory-fact
+// lookups, so they must never get the "I don't remember you saying that"
+// refusal. They should reach Eva's normal reply path instead.
+function isEvaRelationalPrompt(prompt: string): boolean {
+  return EVA_FEELS_ABOUT_USER.test(prompt) || USER_FEELS_ABOUT_EVA.test(prompt);
+}
+
+// Explicit "recall what I said/did" cues. A prompt can be both relational AND a
+// real memory question ("did i say i love you yesterday"); when these cues are
+// present we must NOT treat it as purely emotional, so grounding still applies.
+const RECALL_INTENT =
+  /\b(did (i|we)|do (you|u) remember|remember (when|that|me|i|us|we)|what (did|have|was) (i|we)|wh(en|ere) did (i|we)|i (said|told|mentioned)|have (i|we) (ever )?(said|told|mentioned))\b/i;
+
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -43,6 +78,12 @@ function escapeRegex(s: string): string {
 export function isUserFactPrompt(prompt: string, firstName?: string | null): boolean {
   if (!prompt) return false;
   if (CLARIFICATION.test(prompt)) return false;
+  // Emotional questions about the Eva-user bond ("do you hate me", "why i care
+  // about u") are not memory-fact lookups; let them reach Eva's normal reply
+  // instead of the "I don't remember you saying that" refusal. A prompt that
+  // ALSO carries an explicit recall cue ("did i say i love you yesterday") is a
+  // real memory question, so it stays grounded.
+  if (isEvaRelationalPrompt(prompt) && !RECALL_INTENT.test(prompt)) return false;
   if (!KNOWLEDGE_VERBS.test(prompt)) return false;
   if (FIRST_PERSON_SELF.test(prompt)) return true;
   // A bare "me" only counts when it is not the recipient of an Eva-directed
