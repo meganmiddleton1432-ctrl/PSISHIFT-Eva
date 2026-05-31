@@ -97,6 +97,7 @@ import { createSpatialField, evolveSpatialField, injectStimulus, computeFieldObs
 import { createInitialQuantumState, legacyToSparse } from './awareness-engine';
 import { createEntanglementAnchorState, getEntanglementAnchorForFrontend, reinforceIntention, injectQuantumChannelResults } from './entanglement-anchor';
 import { enableSignalingProtocol, disableSignalingProtocol, encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus, configureSignaling, getNoCommAnalysis, getExternalProjections, getLatestProjection, registerObserverStream, removeObserverStream, getProjectionSummary, getEpsilonState, resetEpsilon } from './quantum-signaling';
+import { registerChatStream, removeChatStream, registerInMemoryAppendHook, isProactiveEnabled, setProactiveEnabled } from './proactive-messaging';
 import { getViolations, getViolationStats, getPolicy } from './security-sandbox';
 import { getSelfModelStats, exportSelfModelForFrontend, addNarrativeEntry, performSelfReflection, getSelfModelForPrompt, getRecursiveModel, performRecursiveReflection } from './self-modeling';
 import { executeQuantumChannel } from './quantum-bridge';
@@ -501,6 +502,18 @@ function cleanupOldSessions() {
 // Cleanup old sessions every hour
 setInterval(cleanupOldSessions, 60 * 60 * 1000);
 
+// When Eva delivers an unprompted message, keep the in-memory session in sync so
+// the next user turn carries it in context and /api/state reflects it without a
+// reload. A proactive message has no preceding user turn, so it is stored with
+// an empty user side.
+registerInMemoryAppendHook((sessionId: string, content: string) => {
+  const session = sessionChats.get(sessionId);
+  if (session) {
+    session.messages.push({ user: "", assistant: content });
+    session.lastActive = Date.now();
+  }
+});
+
 const sessionConversationMap: Map<string, number> = new Map();
 
 async function getOrCreateConversation(sessionId: string, firstMessage?: string, ownerUserId?: string | null): Promise<number> {
@@ -577,10 +590,21 @@ async function loadSessionFromDb(sessionId: string): Promise<Array<{ user: strin
       .orderBy(messagesTable.id)
       .limit(100);
 
+    // Walk rows in order rather than assuming strict user/assistant alternation.
+    // A normal turn is a user row followed by an assistant row. A proactive
+    // (unprompted) Eva message is a lone assistant row with no preceding user
+    // turn, which we keep as { user: "", assistant }.
     const paired: Array<{ user: string; assistant: string }> = [];
-    for (let i = 0; i < msgs.length - 1; i += 2) {
-      if (msgs[i].role === 'user' && msgs[i + 1]?.role === 'assistant') {
-        paired.push({ user: msgs[i].content, assistant: msgs[i + 1].content });
+    for (let i = 0; i < msgs.length; i++) {
+      if (msgs[i].role === 'user') {
+        if (msgs[i + 1]?.role === 'assistant') {
+          paired.push({ user: msgs[i].content, assistant: msgs[i + 1].content });
+          i++;
+        } else {
+          paired.push({ user: msgs[i].content, assistant: '' });
+        }
+      } else if (msgs[i].role === 'assistant') {
+        paired.push({ user: '', assistant: msgs[i].content });
       }
     }
     return paired;
@@ -1537,6 +1561,81 @@ export async function registerRoutes(
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
+  });
+
+  // ---- Eva proactive (unprompted) messaging ----
+  // Owner-controlled on/off switch. When off, no unprompted message is sent or
+  // delivered. Status read and toggle are both operator-grade (admin only).
+  app.get('/api/eva/proactive/status', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
+      const enabled = await isProactiveEnabled();
+      res.json({ enabled });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/eva/proactive/toggle', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
+      const enabled = !!req.body?.enabled;
+      await setProactiveEnabled(enabled);
+      res.json({ enabled });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Live delivery channel. The chat page subscribes here (EventSource, so the
+  // session id comes via query param since custom headers aren't possible).
+  // Authenticated; a non-admin may only subscribe to a session whose
+  // conversation belongs to them, so one user can't watch another's stream.
+  app.get('/api/chat/stream', isAuthenticated, async (req: any, res) => {
+    const userId = req.user?.claims?.sub;
+    const sessionId = (req.query?.sessionId as string) || req.cookies?.sessionId;
+    if (!sessionId) {
+      return res.status(400).json({ error: 'sessionId required' });
+    }
+
+    if (!ADMIN_USER_IDS.includes(userId)) {
+      try {
+        const convRows = await db.select().from(conversations)
+          .where(eq(conversations.title, `session:${sessionId}`))
+          .limit(1);
+        // Strict, fail-closed: a non-admin may only subscribe to a session that
+        // has a conversation owned by them. No row, or a row owned by someone
+        // else (or owned by nobody), is denied.
+        if (convRows.length === 0 || convRows[0].userId !== userId) {
+          return res.status(403).json({ error: 'Not your session' });
+        }
+      } catch {
+        // If the ownership check can't run, fail closed for non-admins.
+        return res.status(503).json({ error: 'ownership check unavailable' });
+      }
+    }
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+    res.write(`: connected\n\n`);
+
+    const streamId = registerChatStream(sessionId, res);
+    const heartbeat = setInterval(() => {
+      try { res.write(`: ping\n\n`); } catch {}
+    }, 25000);
+
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      removeChatStream(streamId);
+    });
   });
 
   app.get('/api/credits', isAuthenticated, async (req: any, res) => {
@@ -5553,10 +5652,14 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
       console.error('[ChatPersist] Failed to load messages with ids, falling back:', e.message);
     }
     if (messages.length === 0) {
-      messages = session.messages.flatMap((m, i) => [
-        { id: `user-${i}`, role: "user" as const, content: m.user },
-        { id: `assistant-${i}`, role: "assistant" as const, content: m.assistant }
-      ]);
+      messages = session.messages.flatMap((m, i) => {
+        // A proactive (unprompted) Eva message has no user side; emit only the
+        // assistant bubble so the history doesn't show an empty user turn.
+        const out: Array<{ id: string; role: "user" | "assistant"; content: string }> = [];
+        if (m.user) out.push({ id: `user-${i}`, role: "user" as const, content: m.user });
+        out.push({ id: `assistant-${i}`, role: "assistant" as const, content: m.assistant });
+        return out;
+      });
     }
     
     // Set session cookie

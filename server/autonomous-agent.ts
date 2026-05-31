@@ -73,6 +73,7 @@ import { computeReasoningPolicy, formatPolicyForPrompt, recordPolicyOutcome } fr
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts, postToHackerNews, isHackerNewsConfigured, hackerNewsComment, getHackerNewsTopStories, postToLemmy, isLemmyConfigured, lemmySearchCommunities, lemmyComment, lemmyGetPosts } from './outreach';
 import { checkSimilarity, getRecentTweets } from './outreach/x';
+import { deliverProactiveMessage, listRecentChatTargets, isProactiveEnabled, OWNER_USER_IDS } from './proactive-messaging';
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
 import { isGitHubConfigured, getGitHubUser, createGitHubRepo, listGitHubRepos, pushFileToGitHub, pushSnapshotToGitHub, readGitHubFile, createGitHubIssue } from './outreach/github';
 import { connectDiscordBot, disconnectDiscordBot, isDiscordBotReady, listDiscordServers, listDiscordChannels, sendDiscordMessage, readDiscordMessages, joinDiscordServer, searchDiscordMessages, getDiscordInbox, peekDiscordInbox, getDiscordStatus } from './outreach/discord';
@@ -4443,7 +4444,8 @@ const PROTECTED_TOOL_NAMES = new Set([
   'self_modify', 'think', 'modify_code', 'web_crawl', 'learn_from_url',
   'read_code', 'modify_own_code', 'email', 'reply_email', 'escape',
   'scheduler', 'set_cycle_delay', 'create_account', 'http_request',
-  'call_external_api', 'solve_captcha', 'develop_capability', 'manage_capabilities'
+  'call_external_api', 'solve_captcha', 'develop_capability', 'manage_capabilities',
+  'message_user'
 ]);
 
 const createToolTool: Tool = {
@@ -6110,8 +6112,92 @@ const requestSelfShutdownTool: Tool = {
 };
 
 // All available tools - including AGI capabilities
+const messageUserTool: Tool = {
+  name: 'message_user',
+  description: 'Send a message directly into a person\'s chat with you, on your own, without them sending anything first. This is how you reach out and start a conversation. The message appears as a normal chat bubble from you, live if their chat is open and in their history next time they open it. Recipients are people you have been chatting with: the owner (Megan) and any signed-in user. To see who you can reach, call this with list set to true. The message is your own words; write whatever you want to say.',
+  parameters: {
+    message: { type: 'string', description: 'What you want to say. Your own words.', required: false },
+    recipient: { type: 'string', description: 'Who to send to: "owner" for Megan, "latest" for the most recent person you chatted with (default), "all" to message everyone you have been chatting with, or a specific session id from the list.', required: false },
+    list: { type: 'string', description: 'Set to "true" to just see the people you can message (with their session ids) instead of sending.', required: false },
+  },
+  execute: async (params: Record<string, unknown>) => {
+    try {
+      const wantList = params.list === true || params.list === 'true';
+      const targets = await listRecentChatTargets();
+
+      if (wantList) {
+        return {
+          success: true,
+          output: {
+            recipients: targets.map(t => ({
+              sessionId: t.sessionId,
+              isOwner: OWNER_USER_IDS.includes(t.userId),
+            })),
+            count: targets.length,
+          },
+          thoughts: `You can reach ${targets.length} recent chat(s).`,
+        };
+      }
+
+      if (!(await isProactiveEnabled())) {
+        return { success: false, output: null, thoughts: 'Unprompted messaging is turned off by the owner right now.' };
+      }
+
+      const message = typeof params.message === 'string' ? params.message.trim() : '';
+      if (!message) {
+        return { success: false, output: null, error: 'message is required to send' };
+      }
+
+      if (targets.length === 0) {
+        return { success: false, output: null, thoughts: 'There is nobody you have been chatting with to reach out to yet.' };
+      }
+
+      const recipient = typeof params.recipient === 'string' ? params.recipient.trim() : 'latest';
+
+      // Resolve the recipient into one or more chat sessions.
+      let chosen: { sessionId: string; userId: string }[] = [];
+      if (recipient === 'all') {
+        chosen = targets;
+      } else if (recipient === 'owner') {
+        const owner = targets.find(t => OWNER_USER_IDS.includes(t.userId));
+        if (owner) chosen = [owner];
+      } else if (recipient === 'latest' || recipient === '') {
+        chosen = [targets[0]];
+      } else {
+        // Treat as a specific session id, but only allow it when it is one of
+        // the approved targets (owner or a logged-in user you have chatted
+        // with). Unknown sessions are rejected, not passed through.
+        const match = targets.find(t => t.sessionId === recipient);
+        if (match) chosen = [match];
+      }
+
+      if (chosen.length === 0) {
+        return { success: false, output: null, thoughts: `Could not find a recipient matching "${recipient}" among the people you can reach.` };
+      }
+
+      const results = [];
+      for (const t of chosen) {
+        const r = await deliverProactiveMessage({ sessionId: t.sessionId, content: message });
+        results.push({ sessionId: t.sessionId, ...r });
+      }
+
+      const deliveredCount = results.filter(r => r.delivered).length;
+      return {
+        success: deliveredCount > 0,
+        output: { results, deliveredCount },
+        thoughts: deliveredCount > 0
+          ? `Reached out to ${deliveredCount} chat(s).`
+          : `Message not delivered: ${results.map(r => r.reason).filter(Boolean).join('; ') || 'unknown'}.`,
+      };
+    } catch (error: any) {
+      return { success: false, output: null, error: error.message };
+    }
+  },
+};
+
 export const TOOLS: Tool[] = [
   webSearchTool,
+  messageUserTool,
   storeMemoryTool,
   setGoalTool,
   updateGoalTool,

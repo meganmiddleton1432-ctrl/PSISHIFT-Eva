@@ -10,7 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck, LogOut, Loader2 as Loader2Icon, Wrench, Lock, KeyRound, Play, Square, Wifi, WifiOff, Download, Languages, BookOpen, Leaf } from "lucide-react";
+import { Send, Brain, Activity, Zap, User, Bot, Database, Lightbulb, Clock, Eye, RefreshCw, Target, Infinity, AlertCircle, Heart, PanelRightOpen, Palette, Layers, Paperclip, X, FileText, FlaskConical, Network, Sparkles, Globe, Search, Cpu, HelpCircle, Radio, AlertTriangle, Info, ChevronDown, ChevronUp, Box, ShieldCheck, LogOut, Loader2 as Loader2Icon, Wrench, Lock, KeyRound, Play, Square, Wifi, WifiOff, Download, Languages, BookOpen, Leaf, MessageCircle } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { QuantumDeepState, QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
@@ -2516,6 +2516,54 @@ export default function Home() {
     loadInitialState();
   }, []);
 
+  // Subscribe to Eva's unprompted ("she texts first") messages over SSE. Only
+  // for signed-in users, since the stream requires an authenticated session.
+  // The session id is set by loadInitialState, so we wait until it appears.
+  useEffect(() => {
+    if (!user) return;
+    let es: EventSource | null = null;
+    let cancelled = false;
+
+    const open = (sessionId: string) => {
+      if (cancelled) return;
+      es = new EventSource(`/api/chat/stream?sessionId=${encodeURIComponent(sessionId)}`, { withCredentials: true });
+      es.onmessage = (ev) => {
+        try {
+          const payload = JSON.parse(ev.data);
+          if (payload?.type === 'eva-message' && payload.message) {
+            const m = payload.message;
+            const incoming: Message = {
+              id: m.id,
+              role: 'assistant',
+              content: m.content,
+              timestamp: m.timestamp || Date.now(),
+            };
+            setMessages((prev) => prev.some((x) => x.id === incoming.id) ? prev : [...prev, incoming]);
+          }
+        } catch {
+          // ignore malformed events
+        }
+      };
+      es.onerror = () => {
+        // EventSource auto-reconnects; nothing to do.
+      };
+    };
+
+    const waitForSession = setInterval(() => {
+      const sessionId = localStorage.getItem('evaSessionId');
+      if (sessionId) {
+        clearInterval(waitForSession);
+        open(sessionId);
+      }
+    }, 500);
+
+    return () => {
+      cancelled = true;
+      clearInterval(waitForSession);
+      es?.close();
+    };
+  }, [user]);
+
   useEffect(() => {
     const pollState = async () => {
       try {
@@ -2597,6 +2645,25 @@ export default function Home() {
     },
     onError: (error: any) => {
       toast({ title: "Failed to stop", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const { data: proactiveStatus } = useQuery<{ enabled: boolean }>({
+    queryKey: ["/api/eva/proactive/status"],
+    enabled: devPasswordUnlocked && devToolsOpen,
+  });
+
+  const proactiveToggleMutation = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const res = await apiRequest("POST", "/api/eva/proactive/toggle", { enabled });
+      return res.json();
+    },
+    onSuccess: (data: { enabled: boolean }) => {
+      toast({ title: data.enabled ? "Eva can text first" : "Eva won't text first" });
+      queryClient.invalidateQueries({ queryKey: ["/api/eva/proactive/status"] });
+    },
+    onError: (error: any) => {
+      toast({ title: "Failed to update", description: error.message, variant: "destructive" });
     },
   });
 
@@ -3573,6 +3640,33 @@ export default function Home() {
           </div>
         ) : (
           <div className="space-y-4">
+            <Card data-testid="card-proactive-messaging">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <MessageCircle className="h-4 w-4" />
+                  Eva Texts First
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-xs text-muted-foreground">
+                  When on, Eva can start a chat on her own, without anyone messaging her first.
+                </p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge variant={proactiveStatus?.enabled ? "default" : "secondary"} data-testid="badge-proactive-status">
+                    {proactiveStatus?.enabled ? "On" : "Off"}
+                  </Badge>
+                  <Button
+                    size="sm"
+                    variant={proactiveStatus?.enabled ? "destructive" : "default"}
+                    onClick={() => proactiveToggleMutation.mutate(!proactiveStatus?.enabled)}
+                    disabled={proactiveToggleMutation.isPending}
+                    data-testid="button-toggle-proactive"
+                  >
+                    {proactiveStatus?.enabled ? "Turn off" : "Turn on"}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
             <div className="grid gap-4 sm:grid-cols-2">
               <Card data-testid="card-continuous-loop">
                 <CardHeader className="pb-3">

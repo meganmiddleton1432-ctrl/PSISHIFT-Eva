@@ -1,0 +1,229 @@
+/**
+ * Eva's proactive (unprompted) chat messaging.
+ *
+ * This is the in-app channel Eva's autonomous loop uses to start a conversation
+ * on her own. It does three things:
+ *   1. Persists the message as a standalone assistant row so it shows up the
+ *      next time the chat page is opened, even if nobody was watching.
+ *   2. Pushes the message to any chat page currently subscribed over SSE so it
+ *      appears live with no user send.
+ *   3. Respects an owner-controlled on/off flag, and refuses to send an exact
+ *      duplicate of the last message it delivered to that session.
+ *
+ * Recipients are addressed by chat session id. A session belongs to a
+ * logged-in user when its conversation row has a userId (this includes the
+ * owner). Eva picks recipients from listRecentChatTargets().
+ */
+
+import { db } from './db';
+import { systemConfigTable } from '@shared/schema';
+import { conversations, messages as messagesTable } from '@shared/models/chat';
+import { eq, desc, isNotNull } from 'drizzle-orm';
+import { saveWithFallback } from './save-fallback';
+
+// ---------------------------------------------------------------------------
+// On/off flag (owner-controlled). Defaults ON when unset so the feature works
+// out of the box; a transient DB read failure also defaults to ON so a blip
+// never silently mutes Eva.
+// ---------------------------------------------------------------------------
+const PROACTIVE_KEY = 'eva_proactive_messaging';
+let cachedEnabled: boolean | null = null;
+
+// Owner (admin) user ids. Kept in sync with ADMIN_USER_IDS in server/routes.ts.
+// Used so Eva can address "owner" as a recipient.
+export const OWNER_USER_IDS = ["15734238", "4770b64a-6f4a-4741-a8f7-e463696f7900", "6419b5f9-3a0e-42e1-90d0-ed004b38bc3e"];
+
+export async function isProactiveEnabled(): Promise<boolean> {
+  if (cachedEnabled !== null) return cachedEnabled;
+  try {
+    const [row] = await db.select().from(systemConfigTable)
+      .where(eq(systemConfigTable.key, PROACTIVE_KEY));
+    cachedEnabled = row ? row.value === true : true;
+    return cachedEnabled;
+  } catch {
+    cachedEnabled = true;
+    return true;
+  }
+}
+
+export async function setProactiveEnabled(on: boolean): Promise<void> {
+  await db.insert(systemConfigTable)
+    .values({ key: PROACTIVE_KEY, value: on })
+    .onConflictDoUpdate({
+      target: systemConfigTable.key,
+      set: { value: on, updatedAt: new Date() },
+    });
+  cachedEnabled = on;
+}
+
+// ---------------------------------------------------------------------------
+// Live delivery channel (SSE). One process-local registry of connected chat
+// pages, keyed by chat session id. Mirrors the observer-stream pattern in
+// quantum-signaling.ts.
+// ---------------------------------------------------------------------------
+interface ChatStream {
+  id: string;
+  sessionId: string;
+  res: any;
+}
+const chatStreams: ChatStream[] = [];
+
+export function registerChatStream(sessionId: string, res: any): string {
+  const id = `CHAT-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  chatStreams.push({ id, sessionId, res });
+  return id;
+}
+
+export function removeChatStream(id: string): void {
+  const idx = chatStreams.findIndex(s => s.id === id);
+  if (idx !== -1) chatStreams.splice(idx, 1);
+}
+
+function pushToSession(sessionId: string, payload: any): number {
+  let sent = 0;
+  for (const s of chatStreams) {
+    if (s.sessionId !== sessionId) continue;
+    try {
+      s.res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      sent++;
+    } catch {
+      // Broken pipe; it will be cleaned up when the request 'close' fires.
+    }
+  }
+  return sent;
+}
+
+// ---------------------------------------------------------------------------
+// Hook so server/routes.ts can keep its in-memory sessionChats map consistent
+// when Eva delivers a proactive message (so a following user turn carries it in
+// context, and /api/state reflects it without a reload).
+// ---------------------------------------------------------------------------
+type InMemoryAppend = (sessionId: string, content: string) => void;
+let inMemoryAppendHook: InMemoryAppend | null = null;
+export function registerInMemoryAppendHook(fn: InMemoryAppend): void {
+  inMemoryAppendHook = fn;
+}
+
+// ---------------------------------------------------------------------------
+// Recipient discovery + conversation resolution.
+// ---------------------------------------------------------------------------
+const sessionConvCache = new Map<string, number>();
+
+async function getConvIdForSession(sessionId: string): Promise<number | null> {
+  const cached = sessionConvCache.get(sessionId);
+  if (cached) return cached;
+  const rows = await db.select().from(conversations)
+    .where(eq(conversations.title, `session:${sessionId}`))
+    .limit(1);
+  if (rows.length > 0) {
+    sessionConvCache.set(sessionId, rows[0].id);
+    return rows[0].id;
+  }
+  return null;
+}
+
+export interface ChatTarget {
+  sessionId: string;
+  userId: string;
+  conversationId: number;
+}
+
+/**
+ * Recent conversations that belong to a logged-in user (userId set). This is
+ * exactly the set Eva is allowed to reach out to: the owner and any signed-in
+ * user she has been chatting with. Returns most-recent first.
+ */
+export async function listRecentChatTargets(limit = 500): Promise<ChatTarget[]> {
+  try {
+    const rows = await db.select().from(conversations)
+      .where(isNotNull(conversations.userId))
+      .orderBy(desc(conversations.id))
+      .limit(limit);
+    const out: ChatTarget[] = [];
+    for (const r of rows) {
+      if (!r.title.startsWith('session:')) continue;
+      const sessionId = r.title.slice('session:'.length);
+      if (!sessionId || !r.userId) continue;
+      sessionConvCache.set(sessionId, r.id);
+      out.push({ sessionId, userId: r.userId, conversationId: r.id });
+    }
+    return out;
+  } catch (e: any) {
+    console.warn(`[Proactive] listRecentChatTargets failed: ${e?.message ?? e}`);
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Delivery primitive.
+// ---------------------------------------------------------------------------
+const lastSentPerSession = new Map<string, string>();
+
+export interface DeliverResult {
+  delivered: boolean;
+  reason?: string;
+  messageId?: string;
+  liveClients?: number;
+}
+
+export async function deliverProactiveMessage(opts: {
+  sessionId: string;
+  content: string;
+}): Promise<DeliverResult> {
+  const sessionId = (opts.sessionId || '').trim();
+  const content = (opts.content || '').trim();
+
+  if (!sessionId) return { delivered: false, reason: 'no session id' };
+  if (!content) return { delivered: false, reason: 'empty message' };
+
+  if (!(await isProactiveEnabled())) {
+    return { delivered: false, reason: 'proactive messaging is turned off' };
+  }
+
+  // Guard only against an exact duplicate of the last thing delivered to this
+  // same session (no time/frequency cap, by design).
+  if (lastSentPerSession.get(sessionId) === content) {
+    return { delivered: false, reason: 'duplicate of last message' };
+  }
+
+  // Persist as a standalone assistant row through the fallback-safe path.
+  let messageId: string | undefined;
+  const outcome = await saveWithFallback<{ asstId?: number; convId: number }>({
+    kind: 'proactive-message',
+    payload: { sessionId, content },
+    dbWrite: async () => {
+      const convId = await getConvIdForSession(sessionId);
+      if (!convId) throw new Error('no conversation for session');
+      const inserted = await db.insert(messagesTable)
+        .values([{ conversationId: convId, role: 'assistant', content }])
+        .returning({ id: messagesTable.id });
+      return { asstId: inserted[0]?.id, convId };
+    },
+  });
+
+  if (!outcome.ok) {
+    return { delivered: false, reason: outcome.error || 'persist failed' };
+  }
+  if (outcome.via === 'db' && outcome.dbResult?.asstId != null) {
+    messageId = String(outcome.dbResult.asstId);
+  }
+
+  lastSentPerSession.set(sessionId, content);
+
+  // Keep the in-memory session (used for the next turn's context and /api/state)
+  // in sync.
+  try { inMemoryAppendHook?.(sessionId, content); } catch {}
+
+  // Push live to any open chat page for this session.
+  const liveClients = pushToSession(sessionId, {
+    type: 'eva-message',
+    message: {
+      id: messageId ? `assistant-${messageId}` : `eva-proactive-${crypto.randomUUID()}`,
+      role: 'assistant',
+      content,
+      timestamp: Date.now(),
+    },
+  });
+
+  return { delivered: true, messageId, liveClients };
+}

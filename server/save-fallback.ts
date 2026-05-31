@@ -15,7 +15,7 @@ export const FALLBACK_DIR = path.join(process.cwd(), 'data', 'eva-save-fallback'
 const MIGRATED_DIR = path.join(FALLBACK_DIR, 'migrated');
 const DEFAULT_TIMEOUT_MS = 6000;
 
-export type SaveKind = 'memory' | 'knowledge' | 'action' | 'chat-message' | 'goal' | 'backup-manifest';
+export type SaveKind = 'memory' | 'knowledge' | 'action' | 'chat-message' | 'proactive-message' | 'goal' | 'backup-manifest';
 
 export interface SaveOutcome<T = unknown> {
   ok: boolean;
@@ -42,6 +42,7 @@ function payloadSlug(kind: SaveKind, payload: any): string {
   if (kind === 'knowledge') return slug(String(payload?.title || payload?.source || 'kn'));
   if (kind === 'action') return slug(String(payload?.actionType || payload?.toolUsed || 'act'));
   if (kind === 'chat-message') return slug(String(payload?.sessionId || 'msg').slice(0, 30));
+  if (kind === 'proactive-message') return slug(String(payload?.sessionId || 'proactive').slice(0, 30));
   if (kind === 'goal') return slug(String(payload?.description || payload?.goalType || 'goal'));
   if (kind === 'backup-manifest') return slug(String(payload?.backupId || payload?.backupType || 'manifest'));
   return 'item';
@@ -121,6 +122,19 @@ async function replayChatMessage(payload: any): Promise<void> {
   ]);
 }
 
+async function replayProactiveMessage(payload: any): Promise<void> {
+  // payload: { sessionId, content }
+  const title = `session:${payload.sessionId}`;
+  const found = await db.select().from(conversations).where(eq(conversations.title, title)).limit(1);
+  if (found.length === 0) {
+    // No conversation to attach to; skip rather than fabricate one with no owner.
+    return;
+  }
+  await db.insert(messagesTable).values([
+    { conversationId: found[0].id, role: 'assistant', content: payload.content },
+  ]);
+}
+
 async function replayGoal(payload: any): Promise<void> {
   await db.insert(evaGoalsTable).values(payload as any);
 }
@@ -133,6 +147,7 @@ const REPLAY_BY_KIND: Record<SaveKind, (p: any) => Promise<void>> = {
   knowledge: replayKnowledge,
   action: replayAction,
   'chat-message': replayChatMessage,
+  'proactive-message': replayProactiveMessage,
   goal: replayGoal,
   'backup-manifest': replayBackupManifest,
 };
