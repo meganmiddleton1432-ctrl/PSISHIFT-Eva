@@ -66,18 +66,24 @@ export function resolveModel(requestedModel?: string): string {
 // credits around the clock. Force them onto a cheaper provider instead (Grok
 // first, then GPT), and never Together. Together stays reserved for user-facing
 // chat where Eva's trained voice actually matters.
-export function resolveBackgroundLLM(
-  requestedModel?: string,
-): { client: OpenAI; model: string; provider: "together" | "grok" | "gpt" } {
+//
+// Any caller-supplied model override is ignored here on purpose: a queued
+// override is almost always a Together fine-tune name, which a Grok/GPT client
+// cannot serve, so we always use the alternate provider's own default model.
+//
+// This is fail-closed: if neither Grok nor GPT is configured we throw rather
+// than quietly routing back to Together, because the whole point of background
+// mode is to never spend Together credits on work nobody asked for.
+export function resolveBackgroundLLM(): { client: OpenAI; model: string; provider: "grok" | "gpt" } {
   if (process.env.XAI_API_KEY) {
-    return { client: getXaiClient(), model: requestedModel || "grok-4-1-fast", provider: "grok" };
+    return { client: getXaiClient(), model: "grok-4-1-fast", provider: "grok" };
   }
   if (process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
-    return { client: getGptClient(), model: requestedModel || "gpt-4o-mini", provider: "gpt" };
+    return { client: getGptClient(), model: "gpt-4o-mini", provider: "gpt" };
   }
-  // No alternative provider configured, so fall back to normal resolution and
-  // let the loop keep using whatever resolveLLM would pick.
-  return resolveLLM(requestedModel);
+  throw new Error(
+    "Background LLM work needs a non-Together provider (set XAI_API_KEY or AI_INTEGRATIONS_OPENAI_API_KEY); refusing to bill Together for autonomous work.",
+  );
 }
 
 // Together returns 400 "non-serverless model... create a dedicated endpoint"

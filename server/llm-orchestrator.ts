@@ -236,7 +236,7 @@ async function makeAPICall(
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const resolved = background ? resolveBackgroundLLM(modelOverride) : resolveLLM(modelOverride);
+    const resolved = background ? resolveBackgroundLLM() : resolveLLM(modelOverride);
     const client = resolved.client;
     const model = resolved.model;
 
