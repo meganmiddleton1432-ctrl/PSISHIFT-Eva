@@ -1593,6 +1593,62 @@ export async function registerRoutes(
     }
   });
 
+  // Unread proactive ("Eva texted first") messages for a session. The chat page
+  // keeps a live SSE count, but that only works while the tab is open. This
+  // endpoint lets a freshly-loaded client (app was closed when Eva reached out)
+  // discover any unread proactive messages by passing the highest message id it
+  // has already read as `sinceId`. A proactive message is a lone assistant row
+  // with no preceding user turn. Authenticated; non-admins may only read a
+  // session whose conversation belongs to them.
+  app.get('/api/eva/proactive/unread', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const sessionId = (req.query?.sessionId as string) || '';
+      const sinceId = Math.max(0, parseInt((req.query?.sinceId as string) || '0', 10) || 0);
+      if (!sessionId) return res.status(400).json({ error: 'sessionId required' });
+
+      const convRows = await db.select().from(conversations)
+        .where(eq(conversations.title, `session:${sessionId}`))
+        .limit(1);
+      if (convRows.length === 0) {
+        return res.json({ count: 0, latest: null });
+      }
+      if (!ADMIN_USER_IDS.includes(userId) && convRows[0].userId !== userId) {
+        return res.status(403).json({ error: 'Not your session' });
+      }
+
+      const convId = convRows[0].id;
+      const msgs = await db.select().from(messagesTable)
+        .where(eq(messagesTable.conversationId, convId))
+        .orderBy(messagesTable.id)
+        .limit(500);
+
+      // A proactive message is a lone assistant row: an assistant row whose
+      // immediately preceding row is NOT a user turn (it is the first row, or
+      // the previous row was also an assistant). Normal replies always follow
+      // a user row and are skipped.
+      let count = 0;
+      let latest: { id: number; content: string; createdAt: string } | null = null;
+      for (let i = 0; i < msgs.length; i++) {
+        const m = msgs[i];
+        if (m.role !== 'assistant') continue;
+        const prev = msgs[i - 1];
+        const isProactive = !prev || prev.role !== 'user';
+        if (!isProactive) continue;
+        if (m.id <= sinceId) continue;
+        count++;
+        latest = {
+          id: m.id,
+          content: m.content,
+          createdAt: (m.createdAt instanceof Date ? m.createdAt : new Date(m.createdAt as any)).toISOString(),
+        };
+      }
+      res.json({ count, latest });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // Live delivery channel. The chat page subscribes here (EventSource, so the
   // session id comes via query param since custom headers aren't possible).
   // Authenticated; a non-admin may only subscribe to a session whose

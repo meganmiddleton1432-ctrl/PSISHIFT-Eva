@@ -27,3 +27,4 @@
 - [Chat credit + warming](chat-credit-and-warming.md) — chat credit is debited only on the real-reply path via an atomic conditional UPDATE (never upfront); client auto-resends the first message after a "warming" cold-start placeholder.
 - [CSRF guard prefix](csrf-guard-prefix.md) — same-origin CSRF guard is mounted per path-prefix (/api, /paypal); state-changing routes outside a guarded prefix silently bypass it.
 - [Autoscale baseline persistence](autoscale-baseline-persistence.md) — process-local "since last X" gates driving paid work re-fire on every cold start; persist + monotonically reload the baseline.
+- [Cross-page live signals need a global provider](cross-page-sse-provider.md) — SSE/EventSource subs inside a route-mounted page die on navigation; lift to an App-level provider + localStorage read-marker for app-closed catch-up.

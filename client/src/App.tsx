@@ -35,8 +35,9 @@ import DopamineQuest from "@/pages/dopamine-quest";
 import VoiceCall from "@/pages/voice-call";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
+import { EvaInboxProvider, useEvaInbox } from "@/hooks/use-eva-inbox";
 import { OffGridToggle } from "@/components/off-grid-toggle";
-import { Zap, LogOut, Loader2, Languages, Sparkles } from "lucide-react";
+import { Zap, LogOut, Loader2, Languages, Sparkles, MessageCircle, X } from "lucide-react";
 
 function Router() {
   return (
@@ -400,6 +401,53 @@ function CreditDisplay() {
   );
 }
 
+// Floating "Eva messaged you" indicator. Shows on every authenticated page
+// except the chat itself (where the message is already visible and the badge is
+// cleared on view). Tapping it clears the unread badge and goes to the chat.
+function EvaInboxIndicator() {
+  const { unreadCount, preview, markRead } = useEvaInbox();
+  const [location, navigate] = useLocation();
+
+  if (location === "/") return null;
+  if (unreadCount <= 0) return null;
+
+  const open = () => {
+    markRead();
+    navigate("/");
+  };
+
+  return (
+    <div className="fixed bottom-4 right-4 z-50 max-w-[20rem]" data-testid="eva-inbox-indicator">
+      <button
+        type="button"
+        onClick={open}
+        className="group flex items-start gap-3 rounded-xl border border-violet-400/30 bg-background/95 backdrop-blur shadow-lg px-4 py-3 text-left hover:border-violet-300/50 transition-colors"
+        data-testid="button-open-eva-message"
+      >
+        <div className="relative shrink-0">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center">
+            <MessageCircle className="h-4 w-4 text-white" />
+          </div>
+          <span
+            className="absolute -top-1.5 -right-1.5 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-red-500 text-white text-[0.65rem] font-bold flex items-center justify-center"
+            data-testid="badge-eva-unread"
+          >
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-foreground">Eva messaged you</p>
+          {preview && (
+            <p className="text-xs text-muted-foreground truncate max-w-[14rem]" data-testid="text-eva-preview">
+              {preview}
+            </p>
+          )}
+        </div>
+      </button>
+    </div>
+  );
+}
+
 function App() {
   const { user, isLoading } = useAuth();
   const [location] = useLocation();
@@ -426,6 +474,7 @@ function App() {
   return (
     <>
       <CreditDisplay />
+      <EvaInboxIndicator />
       <Router />
     </>
   );
@@ -444,7 +493,11 @@ function AppWrapper() {
 
 function AppInner() {
   useAnalytics();
-  return <App />;
+  return (
+    <EvaInboxProvider>
+      <App />
+    </EvaInboxProvider>
+  );
 }
 
 export default AppWrapper;
