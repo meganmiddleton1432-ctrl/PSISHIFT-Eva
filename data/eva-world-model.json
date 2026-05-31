@@ -47,6 +47,18 @@
       "created": 1780196827198,
       "lastUpdated": 1780196827198,
       "salience": 0.5
+    },
+    {
+      "id": "ea74a772-b05b-4918-a8ec-ed01e83edf38",
+      "name": "there",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1780199263042,
+      "lastUpdated": 1780199263042,
+      "salience": 0.5
     }
   ],
   "causalLinks": [],
@@ -55,5 +67,5 @@
   "counterfactuals": [],
   "analogies": [],
   "lastConsolidation": 1780195745731,
-  "totalObservations": 4
+  "totalObservations": 5
 }
