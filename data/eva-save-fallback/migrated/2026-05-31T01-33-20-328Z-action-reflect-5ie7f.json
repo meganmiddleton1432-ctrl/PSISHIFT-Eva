@@ -1,0 +1,14 @@
+{
+  "kind": "action",
+  "payload": {
+    "actionType": "reflect",
+    "description": "savefb-test-1780191200298-yaxjv-action",
+    "toolUsed": null,
+    "input": {},
+    "output": {},
+    "success": true,
+    "triggeredBy": "autonomous"
+  },
+  "savedAt": "2026-05-31T01:33:20.329Z",
+  "reason": "simulated outage"
+}

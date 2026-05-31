@@ -18,10 +18,16 @@ import { eq, and, desc, inArray } from "drizzle-orm";
 const KNOWLEDGE_VERBS =
   /\b(say|said|says|saying|wear|wearing|wore|smell|smells|sound|sounds|voice|worry|worries|worried|need|needs|do|does|did|like|likes|liked|hate|hates|hated|think|thinks|thought|know|knows|knew|remember|remembers|remembered|tell|tells|told|favorite|believes?|believed|feels?|felt|describe|describes|personality|friend|someone)\b/i;
 
-// First-person self-reference catches "what did I say yesterday", "describe
-// me", "what was I wearing". Since each chat session is owned by exactly
-// one user, any first-person factual claim is a claim about that user.
-const FIRST_PERSON = /\b(i|me|my|mine|myself)\b/i;
+// "I", "my", "mine", "myself" are first-person subject or possessive claims and
+// almost always point at a fact about the user (for example "what did I say
+// yesterday", "what was I wearing"). These always count.
+const FIRST_PERSON_SELF = /\b(i|my|mine|myself)\b/i;
+// "me" is weaker. On its own it can be a fact prompt ("describe me"), but it is
+// most often the recipient of a request aimed at Eva ("tell me why", "show me",
+// "help me"), which is NOT a question about the user's stored facts.
+const ME_REFERENCE = /\bme\b/i;
+const EVA_DIRECTED_ME =
+  /\b(tell|show|give|teach|send|ask|remind|help|let|explain|bring|find|get|call|text|email)\s+me\b/i;
 
 // Clarification / meta questions are about EVA's OWN words, not facts about the
 // user. "what do you mean", "wdym", "explain that" — and questions that quote a
@@ -38,7 +44,11 @@ export function isUserFactPrompt(prompt: string, firstName?: string | null): boo
   if (!prompt) return false;
   if (CLARIFICATION.test(prompt)) return false;
   if (!KNOWLEDGE_VERBS.test(prompt)) return false;
-  if (FIRST_PERSON.test(prompt)) return true;
+  if (FIRST_PERSON_SELF.test(prompt)) return true;
+  // A bare "me" only counts when it is not the recipient of an Eva-directed
+  // request, so "tell me why" / "can you tell me why please" no longer get the
+  // "I don't remember you saying that" refusal.
+  if (ME_REFERENCE.test(prompt) && !EVA_DIRECTED_ME.test(prompt)) return true;
   if (firstName && firstName.trim().length >= 2) {
     const nameRe = new RegExp(`\\b${escapeRegex(firstName.trim())}\\b`, "i");
     if (nameRe.test(prompt)) return true;
