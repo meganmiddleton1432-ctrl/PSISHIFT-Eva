@@ -543,6 +543,36 @@ async function getOrCreateConversation(sessionId: string, firstMessage?: string,
   return conv.id;
 }
 
+// Returns a sessionId that is safe for this account to use. The browser keeps a
+// single evaSessionId in localStorage that survives logout/login, so without
+// this check a second account on the same browser would reuse the first
+// account's sessionId and load its chat history. We only keep the presented
+// session when it has no conversation yet (a brand new session that this
+// account will own on its first write) or when its conversation is already
+// owned by this same account. Anything else (owned by a different account, or a
+// legacy row with no owner that we cannot attribute to anyone) is swapped for a
+// fresh session id so chat history is never shared across accounts. Admins keep
+// their id. On any lookup error we fail closed by minting a fresh id rather
+// than risk returning someone else's session.
+async function resolveOwnedSessionId(
+  sessionId: string | undefined | null,
+  userId: string | undefined | null,
+  isAdmin: boolean,
+): Promise<string> {
+  if (!sessionId) return crypto.randomUUID();
+  if (isAdmin) return sessionId;
+  try {
+    const rows = await db.select().from(conversations)
+      .where(eq(conversations.title, `session:${sessionId}`))
+      .limit(1);
+    if (rows.length === 0) return sessionId;
+    if (userId && rows[0].userId === userId) return sessionId;
+    return crypto.randomUUID();
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
 async function persistChatMessage(sessionId: string, userMsg: string, assistantMsg: string, ownerUserId?: string | null): Promise<{ userId: number; assistantId: number } | null> {
   const { saveWithFallback } = await import('./save-fallback');
   const outcome = await saveWithFallback<{ userRow?: any; asstRow?: any; convId: number }>({
@@ -4707,9 +4737,10 @@ Respond with ONLY a single JSON object, no markdown, no prose:
 
       // Get or create session ID for privacy isolation
       let sessionId = req.headers['x-session-id'] as string || req.cookies?.sessionId;
-      if (!sessionId) {
-        sessionId = crypto.randomUUID();
-      }
+      // A session whose conversation belongs to a different account is swapped
+      // for a fresh one so one account's chat history never bleeds into another
+      // (the browser keeps a single evaSessionId across logout/login).
+      sessionId = await resolveOwnedSessionId(sessionId, chatUserId, ADMIN_USER_IDS.includes(chatUserId));
       const session = await ensureSessionLoaded(sessionId);
       console.log(`[Chat] Session loaded, ${Date.now() - startMs}ms`);
       
@@ -5679,11 +5710,14 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
   app.get("/api/state", async (req, res) => {
     // Always sync from DB so Eva is identical in dev and prod (was isDev-only).
     await syncStateFromDatabase();
-    // Get session for privacy-isolated messages
+    // Get session for privacy-isolated messages. This route is public (no
+    // isAuthenticated), so read the owner from the session directly. If the
+    // presented session belongs to another account, mint a fresh one so chat
+    // history is never returned across accounts on a shared browser.
     let sessionId = req.headers['x-session-id'] as string || req.cookies?.sessionId;
-    if (!sessionId) {
-      sessionId = crypto.randomUUID();
-    }
+    const stateUserId = (req as any).session?.userId as string | undefined;
+    const stateIsAdmin = !!stateUserId && ADMIN_USER_IDS.includes(stateUserId);
+    sessionId = await resolveOwnedSessionId(sessionId, stateUserId, stateIsAdmin);
     const session = await ensureSessionLoaded(sessionId);
     
     // Convert session-specific messages for frontend (not global memory).
