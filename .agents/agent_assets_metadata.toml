@@ -6,3 +6,9 @@ id = "ZHvGdickrV-AYImEs52DO"
 uri = "file://NSF_SBIR_Proposal_PSISHIFT-Eva.txt"
 type = "text"
 title = "NSF SBIR/STTR Proposal Draft - PSISHIFT-Eva (agent-stability framing)"
+
+[[outputs]]
+id = "Pp3piDwJZn7J-_eLvYA0_"
+uri = "file://export/psishift-eva-backup.tar.gz"
+type = "unspecified"
+title = "PSISHIFT-Eva — full project backup (.tar.gz)"
