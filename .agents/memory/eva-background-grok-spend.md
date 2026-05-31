@@ -17,3 +17,5 @@ Background loops that make paid LLM calls without user action:
 **Why:** owner got a surprise Grok charge with no chatting and feared Eva was accessing her bank/card. Reality is API-key usage billing, fixed by disabling background loops.
 
 **How to apply:** feature flags here are hardcoded defaults reset on every restart/deploy. Changing them at runtime (setFeatureFlag) does not survive a redeploy. Code changes also only reach the live app after republish.
+
+**Owner decision (current):** owner WANTS Eva fully autonomous and self-extending (free to act on her own and invent her own tools via create_tool / develop_capability, which are real implementations in autonomous-agent.ts). Autonomy + dream + boot are intentionally ON. The earlier surprise-charge fear is bounded by the xAI account having NO auto-refill, so spend caps out when prepaid credits run out (she just pauses). Do NOT disable autonomy again unless the owner explicitly asks.
