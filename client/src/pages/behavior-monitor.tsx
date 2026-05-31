@@ -15,8 +15,19 @@ import {
   HelpCircle,
   ClipboardCheck,
   RefreshCw,
+  Users,
+  MessageSquare,
 } from "lucide-react";
 import { Link } from "wouter";
+
+type LiveActivity = {
+  activeNow: number;
+  chattingNow: number;
+  chatters15m: number;
+  chatMsgs15m: number;
+  lastEventAt: string | null;
+  sessions: { ref: string; page: string; chatting: boolean; lastSeen: string }[];
+};
 
 type Behavior = {
   id: string;
@@ -149,8 +160,19 @@ export default function BehaviorMonitor() {
     refetchInterval: 20000,
   });
 
+  const live = useQuery<LiveActivity>({
+    queryKey: ["/api/eva/live-activity"],
+    queryFn: async () => {
+      const res = await fetch("/api/eva/live-activity", { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to load live activity");
+      return res.json();
+    },
+    refetchInterval: 10000,
+  });
+
   const data = unprog.data;
   const rq = review.data;
+  const la = live.data;
 
   const visibleBehaviors = (data?.behaviors ?? []).filter((b) => {
     if (kindFilter !== "all" && kindFilter !== "refusal" && b.kind !== kindFilter) return false;
@@ -182,12 +204,66 @@ export default function BehaviorMonitor() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => { unprog.refetch(); review.refetch(); }}
+            onClick={() => { unprog.refetch(); review.refetch(); live.refetch(); }}
             data-testid="button-refresh"
           >
             <RefreshCw className="mr-2 h-4 w-4" /> Refresh
           </Button>
         </div>
+
+        {/* Talking right now — real humans, not Eva's own loops */}
+        <Card className="border-emerald-500/30" data-testid="card-live-activity">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <span className="relative flex h-2.5 w-2.5">
+                {(la?.activeNow ?? 0) > 0 && (
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                )}
+                <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${(la?.activeNow ?? 0) > 0 ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
+              </span>
+              Talking right now
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap items-end gap-6">
+              <div data-testid="stat-chatting-now">
+                <div className="text-3xl font-semibold text-emerald-600 dark:text-emerald-400">{la?.chattingNow ?? "—"}</div>
+                <div className="text-xs text-muted-foreground">chatting now (last 5 min)</div>
+              </div>
+              <div data-testid="stat-active-now">
+                <div className="text-3xl font-semibold">{la?.activeNow ?? "—"}</div>
+                <div className="text-xs text-muted-foreground">on the site now</div>
+              </div>
+              <div className="text-sm text-muted-foreground" data-testid="stat-chatters-15m">
+                <span className="font-semibold text-foreground">{la?.chatters15m ?? 0}</span> people sent{" "}
+                <span className="font-semibold text-foreground">{la?.chatMsgs15m ?? 0}</span> messages in the last 15 min
+              </div>
+            </div>
+
+            {(la?.activeNow ?? 0) === 0 && (
+              <p className="text-sm text-muted-foreground" data-testid="text-nobody-now">
+                No people are on the site right now. Any endpoint activity you see is Eva's own background loops, not visitors.
+              </p>
+            )}
+
+            {la && la.sessions.length > 0 && (
+              <div className="space-y-1.5">
+                {la.sessions.map((s) => (
+                  <div key={s.ref} className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm" data-testid={`row-session-${s.ref}`}>
+                    {s.chatting ? (
+                      <MessageSquare className="h-4 w-4 text-emerald-500" />
+                    ) : (
+                      <Users className="h-4 w-4 text-muted-foreground" />
+                    )}
+                    <span className="font-mono text-xs text-muted-foreground">#{s.ref}</span>
+                    <span className="truncate">{s.chatting ? "chatting" : "browsing"} · {s.page}</span>
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">{timeAgo(s.lastSeen)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Summary cards */}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

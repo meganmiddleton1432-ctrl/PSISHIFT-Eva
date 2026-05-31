@@ -39,7 +39,7 @@ import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensur
 import { isUserFactPrompt, getUserGroundingContext, formatGroundingForPrompt, invalidateUserGroundingCache } from "./user-fact-grounding";
 import { users as usersTable } from "@shared/models/auth";
 import { EVA_CORE_IDENTITY } from "./eva-persona";
-import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable } from "@shared/schema";
+import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable, siteAnalyticsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { conversations, messages as messagesTable, messageLabels, trainingPairs, insertTrainingPairSchema, dpoPairs } from "@shared/models/chat";
 import { startSelfTrain, stopSelfTrain, getSelfTrainStatus, markUserActivity, getAutoIdleConfig, setAutoIdleConfig, invalidateEvaVoiceProfile } from "./self-train";
@@ -4137,6 +4137,63 @@ Respond with ONLY a single JSON object, no markdown, no prose:
         dpo: { total, waiting, untagged, autoTagged, humanConfirmed, pairs },
         pendingFinetunes,
         pendingKillSwitches,
+      });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // Owner-only: who is actually talking to Eva right now (real humans, as
+  // opposed to her own background loops). Lightweight so the page can poll it
+  // often. "Active" = any tracked event in the last 5 minutes; "chatting" =
+  // a chat_message event in that window.
+  app.get("/api/eva/live-activity", isAuthenticated, async (req: any, res) => {
+    const userId = req.user?.claims?.sub;
+    if (!ADMIN_USER_IDS.includes(userId)) {
+      return res.status(403).json({ error: "Admin only" });
+    }
+    try {
+      const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
+      const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000);
+
+      const [agg] = await db.select({
+        activeNow: sql<number>`count(distinct ${siteAnalyticsTable.sessionId}) filter (where ${siteAnalyticsTable.createdAt} > ${fiveMinAgo})`,
+        chattingNow: sql<number>`count(distinct ${siteAnalyticsTable.sessionId}) filter (where ${siteAnalyticsTable.eventType} = 'chat_message' and ${siteAnalyticsTable.createdAt} > ${fiveMinAgo})`,
+        chatters15m: sql<number>`count(distinct ${siteAnalyticsTable.sessionId}) filter (where ${siteAnalyticsTable.eventType} = 'chat_message' and ${siteAnalyticsTable.createdAt} > ${fifteenMinAgo})`,
+        chatMsgs15m: sql<number>`count(*) filter (where ${siteAnalyticsTable.eventType} = 'chat_message' and ${siteAnalyticsTable.createdAt} > ${fifteenMinAgo})`,
+        lastEventAt: sql<string | null>`max(${siteAnalyticsTable.createdAt})`,
+      }).from(siteAnalyticsTable).where(gte(siteAnalyticsTable.createdAt, fifteenMinAgo));
+
+      // Per-session detail for the last 5 minutes: last page + whether they
+      // chatted. sessionId is hashed to a short ref so we never surface a
+      // usable session token.
+      const sessionRows = await db.select({
+        sessionId: siteAnalyticsTable.sessionId,
+        lastSeen: sql<string>`max(${siteAnalyticsTable.createdAt})`,
+        page: sql<string>`(array_agg(${siteAnalyticsTable.page} order by ${siteAnalyticsTable.createdAt} desc))[1]`,
+        chatted: sql<boolean>`bool_or(${siteAnalyticsTable.eventType} = 'chat_message')`,
+      })
+        .from(siteAnalyticsTable)
+        .where(gte(siteAnalyticsTable.createdAt, fiveMinAgo))
+        .groupBy(siteAnalyticsTable.sessionId)
+        .orderBy(sql`max(${siteAnalyticsTable.createdAt}) desc`)
+        .limit(25);
+
+      const crypto = await import("crypto");
+      const sessions = sessionRows.map((s) => ({
+        ref: crypto.createHash("sha256").update(String(s.sessionId)).digest("hex").slice(0, 8),
+        page: s.page ?? "/",
+        chatting: s.chatted === true,
+        lastSeen: typeof s.lastSeen === "string" ? s.lastSeen : new Date(s.lastSeen as any).toISOString(),
+      }));
+
+      res.json({
+        activeNow: Number(agg?.activeNow ?? 0),
+        chattingNow: Number(agg?.chattingNow ?? 0),
+        chatters15m: Number(agg?.chatters15m ?? 0),
+        chatMsgs15m: Number(agg?.chatMsgs15m ?? 0),
+        lastEventAt: agg?.lastEventAt ?? null,
+        sessions,
       });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
