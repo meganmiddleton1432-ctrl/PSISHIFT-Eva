@@ -38,6 +38,7 @@ function selectToolBasedOnContext(taskContext: string, availableTools: any[]) {
 // AGI CAPABILITIES: web crawling, code self-modification, goal decomposition, learning loops
 
 import { db } from './db';
+import { serverEnv } from './env-label';
 import { maybeAutoExportTrainingRun } from './self-weight-loop';
 import { isEnabled } from './feature-flags';
 import { 
@@ -920,7 +921,8 @@ const selfModifyTool: Tool = {
         previousValue: { value: previousValue } as Record<string, unknown>,
         newValue: { value: null } as Record<string, unknown>,
         reason,
-        reversible: true
+        reversible: true,
+        environment: serverEnv()
       });
       
       return { success: true, output: { action: 'deleted', parameter, previousValue, reason } };
@@ -940,7 +942,8 @@ const selfModifyTool: Tool = {
         previousValue: { value: previousValue } as Record<string, unknown>,
         newValue: { value: newValue } as Record<string, unknown>,
         reason,
-        reversible: true
+        reversible: true,
+        environment: serverEnv()
       });
       
       const success = updateAutonomyParameter(parameter, newValue);
@@ -1072,7 +1075,8 @@ const modifyCodeTool: Tool = {
           previousValue: { existed: !!previousContent, preview: previousContent?.slice(0, 500) } as Record<string, unknown>,
           newValue: { action: search && replace ? 'search_replace' : 'full_write' } as Record<string, unknown>,
           reason: `Code self-modification: ${filePath}`,
-          reversible: true
+          reversible: true,
+          environment: serverEnv()
         });
         
         if (search && replace) {
@@ -1272,7 +1276,8 @@ const modifyOwnCodeTool: Tool = {
       previousValue: { snippet: oldContent.substring(0, 500) } as Record<string, unknown>,
       newValue: { snippet: newContent.substring(0, 500) } as Record<string, unknown>,
       reason: reason || `Code self-modification: ${filePath}`,
-      reversible: true
+      reversible: true,
+      environment: serverEnv()
     });
     
     const result = await modifySourceFile(filePath, oldContent, newContent, reason);

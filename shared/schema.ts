@@ -37,6 +37,7 @@ export const evaGoalsTable = pgTable("eva_goals", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   completedAt: timestamp("completed_at"),
+  environment: text("environment"), // 'dev' | 'deployed' — which server set this goal
 });
 
 // Eva's autonomous actions log - what she does on her own
@@ -50,6 +51,7 @@ export const evaActionsTable = pgTable("eva_actions", {
   success: boolean("success").default(true),
   triggeredBy: text("triggered_by"), // 'autonomous', 'goal', 'curiosity', 'schedule'
   relatedGoalId: integer("related_goal_id"),
+  environment: text("environment"), // 'dev' | 'deployed' — which server took this action
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -62,6 +64,7 @@ export const evaSelfModificationsTable = pgTable("eva_self_modifications", {
   newValue: jsonb("new_value"),
   reason: text("reason").notNull(),
   reversible: boolean("reversible").default(true),
+  environment: text("environment"), // 'dev' | 'deployed' — which server made this change
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

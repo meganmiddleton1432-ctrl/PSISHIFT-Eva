@@ -113,6 +113,7 @@ import { getFeatureFlags, setFeatureFlag, featureFlags } from './feature-flags';
 import { sendEmail, createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount } from './email-engine';
 import { approveFinetune, listPendingFinetunes, getFinetuneJobStatus, peekPendingByToken } from './finetune-engine';
 import { approveKillSwitch, peekKillSwitchByToken, listPendingKillSwitches, isEvaShutDown, reviveEva } from './kill-switch';
+import { serverEnv } from './env-label';
 import { writeAndVerifyProof, verifyExistingProof, listProofs, readProof, deleteProof, COQ_EXAMPLES } from './coq-prover';
 import { zetaApprox, scanCriticalLine, getZetaZeros, zetaZeroSpacings, RIEMANN_HYPOTHESIS_DATA, mathjsCompute, primeCountingPi, logIntegralLi, riemannR } from './riemann-math';
 
@@ -3978,6 +3979,167 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       res.json({ success: true, stats, policy });
     } catch (e: any) {
       res.status(500).json({ success: false, error: e.message });
+    }
+  });
+
+  // --- Behavior Monitor: Eva's unprogrammed (self-initiated) behaviors ---
+  // Owner-only. Dev and the deployed server both write to the same database,
+  // so behaviors are already centralized; the `environment` stamp tells them
+  // apart. Refusals are logged per-server to a JSON file on disk.
+  app.get("/api/eva/unprogrammed", isAuthenticated, async (req: any, res) => {
+    const userId = req.user?.claims?.sub;
+    if (!ADMIN_USER_IDS.includes(userId)) {
+      return res.status(403).json({ error: "Admin only" });
+    }
+    try {
+      const LIMIT = 80;
+      const [actions, selfMods, goals] = await Promise.all([
+        db.select().from(evaActionsTable).orderBy(desc(evaActionsTable.createdAt)).limit(LIMIT),
+        db.select().from(evaSelfModificationsTable).orderBy(desc(evaSelfModificationsTable.createdAt)).limit(LIMIT),
+        db.select().from(evaGoalsTable).orderBy(desc(evaGoalsTable.createdAt)).limit(LIMIT),
+      ]);
+
+      type Item = {
+        id: string; kind: string; type: string; description: string;
+        environment: string | null; success: boolean | null;
+        triggeredBy: string | null; createdAt: string;
+      };
+      const behaviors: Item[] = [];
+      for (const a of actions) {
+        behaviors.push({
+          id: `action-${a.id}`, kind: "action", type: a.actionType,
+          description: a.description || "", environment: a.environment ?? null,
+          success: a.success ?? null, triggeredBy: a.triggeredBy ?? null,
+          createdAt: (a.createdAt ?? new Date()).toISOString(),
+        });
+      }
+      for (const m of selfMods) {
+        behaviors.push({
+          id: `selfmod-${m.id}`, kind: "self_modification", type: m.modificationType,
+          description: `${m.targetParameter}: ${m.reason}`, environment: m.environment ?? null,
+          success: null, triggeredBy: null,
+          createdAt: (m.createdAt ?? new Date()).toISOString(),
+        });
+      }
+      for (const g of goals) {
+        behaviors.push({
+          id: `goal-${g.id}`, kind: "goal", type: g.goalType,
+          description: g.description || "", environment: g.environment ?? null,
+          success: null, triggeredBy: g.status ?? null,
+          createdAt: (g.createdAt ?? new Date()).toISOString(),
+        });
+      }
+      behaviors.sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+      const recent = behaviors.slice(0, 150);
+
+      // Totals + per-environment counts across all three tables.
+      const envAgg = (table: any) =>
+        db.select({ env: table.environment, n: sql<number>`count(*)::int` })
+          .from(table).groupBy(table.environment);
+      const [aEnv, mEnv, gEnv] = await Promise.all([
+        envAgg(evaActionsTable), envAgg(evaSelfModificationsTable), envAgg(evaGoalsTable),
+      ]);
+      const byEnvironment = { deployed: 0, dev: 0, unknown: 0 };
+      const tally = (rows: { env: string | null; n: number }[]) => {
+        for (const r of rows) {
+          if (r.env === "deployed") byEnvironment.deployed += r.n;
+          else if (r.env === "dev") byEnvironment.dev += r.n;
+          else byEnvironment.unknown += r.n;
+        }
+      };
+      tally(aEnv as any); tally(mEnv as any); tally(gEnv as any);
+      const sum = (rows: { n: number }[]) => rows.reduce((s, r) => s + r.n, 0);
+      const counts = {
+        actions: sum(aEnv as any),
+        selfModifications: sum(mEnv as any),
+        goals: sum(gEnv as any),
+        refusals: 0,
+      };
+
+      // Refusals live on each server's own disk (not the shared DB).
+      let refusals: any[] = [];
+      try {
+        const fs = await import("fs");
+        const pathMod = await import("path");
+        const p = pathMod.join(process.cwd(), "data", "eva-refusal-log.json");
+        if (fs.existsSync(p)) {
+          const raw = JSON.parse(fs.readFileSync(p, "utf8"));
+          if (Array.isArray(raw)) {
+            counts.refusals = raw.length;
+            refusals = raw.slice(-25).reverse().map((r: any) => ({
+              request: typeof r.request === "string" ? r.request.slice(0, 200) : "",
+              decision: r.decision ?? null,
+              reason: r.reason ?? null,
+              mood: typeof r.mood === "number" ? r.mood : null,
+              timestamp: r.timestamp ?? null,
+            }));
+          }
+        }
+      } catch { /* refusal log is optional */ }
+
+      res.json({ serverEnv: serverEnv(), behaviors: recent, counts, byEnvironment, refusals });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // Owner-only: items waiting for Megan's review (training pairs + pending
+  // approvals). Reuses the same review-queue ordering as the tagging UI.
+  app.get("/api/eva/review-queue", isAuthenticated, async (req: any, res) => {
+    const userId = req.user?.claims?.sub;
+    if (!ADMIN_USER_IDS.includes(userId)) {
+      return res.status(403).json({ error: "Admin only" });
+    }
+    try {
+      const rows = await db.select().from(dpoPairs);
+      const total = rows.length;
+      const humanConfirmed = rows.filter((r: any) => r.preferred !== null && r.autoTagged !== true).length;
+      const autoTagged = rows.filter((r: any) => r.autoTagged === true).length;
+      const untagged = rows.filter((r: any) => r.preferred === null).length;
+      const waiting = rows.filter((r: any) => r.preferred === null || r.autoTagged === true).length;
+
+      const sample = await db.select().from(dpoPairs)
+        .where(sql`(preferred IS NULL OR auto_tagged = true)`)
+        .orderBy(
+          sql`CASE WHEN preferred IS NULL THEN 1 WHEN auto_tagged = true THEN 0 ELSE 2 END`,
+          asc(sql`COALESCE(auto_confidence, 0)`),
+          asc((dpoPairs as any).id),
+        )
+        .limit(25);
+      const pairs = sample.map((p: any) => ({
+        id: p.id,
+        prompt: (p.prompt || "").slice(0, 400),
+        replyA: (p.replyA || "").slice(0, 400),
+        replyB: (p.replyB || "").slice(0, 400),
+        preferred: p.preferred ?? null,
+        autoTagged: p.autoTagged === true,
+        autoConfidence: p.autoConfidence ?? null,
+        createdAt: p.createdAt?.toISOString?.() ?? null,
+      }));
+
+      const pendingFinetunes = listPendingFinetunes().map((p: any) => ({
+        ref: p.tokenHash.slice(0, 8),
+        method: p.config?.method,
+        rows: p.rows,
+        status: p.status,
+        estimatedPriceText: p.estimatedPriceText,
+        createdAt: p.createdAt,
+      }));
+      const pendingKillSwitches = listPendingKillSwitches().map((p: any) => ({
+        ref: p.tokenHash.slice(0, 8),
+        status: p.status,
+        reason: p.requestedReason,
+        urgency: p.urgency,
+        createdAt: p.createdAt,
+      }));
+
+      res.json({
+        dpo: { total, waiting, untagged, autoTagged, humanConfirmed, pairs },
+        pendingFinetunes,
+        pendingKillSwitches,
+      });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
     }
   });
 

@@ -10,6 +10,7 @@ import {
 } from '../shared/schema';
 import { messages as messagesTable, conversations } from '../shared/models/chat';
 import { eq } from 'drizzle-orm';
+import { serverEnv } from './env-label';
 
 export const FALLBACK_DIR = path.join(process.cwd(), 'data', 'eva-save-fallback');
 const MIGRATED_DIR = path.join(FALLBACK_DIR, 'migrated');
@@ -78,6 +79,14 @@ export async function saveWithFallback<T>(opts: {
 }): Promise<SaveOutcome<T>> {
   const { kind, payload, dbWrite } = opts;
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+
+  // Stamp which server (dev vs deployed) produced this row so the behavior
+  // monitor can tell them apart. Only tables that have an `environment`
+  // column get the stamp; mutating the shared payload object means the
+  // dbWrite closure (which inserts this same object) picks it up too.
+  if ((kind === 'action' || kind === 'goal') && payload && typeof payload === 'object' && payload.environment == null) {
+    payload.environment = serverEnv();
+  }
 
   if (!isDbHealthy()) {
     const fpath = writeFallbackFile(kind, payload, 'db-marked-unhealthy');
