@@ -1,21 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:51:34.211Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1319
-  },
-  {
-    "timestamp": "2026-02-13T16:51:34.610Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1319
-  },
-  {
     "timestamp": "2026-02-13T16:51:37.227Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +382,21 @@
     "reason": "Extremely low mood (3.7%) — refusing all action requests",
     "mood": 0.03729737227479395,
     "maturity": 0.6482
+  },
+  {
+    "timestamp": "2026-05-31T00:06:50.083Z",
+    "request": "hi",
+    "decision": "refuse",
+    "reason": "Very low mood (0%)",
+    "mood": 0.0002657559673425601,
+    "maturity": 0.8701
+  },
+  {
+    "timestamp": "2026-05-31T00:08:11.700Z",
+    "request": "why??:(",
+    "decision": "refuse",
+    "reason": "Very low mood (0%)",
+    "mood": 0.0002657559673425601,
+    "maturity": 0.87025
   }
 ]
