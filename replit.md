@@ -68,6 +68,7 @@ Preferred communication style: Simple, everyday language.
 - **Analytics unique-visitor count** uses `count(distinct coalesce(visitor_id, session_id))` so events recorded before the visitor_id cookie was added still contribute one unique per session (windows like 7d/30d previously showed identical low counts).
 - **iPhone scrolling on Notebook tabs (Dictionary, Phrases, Particles, Quiz, Flashcards, Chat)**: swapped Radix `ScrollArea` for a native overflow div with `WebkitOverflowScrolling: touch` + `touchAction: pan-y` so iOS Safari momentum scroll engages reliably.
 - **Notebook Phrases tab** now translates every curated English sentence instantly using the shared client-side `translatePhraseClient` helper (extracted to `client/src/lib/conlang-translate.ts` so the Studio's Phrases tab and the Notebook's tab share one implementation). The previous per-category Translate button is gone.
+- **Session-secret hardening + owner lockdown**: removed the source-visible session-secret fallback (now fails closed in production, random per-boot in dev). Added an `ownerLockdown` middleware that, when `OWNER_LOCKDOWN=true`, refuses every `/api` request from a non-owner session (login/logout stay open). Set in the production environment only, so the deployed app is owner-only while dev stays open. Note: only rotating `SESSION_SECRET` invalidates an already-stolen cookie; that and republishing are owner-only manual steps.
 
 ## External Dependencies
 

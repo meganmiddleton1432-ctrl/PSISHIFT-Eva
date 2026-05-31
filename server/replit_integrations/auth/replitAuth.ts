@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import session from "express-session";
 import type { Express, RequestHandler } from "express";
 import connectPg from "connect-pg-simple";
@@ -12,6 +13,59 @@ declare module "express-session" {
     userId: string;
   }
 }
+
+// Owner (admin) account ids. Kept in sync with ADMIN_USER_IDS in server/routes.ts
+// and OWNER_USER_IDS in server/proactive-messaging.ts. Used by the owner-lockdown
+// gate so only the owner can reach the app when lockdown is active.
+export const OWNER_ADMIN_IDS = [
+  "15734238",
+  "4770b64a-6f4a-4741-a8f7-e463696f7900",
+  "6419b5f9-3a0e-42e1-90d0-ed004b38bc3e",
+];
+
+// Resolve the session signing secret. NEVER fall back to a known, source-visible
+// default: a guessable secret lets anyone forge a login cookie for any account.
+// In production we fail closed (require the secret). In development we mint a
+// random per-boot secret so local sessions still work without a configured value
+// (they simply reset on restart) and we never reuse a public default.
+function resolveSessionSecret(): string {
+  const secret = process.env.SESSION_SECRET;
+  if (secret && secret.length > 0) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SESSION_SECRET is required in production. Set it in Secrets and redeploy.",
+    );
+  }
+  console.warn(
+    "[auth] SESSION_SECRET not set; using a random dev-only secret (sessions reset on restart).",
+  );
+  return crypto.randomBytes(32).toString("hex");
+}
+
+// Paths that must stay reachable while locked down so the owner can still sign in.
+const LOCKDOWN_ALLOW_PATHS = new Set(["/api/login", "/api/logout"]);
+
+// Owner-only lockdown. When OWNER_LOCKDOWN === "true", every API request from a
+// caller who is not a logged-in owner is refused. The static frontend still
+// loads (so the login page renders) and the login/logout endpoints stay open so
+// the owner can authenticate. NOTE: this blocks other accounts and the public,
+// but a STOLEN owner cookie would still pass; rotating SESSION_SECRET is what
+// invalidates stolen cookies.
+export const ownerLockdown: RequestHandler = (req, res, next) => {
+  if (process.env.OWNER_LOCKDOWN !== "true") return next();
+  // Normalize the path: Express routing is case-insensitive and tolerates a
+  // trailing slash, so `/API/eva/...` or `/api/eva/` would otherwise slip past
+  // a naive `startsWith("/api")` check while still matching a real route.
+  let path = (req.path || "").toLowerCase();
+  if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
+  if (!path.startsWith("/api")) return next();
+  if (LOCKDOWN_ALLOW_PATHS.has(path)) return next();
+  const userId = req.session?.userId;
+  if (userId && OWNER_ADMIN_IDS.includes(userId)) return next();
+  return res
+    .status(503)
+    .json({ message: "This app is temporarily locked to the owner only." });
+};
 
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000;
@@ -31,7 +85,7 @@ export function getSession() {
   // deployment, while `trust proxy = 1` (set in setupAuth) lets express
   // see the proxy's HTTPS so `secure: true` doesn't reject the cookie.
   return session({
-    secret: process.env.SESSION_SECRET || "eva-quantum-session-secret",
+    secret: resolveSessionSecret(),
     store: sessionStore,
     resave: false,
     saveUninitialized: false,
@@ -47,6 +101,7 @@ export function getSession() {
 export async function setupAuth(app: Express) {
   app.set("trust proxy", 1);
   app.use(getSession());
+  app.use(ownerLockdown);
 
   app.post("/api/register", async (req, res) => {
     try {

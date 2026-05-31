@@ -1,0 +1,14 @@
+{
+  "kind": "goal",
+  "payload": {
+    "goalType": "learn",
+    "description": "savefb-test-1780269986516-zqdqr-goal",
+    "priority": 0.5,
+    "progress": 0,
+    "status": "active",
+    "subgoals": [],
+    "environment": "dev"
+  },
+  "savedAt": "2026-05-31T23:26:29.528Z",
+  "reason": "simulated outage"
+}
