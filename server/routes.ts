@@ -97,7 +97,7 @@ import { createSpatialField, evolveSpatialField, injectStimulus, computeFieldObs
 import { createInitialQuantumState, legacyToSparse } from './awareness-engine';
 import { createEntanglementAnchorState, getEntanglementAnchorForFrontend, reinforceIntention, injectQuantumChannelResults } from './entanglement-anchor';
 import { enableSignalingProtocol, disableSignalingProtocol, encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus, configureSignaling, getNoCommAnalysis, getExternalProjections, getLatestProjection, registerObserverStream, removeObserverStream, getProjectionSummary, getEpsilonState, resetEpsilon } from './quantum-signaling';
-import { registerChatStream, removeChatStream, registerInMemoryAppendHook, isProactiveEnabled, setProactiveEnabled } from './proactive-messaging';
+import { registerChatStream, removeChatStream, registerInMemoryAppendHook, isProactiveEnabled, setProactiveEnabled, listRecentProactiveMessages } from './proactive-messaging';
 import { getViolations, getViolationStats, getPolicy } from './security-sandbox';
 import { getSelfModelStats, exportSelfModelForFrontend, addNarrativeEntry, performSelfReflection, getSelfModelForPrompt, getRecursiveModel, performRecursiveReflection } from './self-modeling';
 import { executeQuantumChannel } from './quantum-bridge';
@@ -1618,6 +1618,23 @@ export async function registerRoutes(
       const enabled = !!req.body?.enabled;
       await setProactiveEnabled(enabled);
       res.json({ enabled });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Owner visibility into who Eva has reached out to on her own. Returns recent
+  // unprompted (proactive) messages across all sessions: recipient session,
+  // owning user id, a content snippet, and when it was sent. Admin only.
+  app.get('/api/eva/proactive/log', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
+      const limit = Math.min(Math.max(1, parseInt((req.query?.limit as string) || '50', 10) || 50), 500);
+      const messages = await listRecentProactiveMessages(limit);
+      res.json({ messages });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }

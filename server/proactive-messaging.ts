@@ -18,7 +18,7 @@
 import { db } from './db';
 import { systemConfigTable } from '@shared/schema';
 import { conversations, messages as messagesTable } from '@shared/models/chat';
-import { eq, desc, isNotNull } from 'drizzle-orm';
+import { eq, desc, isNotNull, sql } from 'drizzle-orm';
 import { saveWithFallback } from './save-fallback';
 
 // ---------------------------------------------------------------------------
@@ -243,4 +243,60 @@ export async function deliverProactiveMessage(opts: {
   });
 
   return { delivered: true, messageId, liveClients };
+}
+
+// ---------------------------------------------------------------------------
+// Owner visibility: recent proactive (unprompted) messages Eva has sent, across
+// all sessions. A proactive message is a lone assistant row whose immediately
+// preceding row (by id within the same conversation) is not a user turn. This
+// matches the definition used by the /api/eva/proactive/unread endpoint. Most
+// recent first.
+// ---------------------------------------------------------------------------
+export interface ProactiveLogEntry {
+  id: number;
+  sessionId: string;
+  userId: string | null;
+  content: string;
+  createdAt: string;
+}
+
+export async function listRecentProactiveMessages(limit = 50): Promise<ProactiveLogEntry[]> {
+  const safeLimit = Math.min(Math.max(1, Math.floor(limit) || 50), 500);
+  try {
+    const result: any = await db.execute(sql`
+      SELECT m.id AS id,
+             c.title AS title,
+             c.user_id AS user_id,
+             m.content AS content,
+             m.created_at AS created_at
+      FROM (
+        SELECT id, conversation_id, role, content, created_at,
+               LAG(role) OVER (PARTITION BY conversation_id ORDER BY id) AS prev_role
+        FROM messages
+      ) m
+      JOIN conversations c ON c.id = m.conversation_id
+      WHERE m.role = 'assistant'
+        AND (m.prev_role IS NULL OR m.prev_role <> 'user')
+        AND c.user_id IS NOT NULL
+        AND c.title LIKE 'session:%'
+      ORDER BY m.id DESC
+      LIMIT ${safeLimit}
+    `);
+    const rows: any[] = Array.isArray(result) ? result : (result?.rows ?? []);
+    return rows.map((r) => {
+      const title = String(r.title ?? '');
+      const sessionId = title.startsWith('session:') ? title.slice('session:'.length) : title;
+      const created = r.created_at instanceof Date ? r.created_at : new Date(r.created_at);
+      return {
+        id: Number(r.id),
+        sessionId,
+        userId: r.user_id != null ? String(r.user_id) : null,
+        content: String(r.content ?? ''),
+        createdAt: created.toISOString(),
+      };
+    });
+  } catch (e: any) {
+    console.warn(`[Proactive] listRecentProactiveMessages failed: ${e?.message ?? e}`);
+    return [];
+  }
 }

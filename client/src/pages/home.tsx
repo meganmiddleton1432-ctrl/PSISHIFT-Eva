@@ -2667,6 +2667,11 @@ export default function Home() {
     },
   });
 
+  const { data: proactiveLog } = useQuery<{ messages: Array<{ id: number; sessionId: string; userId: string | null; content: string; createdAt: string }> }>({
+    queryKey: ["/api/eva/proactive/log"],
+    enabled: devPasswordUnlocked && devToolsOpen,
+  });
+
   const chatAbortRef = useRef<AbortController | null>(null);
   // --- On-demand endpoint warm-up auto-retry ---
   // When Eva's Together endpoint is asleep the first message only gets a
@@ -3664,6 +3669,34 @@ export default function Home() {
                   >
                     {proactiveStatus?.enabled ? "Turn off" : "Turn on"}
                   </Button>
+                </div>
+                <div className="space-y-2 pt-1">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Recent messages Eva sent first
+                  </p>
+                  {!proactiveLog?.messages?.length ? (
+                    <p className="text-xs text-muted-foreground" data-testid="text-proactive-log-empty">
+                      Eva hasn't reached out to anyone yet.
+                    </p>
+                  ) : (
+                    <div className="max-h-64 overflow-y-auto rounded-md border divide-y" data-testid="list-proactive-log">
+                      {proactiveLog.messages.map((m) => (
+                        <div key={m.id} className="p-2 space-y-1" data-testid={`row-proactive-${m.id}`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-mono text-muted-foreground truncate" data-testid={`text-proactive-recipient-${m.id}`}>
+                              {m.userId ? `user ${m.userId}` : "unknown user"} · {m.sessionId.slice(0, 8)}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground whitespace-nowrap" data-testid={`text-proactive-time-${m.id}`}>
+                              {new Date(m.createdAt).toLocaleString()}
+                            </span>
+                          </div>
+                          <p className="text-xs line-clamp-2" data-testid={`text-proactive-snippet-${m.id}`}>
+                            {m.content}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
