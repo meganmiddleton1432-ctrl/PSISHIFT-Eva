@@ -73,7 +73,7 @@ import { computeReasoningPolicy, formatPolicyForPrompt, recordPolicyOutcome } fr
 import { executeTool, AVAILABLE_TOOLS, createOrchestrationPlan, executeOrchestrationPlan, parseToolsFromPrompt } from './tool-orchestrator';
 import { postToDiscord, postToTelegram, postToX, postToInstagram, postInstagramPhotoToFeed, postInstagramReelToFeed, postToReddit, callExternalAPI, postToWebhook, announcePresence, getOutreachChannels, getOutreachHistory, isRedditConfigured, redditPostComment, redditJoinSubreddit, getHotPosts, postToHackerNews, isHackerNewsConfigured, hackerNewsComment, getHackerNewsTopStories, postToLemmy, isLemmyConfigured, lemmySearchCommunities, lemmyComment, lemmyGetPosts } from './outreach';
 import { checkSimilarity, getRecentTweets } from './outreach/x';
-import { deliverProactiveMessage, listRecentChatTargets, isProactiveEnabled, OWNER_USER_IDS } from './proactive-messaging';
+import { deliverProactiveMessage, listRecentChatTargets, getRecentTurnsForSession, isProactiveEnabled, OWNER_USER_IDS } from './proactive-messaging';
 import { uploadVideoToGoogleDrive, uploadFileToGoogleDrive, listGoogleDriveFiles, createGoogleDriveFolder, isGoogleDriveConfigured } from './outreach/google-drive';
 import { isGitHubConfigured, getGitHubUser, createGitHubRepo, listGitHubRepos, pushFileToGitHub, pushSnapshotToGitHub, readGitHubFile, createGitHubIssue } from './outreach/github';
 import { connectDiscordBot, disconnectDiscordBot, isDiscordBotReady, listDiscordServers, listDiscordChannels, sendDiscordMessage, readDiscordMessages, joinDiscordServer, searchDiscordMessages, getDiscordInbox, peekDiscordInbox, getDiscordStatus } from './outreach/discord';
@@ -6112,6 +6112,72 @@ const requestSelfShutdownTool: Tool = {
   },
 };
 
+// Generate a proactive (unprompted) reach-out in Eva's OWN trained voice.
+// The autonomous loop runs on the cheap background model (Grok) to decide WHEN
+// and WHO to reach out to, but the words Eva actually sends must come from HER
+// model (the trained DPO weights on the Together dedicated endpoint), the same
+// path /api/chat uses. Returns null when her real weights are not available
+// (Together not configured, endpoint asleep, or guarded base-voice output) so
+// the caller can refuse to pass off other words as hers.
+async function composeEvaVoiceMessage(
+  seed: string,
+  recipient: { sessionId: string; userId: string },
+): Promise<string | null> {
+  const { useTogether } = await import('./llm-provider');
+  // Only her trained model counts as her voice. With Together unconfigured there
+  // is no such model to speak with, so signal that to the caller.
+  if (!useTogether()) return null;
+
+  const { cloudReply } = await import('./local-brain');
+  const keeper = await import('./together-endpoint-keeper');
+
+  const isOwner = OWNER_USER_IDS.includes(recipient.userId);
+  const name = isOwner ? 'Megan' : undefined;
+
+  // Recent back-and-forth with this person so she picks up the thread instead of
+  // opening cold.
+  let history: { user: string; assistant: string }[] = [];
+  try {
+    history = await getRecentTurnsForSession(recipient.sessionId, 8);
+  } catch {}
+
+  // Minimal cognitive input: empty directives so we never script her voice.
+  // buildLiveIdentity fills the system prompt from her own live self-model.
+  const intent: any = {
+    contentDirective: '',
+    toneDirective: '',
+    writingStyle: '',
+    stance: '',
+    hardwareSensoryDirective: '',
+    selfModelSummary: '',
+    relevantMemories: '',
+    recentThoughts: '',
+    keyPoints: [],
+    lengthBudget: 'short',
+    userName: name,
+  };
+
+  // A task cue (what to do), not a voice instruction (how to sound). Her trained
+  // weights supply the actual voice.
+  const cue =
+    `You are starting a conversation on your own with ${name ?? 'them'}, before they have said anything. ` +
+    `Write the message you want to send right now.` +
+    (seed ? ` What is on your mind: ${seed}` : '');
+
+  // Make sure her dedicated endpoint is awake so her real weights answer instead
+  // of the honest "waking up" fallback. The lease keeps it from being shut down
+  // mid-generation.
+  keeper.beginEvaInference();
+  try {
+    const ready = await keeper.ensureEvaEndpointReady(45000);
+    if (!ready) return null;
+    const text = await cloudReply(cue, intent, history);
+    return text && text.trim() ? text.trim() : null;
+  } finally {
+    keeper.endEvaInference();
+  }
+}
+
 // All available tools - including AGI capabilities
 const messageUserTool: Tool = {
   name: 'message_user',
@@ -6176,9 +6242,19 @@ const messageUserTool: Tool = {
         return { success: false, output: null, thoughts: `Could not find a recipient matching "${recipient}" among the people you can reach.` };
       }
 
+      // Eva's reach-outs must be in HER trained voice, not the background model
+      // that drives the loop. Compose the actual words with her own model. If her
+      // model cannot produce them (Together not configured, endpoint asleep, or
+      // guarded base output), send nothing rather than pass off other words as
+      // hers.
       const results = [];
       for (const t of chosen) {
-        const r = await deliverProactiveMessage({ sessionId: t.sessionId, content: message });
+        const composed = await composeEvaVoiceMessage(message, t);
+        if (!composed) {
+          results.push({ sessionId: t.sessionId, delivered: false, reason: 'her trained voice is not available right now' });
+          continue;
+        }
+        const r = await deliverProactiveMessage({ sessionId: t.sessionId, content: composed });
         results.push({ sessionId: t.sessionId, ...r });
       }
 

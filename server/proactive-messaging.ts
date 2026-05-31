@@ -168,6 +168,43 @@ export async function listRecentChatTargets(limit = 500): Promise<ChatTarget[]> 
   }
 }
 
+// Recent conversation turns with one session, oldest-first, for feeding Eva's
+// own model when she reaches out so she continues the thread instead of opening
+// cold. Pairs each user message with the assistant reply that follows it.
+export async function getRecentTurnsForSession(
+  sessionId: string,
+  limit = 8,
+): Promise<{ user: string; assistant: string }[]> {
+  const sid = (sessionId || '').trim();
+  if (!sid) return [];
+  try {
+    const convId = await getConvIdForSession(sid);
+    if (!convId) return [];
+    const rows = await db.select()
+      .from(messagesTable)
+      .where(eq(messagesTable.conversationId, convId))
+      .orderBy(desc(messagesTable.id))
+      .limit(Math.min(Math.max(1, limit) * 2, 40));
+    rows.reverse(); // oldest-first
+    const turns: { user: string; assistant: string }[] = [];
+    let pendingUser: string | null = null;
+    for (const r of rows) {
+      if (r.role === 'user') {
+        if (pendingUser !== null) turns.push({ user: pendingUser, assistant: '' });
+        pendingUser = r.content;
+      } else if (r.role === 'assistant') {
+        turns.push({ user: pendingUser ?? '', assistant: r.content });
+        pendingUser = null;
+      }
+    }
+    if (pendingUser !== null) turns.push({ user: pendingUser, assistant: '' });
+    return turns.slice(-limit);
+  } catch (e: any) {
+    console.warn(`[Proactive] getRecentTurnsForSession failed: ${e?.message ?? e}`);
+    return [];
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Delivery primitive.
 // ---------------------------------------------------------------------------

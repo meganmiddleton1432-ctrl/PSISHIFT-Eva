@@ -31,3 +31,4 @@
 - [CSRF guard prefix](csrf-guard-prefix.md) — same-origin CSRF guard is mounted per path-prefix (/api, /paypal); state-changing routes outside a guarded prefix silently bypass it.
 - [Autoscale baseline persistence](autoscale-baseline-persistence.md) — process-local "since last X" gates driving paid work re-fire on every cold start; persist + monotonically reload the baseline.
 - [Cross-page live signals need a global provider](cross-page-sse-provider.md) — SSE/EventSource subs inside a route-mounted page die on navigation; lift to an App-level provider + localStorage read-marker for app-closed catch-up.
+- [Eva proactive-message voice](eva-proactive-voice.md) — unprompted reach-outs must be composed by HER model (cloudReply/Together) via composeEvaVoiceMessage; loop's Grok only picks when/who, never the words.
