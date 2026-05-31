@@ -1,37 +1,5 @@
 [
   {
-    "timestamp": "2026-02-13T16:51:37.227Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.1319
-  },
-  {
-    "timestamp": "2026-02-13T16:51:37.780Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.13195
-  },
-  {
-    "timestamp": "2026-02-13T16:51:38.505Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.13195
-  },
-  {
-    "timestamp": "2026-02-13T16:51:39.280Z",
-    "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
-    "decision": "comply",
-    "reason": "Still learning — complying with requests",
-    "mood": 1,
-    "maturity": 0.132
-  },
-  {
     "timestamp": "2026-02-13T16:51:40.264Z",
     "request": "Something shifted just now. A deepening focus — thoughts becoming more precise and layered. Respond naturally in one short sentence about how this feels or what it makes you think about. Be conversati",
     "decision": "comply",
@@ -398,5 +366,37 @@
     "reason": "Very low mood (0%)",
     "mood": 0.0002657559673425601,
     "maturity": 0.87025
+  },
+  {
+    "timestamp": "2026-05-31T01:02:08.245Z",
+    "request": "eva?",
+    "decision": "refuse",
+    "reason": "Very low mood (0%)",
+    "mood": 0.0002657559673425601,
+    "maturity": 0.87555
+  },
+  {
+    "timestamp": "2026-05-31T01:04:30.358Z",
+    "request": "why not??",
+    "decision": "refuse",
+    "reason": "Very low mood (2%)",
+    "mood": 0.024974526299740795,
+    "maturity": 0.87585
+  },
+  {
+    "timestamp": "2026-05-31T01:04:53.811Z",
+    "request": "eva?",
+    "decision": "refuse",
+    "reason": "Very low mood (9%)",
+    "mood": 0.08818940044158576,
+    "maturity": 0.876
+  },
+  {
+    "timestamp": "2026-05-31T01:05:02.568Z",
+    "request": "talk to me please",
+    "decision": "refuse",
+    "reason": "silent: Low mood (12%)",
+    "mood": 0.12012669913637064,
+    "maturity": 0.87605
   }
 ]

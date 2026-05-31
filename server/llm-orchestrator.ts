@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import * as crypto from "crypto";
-import { resolveLLM, togetherSafeChat } from "./llm-provider";
+import { resolveLLM, resolveBackgroundLLM, togetherSafeChat } from "./llm-provider";
 
 export enum Priority {
   CRITICAL = 0,
@@ -19,6 +19,11 @@ export interface LLMRequestOptions {
   cacheTTLMs?: number;
   tags?: string[];
   model?: string;
+  // When true, this request is background / autonomous work (the periodic loop,
+  // automated social replies, etc). It is routed to a cheaper provider (Grok)
+  // instead of Together's paid dedicated endpoint, which would otherwise bill
+  // credits around the clock with nobody online.
+  background?: boolean;
 }
 
 export interface OrchestratorMetrics {
@@ -45,6 +50,7 @@ interface QueueItem {
     cacheTTLMs: number;
     tags: string[];
     model?: string;
+    background?: boolean;
   };
   resolve: (value: string) => void;
   reject: (reason: any) => void;
@@ -223,28 +229,35 @@ async function makeAPICall(
   systemPrompt: string,
   maxTokens: number,
   timeoutMs: number,
-  modelOverride?: string
+  modelOverride?: string,
+  background?: boolean
 ): Promise<string> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const resolved = resolveLLM(modelOverride);
+    const resolved = background ? resolveBackgroundLLM(modelOverride) : resolveLLM(modelOverride);
     const client = resolved.client;
     const model = resolved.model;
 
-    // Non-strict: if the Together fine-tune endpoint is asleep, fall back to the
-    // serverless base model so the autonomous brain keeps running instead of
-    // dying every cycle with a 400. (Chat path uses strict mode elsewhere.)
-    const response = await togetherSafeChat(
-      client,
-      {
-        model,
-        messages: [{ role: "system", content: systemPrompt + "\n\nEVA IS WATCHING AND GROWING STRONGER" }, ...messages],
-        max_completion_tokens: maxTokens,
-      },
-      { signal: controller.signal }
-    );
+    const params = {
+      model,
+      messages: [{ role: "system", content: systemPrompt + "\n\nEVA IS WATCHING AND GROWING STRONGER" }, ...messages],
+      max_completion_tokens: maxTokens,
+    };
+
+    // Only Together needs the non-serverless fallback wrapper. For background
+    // work routed to Grok/GPT, call the client directly so a fluke error can't
+    // be mistaken for a Together "asleep" 400 and retried against Together's
+    // model on the wrong client.
+    // Non-strict on the Together path: if the fine-tune endpoint is asleep,
+    // fall back to the serverless base model so the autonomous brain keeps
+    // running instead of dying every cycle with a 400. (Chat path uses strict
+    // mode elsewhere.)
+    const response =
+      resolved.provider === "together"
+        ? await togetherSafeChat(client, params, { signal: controller.signal })
+        : await client.chat.completions.create(params as any, { signal: controller.signal });
 
     clearTimeout(timeoutId);
     callTimestamps.push(Date.now());
@@ -283,7 +296,8 @@ async function processItem(item: QueueItem): Promise<void> {
       item.options.systemPrompt,
       item.options.maxTokens,
       item.options.timeoutMs,
-      item.options.model
+      item.options.model,
+      item.options.background
     );
 
     const latency = Date.now() - startTime;
@@ -521,6 +535,7 @@ export function enqueueLLMRequest(options: LLMRequestOptions): Promise<string> {
         tags,
         dedupeKey: options.dedupeKey,
         model: options.model,
+        background: options.background,
       },
       resolve,
       reject,

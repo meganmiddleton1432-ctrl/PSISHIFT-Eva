@@ -60,6 +60,26 @@ export function resolveModel(requestedModel?: string): string {
   return requestedModel || (useGrok() ? "grok-4-1-fast" : "gpt-4o-mini");
 }
 
+// Provider for background / autonomous work (the periodic loop, automated
+// social-media replies, and similar). These run on a timer with nobody online,
+// so routing them to Together's dedicated fine-tune endpoint quietly burns paid
+// credits around the clock. Force them onto a cheaper provider instead (Grok
+// first, then GPT), and never Together. Together stays reserved for user-facing
+// chat where Eva's trained voice actually matters.
+export function resolveBackgroundLLM(
+  requestedModel?: string,
+): { client: OpenAI; model: string; provider: "together" | "grok" | "gpt" } {
+  if (process.env.XAI_API_KEY) {
+    return { client: getXaiClient(), model: requestedModel || "grok-4-1-fast", provider: "grok" };
+  }
+  if (process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
+    return { client: getGptClient(), model: requestedModel || "gpt-4o-mini", provider: "gpt" };
+  }
+  // No alternative provider configured, so fall back to normal resolution and
+  // let the loop keep using whatever resolveLLM would pick.
+  return resolveLLM(requestedModel);
+}
+
 // Together returns 400 "non-serverless model... create a dedicated endpoint"
 // when a fine-tune isn't deployed live. Detect that and fall back to a known
 // serverless base model so chat / autonomous-agent loops keep working.

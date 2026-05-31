@@ -75,6 +75,7 @@ async function generateReply(context: 'dm' | 'comment', username: string, messag
       messages,
       systemPrompt: prompt,
       priority: Priority.MEDIUM,
+      background: true,
     });
     const cleaned = reply.replace(/^["']|["']$/g, '').trim();
     if (context === 'comment' && cleaned.length > 300) {

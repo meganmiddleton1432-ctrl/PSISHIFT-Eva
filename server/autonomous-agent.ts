@@ -855,6 +855,7 @@ Active goals: ${context.activeGoals.slice(0, 3).map(g => g.description).join('; 
         messages: [{ role: 'user', content: `Reflect on: ${topic}` }],
         systemPrompt: reflectionPrompt,
         priority: Priority.HIGH,
+        background: true,
       });
       
       await storeMemory({
@@ -7381,6 +7382,7 @@ export async function runAgenticLoop(
         messages: conversationHistory,
         systemPrompt: systemPrompt,
         priority: Priority.HIGH,
+        background: true,
       });
       conversationHistory.push({ role: 'assistant', content: response });
       
