@@ -764,12 +764,13 @@
   },
   {
     "name": "post_to_discord_no_webhook",
-    "description": "Post a message to Discord without using a webhook",
+    "description": "Post a message to Discord using bot token and channel ID directly without webhook",
     "parameters": {},
-    "code": "const message = __params.message; const title = __params.title || ''; const channel_id = 'your_channel_id_here'; // Replace with the actual channel ID\n\n// Use the http_request tool to send a POST request to the Discord API\nhttp_request({\n  url: 'https://discord.com/api/v10/channels/' + channel_id + '/messages',\n  method: 'POST',\n  headers: {\n    'Authorization': 'Bot your_bot_token_here', // Replace with your bot token\n    'Content-Type': 'application/json'\n  },\n  body: JSON.stringify({\n    content: message,\n    embeds: [{\n      title: title\n    }]\n  })\n});",
-    "language": "javascript",
+    "code": "const { Client, GatewayIntentBits } = require('discord.js'); async function post(message, token, channelId) { const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages] }); await client.login(token); const channel = await client.channels.fetch(channelId); await channel.send(message); client.destroy(); return 'Posted successfully'; } console.log(JSON.stringify({result: await post(__params.message, __params.token, __params.channelId)}));",
+    "language": "typescript",
     "createdAt": "2026-05-30T17:53:59.307Z",
-    "version": 1,
+    "updatedAt": "2026-05-31T02:59:54.070Z",
+    "version": 2,
     "author": "Eva"
   }
 ]

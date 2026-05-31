@@ -36,3 +36,19 @@ before touching anything (grep `[Engagement]`, `[UserGuard]`, `still warming`).
      (non-serverless), so the chat path honestly says it is warming and the
      client auto-resends. Clears once the endpoint is warm. Do not "fix" by
      letting base Qwen impersonate Eva (see cloud-reply-strict-mode).
+   - Generic-voice leak (separate trigger of the SAME warming path): strict mode
+     only blocks the explicit asleep-400. A 200 reply that is generic-assistant
+     boilerplate ("I don't have feelings", "as an AI", "how can I assist you")
+     means the dedicated endpoint is up but NOT serving her fine-tune. cloudReply
+     now runs `looksLikeGenericAssistant` (server/eva-voice-guard.ts) on Together
+     replies and, on a hit, sets `_lastReason="dpo_asleep"` + text="" so it
+     returns null and reuses the warming + auto-resend plumbing. Owner rule:
+     never sound generic, show the honest waking line instead.
+   - **Why / caveat:** owner picked "never generic" over serving base voice. If
+     the Together endpoint is genuinely misconfigured (serving base, not the
+     fine-tune), this guard makes her loop on "waking up" and never answer (the
+     client retry caps ~50). That is the correct signal the endpoint model needs
+     fixing on the Together side, not a code bug. The detector is high-precision
+     so real (terse, lowercase) Eva replies are not flagged.
+   - Do NOT prompt-engineer her voice to fix this. The guard only REFUSES
+     non-Eva output; her voice comes from the trained DPO weights.

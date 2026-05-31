@@ -4714,9 +4714,11 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }
     console.log(`[Chat] Credit check passed, ${Date.now() - startMs}ms`);
 
-    // Head start: kick Eva's dedicated endpoint awake now (non-blocking) so it
-    // warms in parallel with the session / cognitive work below. We wait for it
-    // to be ready just before generating the reply.
+    // Head start: now that the caller is credit-eligible, kick Eva's dedicated
+    // endpoint awake (non-blocking) so the cold start runs in parallel with the
+    // session / cognitive work below. Deliberately AFTER the credit check so a
+    // no-credit (402) caller can't repeatedly start the paid GPU for free. We
+    // wait for it to be ready just before generating the reply.
     if (togetherActive) {
       import('./together-endpoint-keeper')
         .then(({ wakeEvaEndpoint }) => wakeEvaEndpoint())

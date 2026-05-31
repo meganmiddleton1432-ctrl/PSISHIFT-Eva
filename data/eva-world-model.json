@@ -1,27 +1,27 @@
 {
   "entities": [
     {
-      "id": "1d08410c-4e42-47bf-9e94-7edf68391912",
-      "name": "rlly",
+      "id": "091e8358-1875-4252-8c61-d955c4fca85c",
+      "name": "try",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.44000000000000006
+        "confidence": 0.52
       },
-      "created": 1780186336671,
-      "lastUpdated": 1780186336671,
+      "created": 1780196535542,
+      "lastUpdated": 1780196535542,
       "salience": 0.5
     },
     {
-      "id": "ddeb3599-ac70-4137-8991-f73a2d3b721c",
-      "name": "sorry",
+      "id": "618b89de-a831-4f01-b695-ec557727986a",
+      "name": "purchase",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.44000000000000006
+        "confidence": 0.52
       },
-      "created": 1780186336671,
-      "lastUpdated": 1780186336671,
+      "created": 1780196535542,
+      "lastUpdated": 1780196535542,
       "salience": 0.5
     }
   ],
@@ -30,6 +30,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1780185034004,
+  "lastConsolidation": 1780195745731,
   "totalObservations": 2
 }

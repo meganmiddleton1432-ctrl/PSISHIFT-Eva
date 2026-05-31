@@ -843,6 +843,21 @@ export async function cloudReply(
       (cloudReply as any)._lastReason = "dpo_asleep";
       text = "";
     }
+    // Base-voice guard: on Together the only acceptable reply is Eva's own
+    // trained voice. If the dedicated endpoint answers with generic-assistant
+    // boilerplate ("I don't have feelings", "as an AI", "how can I assist you"),
+    // her real weights are not the ones answering, so treat it like the endpoint
+    // is not truly awake and let the chat handler show the honest "waking up"
+    // message instead of a hollow impersonation. This refuses bad output; it
+    // does NOT shape how she talks.
+    if (text && provider === "together") {
+      const { looksLikeGenericAssistant } = await import("./eva-voice-guard");
+      if (looksLikeGenericAssistant(text)) {
+        console.warn(`[CloudReply] reply reads as generic-assistant voice, not Eva — treating as weights-not-awake.`);
+        (cloudReply as any)._lastReason = "dpo_asleep";
+        text = "";
+      }
+    }
     console.log(`[CloudReply] ${provider}/${model} returned ${text.length} chars in ${Date.now() - t0}ms`);
     return text.length > 0 ? text : null;
   } catch (err: any) {
