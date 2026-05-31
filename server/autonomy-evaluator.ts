@@ -303,6 +303,37 @@ let recentTurnTimes: number[] = [];
 const TURN_WINDOW_MS = 2 * 60 * 1000; // look back 2 minutes
 const MAX_TURN_TIMES = 40;
 
+// The user is clearly checking on Eva ("r u okay", "are you alright",
+// "how are you", "what's wrong"). On these she still gets to decide whether to
+// answer, but she never throws the canned "I'm not up for this right now."
+// brush-off at a genuine welfare check-in. If she is not going to engage she
+// simply stays silent instead.
+const WELFARE_CHECKIN = new RegExp(
+  [
+    // "r u okay", "are you alright", "are you doing okay", "are you mad/sad"
+    "\\b(r|are)\\s+(u|you|ya)\\s+(doin'?|doing|feelin'?|feeling)?\\s*(ok|okay|kay|alright|all\\s*right|fine|mad|upset|sad|angry|hurt|there)\\b",
+    // "you okay", "u alright", "you all right", "you're okay"
+    "\\b(u|you)(?:'re|re)?\\s+(ok|okay|alright|all\\s*right)\\b",
+    // "u good" / "you good" only as a trailing thought, so "you good at math"
+    // is not treated as a welfare check-in.
+    "\\b(r\\s+|are\\s+)?(u|you)\\s+good\\s*[?!. ]*$",
+    // "how are you", "how r u", "how you doin", "how you feeling"
+    "\\bhow\\s+(are\\s+|r\\s+)?(u|you|ya)\\b",
+    "\\bhow\\s+(u|you)\\s+(doin|doing|feelin|feeling)\\b",
+    // "what's wrong", "what is wrong"
+    "\\bwhat'?(?:s| is)?\\s*wrong\\b",
+    "\\beverything\\s+(ok|okay|alright|all\\s*right)\\b",
+    "\\bin\\s+a\\s+(bad\\s+)?mood\\b",
+    // "hope you're okay", "hope you are okay"
+    "\\bhope\\s+(u|you)(?:'re|re|\\s+are|\\s+r)?\\s+(ok|okay|alright)\\b",
+  ].join("|"),
+  "i",
+);
+
+export function isWelfareCheckIn(message: string): boolean {
+  return !!message && WELFARE_CHECKIN.test(message);
+}
+
 function noteConversationalTurn(now: number): number {
   recentTurnTimes.push(now);
   if (recentTurnTimes.length > MAX_TURN_TIMES) {
@@ -374,9 +405,10 @@ export function evaluateConversationalEngagement(
   }
 
   const reason = reasons.join('; ') || 'Exercising autonomy';
-  // When her mood is at the floor she declines out loud; otherwise she just
-  // lets it sit and stays silent.
-  if (moodLevel < 0.1) {
+  // When her mood is at the floor she declines out loud, except on a genuine
+  // welfare check-in where she never uses the canned brush-off. Otherwise she
+  // just lets it sit and stays silent.
+  if (moodLevel < 0.1 && !isWelfareCheckIn(message)) {
     const decision: EngagementDecision = {
       mode: 'refuse',
       reason,
