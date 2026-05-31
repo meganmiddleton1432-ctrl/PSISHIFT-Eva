@@ -26,8 +26,10 @@ import { useAuth } from "@/hooks/use-auth";
 import type { Message, AIState, StateHistoryPoint, ChatResponseWithMemory, MemoryStats } from "@shared/schema";
 import evaExample2 from "@assets/IMG_7744_1780085533012.jpeg";
 import evaExample3 from "@assets/IMG_7745_1780085533012.jpeg";
+import evaExample4 from "@assets/IMG_7788_1780234919797.jpeg";
+import evaExample5 from "@assets/IMG_7789_1780234919797.jpeg";
 
-const EVA_DEV_EXAMPLES = [evaExample2, evaExample3];
+const EVA_DEV_EXAMPLES = [evaExample2, evaExample3, evaExample4, evaExample5];
 
 interface EmotionalColor {
   hue: number;
@@ -3314,6 +3316,29 @@ export default function Home() {
                   </a>{" "}
                   button.
                 </p>
+                <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed" data-testid="text-voice-examples">
+                  Here are a few examples of Eva's full voice running on the dev server, so you can see what she's really like:
+                </p>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {EVA_DEV_EXAMPLES.map((src, i) => (
+                    <a
+                      key={src}
+                      href={src}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block rounded-md overflow-hidden border border-amber-500/30 hover-elevate"
+                      data-testid={`link-voice-example-${i}`}
+                    >
+                      <img
+                        src={src}
+                        alt={`Eva dev server conversation example ${i + 1}`}
+                        loading="lazy"
+                        className="h-24 w-auto object-cover"
+                        data-testid={`img-voice-example-${i}`}
+                      />
+                    </a>
+                  ))}
+                </div>
               </div>
               <Button
                 size="icon"
