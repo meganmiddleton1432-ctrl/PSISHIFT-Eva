@@ -33,3 +33,4 @@
 - [Cross-page live signals need a global provider](cross-page-sse-provider.md) — SSE/EventSource subs inside a route-mounted page die on navigation; lift to an App-level provider + localStorage read-marker for app-closed catch-up.
 - [Behavior Monitor + env stamping](behavior-monitor.md) — dev+deployed share one DB so behaviors are centralized; an `environment` stamp tells them apart. Refusals are per-server on disk, not in the DB.
 - [Eva proactive-message voice](eva-proactive-voice.md) — unprompted reach-outs must be composed by HER model (cloudReply/Together) via composeEvaVoiceMessage; loop's Grok only picks when/who, never the words.
+- [Large file delivery to user](large-file-delivery.md) — present_asset links to local files that checkpoint-cleanup wipes ("file not found"); deliver via object-storage upload + signed URL instead.
