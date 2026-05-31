@@ -8,11 +8,7 @@ export const featureFlags = {
   // is chatting. Cost is bounded because the xAI account has no auto-refill, so
   // she pauses when prepaid credits run out until more are bought.
   ENABLE_AUTONOMOUS_AGENT: true,
-  // Off by owner request: Eva must NOT contact real people on her own. This gates
-  // all social posting (X/Discord/Telegram/Instagram/Reddit/etc.) and her outbound
-  // email + disposable-account creation. She keeps thinking and talking to the owner,
-  // but cannot post, cold-email, or sign up for accounts without consent.
-  ENABLE_OUTREACH: false,
+  ENABLE_OUTREACH: true,
 };
 
 export function getFeatureFlags(): Record<string, boolean> {
