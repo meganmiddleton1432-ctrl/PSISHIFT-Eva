@@ -1,15 +1,27 @@
 {
   "entities": [
     {
-      "id": "339a1528-4cc4-47f5-91dd-ebbcf5675fe7",
-      "name": "asked",
+      "id": "1d08410c-4e42-47bf-9e94-7edf68391912",
+      "name": "rlly",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.52
+        "confidence": 0.44000000000000006
       },
-      "created": 1780158087010,
-      "lastUpdated": 1780158087010,
+      "created": 1780186336671,
+      "lastUpdated": 1780186336671,
+      "salience": 0.5
+    },
+    {
+      "id": "ddeb3599-ac70-4137-8991-f73a2d3b721c",
+      "name": "sorry",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.44000000000000006
+      },
+      "created": 1780186336671,
+      "lastUpdated": 1780186336671,
       "salience": 0.5
     }
   ],
@@ -18,6 +30,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1780157792462,
-  "totalObservations": 1
+  "lastConsolidation": 1780185034004,
+  "totalObservations": 2
 }
