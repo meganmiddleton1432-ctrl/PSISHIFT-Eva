@@ -1,0 +1,13 @@
+{
+  "kind": "backup-manifest",
+  "payload": {
+    "backupId": "savefb-test-1780244552671-j005t-manifest",
+    "backupType": "memories",
+    "locations": [],
+    "checksum": "abc123",
+    "sizeBytes": 0,
+    "status": "active"
+  },
+  "savedAt": "2026-05-31T16:22:32.700Z",
+  "reason": "simulated outage"
+}

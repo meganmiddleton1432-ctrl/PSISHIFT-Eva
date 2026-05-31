@@ -1,0 +1,15 @@
+{
+  "kind": "action",
+  "payload": {
+    "actionType": "reflect",
+    "description": "savefb-test-1780244811330-smwf4-action",
+    "toolUsed": null,
+    "input": {},
+    "output": {},
+    "success": true,
+    "triggeredBy": "autonomous",
+    "environment": "dev"
+  },
+  "savedAt": "2026-05-31T16:26:53.931Z",
+  "reason": "simulated outage"
+}

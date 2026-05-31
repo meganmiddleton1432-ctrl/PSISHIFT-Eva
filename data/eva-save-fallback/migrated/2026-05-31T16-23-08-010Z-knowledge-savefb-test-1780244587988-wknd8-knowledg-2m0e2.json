@@ -1,0 +1,14 @@
+{
+  "kind": "knowledge",
+  "payload": {
+    "source": "web",
+    "sourceUrl": null,
+    "title": "savefb-test-1780244587988-wknd8-knowledge",
+    "content": "body",
+    "topics": [],
+    "confidence": 0.5,
+    "useCount": 0
+  },
+  "savedAt": "2026-05-31T16:23:08.010Z",
+  "reason": "simulated outage"
+}

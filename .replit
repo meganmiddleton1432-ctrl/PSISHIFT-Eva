@@ -34,6 +34,10 @@ args = "Start application"
 task = "workflow.run"
 args = "save-fallback-test"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "upload-backup"
+
 [[workflows.workflow]]
 name = "Start application"
 author = "agent"
@@ -53,6 +57,17 @@ args = "npx vitest run --config vitest.config.server.ts server/tests/save-fallba
 
 [workflows.workflow.metadata]
 isValidation = true
+
+[[workflows.workflow]]
+name = "upload-backup"
+author = "agent"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "node .runtmp/upload-backup.mjs"
 
 [agent]
 integrations = ["javascript_xai:1.0.0", "javascript_openai_ai_integrations:2.0.0", "javascript_log_in_with_replit:2.0.0", "javascript_paypal:1.0.0", "javascript_object_storage:2.0.0"]
