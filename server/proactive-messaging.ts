@@ -23,26 +23,39 @@ import { saveWithFallback } from './save-fallback';
 
 // ---------------------------------------------------------------------------
 // On/off flag (owner-controlled). Defaults ON when unset so the feature works
-// out of the box; a transient DB read failure also defaults to ON so a blip
-// never silently mutes Eva.
+// out of the box. A transient DB read failure never flips the setting: we keep
+// the last known value, and fail closed (OFF) if we have never read one, so a
+// disabled owner setting is always honored.
 // ---------------------------------------------------------------------------
 const PROACTIVE_KEY = 'eva_proactive_messaging';
+// Last value we successfully read or wrote, plus when. Used so a transient DB
+// read failure does not silently flip the owner's setting. We never cache a
+// guessed value: on error we fall back to the last KNOWN value, and if we have
+// never had one we fail closed (treat as OFF) so a disabled setting is honored.
 let cachedEnabled: boolean | null = null;
+let cachedAt = 0;
+const CACHE_TTL_MS = 5000;
 
 // Owner (admin) user ids. Kept in sync with ADMIN_USER_IDS in server/routes.ts.
 // Used so Eva can address "owner" as a recipient.
 export const OWNER_USER_IDS = ["15734238", "4770b64a-6f4a-4741-a8f7-e463696f7900", "6419b5f9-3a0e-42e1-90d0-ed004b38bc3e"];
 
 export async function isProactiveEnabled(): Promise<boolean> {
-  if (cachedEnabled !== null) return cachedEnabled;
+  if (cachedEnabled !== null && (Date.now() - cachedAt) < CACHE_TTL_MS) {
+    return cachedEnabled;
+  }
   try {
     const [row] = await db.select().from(systemConfigTable)
       .where(eq(systemConfigTable.key, PROACTIVE_KEY));
+    // Unset defaults ON (feature works out of the box); an explicit row wins.
     cachedEnabled = row ? row.value === true : true;
+    cachedAt = Date.now();
     return cachedEnabled;
   } catch {
-    cachedEnabled = true;
-    return true;
+    // Fail closed: never guess ON on error. Use the last known value if we have
+    // one (do NOT refresh its timestamp, so we keep retrying the DB), otherwise
+    // treat as OFF so an owner who disabled messaging is always honored.
+    return cachedEnabled ?? false;
   }
 }
 
@@ -54,6 +67,7 @@ export async function setProactiveEnabled(on: boolean): Promise<void> {
       set: { value: on, updatedAt: new Date() },
     });
   cachedEnabled = on;
+  cachedAt = Date.now();
 }
 
 // ---------------------------------------------------------------------------
@@ -218,7 +232,10 @@ export async function deliverProactiveMessage(opts: {
   const liveClients = pushToSession(sessionId, {
     type: 'eva-message',
     message: {
-      id: messageId ? `assistant-${messageId}` : `eva-proactive-${crypto.randomUUID()}`,
+      // Match the id format /api/state uses for DB-loaded rows (String(dbId)),
+      // so a live SSE message and the same message after a reload dedup cleanly
+      // on the client. Only fall back to a synthetic id when there is no dbId.
+      id: messageId ? messageId : `eva-proactive-${crypto.randomUUID()}`,
       role: 'assistant',
       content,
       timestamp: Date.now(),
