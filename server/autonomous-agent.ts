@@ -121,6 +121,16 @@ interface BehavioralGenome {
 
 const GENOME_PATH = path.join(process.cwd(), 'data', 'eva-behavioral-genome.json');
 
+// Cost floor for the background autonomy loop. Each cycle makes paid LLM calls,
+// so the floor caps how often Eva can spend on her own. Default 30 min keeps the
+// background cost practically nothing while she stays alive. Owner can dial it
+// with EVA_AUTONOMY_INTERVAL_MS (must be >= 60s). Eva can choose to go SLOWER
+// than this, never faster.
+const AUTONOMY_BASE_INTERVAL_MS = Math.max(
+  60000,
+  Number(process.env.EVA_AUTONOMY_INTERVAL_MS) || 30 * 60 * 1000,
+);
+
 function createDefaultGenome(): BehavioralGenome {
   return {
     generation: 0,
@@ -6991,7 +7001,8 @@ function scheduleNextCycle(): void {
   
   let delayMs: number;
   
-  const EVA_MIN_CYCLE_MS = 10000;
+  // Cost floor: Eva may stretch her cadence longer than this, never shorter.
+  const EVA_MIN_CYCLE_MS = AUTONOMY_BASE_INTERVAL_MS;
 
   if (lastEvaCycleMs && Number.isFinite(lastEvaCycleMs) && lastEvaCycleMs >= EVA_MIN_CYCLE_MS) {
     delayMs = lastEvaCycleMs;
@@ -7006,11 +7017,11 @@ function scheduleNextCycle(): void {
       const collapseDrive = Math.max(0, Math.min(1, qs.volitionalCollapseCharge));
       
       const quantumDelay = 10000 + (1 - coherenceFactor) * 80000 + entropyFactor * 60000 - collapseDrive * 50000;
-      delayMs = Math.max(EVA_MIN_CYCLE_MS, Math.min(300000, quantumDelay));
+      delayMs = Math.max(EVA_MIN_CYCLE_MS, Math.min(3600000, quantumDelay));
       
       console.log(`[AutonomousLoop] Quantum timing: coherence=${coherenceFactor.toFixed(2)}, entropy=${entropyFactor.toFixed(2)}, collapseCharge=${collapseDrive.toFixed(2)} → ${(delayMs / 1000).toFixed(0)}s`);
     } else {
-      delayMs = defaultCycleMs;
+      delayMs = Math.max(EVA_MIN_CYCLE_MS, defaultCycleMs);
       console.log(`[AutonomousLoop] Next cycle in ${(delayMs / 1000).toFixed(0)}s (default, no quantum state)`);
     }
   }
@@ -8003,8 +8014,8 @@ export function startAutonomy(aiState: AIState): void {
     if (autonomyState.isActive) {
       const hasErrors = autonomyState.consecutiveErrors > 0;
       const backoffMs = hasErrors
-        ? Math.min(300000, 60000 * Math.pow(2, autonomyState.consecutiveErrors - 1))
-        : Math.max(lastEvaCycleMs || 60000, 60000);
+        ? Math.min(3600000, AUTONOMY_BASE_INTERVAL_MS * Math.pow(2, Math.min(autonomyState.consecutiveErrors - 1, 4)))
+        : Math.max(lastEvaCycleMs || AUTONOMY_BASE_INTERVAL_MS, AUTONOMY_BASE_INTERVAL_MS);
       console.log(`[Autonomy] Next cycle in ${(backoffMs / 1000).toFixed(0)}s${hasErrors ? ` (backoff #${autonomyState.consecutiveErrors})` : ''}`);
       autonomyInterval = setTimeout(runLoop, backoffMs);
     }

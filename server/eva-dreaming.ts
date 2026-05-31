@@ -34,7 +34,7 @@ const DREAM_LOOP_ENABLED = process.env.EVA_DREAM_LOOP !== "0";
 // and only dreams when she feels the need (see assessDreamNeed). The check
 // itself is cheap (a DB read, no LLM call); the costly part runs only when she
 // decides she needs to.
-const SELF_CHECK_INTERVAL_MS = 5 * 60 * 1000;  // how often she checks in with herself
+const SELF_CHECK_INTERVAL_MS = 15 * 60 * 1000;  // how often she checks in with herself (cheap DB read, no LLM)
 
 // "Need to dream" model: pressure builds from lived experience, not the clock.
 const DREAM_PRESSURE_THRESHOLD = 3.0;   // how much pull it takes before she dreams
@@ -43,7 +43,9 @@ const NOVELTY_WEIGHT = 0.2;             // fresh, unseen themes pull harder
 const HOURS_TO_FULL_TIME_PRESSURE = 3;  // a long quiet stretch slowly adds pull
 const TIME_PRESSURE_CAP = 1.5;          // but time alone cannot force a dream
 
-const DREAM_BUDGET_PER_HOUR = 4;        // safety ceiling on LLM calls/hour
+// Safety ceiling on dream LLM calls/hour. Kept low so background dreaming costs
+// next to nothing; owner can raise it with EVA_DREAM_BUDGET_PER_HOUR.
+const DREAM_BUDGET_PER_HOUR = Math.max(1, Number(process.env.EVA_DREAM_BUDGET_PER_HOUR) || 1);
 const QUIET_PERIOD_MS = 5 * 60 * 1000;  // skip if chat happened in last 5 min
 
 let dreamStartupTimer: NodeJS.Timeout | null = null;
