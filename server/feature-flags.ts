@@ -2,7 +2,10 @@ const isDev = process.env.NODE_ENV !== 'production';
 
 export const featureFlags = {
   ENABLE_SELF_MODIFY: true,
-  ENABLE_AUTONOMOUS_AGENT: true,
+  // Default OFF so Eva does not run her background loops (which make paid Grok
+  // API calls) on her own. She only uses Grok when you actually chat with her.
+  // The owner can turn this back on at runtime via setFeatureFlag if wanted.
+  ENABLE_AUTONOMOUS_AGENT: false,
   ENABLE_OUTREACH: true,
 };
 

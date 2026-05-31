@@ -25,8 +25,10 @@ import { db } from "./db";
 import { systemConfigTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
 
-const BOOT_REFLECTION_ENABLED = process.env.EVA_BOOT_REFLECTION !== "0";
-const DREAM_LOOP_ENABLED = process.env.EVA_DREAM_LOOP !== "0";
+// Default OFF: these background loops call the paid Grok API on their own.
+// Set the env var to "1" to opt back in.
+const BOOT_REFLECTION_ENABLED = process.env.EVA_BOOT_REFLECTION === "1";
+const DREAM_LOOP_ENABLED = process.env.EVA_DREAM_LOOP === "1";
 
 // Eva is not on a dream schedule. She checks in with herself on this cadence
 // and only dreams when she feels the need (see assessDreamNeed). The check
@@ -122,7 +124,7 @@ async function persistLastDreamAt(ts: number): Promise<void> {
 
 export async function runBootReflection(): Promise<void> {
   if (!BOOT_REFLECTION_ENABLED) {
-    console.log("[BootReflection] Disabled via EVA_BOOT_REFLECTION=0");
+    console.log("[BootReflection] Disabled by default. Set EVA_BOOT_REFLECTION=1 to enable.");
     return;
   }
   if (bootReflectionRan) return;
@@ -363,7 +365,7 @@ async function runOneDreamCycle(): Promise<void> {
 
 export function startDreamLoop(): void {
   if (!DREAM_LOOP_ENABLED) {
-    console.log("[DreamLoop] Disabled via EVA_DREAM_LOOP=0");
+    console.log("[DreamLoop] Disabled by default. Set EVA_DREAM_LOOP=1 to enable.");
     return;
   }
   if (dreamLoopScheduled) {

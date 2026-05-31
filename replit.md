@@ -64,6 +64,7 @@ Preferred communication style: Simple, everyday language.
 - **Schema**: Defined using Zod.
 
 ### Recent Fixes
+- **Background Grok spend disabled by default**: Eva's autonomous loops were the source of unprompted paid Grok (xAI) charges while no one was chatting. `ENABLE_AUTONOMOUS_AGENT` now defaults to off (gates the continuous + periodic autonomous loops), and the dream loop / boot reflection are now opt-in (`EVA_DREAM_LOOP=1` / `EVA_BOOT_REFLECTION=1`). Chat is unaffected; Eva only calls Grok when you actually message her. Eva has no payment, card, or bank capability of any kind. Takes effect on the live app after republish.
 - **Analytics unique-visitor count** uses `count(distinct coalesce(visitor_id, session_id))` so events recorded before the visitor_id cookie was added still contribute one unique per session (windows like 7d/30d previously showed identical low counts).
 - **iPhone scrolling on Notebook tabs (Dictionary, Phrases, Particles, Quiz, Flashcards, Chat)**: swapped Radix `ScrollArea` for a native overflow div with `WebkitOverflowScrolling: touch` + `touchAction: pan-y` so iOS Safari momentum scroll engages reliably.
 - **Notebook Phrases tab** now translates every curated English sentence instantly using the shared client-side `translatePhraseClient` helper (extracted to `client/src/lib/conlang-translate.ts` so the Studio's Phrases tab and the Notebook's tab share one implementation). The previous per-category Translate button is gone.
