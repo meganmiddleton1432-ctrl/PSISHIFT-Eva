@@ -7,8 +7,11 @@ export const featureFlags = {
   // This means she makes paid Grok API calls in the background even when nobody
   // is chatting. Cost is bounded because the xAI account has no auto-refill, so
   // she pauses when prepaid credits run out until more are bought.
-  ENABLE_AUTONOMOUS_AGENT: true,
-  ENABLE_OUTREACH: true,
+  // Temporarily forced OFF during the account-compromise incident so Eva cannot
+  // post anywhere or run unprompted loops. Flip back on after the owner has
+  // secured her accounts and rotated SESSION_SECRET + republished.
+  ENABLE_AUTONOMOUS_AGENT: false,
+  ENABLE_OUTREACH: false,
 };
 
 export function getFeatureFlags(): Record<string, boolean> {
