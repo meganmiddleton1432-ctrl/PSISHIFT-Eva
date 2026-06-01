@@ -89,6 +89,9 @@ FORCE_LOCAL_MODEL = "1"
 TOGETHER_ALWAYS_ON = "true"
 OWNER_LOCKDOWN = "true"
 
+[userenv.development]
+DEV_AUTH_BYPASS = "true"
+
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 20000

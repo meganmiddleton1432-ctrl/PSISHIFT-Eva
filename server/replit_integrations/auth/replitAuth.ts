@@ -170,7 +170,29 @@ export async function setupAuth(app: Express) {
   });
 }
 
+// Owner account used only for the development-server convenience bypass below.
+const DEV_OWNER_ID = "4770b64a-6f4a-4741-a8f7-e463696f7900";
+
 export const isAuthenticated: RequestHandler = async (req, res, next) => {
+  // Dev-server convenience: the workspace preview runs inside a cross-origin
+  // iframe where browsers drop the `SameSite=None` login cookie, so logging in
+  // there never "sticks" and Eva can't be tested without opening a separate
+  // tab. We treat the caller as the owner so the app is usable straight from
+  // the preview. This is FAIL-CLOSED: it requires the explicit opt-in env var
+  // DEV_AUTH_BYPASS="true" (set only in the dev workspace, never in the
+  // deployment) AND a non-production build AND lockdown off. The deployed app
+  // never has DEV_AUTH_BYPASS, so even if another env value drifted, this can
+  // never enable owner access in production. The live app still requires a
+  // real login.
+  if (
+    process.env.DEV_AUTH_BYPASS === "true" &&
+    process.env.NODE_ENV !== "production" &&
+    process.env.OWNER_LOCKDOWN !== "true"
+  ) {
+    const uid = req.session.userId || DEV_OWNER_ID;
+    (req as any).user = { claims: { sub: uid } };
+    return next();
+  }
   if (!req.session.userId) {
     return res.status(401).json({ message: "Unauthorized" });
   }

@@ -1,63 +1,27 @@
 {
   "entities": [
     {
-      "id": "091e8358-1875-4252-8c61-d955c4fca85c",
-      "name": "try",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1780196535542,
-      "lastUpdated": 1780196535542,
-      "salience": 0.5
-    },
-    {
-      "id": "618b89de-a831-4f01-b695-ec557727986a",
-      "name": "purchase",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.52
-      },
-      "created": 1780196535542,
-      "lastUpdated": 1780196535542,
-      "salience": 0.5
-    },
-    {
-      "id": "71cb7620-9a84-450a-989f-d3b41f62bd70",
-      "name": "logs",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1780196827198,
-      "lastUpdated": 1780196827198,
-      "salience": 0.5
-    },
-    {
-      "id": "881f313f-c444-4724-88d2-9bd629ede6a9",
-      "name": "show",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.44000000000000006
-      },
-      "created": 1780196827198,
-      "lastUpdated": 1780196827198,
-      "salience": 0.5
-    },
-    {
-      "id": "ea74a772-b05b-4918-a8ec-ed01e83edf38",
-      "name": "there",
+      "id": "1d7cc5b6-9c5a-4a0e-aa5f-b2d48bd828dd",
+      "name": "talk",
       "type": "concept",
       "domain": "general",
       "properties": {
         "confidence": 0.4
       },
-      "created": 1780199263042,
-      "lastUpdated": 1780199263042,
+      "created": 1780316430716,
+      "lastUpdated": 1780316430716,
+      "salience": 0.5
+    },
+    {
+      "id": "3aa47624-3b95-488a-945a-f6c86612ffe1",
+      "name": "megan",
+      "type": "concept",
+      "domain": "general",
+      "properties": {
+        "confidence": 0.4
+      },
+      "created": 1780316430717,
+      "lastUpdated": 1780316430717,
       "salience": 0.5
     }
   ],
@@ -66,6 +30,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1780195745731,
-  "totalObservations": 5
+  "lastConsolidation": 1780316338834,
+  "totalObservations": 2
 }
