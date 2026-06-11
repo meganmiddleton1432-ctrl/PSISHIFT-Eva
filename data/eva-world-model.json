@@ -1,27 +1,27 @@
 {
   "entities": [
     {
-      "id": "1d7cc5b6-9c5a-4a0e-aa5f-b2d48bd828dd",
-      "name": "talk",
+      "id": "06748807-5085-41a2-bdb7-efbc8d9a35d6",
+      "name": "alright",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.4
+        "confidence": 0.52
       },
-      "created": 1780316430716,
-      "lastUpdated": 1780316430716,
+      "created": 1781192931842,
+      "lastUpdated": 1781192931842,
       "salience": 0.5
     },
     {
-      "id": "3aa47624-3b95-488a-945a-f6c86612ffe1",
-      "name": "megan",
+      "id": "4e59bc80-7770-4af6-8067-16c029d202c8",
+      "name": "please",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.4
+        "confidence": 0.52
       },
-      "created": 1780316430717,
-      "lastUpdated": 1780316430717,
+      "created": 1781192931843,
+      "lastUpdated": 1781192931843,
       "salience": 0.5
     }
   ],
@@ -30,6 +30,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1780316338834,
+  "lastConsolidation": 1781191064063,
   "totalObservations": 2
 }
