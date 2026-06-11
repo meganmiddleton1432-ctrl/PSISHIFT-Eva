@@ -123,21 +123,29 @@ describe('save-fallback: simulate outage → disk → reconcile → Postgres', (
   const cases = buildCases();
   const createdFallbackFiles: string[] = [];
 
+  // Generous timeout: this is a real integration test against serverless
+  // Postgres (Neon). A fresh process pays a cold-connection wake-up cost on the
+  // first query that can exceed the default 15s, even though the work itself
+  // finishes in well under a second once the pool is warm.
   beforeAll(async () => {
     const healthy = await checkDbHealth();
     if (!healthy) throw new Error('DB not reachable; cannot run integration test');
     stashPendingFiles();
-  });
+  }, 60000);
 
   afterAll(async () => {
     for (const c of cases) {
       try { await c.cleanup(); } catch {}
     }
-    // Remove any migrated-test artifacts we produced.
+    // Remove any migrated-test artifacts we produced. Match on RUN_TAG *and* on
+    // the exact basenames we created: the reconciler keeps the original filename
+    // when it moves a file into migrated/, and some kinds (action/chat-message)
+    // don't embed RUN_TAG in that filename, so a RUN_TAG-only filter leaks them.
+    const createdBasenames = new Set(createdFallbackFiles.map((p) => path.basename(p)));
     const migratedDir = path.join(FALLBACK_DIR, 'migrated');
     if (fs.existsSync(migratedDir)) {
       for (const f of fs.readdirSync(migratedDir)) {
-        if (f.includes(RUN_TAG)) {
+        if (f.includes(RUN_TAG) || createdBasenames.has(f)) {
           try { fs.unlinkSync(path.join(migratedDir, f)); } catch {}
         }
       }
@@ -152,7 +160,7 @@ describe('save-fallback: simulate outage → disk → reconcile → Postgres', (
     }
     restorePendingFiles();
     await pool.end().catch(() => {});
-  });
+  }, 60000);
 
   it('forces each SaveKind through the disk path and reconciles it into Postgres', async () => {
     for (const c of cases) {
@@ -177,5 +185,5 @@ describe('save-fallback: simulate outage → disk → reconcile → Postgres', (
       const ok = await c.verify();
       expect(ok, `${c.kind}: row should be present in Postgres after reconcile`).toBe(true);
     }
-  });
+  }, 60000);
 });
