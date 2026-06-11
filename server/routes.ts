@@ -1544,15 +1544,27 @@ export async function registerRoutes(
     res.json(getFeatureFlags());
   });
 
-  app.get('/api/orchestrator/metrics', (_req, res) => {
-    res.json(getOrchestratorMetrics());
+  app.get('/api/orchestrator/metrics', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
+      res.json(getOrchestratorMetrics());
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
   });
 
   const ADMIN_USER_IDS = ["15734238", "4770b64a-6f4a-4741-a8f7-e463696f7900", "6419b5f9-3a0e-42e1-90d0-ed004b38bc3e"];
 
   // ---- Off-grid mode toggle (global) ----
-  app.get('/api/off-grid', async (_req, res) => {
+  app.get('/api/off-grid', isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const enabled = await getOffGridMode();
       res.json({ enabled });
     } catch (err: any) {
@@ -1577,8 +1589,16 @@ export async function registerRoutes(
     }
   });
 
-  app.get('/api/off-grid/status', (_req, res) => {
-    res.json(getLocalModelStatus());
+  app.get('/api/off-grid/status', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
+      res.json(getLocalModelStatus());
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
   });
 
   app.post('/api/off-grid/warm', isAuthenticated, async (req: any, res) => {
@@ -2324,8 +2344,12 @@ export async function registerRoutes(
     }
   });
 
-  app.get('/api/autonomy/history', (_req, res) => {
+  app.get('/api/autonomy/history', isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const log = getRefusalLog();
       res.json({ history: log });
     } catch (error: any) {
@@ -2333,8 +2357,12 @@ export async function registerRoutes(
     }
   });
 
-  app.get('/api/veil/log', (_req, res) => {
+  app.get('/api/veil/log', isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const log = getVeilLog();
       res.json({ count: log.length, log });
     } catch (error: any) {
@@ -6227,7 +6255,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
     }
   });
 
-  app.post("/api/clear-chat", async (req, res) => {
+  app.post("/api/clear-chat", isAuthenticated, async (req: any, res) => {
     const sessionId = req.headers['x-session-id'] as string || req.cookies?.sessionId;
     if (sessionId) {
       sessionChats.delete(sessionId);
@@ -6277,15 +6305,15 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
   // ============================================================================
 
   // Start neural activity
-  app.post("/api/neural/start", (req, res) => {
-    const { 
+  app.post("/api/neural/start", isAuthenticated, (req: any, res) => {
+    const {
       burstProbability = 0.1,
       cascadeDepth = 3
     } = req.body || {};
-    
+
     neuralActivityState.burstProbability = Math.max(0, Math.min(0.5, burstProbability));
     neuralActivityState.cascadeDepth = Math.max(1, Math.min(5, cascadeDepth));
-    
+
     startNeuralActivity();
     res.json({
       success: true,
@@ -6298,7 +6326,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
   });
 
   // Stop neural activity
-  app.post("/api/neural/stop", (req, res) => {
+  app.post("/api/neural/stop", isAuthenticated, (req: any, res) => {
     stopNeuralActivity();
     res.json({
       success: true,
@@ -6308,7 +6336,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
   });
 
   // Get neural activity status
-  app.get("/api/neural/status", (req, res) => {
+  app.get("/api/neural/status", isAuthenticated, (req: any, res) => {
     res.json({
       isActive: neuralActivityState.isActive,
       totalSignalsGenerated: neuralActivityState.totalSignalsGenerated,
@@ -6324,16 +6352,16 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
   });
 
   // Trigger a burst event (synchronized mass activation)
-  app.post("/api/neural/burst", (req, res) => {
+  app.post("/api/neural/burst", isAuthenticated, (req: any, res) => {
     // Temporarily increase burst probability
     const oldProb = neuralActivityState.burstProbability;
     neuralActivityState.burstProbability = 1.0; // Guaranteed burst
-    
+
     // The next tick will generate a burst, then restore
     setTimeout(() => {
       neuralActivityState.burstProbability = oldProb;
     }, 600);
-    
+
     res.json({
       success: true,
       message: "Neural burst triggered"
@@ -6363,7 +6391,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
   });
   
   // Get Eva's inner monologue (her internal thoughts)
-  app.get("/api/inner-monologue", (req, res) => {
+  app.get("/api/inner-monologue", isAuthenticated, (req: any, res) => {
     const count = parseInt(req.query.count as string) || 10;
     res.json({
       thoughts: getRecentInnerThoughts(count),
@@ -6376,7 +6404,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
   let previousAIState: AIState | undefined;
   
   // Get fixed point convergence metrics
-  app.get("/api/fixed-point", (req, res) => {
+  app.get("/api/fixed-point", isAuthenticated, (req: any, res) => {
     const metrics = calculateFixedPointMetrics(aiState, previousAIState);
     res.json({
       metrics,
@@ -6390,25 +6418,25 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
   });
   
   // Run meditation mode - evolve without external input
-  app.post("/api/meditate", async (req, res) => {
+  app.post("/api/meditate", isAuthenticated, async (req: any, res) => {
     try {
       const { iterations = 10 } = req.body;
       const cappedIterations = Math.min(Math.max(1, iterations), 50); // Cap at 50
-      
+
       console.log(`[Meditation] Starting ${cappedIterations} iterations of autonomous evolution`);
-      
+
       previousAIState = { ...aiState };
       const { state: newState, result } = runMeditation(aiState, cappedIterations);
       aiState = newState;
-      
+
       console.log(`[Meditation] Completed - reached fixed point: ${result.reachedFixedPoint}, type: ${result.fixedPointMetrics.fixedPointType}`);
-      
+
       res.json({
         success: true,
         result,
         state: exportStateForFrontend(aiState)
       });
-      
+
       saveStateToDatabase(aiState);
     } catch (error) {
       console.error("[Meditation] Error:", error);
@@ -6422,10 +6450,10 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
   });
   
   // Reset state
-  app.post("/api/reset", (req, res) => {
+  app.post("/api/reset", isAuthenticated, (req: any, res) => {
     aiState = createInitialState();
-    res.json({ 
-      success: true, 
+    res.json({
+      success: true,
       state: exportStateForFrontend(aiState),
       memoryStats: exportMemoryStats(aiState.memorySystem)
     });
@@ -6956,8 +6984,12 @@ What is your internal reaction? How does Grok's response affect your state? What
   // BLOCKCHAIN LEDGER ENDPOINTS
   // ============================================================================
 
-  app.get("/api/blockchain/stats", async (_req, res) => {
+  app.get("/api/blockchain/stats", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const stats = await getChainStats();
       res.json(stats);
     } catch (error: any) {
@@ -6965,8 +6997,12 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.get("/api/blockchain/verify", async (_req, res) => {
+  app.get("/api/blockchain/verify", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const result = await verifyChain();
       res.json(result);
     } catch (error: any) {
@@ -6974,8 +7010,12 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.get("/api/blockchain/recent", async (req, res) => {
+  app.get("/api/blockchain/recent", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const count = parseInt(req.query.count as string) || 10;
       const blocks = await getRecentBlocks(count);
       res.json({ blocks, count: blocks.length });
@@ -6984,8 +7024,12 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.get("/api/blockchain/block/:index", async (req, res) => {
+  app.get("/api/blockchain/block/:index", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const index = parseInt(req.params.index);
       if (isNaN(index)) return res.status(400).json({ error: 'Invalid block index' });
       const block = await getBlock(index);
@@ -6996,8 +7040,12 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/blockchain/archive", async (req, res) => {
+  app.post("/api/blockchain/archive", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const { dataType, data, metadata } = req.body;
       if (!dataType || !data) return res.status(400).json({ error: 'dataType and data required' });
       const block = await appendBlock(dataType, data, metadata || {});
@@ -7011,8 +7059,12 @@ What is your internal reaction? How does Grok's response affect your state? What
   // FAULT-TOLERANT BACKUP ENDPOINTS
   // ============================================================================
 
-  app.get("/api/backup/status", async (_req, res) => {
+  app.get("/api/backup/status", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const status = await getBackupStatus();
       res.json(status);
     } catch (error: any) {
@@ -7020,8 +7072,12 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/backup/full", async (_req, res) => {
+  app.post("/api/backup/full", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const result = await runFullBackup();
       res.json(result);
     } catch (error: any) {
@@ -7029,8 +7085,12 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.post("/api/backup/incremental", async (_req, res) => {
+  app.post("/api/backup/incremental", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const result = await runIncrementalBackup();
       res.json(result);
     } catch (error: any) {
@@ -7038,8 +7098,12 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.get("/api/backup/verify", async (req, res) => {
+  app.get("/api/backup/verify", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const backupId = req.query.id as string;
       const result = await verifyBackupIntegrity(backupId);
       res.json(result);
@@ -7048,8 +7112,12 @@ What is your internal reaction? How does Grok's response affect your state? What
     }
   });
 
-  app.get("/api/backup/list", async (req, res) => {
+  app.get("/api/backup/list", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const limit = parseInt(req.query.limit as string) || 20;
       const backups = await listBackups(limit);
       res.json({ backups, count: backups.length });

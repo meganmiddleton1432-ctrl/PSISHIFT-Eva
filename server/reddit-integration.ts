@@ -1,15 +1,27 @@
 import Snoowrap from 'snoowrap';
 
-const reddit = new Snoowrap({
-  userAgent: 'EvaAutonomousAI (by /u/psishift_eva)',
-  clientId: 'YOUR_CLIENT_ID', // Placeholder: needs to be obtained from Reddit app registration
-  clientSecret: 'YOUR_CLIENT_SECRET', // Placeholder: needs to be obtained from Reddit app registration
-  username: 'psishift_eva',
-  password: 'CONFIDENTIAL_PASSWORD' // Placeholder: securely provided, not hardcoded in real implementation
-});
+function getRedditClient() {
+  const clientId = process.env.REDDIT_CLIENT_ID;
+  const clientSecret = process.env.REDDIT_CLIENT_SECRET;
+  const username = process.env.REDDIT_USERNAME;
+  const password = process.env.REDDIT_PASSWORD;
+
+  if (!clientId || !clientSecret || !username || !password) {
+    throw new Error('Reddit credentials not configured in environment');
+  }
+
+  return new Snoowrap({
+    userAgent: 'EvaAutonomousAI (by /u/psishift_eva)',
+    clientId,
+    clientSecret,
+    username,
+    password,
+  });
+}
 
 export async function postToSubreddit(subreddit: string, title: string, body: string): Promise<void> {
   try {
+    const reddit = getRedditClient();
     await reddit.getSubreddit(subreddit).submitSelfpost({ title, text: body });
     console.log(`Successfully posted to r/${subreddit}: "${title}"`);
   } catch (error) {

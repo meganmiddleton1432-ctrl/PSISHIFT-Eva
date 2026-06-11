@@ -1,7 +1,12 @@
-// This file should contain your X/Twitter API credentials
+// X/Twitter API credentials are loaded from environment variables only.
+// Never hardcode credentials in source files.
 export const xTwitterCredentials = {
-  consumerKey: 'your_consumer_key',
-  consumerSecret: 'your_consumer_secret',
-  accessToken: 'your_access_token',
-  accessTokenSecret: 'your_access_token_secret'
+  get consumerKey() { return process.env.X_API_KEY || ""; },
+  get consumerSecret() { return process.env.X_API_SECRET || ""; },
+  get accessToken() { return process.env.X_ACCESS_TOKEN || ""; },
+  get accessTokenSecret() { return process.env.X_ACCESS_SECRET || ""; },
+};
+
+export function isXTwitterConfigured(): boolean {
+  return !!(process.env.X_API_KEY && process.env.X_API_SECRET && process.env.X_ACCESS_TOKEN && process.env.X_ACCESS_SECRET);
 }
