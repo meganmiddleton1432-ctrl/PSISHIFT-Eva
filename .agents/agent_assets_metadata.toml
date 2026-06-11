@@ -12,3 +12,9 @@ id = "Pp3piDwJZn7J-_eLvYA0_"
 uri = "file://export/psishift-eva-backup.tar.gz"
 type = "unspecified"
 title = "PSISHIFT-Eva — full project backup (.tar.gz)"
+
+[[outputs]]
+id = "Qh9H1aUXUK0ZVoURKVF3_"
+uri = "file://exports/nsf-phase1-q13-innovation.txt"
+type = "text"
+title = "NSF Phase 1 Q13 - Technology Innovation (2,623 chars)"
