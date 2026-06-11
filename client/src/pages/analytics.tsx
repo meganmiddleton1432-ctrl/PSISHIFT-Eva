@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { BarChart3, Users, Clock, Eye, MessageSquare, Activity, ArrowLeft, UserCheck, Globe, Smartphone } from 'lucide-react';
+import { BarChart3, Users, Clock, Eye, MessageSquare, Activity, ArrowLeft, UserCheck, Globe, Smartphone, ChevronRight } from 'lucide-react';
 import { Link } from 'wouter';
 
 type AnalyticsSummary = {
@@ -14,7 +14,7 @@ type AnalyticsSummary = {
   activeNow: number;
   uniqueVisitors: number;
   returningVisitors: number;
-  recentSessions: { sessionId: string; duration: number | null; pages: string[]; startTime: string }[];
+  recentSessions: { sessionId: string; duration: number | null; pages: string[]; startTime: string; events: { eventType: string; page: string; time: string }[] }[];
   hourlyActivity: { hour: string; count: number }[];
   referrerBreakdown: { source: string; count: number }[];
   deviceBreakdown: { device: string; count: number }[];
@@ -29,6 +29,17 @@ function formatDuration(seconds: number): string {
   return `${mins}m ${secs}s`;
 }
 
+function formatEventType(type: string): string {
+  switch (type) {
+    case 'page_view': return 'Page view';
+    case 'session_start': return 'Session start';
+    case 'session_end': return 'Session end';
+    case 'chat_message': return 'Chat message';
+    case 'interaction': return 'Interaction';
+    default: return type;
+  }
+}
+
 function formatHour(hour: string): string {
   const parts = hour.split(' ');
   if (parts.length < 2) return hour;
@@ -40,6 +51,7 @@ function formatHour(hour: string): string {
 
 export default function Analytics() {
   const [range, setRange] = useState<string>('7d');
+  const [expandedSession, setExpandedSession] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery<AnalyticsSummary>({
     queryKey: ['/api/analytics/summary', range],
@@ -78,7 +90,7 @@ export default function Analytics() {
               key={r}
               variant={range === r ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setRange(r)}
+              onClick={() => { setRange(r); setExpandedSession(null); }}
               data-testid={`button-range-${r}`}
             >
               {r}
@@ -308,16 +320,47 @@ export default function Analytics() {
                     <span>Pages</span>
                     <span>Time</span>
                   </div>
-                  {data.recentSessions.map((s, i) => (
-                    <div key={i} className="grid grid-cols-4 text-sm py-1 gap-2" data-testid={`row-session-${i}`}>
-                      <span className="font-mono text-xs">{s.sessionId}</span>
-                      <span>{s.duration != null ? formatDuration(s.duration) : 'active'}</span>
-                      <span className="truncate text-muted-foreground">{s.pages.join(', ')}</span>
-                      <span className="text-muted-foreground text-xs">
-                        {new Date(s.startTime).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                  ))}
+                  {data.recentSessions.map((s, i) => {
+                    const isOpen = expandedSession === s.sessionId;
+                    return (
+                      <div key={i}>
+                        <button
+                          type="button"
+                          onClick={() => setExpandedSession(isOpen ? null : s.sessionId)}
+                          className="w-full grid grid-cols-4 text-sm py-1 gap-2 text-left items-center rounded-md hover-elevate cursor-pointer"
+                          data-testid={`button-session-${i}`}
+                          aria-expanded={isOpen}
+                        >
+                          <span className="font-mono text-xs flex items-center gap-1">
+                            <ChevronRight className={`w-3 h-3 shrink-0 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
+                            {s.sessionId}
+                          </span>
+                          <span>{s.duration != null ? formatDuration(s.duration) : 'active'}</span>
+                          <span className="truncate text-muted-foreground">{s.pages.join(', ')}</span>
+                          <span className="text-muted-foreground text-xs">
+                            {new Date(s.startTime).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </button>
+                        {isOpen && (
+                          <div className="ml-4 my-2 border-l-2 border-muted pl-3 space-y-1" data-testid={`detail-session-${i}`}>
+                            {s.events.length === 0 ? (
+                              <p className="text-xs text-muted-foreground">No event detail recorded for this session.</p>
+                            ) : (
+                              s.events.map((e, j) => (
+                                <div key={j} className="flex items-center gap-2 text-xs" data-testid={`event-session-${i}-${j}`}>
+                                  <span className="text-muted-foreground w-20 shrink-0">
+                                    {new Date(e.time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                  </span>
+                                  <span className="font-medium w-28 shrink-0">{formatEventType(e.eventType)}</span>
+                                  <span className="font-mono text-muted-foreground truncate">{e.page}</span>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </CardContent>

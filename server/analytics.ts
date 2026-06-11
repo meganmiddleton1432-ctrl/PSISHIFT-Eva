@@ -144,13 +144,14 @@ export async function getAnalyticsSummary(range: string = '7d') {
       .orderBy(sql`count(*) desc`),
   ]);
 
-  const sessionMap = new Map<string, { duration: number | null; pages: Set<string>; startTime: Date }>();
+  const sessionMap = new Map<string, { duration: number | null; pages: Set<string>; startTime: Date; events: { eventType: string; page: string; time: Date }[] }>();
   for (const row of recentSessionsResult) {
     if (!sessionMap.has(row.sessionId)) {
-      sessionMap.set(row.sessionId, { duration: null, pages: new Set(), startTime: row.createdAt });
+      sessionMap.set(row.sessionId, { duration: null, pages: new Set(), startTime: row.createdAt, events: [] });
     }
     const entry = sessionMap.get(row.sessionId)!;
     entry.pages.add(row.page);
+    entry.events.push({ eventType: row.eventType, page: row.page, time: row.createdAt });
     if (row.eventType === 'session_end' && row.sessionDuration != null) {
       entry.duration = row.sessionDuration;
     }
@@ -166,6 +167,12 @@ export async function getAnalyticsSummary(range: string = '7d') {
       duration: data.duration,
       pages: Array.from(data.pages),
       startTime: data.startTime.toISOString(),
+      // Per-session event timeline so the analytics page can expand a row and
+      // show what actually happened in that session, ordered oldest first.
+      events: data.events
+        .slice()
+        .sort((a, b) => a.time.getTime() - b.time.getTime())
+        .map(e => ({ eventType: e.eventType, page: e.page, time: e.time.toISOString() })),
     }));
 
   const referrerMap = new Map<string, number>();
