@@ -60,6 +60,13 @@ const LOCKDOWN_ALLOW_PATHS = new Set([
 // of the powerful operator controls private. Paths are compared in lowercase
 // with any trailing slash already stripped.
 const PUBLIC_LOCKDOWN_EXACT = new Set([
+  // "who am I" check the client runs on load and right after login/register.
+  // It has its own isAuthenticated guard, so anonymous callers get 401 and a
+  // logged-in caller only ever sees their own account.
+  "/api/auth/user",
+  // Tells the caller their own admin/free-access status. The home and credit
+  // store pages read it; it only reveals the caller's own status.
+  "/api/access/status",
   "/api/eva/warm-status",
   "/api/analytics/event",
 ]);
@@ -81,6 +88,7 @@ const PUBLIC_LOCKDOWN_PREFIXES = [
   "/api/glyph",
   "/api/studio",
   "/api/saved-conlangs",
+  "/api/files",
   "/api/tts",
   "/api/stt",
   "/api/voice-call",
