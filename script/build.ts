@@ -142,9 +142,10 @@ async function buildAll() {
 // off-grid use via ensureLocalModel(), so we don't need to ship it.
 // Backups, escapes, caches, and editor-only assets are dev-time only.
 async function stripDeployOnlyArtifacts() {
-  // DO NOT strip .cache/ — it contains .cache/replit/modules/*.res which
-  // tells the deploy runtime which Nix modules (incl. nodejs-20) to load.
-  // Removing it makes `node` disappear from PATH in the deployed container.
+  // DO NOT strip all of .cache/. It contains .cache/replit/modules/*.res
+  // which tells the deploy runtime which Nix modules (incl. nodejs-20) to
+  // load. Removing it makes `node` disappear from PATH in the deployed
+  // container. We strip only the .cache/uv subdir (Python cache) below.
   const paths = [
     "models",
     ".eva-backups",
@@ -153,6 +154,16 @@ async function stripDeployOnlyArtifacts() {
     "batch_data",
     "screenshots",
     "__pycache__",
+    // Large dev-only dirs that pushed the image past the 8 GiB limit. None
+    // are read by the running server (verified: no server/shared refs).
+    // export/ = backup tarballs, .local/ = agent state, .cache/uv = Python
+    // package cache. Reserved VM deploy builds run on an ephemeral copy, so
+    // these deletions never touch the dev workspace (proof: models/ survives
+    // in dev). NOTE: do not add .git here, since a stray local `npm run
+    // build` would then wipe history, and it is not needed for the size fix.
+    "export",
+    ".local",
+    ".cache/uv",
   ];
   for (const p of paths) {
     if (existsSync(p)) {

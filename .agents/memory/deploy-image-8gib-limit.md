@@ -1,26 +1,33 @@
 ---
 name: Deploy image 8 GiB limit
-description: Why publish fails with "image size is over the limit of 8 GiB" and which dev-only dirs to exclude.
+description: Why publish fails "image size is over the limit of 8 GiB" and how to actually shrink the image. Mechanism is script/build.ts, NOT .replit.deployignore.
 ---
 
 # Deploy image busts the 8 GiB limit
 
-The Reserved VM (`gce`) deploy image must stay under 8 GiB. When it doesn't, publish fails with a build log whose **last line** is `error: image size is over the limit of 8 GiB`. Crucially the client + server build and bundle SUCCEED first, so it reads like a healthy build that "failed to publish." Diagnose by pulling the failed build's logs (`getDeploymentBuild`) and reading the tail.
+Reserved VM (`gce`) deploy images must stay under 8 GiB. When over, publish fails with a build log whose LAST line is `error: image size is over the limit of 8 GiB`. The client+server build and bundle SUCCEED first and all layers push, so it looks like a healthy build that "failed to publish." Diagnose with `listDeploymentBuilds()` then `getDeploymentBuild(id)` and read the tail.
 
-`script/build.ts` already strips `models/` (~4.7G), `attached_assets/`, and the unused `@node-llama-cpp` GPU binaries. But large dev-only directories still ship in the image's Repl layer unless they are listed in `.replit.deployignore`.
+## The mechanism that actually controls image size
 
-**Repeat offenders not stripped by build.ts (exclude via `.replit.deployignore`):**
-- `export/` — manual backup tarballs (e.g. `psishift-eva-backup.tar.gz` ~1.6G + git dumps). Written by the `upload-backup` workflow, never read by the server.
-- `.cache/uv/` — Python uv package cache (~1.2G), useless to the Node server.
-- `.local/` — agent state + `eva-dpo-download` (~1.2G total).
-- `.git/` — version history (~566M).
+`.replit.deployignore` is NOT honored by Replit (confirmed in Replit docs: there is no deployignore / ignore-file for Reserved VM builds). A `.replit.deployignore` file may exist in this repo, but it does nothing. Do not rely on it. Editing it will silently change nothing.
 
-Excluding those four drops the image by ~4.8G, well under the limit.
+The real lever is `stripDeployOnlyArtifacts()` in `script/build.ts`. The deploy pipeline runs `npm run build` (= `tsx script/build.ts`), which physically `rm -rf`s dev-only dirs right before the Repl layer is snapshotted. To shrink the image, ADD the offending dir to that function's `paths[]` array. The build also strips unused `@node-llama-cpp` GPU binaries.
 
-**Why:** the failure is silent-looking (build succeeds, then the snapshot is rejected for size), so it gets misread as a transient publish glitch and re-tried instead of fixed.
+## Repeat offenders to strip (all verified not read at runtime)
 
-**How to apply:**
-- When publish fails, get the build logs; if the tail says image over 8 GiB, add any new large dev-only dirs to `.replit.deployignore` (gitignore-style, anchored at repo root).
-- Keep `.cache` exclusions SPECIFIC (`.cache/uv/`), never exclude all of `.cache` — `.cache/replit/modules/*.res` is what tells the deploy runtime to load nodejs; removing it makes `node` vanish from PATH.
-- Do NOT add these to `script/build.ts` strip list. That `rm` would delete real dev files if build ever runs locally. `.replit.deployignore` is the safe layer (it only affects the image, not the workspace).
-- Verify a candidate dir is runtime-safe first: grep `server/` and `shared/` for references before excluding.
+- `models/` (~4.7G GGUF), `attached_assets/` — already in the strip list.
+- `export/` (~1.8G) — backup tarballs from the upload-backup workflow.
+- `.local/` (~1.2G) — agent state.
+- `.cache/uv/` (~1.2G) — Python uv cache. Strip ONLY this subdir. Keep the rest of `.cache`, especially `.cache/replit/modules/*.res`, which tells the deployed container which Nix modules (incl. nodejs-20) to load. Stripping all of `.cache` makes `node` vanish from PATH.
+
+Stripping export/ + .local/ + .cache/uv removes ~4.2G and drops a >8 GiB image to roughly 4 GiB.
+
+## Safety
+
+- The deploy build runs on an EPHEMERAL copy, so these `rm`s never touch the dev workspace. Proof: build.ts rm's `models/` on every deploy, yet `models/` (4.7G) still exists in the dev workspace.
+- BUT running `npm run build` LOCALLY would delete these dirs from the dev workspace. Never run `npm run build` in dev (dev uses `npm run dev` / tsx).
+- For that reason do NOT add `.git/` to the strip list (a stray local build would wipe history), and it is not needed for the size fix anyway.
+
+**Why:** the failure looks transient (build succeeds, snapshot rejected for size) so it tends to get re-published instead of fixed, and the obvious-looking `.replit.deployignore` fix silently does nothing.
+
+**How to apply:** when publish fails, pull the build logs; if the tail says image over 8 GiB, find the biggest dev-only dirs (`du -sh ./* ./.[^.]* | sort -rh`), confirm no `server/`/`shared/` runtime refs (ripgrep), then add them to `stripDeployOnlyArtifacts()` `paths` in `script/build.ts`.
