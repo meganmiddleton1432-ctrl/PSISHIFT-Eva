@@ -42,14 +42,72 @@ function resolveSessionSecret(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
-// Paths that must stay reachable while locked down so the owner can still sign in.
-const LOCKDOWN_ALLOW_PATHS = new Set(["/api/login", "/api/logout"]);
+// Paths that must stay reachable while locked down so anyone can authenticate
+// or create an account. Sign-up is part of the public product, so /api/register
+// stays open alongside login/logout.
+const LOCKDOWN_ALLOW_PATHS = new Set([
+  "/api/login",
+  "/api/logout",
+  "/api/register",
+]);
 
-// Owner-only lockdown. When OWNER_LOCKDOWN === "true", every API request from a
-// caller who is not a logged-in owner is refused. The static frontend still
-// loads (so the login page renders) and the login/logout endpoints stay open so
-// the owner can authenticate. NOTE: this blocks other accounts and the public,
-// but a STOLEN owner cookie would still pass; rotating SESSION_SECRET is what
+// Public product surface. When the app is locked down, these routes stay
+// reachable for the general public: signing up, chatting with Eva, buying and
+// spending credits, speech, payments, and the Glyph / conlang studio. Routes
+// that need a logged-in account keep their own isAuthenticated guard, so this
+// list only opens the door to that per-route check, it does not remove it.
+// Anything NOT listed here stays owner-only (deny by default), which keeps all
+// of the powerful operator controls private. Paths are compared in lowercase
+// with any trailing slash already stripped.
+const PUBLIC_LOCKDOWN_EXACT = new Set([
+  "/api/eva/warm-status",
+  "/api/analytics/event",
+]);
+// Matched as an exact path OR a prefix followed by "/", so "/api/conlang" never
+// accidentally matches "/api/conlang-languages" (each public group is listed
+// explicitly).
+// WARNING for maintainers: any NEW route added under one of these prefixes
+// becomes public automatically. If you add an operator/admin route, do NOT put
+// it under a public prefix (give it its own path), or it will be reachable by
+// the public when the app is locked down.
+const PUBLIC_LOCKDOWN_PREFIXES = [
+  "/api/chat",
+  "/api/clear-chat",
+  "/api/credits",
+  "/api/conlang",
+  "/api/conlang-languages",
+  "/api/conlang-rooms",
+  "/api/conlang-snapshots",
+  "/api/glyph",
+  "/api/studio",
+  "/api/saved-conlangs",
+  "/api/tts",
+  "/api/stt",
+  "/api/voice-call",
+  "/api/subscription",
+  "/api/purchases",
+  "/api/discounts",
+  "/api/paypal",
+  "/api/share",
+  "/api/state",
+  "/api/quantum-mind",
+];
+
+function isPublicLockdownPath(path: string): boolean {
+  if (PUBLIC_LOCKDOWN_EXACT.has(path)) return true;
+  for (const prefix of PUBLIC_LOCKDOWN_PREFIXES) {
+    if (path === prefix || path.startsWith(prefix + "/")) return true;
+  }
+  return false;
+}
+
+// Owner-only lockdown. When OWNER_LOCKDOWN === "true", every API request that is
+// not part of the public product surface and is not from a logged-in owner is
+// refused. The static frontend still loads, login/logout/register stay open,
+// and the public routes above stay usable, but every powerful operator control
+// (autonomy, backups, outreach, infrastructure, quantum jobs, code and runtime
+// tools, self-model and memory, training, and so on) requires an owner session.
+// NOTE: a STOLEN owner cookie would still pass; rotating SESSION_SECRET is what
 // invalidates stolen cookies.
 export const ownerLockdown: RequestHandler = (req, res, next) => {
   if (process.env.OWNER_LOCKDOWN !== "true") return next();
@@ -59,9 +117,12 @@ export const ownerLockdown: RequestHandler = (req, res, next) => {
   let path = (req.path || "").toLowerCase();
   if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
   if (!path.startsWith("/api")) return next();
-  if (LOCKDOWN_ALLOW_PATHS.has(path)) return next();
+  // Owners can reach everything.
   const userId = req.session?.userId;
   if (userId && OWNER_ADMIN_IDS.includes(userId)) return next();
+  // Non-owners can reach the auth endpoints and the public product surface only.
+  if (LOCKDOWN_ALLOW_PATHS.has(path)) return next();
+  if (isPublicLockdownPath(path)) return next();
   return res
     .status(503)
     .json({ message: "This app is temporarily locked to the owner only." });
