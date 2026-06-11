@@ -1,0 +1,7 @@
+PSISHIFT-EVA LLC is a Texas limited liability company founded in 2025 by Megan Middleton in Houston, Texas. The company builds PSISHIFT-Eva, a model-agnostic reasoning-control layer for autonomous AI agents.
+
+Megan Middleton is the Principal Investigator and sole founder, and leads both the technical and commercial work. She designed and built the current system directly: the state-derived reasoning-policy layer, a persistent memory layer, an autonomy evaluator, a DPO training and judging pipeline, and an Experimental Validation Engine for blinded, statistically tested experiments.
+
+Current status: the platform is a working prototype in production, not a concept. To date it has 28 registered user accounts and 534 unique visitors, and the Experimental Validation Engine has completed 24 validation runs (of 36 launched) comprising 14,825 measurement rounds. The company is pre-revenue with no commercial sales yet.
+
+For Phase 1 the team is the solo founder. The work proposed here is work the founder has already performed hands-on, so the company can execute Phase 1 without relying on capability it does not yet have.

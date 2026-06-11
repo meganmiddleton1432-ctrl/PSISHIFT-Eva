@@ -30,3 +30,9 @@ id = "2KgRuRi3kvBNaSCxVLfQv"
 uri = "file://exports/nsf-phase1-q15-market-opportunity.txt"
 type = "text"
 title = "NSF Phase 1 Q15 - Market Opportunity (1,486 chars)"
+
+[[outputs]]
+id = "8A-yjmbwm3TZgu96mmTU2"
+uri = "file://exports/nsf-phase1-q16-company-team.txt"
+type = "text"
+title = "NSF Phase 1 Q16 - Company & Team (1,134 chars)"
