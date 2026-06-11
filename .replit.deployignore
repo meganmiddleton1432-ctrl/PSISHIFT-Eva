@@ -11,3 +11,14 @@ backup/
 attached_assets/
 docs/
 *.md
+
+# Large dev-only artifacts kept out of the production image to stay under
+# the 8 GiB deploy image limit. None are read by the running server
+# (verified: no server/shared references). Keep .cache/uv specific so the
+# required .cache/replit/modules metadata still ships.
+export/
+.git/
+.local/
+.cache/uv/
+training-final/
+training-backup/

@@ -19,5 +19,8 @@ autonomous_agent_snapshot*/
 project-backup*
 data/eva-capabilities.json
 
+# Backup tarballs + signed download URL (dev-only, never ship/commit)
+export/
+
 # Local LLM model files (Phi-3-mini, ~2.4 GB)
 models/

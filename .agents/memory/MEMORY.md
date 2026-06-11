@@ -35,3 +35,4 @@
 - [Behavior Monitor + env stamping](behavior-monitor.md) — dev+deployed share one DB so behaviors are centralized; an `environment` stamp tells them apart. Refusals are per-server on disk, not in the DB.
 - [Eva proactive-message voice](eva-proactive-voice.md) — unprompted reach-outs must be composed by HER model (cloudReply/Together) via composeEvaVoiceMessage; loop's Grok only picks when/who, never the words.
 - [Large file delivery to user](large-file-delivery.md) — present_asset links to local files that checkpoint-cleanup wipes ("file not found"); deliver via object-storage upload + signed URL instead.
+- [Deploy image 8 GiB limit](deploy-image-8gib-limit.md) — publish fails "image over 8 GiB" after a successful build; fix by excluding big dev-only dirs via .replit.deployignore (keep .cache/replit/modules).
