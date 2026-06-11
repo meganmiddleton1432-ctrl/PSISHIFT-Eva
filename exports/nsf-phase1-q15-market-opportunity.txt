@@ -1,0 +1,7 @@
+The near-term customer is a team that deploys autonomous language-model agents which must run over long sessions and behave consistently, for example companies building agents for customer support, operations and workflow automation, or research and analysis. These are not casual chatbot users; they ship agents into production and are accountable for how those agents behave.
+
+Their core pain is long-horizon reliability. An agent that looks good in a short demo often drifts over a long session: it changes how carefully it reasons, skips verification, or grows unpredictable as context accumulates. Today the controls that govern this, such as how deeply the agent reasons, when it verifies, and how much it explores, are either fixed by hand or hidden inside the model, so teams cannot tune them per situation or audit why behavior changed. The result is wasted spend on overthinking simple steps, errors from underthinking hard ones, and a trust gap that keeps agents stuck in pilots.
+
+Our state-derived reasoning policy targets this directly: it makes reasoning effort adapt to the situation and makes it inspectable and measurable. Because the layer sits outside the base model and is model-agnostic, a customer can adopt it without leaving their current model or vendor.
+
+The near-term commercial focus is this reliability and auditability layer for production agent teams, where inconsistent long-horizon behavior is the difference between a pilot and a deployed system.
