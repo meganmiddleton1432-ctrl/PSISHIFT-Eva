@@ -171,6 +171,17 @@ async function stripDeployOnlyArtifacts() {
       await rm(p, { recursive: true, force: true });
     }
   }
+
+  // .git history ships in the deploy image by default and can contain old
+  // credential files (e.g. a previously committed, since-deleted Instagram
+  // session) plus the full source. Strip it from the production image, but
+  // ONLY when DEPLOY_BUILD=1, which the .replit deploy build command sets.
+  // This guard guarantees a stray local `npm run build` can never wipe git
+  // history (DEPLOY_BUILD is unset in dev), while the real deploy excludes it.
+  if (process.env.DEPLOY_BUILD === "1" && existsSync(".git")) {
+    console.log("  removing .git/ (deploy build only)");
+    await rm(".git", { recursive: true, force: true });
+  }
 }
 
 buildAll().catch((err) => {

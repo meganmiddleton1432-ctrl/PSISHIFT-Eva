@@ -26,7 +26,8 @@ Stripping export/ + .local/ + .cache/uv removes ~4.2G and drops a >8 GiB image t
 
 - The deploy build runs on an EPHEMERAL copy, so these `rm`s never touch the dev workspace. Proof: build.ts rm's `models/` on every deploy, yet `models/` (4.7G) still exists in the dev workspace.
 - BUT running `npm run build` LOCALLY would delete these dirs from the dev workspace. Never run `npm run build` in dev (dev uses `npm run dev` / tsx).
-- For that reason do NOT add `.git/` to the strip list (a stray local build would wipe history), and it is not needed for the size fix anyway.
+- `.git/` IS now stripped from the prod image, but only inside a `process.env.DEPLOY_BUILD === "1"` guard. The `.replit` deploy build command is `sh -c "DEPLOY_BUILD=1 npm run build"` (set via deployConfig, since direct `.replit` edits are blocked), so the var is set only during a real deploy. This keeps git history (which shipped by default and held an old since-deleted Instagram session file plus full source) out of production, while a stray local `npm run build` leaves `.git` untouched because DEPLOY_BUILD is unset in dev.
+- The regenerable strips (export/.local/.cache/uv/models) stay UNCONDITIONAL so the size fix is guaranteed even if DEPLOY_BUILD is somehow not set; only the catastrophic-if-deleted `.git` is gated on it.
 
 **Why:** the failure looks transient (build succeeds, snapshot rejected for size) so it tends to get re-published instead of fixed, and the obvious-looking `.replit.deployignore` fix silently does nothing.
 
