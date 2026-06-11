@@ -18,3 +18,9 @@ id = "Qh9H1aUXUK0ZVoURKVF3_"
 uri = "file://exports/nsf-phase1-q13-innovation.txt"
 type = "text"
 title = "NSF Phase 1 Q13 - Technology Innovation (2,623 chars)"
+
+[[outputs]]
+id = "A8NziJhgBw2WbvLYIlq88"
+uri = "file://exports/nsf-phase1-q14-objectives-challenges.txt"
+type = "text"
+title = "NSF Phase 1 Q14 - Objectives & Challenges (2,924 chars)"
