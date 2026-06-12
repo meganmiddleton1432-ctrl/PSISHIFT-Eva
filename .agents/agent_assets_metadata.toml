@@ -36,3 +36,9 @@ id = "8A-yjmbwm3TZgu96mmTU2"
 uri = "file://exports/nsf-phase1-q16-company-team.txt"
 type = "text"
 title = "NSF Phase 1 Q16 - Company & Team (1,134 chars)"
+
+[[outputs]]
+id = "e4a3vOasnRXWI405UieNq"
+uri = "file://proposals/NSF_Project_Pitch_revised.txt"
+type = "text"
+title = "NSF Project Pitch (revised draft)"

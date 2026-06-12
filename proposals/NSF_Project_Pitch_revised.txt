@@ -1,0 +1,90 @@
+NSF SBIR/STTR PHASE I PROJECT PITCH (REVISED DRAFT)
+PSISHIFT-Eva
+Prepared for: Megan Middleton
+
+Note: Bracketed [ ... ] items are placeholders for you to fill with real
+facts. Do not submit with placeholders still in place. No numbers, results,
+or competitor claims have been invented in this draft.
+
+====================================================================
+THE TECHNOLOGY INNOVATION
+====================================================================
+
+Autonomous AI agents drift. Over a long run, an agent built on a large
+language model slowly loses its assigned role, voice, and policy limits,
+starts to contradict its own earlier statements, and behaves differently at
+hour ten than at minute one. Today there is no standard way to measure this
+drift over time or to hold it in check.
+
+Our innovation is a method to measure and maintain the behavioral consistency
+of a long-running AI agent: its voice and register, its adherence to an
+assigned role and policy, and its consistency with its own earlier outputs.
+Two pieces make it novel. First, a closed-loop system that detects drift as
+it happens and re-anchors the agent without restarting it, built on a
+preference-judging pipeline that already neutralizes known judge biases (such
+as answer-position bias). Second, a blinded, tamper-evident validation
+harness that proves the measurement is real and not cherry-picked, using
+cryptographic commitment, control arms, and statistical significance testing.
+This harness already exists and has run nearly 15,000 logged measurement
+rounds across blinded, control, and treatment modes.
+
+====================================================================
+THE TECHNICAL OBJECTIVES AND CHALLENGES
+====================================================================
+
+Phase I objectives:
+
+1. Define a quantitative behavioral-consistency metric covering role
+   adherence, voice and register, self-consistency, and policy adherence,
+   measured continuously over long autonomous runs.
+
+2. Build the drift-detection and re-anchoring loop, and test whether it
+   reduces drift compared with an untreated control agent.
+
+3. Validate the results with the existing blinded harness, using
+   cryptographic pre-commitment and significance testing so the outcome
+   cannot be massaged after the fact.
+
+Key technical risks (the high-risk part): a consistency metric that
+generalizes across tasks and models is unproven, the re-anchoring loop may
+reduce drift at the cost of task performance, and defining ground truth for
+"in-policy" behavior is hard. Phase I exists to find out whether this can be
+done at all.
+
+====================================================================
+THE MARKET OPPORTUNITY
+====================================================================
+
+Customer: teams deploying long-running or customer-facing AI agents, for
+example [your best first customer guess: support automation, AI companion
+apps, or autonomous workflow tools]. Their pain is that agents go off-brand,
+contradict themselves, or break policy over long sessions, which creates
+safety, compliance, and trust problems. [Add a market-size figure here only
+if you have a real source, and mark it "verify."]
+
+Novelty over current offerings: today's tools fall into two camps. Evaluation
+and benchmark tools test a model once, not continuously. Guardrail and
+moderation tools filter individual outputs, but do not measure or maintain
+consistency over a long run. Neither does long-horizon, tamper-evident
+consistency measurement. [Name two or three real competitors you know in the
+agent-eval or guardrail space and one line on what each does, so reviewers
+see you know the landscape. Verify before quoting.]
+
+====================================================================
+THE COMPANY AND TEAM
+====================================================================
+
+[Company name], founded and led by Megan Middleton, [your relevant background
+and credentials]. You designed and built the full system yourself: the
+autonomous agent loop, the preference-judging training pipeline, and the
+blinded validation engine described above.
+
+====================================================================
+BEFORE YOU SUBMIT
+====================================================================
+
+- Fill every bracketed placeholder. The most important ones are the first
+  customer, the competitor lines, and your own background.
+- The GAI (generative AI) disclosure paragraph belongs in the full project
+  description if you are invited, not in this short pitch.
+- Check the pitch portal for the current rule on submitting a revised pitch.
