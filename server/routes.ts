@@ -3970,8 +3970,12 @@ Respond with ONLY a single JSON object, no markdown, no prose:
   }
   
   // Project backup download - generates fresh backup on each request
-  app.get("/api/download-backup", isAuthenticated, async (req, res) => {
+  app.get("/api/download-backup", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const { execSync } = await import('child_process');
       const { createReadStream, existsSync } = await import('fs');
       const backupPath = '/tmp/project-backup.tar.gz';
@@ -4308,8 +4312,12 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }
   });
   
-  app.post("/api/sync-from-db", async (req, res) => {
+  app.post("/api/sync-from-db", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ success: false, error: "Admin only" });
+      }
       const loaded = await loadStateFromDatabase();
       if (loaded) {
         aiState = loaded;
@@ -4324,8 +4332,12 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }
   });
 
-  app.post("/api/force-save", async (req, res) => {
+  app.post("/api/force-save", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ success: false, error: "Admin only" });
+      }
       await forceSaveStateToDatabase(aiState);
       console.log(`[Sync] State force-saved to database — iteration ${aiState.iteration}`);
       res.json({ success: true, message: `State saved to database`, iteration: aiState.iteration });
@@ -4350,12 +4362,20 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }
   });
 
-  app.get("/api/raw-state", (req, res) => {
+  app.get("/api/raw-state", isAuthenticated, (req: any, res) => {
+    const userId = req.user?.claims?.sub;
+    if (!ADMIN_USER_IDS.includes(userId)) {
+      return res.status(403).json({ error: "Admin only" });
+    }
     res.json({ state: aiState });
   });
 
-  app.post("/api/repair-state", async (req, res) => {
+  app.post("/api/repair-state", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ success: false, error: "Admin only" });
+      }
       const psiMag = Math.sqrt(aiState.psi.real * aiState.psi.real + aiState.psi.imag * aiState.psi.imag);
       const omegaVal = aiState.omega;
       const repairs: string[] = [];
@@ -8460,8 +8480,12 @@ Eva`;
   });
 
   // Direct code execution endpoint - Eva can run commands/code on the server
-  app.post("/api/execute", isAuthenticated, async (req, res) => {
+  app.post("/api/execute", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
       const { command, code, language, timeout, cwd } = req.body;
       
       if (!command && !code) {
@@ -9608,8 +9632,12 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.post("/api/google-drive/upload-local", isAuthenticated, async (req, res) => {
+  app.post("/api/google-drive/upload-local", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ success: false, error: "Admin only" });
+      }
       const { filePath, fileName, folderId } = req.body;
 
       if (!filePath || !fileName) {
@@ -9828,11 +9856,11 @@ Respond in this exact JSON format only:
   // NEURAL TESTING LAB - Stimulus-Response with RSA Analysis
   // ============================================================================
 
-  app.get("/api/neural-test/stimuli", (req, res) => {
+  app.get("/api/neural-test/stimuli", isAuthenticated, (req, res) => {
     res.json({ categories: STIMULUS_BATTERY });
   });
 
-  app.post("/api/neural-test/present", async (req, res) => {
+  app.post("/api/neural-test/present", isAuthenticated, async (req, res) => {
     try {
       const { stimulusId, category } = req.body;
       if (!stimulusId || !category) {
@@ -9891,7 +9919,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.post("/api/neural-test/run-battery", async (req, res) => {
+  app.post("/api/neural-test/run-battery", isAuthenticated, async (req, res) => {
     try {
       const { categories } = req.body;
       const selectedCategories = categories || Object.keys(STIMULUS_BATTERY);
@@ -10006,7 +10034,7 @@ Respond in this exact JSON format only:
     }
   });
 
-  app.get("/api/neural-test/snapshot", (req, res) => {
+  app.get("/api/neural-test/snapshot", isAuthenticated, (req, res) => {
     res.json({
       snapshot: captureNeuralSnapshot(aiState),
       state: exportStateForFrontend(aiState),
@@ -10303,7 +10331,11 @@ Respond in EXACTLY this JSON format, nothing else:
     }
   }, 5000);
 
-  app.get('/api/quantum-key', (_req, res) => {
+  app.get('/api/quantum-key', isAuthenticated, (req: any, res) => {
+    const userId = req.user?.claims?.sub;
+    if (!ADMIN_USER_IDS.includes(userId)) {
+      return res.status(403).json({ error: "Admin only" });
+    }
     const key = process.env.QUANTUM_MERGE_KEY;
     if (!key) {
       res.status(500).json({ error: 'QUANTUM_MERGE_KEY not configured' });
