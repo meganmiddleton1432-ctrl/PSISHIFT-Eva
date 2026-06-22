@@ -42,3 +42,9 @@ id = "e4a3vOasnRXWI405UieNq"
 uri = "file://proposals/NSF_Project_Pitch_revised.txt"
 type = "text"
 title = "NSF Project Pitch (revised draft)"
+
+[[outputs]]
+id = "PBj6BwbEm_1626sT_9Nxe"
+uri = "file://proposals/NSF_Project_Pitch_consciousness-framing.txt"
+type = "text"
+title = "NSF Project Pitch (consciousness framing)"

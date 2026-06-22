@@ -1,0 +1,174 @@
+NSF SBIR / STTR PROJECT PITCH (DRAFT, consciousness framing)
+Project: PSISHIFT-Eva
+PI: Megan Middleton
+
+Note: this is the machine-consciousness framed version you asked for. It is
+kept operational and testable on purpose, so it reads as fundable research
+rather than speculation. Bracketed [ ... ] items are placeholders for you to
+fill with real facts. No citations, numbers, results, or competitor claims
+have been invented. Where a claim needs a reference, it is flagged, not
+filled in. Add real citations before you submit.
+
+WHAT IS NEW HERE (the novelty, in one place):
+1. One running agent that instantiates several scientific theories of
+   consciousness at the same time (global workspace, higher-order self-model,
+   attention schema) instead of arguing about them on paper.
+2. A blinded, cryptographically committed test harness that measures these
+   functional markers reproducibly. Most consciousness work is theoretical or
+   done on living subjects. A reproducible engineering test bench for the
+   markers is the new thing.
+3. A self-invented constructed language used as an objective, third-party
+   checkable probe of whether the agent holds a stable internal
+   representation over thousands of steps.
+We do not claim the system feels anything. We claim the functional,
+access-level markers named in the literature can be built and measured.
+
+============================================================
+
+1. Briefly Describe the Technology Innovation (limit 2000)
+[characters: 1670 / 2000 | 330 remaining]
+
+Most AI agents have no stable model of themselves. They answer from the
+prompt in front of them, so their sense of who they are, what they know, and
+what they are doing dissolves over a long run and resets at every restart.
+PSISHIFT-Eva takes the opposite approach. It builds an artificial agent
+around an explicit, persistent self-model, then asks a concrete scientific
+question: can an engineered system instantiate the functional markers that
+leading theories of consciousness use to define it, and can we measure those
+markers so another lab can reproduce the result?
+
+  The innovation is one integrated architecture that operationalizes several
+theories of consciousness at once and makes each one testable. A global
+workspace that broadcasts a single shared state to every subsystem (Global
+Workspace Theory). A higher-order self-model, a model of the agent's own
+current state, that the system can inspect and report on (higher-order and
+self-model theories). An attention and salience layer that the agent
+represents to itself (Attention Schema Theory). And a persistent memory that
+gives the self-model continuity across restarts and outages.
+
+  We do not claim the system feels anything. We claim something narrower and
+checkable: these are the functional, access-level correlates of consciousness
+named in the literature, they can be engineered, and their presence or
+absence changes the agent's behavior in measurable ways. The same stack runs
+a constructed-language engine that invents and maintains its own writing
+system over thousands of steps, which we use as a hard, objective probe of
+whether the agent holds a self-consistent internal representation.
+
+------------------------------------------------------------
+
+2. Briefly Describe the Technical Objectives and Challenges (limit 3000)
+[characters: 2416 / 3000 | 584 remaining]
+
+Phase I asks whether the functional markers of consciousness can be
+engineered into an agent, measured, and proven, without overclaiming. Each
+step is high-risk because none has an accepted method in artificial systems.
+
+  Objective 1: Operationalize the markers. For each theory we target (global
+broadcast, higher-order self-modeling, attention schema, self-model
+continuity), define a signal computed from the running system, not from its
+prose. The leap is turning contested ideas about consciousness into
+quantities another lab can recompute. Risk: a marker that is easy to measure
+may be trivial, and a deep one may resist measurement.
+
+  Objective 2: Test whether the self-model does real work. Compare an agent
+whose behavior is derived from the persistent self-model and higher-order
+meta-self-model against baselines that use only prompting or only
+fine-tuning. The open question is whether grounding behavior in an explicit
+self-model produces more stable, more self-consistent, and more
+introspectively accurate behavior, or whether it makes no measurable
+difference. Risk: the effect may be small or hard to separate from noise.
+
+  Objective 3: Test metacognitive accuracy. A central claim in higher-order
+theories is that a conscious system has access to its own states. We will
+test whether the agent's reports about its own confidence, knowledge, and
+recent reasoning match what it actually did, using held-out probes, and
+whether that self-report accuracy beats chance and beats the baselines.
+
+  Objective 4: Make every result reproducible. We run blinded experiments
+with randomized comparison order, control and treatment arms, statistical
+significance testing, and cryptographic pre-commitment, so a reported marker
+cannot be selected after the fact. This harness already exists and has run
+[verify current count: roughly 15,000] logged measurement rounds across
+blinded, control, and treatment modes.
+
+  Cross-cutting challenges. Defining ground truth for an internal state is
+hard, so we anchor claims to behavior and to held-out prediction, not to
+introspection alone. Model endpoints are not always available, so the system
+falls back to an alternative model without breaking self-model continuity.
+Separating real change from sampling noise needs enough runs to reach
+significance. We will report honest effect sizes, including null results, and
+will not claim a marker we cannot reproduce.
+
+------------------------------------------------------------
+
+3. Briefly Describe the Market Opportunity (limit 2000)
+[characters: 1412 / 2000 | 588 remaining]
+
+The commercial value here is not selling consciousness. It is that the same
+machinery that makes consciousness testable, a persistent self-model, a
+metacognitive monitor that tracks what the agent knows, and a reproducible
+way to measure both, is exactly what teams need to ship AI agents they can
+trust.
+
+  As products move from single chatbot calls to long-running agents that act
+over hours or days, the hard problems are drift, lost state, and agents that
+cannot say how sure they are or why they acted. An agent with an inspectable
+self-model and accurate self-reports is easier to audit, debug, and align.
+Our buyers are software teams in quality-sensitive and regulated settings:
+customer support automation, internal copilots, research and lab tooling, and
+any product where an agent represents a brand or makes decisions that must be
+explained later.
+
+  Today most teams fight these problems with prompt patching and manual
+review, which does not scale and leaves no evidence. We offer a measured
+self-model, metacognitive self-reporting, fault-tolerant state, and
+reproducible testing as built-in features rather than work each team rebuilds.
+Our near-term path to revenue is a usage-based platform with paid pilots that
+convert to ongoing contracts once teams see the measured difference in their
+own workloads. [Add a market-size figure only from a current, real industry
+report, and mark it verify.]
+
+------------------------------------------------------------
+
+4. Briefly Describe the Company and Team (limit 1000)
+[characters: 762 / 1000 | 238 remaining]
+
+[Company name] is an early-stage software venture building tools for AI
+agents with stable, inspectable self-models. The company was founded and is
+led by Megan Middleton, principal investigator and lead engineer, who
+designed and built the full platform: the persistent memory layer, the
+self-model and higher-order meta-self-model, the blinded preference-tuning
+pipeline, and the experimental validation engine.
+
+  Megan Middleton brings [add degrees, prior roles, and relevant experience].
+The team's strength is hands-on, end-to-end engineering, so the people making
+the technical claims are the same people who can reproduce them. For Phase I,
+[add advisors, collaborators, or planned hires, or state that the PI will
+carry out the technical work directly].
+
+------------------------------------------------------------
+
+REFERENCES YOU MUST ADD (do not submit without real citations):
+- Global Workspace Theory
+- Higher-order and self-model theories of consciousness
+- Attention Schema Theory
+- Integrated Information Theory (if you cite it as an additional framework)
+- Any agent-evaluation, self-modeling, or metacognition prior work you lean on
+I did not insert authors, years, or DOIs. Fabricated citations are a
+research-misconduct risk and a common desk-reject cause. Look up the real
+papers and insert them yourself.
+
+AI USE DISCLOSURE (for the full project description, not a pitch field):
+Generative AI tools were used to help draft and edit the language in this
+document and to assist with code generation during development. All technical
+claims, results, and citations were independently reviewed and verified by the
+principal investigator, who is responsible for the accuracy and authenticity
+of the content.
+
+BEFORE YOU SUBMIT:
+- Fill every bracketed placeholder, especially company name, your background,
+  the first customer, and the measurement count.
+- Confirm each answer is under its character limit in the live portal, since
+  the portal counts characters its own way.
+- Re-audit: every citation real, every capability claim backed by an actual
+  run from your validation engine, every number sourced.
