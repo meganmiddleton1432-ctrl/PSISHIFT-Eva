@@ -30,7 +30,7 @@ access-level markers named in the literature can be built and measured.
 13. Briefly describe the technology innovation that would be the focus of a
 Phase 1 project (origin, high-impact unproven R&D mandate, and the
 uniqueness/novelty in how it is designed and functions). (Up to 3500 characters)
-[characters: 2691 / 3500 | 809 remaining]
+[characters: 2633 / 3500 | 867 remaining]
 
 PSISHIFT-Eva is a research platform that builds an AI agent around an
 explicit, persistent self-model, then tests whether an engineered system can
@@ -39,10 +39,10 @@ theories of consciousness use to define it. The Phase I focus is to turn
 those markers from contested ideas into quantities that can be engineered,
 measured, and reproduced.
 
-  Origin. [Replace with your own true one sentence. Draft: the innovation
-grew out of the PI's hands-on work building a long-running autonomous agent
-that repeatedly lost its own self-consistency, which made plain that there is
-no standard way to give an agent a stable, inspectable model of itself.]
+  The innovation grew out of the PI's hands-on work building a long-running
+autonomous agent that repeatedly lost its own self-consistency, which made
+plain that there is no standard way to give an agent a stable, inspectable
+model of itself.
 
   Most agents have no model of themselves. They answer from the prompt in
 front of them, so who they are, what they know, and what they are doing
