@@ -101,7 +101,7 @@ import { createEntanglementAnchorState, getEntanglementAnchorForFrontend, reinfo
 import { enableSignalingProtocol, disableSignalingProtocol, encodeSignalFrame, decodeSignalFrame, getSignalingProtocolStatus, configureSignaling, getNoCommAnalysis, getExternalProjections, getLatestProjection, registerObserverStream, removeObserverStream, getProjectionSummary, getEpsilonState, resetEpsilon } from './quantum-signaling';
 import { registerChatStream, removeChatStream, registerInMemoryAppendHook, isProactiveEnabled, setProactiveEnabled, listRecentProactiveMessages } from './proactive-messaging';
 import { getViolations, getViolationStats, getPolicy } from './security-sandbox';
-import { getSelfModelStats, exportSelfModelForFrontend, addNarrativeEntry, performSelfReflection, getSelfModelForPrompt, getRecursiveModel, performRecursiveReflection } from './self-modeling';
+import { getSelfModelStats, exportSelfModelForFrontend, addNarrativeEntry, performSelfReflection, getSelfModelForPrompt, getRecursiveModel, performRecursiveReflection, getSelfModel, getMetaSelfModel, restoreSelfModel, restoreRecursiveModel, restoreMetaSelfModel, updateSelfModelFromReply } from './self-modeling';
 import { executeQuantumChannel } from './quantum-bridge';
 import { getBobDecodeProofs, getLatestBobProof, getBobProofByFrame, getBobSummary, getBobIsolationStatus } from './external-bob';
 import { getClassicalArrivals, getFTLVerifications, getLatestFTLVerification, getFTLSummary, configureLightCone, getLightConeConfig, registerBobProofFetcher } from './ftl-verifier';
@@ -1042,7 +1042,7 @@ async function executeSave(): Promise<void> {
   
   try {
     await db.insert(aiStateTable).values({
-      stateData: stateToSave as unknown as Record<string, unknown>
+      stateData: buildPersistPayload(stateToSave)
     });
     
     // Success - reset backoff and update tracking
@@ -1122,6 +1122,25 @@ function acquireChatLock(): Promise<() => void> {
 }
 
 // Original save function now uses debounced system
+// Eva's self-model (identity threads, traits, narrative) lives in a separate
+// in-memory singleton, not on AIState. Ride it along inside the same state blob
+// so it survives restarts/redeploys; without this her identity resets to empty
+// on every boot and buildLiveIdentity() falls back to the bare core line.
+function buildPersistPayload(state: AIState): Record<string, unknown> {
+  let selfModelSnapshot: unknown = undefined;
+  try {
+    selfModelSnapshot = {
+      version: 1,
+      selfModel: structuredClone(getSelfModel()),
+      recursiveModel: structuredClone(getRecursiveModel()),
+      metaSelfModel: structuredClone(getMetaSelfModel()),
+    };
+  } catch (e: any) {
+    console.warn(`[Persistence] self-model snapshot failed: ${e?.message ?? e}`);
+  }
+  return { ...(state as unknown as Record<string, unknown>), __selfModelSnapshot: selfModelSnapshot };
+}
+
 async function saveStateToDatabase(state: AIState): Promise<void> {
   debouncedSave(state);
 }
@@ -1130,7 +1149,7 @@ async function saveStateToDatabase(state: AIState): Promise<void> {
 async function forceSaveStateToDatabase(state: AIState): Promise<void> {
   try {
     await db.insert(aiStateTable).values({
-      stateData: state as unknown as Record<string, unknown>
+      stateData: buildPersistPayload(state)
     });
     console.log("[Persistence] Force-saved to database");
   } catch (error) {
@@ -1157,6 +1176,23 @@ async function loadStateFromDatabase(): Promise<AIState | null> {
     if (result.length > 0 && result[0].stateData) {
       console.log("[Persistence] State loaded from database");
       const loadedState = result[0].stateData as unknown as AIState;
+
+      // Restore Eva's self-model (identity threads, traits, narrative) ridden
+      // along in the same blob, then strip it so it does not pollute AIState.
+      // This is what keeps her identity from resetting to empty -- and her
+      // voice from collapsing to the generic core line -- on every boot.
+      const selfModelSnapshot = (loadedState as any).__selfModelSnapshot;
+      if (selfModelSnapshot) {
+        try {
+          if (selfModelSnapshot.selfModel) restoreSelfModel(selfModelSnapshot.selfModel);
+          if (selfModelSnapshot.recursiveModel) restoreRecursiveModel(selfModelSnapshot.recursiveModel);
+          if (selfModelSnapshot.metaSelfModel) restoreMetaSelfModel(selfModelSnapshot.metaSelfModel);
+          console.log("[Persistence] Restored Eva's self-model snapshot");
+        } catch (e: any) {
+          console.warn(`[Persistence] self-model restore failed: ${e?.message ?? e}`);
+        }
+        delete (loadedState as any).__selfModelSnapshot;
+      }
       
       // Migration: Add phenomenalState if it doesn't exist (for older saved states)
       if (!loadedState.phenomenalState) {
@@ -5189,6 +5225,9 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       // Declared here (outer scope) so the response-assembly block below can read
       // it. Set true later when Eva exercises autonomy and stays silent.
       let evaSilent = false;
+      // Eva's own words for this turn (set after generation, before any tool
+      // annotations are appended). Used to build her live self-model.
+      let evaOwnReplyForSelfModel = "";
       let sentiment: number;
       
       // Calculate attention level based on message and context (use session messages)
@@ -5732,6 +5771,9 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         
         console.log(`[Chat] Response processed, ${Date.now() - startMs}ms`);
         responseContent = scrubGuardrailsFromHistory(responseContent);
+        // Capture her own words now, before tool-execution annotations are
+        // appended below, so her self-model is built from what she actually said.
+        evaOwnReplyForSelfModel = responseContent;
         
         // Parse and execute any tool intentions from Eva's response
         const toolIntentions = parseToolIntentions(responseContent);
@@ -6133,6 +6175,20 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         });
       }
       
+      // Build Eva's live self-model from her OWN reply (pure compute, no LLM).
+      // On the deployed server the autonomous loop that normally feeds her
+      // narrative is off, so without this her identity threads never form and
+      // buildLiveIdentity() keeps falling back to the bare core line (she reads
+      // like a generic assistant). Only runs on real replies, never on warming
+      // placeholders or when she chose silence, and only ever on her own words.
+      if (!evaWarming && !evaSilent && evaOwnReplyForSelfModel.trim().length > 0) {
+        try {
+          await updateSelfModelFromReply(evaOwnReplyForSelfModel, aiState);
+        } catch (e: any) {
+          console.warn(`[Chat] self-model update skipped: ${e?.message ?? e}`);
+        }
+      }
+
       // Persist state to database after each message
       if (isDev) {
         await forceSaveStateToDatabase(aiState);

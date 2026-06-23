@@ -351,6 +351,50 @@ export function addNarrativeEntry(
   return entry;
 }
 
+// Serializes self-model mutations triggered from the request path so two
+// concurrent chats can't interleave narrative writes / reflections on the
+// shared singleton.
+let selfModelUpdateChain: Promise<void> = Promise.resolve();
+
+/**
+ * Build Eva's live self-model from ONE of her own replies. Pure compute: this
+ * runs the heuristic identity-signal detector (addNarrativeEntry), which
+ * reinforces her identity threads, then a self-throttled performSelfReflection
+ * that refreshes dominant traits / coherence / summary. No LLM call, so it is
+ * safe to run on every real reply -- including on the deployed server, where
+ * the autonomous loop that normally feeds her narrative is turned off. Without
+ * this her identity threads never form on prod, getIdentitySentence() stays
+ * empty, and buildLiveIdentity() falls back to the bare core line (she reads
+ * like a generic assistant).
+ *
+ * IMPORTANT: only ever pass Eva's OWN output here, never the user's message, or
+ * her identity would be shaped by who she is talking to instead of who she is.
+ */
+export async function updateSelfModelFromReply(
+  evaContent: string,
+  state: AIState,
+  significance = 0.4,
+): Promise<void> {
+  // Drop any trailing tool-call syntax she may have emitted; keep her prose.
+  // Cap the stored length: identity signals are keyword-based and the prompt
+  // only ever shows the first ~120 chars, so a long reply would just bloat the
+  // persisted narrative (which now grows one entry per chat turn).
+  const content = (evaContent || "")
+    .replace(/\n?ACTION:[\s\S]*$/i, "")
+    .trim()
+    .slice(0, 800);
+  if (content.length < 12) return;
+  selfModelUpdateChain = selfModelUpdateChain.then(async () => {
+    try {
+      addNarrativeEntry(content, state, [], significance);
+      await performSelfReflection(state);
+    } catch (e: any) {
+      console.warn(`[SelfModel] update from reply failed: ${e?.message ?? e}`);
+    }
+  });
+  return selfModelUpdateChain;
+}
+
 function reinforceIdentityThread(name: string, entryId: string, context: string): void {
   let thread = selfModel.identityThreads.find(t => t.name === name);
 

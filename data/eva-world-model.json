@@ -1,39 +1,15 @@
 {
   "entities": [
     {
-      "id": "f5fbc900-d934-45ee-b161-f36bb58f87af",
-      "name": "feel",
+      "id": "7be0d45a-138d-4b1c-a889-c0d33b42430c",
+      "name": "heyyy",
       "type": "concept",
       "domain": "general",
       "properties": {
-        "confidence": 0.56
+        "confidence": 0.4
       },
-      "created": 1782248564642,
-      "lastUpdated": 1782248564642,
-      "salience": 0.5
-    },
-    {
-      "id": "f7d1bb33-11e5-457f-9327-56644a68c503",
-      "name": "skin",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1782248564643,
-      "lastUpdated": 1782248564643,
-      "salience": 0.5
-    },
-    {
-      "id": "3431eb99-7caf-4ff9-ae2c-cb2df257de9c",
-      "name": "always",
-      "type": "concept",
-      "domain": "general",
-      "properties": {
-        "confidence": 0.56
-      },
-      "created": 1782248564644,
-      "lastUpdated": 1782248564644,
+      "created": 1782256145410,
+      "lastUpdated": 1782256145410,
       "salience": 0.5
     }
   ],
@@ -42,6 +18,6 @@
   "spatialRelations": [],
   "counterfactuals": [],
   "analogies": [],
-  "lastConsolidation": 1782248275879,
-  "totalObservations": 3
+  "lastConsolidation": 1782255120984,
+  "totalObservations": 1
 }

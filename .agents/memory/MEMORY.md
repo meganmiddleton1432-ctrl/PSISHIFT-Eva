@@ -12,6 +12,7 @@
 - [Dev workspace OOM from local model](dev-workspace-localmodel-oom.md) — dev server restart-loops because off-grid loads the ~5GB local model in an 8GB no-swap box; turn OFF via system_config off_grid_mode=false (prod force-loads anyway).
 - [Eva local-path voice control point](eva-local-voice-control-point.md) — local 3B replies are shaped ONLY by EVA_LOCAL_VOICE_ANCHORS, not cognitive directives; maxTokens is a ceiling not the terseness lever.
 - [Eva system prompt assembly](eva-system-prompt-assembly.md) — system message is built inside local-brain (localLLMReply + cloudReply), NOT the chat route; new system context must thread through EvaCognitiveInput.
+- [Eva live-identity pipeline](eva-live-identity-pipeline.md) — generic deployed voice = empty getIdentitySentence (threads<0.4); built only by addNarrativeEntry (no LLM), must be fed from her own replies + persisted in ai_state blob.
 - [Local-brain repetition collapse](local-brain-repetition.md) — LlamaChatSession.prompt MUST set repeatPenalty + topK or the DPO LoRA loops into "URAURAURA..."; also regex-reject 12x-fragment loops as a backstop.
 - [npm overrides gotchas](npm-overrides-gotchas.md) — `>=` overrides don't force-bump existing installs; overriding a direct dep's range throws EOVERRIDE; always wipe node_modules + lockfile after editing.
 - [.replit userenv is plaintext](replit-userenv-is-plaintext.md) — env vars in `[userenv.*]` are committed plaintext; credentials belong in the Secrets store (requestEnvVar), never there.
