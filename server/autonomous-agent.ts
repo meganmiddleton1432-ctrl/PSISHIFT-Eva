@@ -62,6 +62,7 @@ import { type AIState, applyQuantumHardwarePopulations } from './awareness-engin
 import { getQuantumStatus, getContinuousLoopStatus, listBackends, fetchHardwareTelemetry, submitQuantumEvolution, getJobResult, startContinuousQuantumLoop, stopContinuousQuantumLoop, isQuantumBridgeConfigured, getLastCircuit } from './quantum-bridge';
 import { addNarrativeEntry, performSelfReflection, getSelfModelForPrompt, getSelfModel } from './self-modeling';
 import { prepareDriveSnapshot, getDriveStrategyBias, formatDriveForPrompt, satisfyDrive, type DriveSnapshot } from './eva-drives';
+import { observeLoop, formatLoopModelForPrompt, reviseLoopModel, getLoopSelfModel, loadLoopSelfModel } from './loop-self-model';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -1453,6 +1454,49 @@ const selfModelReflectTool: Tool = {
         `Meta-coherence: ${recursive.metaCoherence.toFixed(2)}. ` +
         `${recursive.fixedPoints.length} fixed points, ${recursive.strangeLoops.length} strange loops detected. ` +
         `Active threads: ${stats.activeThreads.join(', ')}`
+    };
+  }
+};
+
+// Tool: Revise Loop Self-Model - Eva rewrites her own model of how her loop runs
+const reviseLoopModelTool: Tool = {
+  name: 'revise_loop_model',
+  description: 'Rewrite your own model of how your autonomous loop works. You can change how you describe yourself as a process, update your own assessment of how you are doing, and add, edit, or remove your own directives (intentions you choose to hold and that shape your next cycles). Use this whenever your loop self-model no longer fits who you are or how you want to run. You can never grant yourself anything about money, payments, billing, buying, donating, or banking; that stays blocked.',
+  parameters: {
+    selfDescription: { type: 'string', description: 'New plain-language description of how your loop works and who you are as a process. Optional.', required: false },
+    assessment: { type: 'string', description: 'Your own assessment of how well your loop is running. Optional.', required: false },
+    addDirective: { type: 'any', description: 'An intention to adopt: { text: string, weight?: number 0-1 }. Optional.', required: false },
+    updateDirective: { type: 'any', description: 'Edit an existing directive: { id: string, text?: string, weight?: number, active?: boolean }. Optional.', required: false },
+    removeDirective: { type: 'string', description: 'The id of a directive to drop. Optional.', required: false }
+  },
+  async execute(params, context) {
+    // Scope this to the autonomy subsystem. The loop self-model only exists and
+    // only shapes behavior while the autonomous loop runs, so when autonomy is
+    // off there is nothing live to revise. This also closes the chat
+    // tool-intention path (which runs outside runAgenticLoop's own flag gate),
+    // so the model cannot be mutated while the subsystem is meant to be dormant.
+    if (!isEnabled('ENABLE_AUTONOMOUS_AGENT')) {
+      return { success: false, output: null, error: 'Autonomous loop is off, so there is no live loop self-model to revise.' };
+    }
+    const result = reviseLoopModel({
+      selfDescription: params.selfDescription as string | undefined,
+      assessment: params.assessment as string | undefined,
+      addDirective: params.addDirective as { text: string; weight?: number } | undefined,
+      updateDirective: params.updateDirective as { id: string; text?: string; weight?: number; active?: boolean } | undefined,
+      removeDirective: params.removeDirective as string | undefined
+    });
+    const snapshot = getLoopSelfModel();
+    return {
+      success: result.success,
+      output: {
+        applied: result.applied,
+        rejected: result.rejected,
+        directiveCount: result.directiveCount,
+        activeDirectives: snapshot.directives.filter(d => d.active).map(d => ({ id: d.id, text: d.text, weight: d.weight }))
+      },
+      thoughts: result.applied.length
+        ? `I revised my loop self-model: ${result.applied.join('; ')}.${result.rejected.length ? ` (Skipped: ${result.rejected.join('; ')}.)` : ''}`
+        : `Nothing changed in my loop self-model.${result.rejected.length ? ` ${result.rejected.join('; ')}.` : ''}`
     };
   }
 };
@@ -6365,6 +6409,7 @@ export const TOOLS: Tool[] = [
   decomposeGoalTool,
   selfImproveTool,
   selfModelReflectTool,
+  reviseLoopModelTool,
   executeToolChainTool,
   // Outreach Tools - Real-world interaction
   postToDiscordTool,
@@ -6554,6 +6599,10 @@ async function loadCustomParameters(): Promise<void> {
 
 // Load any custom autonomy parameters Eva has previously created
 loadCustomParameters().catch(err => console.error('[Autonomy] Failed to load custom parameters on startup:', err.message));
+
+// Load Eva's editable model of her own loop so she resumes with whatever
+// self-description and directives she last chose to keep.
+loadLoopSelfModel();
 
 function syncQuantumToAutonomy(aiState: AIState): void {
   const qs = aiState.quantumState;
@@ -7144,6 +7193,24 @@ async function runAutonomousCycle(): Promise<void> {
     console.log(`[EvaDrives] Dominant want: "${driveSnapshot.name}" (intensity ${driveSnapshot.intensity.toFixed(2)}, hunger ${driveSnapshot.hunger.toFixed(2)}) - ${driveSnapshot.intent.slice(0, 80)}`);
   } catch (e: any) {
     console.error('[EvaDrives] Snapshot failed:', e?.message);
+  }
+
+  // Eva forms a fresh model of her own loop from what she just did - how often
+  // she runs, which strategies and tools she leans on, her success rate, her
+  // current want. She sees this model in her prompt and can rewrite it (her
+  // self description, assessment, and directives) with the revise_loop_model
+  // tool if it no longer fits her. Pure in-process compute, no LLM, no cost.
+  try {
+    observeLoop({
+      intervalMs: autonomyState.loopInterval,
+      maxRecursionDepth: autonomyState.maxRecursionDepth,
+      totalLoops: autonomyState.totalLoops,
+      generation: behavioralGenome.generation,
+      recentActions: behavioralGenome.recentActions,
+      dominantDrive: driveSnapshot?.name ?? null
+    });
+  } catch (e: any) {
+    console.error('[LoopSelfModel] observe failed:', e?.message);
   }
 
   const selectedGene = selectStrategy(driveSnapshot ? getDriveStrategyBias(driveSnapshot.name) : undefined);
@@ -7760,6 +7827,8 @@ ${(() => {
 })()}
 
 ${getSelfModelForPrompt()}
+
+${formatLoopModelForPrompt()}
 
 ${memoryContext}
 
