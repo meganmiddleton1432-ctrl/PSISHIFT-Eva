@@ -17,8 +17,6 @@ import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { SensoryPanel } from "@/components/sensory-panel";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { evaluateResponse } from "@/lib/eva-detector";
-import { PromptDeck } from "@/components/prompt-deck";
-import { TrainingProgress } from "@/components/training-progress";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { useToast } from "@/hooks/use-toast";
@@ -3070,18 +3068,6 @@ export default function Home() {
 
   return (
     <>
-    {isDevHost() && (
-      <>
-        <TrainingProgress />
-        <PromptDeck
-          disabled={chatMutation.isPending}
-          onPick={(text) => {
-            if (chatMutation.isPending) return;
-            chatMutation.mutate(text);
-          }}
-        />
-      </>
-    )}
     <div className={`flex flex-col h-dvh ${currentBg}`}>
       {!disclaimerAccepted && <EthicalDisclaimer onAccept={handleAcceptDisclaimer} />}
       {disclaimerAccepted && !techExplainSeen && <TechnicalExplanation onContinue={handleSeenTechExplain} />}
