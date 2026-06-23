@@ -49,6 +49,11 @@ export const AVAILABLE_TOOLS = {
     params: ['url'],
     example: { url: 'https://example.com/article' }
   },
+  browse_web: {
+    description: 'Open and control a real web browser: navigate, click, type, scroll, read, go back. Money, payments, billing, and banking are always blocked.',
+    params: ['action', 'url?', 'selector?', 'text?', 'direction?'],
+    example: { action: 'navigate', url: 'https://news.ycombinator.com' }
+  },
   read_code: {
     description: 'Read source code from allowed files',
     params: ['filePath'],
@@ -146,6 +151,16 @@ export async function executeTool(
           });
         }
         break;
+
+      case 'browse_web': {
+        const { evaBrowse } = await import('./eva-browser');
+        const r = await evaBrowse(params.action, params);
+        if (!r.success) {
+          return { success: false, tool, result: r.output, error: r.message, duration: Date.now() - startTime };
+        }
+        result = r.output ? { ...r.output, message: r.message } : { message: r.message };
+        break;
+      }
 
       case 'read_code':
         result = await readSourceFile(params.filePath);

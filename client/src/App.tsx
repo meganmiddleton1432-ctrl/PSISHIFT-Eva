@@ -34,6 +34,7 @@ import Notebook from "@/pages/notebook";
 import DopamineQuest from "@/pages/dopamine-quest";
 import VoiceCall from "@/pages/voice-call";
 import BehaviorMonitor from "@/pages/behavior-monitor";
+import EvaBrowser from "@/pages/eva-browser";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
 import { EvaInboxProvider, useEvaInbox } from "@/hooks/use-eva-inbox";
@@ -47,6 +48,7 @@ function Router() {
       <Route path="/turing-test" component={TuringTest} />
       <Route path="/autonomy" component={Autonomy} />
       <Route path="/behavior" component={BehaviorMonitor} />
+      <Route path="/eva-browser" component={EvaBrowser} />
       <Route path="/arc" component={ARCPuzzles} />
       <Route path="/neural-lab" component={NeuralTest} />
       <Route path="/analytics" component={Analytics} />

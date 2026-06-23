@@ -12,6 +12,10 @@ export const toolsRegistry = {
     name: 'web_crawl',
     description: 'Search and learn from the web autonomously.',
   },
+  browse_web: {
+    name: 'browse_web',
+    description: 'Open and control a real web browser (navigate, click, type, scroll, read, go back) while the owner watches live. Money, payments, billing, and banking are always blocked.',
+  },
   redditLoginAndPost: {
     name: 'redditLoginAndPost',
     description: 'Log into an existing Reddit account and post content to a specified subreddit.',

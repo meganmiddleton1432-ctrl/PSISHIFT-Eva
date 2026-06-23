@@ -1247,6 +1247,31 @@ const learnFromUrlTool: Tool = {
   }
 };
 
+// AGI Tool: Drive a real web browser (navigate, click, type, scroll, read).
+// The owner can watch live on the "Eva's Web" page. Money, payments, billing,
+// and banking are always blocked inside server/eva-browser.ts.
+const browseWebTool: Tool = {
+  name: 'browse_web',
+  description: 'Open and control a real web browser to actually use a website: navigate to a URL, click things, type into fields, scroll, read the page, or go back. The owner can watch live. Money, payments, billing, and banking are always blocked.',
+  parameters: {
+    action: { type: 'string', description: 'One of: navigate, click, type, scroll, read, back, status', required: true },
+    url: { type: 'string', description: 'URL to open (used with action "navigate")' },
+    selector: { type: 'string', description: 'CSS selector to click or type into (optional)' },
+    text: { type: 'string', description: 'Text to type, or the visible text of the element to click' },
+    direction: { type: 'string', description: 'Scroll direction: "up" or "down"' },
+    enter: { type: 'boolean', description: 'Press Enter after typing' },
+  },
+  async execute(params, _context) {
+    const { evaBrowse } = await import('./eva-browser');
+    const action = String((params as any).action || '').trim();
+    if (!action) {
+      return { success: false, output: null, thoughts: 'browse_web needs an "action" (navigate, click, type, scroll, read, back).' };
+    }
+    const r = await evaBrowse(action, params as any);
+    return { success: r.success, output: r.output, thoughts: r.message };
+  },
+};
+
 // AGI Tool: Read Own Source Code
 const readCodeTool: Tool = {
   name: 'read_code',
@@ -6301,6 +6326,7 @@ export const TOOLS: Tool[] = [
   // AGI Tools
   webCrawlTool,
   learnFromUrlTool,
+  browseWebTool,
   readCodeTool,
   modifyOwnCodeTool,
   decomposeGoalTool,

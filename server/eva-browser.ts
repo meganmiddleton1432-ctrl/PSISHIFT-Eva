@@ -1,0 +1,417 @@
+// Eva's self-driven web browser.
+//
+// A single, long-lived headless Chromium that Eva (and the owner, from the live
+// view page) can drive: navigate, click, type, scroll, read, go back. The owner
+// watches what she does through /api/eva-browser/screenshot + /state.
+//
+// HARD SAFETY BOUNDARY: anything to do with money, payments, billing, or banking
+// is blocked here, no matter who asks. This is layered:
+//   1. Navigation to known payment/billing/banking URLs is refused.
+//   2. Clicking buttons whose label looks like pay / checkout / place order is refused.
+//   3. Typing into payment-looking fields (card, cvv, iban, routing, ssn...) is refused.
+//   4. Typing a value that looks like a card / account number is refused.
+// These are best-effort guards, but together they keep Eva out of any spend flow.
+
+import puppeteer from 'puppeteer-core';
+import { execSync } from 'child_process';
+
+let chromiumPath: string | null = null;
+function findChromium(): string {
+  if (chromiumPath) return chromiumPath;
+  // Prefer the Chromium that Replit ships for this environment; it is set up to
+  // launch inside the sandbox.
+  const fromEnv = (process.env.REPLIT_PLAYWRIGHT_CHROMIUM_EXECUTABLE || '').trim();
+  if (fromEnv) { chromiumPath = fromEnv; return fromEnv; }
+  try {
+    const p = execSync('which chromium', { encoding: 'utf-8' }).trim();
+    if (p) { chromiumPath = p; return p; }
+  } catch {
+    // fall through to nix lookup
+  }
+  try {
+    const p = execSync('find /nix -name "chromium" -type f 2>/dev/null | head -1', {
+      encoding: 'utf-8',
+    }).trim();
+    if (p) { chromiumPath = p; return p; }
+  } catch {
+    // fall through to error
+  }
+  throw new Error('Chromium not found in system');
+}
+
+export interface EvaBrowserAction {
+  at: number;
+  action: string;
+  detail: string;
+  ok: boolean;
+}
+
+export interface EvaBrowserState {
+  running: boolean;
+  status: 'idle' | 'busy' | 'closed';
+  url: string;
+  title: string;
+  actions: EvaBrowserAction[];
+  updatedAt: number;
+  lastError: string;
+  hasScreenshot: boolean;
+}
+
+export interface EvaBrowseResult {
+  success: boolean;
+  output: any;
+  message: string;
+}
+
+let browser: any = null;
+let page: any = null;
+let status: 'idle' | 'busy' | 'closed' = 'closed';
+let currentUrl = '';
+let currentTitle = '';
+let lastError = '';
+let latestScreenshot: Buffer | null = null;
+let actions: EvaBrowserAction[] = [];
+let idleTimer: NodeJS.Timeout | null = null;
+// Serialize every action so two callers never drive the one page at once.
+let opChain: Promise<any> = Promise.resolve();
+
+const MAX_ACTIONS = 60;
+const IDLE_CLOSE_MS = 5 * 60 * 1000;
+
+function delay(ms: number) {
+  return new Promise((res) => setTimeout(res, ms));
+}
+
+function logAction(action: string, detail: string, ok: boolean) {
+  actions.push({ at: Date.now(), action, detail, ok });
+  if (actions.length > MAX_ACTIONS) actions = actions.slice(-MAX_ACTIONS);
+}
+
+// ---- Payment / billing / banking guard ----
+const BLOCKED_URL_PATTERNS = [
+  'paypal.com', 'stripe.com', 'checkout.stripe', 'venmo.com', 'cash.app', 'cashapp',
+  'coinbase.com', 'binance.', 'kraken.com', 'wise.com', 'revolut.com', 'squareup.com',
+  'chase.com', 'bankofamerica.com', 'wellsfargo.com', 'citibank', 'capitalone',
+  'americanexpress', 'discover.com/credit', 'klarna.com', 'afterpay.com', 'affirm.com',
+  '/checkout', '/payment', '/payments', '/billing', '/pay/', '/pay?', '/wallet',
+  'add-funds', 'add-credit', 'buy-credits', '/purchase', '/donate',
+];
+
+function paymentBlock(url: string): string | null {
+  const u = (url || '').toLowerCase();
+  for (const p of BLOCKED_URL_PATTERNS) {
+    if (u.includes(p)) return p;
+  }
+  return null;
+}
+
+const PAYMENT_BUTTON_PHRASES = [
+  'pay now', 'pay $', 'place order', 'place your order', 'complete purchase',
+  'complete order', 'confirm payment', 'confirm and pay', 'proceed to payment',
+  'proceed to checkout', 'checkout', 'check out', 'buy now', 'subscribe and pay',
+  'donate', 'make payment', 'submit payment',
+];
+
+function looksLikePaymentClick(text: string): boolean {
+  const t = (text || '').toLowerCase();
+  return PAYMENT_BUTTON_PHRASES.some((k) => t.includes(k));
+}
+
+const PAYMENT_FIELD_KEYWORDS = [
+  'card', 'cardnumber', 'cc-number', 'cc-num', 'creditcard', 'cvv', 'cvc',
+  'securitycode', 'security-code', 'iban', 'routing', 'accountnumber',
+  'account-number', 'sortcode', 'sort-code', 'ssn', 'expiry', 'exp-date', 'exp-month',
+];
+
+function looksLikePaymentText(text: string): boolean {
+  const digits = (text || '').replace(/[\s-]/g, '');
+  // 13-19 consecutive digits looks like a card / long account number.
+  return /^\d{13,19}$/.test(digits);
+}
+
+async function ensureBrowser() {
+  if (browser && page && status !== 'closed') return;
+  const executablePath = findChromium();
+  const args = [
+    '--no-sandbox',
+    '--disable-setuid-sandbox',
+    '--disable-dev-shm-usage',
+    '--disable-gpu',
+    '--no-first-run',
+    '--disable-extensions',
+    '--window-size=1280,800',
+  ];
+  // Some sandboxed Chromium builds never print the "DevTools listening on ws://"
+  // line that the default WebSocket transport waits for, so launch hangs until it
+  // times out. Pipe transport talks over file descriptors instead, so try it
+  // first and fall back to the WebSocket transport only if pipe mode fails.
+  try {
+    browser = await puppeteer.launch({ headless: true, executablePath, timeout: 60000, pipe: true, args });
+  } catch (pipeErr) {
+    browser = await puppeteer.launch({ headless: true, executablePath, timeout: 60000, args });
+  }
+  page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.setUserAgent(
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+  );
+  status = 'idle';
+  currentUrl = '';
+  currentTitle = '';
+  logAction('launch', 'Browser started', true);
+}
+
+// Hard cap on launch so a slow or stuck start can never freeze the action chain.
+// On timeout we tear down any half-open browser so the next try starts clean.
+async function ensureBrowserWithTimeout(ms = 70000) {
+  let timer: NodeJS.Timeout | null = null;
+  const timeout = new Promise<never>((_, rej) => {
+    timer = setTimeout(
+      () => rej(new Error('The browser took too long to start (it may be low on memory). Please try again.')),
+      ms,
+    );
+  });
+  try {
+    await Promise.race([ensureBrowser(), timeout]);
+  } catch (e) {
+    await closeBrowser('launch-failed').catch(() => {});
+    throw e;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function captureState() {
+  if (!page) return;
+  try {
+    currentUrl = page.url();
+    currentTitle = await page.title().catch(() => '');
+    const shot = await page.screenshot({ type: 'png', fullPage: false });
+    latestScreenshot = Buffer.from(shot);
+  } catch {
+    // capture is best-effort; keep the previous frame on failure
+  }
+}
+
+function bumpIdle() {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    closeBrowser('idle-timeout').catch(() => {});
+  }, IDLE_CLOSE_MS);
+}
+
+function ok(message: string, output: any = {}): EvaBrowseResult {
+  return { success: true, output: { url: currentUrl, title: currentTitle, ...output }, message };
+}
+
+function fail(action: string, message: string): EvaBrowseResult {
+  lastError = message;
+  logAction(action, message, false);
+  return { success: false, output: { url: currentUrl }, message };
+}
+
+function blockResult(action: string, what: string, reason: string): EvaBrowseResult {
+  const msg = `Blocked for safety: this looks like money, payments, or billing, which Eva is never allowed to do (${reason}).`;
+  lastError = msg;
+  logAction(action, `BLOCKED ${what} (${reason})`, false);
+  return { success: false, output: { blocked: true, reason }, message: msg };
+}
+
+async function doBrowse(action: string, params: Record<string, any>): Promise<EvaBrowseResult> {
+  // Request-only safety guards run BEFORE the browser launches, so a blocked
+  // request never even starts Chromium and the block holds even if the browser
+  // cannot start.
+  if (action === 'navigate') {
+    let url0 = String(params.url || '').trim();
+    if (url0 && !/^https?:\/\//i.test(url0)) url0 = 'https://' + url0;
+    const pre = paymentBlock(url0);
+    if (pre) return blockResult('navigate', url0, pre);
+  }
+  if (action === 'type') {
+    if (looksLikePaymentText(String(params.text ?? ''))) {
+      return blockResult('type', 'sensitive-number', 'payment-data');
+    }
+  }
+  status = 'busy';
+  try {
+    await ensureBrowserWithTimeout();
+    bumpIdle();
+
+    switch (action) {
+      case 'navigate': {
+        let url = String(params.url || '').trim();
+        if (!url) return fail('navigate', 'No URL was provided');
+        if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+        const blocked = paymentBlock(url);
+        if (blocked) return blockResult('navigate', url, blocked);
+        try {
+          await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        } catch (e: any) {
+          await captureState();
+          return fail('navigate', `Could not fully load ${url}: ${e.message}`);
+        }
+        await delay(800);
+        await captureState();
+        logAction('navigate', `Opened ${currentUrl}`, true);
+        return ok(`Opened ${currentTitle || currentUrl}`);
+      }
+
+      case 'click': {
+        const blockedNow = paymentBlock(page.url());
+        if (blockedNow) return blockResult('click', page.url(), blockedNow);
+        const selector = params.selector ? String(params.selector) : '';
+        const text = params.text ? String(params.text) : '';
+        let clicked = false;
+        let label = selector || text;
+        if (selector) {
+          const el = await page.$(selector);
+          if (el) {
+            const elText = (await page.evaluate(
+              (e: any) => (e.innerText || e.value || '').slice(0, 80), el,
+            )) || '';
+            if (looksLikePaymentClick(elText)) return blockResult('click', elText, 'payment-button');
+            await el.click();
+            clicked = true;
+            label = elText || selector;
+          }
+        } else if (text) {
+          if (looksLikePaymentClick(text)) return blockResult('click', text, 'payment-button');
+          clicked = await page.evaluate((t: string) => {
+            const els = Array.from(
+              document.querySelectorAll(
+                'a,button,[role="button"],input[type="submit"],input[type="button"],span,div,li',
+              ),
+            );
+            const target = els.find((el) =>
+              (el.textContent || '').trim().toLowerCase().includes(t.toLowerCase()),
+            );
+            if (target) {
+              (target as HTMLElement).click();
+              return true;
+            }
+            return false;
+          }, text);
+        }
+        if (!clicked) return fail('click', `Could not find anything to click for "${label}"`);
+        await delay(1000);
+        await captureState();
+        logAction('click', `Clicked ${label}`.slice(0, 120), true);
+        return ok(`Clicked ${label}`.slice(0, 120));
+      }
+
+      case 'type': {
+        const blockedNow = paymentBlock(page.url());
+        if (blockedNow) return blockResult('type', page.url(), blockedNow);
+        const text = String(params.text ?? '');
+        if (looksLikePaymentText(text)) return blockResult('type', 'sensitive-number', 'payment-data');
+        const selector = params.selector ? String(params.selector) : '';
+        if (selector) {
+          const fieldInfo = await page.evaluate((sel: string) => {
+            const el = document.querySelector(sel) as any;
+            if (!el) return null;
+            return (
+              (el.name || '') + ' ' + (el.id || '') + ' ' + (el.placeholder || '') + ' ' +
+              (el.getAttribute && el.getAttribute('autocomplete')) + ' ' + (el.type || '')
+            ).toLowerCase();
+          }, selector);
+          if (fieldInfo === null) return fail('type', `No field matches ${selector}`);
+          if (PAYMENT_FIELD_KEYWORDS.some((k) => fieldInfo.includes(k))) {
+            return blockResult('type', selector, 'payment-field');
+          }
+          await page.click(selector, { clickCount: 3 }).catch(() => {});
+          await page.type(selector, text, { delay: 30 });
+        } else {
+          await page.keyboard.type(text, { delay: 30 });
+        }
+        if (params.enter) await page.keyboard.press('Enter');
+        await delay(800);
+        await captureState();
+        logAction('type', `Typed ${text.length} chars${selector ? ` into ${selector}` : ''}`, true);
+        return ok(`Typed text${params.enter ? ' and pressed Enter' : ''}`);
+      }
+
+      case 'scroll': {
+        const dir = String(params.direction || 'down').toLowerCase();
+        const amount = Number(params.amount) || 600;
+        await page.evaluate(
+          (d: string, a: number) => window.scrollBy(0, d === 'up' ? -a : a),
+          dir, amount,
+        );
+        await delay(400);
+        await captureState();
+        logAction('scroll', `Scrolled ${dir}`, true);
+        return ok(`Scrolled ${dir}`);
+      }
+
+      case 'back': {
+        await page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => {});
+        await delay(600);
+        await captureState();
+        logAction('back', `Went back to ${currentUrl}`, true);
+        return ok('Went back');
+      }
+
+      case 'read': {
+        const content = await page.evaluate(
+          () => (document.body && document.body.innerText ? document.body.innerText.slice(0, 6000) : ''),
+        );
+        await captureState();
+        logAction('read', `Read page (${content.length} chars)`, true);
+        return ok('Read the page', { text: content });
+      }
+
+      case 'screenshot':
+      case 'status': {
+        await captureState();
+        return ok(`Current page: ${currentTitle || currentUrl || 'blank'}`);
+      }
+
+      default:
+        return fail(action || 'unknown', `Unknown browser action: ${action}`);
+    }
+  } catch (e: any) {
+    return fail(action, e?.message || 'Browser action failed');
+  } finally {
+    if (status !== 'closed') status = 'idle';
+  }
+}
+
+export async function evaBrowse(action: string, params: Record<string, any> = {}): Promise<EvaBrowseResult> {
+  const run = opChain.then(() => doBrowse(action, params));
+  // Keep the chain alive even if one action rejects.
+  opChain = run.catch(() => {});
+  return run;
+}
+
+export function getBrowserState(): EvaBrowserState {
+  return {
+    running: !!browser,
+    status,
+    url: currentUrl,
+    title: currentTitle,
+    actions: actions.slice(-40),
+    updatedAt: actions.length ? actions[actions.length - 1].at : 0,
+    lastError,
+    hasScreenshot: !!latestScreenshot,
+  };
+}
+
+export function getLatestScreenshot(): Buffer | null {
+  return latestScreenshot;
+}
+
+export async function closeBrowser(reason = 'manual') {
+  if (idleTimer) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+  try {
+    if (browser) await browser.close();
+  } catch {
+    // ignore close errors
+  }
+  browser = null;
+  page = null;
+  status = 'closed';
+  logAction('close', `Browser closed (${reason})`, true);
+}

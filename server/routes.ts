@@ -1616,6 +1616,77 @@ export async function registerRoutes(
     }
   });
 
+  // ---- Eva's self-driven web browser (owner-only live view + control) ----
+  // Eva drives a real headless browser via the browse_web tool. These routes let
+  // the owner watch a live screenshot, see her action log, and steer the same
+  // browser from a phone. Payments/billing/banking are blocked inside
+  // server/eva-browser.ts regardless of who triggers an action. The path is not
+  // in the public lockdown prefixes, so production owner-lockdown also keeps it
+  // owner-only; the explicit ADMIN_USER_IDS check guards the dev workspace too.
+  app.get('/api/eva-browser/state', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
+      const { getBrowserState } = await import('./eva-browser');
+      res.json(getBrowserState());
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/eva-browser/screenshot', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
+      const { getLatestScreenshot } = await import('./eva-browser');
+      const shot = getLatestScreenshot();
+      if (!shot) {
+        return res.status(404).json({ error: "No screenshot yet" });
+      }
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Cache-Control', 'no-store');
+      res.end(shot);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/eva-browser/act', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
+      const { evaBrowse } = await import('./eva-browser');
+      const { action, ...params } = req.body || {};
+      if (!action) {
+        return res.status(400).json({ error: "action is required" });
+      }
+      const result = await evaBrowse(String(action), params);
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/eva-browser/close', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
+      const { closeBrowser } = await import('./eva-browser');
+      await closeBrowser('owner');
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // ---- Autonomous model self-swap (owner master switch) ----
   // When ON, after a fine-tune Eva launches finishes, the promotion loop scores
   // the new weights against the live model and swaps to them (or rolls back) on
