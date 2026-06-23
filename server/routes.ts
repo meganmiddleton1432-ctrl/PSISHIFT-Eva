@@ -1872,9 +1872,20 @@ export async function registerRoutes(
     });
   });
 
+  // PAYMENTS_PAUSED: temporary owner switch. While true, all PayPal credit and
+  // subscription purchasing is turned off (no PayPal routes are registered, so
+  // the PayPal API credentials are never read or used), and every signed-in
+  // user gets unlimited chat credits for free. Flip back to false after a new
+  // PayPal account is connected to restore paid purchasing.
+  const PAYMENTS_PAUSED = true;
+
   app.get('/api/credits', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
+
+      if (PAYMENTS_PAUSED) {
+        return res.json({ credits: 999999, totalEarned: 999999, totalSpent: 0, unlimited: true, userId });
+      }
 
       if (ADMIN_USER_IDS.includes(userId)) {
         return res.json({ credits: 999999, totalEarned: 999999, totalSpent: 0, userId });
@@ -1965,7 +1976,10 @@ export async function registerRoutes(
   });
 
   // PayPal integration routes (blueprint: javascript_paypal)
-  const paypalEnabled = !!(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET);
+  // While PAYMENTS_PAUSED is on, PayPal is treated as disabled so none of the
+  // PayPal routes below are registered and the (compromised) PayPal credentials
+  // are never imported or used. This is the in-code "unlink" of the old account.
+  const paypalEnabled = !PAYMENTS_PAUSED && !!(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET);
 
   if (paypalEnabled) {
     const paypalModule = await import("./paypal.js");
@@ -2170,13 +2184,17 @@ export async function registerRoutes(
   }
 
   app.get('/api/paypal/status', (_req, res) => {
-    res.json({ enabled: paypalEnabled });
+    res.json({ enabled: paypalEnabled, paused: PAYMENTS_PAUSED });
   });
 
   app.get('/api/access/status', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const isAdmin = ADMIN_USER_IDS.includes(userId);
+
+      if (PAYMENTS_PAUSED) {
+        return res.json({ hasAccess: true, isAdmin, freeAccess: null, credits: 999999, unlimited: true });
+      }
 
       if (isAdmin) {
         return res.json({ hasAccess: true, isAdmin: true, freeAccess: null, credits: 999999 });
@@ -3599,7 +3617,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
         const uid = req.user?.claims?.sub || 'anon';
         if (!ttsTake(uid)) return res.status(429).json({ error: 'Too many requests' });
 
-        if (!ADMIN_USER_IDS.includes(uid)) {
+        if (!PAYMENTS_PAUSED && !ADMIN_USER_IDS.includes(uid)) {
           const [activeFree] = await db.select().from(freeAccessTable).where(and(
             eq(freeAccessTable.userId, uid),
             eq(freeAccessTable.active, true),
@@ -5058,7 +5076,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     }, CHAT_TIMEOUT_MS);
     res.on('close', () => { clearTimeout(chatTimeout); responded = true; });
     try {
-      if (!ADMIN_USER_IDS.includes(chatUserId)) {
+      if (!PAYMENTS_PAUSED && !ADMIN_USER_IDS.includes(chatUserId)) {
         const [activeFreeAccess] = await db.select().from(freeAccessTable).where(
           and(
             eq(freeAccessTable.userId, chatUserId),

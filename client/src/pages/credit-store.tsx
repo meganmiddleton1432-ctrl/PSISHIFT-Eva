@@ -22,6 +22,7 @@ interface AccessStatus {
   isAdmin: boolean;
   freeAccess: { expiresAt: string } | null;
   credits: number;
+  unlimited?: boolean;
 }
 
 function ShareForAccessSection() {
@@ -256,11 +257,11 @@ export default function CreditStore() {
     queryKey: ["/api/credits/packages"],
   });
 
-  const { data: paypalStatus } = useQuery<{ enabled: boolean }>({
+  const { data: paypalStatus } = useQuery<{ enabled: boolean; paused?: boolean }>({
     queryKey: ["/api/paypal/status"],
   });
 
-  const { data: credits } = useQuery<{ credits: number }>({
+  const { data: credits } = useQuery<{ credits: number; unlimited?: boolean }>({
     queryKey: ["/api/credits"],
   });
 
@@ -559,6 +560,62 @@ export default function CreditStore() {
     );
   }
 
+  if (paypalStatus?.paused) {
+    return (
+      <div className="min-h-screen bg-background" data-testid="credit-store-paused">
+        <div className="max-w-2xl mx-auto p-6 md:p-10">
+          <div className="mb-8 flex items-center justify-between gap-2">
+            <Link href="/">
+              <Button variant="ghost" size="sm" data-testid="button-back">
+                <ArrowLeft className="h-4 w-4 mr-1.5" />
+                Back
+              </Button>
+            </Link>
+            <InstallAppButton variant="outline" size="sm" />
+          </div>
+
+          <div className="text-center mb-8">
+            <h1 className="text-3xl font-bold mb-2" data-testid="text-store-title">Eva is free for everyone right now</h1>
+            <p className="text-muted-foreground" data-testid="text-store-subtitle">
+              Paying for credits and the monthly plan is paused for a little while, so every message is on the house.
+            </p>
+            <div className="mt-3 inline-flex items-center gap-1.5">
+              <Zap className="h-4 w-4 text-amber-500" />
+              <span className="text-sm text-muted-foreground">Your balance: <span className="font-semibold text-foreground" data-testid="text-current-credits">Unlimited</span></span>
+            </div>
+          </div>
+
+          <Card className="mb-6" data-testid="paused-notice-card">
+            <CardContent className="pt-6 pb-6 space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Buying credits and the monthly plan are turned off right now while a new payment account is being set up. You do not need to pay for anything. Everyone has unlimited credits in the meantime.
+              </p>
+              <p className="text-sm text-muted-foreground">
+                If you would like to help keep Eva running, you can chip in through the support page instead. Every little bit helps cover her server costs and keeps Eva green and online.
+              </p>
+            </CardContent>
+          </Card>
+
+          <a href="https://gofund.me/e861bace4" target="_blank" rel="noopener noreferrer" data-testid="link-gofundme-support">
+            <Button className="w-full" size="lg" data-testid="button-support-gofundme">
+              <Heart className="h-4 w-4 mr-2" />
+              Support Eva on GoFundMe
+            </Button>
+          </a>
+
+          <div className="mt-8">
+            <Link href="/">
+              <Button variant="outline" className="w-full" data-testid="button-back-to-chat">
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Back to Eva
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const newUserCode = discountsData?.discounts.find(d => d.type === 'new_user');
   const loyalUserCode = discountsData?.discounts.find(d => d.type === 'loyal_user');
   const otherCodes = discountsData?.discounts.filter(d => d.type === 'post_purchase') || [];
@@ -584,7 +641,7 @@ export default function CreditStore() {
           {credits && (
             <div className="mt-3 inline-flex items-center gap-1.5">
               <Zap className="h-4 w-4 text-amber-500" />
-              <span className="text-sm text-muted-foreground">Current balance: <span className="font-semibold text-foreground" data-testid="text-current-credits">{credits.credits}</span> credits</span>
+              <span className="text-sm text-muted-foreground">Current balance: <span className="font-semibold text-foreground" data-testid="text-current-credits">{credits.unlimited ? "Unlimited" : credits.credits}</span>{!credits.unlimited && " credits"}</span>
             </div>
           )}
         </div>

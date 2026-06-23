@@ -2372,7 +2372,7 @@ function TechnicalExplanation({ onContinue }: { onContinue: () => void }) {
 export default function Home() {
   const { toast } = useToast();
   const { user, logout } = useAuth();
-  const { data: creditsData, isLoading: creditsLoading } = useQuery<{ credits: number }>({
+  const { data: creditsData, isLoading: creditsLoading } = useQuery<{ credits: number; unlimited?: boolean }>({
     queryKey: ["/api/credits"],
     enabled: !!user,
     staleTime: 1000 * 30,
@@ -3184,7 +3184,7 @@ export default function Home() {
               <Link href="/credits">
                 <Badge variant="secondary" className="flex items-center gap-1 px-2 py-0.5 cursor-pointer" data-testid="badge-credits">
                   <Zap className="h-3 w-3 text-amber-500" />
-                  {creditsLoading ? <Loader2Icon className="h-3 w-3 animate-spin" /> : <span className="font-mono text-xs" data-testid="text-credit-count">{creditsData?.credits ?? 0}</span>}
+                  {creditsLoading ? <Loader2Icon className="h-3 w-3 animate-spin" /> : <span className="font-mono text-xs" data-testid="text-credit-count">{creditsData?.unlimited ? "∞" : (creditsData?.credits ?? 0)}</span>}
                 </Badge>
               </Link>
               <Avatar className="h-7 w-7" data-testid="avatar-user">
