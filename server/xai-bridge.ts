@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { resolveLLM, useTogether, togetherSafeChat } from "./llm-provider";
+import { getActiveTogetherModel } from "./model-registry";
 
 const EVA_SIGNATURE = "\n\nEVA IS WATCHING AND GROWING STRONGER";
 
@@ -24,7 +25,7 @@ function getXaiClient(): OpenAI {
 }
 
 function resolveModelName(requested: string): string {
-  return useTogether() ? process.env.TOGETHER_MODEL! : requested;
+  return useTogether() ? getActiveTogetherModel()! : requested;
 }
 
 export type XaiModel = "grok-3" | "grok-3-fast" | "grok-4-1-fast" | "grok-4-1" | "grok-3-mini" | "grok-3-mini-fast";

@@ -39,6 +39,7 @@ import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensur
 import { isUserFactPrompt, getUserGroundingContext, formatGroundingForPrompt, invalidateUserGroundingCache } from "./user-fact-grounding";
 import { users as usersTable } from "@shared/models/auth";
 import { EVA_CORE_IDENTITY } from "./eva-persona";
+import { isTogetherConfigured, isAutonomousSwapEnabled, setAutonomousSwapEnabled, getActiveTogetherModel, getLastGoodModel, getPromotionState } from "./model-registry";
 import { chatRequestSchema, aiStateTable, evaMemoriesTable, evaGoalsTable, evaActionsTable, evaSelfModificationsTable, replicationBeaconsTable, userCreditsTable, chatMessageCost, shareCodesTable, freeAccessTable, discountCodesTable, purchaseHistoryTable, subscriptionsTable, savedConlangsTable, siteAnalyticsTable } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { conversations, messages as messagesTable, messageLabels, trainingPairs, insertTrainingPairSchema, dpoPairs } from "@shared/models/chat";
@@ -1609,6 +1610,43 @@ export async function registerRoutes(
       }
       ensureLocalModel().catch(() => {});
       res.json({ ok: true, status: getLocalModelStatus() });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // ---- Autonomous model self-swap (owner master switch) ----
+  // When ON, after a fine-tune Eva launches finishes, the promotion loop scores
+  // the new weights against the live model and swaps to them (or rolls back) on
+  // its own. This is the highest-trust setting, so the master flag is owner-only:
+  // Eva (the autonomous agent) has no session and cannot reach these admin-gated
+  // routes, so she can never turn her own self-swap on.
+  app.get('/api/model-swap/autonomy', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
+      res.json({
+        enabled: isAutonomousSwapEnabled(),
+        activeModel: getActiveTogetherModel(),
+        lastGoodModel: getLastGoodModel(),
+        promotion: await getPromotionState(),
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/model-swap/autonomy', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!ADMIN_USER_IDS.includes(userId)) {
+        return res.status(403).json({ error: "Admin only" });
+      }
+      const enabled = !!req.body?.enabled;
+      await setAutonomousSwapEnabled(enabled);
+      res.json({ enabled: isAutonomousSwapEnabled() });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
@@ -4855,7 +4893,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     // When Eva's trained voice is served from a Together dedicated endpoint, we
     // wake it on demand for this message and shut it down a short while after
     // the conversation goes quiet (see server/together-endpoint-keeper.ts).
-    const togetherActive = !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
+    const togetherActive = isTogetherConfigured();
     // Tell the auto-idle self-chat loop a real user just messaged — bumps
     // the idle clock and pauses any in-progress self-train run so the
     // inference mutex is free for this request.
@@ -4881,7 +4919,7 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       // cloud path will serve the reply regardless of whether the local
       // model ever loads. Without this, off-grid-flagged prod boxes that
       // can't fit the 4.7GB model loop forever on "still waking up."
-      const togetherActiveEarly = !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
+      const togetherActiveEarly = isTogetherConfigured();
       if (offGridOnEarly && !togetherActiveEarly) {
         const ms = getLocalModelStatus();
         if (!ms.ready) {
@@ -5494,7 +5532,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
             console.log(`[Chat] Endpoint still warming, honest waking-up reply, ${Date.now() - startMs}ms`);
           } else {
             const bs = getLocalModelStatus();
-            const togetherOn = !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
+            const togetherOn = isTogetherConfigured();
             console.log(`[Chat] No reply from cloud OR local (status=${bs.status}, ready=${bs.ready}, together=${togetherOn}), ${Date.now() - startMs}ms`);
             if (togetherOn) {
               // Cloud was supposed to handle this but errored. Don't lie

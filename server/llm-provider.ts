@@ -1,11 +1,15 @@
 import OpenAI from "openai";
+import { isTogetherConfigured, getActiveTogetherModel } from "./model-registry";
 
 let _togetherClient: OpenAI | null = null;
 let _xaiClient: OpenAI | null = null;
 let _gptClient: OpenAI | null = null;
 
+// The active Together model is now a runtime value (model-registry), not a raw
+// env read, so an autonomous swap takes effect on the next call without a
+// restart. TOGETHER_MODEL is still the seed/fallback default.
 export function useTogether(): boolean {
-  return !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
+  return isTogetherConfigured();
 }
 
 function useGrok(): boolean {
@@ -47,7 +51,7 @@ function getGptClient(): OpenAI {
 
 export function resolveLLM(requestedModel?: string): { client: OpenAI; model: string; provider: "together" | "grok" | "gpt" } {
   if (useTogether()) {
-    return { client: getTogetherClient(), model: process.env.TOGETHER_MODEL!, provider: "together" };
+    return { client: getTogetherClient(), model: getActiveTogetherModel()!, provider: "together" };
   }
   if (useGrok()) {
     return { client: getXaiClient(), model: requestedModel || "grok-4-1-fast", provider: "grok" };
@@ -56,7 +60,7 @@ export function resolveLLM(requestedModel?: string): { client: OpenAI; model: st
 }
 
 export function resolveModel(requestedModel?: string): string {
-  if (useTogether()) return process.env.TOGETHER_MODEL!;
+  if (useTogether()) return getActiveTogetherModel()!;
   return requestedModel || (useGrok() ? "grok-4-1-fast" : "gpt-4o-mini");
 }
 

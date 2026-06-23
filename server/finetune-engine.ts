@@ -25,6 +25,23 @@ const TOGETHER_BASE = 'https://api.together.xyz/v1';
 const DATA_DIR = path.join(process.cwd(), 'data');
 const PENDING_FILE = path.join(DATA_DIR, 'eva-pending-finetunes.json');
 
+// When the owner has turned on autonomous model swapping, a freshly launched
+// fine-tune is handed to the promotion loop, which polls the job, evaluates the
+// result against the live model, and swaps + verifies (or rolls back) on its
+// own. When the flag is off this is a no-op, so launching a fine-tune behaves
+// exactly as before. Dynamic imports avoid a circular dependency
+// (model-promotion imports this engine for job status).
+async function beginAutonomousPromotionIfEnabled(jobId: string): Promise<void> {
+  try {
+    const { isAutonomousSwapEnabled } = await import('./model-registry');
+    if (!isAutonomousSwapEnabled()) return;
+    const { beginPromotionForJob } = await import('./model-promotion');
+    await beginPromotionForJob(jobId);
+  } catch (e: any) {
+    console.warn(`[Finetune] could not start autonomous promotion tracking: ${e?.message ?? e}`);
+  }
+}
+
 export type FinetuneMethod = 'sft' | 'dpo';
 
 // LoRA target modules proven for Qwen2.5-7B (v2 DPO recipe).
@@ -508,6 +525,8 @@ async function maybeAutoLaunchUnderCap(args: {
       record.jobId = jobId;
       savePending(list);
 
+      await beginAutonomousPromotionIfEnabled(jobId);
+
       const owner = ownerEmail();
       const totalAfter = spent + args.price;
       if (owner) {
@@ -760,6 +779,8 @@ export async function approveFinetune(rawToken: string, pin?: string): Promise<A
       pending.jobId = jobId;
       list[idx] = pending;
       savePending(list);
+
+      await beginAutonomousPromotionIfEnabled(jobId);
 
       const owner = ownerEmail();
       if (owner) {

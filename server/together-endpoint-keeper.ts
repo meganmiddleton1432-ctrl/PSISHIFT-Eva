@@ -12,6 +12,8 @@
 // native "auto-start", so both the start and the stop are triggered over the
 // API here.
 
+import { isTogetherConfigured, getActiveTogetherModel } from "./model-registry";
+
 const TOGETHER_BASE = "https://api.together.xyz/v1";
 
 // How long ensureEvaEndpointReady() waits for a cold endpoint to come up before
@@ -51,6 +53,10 @@ function alwaysOn(): boolean {
 const KEEPALIVE_MS = 60_000;
 
 let cachedEndpointId: string | null = null;
+// The active model the cached endpoint id belongs to. When the active model
+// changes (an autonomous swap), this mismatch invalidates the cache so the next
+// call re-resolves the endpoint that serves the new model.
+let cachedEndpointModel: string | null = null;
 let stopTimer: ReturnType<typeof setTimeout> | null = null;
 let wakeInFlight = false;
 let stopInFlight = false;
@@ -66,16 +72,22 @@ function klog(msg: string) {
 }
 
 function configured(): boolean {
-  return !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
+  return isTogetherConfigured();
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function resolveEndpointId(signal?: AbortSignal): Promise<string | null> {
-  if (cachedEndpointId) return cachedEndpointId;
   const key = process.env.TOGETHER_API_KEY;
-  const model = process.env.TOGETHER_MODEL;
+  const model = getActiveTogetherModel();
   if (!key || !model) return null;
+  // Active model changed out from under a cached id (autonomous swap): drop it
+  // so we re-resolve the endpoint that serves the new model.
+  if (cachedEndpointModel && cachedEndpointModel !== model) {
+    cachedEndpointId = null;
+    cachedEndpointModel = null;
+  }
+  if (cachedEndpointId) return cachedEndpointId;
 
   const res = await fetch(`${TOGETHER_BASE}/endpoints`, {
     headers: { Authorization: `Bearer ${key}` },
@@ -98,6 +110,7 @@ async function resolveEndpointId(signal?: AbortSignal): Promise<string | null> {
     return null;
   }
   cachedEndpointId = match.id;
+  cachedEndpointModel = model;
   return cachedEndpointId;
 }
 

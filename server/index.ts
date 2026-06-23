@@ -179,6 +179,19 @@ app.get('/health', (_req, res) => {
     backendReady = true;
     log('Backend fully initialized');
 
+    // Hydrate the runtime model registry (active model + rollback pointer +
+    // autonomy flag) from the DB, then arm the autonomous model-promotion loop.
+    // The loop is a no-op unless the owner has turned the master flag on; it
+    // never self-enables.
+    try {
+      const { initModelRegistry } = await import('./model-registry.js');
+      await initModelRegistry();
+      const { startModelPromotionLoop } = await import('./model-promotion.js');
+      startModelPromotionLoop();
+    } catch (e: any) {
+      log(`Model registry/promotion init failed: ${e?.message ?? e}`);
+    }
+
     // Pre-warm the local Eva model at boot. Every publish ships a fresh image
     // with models/ stripped, so the base model + Eva LoRA re-download from the
     // bucket on first use. Without this, the FIRST visitor after a deploy hits
@@ -214,6 +227,18 @@ app.get('/health', (_req, res) => {
   } else {
     await registerRoutes(httpServer, app);
     backendReady = true;
+
+    // Dev shares the production database, so the autonomous model-promotion loop
+    // is NOT armed here (it mirrors the other autonomous systems, which are
+    // deployment-only). Arming it in both dev and prod would let two processes
+    // act on the same DB-backed promotion state. We still hydrate the registry
+    // so the hot path resolves the active model correctly in dev.
+    try {
+      const { initModelRegistry } = await import('./model-registry.js');
+      await initModelRegistry();
+    } catch (e: any) {
+      log(`Model registry init failed: ${e?.message ?? e}`);
+    }
 
     try {
       const { recoverStaleExperiments } = await import('./experiment-engine.js');

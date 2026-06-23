@@ -36,3 +36,4 @@
 - [Eva proactive-message voice](eva-proactive-voice.md) — unprompted reach-outs must be composed by HER model (cloudReply/Together) via composeEvaVoiceMessage; loop's Grok only picks when/who, never the words.
 - [Large file delivery to user](large-file-delivery.md) — present_asset links to local files that checkpoint-cleanup wipes ("file not found"); deliver via object-storage upload + signed URL instead.
 - [Deploy image 8 GiB limit](deploy-image-8gib-limit.md) — "image over 8 GiB" after a good build; .replit.deployignore is NOT honored, strip dev-only dirs in script/build.ts stripDeployOnlyArtifacts().
+- [Autonomous model self-swap](autonomous-model-swap.md) — self-train->eval->live-swap->rollback pipeline is built, owner-gated (flag OFF default), prod-loop-only; can't actually swap yet (Together endpoint provisioning unimplemented, fails closed).

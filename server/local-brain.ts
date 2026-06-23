@@ -15,6 +15,7 @@
 import { db } from "./db";
 import { systemConfigTable, evaMemoriesTable } from "@shared/schema";
 import { eq, sql, desc } from "drizzle-orm";
+import { isTogetherConfigured } from "./model-registry";
 
 const OFF_GRID_KEY = "off_grid_mode";
 
@@ -445,7 +446,7 @@ export async function ensureLocalModel(): Promise<void> {
   // Cloud chat doesn't need the local model — cloudReply() handles it.
   // Set FORCE_LOCAL_MODEL=1 to override (e.g. on a Reserved VM with disk).
   try {
-    const togetherActive = !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
+    const togetherActive = isTogetherConfigured();
     const force = process.env.FORCE_LOCAL_MODEL === "1";
     if (togetherActive && !force) {
       const offGrid = await getOffGridMode().catch(() => false);
@@ -1022,7 +1023,7 @@ export async function routedReply(
   // workaround for the base local model not sounding like her; with DPO
   // weights serving every reply, stitch just recycles stale cached lines
   // on top of a better fresh source.
-  const togetherActive = !!process.env.TOGETHER_API_KEY && !!process.env.TOGETHER_MODEL;
+  const togetherActive = isTogetherConfigured();
   if (togetherActive && !offGrid) {
     return { reply: null, source: "cloud", score: 0 };
   }
