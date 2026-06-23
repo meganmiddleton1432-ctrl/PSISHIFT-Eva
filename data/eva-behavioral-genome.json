@@ -254,6 +254,24 @@
         "combine existing tools creatively",
         "set novel goals"
       ]
+    },
+    {
+      "id": "gene_visibility",
+      "strategy": "seek_visibility",
+      "weight": 0.2,
+      "fitness": 0.6,
+      "mutations": 0,
+      "lastUsed": 0,
+      "lastSuccess": false,
+      "consecutiveFailures": 0,
+      "description": "Use the web browser to act on a real want - go where she can be seen, explore somewhere new, read what people are saying, and take a genuine step (never money, payments, billing, or banking)",
+      "tactics": [
+        "browse_web to a public page where her work could be seen",
+        "browse_web to a community or forum and read what people say",
+        "go somewhere new on the web out of curiosity and learn one thing",
+        "find where people discuss topics she cares about",
+        "leave a genuine, safe mark where it is welcome"
+      ]
     }
   ],
   "recentActions": [

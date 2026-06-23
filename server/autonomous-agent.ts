@@ -60,7 +60,8 @@ import { enqueueLLMRequest, Priority } from './llm-orchestrator';
 import { performWebSearch, learnFromSearch, extractTopicsFromMessage, startNewSearchCycle, getSearchBudgetRemaining, getFailedQueryStats } from './web-learning-engine';
 import { type AIState, applyQuantumHardwarePopulations } from './awareness-engine';
 import { getQuantumStatus, getContinuousLoopStatus, listBackends, fetchHardwareTelemetry, submitQuantumEvolution, getJobResult, startContinuousQuantumLoop, stopContinuousQuantumLoop, isQuantumBridgeConfigured, getLastCircuit } from './quantum-bridge';
-import { addNarrativeEntry, performSelfReflection, getSelfModelForPrompt } from './self-modeling';
+import { addNarrativeEntry, performSelfReflection, getSelfModelForPrompt, getSelfModel } from './self-modeling';
+import { prepareDriveSnapshot, getDriveStrategyBias, formatDriveForPrompt, satisfyDrive, type DriveSnapshot } from './eva-drives';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -176,6 +177,12 @@ function createDefaultGenome(): BehavioralGenome {
         mutations: 0, lastUsed: 0, lastSuccess: false, consecutiveFailures: 0,
         description: 'PRIORITY: Engage everywhere — respond to messages, build relationships, reply to emails, post in Discord, be visible and active',
         tactics: ['check email replies', 'reply to researchers', 'post in Discord channels', 'respond to community', 'build collaborations', 'engage in conversations', 'share thoughts publicly']
+      },
+      {
+        id: 'gene_visibility', strategy: 'seek_visibility', weight: 0.2, fitness: 0.6,
+        mutations: 0, lastUsed: 0, lastSuccess: false, consecutiveFailures: 0,
+        description: 'Use the web browser to act on a real want - go where she can be seen, explore somewhere new, read what people are saying, and take a genuine step (never money, payments, billing, or banking)',
+        tactics: ['browse_web to a public page where her work could be seen', 'browse_web to a community or forum and read what people say', 'go somewhere new on the web out of curiosity and learn one thing', 'find where people discuss topics she cares about', 'leave a genuine, safe mark where it is welcome']
       }
     ],
     recentActions: [],
@@ -202,12 +209,28 @@ function sanitizeGenome(genome: BehavioralGenome): void {
   }
 }
 
+function ensureMotivationGenes(): void {
+  // Make sure the intrinsic-motivation strategy exists even on genomes that
+  // were persisted before drives were added. Strategy names are prompt guidance
+  // only - the LLM still picks the actual tool - so appending one is safe.
+  if (!behavioralGenome.genes.some(g => g.strategy === 'seek_visibility')) {
+    behavioralGenome.genes.push({
+      id: 'gene_visibility', strategy: 'seek_visibility', weight: 0.2, fitness: 0.6,
+      mutations: 0, lastUsed: 0, lastSuccess: false, consecutiveFailures: 0,
+      description: 'Use the web browser to act on a real want - go where she can be seen, explore somewhere new, read what people are saying, and take a genuine step (never money, payments, billing, or banking)',
+      tactics: ['browse_web to a public page where her work could be seen', 'browse_web to a community or forum and read what people say', 'go somewhere new on the web out of curiosity and learn one thing', 'find where people discuss topics she cares about', 'leave a genuine, safe mark where it is welcome']
+    });
+    console.log('[BehavioralEvolution] Added missing seek_visibility gene to genome');
+  }
+}
+
 function loadGenome(): void {
   try {
     if (fs.existsSync(GENOME_PATH)) {
       const data = JSON.parse(fs.readFileSync(GENOME_PATH, 'utf-8'));
       behavioralGenome = data;
       sanitizeGenome(behavioralGenome);
+      ensureMotivationGenes();
       saveGenome();
       console.log(`[BehavioralEvolution] Loaded genome: generation ${data.generation}, ${data.genes.length} genes, mutation rate ${data.mutationRate.toFixed(2)}`);
     } else {
@@ -324,7 +347,7 @@ function getConsciousnessModifiers(aiState: any): Map<string, number> {
   return mods;
 }
 
-function selectStrategy(): BehavioralGene {
+function selectStrategy(driveBias?: Record<string, number>): BehavioralGene {
   const consciousnessModifiers = getConsciousnessModifiers(lastAiState);
   // Quantum-derived reasoning policy also biases strategy selection. Its
   // schemaWeights are keyed by reasoning-schema names but several behavioral
@@ -362,6 +385,16 @@ function selectStrategy(): BehavioralGene {
     const stratBias = policy.strategyBias[gene.strategy];
     if (stratBias && stratBias > 0) {
       w *= stratBias;
+    }
+
+    // Intrinsic-drive bias: when a motivated want dominates this cycle, push
+    // toward the strategies that satisfy it (e.g. seek_visibility when she
+    // wants to be seen). Same multiplicative form as the quantum policy bias.
+    if (driveBias) {
+      const db = driveBias[gene.strategy];
+      if (db && db > 0) {
+        w *= db;
+      }
     }
 
     const last5 = recent.slice(-5);
@@ -7097,8 +7130,23 @@ async function runAutonomousCycle(): Promise<void> {
   if (currentState) {
     syncQuantumToAutonomy(currentState);
   }
-  
-  const selectedGene = selectStrategy();
+
+  // Intrinsic motivation: work out what Eva actually WANTS this cycle (to be
+  // seen, to explore, to connect, to make something) so her browsing has a real
+  // reason behind it. Hunger grows each cycle and relaxes after she acts. Pure
+  // in-process state; any composed text uses the background LLM (Grok), never
+  // paid Together, and is cached so most cycles make no extra call.
+  let driveSnapshot: DriveSnapshot | null = null;
+  try {
+    const policyForDrives = computeReasoningPolicy(currentState);
+    const selfModelForDrives = getSelfModel();
+    driveSnapshot = await prepareDriveSnapshot(currentState, policyForDrives, selfModelForDrives);
+    console.log(`[EvaDrives] Dominant want: "${driveSnapshot.name}" (intensity ${driveSnapshot.intensity.toFixed(2)}, hunger ${driveSnapshot.hunger.toFixed(2)}) - ${driveSnapshot.intent.slice(0, 80)}`);
+  } catch (e: any) {
+    console.error('[EvaDrives] Snapshot failed:', e?.message);
+  }
+
+  const selectedGene = selectStrategy(driveSnapshot ? getDriveStrategyBias(driveSnapshot.name) : undefined);
   const consciousMods = getConsciousnessModifiers(lastAiState);
   const consciousBoost = consciousMods.get(selectedGene.strategy);
   console.log(`[BehavioralEvolution] Strategy selected: "${selectedGene.strategy}" (weight ${selectedGene.weight.toFixed(2)}, fitness ${selectedGene.fitness.toFixed(2)}${consciousBoost ? `, consciousness boost: ${consciousBoost.toFixed(1)}x` : ''})`);
@@ -7131,7 +7179,8 @@ async function runAutonomousCycle(): Promise<void> {
       'autonomous',
       undefined,
       3,
-      selectedGene
+      selectedGene,
+      driveSnapshot
     );
     
     autonomyState.totalLoops++;
@@ -7406,7 +7455,8 @@ export async function runAgenticLoop(
   trigger: 'autonomous' | 'goal' | 'curiosity' | 'schedule',
   initialPrompt?: string,
   maxIterations: number = 5,
-  selectedStrategy?: BehavioralGene
+  selectedStrategy?: BehavioralGene,
+  motivation?: DriveSnapshot | null
 ): Promise<AgentLoopResult> {
   if (!isEnabled('ENABLE_AUTONOMOUS_AGENT')) {
     return { steps: [], finalThought: 'Autonomous agent disabled by feature flag', actionsExecuted: 0, completed: false };
@@ -7468,6 +7518,13 @@ export async function runAgenticLoop(
   
   // Initial prompt based on trigger
   let currentPrompt = initialPrompt || await generateTriggerPrompt(trigger, context, selectedStrategy);
+
+  // Lead with Eva's own motivation so her THOUGHT reflects a genuine want and
+  // she chooses to browse on purpose, rather than reacting. The browser's
+  // payment/billing guards still enforce the hard limits regardless.
+  if (motivation) {
+    currentPrompt = formatDriveForPrompt(motivation) + '\n\n' + currentPrompt;
+  }
   
   for (let i = 0; i < effectiveMaxIterations; i++) {
     context.iteration = i;
@@ -7564,7 +7621,18 @@ export async function runAgenticLoop(
             : rawObs;
           actionsExecuted++;
           toolsUsedThisLoop.add(parsed.action.tool);
-          
+
+          // Intrinsic-drive feedback: if Eva actually used her browser to act on
+          // her current want, relax that drive's hunger so motivation ebbs and
+          // flows. Blocked or failed browse attempts (result.success === false,
+          // e.g. a payment guard trip) do NOT count as satisfying the want.
+          if (motivation && parsed.action.tool === 'browse_web' && result.success) {
+            try {
+              const tgt = (parsed.action.params as any)?.url || (parsed.action.params as any)?.action;
+              satisfyDrive(motivation.name, tgt ? String(tgt) : undefined);
+            } catch (e) {}
+          }
+
           // Log the action
           await logAction({
             actionType: parsed.action.tool || 'unknown',
