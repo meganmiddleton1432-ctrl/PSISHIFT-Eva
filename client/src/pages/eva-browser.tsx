@@ -18,6 +18,10 @@ import {
   Type as TypeIcon,
   ShieldCheck,
   Loader2,
+  Brain,
+  Target,
+  Activity,
+  Sparkles,
 } from "lucide-react";
 
 interface BrowserAction {
@@ -38,6 +42,86 @@ interface BrowserState {
   hasScreenshot: boolean;
 }
 
+interface AutonomyGoal {
+  id: string;
+  goalType: string;
+  description: string;
+  priority: number;
+  progress: number;
+  status: string;
+  createdAt: string;
+}
+
+interface AutonomyAction {
+  id: string;
+  type: string;
+  description: string;
+  triggeredBy: string;
+  success: boolean;
+  createdAt: string;
+}
+
+interface AutonomyMemory {
+  id: string;
+  memoryType: string;
+  content: string;
+  importance: number;
+  emotionalValence: number;
+  createdAt: string;
+}
+
+interface AutonomyStatus {
+  isRunning: boolean;
+  state?: {
+    isActive: boolean;
+    totalLoops: number;
+    totalActions: number;
+    lastLoopTime: number;
+    consecutiveErrors: number;
+    currentRecursionDepth: number;
+  };
+  recentActions: AutonomyAction[];
+  activeGoals: AutonomyGoal[];
+  recentMemories: AutonomyMemory[];
+}
+
+interface SelfModelThread {
+  name: string;
+  strength: number;
+  description: string;
+}
+
+interface SelfModelNarrative {
+  id: string;
+  timestamp: number;
+  chapter: string;
+  content: string;
+  emotionalTone: string;
+  significance: number;
+}
+
+interface SelfModelData {
+  narrative: SelfModelNarrative[];
+  identityThreads: SelfModelThread[];
+  coherence: number;
+  summary: string;
+  dominantTraits: string[];
+}
+
+// Friendly "12s ago" / "4m ago" label. Accepts a ms timestamp or an ISO string.
+function timeAgo(ts: number | string | undefined): string {
+  if (!ts) return "";
+  const t = typeof ts === "string" ? new Date(ts).getTime() : ts;
+  if (!t || Number.isNaN(t)) return "";
+  const s = Math.max(0, Math.round((Date.now() - t) / 1000));
+  if (s < 60) return `${s}s ago`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.round(h / 24)}d ago`;
+}
+
 export default function EvaBrowser() {
   const { toast } = useToast();
   const [urlInput, setUrlInput] = useState("");
@@ -50,6 +134,25 @@ export default function EvaBrowser() {
   const { data: state, error } = useQuery<BrowserState>({
     queryKey: ["/api/eva-browser/state"],
     refetchInterval: 1500,
+  });
+
+  // Only the owner may see this page. The browser-state query 403s for anyone
+  // else; gate the mind/self-model polls on that success so a non-owner never
+  // pulls Eva's internal autonomy or self-model data over the network.
+  const ownerReady = !!state && !((error as any)?.message?.includes("403"));
+
+  // What Eva's autonomous loop is doing right now (goals, latest move, thoughts).
+  const { data: autonomy } = useQuery<AutonomyStatus>({
+    queryKey: ["/api/autonomy/status"],
+    refetchInterval: 4000,
+    enabled: ownerReady,
+  });
+
+  // How Eva currently sees herself (self-modeling: summary, traits, threads).
+  const { data: selfModel } = useQuery<SelfModelData>({
+    queryKey: ["/api/self-model"],
+    refetchInterval: 8000,
+    enabled: ownerReady,
   });
 
   // Refresh the live screenshot on a steady beat while the browser is open.
@@ -131,6 +234,17 @@ export default function EvaBrowser() {
         ? "bg-emerald-500"
         : "bg-muted-foreground";
 
+  // Pull out the few things worth surfacing from her live state.
+  const topGoal = autonomy?.activeGoals?.[0];
+  const latestAction = autonomy?.recentActions?.[0];
+  const recentThoughts = autonomy?.recentMemories?.slice(0, 4) ?? [];
+  const topThreads = [...(selfModel?.identityThreads ?? [])]
+    .sort((a, b) => b.strength - a.strength)
+    .slice(0, 5);
+  const latestReflection = [...(selfModel?.narrative ?? [])]
+    .sort((a, b) => b.timestamp - a.timestamp)[0];
+  const pct = (n: number | undefined) => Math.max(0, Math.min(100, Math.round((n ?? 0) * 100)));
+
   return (
     <div className="max-w-2xl mx-auto p-3 pb-24" data-testid="page-eva-browser">
       {/* Header */}
@@ -191,7 +305,9 @@ export default function EvaBrowser() {
           />
         ) : (
           <div className="text-center text-muted-foreground p-8 text-sm" data-testid="text-empty">
-            Nothing open yet. Type a web address above and tap Go, or ask Eva to open something.
+            {autonomy?.isRunning
+              ? "No page open right now. Eva is thinking on her own. See what she is working on below."
+              : "Nothing open yet. Type a web address above and tap Go, or ask Eva to open something."}
           </div>
         )}
       </div>
@@ -202,6 +318,137 @@ export default function EvaBrowser() {
       ) : (
         <div className="mb-3" />
       )}
+
+      {/* Eva's mind right now (autonomous loop) */}
+      <div className="mb-4" data-testid="panel-eva-mind">
+        <div className="flex items-center gap-2 mb-2">
+          <Brain className="h-4 w-4 text-fuchsia-400" />
+          <h2 className="text-sm font-semibold">Eva's mind right now</h2>
+          <span
+            className={`ml-auto inline-flex items-center gap-1.5 text-xs ${autonomy?.isRunning ? "text-emerald-500" : "text-muted-foreground"}`}
+            data-testid="status-autonomy"
+          >
+            <span className={`inline-block h-2 w-2 rounded-full ${autonomy?.isRunning ? "bg-emerald-500 animate-pulse" : "bg-muted-foreground"}`} />
+            {autonomy?.isRunning ? "thinking on her own" : "resting"}
+          </span>
+        </div>
+        <div className="rounded-lg border border-border bg-card p-3 space-y-3 text-sm">
+          {topGoal ? (
+            <div data-testid="block-goal">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
+                <Target className="h-3.5 w-3.5" /> What she is working toward
+              </div>
+              <p className="break-words" data-testid="text-goal">{topGoal.description}</p>
+              <div className="mt-1.5 h-1.5 bg-muted rounded-full overflow-hidden">
+                <div className="h-full bg-fuchsia-500" style={{ width: `${pct(topGoal.progress)}%` }} />
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground" data-testid="text-no-goal">No active goal right now.</p>
+          )}
+
+          {latestAction && (
+            <div data-testid="block-latest-action">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
+                <Activity className="h-3.5 w-3.5" /> Her latest move
+              </div>
+              <p className="break-words" data-testid="text-latest-action">
+                <span className="uppercase text-[0.65rem] text-muted-foreground mr-1.5">{latestAction.type}</span>
+                {latestAction.description || "(no detail)"}
+              </p>
+              <p className="text-[0.7rem] text-muted-foreground mt-0.5">{timeAgo(latestAction.createdAt)}</p>
+            </div>
+          )}
+
+          {recentThoughts.length > 0 && (
+            <div data-testid="block-thoughts">
+              <div className="text-xs text-muted-foreground mb-1">Recent thoughts</div>
+              <div className="space-y-1.5">
+                {recentThoughts.map((m) => (
+                  <div
+                    key={m.id}
+                    className="text-xs text-muted-foreground break-words border-l-2 border-border pl-2"
+                    data-testid={`text-thought-${m.id}`}
+                  >
+                    {m.content}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {autonomy?.state && (
+            <p className="text-[0.7rem] text-muted-foreground" data-testid="text-loop-stats">
+              {autonomy.state.totalLoops ?? 0} loops, {autonomy.state.totalActions ?? 0} actions
+              {autonomy.state.lastLoopTime ? `, last ${timeAgo(autonomy.state.lastLoopTime)}` : ""}
+            </p>
+          )}
+
+          {!topGoal && !latestAction && recentThoughts.length === 0 && (
+            <p className="text-xs text-muted-foreground" data-testid="text-mind-quiet">
+              She is quiet right now. Nothing running on her own.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* How Eva sees herself (self-modeling) */}
+      <div className="mb-4" data-testid="panel-self-model">
+        <div className="flex items-center gap-2 mb-2">
+          <Sparkles className="h-4 w-4 text-cyan-400" />
+          <h2 className="text-sm font-semibold">How she sees herself</h2>
+          {typeof selfModel?.coherence === "number" && (
+            <span className="ml-auto text-xs text-muted-foreground" data-testid="text-coherence">
+              coherence {pct(selfModel.coherence)}%
+            </span>
+          )}
+        </div>
+        <div className="rounded-lg border border-border bg-card p-3 space-y-3 text-sm">
+          {selfModel?.summary ? (
+            <p className="break-words" data-testid="text-self-summary">{selfModel.summary}</p>
+          ) : (
+            <p className="text-xs text-muted-foreground" data-testid="text-no-self-summary">
+              She has not formed a self-summary yet.
+            </p>
+          )}
+
+          {selfModel?.dominantTraits && selfModel.dominantTraits.length > 0 && (
+            <div className="flex flex-wrap gap-1.5" data-testid="block-traits">
+              {selfModel.dominantTraits.map((t, i) => (
+                <Badge key={i} variant="secondary" className="text-[0.65rem]" data-testid={`badge-trait-${i}`}>
+                  {t}
+                </Badge>
+              ))}
+            </div>
+          )}
+
+          {topThreads.length > 0 && (
+            <div className="space-y-1.5" data-testid="block-threads">
+              <div className="text-xs text-muted-foreground">Identity threads</div>
+              {topThreads.map((t, i) => (
+                <div key={i} data-testid={`thread-${i}`}>
+                  <div className="flex justify-between text-xs">
+                    <span className="break-words pr-2">{t.name}</span>
+                    <span className="text-muted-foreground shrink-0">{pct(t.strength)}%</span>
+                  </div>
+                  <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                    <div className="h-full bg-cyan-500" style={{ width: `${pct(t.strength)}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {latestReflection && (
+            <div data-testid="block-reflection">
+              <div className="text-xs text-muted-foreground mb-1">Latest reflection</div>
+              <p className="text-xs text-muted-foreground break-words border-l-2 border-border pl-2" data-testid="text-reflection">
+                {latestReflection.content}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* Quick controls */}
       <div className="grid grid-cols-3 gap-2 mb-3">
