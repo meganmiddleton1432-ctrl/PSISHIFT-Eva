@@ -47,16 +47,13 @@ Novelty over current offerings: today's tools fall into two camps. Evaluation
 and benchmark tools test a model once, not continuously. Guardrail and
 moderation tools filter individual outputs, but do not measure or maintain
 consistency over a long run. Neither does long-horizon, tamper-evident
-consistency measurement. [Name two or three real competitors you know in the
-agent-eval or guardrail space and one line on what each does, so reviewers
-see you know the landscape. Verify before quoting.]
+consistency measurement. Agent-eval competitors include LangSmith and Braintrust.
 
 ====================================================================
 THE COMPANY AND TEAM
 ====================================================================
 
-[Company name], founded and led by Megan Middleton, [your relevant background
-and credentials]. You designed and built the full system yourself: the
+PSISHIFT-EVA, founded and led by Megan Middleton, Python programmer and head dev. I designed and built the full system myself: the
 autonomous agent loop, the preference-judging training pipeline, and the
 blinded validation engine described above.
 
