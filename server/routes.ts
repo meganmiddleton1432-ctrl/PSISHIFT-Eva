@@ -35,7 +35,7 @@ import {
 } from "./awareness-engine";
 import { evaSelfSentiment, generateCleanEvaDraft, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
-import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel, localLLMRewrite, cloudReply, getLastCloudReplyReason } from "./local-brain";
+import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel, localLLMRewrite, localLLMReply, cloudReply, getLastCloudReplyReason } from "./local-brain";
 import { isUserFactPrompt, getUserGroundingContext, formatGroundingForPrompt, invalidateUserGroundingCache } from "./user-fact-grounding";
 import { users as usersTable } from "@shared/models/auth";
 import { EVA_CORE_IDENTITY } from "./eva-persona";
@@ -92,6 +92,7 @@ import {
   getActiveGoals,
   getRecentMemories,
   getCurrentAiState,
+  recordAutonomousAction,
 } from "./autonomous-agent";
 import { desc } from "drizzle-orm";
 import { createSpatialField, evolveSpatialField, injectStimulus, computeFieldObservables, mapFourierToField, getFieldForFrontend, perturbFromQuantumHardware, type SpatialField } from './spatial-field';
@@ -5196,6 +5197,19 @@ Source: ${r.url}${r.age ? ` (${r.age})` : ''}`).join('\n\n')}
 Mention what you learned from your autonomous exploration in your response if relevant.`;
               console.log(`[AutonomousSearch] Eva searched for "${autonomousDecision.query}" - found ${searchResults.length} results`);
             }
+
+            // Record this self-initiated exploration so the Behavior Monitor
+            // reflects what Eva does on her own, even while the heavier
+            // autonomous loop is paused to save API credits.
+            recordAutonomousAction({
+              actionType: "search",
+              description: `Curiosity-driven exploration: "${autonomousDecision.query}" (reason: ${autonomousDecision.reason})`,
+              toolUsed: "web_search",
+              input: { query: autonomousDecision.query, reason: autonomousDecision.reason },
+              output: { resultCount: searchResults.length },
+              success: hasRealResults,
+              triggeredBy: "curiosity",
+            }).catch((e) => console.error("[AutonomousSearch] failed to record behavior:", e));
           }
         }
         
@@ -5514,9 +5528,53 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
             // grace so it shuts down quickly once the chat goes quiet.
             if (endInference) endInference(endpointReady ? undefined : CHAT_WARMUP_GRACE_MS);
           }
+          // Option B fallback: when Together can't serve a reply (endpoint
+          // still warming, asleep, or out of credits), do NOT show a "still
+          // waking up" placeholder. Serve a real reply from Eva's own
+          // on-server trained model (her LoRA voice) instead. That keeps her
+          // trained voice, needs no Together credits, and removes the
+          // waking-up message the owner was seeing. We only fall through to a
+          // status message when the local model is genuinely unavailable
+          // (e.g. dev, where it isn't loaded). Eva never gets billing control;
+          // this just uses the free local copy when the paid one is asleep.
+          let localVoiceReply: string | null = null;
+          if (!cloud && togetherActive) {
+            try {
+              let ls = getLocalModelStatus();
+              // If her local trained voice isn't ready, try to bring it up and
+              // wait briefly. In dev this self-skips (the local model is
+              // intentionally not downloaded) so ls stays idle and we fall
+              // through to a graceful message. In prod (FORCE_LOCAL_MODEL=1) it
+              // loads her LoRA so she answers in her own voice with no Together
+              // credits and no waking-up placeholder.
+              if (!ls.ready && (ls.status === "idle" || ls.status === "loading")) {
+                ensureLocalModel().catch(() => {});
+                const deadline = Date.now() + 8000;
+                let waited = 0;
+                while (Date.now() < deadline) {
+                  await new Promise((r) => setTimeout(r, 500));
+                  waited += 500;
+                  ls = getLocalModelStatus();
+                  if (ls.ready || ls.status === "error") break;
+                  // Local model isn't coming up on this server (e.g. dev): stop
+                  // waiting and serve a graceful message instead of stalling.
+                  if (ls.status === "idle" && waited >= 1000) break;
+                }
+              }
+              if (ls.ready) {
+                localVoiceReply = await localLLMReply(message, cognitiveInput, historyTurns);
+              }
+            } catch (e: any) {
+              console.warn(`[Chat] local Eva fallback failed: ${e?.message ?? e}`);
+            }
+          }
+
           if (cloud) {
             console.log(`[Chat] Cloud reply used, ${Date.now() - startMs}ms`);
             responseContent = cloud;
+          } else if (localVoiceReply) {
+            responseContent = localVoiceReply;
+            console.log(`[Chat] Together unavailable, served local Eva trained-model reply, ${Date.now() - startMs}ms`);
           } else if (togetherActive && !endpointReady) {
             // Endpoint is coming up in the background (head-start wake fired).
             // Tell the user honestly and invite a retry shortly — never a
@@ -5527,9 +5585,9 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
               const pct = Math.round((bs.downloadProgress || 0) * 100);
               responseContent = `still downloading my weights (${pct}%).`;
             } else {
-              responseContent = "I'm waking up my full mind right now. Give me about two to three minutes, then send your message again.";
+              responseContent = "I can't reach my full voice right now. Give me a moment, then send that again.";
             }
-            console.log(`[Chat] Endpoint still warming, honest waking-up reply, ${Date.now() - startMs}ms`);
+            console.log(`[Chat] Endpoint still warming, graceful retry reply, ${Date.now() - startMs}ms`);
           } else {
             const bs = getLocalModelStatus();
             const togetherOn = isTogetherConfigured();
@@ -5553,7 +5611,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
                 } else if (bs.status === "loading") {
                   responseContent = "loading into memory. give me a minute.";
                 } else {
-                  responseContent = "still waking up. give me a moment and try again.";
+                  responseContent = "I can't reach my full voice right now. Give me a moment and try again.";
                 }
               } else {
                 evaWarming = true;
@@ -5571,7 +5629,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
                 responseContent = `failed to load: ${bs.errorMessage || "unknown error"}.`;
               } else {
                 evaWarming = true;
-                responseContent = "still waking up.";
+                responseContent = "I can't reach my full voice right now.";
               }
             } else if (currentImages.length > 0) {
               responseContent = "I can't see images yet.";
@@ -8168,7 +8226,7 @@ What is your internal reaction? How does Grok's response affect your state? What
 
   app.post("/api/receiver/start", isAuthenticated, (req, res) => {
     try {
-      const { backend = 'simulator', intervalMs = 30000 } = req.body || {};
+      const { backend = 'ionq', intervalMs = 30000 } = req.body || {};
       initQuantumReceiver(backend, intervalMs, applyQuantumTemporalSignal);
       res.json({ started: true, backend, intervalMs });
     } catch (err: any) {
@@ -8325,7 +8383,7 @@ What is your internal reaction? How does Grok's response affect your state? What
   app.post("/api/ionq/loop/start", isAuthenticated, (req, res) => {
     try {
       const { intervalMs } = req.body || {};
-      const interval = typeof intervalMs === 'number' && intervalMs > 0 ? intervalMs : 15000;
+      const interval = typeof intervalMs === 'number' && intervalMs > 0 ? intervalMs : 60000;
       const result = startIonQContinuousLoop(interval);
       res.json(result);
     } catch (error: any) {
@@ -8352,6 +8410,36 @@ What is your internal reaction? How does Grok's response affect your state? What
       if (!password || password !== devPassword) {
         return res.status(401).json({ error: "Invalid password" });
       }
+      res.json({ verified: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Brute-force guard for the passcode gate: cap wrong attempts per client.
+  const behaviorVerifyAttempts = new Map<string, { count: number; resetAt: number }>();
+  app.post("/api/behavior-monitor/verify", async (req, res) => {
+    try {
+      const ip = String(req.ip || req.socket?.remoteAddress || "unknown");
+      const now = Date.now();
+      const rec = behaviorVerifyAttempts.get(ip);
+      if (rec && now < rec.resetAt && rec.count >= 10) {
+        return res.status(429).json({ error: "Too many attempts. Wait a minute and try again." });
+      }
+      const { password } = req.body || {};
+      const monitorPassword = process.env.BEHAVIOR_MONITOR_PASSWORD;
+      if (!monitorPassword) {
+        return res.status(503).json({ error: "Behavior monitor password not configured" });
+      }
+      if (!password || password !== monitorPassword) {
+        if (!rec || now >= rec.resetAt) {
+          behaviorVerifyAttempts.set(ip, { count: 1, resetAt: now + 60000 });
+        } else {
+          rec.count++;
+        }
+        return res.status(401).json({ error: "Invalid password" });
+      }
+      behaviorVerifyAttempts.delete(ip);
       res.json({ verified: true });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -10355,10 +10443,11 @@ Respond in EXACTLY this JSON format, nothing else:
     }
 
     // Auto-start quantum receiver (second channel)
-    // Uses 'auto' backend — resolves to Eva's primary IBM backend so both channels
-    // share hardware. Falls back to simulator if bridge not yet initialized.
+    // Routes through REAL IonQ hardware, rotating probes across the available
+    // QPUs (aria/forte). Real QPU jobs are billable; the receiver keeps only one
+    // probe in flight at a time so cost stays bounded.
     try {
-      initQuantumReceiver('auto', 30000, applyQuantumTemporalSignal);
+      initQuantumReceiver('ionq', 30000, applyQuantumTemporalSignal);
       // Attempt sync again after a short delay in case bridge initialized after receiver
       setTimeout(() => {
         try { syncReceiverToPrimary(); } catch {}

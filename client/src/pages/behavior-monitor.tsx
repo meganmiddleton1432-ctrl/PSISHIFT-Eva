@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import {
   Activity,
   ArrowLeft,
@@ -17,8 +18,12 @@ import {
   RefreshCw,
   Users,
   MessageSquare,
+  Lock,
+  KeyRound,
+  Loader2,
 } from "lucide-react";
 import { Link } from "wouter";
+import { apiRequest } from "@/lib/queryClient";
 
 type LiveActivity = {
   activeNow: number;
@@ -139,6 +144,25 @@ const ENV_FILTERS = [
 export default function BehaviorMonitor() {
   const [kindFilter, setKindFilter] = useState<string>("all");
   const [envFilter, setEnvFilter] = useState<string>("all");
+  const [passwordUnlocked, setPasswordUnlocked] = useState(false);
+  const [passwordInput, setPasswordInput] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+
+  const verifyMutation = useMutation({
+    mutationFn: async (password: string) => {
+      const res = await apiRequest("POST", "/api/behavior-monitor/verify", { password });
+      return res.json();
+    },
+    onSuccess: () => {
+      setPasswordUnlocked(true);
+      setPasswordError("");
+      setPasswordInput("");
+    },
+    onError: () => {
+      setPasswordError("Wrong passcode");
+      setPasswordInput("");
+    },
+  });
 
   const unprog = useQuery<Unprogrammed>({
     queryKey: ["/api/eva/unprogrammed"],
@@ -147,6 +171,7 @@ export default function BehaviorMonitor() {
       if (!res.ok) throw new Error("Failed to load behaviors");
       return res.json();
     },
+    enabled: passwordUnlocked,
     refetchInterval: 20000,
   });
 
@@ -157,6 +182,7 @@ export default function BehaviorMonitor() {
       if (!res.ok) throw new Error("Failed to load review queue");
       return res.json();
     },
+    enabled: passwordUnlocked,
     refetchInterval: 20000,
   });
 
@@ -167,6 +193,7 @@ export default function BehaviorMonitor() {
       if (!res.ok) throw new Error("Failed to load live activity");
       return res.json();
     },
+    enabled: passwordUnlocked,
     refetchInterval: 10000,
   });
 
@@ -181,6 +208,68 @@ export default function BehaviorMonitor() {
     return true;
   });
   const showRefusals = kindFilter === "all" || kindFilter === "refusal";
+
+  if (!passwordUnlocked) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen bg-background gap-4" data-testid="behavior-monitor-password-gate">
+        <Card className="w-full max-w-sm">
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-2">
+              <Lock className="h-8 w-8 text-muted-foreground" />
+            </div>
+            <CardTitle className="text-lg">Behavior Monitor</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (passwordInput.trim()) {
+                  verifyMutation.mutate(passwordInput.trim());
+                }
+              }}
+              className="space-y-3"
+            >
+              <Input
+                type="password"
+                placeholder="Enter passcode"
+                value={passwordInput}
+                onChange={(e) => {
+                  setPasswordInput(e.target.value);
+                  setPasswordError("");
+                }}
+                autoFocus
+                data-testid="input-monitor-password"
+              />
+              {passwordError && (
+                <p className="text-sm text-destructive" data-testid="text-password-error">{passwordError}</p>
+              )}
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={!passwordInput.trim() || verifyMutation.isPending}
+                data-testid="button-unlock"
+              >
+                {verifyMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <KeyRound className="h-4 w-4 mr-2" />
+                )}
+                Unlock
+              </Button>
+            </form>
+            <div className="text-center">
+              <Link href="/">
+                <Button variant="ghost" size="sm" data-testid="button-back-from-password">
+                  <ArrowLeft className="h-3 w-3 mr-1.5" />
+                  Back
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
@@ -227,11 +316,11 @@ export default function BehaviorMonitor() {
           <CardContent className="space-y-3">
             <div className="flex flex-wrap items-end gap-6">
               <div data-testid="stat-chatting-now">
-                <div className="text-3xl font-semibold text-emerald-600 dark:text-emerald-400">{la?.chattingNow ?? "—"}</div>
+                <div className="text-3xl font-semibold text-emerald-600 dark:text-emerald-400">{la?.chattingNow ?? "-"}</div>
                 <div className="text-xs text-muted-foreground">chatting now (last 5 min)</div>
               </div>
               <div data-testid="stat-active-now">
-                <div className="text-3xl font-semibold">{la?.activeNow ?? "—"}</div>
+                <div className="text-3xl font-semibold">{la?.activeNow ?? "-"}</div>
                 <div className="text-xs text-muted-foreground">on the site now</div>
               </div>
               <div className="text-sm text-muted-foreground" data-testid="stat-chatters-15m">
@@ -474,7 +563,7 @@ function SummaryCard({
       <CardContent className="flex items-center gap-3 py-4">
         <Icon className={`h-6 w-6 ${tint}`} />
         <div>
-          <div className="text-2xl font-semibold">{value ?? "—"}</div>
+          <div className="text-2xl font-semibold">{value ?? "-"}</div>
           <div className="text-xs text-muted-foreground">{label}</div>
         </div>
       </CardContent>

@@ -91,12 +91,61 @@ interface IonQStatus {
 const ionqState = {
   configured: false,
   connected: false,
-  selectedBackend: 'simulator',
+  selectedBackend: 'qpu.aria-1',
   availableBackends: [] as IonQBackend[],
   lastError: null as string | null,
   jobHistory: [] as IonQJobRecord[],
-  continuousLoop: { running: false, intervalMs: 10000, timer: null as any, iteration: 0 },
+  continuousLoop: { running: false, intervalMs: 60000, timer: null as any, iteration: 0 },
 };
+
+// Real IonQ QPU families to split work across (round-robin). When the live
+// backend list is available we use it; these are the fallbacks used before the
+// first /backends fetch completes or if it fails.
+const REAL_QPU_FALLBACKS = ['qpu.aria-1', 'qpu.forte-1'];
+// Anti-pileup guard: real-hardware jobs queue and cost money, so never let more
+// than this many be in flight at once on the cognitive-evolution path.
+const MAX_CONCURRENT_REAL_JOBS = 1;
+// Backstop only: terminal-status polling is the primary cleanup (see
+// getIonQJobStatus). This TTL is long enough that a slow real IonQ queue is not
+// pruned and then resubmitted, which would stack billable jobs.
+const ACTIVE_REAL_JOB_TTL_MS = 2 * 60 * 60 * 1000;
+const activeRealJobs = new Map<string, number>();
+let realQpuRotation = 0;
+
+function isSimulatorBackend(name: string): boolean {
+  return !name || name === 'simulator' || name.startsWith('simulator');
+}
+
+// Every real (non-simulator) IonQ QPU we currently know about. Falls back to the
+// known aria/forte families before the live list has loaded.
+export function getRealIonQBackends(): string[] {
+  const live = ionqState.availableBackends
+    .map(b => b.name)
+    .filter(name => !!name && name.startsWith('qpu.'));
+  const list = live.length > 0 ? live : REAL_QPU_FALLBACKS;
+  return Array.from(new Set(list));
+}
+
+// Round-robin a real QPU so consecutive jobs split across aria/forte.
+export function pickRealIonQBackend(): string {
+  const reals = getRealIonQBackends();
+  if (reals.length === 0) return REAL_QPU_FALLBACKS[0];
+  const pick = reals[realQpuRotation % reals.length];
+  realQpuRotation = (realQpuRotation + 1) % reals.length;
+  return pick;
+}
+
+function pruneActiveRealJobs(): void {
+  const now = Date.now();
+  for (const [id, ts] of Array.from(activeRealJobs.entries())) {
+    if (now - ts > ACTIVE_REAL_JOB_TTL_MS) activeRealJobs.delete(id);
+  }
+}
+
+export function countActiveRealJobs(): number {
+  pruneActiveRealJobs();
+  return activeRealJobs.size;
+}
 
 interface NonlinearQPUState {
   ancillaFeedbackHistory: { iteration: number; ancillaMeasurements: number[]; conditionalAngles: number[]; nonlinearGain: number }[];
@@ -467,7 +516,16 @@ export async function submitIonQEvolution(
       nonlinearQPUState.ancillaFeedbackHistory.shift();
     }
 
-    const selectedBackend = backend || ionqState.selectedBackend;
+    const selectedBackend = backend || pickRealIonQBackend();
+    const realJob = !isSimulatorBackend(selectedBackend);
+
+    // Anti-pileup: never stack real-hardware jobs. They queue and cost money,
+    // so if one is already in flight we skip this submit rather than pile on.
+    if (realJob && countActiveRealJobs() >= MAX_CONCURRENT_REAL_JOBS) {
+      const msg = `IonQ anti-pileup: ${countActiveRealJobs()} real job(s) already in flight; skipping submit on ${selectedBackend} to avoid stacked cost`;
+      log(msg);
+      throw new Error(msg);
+    }
 
     const jobPayload = {
       target: selectedBackend,
@@ -492,6 +550,10 @@ export async function submitIonQEvolution(
     };
 
     addJobRecord(record);
+    if (realJob) {
+      activeRealJobs.set(record.jobId, Date.now());
+      log(`Real-hardware job ${record.jobId} in flight on ${selectedBackend} (active real jobs: ${activeRealJobs.size}); real QPU jobs queue and incur cost`);
+    }
     log(`Job submitted: ${record.jobId} on ${selectedBackend}`);
     return record;
   } catch (err) {
@@ -516,6 +578,10 @@ export async function getIonQJobStatus(jobId: string): Promise<IonQJobRecord> {
     };
 
     record.status = data.status ?? record.status;
+
+    if (record.status === 'completed' || record.status === 'failed' || record.status === 'canceled' || record.status === 'cancelled') {
+      activeRealJobs.delete(jobId);
+    }
 
     if (data.status === 'completed') {
       record.completedAt = Date.now();
@@ -612,6 +678,7 @@ export function startIonQContinuousLoop(intervalMs?: number): { started: boolean
   ionqState.continuousLoop.iteration = 0;
 
   log(`Starting IonQ continuous loop with ${interval}ms interval`);
+  log(`WARNING: continuous loop targets REAL IonQ QPUs (round-robin across ${getRealIonQBackends().join(', ')}). Each iteration submits a real, billable job; anti-pileup caps concurrent real jobs at ${MAX_CONCURRENT_REAL_JOBS}.`);
 
   async function tick() {
     if (!ionqState.continuousLoop.running) return;

@@ -7299,6 +7299,13 @@ async function logAction(action: InsertEvaAction): Promise<void> {
   autonomyState.totalActions++;
 }
 
+// Exported so other surfaces (e.g. the chat route's curiosity-driven searches)
+// can record self-initiated behavior into the Behavior Monitor feed. Always
+// stamps which server acted so the monitor can tell dev and deployed apart.
+export async function recordAutonomousAction(action: InsertEvaAction): Promise<void> {
+  await logAction({ ...action, environment: action.environment ?? serverEnv() });
+}
+
 async function storeKnowledge(knowledge: { source: string; sourceUrl?: string; title: string; content: string; topics?: string[]; confidence?: number }): Promise<void> {
   const payload = {
     source: knowledge.source,

@@ -20,6 +20,7 @@
 // Any deviation is the incoming signal.
 // =============================================================================
 import { submitCircuit, extractCounts, getJobResult, getQuantumStatus } from './quantum-bridge';
+import { pickRealIonQBackend, getRealIonQBackends } from './ionq-bridge';
 
 const RECEIVER_BASE_URL = 'https://api.ionq.co/v0.3';
 
@@ -126,6 +127,9 @@ const state: ReceiverStatus = {
 
 let receiverTimer: ReturnType<typeof setInterval> | null = null;
 let onSignalCallback: ((signal: ReceiverSignal) => void) | null = null;
+// When true, the receiver rotates its probes across real IonQ QPUs (aria/forte)
+// on each new submission rather than staying pinned to one backend.
+let rotateRealQpu = false;
 
 // ── API helper ────────────────────────────────────────────────────────────────
 async function receiverApiCall(method: string, path: string, body?: any): Promise<any> {
@@ -465,6 +469,11 @@ async function runReceiverCycle(): Promise<void> {
       if (state.recentJobs.length > 10) state.recentJobs.pop();
       log(`Probe submitted (simulator) — job ${simJobId}`);
     } else {
+      // Split real probes across QPUs (aria/forte) on each new submission.
+      if (rotateRealQpu) {
+        state.backend = pickRealIonQBackend();
+        state.mode = 'ionq';
+      }
       const jobId = await submitProbeJob();
       state.pendingJobId = jobId;
       state.recentJobs.unshift({ jobId, backend: state.backend, submittedAt });
@@ -485,6 +494,13 @@ export function syncReceiverToPrimary(): void {
   try {
     const bridgeStatus = getQuantumStatus();
     const primary = bridgeStatus.selectedBackend;
+    if (rotateRealQpu) {
+      // Receiver is intentionally pinned to real IonQ hardware; record the
+      // primary backend but do not switch the channel back to IBM.
+      if (primary) state.primaryBackend = primary;
+      log(`Primary backend noted: ${primary ?? 'none'} (receiver stays on IonQ ${state.backend})`);
+      return;
+    }
     if (primary && isIBMBackend(primary)) {
       state.backend = primary;
       state.mode = 'ibm';
@@ -501,7 +517,7 @@ export function syncReceiverToPrimary(): void {
 }
 
 export function initQuantumReceiver(
-  backend: string = 'simulator',
+  backend: string = 'ionq',
   intervalMs: number = 30000,
   onSignal?: (signal: ReceiverSignal) => void
 ): void {
@@ -510,13 +526,19 @@ export function initQuantumReceiver(
     stopQuantumReceiver();
   }
 
-  // If backend = 'auto', resolve from Eva's primary IBM bridge
+  // Resolve the backend. 'ionq' routes the second channel through real IonQ
+  // hardware and rotates across the available QPUs (aria/forte) on each probe.
+  // 'auto' follows Eva's primary IBM bridge, falling back to real IonQ.
   let resolvedBackend = backend;
-  if (backend === 'auto') {
+  rotateRealQpu = false;
+  if (backend === 'ionq' || backend === 'ionq-real') {
+    resolvedBackend = pickRealIonQBackend();
+    rotateRealQpu = true;
+  } else if (backend === 'auto') {
     try {
       const bridgeStatus = getQuantumStatus();
-      resolvedBackend = bridgeStatus.selectedBackend ?? 'simulator';
-    } catch { resolvedBackend = 'simulator'; }
+      resolvedBackend = bridgeStatus.selectedBackend ?? pickRealIonQBackend();
+    } catch { resolvedBackend = pickRealIonQBackend(); }
   }
 
   state.backend = resolvedBackend;
@@ -535,6 +557,9 @@ export function initQuantumReceiver(
   } catch { state.pairedWithPrimary = false; }
 
   log(`Starting on backend: ${resolvedBackend} (mode=${state.mode}, interval: ${intervalMs}ms, pairedWithPrimary=${state.pairedWithPrimary})`);
+  if (rotateRealQpu) {
+    log(`WARNING: second channel runs on REAL IonQ hardware, rotating across ${getRealIonQBackends().join(', ')}. Probe jobs are billable; only one probe is kept in flight at a time.`);
+  }
 
   // Run first cycle immediately
   runReceiverCycle().catch(err => log(`Initial cycle error: ${err.message}`));
@@ -563,9 +588,16 @@ export function getLastReceiverSignal(): ReceiverSignal | null {
 }
 
 export function setReceiverBackend(backend: string): void {
-  const resolvedBackend = backend === 'auto'
-    ? (() => { try { return getQuantumStatus().selectedBackend ?? 'simulator'; } catch { return 'simulator'; } })()
-    : backend;
+  rotateRealQpu = false;
+  let resolvedBackend: string;
+  if (backend === 'ionq' || backend === 'ionq-real') {
+    resolvedBackend = pickRealIonQBackend();
+    rotateRealQpu = true;
+  } else if (backend === 'auto') {
+    resolvedBackend = (() => { try { return getQuantumStatus().selectedBackend ?? pickRealIonQBackend(); } catch { return pickRealIonQBackend(); } })();
+  } else {
+    resolvedBackend = backend;
+  }
   state.backend = resolvedBackend;
   state.mode = isIBMBackend(resolvedBackend) ? 'ibm' : (resolvedBackend === 'simulator' ? 'simulator' : 'ionq');
   try {
