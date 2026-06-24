@@ -114,6 +114,19 @@ function delay(ms: number) {
   return new Promise((res) => setTimeout(res, ms));
 }
 
+// Race a promise against a hard deadline. Used to keep best-effort page calls
+// (screenshot, title, evaluate) from hanging forever and wedging the whole
+// action queue on a slow/overloaded box.
+function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: NodeJS.Timeout | null = null;
+  const t = new Promise<never>((_, rej) => {
+    timer = setTimeout(() => rej(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([p, t]).finally(() => {
+    if (timer) clearTimeout(timer);
+  }) as Promise<T>;
+}
+
 function logAction(action: string, detail: string, ok: boolean) {
   actions.push({ at: Date.now(), action, detail, ok });
   if (actions.length > MAX_ACTIONS) actions = actions.slice(-MAX_ACTIONS);
@@ -174,8 +187,12 @@ async function looksLikeBotWall(): Promise<boolean> {
   if (!page) return false;
   try {
     if ((page.url() || '').toLowerCase().includes('/sorry/')) return true;
-    const sample: string = await page.evaluate(
-      () => (document.body && document.body.innerText ? document.body.innerText.slice(0, 1500) : '').toLowerCase(),
+    const sample: string = await withTimeout(
+      page.evaluate(
+        () => (document.body && document.body.innerText ? document.body.innerText.slice(0, 1500) : '').toLowerCase(),
+      ),
+      5000,
+      'bot-wall check',
     );
     return (
       sample.includes('unusual traffic') ||
@@ -215,6 +232,9 @@ function looksLikePaymentText(text: string): boolean {
 async function ensureBrowser() {
   if (browser && page && status !== 'closed') return;
   const executablePath = findChromium();
+  // In the deployment the single VM also force-loads a multi-GB local model and
+  // runs hot background loops, so Chromium has very little memory/CPU headroom.
+  const constrained = process.env.NODE_ENV === 'production';
   const args = [
     '--no-sandbox',
     '--disable-setuid-sandbox',
@@ -223,6 +243,22 @@ async function ensureBrowser() {
     '--no-first-run',
     '--disable-extensions',
     '--window-size=1280,800',
+    // Trim everything not needed for a watch-only browser to lower the memory
+    // footprint so it can actually launch on a tight box.
+    '--disable-software-rasterizer',
+    '--disable-background-networking',
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--disable-default-apps',
+    '--disable-sync',
+    '--mute-audio',
+    '--hide-scrollbars',
+    '--disable-features=Translate,BackForwardCache,site-per-process',
+    // On the constrained deployment, collapse Chromium into a single process so
+    // it uses far less RAM (no zygote / per-tab renderer processes). That is the
+    // difference between launching and being OOM-killed on a memory-tight VM. We
+    // keep normal multi-process mode in dev where memory is plentiful.
+    ...(constrained ? ['--single-process', '--no-zygote'] : []),
   ];
   // Some sandboxed Chromium builds never print the "DevTools listening on ws://"
   // line that the default WebSocket transport waits for, so launch hangs until it
@@ -230,9 +266,9 @@ async function ensureBrowser() {
   // first and fall back to the WebSocket transport only if pipe mode fails.
   try {
     try {
-      browser = await puppeteer.launch({ headless: true, executablePath, timeout: 60000, pipe: true, args });
+      browser = await puppeteer.launch({ headless: true, executablePath, timeout: 20000, pipe: true, args });
     } catch (pipeErr) {
-      browser = await puppeteer.launch({ headless: true, executablePath, timeout: 60000, args });
+      browser = await puppeteer.launch({ headless: true, executablePath, timeout: 20000, args });
     }
   } catch (launchErr) {
     // The discovered binary did not actually launch; drop it so the next
@@ -248,12 +284,13 @@ async function ensureBrowser() {
   status = 'idle';
   currentUrl = '';
   currentTitle = '';
+  lastError = '';
   logAction('launch', 'Browser started', true);
 }
 
 // Hard cap on launch so a slow or stuck start can never freeze the action chain.
 // On timeout we tear down any half-open browser so the next try starts clean.
-async function ensureBrowserWithTimeout(ms = 70000) {
+async function ensureBrowserWithTimeout(ms = 45000) {
   let timer: NodeJS.Timeout | null = null;
   const timeout = new Promise<never>((_, rej) => {
     timer = setTimeout(
@@ -275,8 +312,8 @@ async function captureState() {
   if (!page) return;
   try {
     currentUrl = page.url();
-    currentTitle = await page.title().catch(() => '');
-    const shot = await page.screenshot({ type: 'png', fullPage: false });
+    currentTitle = await withTimeout(page.title(), 5000, 'title').catch(() => currentTitle);
+    const shot = await withTimeout(page.screenshot({ type: 'png', fullPage: false }), 12000, 'screenshot');
     latestScreenshot = Buffer.from(shot);
   } catch {
     // capture is best-effort; keep the previous frame on failure
@@ -291,6 +328,9 @@ function bumpIdle() {
 }
 
 function ok(message: string, output: any = {}): EvaBrowseResult {
+  // A successful action means the browser recovered, so clear any prior error
+  // banner the UI is showing.
+  lastError = '';
   return { success: true, output: { url: currentUrl, title: currentTitle, ...output }, message };
 }
 
@@ -485,7 +525,21 @@ async function doBrowse(action: string, params: Record<string, any>): Promise<Ev
 }
 
 export async function evaBrowse(action: string, params: Record<string, any> = {}): Promise<EvaBrowseResult> {
-  const run = opChain.then(() => doBrowse(action, params));
+  // Final backstop: if a single action somehow wedges (a hung page call on an
+  // overloaded box), the whole opChain would otherwise be blocked forever and
+  // every later action would silently queue behind it. Cap each action; on a
+  // blown budget, tear the browser down so the next action starts clean.
+  const OP_BUDGET_MS = 120000;
+  const run = opChain.then(() =>
+    withTimeout(doBrowse(action, params), OP_BUDGET_MS, `browser ${action}`).catch(
+      async (e: any): Promise<EvaBrowseResult> => {
+        lastError = e?.message || `Browser ${action} timed out`;
+        logAction(action, lastError, false);
+        await closeBrowser('watchdog-timeout').catch(() => {});
+        return { success: false, output: {}, message: lastError };
+      },
+    ),
+  );
   // Keep the chain alive even if one action rejects.
   opChain = run.catch(() => {});
   return run;
@@ -521,5 +575,8 @@ export async function closeBrowser(reason = 'manual') {
   browser = null;
   page = null;
   status = 'closed';
+  // Clear the error banner only on a clean close. Failure-driven closes
+  // (watchdog-timeout, launch-failed) set lastError on purpose, so leave it.
+  if (reason === 'manual' || reason === 'idle-timeout') lastError = '';
   logAction('close', `Browser closed (${reason})`, true);
 }

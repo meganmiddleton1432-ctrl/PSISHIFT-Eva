@@ -178,9 +178,14 @@ export default function EvaBrowser() {
         credentials: "include",
         body: JSON.stringify(body),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({} as any));
       if (!res.ok) {
-        toast({ title: "Could not run", description: data.error || label, variant: "destructive" });
+        toast({
+          title: "Could not run",
+          description:
+            data.error || (res.status >= 500 ? "The server is busy right now. Please try again." : label),
+          variant: "destructive",
+        });
       } else if (data.success === false) {
         toast({
           title: data.output?.blocked ? "Blocked for safety" : "Did not work",
@@ -299,6 +304,16 @@ export default function EvaBrowser() {
         </Button>
       </div>
 
+      {/* Last problem (e.g. the browser could not start) */}
+      {state?.lastError ? (
+        <div
+          className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 mb-3 text-xs text-destructive"
+          data-testid="banner-error"
+        >
+          <span className="break-words">{state.lastError}</span>
+        </div>
+      ) : null}
+
       {/* Live screenshot */}
       <div className="relative rounded-lg overflow-hidden border border-border bg-black/80 mb-1 min-h-[180px] flex items-center justify-center">
         {state?.hasScreenshot ? (
@@ -309,10 +324,17 @@ export default function EvaBrowser() {
             data-testid="img-screenshot"
           />
         ) : (
-          <div className="text-center text-muted-foreground p-8 text-sm" data-testid="text-empty">
-            {autonomy?.isRunning
-              ? "No page open right now. Eva is thinking on her own. See what she is working on below."
-              : "Nothing open yet. Type a web address above and tap Go, or ask Eva to open something."}
+          <div className="text-center text-muted-foreground p-8 text-sm flex flex-col items-center gap-2" data-testid="text-empty">
+            {busy || state?.status === "busy" ? (
+              <>
+                <Loader2 className="h-5 w-5 animate-spin" />
+                Opening the browser… this can take a few seconds on a busy server.
+              </>
+            ) : autonomy?.isRunning ? (
+              "No page open right now. Eva is thinking on her own. See what she is working on below."
+            ) : (
+              "Nothing open yet. Type a web address above and tap Go, or ask Eva to open something."
+            )}
           </div>
         )}
       </div>

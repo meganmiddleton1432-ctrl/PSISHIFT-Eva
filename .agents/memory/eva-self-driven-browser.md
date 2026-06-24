@@ -20,8 +20,31 @@ spawns Chromium. Verified: checkout URLs, paypal.com, and card-number text all r
 ## Launch transport quirk
 Chromium 125 here never prints the `DevTools listening on ws://...` line puppeteer's default
 WS transport parses, so WS launch times out. Fix: launch with **pipe transport first**, WS
-fallback. Dropped `--single-process`/`--no-zygote` (they crashed it). `ensureBrowserWithTimeout()`
-is a hard 70s cap that tears down a half-open browser so a stuck launch can't freeze the op chain.
+fallback. UPDATE (2026-06-24, re-verified): `--single-process`/`--no-zygote` actually launch
+fine in pipe mode (transient test: pipe launch ~1.4s, then navigate + screenshot + close all OK),
+so they are re-enabled but ONLY in production (`NODE_ENV==='production'`) where the single VM is
+memory-tight; dev keeps normal multi-process. `ensureBrowserWithTimeout()` is now a hard 45s cap
+(20s per transport attempt) that tears down a half-open browser so a stuck launch can't freeze the
+op chain; an additional per-action watchdog (120s) in `evaBrowse` records `lastError`, logs a failed
+action, and closes the browser if any single op wedges, so the serialized op chain never deadlocks.
+
+## Deployed browser "buttons do nothing / nothing displays" = starved VM, not a code bug
+Owner report on the LIVE site: the `/eva-browser` buttons seem dead and no screenshot ever shows.
+Root cause (confirmed via code-review debug + deploy logs): the single deployment VM is
+resource-exhausted, NOT a launch/CSRF/auth bug. It force-loads the multi-GB local model AND runs
+hot main-thread AI loops, so the event loop saturates (deploy logs showed `GET /api/state` taking
+3.5-9.3s) and the box OOM-restarts (repeated "[Persistence] State loaded"). Chromium then can't get
+the memory/CPU to launch, so `eva-browser/state` stays `{running:false,...,lastError:''}` forever and
+the UI looked frozen because failures were never surfaced.
+**Code mitigations (this session):** frugal Chromium flags + prod-only single-process (smaller
+footprint so it can actually launch), faster launch caps + per-action watchdog (so a stuck op can't
+wedge the queue), and surfacing `lastError` in the UI (red banner) + an "Opening..." spinner so a
+failure no longer looks like a dead button.
+**Durable rule / why:** code-only browser fixes here are palliative. The REAL fix is operational —
+a bigger-RAM deployment and/or shedding background load (the local model + autonomy loops) off the
+request path. And NOTHING takes effect until the owner REPUBLISHES (the live VM runs the bundled
+`dist/index.cjs`, not the dev tree). Do NOT "fix" this by disabling the local model — that is Eva's
+trained voice (hard rule).
 
 ## Stale executablePath in production (deployed browser "not found")
 The deployed live browser failed with `Browser was not found at the configured executablePath
