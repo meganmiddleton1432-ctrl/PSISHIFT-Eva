@@ -20,9 +20,21 @@ spawns Chromium. Verified: checkout URLs, paypal.com, and card-number text all r
 ## Launch transport quirk
 Chromium 125 here never prints the `DevTools listening on ws://...` line puppeteer's default
 WS transport parses, so WS launch times out. Fix: launch with **pipe transport first**, WS
-fallback. `findChromium()` prefers `REPLIT_PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Dropped
-`--single-process`/`--no-zygote` (they crashed it). `ensureBrowserWithTimeout()` is a hard
-70s cap that tears down a half-open browser so a stuck launch can't freeze the op chain.
+fallback. Dropped `--single-process`/`--no-zygote` (they crashed it). `ensureBrowserWithTimeout()`
+is a hard 70s cap that tears down a half-open browser so a stuck launch can't freeze the op chain.
+
+## Stale executablePath in production (deployed browser "not found")
+The deployed live browser failed with `Browser was not found at the configured executablePath
+(/nix/store/<hash>...playwright-browsers...chrome-linux/chrome)`. Cause: `findChromium()` trusted
+`REPLIT_PLAYWRIGHT_CHROMIUM_EXECUTABLE` blindly, but that nix-store path is captured at one build
+and **goes stale across rebuilds/redeploys** (the deploy image has a different store hash). Dev did
+not reproduce because the dev box's env-var path still existed.
+**Fix/rule:** never trust a nix-store path without `fs.existsSync`. Discovery order is now: env var
+*if it exists on disk* → `which chromium`/chrome variants → bounded single-level globs
+(`/nix/store/*chromium*/bin/chromium`, `*playwright*/chrome-linux*/chrome`, `~/.cache/ms-playwright`).
+`chromium` is a declared nix package in `.replit`, so `which chromium` resolves in dev AND the deploy.
+Cache is re-validated each call and cleared on a failed `puppeteer.launch` so the next try re-discovers.
+**Why:** any baked-in `/nix/store/...` absolute path is a time bomb across deploys; validate-then-discover.
 
 ## Dev-sandbox constraint
 **Launching Chromium OOM-kills the 8GB no-swap dev box** (it even kills the bash tool). The

@@ -14,28 +14,60 @@
 
 import puppeteer from 'puppeteer-core';
 import { execSync } from 'child_process';
+import fs from 'fs';
+
+function isExecutableFile(p: string): boolean {
+  try { return !!p && fs.existsSync(p) && fs.statSync(p).isFile(); } catch { return false; }
+}
+
+// First line of a shell command's output, but only if it points at a real file.
+function firstExistingFromShell(cmd: string): string {
+  try {
+    const out = execSync(cmd, { encoding: 'utf-8', timeout: 8000 }).split('\n')[0]?.trim() || '';
+    return isExecutableFile(out) ? out : '';
+  } catch {
+    return '';
+  }
+}
 
 let chromiumPath: string | null = null;
 function findChromium(): string {
-  if (chromiumPath) return chromiumPath;
-  // Prefer the Chromium that Replit ships for this environment; it is set up to
-  // launch inside the sandbox.
-  const fromEnv = (process.env.REPLIT_PLAYWRIGHT_CHROMIUM_EXECUTABLE || '').trim();
-  if (fromEnv) { chromiumPath = fromEnv; return fromEnv; }
-  try {
-    const p = execSync('which chromium', { encoding: 'utf-8' }).trim();
+  // Re-validate the cached path: nix-store paths disappear across rebuilds and
+  // redeploys, so a path that worked last boot can be gone this boot.
+  if (chromiumPath && isExecutableFile(chromiumPath)) return chromiumPath;
+  chromiumPath = null;
+
+  // 1. The path Replit captured for this environment, BUT only if it still
+  //    exists. The deployed image often has a different nix-store hash than the
+  //    one baked into this env var, which is what makes the live browser fail
+  //    with "Browser was not found at the configured executablePath".
+  const fromEnv = (
+    process.env.REPLIT_PLAYWRIGHT_CHROMIUM_EXECUTABLE ||
+    process.env.PUPPETEER_EXECUTABLE_PATH ||
+    ''
+  ).trim();
+  if (isExecutableFile(fromEnv)) { chromiumPath = fromEnv; return fromEnv; }
+
+  // 2. Whatever chromium/chrome is on PATH (the `chromium` nix package is
+  //    declared in .replit, so this resolves in both dev and the deployment).
+  for (const bin of ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'chrome']) {
+    const p = firstExistingFromShell(`which ${bin}`);
     if (p) { chromiumPath = p; return p; }
-  } catch {
-    // fall through to nix lookup
   }
-  try {
-    const p = execSync('find /nix -name "chromium" -type f 2>/dev/null | head -1', {
-      encoding: 'utf-8',
-    }).trim();
+
+  // 3. Bounded nix-store / Playwright-cache lookups. Single-level globs (not a
+  //    recursive `find`) so they stay fast even on a huge /nix/store.
+  const home = process.env.HOME || '/home/runner';
+  const globs = [
+    'ls -d /nix/store/*chromium*/bin/chromium 2>/dev/null | head -1',
+    'ls -d /nix/store/*playwright*/chrome-linux*/chrome 2>/dev/null | head -1',
+    `ls -d ${home}/.cache/ms-playwright/chromium*/chrome-linux*/chrome 2>/dev/null | head -1`,
+  ];
+  for (const g of globs) {
+    const p = firstExistingFromShell(g);
     if (p) { chromiumPath = p; return p; }
-  } catch {
-    // fall through to error
   }
+
   throw new Error('Chromium not found in system');
 }
 
@@ -146,9 +178,16 @@ async function ensureBrowser() {
   // times out. Pipe transport talks over file descriptors instead, so try it
   // first and fall back to the WebSocket transport only if pipe mode fails.
   try {
-    browser = await puppeteer.launch({ headless: true, executablePath, timeout: 60000, pipe: true, args });
-  } catch (pipeErr) {
-    browser = await puppeteer.launch({ headless: true, executablePath, timeout: 60000, args });
+    try {
+      browser = await puppeteer.launch({ headless: true, executablePath, timeout: 60000, pipe: true, args });
+    } catch (pipeErr) {
+      browser = await puppeteer.launch({ headless: true, executablePath, timeout: 60000, args });
+    }
+  } catch (launchErr) {
+    // The discovered binary did not actually launch; drop it so the next
+    // attempt re-discovers instead of reusing a bad path.
+    chromiumPath = null;
+    throw launchErr;
   }
   page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 800 });
