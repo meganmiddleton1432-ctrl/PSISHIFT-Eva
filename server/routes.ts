@@ -4080,8 +4080,6 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     console.log('[Dev] Development mode - autonomous systems disabled (deployment handles them)');
     console.log('[Dev] State syncs from database on each request');
   } else {
-    console.log('[AutonomousLoop] Autonomous loop DISABLED to preserve API quota for chat');
-
     // Dream / idle consolidation: every 30 min while no one is chatting,
     // Eva re-reads a sample of her memories and writes a new insight.
     // Cheap: ~1 LLM call per cycle, skipped when chat is active.
@@ -4091,15 +4089,25 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     } catch (e: any) {
       console.warn('[DreamLoop] Failed to start:', e?.message ?? e);
     }
-    // To re-enable, uncomment the block below:
-    // try {
-    //   startPeriodicAutonomousLoop(() => aiState, 120000, (state) => {
-    //     saveStateToDatabase(state);
-    //   });
-    //   console.log('[AutonomousLoop] Eva\'s autonomous agent loop activated - running every 2 minutes');
-    // } catch (e: any) {
-    //   console.error('[AutonomousLoop] Failed to start:', e.message);
-    // }
+
+    // Eva's autonomous agent loop: her self-modeling, goal-pursuing cycle. Each
+    // cycle works out what she actually WANTS (intrinsic drive snapshot) and lets
+    // her decide to act on it herself, including driving the live web browser on
+    // her own via the browse_web tool ("I want to go here and do this"), instead
+    // of only answering chat or waiting to be told to search.
+    //
+    // Cost note: this loop uses the BACKGROUND LLM (Grok/GPT), not the chat
+    // (Together) quota, so it does not eat into chat. It self-schedules its own
+    // cadence (Eva controls timing, ~10s-5min). It is a no-op unless the
+    // ENABLE_AUTONOMOUS_AGENT feature flag is on, and every cycle re-checks the
+    // kill switch, so a shut-down Eva stays quiet.
+    try {
+      startPeriodicAutonomousLoop(() => aiState, 120000, (state) => {
+        saveStateToDatabase(state);
+      });
+    } catch (e: any) {
+      console.error('[AutonomousLoop] Failed to start:', e.message);
+    }
 
     // Instagram, Discord, and backups DISABLED to preserve API quota for chat
     // To re-enable, uncomment the blocks below:
