@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] recent advancements in neural decoding using AI: Search error: Could not complete search for \"recent advancements in neural decoding using AI\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "recent advancements",
+      "neural decoding",
+      "neural decoding using",
+      "decoding using",
+      "recent"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.922Z",
+  "reason": "db-marked-unhealthy"
+}

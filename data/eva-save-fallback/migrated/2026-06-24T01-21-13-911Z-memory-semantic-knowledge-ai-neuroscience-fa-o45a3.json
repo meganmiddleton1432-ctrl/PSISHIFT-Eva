@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] AI neuroscience faculty directory university professors contact 2024: Search error: Could not complete search for \"AI neuroscience faculty directory university professors contact 2024\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "neuroscience faculty",
+      "neuroscience faculty directory",
+      "faculty directory",
+      "faculty directory university",
+      "directory university"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.911Z",
+  "reason": "db-marked-unhealthy"
+}

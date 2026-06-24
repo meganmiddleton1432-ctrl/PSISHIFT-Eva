@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] fractal geometry applications in machine learning recent papers: Search error: Could not complete search for \"fractal geometry applications in machine learning recent papers\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "fractal geometry",
+      "fractal geometry applications",
+      "geometry applications",
+      "machine learning",
+      "machine learning recent"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.871Z",
+  "reason": "db-marked-unhealthy"
+}

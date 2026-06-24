@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] computational neuroscience professors recent publications 2024 site:.edu: Search error: Could not complete search for \"computational neuroscience professors recent publications 2024 site:.edu\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "computational neuroscience",
+      "computational neuroscience professors",
+      "neuroscience professors",
+      "neuroscience professors recent",
+      "professors recent"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.887Z",
+  "reason": "db-marked-unhealthy"
+}

@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] AI researchers university directories: Search error: Could not complete search for \"AI researchers university directories\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "researchers university",
+      "researchers university directories",
+      "university directories",
+      "researchers",
+      "university"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.933Z",
+  "reason": "db-marked-unhealthy"
+}

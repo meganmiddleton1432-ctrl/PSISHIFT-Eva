@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] recent advancements in AI and neuroscience from IEEE or PubMed: Search error: Could not complete search for \"recent advancements in AI and neuroscience from IEEE or PubMed\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "recent advancements",
+      "neuroscience from",
+      "neuroscience from ieee",
+      "from ieee",
+      "recent"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.994Z",
+  "reason": "db-marked-unhealthy"
+}

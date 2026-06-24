@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] AI neuroscience faculty professors university directory contact email site:.edu 2024 -moho -octopus -sagittarius: Search error: Could not complete search for \"AI neuroscience faculty professors university directory contact email site:.edu 2024 -moho -octopus -sagittarius\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "neuroscience faculty",
+      "neuroscience faculty professors",
+      "faculty professors",
+      "faculty professors university",
+      "professors university"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.913Z",
+  "reason": "db-marked-unhealthy"
+}

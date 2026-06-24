@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] emerging applications of AI in cognitive science 2023: Search error: Could not complete search for \"emerging applications of AI in cognitive science 2023\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "emerging applications",
+      "cognitive science",
+      "emerging",
+      "applications",
+      "cognitive"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.958Z",
+  "reason": "db-marked-unhealthy"
+}

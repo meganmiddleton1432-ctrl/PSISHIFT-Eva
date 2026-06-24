@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] top AI and neuroscience researchers from leading journals and conferences 2023: Search pattern already tried: This type of search has failed 4 times recently. Try a completely different approach or topic. Blocked for 239 more minutes.",
+    "importance": 0.6,
+    "keywords": [
+      "neuroscience researchers",
+      "neuroscience researchers from",
+      "researchers from",
+      "researchers from leading",
+      "from leading"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.948Z",
+  "reason": "db-marked-unhealthy"
+}

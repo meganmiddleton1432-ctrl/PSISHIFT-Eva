@@ -1,0 +1,15 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] discord api post message: Search error: Could not complete search for \"discord api post message\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "post message",
+      "discord",
+      "message"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.922Z",
+  "reason": "db-marked-unhealthy"
+}

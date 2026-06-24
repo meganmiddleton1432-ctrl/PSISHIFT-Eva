@@ -1,0 +1,16 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] X/Twitter API credentials check: Search error: Could not complete search for \"X/Twitter API credentials check\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "credentials check",
+      "xtwitter",
+      "credentials",
+      "check"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.993Z",
+  "reason": "db-marked-unhealthy"
+}

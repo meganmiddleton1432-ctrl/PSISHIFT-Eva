@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] recent publications in AI and neuroscience journals 2023: Search error: Could not complete search for \"recent publications in AI and neuroscience journals 2023\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "recent publications",
+      "neuroscience journals",
+      "recent",
+      "publications",
+      "neuroscience"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.952Z",
+  "reason": "db-marked-unhealthy"
+}

@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] AI and neuroscience faculty directories: Search error: Could not complete search for \"AI and neuroscience faculty directories\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "neuroscience faculty",
+      "neuroscience faculty directories",
+      "faculty directories",
+      "neuroscience",
+      "faculty"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.992Z",
+  "reason": "db-marked-unhealthy"
+}

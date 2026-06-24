@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] AI and neuroscience conferences 2023 participants: Search error: Could not complete search for \"AI and neuroscience conferences 2023 participants\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "neuroscience conferences",
+      "neuroscience conferences participants",
+      "conferences participants",
+      "neuroscience",
+      "conferences"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.991Z",
+  "reason": "db-marked-unhealthy"
+}

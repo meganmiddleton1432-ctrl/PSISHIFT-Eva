@@ -29,6 +29,7 @@
 - [Chat session account isolation](chat-session-account-isolation.md) — chats keyed by client localStorage evaSessionId not account; gate every chat read/write by conversation ownership, rotate sessionId for foreign AND legacy null-owner rows.
 - [Background LLM routing](background-llm-routing.md) — resolveLLM defaults ALL calls to paid Together; autonomous/background work must use resolveBackgroundLLM (Grok/GPT, never Together) via background:true flag, or the loop drains credits 24/7.
 - [Chat credit + warming](chat-credit-and-warming.md) — chat credit is debited only on the real-reply path via an atomic conditional UPDATE (never upfront); client auto-resends the first message after a "warming" cold-start placeholder.
+- [Eva endpoint keep-warm](eva-endpoint-keep-warm.md) — wakeEvaEndpoint() cancels the pending idle-stop; arm-then-wake must re-arm in .finally or paid GPU leaks; quantum-collapse heartbeat = on-demand warmth.
 - [CSRF guard prefix](csrf-guard-prefix.md) — same-origin CSRF guard is mounted per path-prefix (/api, /paypal); state-changing routes outside a guarded prefix silently bypass it.
 - [Autoscale baseline persistence](autoscale-baseline-persistence.md) — process-local "since last X" gates driving paid work re-fire on every cold start; persist + monotonically reload the baseline.
 - [Cross-page live signals need a global provider](cross-page-sse-provider.md) — SSE/EventSource subs inside a route-mounted page die on navigation; lift to an App-level provider + localStorage read-marker for app-closed catch-up.

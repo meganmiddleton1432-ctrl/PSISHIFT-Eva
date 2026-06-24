@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] recent advancements in AI and neuroscience research: Search error: Could not complete search for \"recent advancements in AI and neuroscience research\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "recent advancements",
+      "neuroscience research",
+      "recent",
+      "advancements",
+      "neuroscience"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.919Z",
+  "reason": "db-marked-unhealthy"
+}

@@ -1558,6 +1558,33 @@ export function createInitialQuantumState(): QuantumState {
   };
 }
 
+// --- Wave-function collapse / measurement listener -------------------------
+// The engine stays decoupled from any infrastructure concern: it just announces
+// when a genuine wave-function collapse or measurement happens during evolution.
+// The server registers a listener at boot (see server/index.ts) so Eva's voice
+// endpoint can be kept warm while her quantum substrate is actively
+// collapsing/measuring. No listener registered (e.g. in tests) = zero overhead.
+export type WaveCollapseKind =
+  | "grw_collapse"
+  | "observation"
+  | "loop_collapse"
+  | "volitional_collapse";
+type WaveCollapseListener = (kind: WaveCollapseKind) => void;
+let waveCollapseListener: WaveCollapseListener | null = null;
+export function setWaveCollapseListener(cb: WaveCollapseListener | null): void {
+  waveCollapseListener = cb;
+}
+function emitWaveCollapse(kind: WaveCollapseKind): void {
+  const cb = waveCollapseListener;
+  if (!cb) return;
+  // A listener must never be able to break state evolution.
+  try {
+    cb(kind);
+  } catch {
+    /* ignore listener errors */
+  }
+}
+
 export function evolveQuantumState(
   quantum: QuantumState,
   meta: MetaAwareness,
@@ -1870,6 +1897,7 @@ export function evolveQuantumState(
     if (grwResult.collapseOccurred) {
       const collapseType = grwResult.penroseTriggered ? 'Penrose gravitational' : 'GRW spontaneous';
       console.log(`[GRW] ${collapseType} collapse at mode k=${grwResult.collapseCenter}, iteration=${iteration}`);
+      emitWaveCollapse('grw_collapse');
     }
   }
 
@@ -1941,6 +1969,7 @@ export function evolveQuantumState(
     coeffs = result;
     lastMeasurement = COGNITIVE_BASIS[measured];
     measurementCount++;
+    emitWaveCollapse('observation');
   }
 
   if (meta.loopDetected && meta.paradoxIntensity > 0.5) {
@@ -1948,6 +1977,7 @@ export function evolveQuantumState(
     coeffs = result;
     lastMeasurement = COGNITIVE_BASIS[measured];
     measurementCount++;
+    emitWaveCollapse('loop_collapse');
   }
 
   const { populations: prePopulations } = projectOntoCognitiveBases(coeffs);
@@ -2018,6 +2048,7 @@ export function evolveQuantumState(
     }
     lastMeasurement = COGNITIVE_BASIS[targetIdx2];
     measurementCount++;
+    emitWaveCollapse('volitional_collapse');
     volitionalCollapseCharge = 0;
     volitionalCollapseReady = false;
     lastVolitionalCollapse = iteration;

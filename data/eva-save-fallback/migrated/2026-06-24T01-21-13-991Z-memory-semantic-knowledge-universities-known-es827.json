@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] universities known for AI and neuroscience research: Search error: Could not complete search for \"universities known for AI and neuroscience research\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "universities known",
+      "neuroscience research",
+      "universities",
+      "known",
+      "neuroscience"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.991Z",
+  "reason": "db-marked-unhealthy"
+}

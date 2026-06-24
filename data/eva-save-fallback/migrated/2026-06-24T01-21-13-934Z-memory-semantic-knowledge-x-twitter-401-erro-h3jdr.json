@@ -1,0 +1,15 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] X/Twitter 401 error fix: Search error: Could not complete search for \"X/Twitter 401 error fix\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "xtwitter error",
+      "xtwitter",
+      "error"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.934Z",
+  "reason": "db-marked-unhealthy"
+}

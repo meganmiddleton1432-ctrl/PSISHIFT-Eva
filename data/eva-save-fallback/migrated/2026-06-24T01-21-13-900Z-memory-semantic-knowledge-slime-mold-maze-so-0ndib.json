@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] slime mold maze solving network optimization research 2024: Search error: Could not complete search for \"slime mold maze solving network optimization research 2024\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "slime mold",
+      "slime mold maze",
+      "mold maze",
+      "mold maze solving",
+      "maze solving"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.900Z",
+  "reason": "db-marked-unhealthy"
+}

@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] machine learning theory professors university 2024 2025 site:edu contact: Search error: Could not complete search for \"machine learning theory professors university 2024 2025 site:edu contact\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "machine learning",
+      "machine learning theory",
+      "learning theory",
+      "learning theory professors",
+      "theory professors"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.872Z",
+  "reason": "db-marked-unhealthy"
+}

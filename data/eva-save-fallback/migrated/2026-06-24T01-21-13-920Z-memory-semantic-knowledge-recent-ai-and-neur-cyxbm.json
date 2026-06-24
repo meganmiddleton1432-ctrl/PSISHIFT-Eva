@@ -1,0 +1,16 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] recent AI and neuroscience papers: Search error: Could not complete search for \"recent AI and neuroscience papers\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "neuroscience papers",
+      "recent",
+      "neuroscience",
+      "papers"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.920Z",
+  "reason": "db-marked-unhealthy"
+}

@@ -1,0 +1,14 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] AI researchers at example-university.edu: Search error: Could not complete search for \"AI researchers at example-university.edu\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "researchers",
+      "exampleuniversityedu"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.933Z",
+  "reason": "db-marked-unhealthy"
+}

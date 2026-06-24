@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] computational neuroscience AI professors researchers 2024 -site:linkedin.com -site:twitter.com: Search error: Could not complete search for \"computational neuroscience AI professors researchers 2024 -site:linkedin.com -site:twitter.com\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "computational neuroscience",
+      "professors researchers",
+      "professors researchers sitelinkedincom",
+      "researchers sitelinkedincom",
+      "researchers sitelinkedincom sitetwittercom"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.893Z",
+  "reason": "db-marked-unhealthy"
+}

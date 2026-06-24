@@ -1,0 +1,11 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] savefb-test-1780244811330-smwf4-knowledge: body",
+    "importance": 0.5,
+    "keywords": []
+  },
+  "savedAt": "2026-06-24T01:21:13.868Z",
+  "reason": "db-marked-unhealthy"
+}

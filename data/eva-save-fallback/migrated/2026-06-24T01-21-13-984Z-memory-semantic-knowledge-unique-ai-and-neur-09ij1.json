@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] unique AI and neuroscience research topics: Search error: Could not complete search for \"unique AI and neuroscience research topics\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "neuroscience research",
+      "neuroscience research topics",
+      "research topics",
+      "unique",
+      "neuroscience"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.984Z",
+  "reason": "db-marked-unhealthy"
+}

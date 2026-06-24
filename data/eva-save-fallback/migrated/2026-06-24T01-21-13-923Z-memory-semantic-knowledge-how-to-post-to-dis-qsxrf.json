@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] how to post to discord without webhook: Search error: Could not complete search for \"how to post to discord without webhook\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "discord without",
+      "discord without webhook",
+      "without webhook",
+      "discord",
+      "without"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.923Z",
+  "reason": "db-marked-unhealthy"
+}

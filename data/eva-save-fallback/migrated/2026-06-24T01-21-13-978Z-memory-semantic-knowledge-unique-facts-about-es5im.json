@@ -1,0 +1,16 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] unique facts about the ocean: Search error: Could not complete search for \"unique facts about the ocean\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "unique facts",
+      "unique",
+      "facts",
+      "ocean"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.978Z",
+  "reason": "db-marked-unhealthy"
+}

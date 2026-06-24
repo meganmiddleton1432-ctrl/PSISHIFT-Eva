@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] neuroscience AI integration professors researchers 2024 university faculty site:.edu: Search error: Could not complete search for \"neuroscience AI integration professors researchers 2024 university faculty site:.edu\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "integration professors",
+      "integration professors researchers",
+      "professors researchers",
+      "professors researchers university",
+      "researchers university"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.906Z",
+  "reason": "db-marked-unhealthy"
+}

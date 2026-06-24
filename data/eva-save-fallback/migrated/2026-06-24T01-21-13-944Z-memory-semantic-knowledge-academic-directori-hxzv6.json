@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] academic directories AI neuroscience researchers: Search error: Could not complete search for \"academic directories AI neuroscience researchers\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "academic directories",
+      "neuroscience researchers",
+      "academic",
+      "directories",
+      "neuroscience"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.944Z",
+  "reason": "db-marked-unhealthy"
+}

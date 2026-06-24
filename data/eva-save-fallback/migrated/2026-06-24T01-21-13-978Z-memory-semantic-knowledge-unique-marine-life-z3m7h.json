@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] unique marine life facts: Search error: Could not complete search for \"unique marine life facts\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "unique marine",
+      "unique marine life",
+      "marine life",
+      "marine life facts",
+      "life facts"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.978Z",
+  "reason": "db-marked-unhealthy"
+}

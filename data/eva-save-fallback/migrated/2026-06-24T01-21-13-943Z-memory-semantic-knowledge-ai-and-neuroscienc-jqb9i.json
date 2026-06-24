@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] AI and neuroscience researchers contact information from academic databases: Search error: Could not complete search for \"AI and neuroscience researchers contact information from academic databases\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "neuroscience researchers",
+      "neuroscience researchers contact",
+      "researchers contact",
+      "researchers contact information",
+      "contact information"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.943Z",
+  "reason": "db-marked-unhealthy"
+}

@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] recent advancements in AI and cognitive science 2023: Search error: Could not complete search for \"recent advancements in AI and cognitive science 2023\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "recent advancements",
+      "cognitive science",
+      "recent",
+      "advancements",
+      "cognitive"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.957Z",
+  "reason": "db-marked-unhealthy"
+}

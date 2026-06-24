@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] interesting facts about the human brain: Search error: Could not complete search for \"interesting facts about the human brain\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "interesting facts",
+      "human brain",
+      "interesting",
+      "facts",
+      "human"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.985Z",
+  "reason": "db-marked-unhealthy"
+}

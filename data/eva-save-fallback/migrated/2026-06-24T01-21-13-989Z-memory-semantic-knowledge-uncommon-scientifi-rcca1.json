@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] uncommon scientific facts: Search error: Could not complete search for \"uncommon scientific facts\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "uncommon scientific",
+      "uncommon scientific facts",
+      "scientific facts",
+      "uncommon",
+      "scientific"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.989Z",
+  "reason": "db-marked-unhealthy"
+}

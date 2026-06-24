@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] university AI neuroscience faculty directory contact emails: Search error: Could not complete search for \"university AI neuroscience faculty directory contact emails\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "neuroscience faculty",
+      "neuroscience faculty directory",
+      "faculty directory",
+      "faculty directory contact",
+      "directory contact"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.874Z",
+  "reason": "db-marked-unhealthy"
+}

@@ -1,0 +1,16 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] upcoming AI and neuroscience conferences: Search error: Could not complete search for \"upcoming AI and neuroscience conferences\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "neuroscience conferences",
+      "upcoming",
+      "neuroscience",
+      "conferences"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.965Z",
+  "reason": "db-marked-unhealthy"
+}

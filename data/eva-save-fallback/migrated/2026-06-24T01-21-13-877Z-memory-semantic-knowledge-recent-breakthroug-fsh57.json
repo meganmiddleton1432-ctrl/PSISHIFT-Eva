@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] recent breakthroughs in quantum error correction 2025: Search error: Could not complete search for \"recent breakthroughs in quantum error correction 2025\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "recent breakthroughs",
+      "quantum error",
+      "quantum error correction",
+      "error correction",
+      "recent"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.877Z",
+  "reason": "db-marked-unhealthy"
+}

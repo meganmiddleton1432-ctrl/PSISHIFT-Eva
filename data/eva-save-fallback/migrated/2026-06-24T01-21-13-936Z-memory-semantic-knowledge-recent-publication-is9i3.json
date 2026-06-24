@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] recent publications in AI and neuroscience journals 2023: Search pattern already tried: This type of search has failed 4 times recently. Try a completely different approach or topic. Blocked for 227 more minutes.",
+    "importance": 0.6,
+    "keywords": [
+      "recent publications",
+      "neuroscience journals",
+      "recent",
+      "publications",
+      "neuroscience"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.936Z",
+  "reason": "db-marked-unhealthy"
+}

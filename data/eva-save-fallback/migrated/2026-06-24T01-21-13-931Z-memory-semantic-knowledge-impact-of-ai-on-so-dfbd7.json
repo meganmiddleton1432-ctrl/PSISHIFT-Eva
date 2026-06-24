@@ -1,0 +1,14 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] impact of AI on society 2024: Search error: Could not complete search for \"impact of AI on society 2024\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "impact",
+      "society"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.931Z",
+  "reason": "db-marked-unhealthy"
+}

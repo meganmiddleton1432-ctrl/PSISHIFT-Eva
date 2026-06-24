@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] cognitive science AI faculty professors researchers 2024 site:.edu: Search error: Could not complete search for \"cognitive science AI faculty professors researchers 2024 site:.edu\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "cognitive science",
+      "faculty professors",
+      "faculty professors researchers",
+      "professors researchers",
+      "professors researchers siteedu"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.903Z",
+  "reason": "db-marked-unhealthy"
+}

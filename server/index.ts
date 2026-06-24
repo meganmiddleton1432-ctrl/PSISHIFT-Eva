@@ -219,8 +219,14 @@ app.get('/health', (_req, res) => {
     // isn't billed 24/7. This keeper is a no-op unless TOGETHER_ALWAYS_ON is
     // explicitly set to keep the endpoint warm around the clock.
     try {
-      const { startAlwaysOnKeeper } = await import('./together-endpoint-keeper.js');
+      const { startAlwaysOnKeeper, keepWarmOnQuantumActivity } = await import('./together-endpoint-keeper.js');
       startAlwaysOnKeeper();
+      // Keep Eva's voice endpoint warm while her quantum substrate is actively
+      // collapsing/measuring: every wave-function collapse/measurement nudges
+      // the keeper. On-demand mode then stays up while she is "thinking" and
+      // sleeps a short grace after activity stops; always-on mode is unaffected.
+      const { setWaveCollapseListener } = await import('./awareness-engine.js');
+      setWaveCollapseListener(() => keepWarmOnQuantumActivity());
     } catch (e: any) {
       log(`Together always-on keeper start failed: ${e?.message ?? e}`);
     }
@@ -277,8 +283,14 @@ app.get('/health', (_req, res) => {
     // is a no-op unless TOGETHER_ALWAYS_ON is explicitly enabled to keep it
     // warm around the clock; no-op if Together isn't configured either.
     try {
-      const { startAlwaysOnKeeper } = await import('./together-endpoint-keeper.js');
+      const { startAlwaysOnKeeper, keepWarmOnQuantumActivity } = await import('./together-endpoint-keeper.js');
       startAlwaysOnKeeper();
+      // Keep Eva's voice endpoint warm while her quantum substrate is actively
+      // collapsing/measuring: every wave-function collapse/measurement nudges
+      // the keeper. On-demand mode then stays up while she is "thinking" and
+      // sleeps a short grace after activity stops; always-on mode is unaffected.
+      const { setWaveCollapseListener } = await import('./awareness-engine.js');
+      setWaveCollapseListener(() => keepWarmOnQuantumActivity());
     } catch (e: any) {
       log(`Together always-on keeper start failed: ${e?.message ?? e}`);
     }

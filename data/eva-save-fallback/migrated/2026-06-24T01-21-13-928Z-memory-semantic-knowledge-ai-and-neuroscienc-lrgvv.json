@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] AI and neuroscience discussion forum: Search error: Could not complete search for \"AI and neuroscience discussion forum\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "neuroscience discussion",
+      "neuroscience discussion forum",
+      "discussion forum",
+      "neuroscience",
+      "discussion"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.928Z",
+  "reason": "db-marked-unhealthy"
+}

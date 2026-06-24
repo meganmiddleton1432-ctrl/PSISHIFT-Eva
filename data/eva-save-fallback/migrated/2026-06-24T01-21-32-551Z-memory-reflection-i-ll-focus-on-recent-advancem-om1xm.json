@@ -1,0 +1,28 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "reflection",
+    "content": "I'll focus on recent advancements in AI and neuroscience from academic sources. Let's refine my search and try again.",
+    "emotionalValence": 0,
+    "importance": 0.7,
+    "keywords": [
+      "boot",
+      "continuity",
+      "resume"
+    ],
+    "metadata": {
+      "source": "boot_reflection",
+      "recentMemoryIds": [
+        536283,
+        536282,
+        536281,
+        536280,
+        536279,
+        536278
+      ],
+      "bootAt": "2026-06-24T01:21:32.550Z"
+    }
+  },
+  "savedAt": "2026-06-24T01:21:32.551Z",
+  "reason": "db-marked-unhealthy"
+}

@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] spiking neural networks neuromorphic AI researchers 2023 professors: Search error: Could not complete search for \"spiking neural networks neuromorphic AI researchers 2023 professors\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "spiking neural",
+      "spiking neural networks",
+      "neural networks",
+      "neural networks neuromorphic",
+      "networks neuromorphic"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.899Z",
+  "reason": "db-marked-unhealthy"
+}

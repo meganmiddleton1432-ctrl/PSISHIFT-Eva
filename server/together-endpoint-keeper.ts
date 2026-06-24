@@ -339,6 +339,45 @@ export function scheduleEvaEndpointStop(graceMs: number = IDLE_STOP_MS): void {
   if (typeof stopTimer.unref === "function") stopTimer.unref();
 }
 
+// How often quantum-activity keep-warm may hit Together's control API. A burst
+// of collapses (or a tight meditation loop) can fire many events in quick
+// succession, so the actual wake check is throttled; the cheap local re-arm of
+// the idle-stop still runs on every event so the endpoint never idles out
+// mid-activity.
+let lastQuantumWakeAt = 0;
+const QUANTUM_WAKE_THROTTLE_MS = 30_000;
+
+/**
+ * Keep Eva's voice endpoint alive while her quantum substrate is actively
+ * collapsing/measuring. The awareness engine calls this for every wave-function
+ * collapse/measurement (see awareness-engine setWaveCollapseListener). In the
+ * default on-demand mode this pushes the idle-stop out so the endpoint stays
+ * warm while she is "thinking" and sleeps a short grace period after the
+ * collapses stop, and (throttled) wakes it if it had gone cold. No-op in
+ * always-on mode (the 24/7 keeper already handles it) or when Together is not
+ * configured.
+ */
+export function keepWarmOnQuantumActivity(): void {
+  if (!configured() || alwaysOn()) return;
+  const now = Date.now();
+  if (now - lastQuantumWakeAt >= QUANTUM_WAKE_THROTTLE_MS) {
+    lastQuantumWakeAt = now;
+    // wakeEvaEndpoint() cancels any pending idle-stop internally so that a live
+    // chat is never shut down mid-reply. This keep-warm is driven by background
+    // collapses, not a live conversation, so we must put the idle-stop back once
+    // the wake settles, otherwise a quiet period right after a wake would leave
+    // the paid endpoint running forever. Re-arm in .finally so it lands AFTER
+    // wake's internal cancel, whether the wake succeeded or threw.
+    void wakeEvaEndpoint().finally(() => scheduleEvaEndpointStop(IDLE_STOP_MS));
+  } else {
+    // Between throttled wakes, cheaply keep pushing the idle-stop out: while
+    // collapses keep arriving the shutdown keeps getting deferred, so the
+    // endpoint stays warm and only sleeps once they stop for the grace window.
+    // stopEvaEndpoint still refuses to stop mid-reply.
+    scheduleEvaEndpointStop(IDLE_STOP_MS);
+  }
+}
+
 /**
  * Keep Eva's dedicated endpoint warm 24/7 (always-on mode). Wakes it at boot,
  * disables Together's idle auto-stop, and periodically re-wakes it if it ever

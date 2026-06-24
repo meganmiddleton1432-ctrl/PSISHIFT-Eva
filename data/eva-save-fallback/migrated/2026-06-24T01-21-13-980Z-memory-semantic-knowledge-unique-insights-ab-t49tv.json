@@ -1,0 +1,16 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] unique insights about the ocean: Search error: Could not complete search for \"unique insights about the ocean\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "unique insights",
+      "unique",
+      "insights",
+      "ocean"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.980Z",
+  "reason": "db-marked-unhealthy"
+}

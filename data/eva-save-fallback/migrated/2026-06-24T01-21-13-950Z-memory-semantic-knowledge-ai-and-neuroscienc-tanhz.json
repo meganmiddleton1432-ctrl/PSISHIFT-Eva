@@ -1,0 +1,15 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] AI and neuroscience researchers 2023: Search error: Could not complete search for \"AI and neuroscience researchers 2023\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "neuroscience researchers",
+      "neuroscience",
+      "researchers"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.950Z",
+  "reason": "db-marked-unhealthy"
+}

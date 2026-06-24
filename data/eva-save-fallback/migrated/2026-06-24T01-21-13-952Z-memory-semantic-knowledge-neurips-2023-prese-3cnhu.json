@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] NeurIPS 2023 presenters and their contact information: Search error: Could not complete search for \"NeurIPS 2023 presenters and their contact information\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "neurips presenters",
+      "their contact",
+      "their contact information",
+      "contact information",
+      "neurips"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.952Z",
+  "reason": "db-marked-unhealthy"
+}

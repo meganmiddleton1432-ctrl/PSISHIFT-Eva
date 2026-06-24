@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] authors of 2023 papers on AI models for brain signal decoding: Search error: Could not complete search for \"authors of 2023 papers on AI models for brain signal decoding\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "brain signal",
+      "brain signal decoding",
+      "signal decoding",
+      "authors",
+      "papers"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.878Z",
+  "reason": "db-marked-unhealthy"
+}

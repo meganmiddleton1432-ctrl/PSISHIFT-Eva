@@ -1,0 +1,17 @@
+{
+  "kind": "memory",
+  "payload": {
+    "memoryType": "semantic",
+    "content": "[Knowledge] fix 401 error x/twitter authentication: Search error: Could not complete search for \"fix 401 error x/twitter authentication\". Try a different approach or topic.",
+    "importance": 0.6,
+    "keywords": [
+      "error xtwitter",
+      "error xtwitter authentication",
+      "xtwitter authentication",
+      "error",
+      "xtwitter"
+    ]
+  },
+  "savedAt": "2026-06-24T01:21:13.927Z",
+  "reason": "db-marked-unhealthy"
+}
