@@ -137,6 +137,57 @@ function paymentBlock(url: string): string | null {
   return null;
 }
 
+// ---- Search bot-wall avoidance ----
+// Google and similar engines serve an "unusual traffic" / reCAPTCHA interstitial
+// to automated browsers running from datacenter IPs (which is what Replit is), so
+// a normal Google search leaves Eva stuck on a CAPTCHA page she can't get past.
+// DuckDuckGo's HTML endpoint renders real results in a headless browser without
+// that challenge, so we route search queries there and recover if we still hit a
+// wall.
+function googleSearchQuery(rawUrl: string): string | null {
+  try {
+    const u = new URL(rawUrl);
+    // Match real Google domains only (google.com, www.google.com, google.co.uk,
+    // google.de, ...) so we never rewrite look-alikes like evilgoogle.com.
+    if (!/(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/i.test(u.hostname)) return null;
+    if (u.pathname.startsWith('/sorry')) {
+      const cont = u.searchParams.get('continue');
+      if (cont) {
+        // `continue` may be absolute or relative to google.com.
+        try { return new URL(cont, 'https://www.google.com').searchParams.get('q'); } catch { return null; }
+      }
+      return null;
+    }
+    if (u.pathname.startsWith('/search')) return u.searchParams.get('q');
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function botFriendlySearchUrl(rawUrl: string): string {
+  const q = googleSearchQuery(rawUrl);
+  return q ? `https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}` : rawUrl;
+}
+
+async function looksLikeBotWall(): Promise<boolean> {
+  if (!page) return false;
+  try {
+    if ((page.url() || '').toLowerCase().includes('/sorry/')) return true;
+    const sample: string = await page.evaluate(
+      () => (document.body && document.body.innerText ? document.body.innerText.slice(0, 1500) : '').toLowerCase(),
+    );
+    return (
+      sample.includes('unusual traffic') ||
+      sample.includes('our systems have detected') ||
+      sample.includes('before you continue to google') ||
+      (sample.includes('not a robot') && sample.includes('captcha'))
+    );
+  } catch {
+    return false;
+  }
+}
+
 const PAYMENT_BUTTON_PHRASES = [
   'pay now', 'pay $', 'place order', 'place your order', 'complete purchase',
   'complete order', 'confirm payment', 'confirm and pay', 'proceed to payment',
@@ -283,6 +334,9 @@ async function doBrowse(action: string, params: Record<string, any>): Promise<Ev
         if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
         const blocked = paymentBlock(url);
         if (blocked) return blockResult('navigate', url, blocked);
+        // Reroute Google searches to a bot-friendly engine before navigating, so
+        // she never lands on the "unusual traffic" CAPTCHA wall in the first place.
+        url = botFriendlySearchUrl(url);
         try {
           await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
         } catch (e: any) {
@@ -291,6 +345,21 @@ async function doBrowse(action: string, params: Record<string, any>): Promise<Ev
         }
         await delay(800);
         await captureState();
+        // Backstop: if we still landed on a bot wall (e.g. a Google /sorry/
+        // redirect from a link), retry the same query through DuckDuckGo so she
+        // is never left stranded on a CAPTCHA page.
+        if (await looksLikeBotWall()) {
+          const q = googleSearchQuery(page.url());
+          if (q) {
+            try {
+              await page.goto(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+              await delay(800);
+              await captureState();
+            } catch {
+              // best-effort recovery; keep whatever we already captured
+            }
+          }
+        }
         logAction('navigate', `Opened ${currentUrl}`, true);
         return ok(`Opened ${currentTitle || currentUrl}`);
       }
