@@ -121,6 +121,7 @@ import {
   stopGeneration,
   requestSftTraining,
   requestDpoTraining,
+  approveTraining,
   promoteRetrainedModel,
 } from './eva-retrain-orchestrator';
 import { approveKillSwitch, peekKillSwitchByToken, listPendingKillSwitches, isEvaShutDown, reviveEva } from './kill-switch';
@@ -1611,11 +1612,26 @@ export async function registerRoutes(
   // Every route is owner-gated, and every paid GPU launch still goes through the
   // existing emailed magic-link approval (forceApproval inside the orchestrator),
   // so nothing here can spend money on its own.
-  const requireRetrainOwner = (req: any, res: any): boolean => {
+  const requireRetrainOwner = (
+    req: any,
+    res: any,
+    opts?: { requireRealSession?: boolean },
+  ): boolean => {
     const userId = req.user?.claims?.sub;
     if (!ADMIN_USER_IDS.includes(userId)) {
       res.status(403).json({ error: "Owner only" });
       return false;
+    }
+    // Paid actions (launching a Together job) must be approved by a REAL owner
+    // login, never the dev auth bypass that injects the owner id without a
+    // session. This guarantees only a logged-in owner can start a paid job;
+    // Eva has no session at all, so she still cannot reach this.
+    if (opts?.requireRealSession) {
+      const sessionUserId = req.session?.userId;
+      if (!sessionUserId || !ADMIN_USER_IDS.includes(sessionUserId)) {
+        res.status(403).json({ error: "Owner login required to start a paid job." });
+        return false;
+      }
     }
     return true;
   };
@@ -1676,6 +1692,16 @@ export async function registerRoutes(
     if (!requireRetrainOwner(req, res)) return;
     try {
       const result = await requestDpoTraining();
+      res.status(result.ok ? 200 : 409).json({ ...result, state: await getRetrainState() });
+    } catch (e: any) {
+      res.status(500).json({ error: e?.message ?? String(e) });
+    }
+  });
+
+  app.post('/api/eva-retrain/approve', isAuthenticated, async (req: any, res) => {
+    if (!requireRetrainOwner(req, res, { requireRealSession: true })) return;
+    try {
+      const result = await approveTraining();
       res.status(result.ok ? 200 : 409).json({ ...result, state: await getRetrainState() });
     } catch (e: any) {
       res.status(500).json({ error: e?.message ?? String(e) });

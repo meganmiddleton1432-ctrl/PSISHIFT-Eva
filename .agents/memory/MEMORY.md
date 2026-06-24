@@ -35,6 +35,7 @@
 - [Autoscale baseline persistence](autoscale-baseline-persistence.md) — process-local "since last X" gates driving paid work re-fire on every cold start; persist + monotonically reload the baseline.
 - [Cross-page live signals need a global provider](cross-page-sse-provider.md) — SSE/EventSource subs inside a route-mounted page die on navigation; lift to an App-level provider + localStorage read-marker for app-closed catch-up.
 - [Owner lockdown + stolen-cookie rotation](owner-lockdown-and-cookie-rotation.md) — only SESSION_SECRET rotation kills a stolen cookie (agent can't set secrets / write prod DB); path-prefix gates must lowercase+strip-slash or /API/ bypasses them.
+- [Paid routes need a real owner session](paid-route-real-session.md) — DEV_AUTH_BYPASS injects the owner id with no login; spend routes must also require req.session.userId, not just the owner-id check.
 - [Behavior Monitor + env stamping](behavior-monitor.md) — dev+deployed share one DB so behaviors are centralized; an `environment` stamp tells them apart. Refusals are per-server on disk, not in the DB.
 - [Eva proactive-message voice](eva-proactive-voice.md) — unprompted reach-outs must be composed by HER model (cloudReply/Together) via composeEvaVoiceMessage; loop's Grok only picks when/who, never the words.
 - [Large file delivery to user](large-file-delivery.md) — present_asset links to local files that checkpoint-cleanup wipes ("file not found"); deliver via object-storage upload + signed URL instead.

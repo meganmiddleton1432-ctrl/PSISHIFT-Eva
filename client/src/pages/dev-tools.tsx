@@ -357,12 +357,12 @@ const PHASE_LABELS: Record<string, string> = {
   idle: "Not started",
   sft_generating: "Eva is writing and judging identity answers",
   sft_ready: "Identity answers ready to train",
-  sft_requested: "Waiting for your approval email (stage 1)",
+  sft_requested: "Ready for your approval (stage 1)",
   sft_training: "Stage 1 training is running",
   sft_complete: "Stage 1 done",
   dpo_generating: "Eva is making and judging preference pairs",
   dpo_ready: "Preference pairs ready to train",
-  dpo_requested: "Waiting for your approval email (stage 2)",
+  dpo_requested: "Ready for your approval (stage 2)",
   dpo_training: "Stage 2 training is running",
   dpo_complete: "Stage 2 done",
   promoted: "New voice is live",
@@ -442,6 +442,10 @@ function EvaRetrainCard({ enabled }: { enabled: boolean }) {
     mutationFn: async () => (await apiRequest("POST", "/api/eva-retrain/promote")).json(),
     ...simpleHandlers,
   });
+  const approve = useMutation({
+    mutationFn: async () => (await apiRequest("POST", "/api/eva-retrain/approve")).json(),
+    ...simpleHandlers,
+  });
 
   const phase = data?.phase ?? "idle";
   const busy =
@@ -450,7 +454,9 @@ function EvaRetrainCard({ enabled }: { enabled: boolean }) {
     stop.isPending ||
     runSft.isPending ||
     runDpo.isPending ||
+    approve.isPending ||
     promote.isPending;
+  const awaitingApproval = phase === "sft_requested" || phase === "dpo_requested";
   const generating = phase === "sft_generating" || phase === "dpo_generating";
 
   return (
@@ -505,6 +511,41 @@ function EvaRetrainCard({ enabled }: { enabled: boolean }) {
 
             {data?.error && (
               <p className="text-xs text-destructive" data-testid="text-retrain-error">{data.error}</p>
+            )}
+
+            {awaitingApproval && (
+              <div
+                className="rounded-md border border-emerald-500/40 bg-emerald-500/5 p-3 space-y-2"
+                data-testid="banner-retrain-approve"
+              >
+                <div className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-4 w-4" />
+                  {phase === "sft_requested" ? "Stage 1 is ready to start" : "Stage 2 is ready to start"}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  This starts a paid training job on your Together account (estimated cost{" "}
+                  {priceText(
+                    phase === "sft_requested"
+                      ? data?.sft.estimatedPrice ?? null
+                      : data?.dpo.estimatedPrice ?? null,
+                  )}
+                  ). Make sure your Together account has enough funds first. You can also use the link in your email instead.
+                </p>
+                <Button
+                  size="sm"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                  onClick={() => approve.mutate()}
+                  disabled={busy}
+                  data-testid="button-retrain-approve"
+                >
+                  {approve.isPending ? (
+                    <Loader2 className="h-3 w-3 animate-spin mr-1.5" />
+                  ) : (
+                    <CheckCircle2 className="h-3 w-3 mr-1.5" />
+                  )}
+                  Approve and start
+                </Button>
+              </div>
             )}
 
             {/* Stage 1: SFT identity */}

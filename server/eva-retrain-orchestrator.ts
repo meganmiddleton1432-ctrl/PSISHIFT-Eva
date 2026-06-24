@@ -35,6 +35,7 @@ import * as path from "path";
 
 import {
   requestFinetune,
+  approveLatestPendingFinetune,
   listPendingFinetunes,
   getFinetuneJobStatus,
   type FinetuneMethod,
@@ -581,7 +582,7 @@ export async function requestSftTraining(): Promise<{ ok: boolean; message: stri
   if (res.ok) {
     state.phase = "sft_requested";
     state.message =
-      "SFT approval email sent. Open the link in your email and confirm to start the paid job. Nothing has been charged yet.";
+      "Stage 1 is ready to approve. Tap Approve and start to launch the paid job, or use the link in your email. Nothing has been charged yet.";
   } else {
     state.message = `Could not request SFT training: ${res.message}`;
   }
@@ -618,12 +619,52 @@ export async function requestDpoTraining(): Promise<{ ok: boolean; message: stri
   if (res.ok) {
     state.phase = "dpo_requested";
     state.message =
-      "DPO approval email sent. Open the link in your email and confirm to start the paid job. Nothing has been charged yet.";
+      "Stage 2 is ready to approve. Tap Approve and start to launch the paid job, or use the link in your email. Nothing has been charged yet.";
   } else {
     state.message = `Could not request DPO training: ${res.message}`;
   }
   await saveState(state);
   return { ok: res.ok, message: res.message };
+}
+
+// Owner taps "Approve and start" in the app instead of opening the email link.
+// The route is owner-session gated, so this is the same human-in-the-loop the
+// email provides. Eva still cannot launch a paid job herself. The stage is
+// inferred from the current phase so the wrong stage can never be approved.
+export async function approveTraining(): Promise<{ ok: boolean; message: string }> {
+  const state = await loadState();
+  let method: FinetuneMethod;
+  if (state.phase === "sft_requested") method = "sft";
+  else if (state.phase === "dpo_requested") method = "dpo";
+  else {
+    return {
+      ok: false,
+      message: "There is no training request waiting for your approval right now.",
+    };
+  }
+
+  const requestedAt = method === "sft" ? state.sft.requestedAt : state.dpo.requestedAt;
+  const res = await approveLatestPendingFinetune(method, requestedAt);
+  if (!res.ok) {
+    state.message = `Could not start the ${method.toUpperCase()} job: ${res.message}`;
+    await saveState(state);
+    return { ok: false, message: res.message };
+  }
+
+  // Launched. Latch the job and advance so the phone shows training right away
+  // (the background tick would also pick this up on the next status poll).
+  if (method === "sft") {
+    state.sft.jobId = res.jobId ?? null;
+    state.sft.jobStatus = "launched";
+    state.phase = "sft_training";
+  } else {
+    state.dpo.jobId = res.jobId ?? null;
+    state.dpo.jobStatus = "launched";
+    state.phase = "dpo_training";
+  }
+  state.message = `${method.toUpperCase()} job started on Together (job ${res.jobId}). This can take a while.`;
+  await saveState(state);
+  return { ok: true, message: state.message };
 }
 
 // Promote the finished DPO model to be Eva's active voice.

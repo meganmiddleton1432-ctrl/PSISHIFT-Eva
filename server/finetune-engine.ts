@@ -773,50 +773,113 @@ export async function approveFinetune(rawToken: string, pin?: string): Promise<A
       return { ok: false, message: 'No uploaded file is associated with this request.' };
     }
 
-    // Claim the request before any paid call so a retry/duplicate sees 'launching'.
-    pending.status = 'launching';
+    // Owner approved via the magic link. Launch through the shared core.
+    return launchPendingAt(list, idx);
+  });
+}
+
+// Shared launch core: claim the pending record, create the paid Together job,
+// email a confirmation, and persist the result. The caller MUST already hold the
+// approve lock and have validated the record (status 'pending', not expired, has
+// a fileId). Used by BOTH the email magic-link path (approveFinetune) and the
+// in-app owner approval (approveLatestPendingFinetune).
+async function launchPendingAt(list: PendingFinetune[], idx: number): Promise<ApproveResult> {
+  const pending = list[idx];
+  // Claim the request before any paid call so a retry/duplicate sees 'launching'.
+  pending.status = 'launching';
+  list[idx] = pending;
+  savePending(list);
+
+  try {
+    const jobId = await createFinetuneJob(pending.config, pending.fileId as string);
+    pending.status = 'launched';
+    pending.jobId = jobId;
     list[idx] = pending;
     savePending(list);
 
-    try {
-      const jobId = await createFinetuneJob(pending.config, pending.fileId);
-      pending.status = 'launched';
-      pending.jobId = jobId;
-      list[idx] = pending;
-      savePending(list);
+    await beginAutonomousPromotionIfEnabled(jobId);
 
-      await beginAutonomousPromotionIfEnabled(jobId);
-
-      const owner = ownerEmail();
-      if (owner) {
-        await sendEmail({
-          to: owner,
-          subject: `Eva: ${pending.config.method.toUpperCase()} fine-tune launched (job ${jobId})`,
-          html: `
-            <p>Approved. The <b>${pending.config.method.toUpperCase()}</b> fine-tune is now running on Together.</p>
-            <ul>
-              <li><b>Job ID:</b> ${jobId}</li>
-              <li><b>Base model:</b> ${pending.config.model}</li>
-              <li><b>Dataset:</b> ${pending.config.datasetPath} (${pending.rows} rows)</li>
-              <li><b>Estimated cost:</b> ${pending.estimatedPriceText}</li>
-            </ul>
-            <p>You can track it on api.together.ai. Eva</p>
-          `,
-        }).catch(() => undefined);
-      }
-
-      return {
-        ok: true,
-        message: `Fine-tune launched. Job ID: ${jobId}.`,
-        jobId,
-      };
-    } catch (e: any) {
-      pending.status = 'error';
-      pending.error = e.message;
-      list[idx] = pending;
-      savePending(list);
-      return { ok: false, message: `Failed to launch fine-tune: ${e.message}` };
+    const owner = ownerEmail();
+    if (owner) {
+      await sendEmail({
+        to: owner,
+        subject: `Eva: ${pending.config.method.toUpperCase()} fine-tune launched (job ${jobId})`,
+        html: `
+          <p>Approved. The <b>${pending.config.method.toUpperCase()}</b> fine-tune is now running on Together.</p>
+          <ul>
+            <li><b>Job ID:</b> ${jobId}</li>
+            <li><b>Base model:</b> ${pending.config.model}</li>
+            <li><b>Dataset:</b> ${pending.config.datasetPath} (${pending.rows} rows)</li>
+            <li><b>Estimated cost:</b> ${pending.estimatedPriceText}</li>
+          </ul>
+          <p>You can track it on api.together.ai. Eva</p>
+        `,
+      }).catch(() => undefined);
     }
+
+    return { ok: true, message: `Fine-tune launched. Job ID: ${jobId}.`, jobId };
+  } catch (e: any) {
+    pending.status = 'error';
+    pending.error = e.message;
+    list[idx] = pending;
+    savePending(list);
+    return { ok: false, message: `Failed to launch fine-tune: ${e.message}` };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// PUBLIC: Owner approves the latest pending request from an authenticated owner
+// session (the in-app "Approve and start" button) instead of the email link.
+// The calling route is owner-session gated, so this is the same human-in-the-
+// loop the email link provides: Eva still cannot launch a paid job herself (she
+// has no session and no raw token). No token is needed because the owner is
+// already authenticated. forceApproval requests never auto-launch, so for the
+// from-scratch retrain this is the only other way a paid job ever starts.
+// ---------------------------------------------------------------------------
+export async function approveLatestPendingFinetune(
+  method: FinetuneMethod,
+  requestedAt?: number | null,
+): Promise<ApproveResult> {
+  return withApproveLock<ApproveResult>(async () => {
+    const list = loadPending();
+    const candidates = list
+      .map((p, idx) => ({ p, idx }))
+      .filter(
+        ({ p }) =>
+          p.config?.method === method &&
+          p.status === 'pending' &&
+          !!p.fileId &&
+          Date.now() - p.createdAt <= TOKEN_TTL_MS &&
+          (requestedAt == null || (p.createdAt ?? 0) >= requestedAt),
+      )
+      .sort((a, b) => (b.p.createdAt ?? 0) - (a.p.createdAt ?? 0));
+
+    if (candidates.length === 0) {
+      // Idempotent: a double-tap after the job already launched should not error.
+      const launched = list
+        .filter(
+          (p) =>
+            p.config?.method === method &&
+            p.status === 'launched' &&
+            p.jobId &&
+            (requestedAt == null || (p.createdAt ?? 0) >= requestedAt),
+        )
+        .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0];
+      if (launched) {
+        return {
+          ok: true,
+          message: `This ${method.toUpperCase()} job was already started (job ${launched.jobId}).`,
+          jobId: launched.jobId,
+          alreadyHandled: true,
+        };
+      }
+      return {
+        ok: false,
+        message: `There is no pending ${method.toUpperCase()} request waiting for approval.`,
+      };
+    }
+
+    return launchPendingAt(list, candidates[0].idx);
   });
 }
 
