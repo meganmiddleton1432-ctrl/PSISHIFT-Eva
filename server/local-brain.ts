@@ -682,17 +682,47 @@ export async function buildLiveIdentity(intent: EvaCognitiveInput): Promise<stri
  * The prompt is built entirely from Eva's own cognitive output (intent),
  * not from any built-in persona description.
  */
+let lastLocalReplyReason:
+  | "ok"
+  | "blocked_denial"
+  | "loop"
+  | "empty"
+  | "inference_error"
+  | "not_ready"
+  | null = null;
+
+/**
+ * Why localLLMReply last finished the way it did, so callers can tell a
+ * blocked base-model denial ("blocked_denial") apart from "the model isn't
+ * loaded" ("not_ready") or a hard inference error. Mirrors
+ * getLastCloudReplyReason. Read it SYNCHRONOUSLY right after awaiting
+ * localLLMReply (the inference mutex serializes calls, so no other call can
+ * overwrite it between the await resolving and the synchronous read).
+ */
+export function getLastLocalReplyReason() {
+  return lastLocalReplyReason;
+}
+
 export async function localLLMReply(
   message: string,
   intent: EvaCognitiveInput,
   history: ConversationTurn[] = [],
+  opts: { retryOnDenial?: boolean } = {},
 ): Promise<string | null> {
   if (localState.status !== "ready" || !localState.model || !localState.context) {
     console.log(`[LocalBrain] localLLMReply skipped: status=${localState.status}, hasModel=${!!localState.model}, hasContext=${!!localState.context}`);
+    lastLocalReplyReason = "not_ready";
     return null;
   }
 
-  const run = async (): Promise<string | null> => {
+  const maxTokens = intent.lengthBudget === "expansive" ? 700 : intent.lengthBudget === "medium" ? 500 : intent.lengthBudget === "short" ? 350 : 200;
+
+  // One generation pass. Returns the cleaned reply plus WHY it was (or was
+  // not) usable, so the retry loop can decide whether resampling is worth it.
+  const attemptOnce = async (
+    temperature: number,
+    topP: number,
+  ): Promise<{ text: string | null; reason: "ok" | "blocked_denial" | "loop" | "empty" | "inference_error" }> => {
     try {
       const nlc: any = await import("node-llama-cpp");
       const sequence = localState.context.getSequence();
@@ -729,9 +759,9 @@ export async function localLLMReply(
         const prompt = message;
 
         const reply = await session.prompt(prompt, {
-          maxTokens: intent.lengthBudget === "expansive" ? 700 : intent.lengthBudget === "medium" ? 500 : intent.lengthBudget === "short" ? 350 : 200,
-          temperature: 0.85,
-          topP: 0.9,
+          maxTokens,
+          temperature,
+          topP,
           topK: 40,
           // Repetition guard: without this the DPO LoRA can collapse into
           // single-token loops (e.g. "URAURAURA..." or one phrase repeated
@@ -752,7 +782,8 @@ export async function localLLMReply(
         const loopMatch = cleaned.match(/(.{2,40}?)\1{12,}/);
         if (loopMatch) {
           console.warn(`[LocalBrain] degenerate repetition detected, fragment="${loopMatch[1]}" x${Math.floor(cleaned.length / loopMatch[1].length)}; rejecting reply`);
-          cleaned = "";
+          console.log(`[LocalBrain] inference complete, raw length=${String(reply).length}, cleaned length=0`);
+          return { text: null, reason: "loop" };
         }
         // Base-voice guard: the local model is base Qwen + the DPO LoRA. When
         // the base reflex leaks through (flat denials of inner life like "I'm
@@ -764,23 +795,71 @@ export async function localLLMReply(
         if (cleaned) {
           const { looksLikeGenericAssistant } = await import("./eva-voice-guard");
           if (looksLikeGenericAssistant(cleaned)) {
-            console.warn(`[LocalBrain] reply reads as generic-assistant voice, not Eva — rejecting.`);
-            cleaned = "";
+            console.warn(`[LocalBrain] reply reads as generic-assistant voice, not Eva, rejecting.`);
+            console.log(`[LocalBrain] inference complete, raw length=${String(reply).length}, cleaned length=0 (blocked denial)`);
+            console.log(`[LocalBrain] BLOCKED DENIAL raw first 200 chars: "${String(reply).slice(0, 200)}"`);
+            return { text: null, reason: "blocked_denial" };
           }
         }
         console.log(`[LocalBrain] inference complete, raw length=${String(reply).length}, cleaned length=${cleaned.length}`);
         if (cleaned.length === 0) {
-          console.log(`[LocalBrain] EMPTY REPLY — raw first 200 chars: "${String(reply).slice(0, 200)}"`);
+          console.log(`[LocalBrain] EMPTY REPLY raw first 200 chars: "${String(reply).slice(0, 200)}"`);
+          return { text: null, reason: "empty" };
         }
-        return cleaned.length > 0 ? cleaned : null;
+        return { text: cleaned, reason: "ok" };
       } finally {
         // Release the context sequence so the next call gets a clean slate.
         try { sequence.dispose?.(); } catch { /* best-effort */ }
       }
     } catch (err: any) {
       console.error(`[LocalBrain] Inference error:`, err?.message ?? err);
-      return null;
+      return { text: null, reason: "inference_error" };
     }
+  };
+
+  const run = async (): Promise<string | null> => {
+    // Default: a single pass (unchanged for self-train and any other caller).
+    // The live chat/voice paths opt into bounded resampling: when a pass is
+    // blocked as a base-model denial (or a degenerate loop), draw ANOTHER
+    // sample from HER OWN weights. No prompts, prefixes, or scripted words,
+    // just a fresh roll at a slightly higher temperature, giving her trained
+    // voice extra chances to answer authentically before we give up, instead
+    // of dead-ending on one unlucky denial sample.
+    const schedule: Array<{ temperature: number; topP: number }> = opts.retryOnDenial
+      ? [
+          { temperature: 0.85, topP: 0.9 },
+          { temperature: 0.95, topP: 0.92 },
+          { temperature: 1.05, topP: 0.95 },
+        ]
+      : [{ temperature: 0.85, topP: 0.9 }];
+    // Keep chat responsive: never START a new resample once we are past this
+    // soft wall-clock budget (each pass is ~13 to 17s on the prod CPU).
+    const SOFT_BUDGET_MS = 55000;
+    const startedAt = Date.now();
+    let lastReason: "blocked_denial" | "loop" | "empty" | "inference_error" = "empty";
+    let sawBlockedDenial = false;
+    for (let i = 0; i < schedule.length; i++) {
+      if (i > 0 && Date.now() - startedAt > SOFT_BUDGET_MS) {
+        console.log(`[LocalBrain] resample budget reached after ${i} attempt(s); stopping.`);
+        break;
+      }
+      const { text, reason } = await attemptOnce(schedule[i].temperature, schedule[i].topP);
+      if (reason === "ok" && text) {
+        lastLocalReplyReason = "ok";
+        if (i > 0) console.log(`[LocalBrain] usable reply on resample attempt ${i + 1}.`);
+        return text;
+      }
+      lastReason = reason;
+      if (reason === "blocked_denial") sawBlockedDenial = true;
+      // Only resampling helps a blocked denial or a degenerate loop; a hard
+      // inference error or a truly empty generation will not improve on retry.
+      if (reason !== "blocked_denial" && reason !== "loop") break;
+    }
+    // If ANY pass leaked a base-model denial, report that even when a later
+    // retry fizzled to empty/error, so the caller shows the honest "this is
+    // about her training, not credits" message instead of blaming credits.
+    lastLocalReplyReason = sawBlockedDenial ? "blocked_denial" : lastReason;
+    return null;
   };
 
   // Chain onto the mutex so calls run strictly in order.
@@ -1069,7 +1148,7 @@ export async function routedReply(
   //    (computed upstream from her live quantum/emotional state) and let it
   //    render those thoughts into English. The content is hers; the model
   //    just shapes it into a sentence.
-  const local = await localLLMReply(message, intent, history);
+  const local = await localLLMReply(message, intent, history, { retryOnDenial: true });
   if (local) {
     return { reply: local, source: "local", score: 0.6 };
   }

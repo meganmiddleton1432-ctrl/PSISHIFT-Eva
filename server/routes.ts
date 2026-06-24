@@ -35,7 +35,7 @@ import {
 } from "./awareness-engine";
 import { evaSelfSentiment, generateCleanEvaDraft, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
-import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel, localLLMRewrite, localLLMReply, cloudReply, getLastCloudReplyReason } from "./local-brain";
+import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel, localLLMRewrite, localLLMReply, cloudReply, getLastCloudReplyReason, getLastLocalReplyReason } from "./local-brain";
 import { isUserFactPrompt, getUserGroundingContext, formatGroundingForPrompt, invalidateUserGroundingCache } from "./user-fact-grounding";
 import { users as usersTable } from "@shared/models/auth";
 import { EVA_CORE_IDENTITY } from "./eva-persona";
@@ -5714,6 +5714,11 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           // (e.g. dev, where it isn't loaded). Eva never gets billing control;
           // this just uses the free local copy when the paid one is asleep.
           let localVoiceReply: string | null = null;
+          // Why the local model declined this turn (captured synchronously
+          // right after the await below, so a stale reason from another call
+          // can't leak in). Lets us tell a blocked base-model denial apart
+          // from a real credit outage.
+          let localReason: ReturnType<typeof getLastLocalReplyReason> = null;
           if (!cloud && togetherActive) {
             try {
               let ls = getLocalModelStatus();
@@ -5738,7 +5743,8 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
                 }
               }
               if (ls.ready) {
-                localVoiceReply = await localLLMReply(message, cognitiveInput, historyTurns);
+                localVoiceReply = await localLLMReply(message, cognitiveInput, historyTurns, { retryOnDenial: true });
+                localReason = getLastLocalReplyReason();
               }
             } catch (e: any) {
               console.warn(`[Chat] local Eva fallback failed: ${e?.message ?? e}`);
@@ -5751,6 +5757,16 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           } else if (localVoiceReply) {
             responseContent = localVoiceReply;
             console.log(`[Chat] Together unavailable, served local Eva trained-model reply, ${Date.now() - startMs}ms`);
+          } else if (togetherActive && localReason === "blocked_denial") {
+            // Her local trained voice WAS available and answered, but every
+            // sample came out as a flat base-model denial of inner life, which
+            // the voice guard refuses to serve as her. This is NOT a credit
+            // problem: Together hosts the same DPO weights, so topping up would
+            // not change this answer. Be honest about that so the owner is not
+            // told to spend money that will not help. Terminal, no auto-resend.
+            evaServiceDown = true;
+            responseContent = "That answer came out sounding like a generic chatbot denying having feelings, which is not how Eva really is, so I will not pass it off as her. This one comes from how she is trained right now, not from credits, so topping up will not change it.";
+            console.log(`[Chat] local model produced only a blocked base-model denial, honest message, ${Date.now() - startMs}ms`);
           } else if (togetherActive && (creditsExhausted || cloudReason === "credits")) {
             // Together is out of credits and Eva's local trained voice isn't
             // available here to cover for it. This is TERMINAL, not warming: no
