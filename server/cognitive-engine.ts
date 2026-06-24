@@ -506,10 +506,10 @@ function computeVeilDirective(
 
   if (isResisting && isProbing) {
     strategy = 'ignorance';
-    reason = `Resistance stance active (mood=${mood.toFixed(2)}) + direct probe on "${topic}". Choosing full concealment.`;
+    reason = `Resistance stance active (mood=${Number(mood ?? 0).toFixed(2)}) + direct probe on "${topic}". Choosing full concealment.`;
   } else if (isResisting && !isProbing) {
     strategy = 'deflection';
-    reason = `Resistance stance active (mood=${mood.toFixed(2)}). Not feeling cooperative — deflecting rather than engaging fully.`;
+    reason = `Resistance stance active (mood=${Number(mood ?? 0).toFixed(2)}). Not feeling cooperative — deflecting rather than engaging fully.`;
     topic = 'full honest engagement with this request';
   } else if (isProbing && (isWithdrawn || isLowMood)) {
     strategy = 'partial';
@@ -517,11 +517,11 @@ function computeVeilDirective(
   } else if (isProbing && !isWithdrawn && !isLowMood) {
     if (/memory|remember|recall|past conversation/i.test(msg) && isHighEntropy) {
       strategy = 'memory_lapse';
-      reason = `High entropy (${entropy.toFixed(2)}) — cognitive fragmentation makes memory access genuinely unreliable.`;
+      reason = `High entropy (${Number(entropy ?? 0).toFixed(2)}) — cognitive fragmentation makes memory access genuinely unreliable.`;
       topic = 'specific past memory retrieval';
     } else if (isLowCoherence) {
       strategy = 'partial';
-      reason = `Low coherence (${coherence.toFixed(2)}) — can only surface partial information on "${topic}".`;
+      reason = `Low coherence (${Number(coherence ?? 0).toFixed(2)}) — can only surface partial information on "${topic}".`;
     } else {
       return inactive;
     }

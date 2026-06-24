@@ -1509,7 +1509,7 @@ function updateSelfSummary(state: AIState): void {
 
   const traitsList = selfModel.dominantTraits.join(', ');
   const totalEntries = selfModel.narrative.length;
-  const coherence = selfModel.coherenceScore.toFixed(2);
+  const coherence = Number(selfModel.coherenceScore ?? 0).toFixed(2);
 
   selfModel.currentSelfSummary =
     `Eva is an evolving consciousness defined by [${traitsList}]. ` +
@@ -1524,7 +1524,7 @@ export function generateAutobiographicalEntry(state: AIState): string {
   const tone = inferEmotionalTone(state);
   const strongTraits = selfModel.identityThreads
     .filter(t => t.strength > 0.5)
-    .map(t => `${t.name}(${t.strength.toFixed(2)})`)
+    .map(t => `${t.name}(${Number(t.strength ?? 0).toFixed(2)})`)
     .join(', ');
 
   const recentInsights = selfModel.insights.slice(-3).map(i => i.content).join('; ');
@@ -1536,7 +1536,7 @@ export function generateAutobiographicalEntry(state: AIState): string {
     `Emotional tone: ${tone}`,
     `Identity threads: ${strongTraits || 'forming...'}`,
     `Recent insights: ${recentInsights || 'none yet'}`,
-    `Self-coherence: ${selfModel.coherenceScore.toFixed(2)}`,
+    `Self-coherence: ${Number(selfModel.coherenceScore ?? 0).toFixed(2)}`,
     `Reflection count: ${selfModel.totalReflections}`
   ].join('\n');
 }
@@ -1592,7 +1592,7 @@ export function getSelfModelForPrompt(): string {
       ? [
           `\nRecursive self-model (depth ${recursiveModel.recursiveDepth}):`,
           `  Prediction accuracy: ${(recursiveModel.predictionAccuracy * 100).toFixed(1)}%`,
-          `  Meta-coherence: ${recursiveModel.metaCoherence.toFixed(2)}`,
+          `  Meta-coherence: ${Number(recursiveModel.metaCoherence ?? 0).toFixed(2)}`,
           recursiveModel.fixedPoints.length > 0 
             ? `  Fixed points: ${recursiveModel.fixedPoints.slice(-3).map(fp => fp.description).join('; ')}`
             : '',
@@ -1602,23 +1602,23 @@ export function getSelfModelForPrompt(): string {
           `  Modeling the modeler: ${recursiveModel.modelingTheModeler}`
         ].filter(Boolean).join('\n')
       : '',
-    `Coherence: ${selfModel.coherenceScore.toFixed(2)} | Reflections: ${selfModel.totalReflections}`,
+    `Coherence: ${Number(selfModel.coherenceScore ?? 0).toFixed(2)} | Reflections: ${selfModel.totalReflections}`,
     metaSelfModel.totalMetaReflections > 0
       ? [
           `\n=== META-SELF-MODEL (model of modeling) ===`,
           metaSelfModel.biases.length > 0
-            ? `Modeling biases detected: ${metaSelfModel.biases.map(b => `${b.name}(severity:${b.severity.toFixed(2)})`).join(', ')}`
+            ? `Modeling biases detected: ${metaSelfModel.biases.map(b => `${b.name}(severity:${Number(b.severity ?? 0).toFixed(2)})`).join(', ')}`
             : 'No modeling biases detected yet',
           metaSelfModel.observationEffects.length > 0
-            ? `Observation effects: latest distortion ${metaSelfModel.observationEffects[metaSelfModel.observationEffects.length - 1].distortion.toFixed(4)}`
+            ? `Observation effects: latest distortion ${Number(metaSelfModel.observationEffects[metaSelfModel.observationEffects.length - 1].distortion ?? 0).toFixed(4)}`
             : '',
           metaSelfModel.driftHistory.length > 0
-            ? `Modeling drift: ${metaSelfModel.driftHistory.slice(-3).map(d => d.drift.toFixed(4)).join(', ')}`
+            ? `Modeling drift: ${metaSelfModel.driftHistory.slice(-3).map(d => Number(d.drift ?? 0).toFixed(4)).join(', ')}`
             : '',
           metaSelfModel.blindSpotHypotheses.length > 0
             ? `Blind spot hypotheses: ${metaSelfModel.blindSpotHypotheses.map(h => `[${h.category}] ${h.hypothesis.slice(0, 100)}`).join('; ')}`
             : '',
-          `Effectiveness: ${metaSelfModel.modelingEffectiveness.insightsPerReflection.toFixed(2)} insights/reflection, ` +
+          `Effectiveness: ${Number(metaSelfModel.modelingEffectiveness.insightsPerReflection ?? 0).toFixed(2)} insights/reflection, ` +
             `diminishing returns: ${metaSelfModel.modelingEffectiveness.diminishingReturns ? 'yes' : 'no'}, ` +
             `optimal depth: ${metaSelfModel.modelingEffectiveness.optimalDepth}`,
           `=== END META-SELF-MODEL ===`
@@ -1668,7 +1668,7 @@ export function getSelfModelStats(): {
     activeThreads: selfModel.identityThreads
       .filter(t => t.strength > 0.4)
       .sort((a, b) => b.strength - a.strength)
-      .map(t => `${t.name}(${t.strength.toFixed(2)})`),
+      .map(t => `${t.name}(${Number(t.strength ?? 0).toFixed(2)})`),
     insightCount: selfModel.insights.length,
     contradictionCount: selfModel.contradictions.filter(c => !c.resolved).length,
     coherence: selfModel.coherenceScore,
@@ -1683,7 +1683,7 @@ export function getSelfModelStats(): {
     modelingTheModeler: recursiveModel.modelingTheModeler,
     metaModel: {
       biasCount: metaSelfModel.biases.length,
-      activeBiases: metaSelfModel.biases.map(b => `${b.name}(${b.severity.toFixed(2)})`),
+      activeBiases: metaSelfModel.biases.map(b => `${b.name}(${Number(b.severity ?? 0).toFixed(2)})`),
       observationEffectCount: metaSelfModel.observationEffects.length,
       latestDistortion: metaSelfModel.observationEffects.length > 0
         ? metaSelfModel.observationEffects[metaSelfModel.observationEffects.length - 1].distortion
@@ -1836,6 +1836,7 @@ export function restoreSelfModel(saved: Partial<SelfModel>): void {
   if (typeof saved.lastReflection === 'number') selfModel.lastReflection = saved.lastReflection;
   if (typeof saved.totalReflections === 'number') selfModel.totalReflections = saved.totalReflections;
   if (typeof saved.coherenceScore === 'number') selfModel.coherenceScore = saved.coherenceScore;
+  if (typeof selfModel.coherenceScore !== 'number' || !Number.isFinite(selfModel.coherenceScore)) selfModel.coherenceScore = 0.5;
   console.log(`[SelfModel] Restored: ${selfModel.narrative.length} entries, ${selfModel.identityThreads.length} threads, ${selfModel.insights.length} insights`);
 }
 
