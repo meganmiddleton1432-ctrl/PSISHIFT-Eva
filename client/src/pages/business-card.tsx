@@ -59,6 +59,12 @@ const DESCRIPTION_SHORT =
 const DESCRIPTION_MEDIUM =
   "I run a small, independent software business that builds friendly AI tools people can actually use. My main product is a web app where anyone can chat with an AI assistant, see how AI thinks and changes in real time, and even invent their own languages and writing systems. It runs right in a browser on a phone or computer, so there is nothing to install. Customers can buy credits to unlock the premium AI features.";
 
+const REVENUE_NOTE =
+  "Early AI app: about $2 revenue so far, but daily traffic, returning users, and fast growth.";
+
+const REVENUE_NOTE_ALT =
+  "New AI app, tiny revenue so far, but growing fast with daily traffic and returning users.";
+
 const DESCRIPTION_LONG =
   "I run a small, independent software business that builds friendly AI tools people can actually use and enjoy.\n\n" +
   "My main product is a web app where anyone can chat with an AI assistant, watch how AI thinks and changes in real time, and even create their own languages and writing systems. It works right in a browser on a phone or a computer, so there is nothing to install.\n\n" +
@@ -101,6 +107,24 @@ export default function BusinessCard() {
             ))}
           </ul>
         </div>
+
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-3" data-testid="heading-revenue">
+          Revenue note (under 100 characters)
+        </h2>
+        <CopyBlock
+          label="Honest revenue line"
+          hint={`${REVENUE_NOTE.length} characters. Upfront about low revenue, leads with your growth.`}
+          text={REVENUE_NOTE}
+          testid="revenue-note"
+        />
+        <CopyBlock
+          label="Shorter option"
+          hint={`${REVENUE_NOTE_ALT.length} characters.`}
+          text={REVENUE_NOTE_ALT}
+          testid="revenue-note-alt"
+        />
+
+        <div className="mb-8" />
 
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-3" data-testid="heading-descriptions">
           Longer description (if there is more room)
