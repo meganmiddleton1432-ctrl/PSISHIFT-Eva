@@ -35,6 +35,7 @@ import DopamineQuest from "@/pages/dopamine-quest";
 import VoiceCall from "@/pages/voice-call";
 import BehaviorMonitor from "@/pages/behavior-monitor";
 import EvaBrowser from "@/pages/eva-browser";
+import BusinessCard from "@/pages/business-card";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useAuth } from "@/hooks/use-auth";
 import { EvaInboxProvider, useEvaInbox } from "@/hooks/use-eva-inbox";
@@ -64,6 +65,7 @@ function Router() {
       <Route path="/poc" component={PoC} />
       <Route path="/conlang" component={ConlangPage} />
       <Route path="/voice-call" component={VoiceCall} />
+      <Route path="/business-card" component={BusinessCard} />
       {/* /conlang-studio, /conlang-keyboard, /conlang-voice, /notebook are
           handled by PublicRouter so they render WITHOUT the PSISHIFT login
           wall — see PUBLIC_PATHS above. They are intentionally not listed
