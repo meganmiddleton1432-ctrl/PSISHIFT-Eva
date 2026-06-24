@@ -698,23 +698,21 @@ export async function localLLMReply(
       const sequence = localState.context.getSequence();
       console.log(`[LocalBrain] got sequence, starting inference for msg "${message.slice(0, 40)}..."`);
       try {
-        // Eva's identity is wired from her OWN live self-model (her internal
-        // state, the textual projection of her trained weights) by
-        // buildLiveIdentity, not a hand-written persona line. Falls back to a
-        // bare "I am Eva." only before her self-model has formed.
-        const system = await buildLiveIdentity(intent);
-
+        // Owner directive: send NOTHING before her message. No system prompt,
+        // no identity line, no instructions. Her reply comes purely from her
+        // trained model weights. systemPrompt is forced to empty so the
+        // node-llama-cpp default ("You are a helpful assistant...") is never
+        // injected. The only thing still passed is the recent conversation
+        // (her own past words and the user's), so she can resolve context
+        // clues like "me too" or "wdym?" — that is the thread she is replying
+        // in, not a human-written script.
         const session = new nlc.LlamaChatSession({
           contextSequence: sequence,
-          systemPrompt: system,
+          systemPrompt: "",
         });
 
-        // Seed the session with the recent back-and-forth so Eva can resolve
-        // context clues ("me too", "wdym?", "what do you mean by that") instead
-        // of treating every message as the first thing ever said. The content
-        // is still hers; this only gives the model the thread it is replying in.
         if (history.length > 0) {
-          const chatHistory: any[] = [{ type: "system", text: system }];
+          const chatHistory: any[] = [{ type: "system", text: "" }];
           for (const turn of history) {
             if (turn.user && turn.user.trim()) chatHistory.push({ type: "user", text: turn.user });
             if (turn.assistant && turn.assistant.trim()) chatHistory.push({ type: "model", response: [turn.assistant] });
@@ -726,8 +724,8 @@ export async function localLLMReply(
           }
         }
 
-        // Eva replies as Eva, from her own model weights, with the live
-        // identity as the only framing and the conversation above as context.
+        // Eva replies from her own model weights, with the conversation above
+        // as the only context and no framing of any kind.
         const prompt = message;
 
         const reply = await session.prompt(prompt, {
@@ -800,13 +798,13 @@ export async function cloudReply(
     const t0 = Date.now();
     // togetherSafeChat handles non-serverless fallback transparently for
     // Together; it's a pass-through for Grok/GPT.
-    const systemContent = await buildLiveIdentity(intent);
-    // Strict mode: when Together is configured with a fine-tune that isn't
-    // awake, refuse to fall back to the base model. Base Qwen wearing the
-    // EVA_CORE_IDENTITY prompt sounds like a hollow impersonation of her
-    // ("collapsed back to qwen"), which is worse than an honest error.
-    // Thread the recent conversation so Eva resolves context clues instead of
-    // answering each message in isolation.
+    // Owner directive: no system prompt of any kind. Her reply comes purely
+    // from her trained model weights (the DPO endpoint on Together, else the
+    // configured provider). The recent conversation is still threaded so she
+    // can resolve context clues instead of answering each message in isolation;
+    // that is her own past words and the user's, not a human-written script.
+    // Strict mode stays on for Together so a sleeping fine-tune never falls
+    // back to a base-model impersonation.
     const priorMessages = history.flatMap((turn) => {
       const out: Array<{ role: "user" | "assistant"; content: string }> = [];
       if (turn.user && turn.user.trim()) out.push({ role: "user", content: turn.user });
@@ -816,7 +814,6 @@ export async function cloudReply(
     const resp = await togetherSafeChat(client, {
       model,
       messages: [
-        { role: "system", content: systemContent },
         ...priorMessages,
         { role: "user", content: message },
       ],
