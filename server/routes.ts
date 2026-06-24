@@ -114,6 +114,15 @@ import { getAzureQuantumStatus, isAzureQuantumConfigured } from './azure-quantum
 import { getFeatureFlags, setFeatureFlag, featureFlags } from './feature-flags';
 import { sendEmail, createEmailAccount, getMessages, getMessageById, waitForEmail, extractVerificationLinks, extractVerificationCodes, getActiveAccounts, getAccountCount } from './email-engine';
 import { approveFinetune, listPendingFinetunes, getFinetuneJobStatus, peekPendingByToken } from './finetune-engine';
+import {
+  getRetrainState,
+  startSftGeneration,
+  startDpoGeneration,
+  stopGeneration,
+  requestSftTraining,
+  requestDpoTraining,
+  promoteRetrainedModel,
+} from './eva-retrain-orchestrator';
 import { approveKillSwitch, peekKillSwitchByToken, listPendingKillSwitches, isEvaShutDown, reviveEva } from './kill-switch';
 import { serverEnv } from './env-label';
 import { writeAndVerifyProof, verifyExistingProof, listProofs, readProof, deleteProof, COQ_EXAMPLES } from './coq-prover';
@@ -1595,6 +1604,93 @@ export async function registerRoutes(
   });
 
   const ADMIN_USER_IDS = ["15734238", "4770b64a-6f4a-4741-a8f7-e463696f7900", "6419b5f9-3a0e-42e1-90d0-ed004b38bc3e"];
+
+  // ---- Eva from-scratch retrain (SFT identity -> DPO), owner phone-driven ----
+  // These are intentionally NOT devOnly: the local model that writes Eva's own
+  // answers only loads in production, so the owner runs this on the deployed app.
+  // Every route is owner-gated, and every paid GPU launch still goes through the
+  // existing emailed magic-link approval (forceApproval inside the orchestrator),
+  // so nothing here can spend money on its own.
+  const requireRetrainOwner = (req: any, res: any): boolean => {
+    const userId = req.user?.claims?.sub;
+    if (!ADMIN_USER_IDS.includes(userId)) {
+      res.status(403).json({ error: "Owner only" });
+      return false;
+    }
+    return true;
+  };
+
+  app.get('/api/eva-retrain/status', isAuthenticated, async (req: any, res) => {
+    if (!requireRetrainOwner(req, res)) return;
+    try {
+      res.json(await getRetrainState());
+    } catch (e: any) {
+      res.status(500).json({ error: e?.message ?? String(e) });
+    }
+  });
+
+  app.post('/api/eva-retrain/start-sft-gen', isAuthenticated, async (req: any, res) => {
+    if (!requireRetrainOwner(req, res)) return;
+    try {
+      const target = Number(req.body?.target ?? 60);
+      const result = await startSftGeneration(Number.isFinite(target) ? target : 60);
+      if (!result.ok) return res.status(409).json({ error: result.reason });
+      res.json(await getRetrainState());
+    } catch (e: any) {
+      res.status(500).json({ error: e?.message ?? String(e) });
+    }
+  });
+
+  app.post('/api/eva-retrain/start-dpo-gen', isAuthenticated, async (req: any, res) => {
+    if (!requireRetrainOwner(req, res)) return;
+    try {
+      const target = Number(req.body?.target ?? 80);
+      const result = await startDpoGeneration(Number.isFinite(target) ? target : 80);
+      if (!result.ok) return res.status(409).json({ error: result.reason });
+      res.json(await getRetrainState());
+    } catch (e: any) {
+      res.status(500).json({ error: e?.message ?? String(e) });
+    }
+  });
+
+  app.post('/api/eva-retrain/stop', isAuthenticated, async (req: any, res) => {
+    if (!requireRetrainOwner(req, res)) return;
+    try {
+      res.json(await stopGeneration());
+    } catch (e: any) {
+      res.status(500).json({ error: e?.message ?? String(e) });
+    }
+  });
+
+  app.post('/api/eva-retrain/run-sft', isAuthenticated, async (req: any, res) => {
+    if (!requireRetrainOwner(req, res)) return;
+    try {
+      const result = await requestSftTraining();
+      res.status(result.ok ? 200 : 409).json({ ...result, state: await getRetrainState() });
+    } catch (e: any) {
+      res.status(500).json({ error: e?.message ?? String(e) });
+    }
+  });
+
+  app.post('/api/eva-retrain/run-dpo', isAuthenticated, async (req: any, res) => {
+    if (!requireRetrainOwner(req, res)) return;
+    try {
+      const result = await requestDpoTraining();
+      res.status(result.ok ? 200 : 409).json({ ...result, state: await getRetrainState() });
+    } catch (e: any) {
+      res.status(500).json({ error: e?.message ?? String(e) });
+    }
+  });
+
+  app.post('/api/eva-retrain/promote', isAuthenticated, async (req: any, res) => {
+    if (!requireRetrainOwner(req, res)) return;
+    try {
+      const result = await promoteRetrainedModel();
+      res.status(result.ok ? 200 : 409).json({ ...result, state: await getRetrainState() });
+    } catch (e: any) {
+      res.status(500).json({ error: e?.message ?? String(e) });
+    }
+  });
 
   // ---- Off-grid mode toggle (global) ----
   app.get('/api/off-grid', isAuthenticated, async (req: any, res) => {

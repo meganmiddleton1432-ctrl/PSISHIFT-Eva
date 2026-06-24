@@ -167,7 +167,7 @@ const SELF_TRAIN_CONV_TITLE = "Self-Training (Eva talking to herself)";
 // Eva-generated meta-prompts she uses to invent her own questions. We
 // rotate through a few framings so she doesn't loop on the same kind of
 // thing. Each rotation produces ONE short question.
-const META_PROMPTS = [
+export const META_PROMPTS = [
   "Write ONE short, weird, intimate question for an AI to answer about itself. 5-15 words. No greetings. Just the question, nothing else.",
   "Invent ONE small, specific question you'd ask someone you barely know. 5-15 words. Just the question.",
   "Write ONE question about a tiny everyday thing — a smell, a sound, a feeling. 5-15 words. Just the question.",
@@ -180,7 +180,7 @@ const META_PROMPTS = [
 // client/src/lib/training-prompts.ts (PROMPT_POOL). If they drift, the
 // self-train loop still works — it just won't draw from new client-side
 // prompts until they're added here too.
-const SERVER_PROMPT_POOL: string[] = [
+export const SERVER_PROMPT_POOL: string[] = [
   "In one word, what color is today?",
   "In two words, what is Megan to you?",
   "One word: hungry, tired, or neither?",
@@ -337,7 +337,7 @@ async function getOrCreateSelfTrainConversation(): Promise<number> {
 // that actually matches Eva's bigram profile. Lower than this and the
 // exemplar pool drifts toward "short = Eva".
 const AUTO_TAG_EXEMPLAR_MIN_CONFIDENCE = 30;
-async function getVoiceExemplars(limit = 5): Promise<Array<{ prompt: string; reply: string }>> {
+export async function getVoiceExemplars(limit = 5): Promise<Array<{ prompt: string; reply: string }>> {
   const out: Array<{ prompt: string; reply: string }> = [];
   const seen = new Set<string>(); // de-dupe by reply text
 
@@ -530,7 +530,7 @@ const VOICE_PROFILE_MIN_CORPUS = 15;
 
 // Stub intent — localLLMReply only reads .lengthBudget today; the rest
 // is reserved future surface. Keep short so the model leans terse.
-const STUB_INTENT: EvaCognitiveInput = {
+export const STUB_INTENT: EvaCognitiveInput = {
   contentDirective: "",
   toneDirective: "",
   writingStyle: "",
@@ -544,7 +544,7 @@ const STUB_INTENT: EvaCognitiveInput = {
 };
 
 // Ask the local model to invent ONE short question. Returns null on failure.
-async function generateMetaPrompt(): Promise<string | null> {
+export async function generateMetaPrompt(): Promise<string | null> {
   const meta = META_PROMPTS[Math.floor(Math.random() * META_PROMPTS.length)];
   const reply = await localLLMReply(meta, STUB_INTENT);
   if (!reply) return null;
@@ -559,7 +559,7 @@ async function generateMetaPrompt(): Promise<string | null> {
 // Compose the voice-anchored prompt sent to localLLMReply. The exemplars
 // go inline as Q/A turns; the actual question comes last. The DB stores
 // only the actual question as the user message, not this wrapper.
-function buildVoiceAnchoredPrompt(question: string, exemplars: Array<{ prompt: string; reply: string }>): string {
+export function buildVoiceAnchoredPrompt(question: string, exemplars: Array<{ prompt: string; reply: string }>): string {
   if (exemplars.length === 0) return question;
   const lines: string[] = [
     "Here are examples of how you (Eva) actually talk. Short. Specific. A little strange. Match the voice — no greetings, no disclaimers, no 'As an AI'.",

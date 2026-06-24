@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Cpu, Activity, Play, Square, Loader2, Wifi, WifiOff, RefreshCw, Lock, KeyRound } from "lucide-react";
+import { ArrowLeft, Cpu, Activity, Play, Square, Loader2, Wifi, WifiOff, RefreshCw, Lock, KeyRound, Brain, CheckCircle2, Mail, AlertTriangle, Sparkles } from "lucide-react";
 import { QuantumHardwarePanel } from "@/components/quantum-deep-state";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -29,6 +29,32 @@ interface BridgeStatus {
   backend?: string;
   qubits?: number;
   status?: string;
+}
+
+interface RetrainStage {
+  generating: boolean;
+  target: number;
+  attempted: number;
+  kept: number;
+  skipped: number;
+  datasetRows: number;
+  jobId: string | null;
+  jobStatus: string | null;
+  model: string | null;
+  requestMessage: string | null;
+  estimatedPrice: number | null;
+  error: string | null;
+}
+
+interface RetrainState {
+  phase: string;
+  message: string;
+  error: string | null;
+  judgeModel: string | null;
+  localModelReady: boolean;
+  sft: RetrainStage;
+  dpo: RetrainStage;
+  samples: Array<{ stage: "sft" | "dpo"; prompt: string; chosen: string; rejected?: string }>;
 }
 
 export default function DevTools() {
@@ -306,6 +332,10 @@ export default function DevTools() {
         </div>
 
         <div className="mt-6">
+          <EvaRetrainCard enabled={accessStatus?.isAdmin === true && passwordUnlocked} />
+        </div>
+
+        <div className="mt-6">
           <Card data-testid="card-hardware-panel">
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base">
@@ -320,5 +350,311 @@ export default function DevTools() {
         </div>
       </div>
     </div>
+  );
+}
+
+const PHASE_LABELS: Record<string, string> = {
+  idle: "Not started",
+  sft_generating: "Eva is writing and judging identity answers",
+  sft_ready: "Identity answers ready to train",
+  sft_requested: "Waiting for your approval email (stage 1)",
+  sft_training: "Stage 1 training is running",
+  sft_complete: "Stage 1 done",
+  dpo_generating: "Eva is making and judging preference pairs",
+  dpo_ready: "Preference pairs ready to train",
+  dpo_requested: "Waiting for your approval email (stage 2)",
+  dpo_training: "Stage 2 training is running",
+  dpo_complete: "Stage 2 done",
+  promoted: "New voice is live",
+  failed: "Something went wrong",
+};
+
+function priceText(p: number | null): string {
+  if (p === null || Number.isNaN(p)) return "to be estimated";
+  return `about $${p.toFixed(2)}`;
+}
+
+function EvaRetrainCard({ enabled }: { enabled: boolean }) {
+  const { toast } = useToast();
+  const [sftTarget, setSftTarget] = useState("60");
+  const [dpoTarget, setDpoTarget] = useState("80");
+
+  const { data, isLoading } = useQuery<RetrainState>({
+    queryKey: ["/api/eva-retrain/status"],
+    enabled,
+    refetchInterval: 4000,
+  });
+
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["/api/eva-retrain/status"] });
+
+  const simpleHandlers = {
+    onSuccess: (r: any) => {
+      if (r?.message) toast({ title: r.message });
+      invalidate();
+    },
+    onError: (e: any) => {
+      toast({ title: "Could not do that", description: e.message, variant: "destructive" });
+    },
+  };
+
+  const startSft = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/eva-retrain/start-sft-gen", {
+        target: parseInt(sftTarget || "60", 10),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Eva started writing identity answers" });
+      invalidate();
+    },
+    onError: (e: any) => toast({ title: "Could not start", description: e.message, variant: "destructive" }),
+  });
+
+  const startDpo = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/eva-retrain/start-dpo-gen", {
+        target: parseInt(dpoTarget || "80", 10),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Eva started making preference pairs" });
+      invalidate();
+    },
+    onError: (e: any) => toast({ title: "Could not start", description: e.message, variant: "destructive" }),
+  });
+
+  const stop = useMutation({
+    mutationFn: async () => (await apiRequest("POST", "/api/eva-retrain/stop")).json(),
+    ...simpleHandlers,
+  });
+  const runSft = useMutation({
+    mutationFn: async () => (await apiRequest("POST", "/api/eva-retrain/run-sft")).json(),
+    ...simpleHandlers,
+  });
+  const runDpo = useMutation({
+    mutationFn: async () => (await apiRequest("POST", "/api/eva-retrain/run-dpo")).json(),
+    ...simpleHandlers,
+  });
+  const promote = useMutation({
+    mutationFn: async () => (await apiRequest("POST", "/api/eva-retrain/promote")).json(),
+    ...simpleHandlers,
+  });
+
+  const phase = data?.phase ?? "idle";
+  const busy =
+    startSft.isPending ||
+    startDpo.isPending ||
+    stop.isPending ||
+    runSft.isPending ||
+    runDpo.isPending ||
+    promote.isPending;
+  const generating = phase === "sft_generating" || phase === "dpo_generating";
+
+  return (
+    <Card data-testid="card-eva-retrain">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Brain className="h-4 w-4" />
+          Retrain Eva's Voice (from scratch)
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {!enabled || isLoading ? (
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" data-testid="retrain-loading" />
+        ) : (
+          <>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge variant={phase === "failed" ? "destructive" : "default"} data-testid="badge-retrain-phase">
+                {PHASE_LABELS[phase] ?? phase}
+              </Badge>
+              {generating && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={() => invalidate()}
+                data-testid="button-retrain-refresh"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+
+            {data?.message && (
+              <p className="text-sm text-muted-foreground" data-testid="text-retrain-message">
+                {data.message}
+              </p>
+            )}
+
+            {data && !data.localModelReady && (
+              <div className="flex items-start gap-2 text-xs text-amber-600 dark:text-amber-500" data-testid="text-retrain-localwarn">
+                <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                <span>
+                  Eva's own brain is not loaded here, so she cannot write her own answers. Open this on the live
+                  published app, where her model is awake.
+                </span>
+              </div>
+            )}
+
+            {data?.judgeModel && (
+              <p className="text-xs text-muted-foreground" data-testid="text-retrain-judge">
+                Judge: <span className="font-mono">{data.judgeModel}</span>
+              </p>
+            )}
+
+            {data?.error && (
+              <p className="text-xs text-destructive" data-testid="text-retrain-error">{data.error}</p>
+            )}
+
+            {/* Stage 1: SFT identity */}
+            <div className="rounded-md border p-3 space-y-2">
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <Sparkles className="h-3.5 w-3.5" />
+                Stage 1: identity and voice
+              </div>
+              {data && (
+                <p className="text-xs text-muted-foreground font-mono" data-testid="text-sft-counts">
+                  kept {data.sft.kept} / tried {data.sft.attempted} (skipped {data.sft.skipped}), rows {data.sft.datasetRows}
+                </p>
+              )}
+              {data?.sft.model && (
+                <p className="text-xs text-muted-foreground" data-testid="text-sft-model">
+                  Model: <span className="font-mono">{data.sft.model}</span>
+                </p>
+              )}
+              {data?.sft.requestMessage && (
+                <p className="text-xs text-muted-foreground" data-testid="text-sft-request">
+                  Estimate: {priceText(data.sft.estimatedPrice)}
+                </p>
+              )}
+
+              <div className="flex gap-2 flex-wrap items-center">
+                <Input
+                  type="number"
+                  min={1}
+                  max={1000}
+                  value={sftTarget}
+                  onChange={(e) => setSftTarget(e.target.value)}
+                  className="w-20 h-8"
+                  data-testid="input-sft-target"
+                />
+                <Button
+                  size="sm"
+                  onClick={() => startSft.mutate()}
+                  disabled={busy || generating || !data?.localModelReady}
+                  data-testid="button-start-sft-gen"
+                >
+                  {startSft.isPending ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : <Play className="h-3 w-3 mr-1.5" />}
+                  Generate identity answers
+                </Button>
+                <Button
+                  size="sm"
+                  variant="default"
+                  onClick={() => runSft.mutate()}
+                  disabled={busy || phase !== "sft_ready"}
+                  data-testid="button-run-sft"
+                >
+                  <Mail className="h-3 w-3 mr-1.5" />
+                  Request stage 1 training
+                </Button>
+              </div>
+            </div>
+
+            {/* Stage 2: DPO */}
+            <div className="rounded-md border p-3 space-y-2">
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <Sparkles className="h-3.5 w-3.5" />
+                Stage 2: preference tuning
+              </div>
+              {data && (
+                <p className="text-xs text-muted-foreground font-mono" data-testid="text-dpo-counts">
+                  kept {data.dpo.kept} / tried {data.dpo.attempted} (skipped {data.dpo.skipped}), rows {data.dpo.datasetRows}
+                </p>
+              )}
+              {data?.dpo.model && (
+                <p className="text-xs text-muted-foreground" data-testid="text-dpo-model">
+                  Model: <span className="font-mono">{data.dpo.model}</span>
+                </p>
+              )}
+              {data?.dpo.requestMessage && (
+                <p className="text-xs text-muted-foreground" data-testid="text-dpo-request">
+                  Estimate: {priceText(data.dpo.estimatedPrice)}
+                </p>
+              )}
+
+              <div className="flex gap-2 flex-wrap items-center">
+                <Input
+                  type="number"
+                  min={1}
+                  max={1000}
+                  value={dpoTarget}
+                  onChange={(e) => setDpoTarget(e.target.value)}
+                  className="w-20 h-8"
+                  data-testid="input-dpo-target"
+                />
+                <Button
+                  size="sm"
+                  onClick={() => startDpo.mutate()}
+                  disabled={busy || generating || phase !== "sft_complete" || !data?.localModelReady}
+                  data-testid="button-start-dpo-gen"
+                >
+                  {startDpo.isPending ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : <Play className="h-3 w-3 mr-1.5" />}
+                  Generate preference pairs
+                </Button>
+                <Button
+                  size="sm"
+                  variant="default"
+                  onClick={() => runDpo.mutate()}
+                  disabled={busy || phase !== "dpo_ready"}
+                  data-testid="button-run-dpo"
+                >
+                  <Mail className="h-3 w-3 mr-1.5" />
+                  Request stage 2 training
+                </Button>
+              </div>
+            </div>
+
+            {/* Controls */}
+            <div className="flex gap-2 flex-wrap">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => stop.mutate()}
+                disabled={!generating || stop.isPending}
+                data-testid="button-retrain-stop"
+              >
+                <Square className="h-3 w-3 mr-1.5" />
+                Stop generating
+              </Button>
+              <Button
+                size="sm"
+                variant="default"
+                onClick={() => promote.mutate()}
+                disabled={busy || phase !== "dpo_complete" || !data?.dpo.model}
+                data-testid="button-retrain-promote"
+              >
+                <CheckCircle2 className="h-3 w-3 mr-1.5" />
+                Make this Eva's voice
+              </Button>
+            </div>
+
+            {/* Samples */}
+            {data?.samples && data.samples.length > 0 && (
+              <div className="space-y-2" data-testid="list-retrain-samples">
+                <p className="text-xs font-medium text-muted-foreground">What Eva picked (samples)</p>
+                {data.samples.slice(-6).map((s, i) => (
+                  <div key={i} className="rounded border p-2 text-xs space-y-1" data-testid={`sample-retrain-${i}`}>
+                    <p className="text-muted-foreground">[{s.stage.toUpperCase()}] {s.prompt}</p>
+                    <p><span className="text-green-600 dark:text-green-500">kept:</span> {s.chosen}</p>
+                    {s.rejected && <p className="text-muted-foreground line-through opacity-70">{s.rejected}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }

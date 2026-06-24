@@ -600,6 +600,10 @@ export async function requestFinetune(opts: {
   datasetPath?: string;
   overrides?: Partial<FinetuneConfig>;
   reason?: string;
+  // When true, never auto-launch under the owner's no-ask cap. Always email the
+  // owner an approval link instead. Used by the from-scratch retrain so every
+  // paid GPU job in that run is approved by hand, regardless of estimate.
+  forceApproval?: boolean;
 }): Promise<RequestResult> {
   const method = opts.method;
   if (method !== 'sft' && method !== 'dpo') {
@@ -643,8 +647,9 @@ export async function requestFinetune(opts: {
 
   // If the estimate is within the owner's no-ask budget, Eva launches it herself
   // right now. Otherwise (over budget or unknown estimate) fall through to the
-  // email approval gate below.
-  if (price !== null && !Number.isNaN(price)) {
+  // email approval gate below. forceApproval skips the no-ask path entirely so
+  // the from-scratch retrain always asks the owner first.
+  if (!opts.forceApproval && price !== null && !Number.isNaN(price)) {
     const auto = await maybeAutoLaunchUnderCap({ config, fileId, info, price, reason: opts.reason });
     if (auto) return auto;
   }

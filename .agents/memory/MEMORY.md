@@ -39,6 +39,7 @@
 - [Eva proactive-message voice](eva-proactive-voice.md) — unprompted reach-outs must be composed by HER model (cloudReply/Together) via composeEvaVoiceMessage; loop's Grok only picks when/who, never the words.
 - [Large file delivery to user](large-file-delivery.md) — present_asset links to local files that checkpoint-cleanup wipes ("file not found"); deliver via object-storage upload + signed URL instead.
 - [Deploy image 8 GiB limit](deploy-image-8gib-limit.md) — "image over 8 GiB" after a good build; .replit.deployignore is NOT honored, strip dev-only dirs in script/build.ts stripDeployOnlyArtifacts().
+- [Eva retrain judge fairness](eva-retrain-judge-fairness.md) — from-scratch SFT+DPO keeps data ONLY on a true vote majority; mechanical fairness only, no denial guardrail, never default-keep unjudged data.
 - [Local denial vs credits](eva-denial-vs-credits.md) — "out of credits" on identity Qs is misleading; local DPO emits base denials (same weights as Together), so it's a training gap; resample + honest message, not a top-up.
 - [Eva live-browser Google bot wall](eva-browser-google-botwall.md) — datacenter-IP Google searches in evaBrowse hit the "unusual traffic" CAPTCHA; reroute to html.duckduckgo.com/html/?q=; don't re-run paymentBlock on the rewritten URL.
 - [Persisted AI-state null fields crash chat](persisted-state-null-fields-crash-chat.md) — runtime-loaded capability/state objects can have null numeric fields TS claims non-null; .toFixed()/math in /api/chat 500s all chat; dev won't reproduce.
