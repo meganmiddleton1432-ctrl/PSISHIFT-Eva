@@ -5086,12 +5086,17 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     // warm before giving up and returning an honest "waking up" message. A cold
     // start is 2-3 min — far longer than the deploy proxy/client will wait — so
     // we do NOT block it out (that was the "taking too long" connection error).
-    // We only briefly check if it's already warm; the head-start wake keeps it
-    // coming up in the background so the user's retry lands on a warm endpoint.
+    // Keep this SHORT: a warm endpoint reports STARTED on the very first status
+    // poll (sub-second), so a few seconds is plenty to catch the warm case. When
+    // it is cold we return the honest "waking up" reply fast and let the client's
+    // cheap warm-status poll + auto-resend land the real reply once the endpoint
+    // comes up — instead of making the user stare at a ~40s spinner first (the
+    // old 30s block made every cold first-message feel like a failure, which is
+    // exactly the "spins then fails" the owner saw in the quiet dev preview).
     const CHAT_SYNC_WAIT_MS = (() => {
       const raw = Number(process.env.TOGETHER_SYNC_WAIT_MS);
-      if (Number.isFinite(raw) && raw > 0) return Math.min(45000, Math.max(5000, raw));
-      return 30000;
+      if (Number.isFinite(raw) && raw > 0) return Math.min(45000, Math.max(2000, raw));
+      return 6000;
     })();
     // When the endpoint was still warming on this request, keep it alive long
     // enough for the cold start to finish and the user to retry, instead of the

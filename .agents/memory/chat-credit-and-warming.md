@@ -37,3 +37,25 @@ and resends the original message once ready, swapping the placeholder for the
 real reply. A monotonic cycle token (`warmCycleIdRef`) guards every await so a
 stale retry can't resend/apply the wrong turn; a fresh user send cancels the
 cycle. The server skips ALL persistence/memory writes on warming responses.
+
+# The sync-wait is a UX lever, not a correctness lever (CHAT_SYNC_WAIT_MS)
+
+When the dedicated endpoint is cold, the chat handler blocks synchronously up to
+`CHAT_SYNC_WAIT_MS` (default lowered 30000 -> 6000; env clamp floor 5000 ->
+2000) inside `keeper.ensureEvaEndpointReady(budget)` before giving up and
+returning the honest warming placeholder. A WARM endpoint reports STARTED on the
+first keeper poll (sub-second), so a long block buys nothing in the warm case;
+it only makes every COLD first message feel like a long spinning failure before
+the placeholder appears. Keep this small: the client warm-status poll +
+auto-resend is what actually lands the real reply, so the block just needs to be
+long enough to catch a near-instant warm hit.
+
+**Quiet-dev-preview reality:** the on-demand Together dedicated endpoint
+(eva-dpo-v4) will often NOT reach STARTED on demand in the dev preview because
+there is no visitor traffic to keep it warm and `alwaysOn` defaults false
+(cost-saving, owner's choice). So dev chat legitimately stays on the warming
+message; local model is intentionally off in dev and strict mode correctly
+refuses base-Qwen impersonation, so dev cannot synthesize Eva's real voice on
+demand. This is a Together-side cost/infra condition, NOT a code bug. Prod works
+because real visitors keep the endpoint warm. Toggling always-on costs GPU money
+and is an owner decision, never flip it unilaterally.

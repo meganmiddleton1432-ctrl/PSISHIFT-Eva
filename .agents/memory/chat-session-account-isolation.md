@@ -30,3 +30,15 @@ messages, run the sessionId through the same ownership gate; admins
 (`ADMIN_USER_IDS`) bypass. On DB lookup error, fail closed (mint fresh) rather
 than return a possibly-foreign session. `/api/chat/stream` and
 `/api/eva/proactive/unread` already enforce strict owner === userId checks.
+
+# Client owner-gating must use an explicit admin signal, not a cached query
+
+Same shared-browser hazard on the FRONTEND: do NOT gate owner-only client polls
+(autonomy status, self-model, etc.) on the success/failure of some other
+owner-scoped query's cached result. React Query cache survives a logout/login in
+the same SPA session, so a non-owner can transiently satisfy a cache-derived
+gate before the new session's 403 settles, firing the owner-only requests off
+stale cache. Gate on the canonical signal `useQuery(["/api/access/status"])` ->
+`accessStatus?.isAdmin === true` (the pattern dev-tools and credit-store use).
+Server-side guards are still the real boundary; this just stops the client from
+attempting the calls. In prod `OWNER_LOCKDOWN` blocks non-owner /api anyway.

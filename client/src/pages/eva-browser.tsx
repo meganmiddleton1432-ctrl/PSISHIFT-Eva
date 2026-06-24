@@ -136,10 +136,15 @@ export default function EvaBrowser() {
     refetchInterval: 1500,
   });
 
-  // Only the owner may see this page. The browser-state query 403s for anyone
-  // else; gate the mind/self-model polls on that success so a non-owner never
-  // pulls Eva's internal autonomy or self-model data over the network.
-  const ownerReady = !!state && !((error as any)?.message?.includes("403"));
+  // Explicit owner/admin signal (the same source the dev tools and credit store
+  // gate on). We decide whether to pull Eva's internal autonomy / self-model
+  // data from THIS, not from the cached browser-state result, so a non-owner who
+  // reuses an owner's browser session can't transiently fire those polls off
+  // stale cache before the 403 settles.
+  const { data: accessStatus } = useQuery<{ isAdmin: boolean }>({
+    queryKey: ["/api/access/status"],
+  });
+  const ownerReady = accessStatus?.isAdmin === true;
 
   // What Eva's autonomous loop is doing right now (goals, latest move, thoughts).
   const { data: autonomy } = useQuery<AutonomyStatus>({
