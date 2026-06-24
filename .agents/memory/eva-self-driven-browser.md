@@ -46,6 +46,34 @@ guards (which need no browser) and document the rest as prod-only.
 **Why:** repeated dev launches thrash memory and take down the whole workspace; the safety
 guards are the only part that must be (and can be) verified locally.
 
+## Activating the self-driven loop (two gates, both were OFF)
+For Eva to browse on her own (motivation-led `browse_web`) two independent gates must
+BOTH be satisfied, or she silently does nothing and the live view never moves:
+1. **Boot wiring** - the browser-capable agentic loop (`startPeriodicAutonomousLoop`
+   -> `runAutonomousCycle` -> `runAgenticLoop`) only auto-starts in the PROD branch of
+   the boot block in `server/routes.ts`. The dev branch disables ALL autonomy (no
+   Chromium in the 8GB box). For a long time this start was commented out, so only a
+   manual POST `/api/autonomy/start` could run it.
+2. **Master flag** - `ENABLE_AUTONOMOUS_AGENT` in `server/feature-flags.ts`. Even a
+   manual start no-ops when it is off, because `startPeriodicAutonomousLoop` /
+   `runAgenticLoop` early-return. `ENABLE_OUTREACH` separately gates every
+   posting/email function in `server/outreach.ts`.
+
+The loop uses the BACKGROUND LLM (Grok/GPT), not the chat (Together) quota, and is
+motivation-led: each cycle builds a drive snapshot and the prompt leads with what she
+WANTS; a successful browse satisfies the drive.
+
+**History/why:** both flags were force-disabled during an account-compromise incident
+("so Eva cannot post anywhere or run unprompted loops"). Re-enabling is OWNER-GATED,
+never an agent decision. On 2026-06-24 the owner explicitly chose "turn her fully loose
+again" after confirming accounts were secured, so both flags went back to true and the
+boot start was uncommented.
+
+**Takeaway:** flag/boot changes only take effect in PRODUCTION after the owner
+republishes; the dev box never auto-runs the loop or Chromium. If she "isn't moving,"
+check BOTH gates (boot start present AND flag on) plus prod `/api/autonomy/status`
+(`isRunning`, `totalLoops`).
+
 ## Auth
 Routes `/api/eva-browser/{state,screenshot,act,close}` are gated `isAuthenticated` +
 `ADMIN_USER_IDS` (same pattern as other admin routes). Path is under `/api` so production
