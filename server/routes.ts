@@ -5404,7 +5404,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         const capMods = capabilityModules;
         const capCount = capMods.size;
         const activeCapCount = Array.from(capMods.values()).filter((m: any) => m.enabled).length;
-        const capNames = Array.from(capMods.values()).filter((m: any) => m.enabled).map((m: any) => `${m.name} (${m.type}, fitness: ${m.fitness.toFixed(2)})`);
+        const capNames = Array.from(capMods.values()).filter((m: any) => m.enabled).map((m: any) => `${m.name} (${m.type}, fitness: ${Number(m.fitness ?? 0).toFixed(2)})`);
         
 
         const violationStats = getViolationStats();
@@ -5463,7 +5463,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
         // EVA_CORE_IDENTITY). Nothing in this handler sends a prompt to an
         // LLM directly anymore.
         const autonomyDecision = evaluateRequest(message, aiState, genomeGeneration, aiState.iteration);
-        console.log(`[Autonomy] Decision: ${autonomyDecision.action} (confidence: ${autonomyDecision.confidence.toFixed(2)}) - ${autonomyDecision.reason}`);
+        console.log(`[Autonomy] Decision: ${autonomyDecision.action} (confidence: ${Number(autonomyDecision.confidence ?? 0).toFixed(2)}) - ${autonomyDecision.reason}`);
 
         // Decide whether Eva feels like answering this turn at all. Driven by her
         // own mood + conversational fatigue (no prompt steering). Three outcomes:
@@ -5624,7 +5624,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
             : { reply: null as string | null, source: "cloud" as const, score: 0 };
 
         if (local.reply) {
-          console.log(`[Chat] Local brain replied (${local.source}, score ${local.score.toFixed(2)}), ${Date.now() - startMs}ms`);
+          console.log(`[Chat] Local brain replied (${local.source}, score ${Number(local.score ?? 0).toFixed(2)}), ${Date.now() - startMs}ms`);
           responseContent = local.reply;
         } else {
           // Local brain has nothing (either Together-active short-circuit,

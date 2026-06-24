@@ -4274,6 +4274,7 @@ function loadCapabilities(): void {
   }
   console.log(`[Capabilities] Loading ${defs.length} capability module(s)...`);
   for (const def of defs) {
+    if (typeof def.fitness !== 'number' || Number.isNaN(def.fitness)) def.fitness = 0.5;
     capabilityModules.set(def.name, def);
     if (def.enabled && def.trigger === 'continuous' && def.intervalMs) {
       startContinuousModule(def);
