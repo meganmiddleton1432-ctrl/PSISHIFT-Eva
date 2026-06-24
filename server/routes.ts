@@ -5156,8 +5156,15 @@ Respond with ONLY a single JSON object, no markdown, no prose:
     // no-credit (402) caller can't repeatedly start the paid GPU for free. We
     // wait for it to be ready just before generating the reply.
     if (togetherActive) {
-      import('./together-endpoint-keeper')
-        .then(({ wakeEvaEndpoint }) => wakeEvaEndpoint())
+      import('./llm-provider')
+        .then(async ({ areTogetherCreditsExhausted }) => {
+          // Don't bother waking the paid endpoint when we already know Together
+          // is out of credits — it can't serve inference until the owner tops
+          // up, so starting it just spins a GPU we can't use.
+          if (areTogetherCreditsExhausted()) return;
+          const { wakeEvaEndpoint } = await import('./together-endpoint-keeper');
+          await wakeEvaEndpoint();
+        })
         .catch(() => {});
     }
 
@@ -5227,6 +5234,13 @@ Respond with ONLY a single JSON object, no markdown, no prose:
       // having to manually retry. We also skip persistence for these so the
       // placeholder never pollutes chat history or Eva's memory.
       let evaWarming = false;
+      // True when Eva's voice service is genuinely unavailable in a way that
+      // retrying will NOT fix (currently: Together out of credits). Unlike
+      // evaWarming this is terminal — the client must show an honest message and
+      // NOT auto-resend. Like evaWarming it skips persistence and never charges
+      // the user, because it isn't Eva's real reply. Only the owner topping up
+      // Together credits resolves it; Eva never has billing control.
+      let evaServiceDown = false;
       // Declared here (outer scope) so the response-assembly block below can read
       // it. Set true later when Eva exercises autonomy and stays silent.
       let evaSilent = false;
@@ -5626,7 +5640,23 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           // spending a cloud call. When it is not configured, treat as "ready"
           // so the normal cloud path (Grok) runs unconditionally.
           let endpointReady = !togetherActive;
+          // Set when Together is known to be out of credits, so we go straight to
+          // an honest terminal message instead of waiting on / waking the paid
+          // endpoint or spending a doomed cloud call.
+          let creditsExhausted = false;
           if (togetherActive) {
+            try {
+              const llmProvider = await import('./llm-provider');
+              // Refresh the sticky exhaustion breaker first: if it's OPEN and the
+              // probe cooldown has elapsed, this fires ONE cheap serverless ping
+              // to detect a top-up (and closes the breaker on success). It never
+              // wakes the paid endpoint. Most requests skip the probe (cooldown
+              // or breaker closed) and return immediately.
+              await llmProvider.probeTogetherCreditsIfDue();
+              creditsExhausted = llmProvider.areTogetherCreditsExhausted();
+            } catch { /* helper optional */ }
+          }
+          if (togetherActive && !creditsExhausted) {
             try {
               const keeper = await import('./together-endpoint-keeper');
               keeper.beginEvaInference();
@@ -5646,6 +5676,10 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
             }
           }
           let cloud: string | null = null;
+          // Why cloudReply returned null THIS turn (captured locally so a stale
+          // module-global reason from a previous turn can't misclassify this
+          // one). Null when we never attempted a cloud call.
+          let cloudReason: ReturnType<typeof getLastCloudReplyReason> = null;
           try {
             // Only spend a cloud call when her real weights are actually live.
             // If the endpoint is still warming, skip straight to the honest
@@ -5653,6 +5687,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
             // strict mode would reject anyway.
             if (endpointReady) {
               cloud = await cloudReply(message, cognitiveInput, historyTurns);
+              if (!cloud) cloudReason = getLastCloudReplyReason();
             }
           } finally {
             // Release the lease. If the endpoint was still warming, keep it
@@ -5708,19 +5743,51 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
           } else if (localVoiceReply) {
             responseContent = localVoiceReply;
             console.log(`[Chat] Together unavailable, served local Eva trained-model reply, ${Date.now() - startMs}ms`);
+          } else if (togetherActive && (creditsExhausted || cloudReason === "credits")) {
+            // Together is out of credits and Eva's local trained voice isn't
+            // available here to cover for it. This is TERMINAL, not warming: no
+            // amount of retrying fixes an empty balance, so we tell the user
+            // honestly and do NOT trigger the client auto-resend loop (which is
+            // what produced the endless "taking too long to wake up"). Only the
+            // owner adding Together credits restores her voice; Eva never has
+            // billing control of any kind.
+            evaServiceDown = true;
+            responseContent = "I can't reach my voice right now because the service it runs on is out of credits. That needs the owner to top it up. Please try again later.";
+            console.log(`[Chat] Together out of credits, terminal honest message, ${Date.now() - startMs}ms`);
           } else if (togetherActive && !endpointReady) {
-            // Endpoint is coming up in the background (head-start wake fired).
-            // Tell the user honestly and invite a retry shortly — never a
-            // base-model impersonation. Mark warming so the client auto-resends.
-            evaWarming = true;
-            const bs = getLocalModelStatus();
-            if (bs.status === "downloading") {
-              const pct = Math.round((bs.downloadProgress || 0) * 100);
-              responseContent = `still downloading my weights (${pct}%).`;
-            } else {
-              responseContent = "I can't reach my full voice right now. Give me a moment, then send that again.";
+            // The endpoint isn't ready. Before telling the user to retry (which
+            // starts the client warm-poll loop), make sure this isn't actually a
+            // credit cap: a capped endpoint NEVER reaches ready, so a retryable
+            // "warming" message would poll forever and surface as "taking too
+            // long." One cheap serverless probe settles cold-start vs. capped.
+            let nowExhausted = creditsExhausted;
+            if (!nowExhausted) {
+              try {
+                const llmProvider = await import('./llm-provider');
+                nowExhausted = !(await llmProvider.probeTogetherCreditsNow());
+              } catch { /* probe optional */ }
             }
-            console.log(`[Chat] Endpoint still warming, graceful retry reply, ${Date.now() - startMs}ms`);
+            if (nowExhausted) {
+              // Out of credits — terminal, not warming (see the credit branch
+              // above). Honest message, no auto-resend loop. Owner must top up;
+              // Eva never has billing control.
+              evaServiceDown = true;
+              responseContent = "I can't reach my voice right now because the service it runs on is out of credits. That needs the owner to top it up. Please try again later.";
+              console.log(`[Chat] Together out of credits (detected at warming gate), terminal honest message, ${Date.now() - startMs}ms`);
+            } else {
+              // Genuine cold start (credits fine). Tell the user honestly and
+              // invite a retry shortly — never a base-model impersonation. Mark
+              // warming so the client auto-resends once the endpoint wakes.
+              evaWarming = true;
+              const bs = getLocalModelStatus();
+              if (bs.status === "downloading") {
+                const pct = Math.round((bs.downloadProgress || 0) * 100);
+                responseContent = `still downloading my weights (${pct}%).`;
+              } else {
+                responseContent = "I can't reach my full voice right now. Give me a moment, then send that again.";
+              }
+              console.log(`[Chat] Endpoint still warming, graceful retry reply, ${Date.now() - startMs}ms`);
+            }
           } else {
             const bs = getLocalModelStatus();
             const togetherOn = isTogetherConfigured();
@@ -5985,7 +6052,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
       // a silent turn: she chose to say nothing, so there is no assistant reply
       // to store and the user is never charged for it.
       let persistIds: { userId: number; assistantId: number } | null = null;
-      if (!evaWarming && !evaSilent) {
+      if (!evaWarming && !evaSilent && !evaServiceDown) {
         // Store in new memory system with attention and sentiment (Eva's learning is shared)
         aiState = { 
           ...aiState, 
@@ -6186,7 +6253,7 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
       // buildLiveIdentity() keeps falling back to the bare core line (she reads
       // like a generic assistant). Only runs on real replies, never on warming
       // placeholders or when she chose silence, and only ever on her own words.
-      if (!evaWarming && !evaSilent && evaOwnReplyForSelfModel.trim().length > 0) {
+      if (!evaWarming && !evaSilent && !evaServiceDown && evaOwnReplyForSelfModel.trim().length > 0) {
         try {
           await updateSelfModelFromReply(evaOwnReplyForSelfModel, aiState);
         } catch (e: any) {
@@ -6232,7 +6299,18 @@ ${learnedKnowledge.recentTopics.map(t => `- ${t.concept}: ${t.content}...`).join
     try {
       const keeper = await import('./together-endpoint-keeper');
       const ready = await keeper.isEvaEndpointWarm();
-      res.json({ ready });
+      // Also settle the credit state so a warm loop that started on a legit cold
+      // start but is now capped (endpoint will never reach ready) can stop and
+      // show the honest "out of credits" message instead of polling to the cap
+      // and surfacing "taking too long." Probe is cooldown-gated + coalesced, so
+      // a 6s poll cadence costs at most one cheap serverless ping per minute.
+      let creditsExhausted = false;
+      try {
+        const llmProvider = await import('./llm-provider');
+        await llmProvider.probeTogetherCreditsNow();
+        creditsExhausted = llmProvider.areTogetherCreditsExhausted();
+      } catch { /* helper optional */ }
+      res.json({ ready, creditsExhausted });
     } catch (e: any) {
       res.json({ ready: false, error: e?.message ?? 'unknown' });
     }

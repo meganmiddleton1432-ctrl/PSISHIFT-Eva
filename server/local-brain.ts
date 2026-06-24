@@ -862,7 +862,15 @@ export async function cloudReply(
     console.log(`[CloudReply] ${provider}/${model} returned ${text.length} chars in ${Date.now() - t0}ms`);
     return text.length > 0 ? text : null;
   } catch (err: any) {
-    const { TogetherDpoAsleepError } = await import("./llm-provider");
+    const { TogetherDpoAsleepError, TogetherCreditError } = await import("./llm-provider");
+    if (err instanceof TogetherCreditError) {
+      // Out of Together credits — no retry fixes this until the owner tops up.
+      // Tell the chat handler so it shows an honest, terminal message instead of
+      // the misleading "still waking up" retry loop.
+      console.warn(`[CloudReply] Together out of credits — returning null (terminal, not warming).`);
+      (cloudReply as any)._lastReason = "credits";
+      return null;
+    }
     if (err instanceof TogetherDpoAsleepError) {
       console.warn(`[CloudReply] DPO endpoint asleep — returning null instead of base-model impersonation.`);
       (cloudReply as any)._lastReason = "dpo_asleep";
@@ -879,7 +887,7 @@ export async function cloudReply(
  * to show an honest, actionable message instead of a generic "couldn't
  * reach my cloud brain."
  */
-export function getLastCloudReplyReason(): "dpo_asleep" | "error" | null {
+export function getLastCloudReplyReason(): "dpo_asleep" | "credits" | "error" | null {
   return ((cloudReply as any)._lastReason as any) ?? null;
 }
 

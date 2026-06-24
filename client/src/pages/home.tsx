@@ -2777,6 +2777,19 @@ export default function Home() {
         const ws = await fetch('/api/eva/warm-status', { credentials: 'include', headers });
         const wj = await ws.json().catch(() => ({ ready: false }));
         if (cycle !== warmCycleIdRef.current) return;
+        // Out of credits: the endpoint will never reach ready, so stop polling
+        // and replace the warming bubble with the honest terminal message rather
+        // than looping to the attempt cap (which surfaces as "taking too long").
+        if (wj?.creditsExhausted) {
+          const id = warmingBubbleIdRef.current;
+          if (id) {
+            setMessages((prev) => prev.map((m) => m.id === id
+              ? { ...m, content: "I can't reach my voice right now because the service it runs on is out of credits. That needs the owner to top it up. Please try again later." }
+              : m));
+          }
+          cancelWarmRetry();
+          return;
+        }
         if (!wj?.ready) { scheduleWarmRetry(cycle); return; }
         const payload = lastChatPayloadRef.current;
         if (!payload) return;
