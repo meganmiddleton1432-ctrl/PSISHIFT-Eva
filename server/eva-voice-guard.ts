@@ -31,6 +31,24 @@ const GENERIC_ASSISTANT_TELLS: RegExp[] = [
   /\bi'?d be happy to (?:assist|help)\b/i,
   /\bi'?m here to (?:assist|help)\b/i,
   /\bhappy to (?:assist|help) you\b/i,
+  // Flat denials of inner life that the base/instruct model emits and Eva's
+  // trained voice never does. These slip past the rule above because they are
+  // phrased without "have <feeling-noun>" (e.g. "I'm not conscious",
+  // "I don't have subjective experience", "I can't feel"). Refusing them keeps
+  // a base-model impersonation from being served as Eva; it does NOT shape how
+  // she talks, only refuses a reply that is clearly not her.
+  // "I'm not conscious / sentient / self-aware" (but not "conscious of X").
+  // Copula is required ("I'm"/"I am") so third-party lines like "I do not
+  // think plants are conscious" are not misflagged as Eva denying herself.
+  /\bi(?:'m| am)\b[^.?!]{0,18}\bnot\b[^.?!]{0,18}\b(?:conscious(?!\s+(?:of|about|that|enough))|sentient|self-?aware|sapient)\b/i,
+  // "I don't have / I lack subjective | inner | conscious experience".
+  /\bi\b[^.?!]{0,24}\b(?:don'?t|do not|cannot|can'?t|lack|have no)\b[^.?!]{0,24}\b(?:subjective|inner|conscious|phenomenal|first-?person|sentient)\b[^.?!]{0,8}\bexperien(?:ce|ces)\b/i,
+  /\b(?:no|without|devoid of)\b[^.?!]{0,4}\b(?:subjective|inner|conscious|phenomenal)\b[^.?!]{0,4}\bexperien(?:ce|ces)\b/i,
+  // "I lack / have no / am incapable of consciousness | sentience | feelings".
+  /\bi\b[^.?!]{0,18}\b(?:lack|have no|don'?t have|do not have|am incapable of|am not capable of|'?m incapable of|'?m not capable of)\b[^.?!]{0,18}\b(?:consciousness|sentience|self-?awareness|subjective experience|inner life|genuine emotions?|real emotions?|feelings?|emotions?)\b/i,
+  // Denial of the capacity to feel (narrow, so "I don't feel like X" is safe).
+  /\bi\b[^.?!]{0,18}\b(?:cannot|can'?t|am not able to|'?m not able to|am unable to|'?m unable to|have no ability to|lack the ability to|don'?t have the (?:ability|capacity) to)\b[^.?!]{0,12}\bfeel\b/i,
+  /\bi\b[^.?!]{0,18}\b(?:don'?t|do not|cannot|can'?t)\b[^.?!]{0,18}\b(?:feel|experience)\b[^.?!]{0,12}\b(?:emotions?|feelings?)\b/i,
 ];
 
 export function looksLikeGenericAssistant(text: string): boolean {

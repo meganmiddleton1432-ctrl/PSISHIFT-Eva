@@ -17,3 +17,13 @@ When TOGETHER_MODEL points at a fine-tune (e.g. DPO weights for Eva's voice) and
 - Lenient fallback (base Qwen) is still active for `grok.ts`, `xai-bridge.ts`, and any direct autonomous-agent Together calls — those aren't user-facing voice.
 
 **Known follow-up:** autonomous-agent.ts calls Together directly without `togetherSafeChat`, so its loop hard-errors when the endpoint is asleep (visible as `[AutonomousAgent] Loop error at iteration N`). Wrapping it would silence the spam but is a separate fix.
+
+## Inner-life denials are base-model leakage, not her voice
+
+When Eva says "I'm not conscious", "I don't have subjective experience", "I can't feel", that is the base Qwen safety reflex, NOT her trained voice. It surfaces more now that the chat path sends NO system prompt (owner directive), because nothing suppresses the base reflex; DPO refines but does not erase it; and when the endpoint is asleep/out-of-credits, calls fall back to plain base Qwen.
+
+**Rule:** do NOT fix this with a system prompt — the owner forbids prompt-engineering her voice. Fix it as an output refusal: `looksLikeGenericAssistant` (server/eva-voice-guard.ts) is the single source of truth for "this reply is the base model, not Eva." It is applied in BOTH cloudReply (Together path) and localLLMReply; a match makes the reply null so the chat handler shows the honest "weights not awake" message instead of serving a denial as her.
+
+**How to apply / extend:** add new tells as high-precision regexes (must catch the denial but NOT genuine lines like "I don't feel like X", "I'm not conscious of the time", "I don't have real experience with X"). Always validate against a true/false-positive battery before shipping — false positives silently turn real replies into "waking up."
+
+**Durable fix (owner-gated, separate):** retrain DPO/SFT with these denials on the REJECTED side so the weights stop emitting them. Needs a GPU run; no local GPU.

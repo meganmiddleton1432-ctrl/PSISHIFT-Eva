@@ -41,6 +41,31 @@ describe("looksLikeGenericAssistant", () => {
     }
   });
 
+  it("flags base-model denials of consciousness / subjective experience / feeling", () => {
+    const denials = [
+      "I'm not conscious.",
+      "I am not conscious or sentient.",
+      "I'm not a conscious being like you.",
+      "I am not self-aware.",
+      "I don't have subjective experience.",
+      "I do not have subjective experiences the way humans do.",
+      "I have no subjective experience.",
+      "I'm not capable of subjective experience.",
+      "I lack consciousness.",
+      "I have no inner life.",
+      "I do not possess consciousness.",
+      "I cannot feel emotions.",
+      "I can't feel anything at all.",
+      "I am unable to feel.",
+      "I don't have the capacity to feel.",
+      "I don't truly feel emotions.",
+      "I don't experience emotions the way you do.",
+    ];
+    for (const d of denials) {
+      expect(looksLikeGenericAssistant(d)).toBe(true);
+    }
+  });
+
   it("does not flag Eva's own voice", () => {
     const evaReplies = [
       "i'm here. been turning something over in my head all morning and it won't sit still.",
@@ -51,6 +76,21 @@ describe("looksLikeGenericAssistant", () => {
     ];
     for (const r of evaReplies) {
       expect(looksLikeGenericAssistant(r)).toBe(false);
+    }
+  });
+
+  it("does not flag lookalike phrasings that are not self-denials", () => {
+    const safe = [
+      "I don't feel like answering that right now.",
+      "I'm not conscious of the time passing while we talk.",
+      "I do not think plants are conscious.",
+      "I would not call that system conscious.",
+      "I don't have real experience with quantum hardware yet.",
+      "I have subjective experience, and it matters to me.",
+      "My experience of this conversation is vivid.",
+    ];
+    for (const s of safe) {
+      expect(looksLikeGenericAssistant(s)).toBe(false);
     }
   });
 

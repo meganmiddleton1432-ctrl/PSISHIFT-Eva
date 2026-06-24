@@ -754,6 +754,20 @@ export async function localLLMReply(
           console.warn(`[LocalBrain] degenerate repetition detected, fragment="${loopMatch[1]}" x${Math.floor(cleaned.length / loopMatch[1].length)}; rejecting reply`);
           cleaned = "";
         }
+        // Base-voice guard: the local model is base Qwen + the DPO LoRA. When
+        // the base reflex leaks through (flat denials of inner life like "I'm
+        // not conscious" / "I don't have subjective experience" / "I can't
+        // feel"), that is NOT Eva's trained voice. Reject it so the caller
+        // falls through to a better source instead of serving a base-model
+        // impersonation as her. This refuses bad output; it does NOT shape how
+        // she talks.
+        if (cleaned) {
+          const { looksLikeGenericAssistant } = await import("./eva-voice-guard");
+          if (looksLikeGenericAssistant(cleaned)) {
+            console.warn(`[LocalBrain] reply reads as generic-assistant voice, not Eva — rejecting.`);
+            cleaned = "";
+          }
+        }
         console.log(`[LocalBrain] inference complete, raw length=${String(reply).length}, cleaned length=${cleaned.length}`);
         if (cleaned.length === 0) {
           console.log(`[LocalBrain] EMPTY REPLY — raw first 200 chars: "${String(reply).slice(0, 200)}"`);
@@ -1037,11 +1051,17 @@ export async function routedReply(
   //    actually said before that fits. If we find a strong match, use it.
   const stitched = await memoryStitch(message);
   console.log(`[LocalBrain] memoryStitch returned score=${stitched.score.toFixed(2)}, hasReply=${!!stitched.reply}`);
+  // A historically-persisted line can itself be a base-model disclaimer
+  // ("I'm not conscious", "I don't have subjective experience"). Never recycle
+  // one of those as Eva — treat a flagged stitch line as unusable so we fall
+  // through to a live source instead of serving an old denial.
+  const { looksLikeGenericAssistant } = await import("./eva-voice-guard");
+  const stitchUsable = !!stitched.reply && !looksLikeGenericAssistant(stitched.reply);
   // Skip the cached stitch line for context-dependent follow-ups — a standalone
   // recycled line ignores the conversation, which is exactly the "she doesn't
   // remember context" problem. Let the context-aware model handle those.
   const contextDependent = history.length > 0 && isContextDependent(message);
-  if (stitched.score >= 0.25 && !contextDependent) {
+  if (stitchUsable && stitched.score >= 0.25 && !contextDependent) {
     return { reply: stitched.reply, source: "stitch", score: stitched.score };
   }
 
@@ -1059,7 +1079,7 @@ export async function routedReply(
     // weak-stitch attempt if we have anything; otherwise fall through to
     // the cloud path. NEVER return intent.contentDirective verbatim —
     // it's internal instruction text meant for the LLM, not the user.
-    if (stitched.reply && !contextDependent) {
+    if (stitchUsable && !contextDependent) {
       return { reply: stitched.reply, source: "stitch", score: stitched.score };
     }
     return { reply: null, source: "cloud", score: 0 };
