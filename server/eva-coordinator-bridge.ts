@@ -198,6 +198,7 @@ export function registerEvaCoordinatorBridge(app: Express): void {
         `SELECT packet_id, payload, attempts, created_at
          FROM eva_bridge_inbox
          WHERE status = 'queued'
+            OR (status = 'processing' AND updated_at < NOW() - INTERVAL '5 minutes')
          ORDER BY created_at ASC
          FOR UPDATE SKIP LOCKED
          LIMIT 1`,
