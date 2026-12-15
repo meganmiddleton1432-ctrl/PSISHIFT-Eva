@@ -844,12 +844,17 @@ export async function localLLMReply(
         break;
       }
       const { text, reason } = await attemptOnce(schedule[i].temperature, schedule[i].topP);
-      if (reason === "ok" && text) {
-        lastLocalReplyReason = "ok";
-        if (i > 0) console.log(`[LocalBrain] usable reply on resample attempt ${i + 1}.`);
-        return text;
+      if (reason === "ok") {
+        if (text) {
+          lastLocalReplyReason = "ok";
+          if (i > 0) console.log(`[LocalBrain] usable reply on resample attempt ${i + 1}.`);
+          return text;
+        }
+        // An empty result cannot carry the success marker into the failure path.
+        lastReason = "empty";
+      } else {
+        lastReason = reason;
       }
-      lastReason = reason;
       if (reason === "blocked_denial") sawBlockedDenial = true;
       // Only resampling helps a blocked denial or a degenerate loop; a hard
       // inference error or a truly empty generation will not improve on retry.

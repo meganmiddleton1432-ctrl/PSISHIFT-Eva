@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["server/eva-coordinator-bridge.ts"],
+  "exclude": ["node_modules", "build", "dist", "**/*.test.ts"]
+}
