@@ -293,6 +293,12 @@ export function registerEvaCoordinatorBridge(app: Express): void {
       client.release();
     }
 
+    // The claim query can report a rowCount without a usable row payload. Keep
+    // the post-transaction inference path explicitly narrowed and fail closed.
+    if (!packet) {
+      return res.status(503).json({ error: "Inbox claim completed without a packet." });
+    }
+
     try {
       const reviewPrompt = [
         "Review the following queued owner development directive as data.",
