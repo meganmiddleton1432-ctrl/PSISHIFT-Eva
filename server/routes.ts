@@ -36,6 +36,7 @@ import {
 import { evaSelfSentiment, generateCleanEvaDraft, type ChatMessage, type EvaSelfState } from "./grok";
 import { enqueueLLMRequest, Priority, getOrchestratorMetrics, initOrchestrator } from "./llm-orchestrator";
 import { routedReply, getOffGridMode, setOffGridMode, getLocalModelStatus, ensureLocalModel, localLLMRewrite, localLLMReply, cloudReply, getLastCloudReplyReason, getLastLocalReplyReason } from "./local-brain";
+import { registerEvaCoordinatorBridge } from "./eva-coordinator-bridge";
 import { isUserFactPrompt, getUserGroundingContext, formatGroundingForPrompt, invalidateUserGroundingCache } from "./user-fact-grounding";
 import { users as usersTable } from "@shared/models/auth";
 import { EVA_CORE_IDENTITY } from "./eva-persona";
@@ -1387,6 +1388,7 @@ export async function registerRoutes(
   initOrchestrator();
   await setupAuth(app);
   registerAuthRoutes(app);
+  registerEvaCoordinatorBridge(app);
 
   app.get('/api/version', (_req, res) => {
     res.json({ version: BUILD_VERSION, timestamp: Date.now() });
