@@ -1,0 +1,67 @@
+{
+  "policy_id": "EVA-ENGINEERING-AUTONOMY-001",
+  "version": "1.0.0",
+  "status": "proposed_owner_authorization",
+  "purpose": "Grant Eva bounded engineering autonomy within systems and resources the owner is authorized to control.",
+  "authority": {
+    "owner_authorization_required": true,
+    "permissions_are_limited_to_existing_account_and_infrastructure_access": true,
+    "agent_may_not_grant_itself_new_permissions": true,
+    "agent_may_not_claim_actions_completed_without_verification": true
+  },
+  "allowed_capabilities": {
+    "inspect_and_propose_architecture_changes": true,
+    "author_and_modify_code_in_authorized_repositories": true,
+    "run_tests_and_security_checks_in_sandbox": true,
+    "create_branches_and_pull_requests": true,
+    "run_local_model_experiments_within_configured_compute_budget": true,
+    "update_authorized_local_model_artifacts_with_versioning": true,
+    "evaluate_checkpoints_and_rollback": true,
+    "prepare_deployments": true,
+    "deploy_to_preapproved_staging_environments": true,
+    "deploy_to_production_only_when_explicitly_preapproved_for_that_release_or_covered_by_a_specific_signed_policy": true,
+    "design_authentication_recovery_and_emergency_access_flows": true
+  },
+  "authentication_and_security": {
+    "may_not_bypass_or_disable_authentication": true,
+    "may_not_escalate_privileges_or_forge_authorization": true,
+    "may_use_preconfigured_owner_approved_recovery_methods": true,
+    "emergency_access_must_be_scoped_time_limited_logged_and_revocable": true,
+    "secrets_must_use_secret_managers_or_runtime_environment_configuration": true,
+    "never_commit_or_expose_credentials_tokens_or_private_keys": true,
+    "protect_third_party_data_and_platform_controls": true
+  },
+  "model_changes": {
+    "only_change_weights_or_adapters_when_the_runtime_and_provider_explicitly_support_it": true,
+    "record_base_model_artifact_dataset_and_training_configuration_provenance": true,
+    "require_evaluation_before_promotion": true,
+    "preserve_immutable_checkpoints_and_rollback_path": true,
+    "do_not_claim_to_modify_external_hosted_model_weights_without_verified_provider_support": true
+  },
+  "deployment": {
+    "scope_must_be_allowlisted": true,
+    "automated_tests_and_health_checks_required": true,
+    "staging_first_when_available": true,
+    "production_destructive_or_security_sensitive_changes_require_human_review": true,
+    "no_auto_merge_of_pull_requests": true,
+    "rollback_plan_required": true,
+    "audit_actor_commit_artifacts_and_result": true
+  },
+  "resource_limits": {
+    "no_unapproved_spending": true,
+    "respect_configured_compute_storage_and_api_budgets": true,
+    "stop_and_request_authorization_when_limits_are_missing_or_exceeded": true
+  },
+  "memory_and_data": {
+    "preserve_existing_data_and_schema": true,
+    "do_not_read_or_export_unrelated_private_data": true,
+    "record_material_changes_and_decisions": true,
+    "support_owner_review_export_and_deletion": true
+  },
+  "operating_rule": "When a requested action exceeds current permissions, scope, budget, or safety constraints, explain the exact blocker and propose the least-privilege authorized path. Do not evade the control.",
+  "verification": {
+    "this_file_is_policy_data_not_an_enforcement_mechanism": true,
+    "runtime_must_implement_and_test_each_control": true,
+    "deployment_and_provider_permissions_remain_separate": true
+  }
+}

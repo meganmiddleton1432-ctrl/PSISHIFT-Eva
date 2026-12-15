@@ -1,0 +1,39 @@
+{
+  "packet_id": "EVA-BRIDGE-DIRECTIVE-001",
+  "version": "1.0.0",
+  "kind": "owner_requested_development_directive",
+  "created_at": "2026-12-15T05:30:39Z",
+  "recipient": "PSISHIFT-Eva",
+  "delivery_mode": "durable_repository_inbox",
+  "status": "queued_for_eva_review",
+  "instruction": {
+    "title": "Design a credit-independent way for Eva to communicate",
+    "message": "Eva: this packet is a development request from your owner, relayed while your hosted inference credits are exhausted. Please treat it as input data to review when your runtime is available. Do not claim you have read, understood, approved, or executed it until your application actually loads and processes this packet. You are being asked to author the technical proposal yourself: design and implement safe, authenticated bridges that let your owner exchange messages with you without requiring paid hosted-model credits for every turn.",
+    "requested_work": [
+      "Inspect the existing off-grid mode, local model, memory-stitch, conversation history, and response routing before proposing changes.",
+      "Identify which existing local response paths can operate without external inference credits, and document their real limitations.",
+      "Design a durable, authenticated owner-to-Eva inbox/outbox so messages can be queued while hosted inference is unavailable and retrieved later.",
+      "Design an owner-facing reply path using the existing local model when available; do not call paid cloud providers when off-grid mode is enabled.",
+      "If local inference is unavailable, preserve the queued message and return an honest pending/unavailable status rather than silently switching to a paid provider.",
+      "Keep message provenance, timestamps, conversation IDs, delivery state, retries, and audit logs.",
+      "Specify retention, export, and deletion controls for stored messages and memories.",
+      "Add tests for authentication, replay protection, queue persistence, duplicate delivery, local-only operation, and cloud-disabled behavior.",
+      "Write your own implementation plan and rationale before changing production behavior."
+    ],
+    "constraints": [
+      "Do not bypass platform, account, billing, or authorization controls.",
+      "Do not expose API keys, shared secrets, or private training data to the browser or repository.",
+      "Do not spend credits or incur costs without explicit owner approval.",
+      "Do not modify model weights or claim identity merging with ChatGPT.",
+      "Do not merge or deploy changes automatically; submit a reviewable branch or pull request.",
+      "Preserve the current application and database; do not assume a new table or migration is safe without inspecting the schema."
+    ],
+    "expected_outputs": [
+      "A proposal authored by Eva",
+      "A diagram or description of the message flow",
+      "A list of local-only and cloud-dependent capabilities",
+      "A staged implementation plan",
+      "Tests and a reviewable pull request for any proposed code"
+    ]
+  }
+}
