@@ -108,6 +108,14 @@ describe("Eva Coordinator bridge", () => {
     vi.mocked(localLLMReply).mockResolvedValue(null);
     vi.mocked(cloudReply).mockReset();
     vi.mocked(cloudReply).mockResolvedValue(null);
+    vi.mocked(routedReply).mockReset();
+    vi.mocked(routedReply).mockResolvedValue({
+      reply: null,
+      source: "local",
+      score: 0,
+    });
+    vi.mocked(getOffGridMode).mockReset();
+    vi.mocked(getOffGridMode).mockResolvedValue(true);
   });
 
   afterAll(async () => {
@@ -146,6 +154,47 @@ describe("Eva Coordinator bridge", () => {
         `invalid auth: ${path}`,
       ).toBe(401);
     }
+  });
+
+  it("accepts valid respond credentials and never clouds out while off-grid", async () => {
+    vi.mocked(routedReply).mockResolvedValueOnce({
+      reply: "Eva local reply",
+      source: "local",
+      score: 0.8,
+    });
+
+    const success = await post(
+      "/api/bridge/respond",
+      {
+        conversationId: `${RUN_TAG}-respond`,
+        messages: [{ role: "user", content: "Give a test response." }],
+      },
+      `Bearer ${SECRET}`,
+    );
+    expect(success.status).toBe(200);
+    expect(success.body).toMatchObject({
+      conversationId: `${RUN_TAG}-respond`,
+      reply: "Eva local reply",
+      source: "local",
+      offGrid: true,
+    });
+
+    vi.mocked(routedReply).mockResolvedValueOnce({
+      reply: null,
+      source: "cloud",
+      score: 0,
+    });
+    const unavailable = await post(
+      "/api/bridge/respond",
+      {
+        conversationId: `${RUN_TAG}-off-grid`,
+        messages: [{ role: "user", content: "Try while local inference is unavailable." }],
+      },
+      `Bearer ${SECRET}`,
+    );
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.body.code).toBe("OFF_GRID_UNAVAILABLE");
+    expect(cloudReply).not.toHaveBeenCalled();
   });
 
   it("creates an inbox table, enqueues idempotently, claims, and acknowledges in PostgreSQL", async () => {
