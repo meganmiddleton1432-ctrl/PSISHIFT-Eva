@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
+import { pool } from "./db";
 import {
   cloudReply,
   getOffGridMode,
@@ -125,4 +126,127 @@ export function registerEvaCoordinatorBridge(app: Express): void {
       return res.status(500).json({ error: "Eva bridge request failed." });
     }
   });
+
+  // Durable owner-to-Eva inbox. PostgreSQL is used instead of process memory
+  // so queued packets survive restarts and can be retried without hosted credits.
+  let inboxReady: Promise<void> | null = null;
+  const ensureInbox = () => {
+    if (!inboxReady) {
+      inboxReady = pool.query(`
+        CREATE TABLE IF NOT EXISTS eva_bridge_inbox (
+          packet_id TEXT PRIMARY KEY,
+          payload JSONB NOT NULL,
+          status TEXT NOT NULL DEFAULT 'queued'
+            CHECK (status IN ('queued', 'processing', 'processed', 'failed')),
+          attempts INTEGER NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          processed_at TIMESTAMPTZ
+        )
+      `).then(() => undefined).catch((error) => {
+        inboxReady = null;
+        throw error;
+      });
+    }
+    return inboxReady;
+  };
+
+  const inboxPacketSchema = z.object({
+    packetId: z.string().min(1).max(128),
+    payload: z.record(z.unknown()),
+  });
+
+  // Enqueue is idempotent by packetId. Re-sending the same packet never
+  // creates duplicate work; the caller can safely retry after a timeout.
+  app.post("/api/bridge/inbox", async (req: Request, res: Response) => {
+    if (!hasValidBridgeSecret(req)) return res.status(401).json({ error: "Unauthorized" });
+    const parsed = inboxPacketSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Invalid inbox packet" });
+    if (Buffer.byteLength(JSON.stringify(parsed.data.payload), "utf8") > 64 * 1024) {
+      return res.status(413).json({ error: "Inbox packet exceeds 64 KB" });
+    }
+    try {
+      await ensureInbox();
+      const result = await pool.query(
+        `INSERT INTO eva_bridge_inbox (packet_id, payload)
+         VALUES ($1, $2::jsonb)
+         ON CONFLICT (packet_id) DO NOTHING
+         RETURNING packet_id, status, created_at`,
+        [parsed.data.packetId, JSON.stringify(parsed.data.payload)],
+      );
+      if (result.rowCount) return res.status(201).json({ packetId: parsed.data.packetId, status: "queued" });
+      const existing = await pool.query(
+        "SELECT packet_id, status, created_at FROM eva_bridge_inbox WHERE packet_id = $1",
+        [parsed.data.packetId],
+      );
+      return res.status(200).json({ ...existing.rows[0], duplicate: true });
+    } catch (error) {
+      console.error("[EvaCoordinatorBridge] inbox enqueue failed:", error);
+      return res.status(503).json({ error: "Inbox storage unavailable; retry with the same packetId." });
+    }
+  });
+
+  // Atomically claim one queued packet. Concurrent workers cannot claim the
+  // same packet; an unavailable local model leaves it in the queue until retry.
+  app.post("/api/bridge/inbox/claim", async (req: Request, res: Response) => {
+    if (!hasValidBridgeSecret(req)) return res.status(401).json({ error: "Unauthorized" });
+    const client = await pool.connect();
+    try {
+      await ensureInbox();
+      await client.query("BEGIN");
+      const claimed = await client.query(
+        `SELECT packet_id, payload, attempts, created_at
+         FROM eva_bridge_inbox
+         WHERE status = 'queued'
+         ORDER BY created_at ASC
+         FOR UPDATE SKIP LOCKED
+         LIMIT 1`,
+      );
+      if (!claimed.rowCount) {
+        await client.query("COMMIT");
+        return res.json({ packet: null, status: "empty" });
+      }
+      const packet = claimed.rows[0];
+      await client.query(
+        `UPDATE eva_bridge_inbox
+         SET status = 'processing', attempts = attempts + 1, updated_at = NOW()
+         WHERE packet_id = $1`,
+        [packet.packet_id],
+      );
+      await client.query("COMMIT");
+      return res.json({ packet: { packetId: packet.packet_id, payload: packet.payload, attempts: packet.attempts + 1, createdAt: packet.created_at }, status: "processing" });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      console.error("[EvaCoordinatorBridge] inbox claim failed:", error);
+      return res.status(503).json({ error: "Inbox storage unavailable." });
+    } finally {
+      client.release();
+    }
+  });
+
+  // Acknowledge only after the application has actually loaded/reviewed the
+  // packet. Failed work can be re-queued explicitly; no instruction is executed
+  // merely because it was placed in the inbox.
+  app.post("/api/bridge/inbox/:packetId/ack", async (req: Request, res: Response) => {
+    if (!hasValidBridgeSecret(req)) return res.status(401).json({ error: "Unauthorized" });
+    const body = z.object({ status: z.enum(["processed", "queued", "failed"]) }).safeParse(req.body);
+    if (!body.success) return res.status(400).json({ error: "Status must be processed, queued, or failed." });
+    try {
+      await ensureInbox();
+      const result = await pool.query(
+        `UPDATE eva_bridge_inbox
+         SET status = $2, updated_at = NOW(),
+             processed_at = CASE WHEN $2 = 'processed' THEN NOW() ELSE NULL END
+         WHERE packet_id = $1
+         RETURNING packet_id, status, attempts`,
+        [req.params.packetId, body.data.status],
+      );
+      if (!result.rowCount) return res.status(404).json({ error: "Packet not found." });
+      return res.json(result.rows[0]);
+    } catch (error) {
+      console.error("[EvaCoordinatorBridge] inbox acknowledgement failed:", error);
+      return res.status(503).json({ error: "Inbox storage unavailable." });
+    }
+  });
+
 }
