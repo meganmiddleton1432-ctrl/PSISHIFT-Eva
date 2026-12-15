@@ -19,6 +19,16 @@ vi.mock("../local-brain", () => ({
   routedReply: vi.fn(),
 }));
 
+// Use a direct pg Pool for these focused integration tests. Importing the app's
+// full Drizzle schema would pull in unrelated legacy models not needed by this
+// bridge table test.
+vi.mock("../db", async () => {
+  const { Pool } = await import("pg");
+  return {
+    pool: new Pool({ connectionString: process.env.DATABASE_URL }),
+  };
+});
+
 import {
   cloudReply,
   getOffGridMode,
