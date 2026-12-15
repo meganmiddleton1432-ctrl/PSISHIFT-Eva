@@ -277,12 +277,19 @@ export function registerEvaCoordinatorBridge(app: Express): void {
         await client.query("COMMIT");
         return res.json({ status: "empty", result: null });
       }
-      packet = claimed.rows[0];
+      const claimedPacket = claimed.rows[0] as
+        | { packet_id: string; payload: Record<string, unknown>; attempts: number }
+        | undefined;
+      if (!claimedPacket) {
+        await client.query("COMMIT");
+        return res.json({ status: "empty", result: null });
+      }
+      packet = claimedPacket;
       await client.query(
         `UPDATE eva_bridge_inbox
          SET status = 'processing', attempts = attempts + 1, updated_at = NOW()
          WHERE packet_id = $1`,
-        [processingPacket.packet_id],
+        [claimedPacket.packet_id],
       );
       await client.query("COMMIT");
     } catch (error) {
